@@ -1,0 +1,110 @@
+import Foundation
+import Testing
+@testable import ZephyrKit
+
+struct PlanningTests {
+  let calendar = Calendar.training
+  /// A Monday.
+  var monday: Date { calendar.startOfWeek(for: Date(timeIntervalSince1970: 1_767_000_000)) }
+
+  @Test func cyclesRollBaseBuildRecovery() {
+    #expect(Periodization.phases(forCycle: 1) == [.base, .base, .build, .recovery])
+    #expect(Periodization.phases(forCycle: 2) == [.base, .build, .build, .recovery])
+    let anchor = monday
+    let week5 = calendar.date(byAdding: .day, value: 28, to: anchor)!
+    let position = Periodization.position(of: week5, anchor: anchor)
+    #expect(position.cycle == 2 && position.weekInCycle == 1 && position.phase == .base)
+  }
+
+  @Test func loadNudgesUpEachCycleAndDropsInRecovery() {
+    let profile = AthleteProfile(weeklyHours: 12)
+    let base1 = Periodization.targetTSS(position: .init(cycle: 1, weekInCycle: 1, phase: .base), fitness: 50, profile: profile)
+    let base3 = Periodization.targetTSS(position: .init(cycle: 3, weekInCycle: 1, phase: .base), fitness: 50, profile: profile)
+    let recovery = Periodization.targetTSS(position: .init(cycle: 1, weekInCycle: 4, phase: .recovery), fitness: 50, profile: profile)
+    #expect(base3 > base1)
+    #expect(recovery < base1 * 0.7)
+    let capped = Periodization.targetTSS(position: .init(cycle: 6, weekInCycle: 3, phase: .build), fitness: 120, profile: AthleteProfile(weeklyHours: 5))
+    #expect(capped <= 5 * 60)
+  }
+
+  @Test(arguments: TrainingPhase.allCases)
+  func weekPlanKeepsHardDaysApartAndFitsAvailability(phase: TrainingPhase) {
+    let profile = Fixtures.athlete
+    let position = CyclePosition(cycle: 1, weekInCycle: phase == .recovery ? 4 : phase == .build ? 3 : 1, phase: phase)
+    let week = WeekPlanner.plan(weekStart: monday, position: position, targetTSS: 450, profile: profile)
+    let keyDays = week.sessions.filter(\.isKey).map { calendar.days(from: monday, to: $0.date) }.sorted()
+    #expect(keyDays.count == Periodization.keySessionCount(for: phase, availableDays: 6))
+    for (a, b) in zip(keyDays, keyDays.dropFirst()) { #expect(b - a > 1) }
+    for day in week.days {
+      let used = week.sessions(on: day).reduce(0) { $0 + $1.durationMinutes }
+      #expect(used <= profile.minutes(on: Weekday(date: day)) + 5, "\(Weekday(date: day))")
+    }
+    let strength = week.sessions.filter { $0.kind.isStrength }.count
+    #expect(strength == Periodization.strengthCount(for: phase, profile: profile))
+    #expect(week.sessions(on: monday).isEmpty, "Monday is a rest day in the fixture")
+  }
+
+  @Test func baseWeekUsesFoundationStrengthAndBuildUsesMaintenance() {
+    let base = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 1, phase: .base), targetTSS: 450, profile: Fixtures.athlete)
+    let build = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
+    #expect(base.sessions.filter(\.kind.isStrength).allSatisfy { StrengthLibrary.session(id: $0.kind.templateID)?.phase == .foundation })
+    #expect(build.sessions.filter(\.kind.isStrength).allSatisfy { StrengthLibrary.session(id: $0.kind.templateID)?.phase == .maintenance })
+  }
+
+  @Test func focusChangesTheQualitySessions() {
+    var sprinter = Fixtures.athlete
+    sprinter.focus = .sprint
+    let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 2, weekInCycle: 2, phase: .build), targetTSS: 500, profile: sprinter)
+    let categories = week.sessions.filter(\.isKey).compactMap { WorkoutLibrary.template(id: $0.kind.templateID)?.category }
+    #expect(!categories.isEmpty)
+    #expect(categories.allSatisfy { [.anaerobic, .sprint, .vo2max].contains($0) })
+  }
+
+  @Test func planExtendsAheadAndKeepsCurrentWeek() {
+    let plan = PlanGenerator.extend(nil, profile: Fixtures.athlete, fitness: 55, today: monday)
+    #expect(plan.weeks.count == PlanGenerator.weeksAhead)
+    let again = PlanGenerator.extend(plan, profile: Fixtures.athlete, fitness: 55, today: monday.addingTimeInterval(86_400))
+    #expect(again.weeks.first == plan.weeks.first)
+  }
+
+  @Test func missedKeySessionMovesLaterInTheWeek() throws {
+    let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
+    let firstKey = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
+    let today = calendar.date(byAdding: .day, value: 1, to: firstKey.date)!
+    let (replanned, changes) = Replanner.replan(week: week, activities: [], today: today, profile: Fixtures.athlete)
+    #expect(replanned.sessions.first { $0.id == firstKey.id }?.status == .missed)
+    #expect(changes.contains { $0.message.contains("missed") })
+    #expect(replanned.sessions.contains { $0.kind == firstKey.kind && $0.date > firstKey.date && $0.status == .planned })
+  }
+
+  @Test func completedActivityMarksSessionDone() throws {
+    let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 1, phase: .base), targetTSS: 450, profile: Fixtures.athlete)
+    let ride = try #require(week.sessions.first { $0.kind.isRide })
+    let activity = Activity(id: "x", source: .strava, name: "Ride", sport: .ride, startDate: ride.date.addingTimeInterval(3600 * 18),
+                            durationSec: 3600, tss: 60)
+    let (replanned, _) = Replanner.replan(week: week, activities: [activity], today: ride.date.addingTimeInterval(86_400 * 2), profile: Fixtures.athlete)
+    #expect(replanned.sessions.first { $0.id == ride.id }?.status == .completed)
+    #expect(replanned.sessions.first { $0.id == ride.id }?.activityID == "x")
+  }
+
+  @Test func bigExtraRideMakesTomorrowEasy() throws {
+    let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
+    let firstKey = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
+    let dayBefore = calendar.date(byAdding: .day, value: -1, to: firstKey.date)!
+    let extra = Activity(id: "extra", source: .strava, name: "Group ride", sport: .ride, startDate: dayBefore.addingTimeInterval(8 * 3600),
+                         durationSec: 7200, tss: 120)
+    let (replanned, changes) = Replanner.replan(week: week, activities: [extra], today: dayBefore.addingTimeInterval(20 * 3600), profile: Fixtures.athlete)
+    #expect(replanned.sessions.first { $0.id == firstKey.id }?.isKey == false)
+    #expect(!changes.isEmpty)
+  }
+
+  @Test func tiredTurnsTodaysKeyIntoRecovery() throws {
+    let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
+    let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
+    let (replanned, changes) = Replanner.replan(week: week, activities: [], today: key.date.addingTimeInterval(3600), profile: Fixtures.athlete, tired: true)
+    let today = try #require(replanned.sessions.first { $0.id == key.id })
+    #expect(!today.isKey)
+    #expect(WorkoutLibrary.template(id: today.kind.templateID)?.category == .recovery)
+    #expect(changes.count == 1)
+  }
+}

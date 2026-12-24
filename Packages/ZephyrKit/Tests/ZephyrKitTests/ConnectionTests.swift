@@ -1,0 +1,122 @@
+import Foundation
+import Testing
+@testable import ZephyrKit
+
+final class StubTransport: HTTPTransport, @unchecked Sendable {
+  var responses: [String: (Int, String)] = [:]
+  private(set) var requests: [URLRequest] = []
+
+  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    requests.append(request)
+    let key = "\(request.httpMethod ?? "GET") \(request.url!.path)"
+    let (status, body) = responses[key] ?? (404, #"{"error":"not_found"}"#)
+    return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+  }
+}
+
+struct ConnectionTests {
+  static let workerActivity = """
+    {"activities":[{"id":"strava-1","source":"strava","externalId":"1","name":"Morning Ride","sport":"ride",
+    "startDate":"2026-12-20T08:00:00Z","durationSec":3600,"movingSec":3500,"distanceM":30000,"elevationM":300,
+    "avgPower":200,"normalizedPower":215,"avgHeartRate":140,"maxHeartRate":170,"avgCadence":88,"kilojoules":720,
+    "streams":{"time":[0,1,2],"power":[200,210,190],"heartRate":null,"cadence":null,"latlng":[[52.1,5.1],[52.1,5.2],[52.2,5.2]]},
+    "laps":[{"startSec":0,"durationSec":3600,"avgPower":200,"avgHeartRate":null}]}]}
+    """
+
+  func api(_ transport: StubTransport, token: String? = "tok") -> ZephyrAPI {
+    ZephyrAPI(baseURL: URL(string: "https://zephyr.houwert.dev/")!, transport: transport, token: { token })
+  }
+
+  @Test func decodesTheWorkersActivityShape() async throws {
+    let transport = StubTransport()
+    transport.responses["GET /v1/providers/strava/activities"] = (200, Self.workerActivity)
+    let activities = try await api(transport).activities(.strava, after: .distantPast)
+    #expect(activities.count == 1)
+    #expect(activities[0].streams?.latlng?.count == 3)
+    #expect(activities[0].laps.first?.avgPower == 200)
+    #expect(transport.requests[0].value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+  }
+
+  @Test func errorsCarryTheServerCode() async {
+    let transport = StubTransport()
+    transport.responses["POST /v1/providers/zwift/authorize"] = (502, #"{"error":"provider_error"}"#)
+    await #expect(throws: APIError.server(status: 502, code: "provider_error")) { try await api(transport).authorize(.zwift) }
+    await #expect(throws: APIError.signedOut) { try await api(transport, token: nil).providers() }
+  }
+
+  @MainActor @Test func workerConnectionTracksStatusAndSendsWorkouts() async throws {
+    let transport = StubTransport()
+    transport.responses["GET /v1/providers"] = (200, #"[{"id":"garmin","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
+    transport.responses["POST /v1/providers/garmin/workouts"] = (200, #"{"results":[{"id":"s1","externalId":"g1","status":"sent","message":null}]}"#)
+    let garmin = WorkerConnection(.garmin, api: api(transport))
+    try await garmin.completeAuthorization(callback: URL(string: "zephyr://connections/garmin?status=connected")!)
+    #expect(garmin.status.isConnected)
+    let template = WorkoutLibrary.template(id: "thr-2x20")!
+    let session = PlannedSession(id: "s1", date: .now, kind: .ride(templateID: template.id, variant: .outdoor), plannedTSS: 80, durationMinutes: 80, isKey: true)
+    let results = try await garmin.send([PlannedWorkout(session: session, template: template, ftp: 260)])
+    #expect(results.first?.status == .sent)
+    await #expect(throws: ConnectionError.self) {
+      try await garmin.completeAuthorization(callback: URL(string: "zephyr://connections/garmin?status=error&reason=access_denied")!)
+    }
+  }
+
+  @Test func plannedWorkoutUsesAbsoluteWatts() {
+    let template = WorkoutLibrary.template(id: "thr-2x20")!
+    let session = PlannedSession(date: .now, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 80, durationMinutes: 80, isKey: true)
+    let workout = PlannedWorkout(session: session, template: template, ftp: 260)
+    let interval = workout.steps.first { $0.kind == "active" }!
+    #expect(interval.targetWattsLow == 247 && interval.targetWattsHigh == 260)
+    #expect(workout.durationSec == template.durationSec(for: .indoor))
+  }
+
+  @Test func zwoCarriesFtpOverrideAndBlocks() {
+    let template = WorkoutLibrary.template(id: "ss-2x20")!
+    let xml = ZwoWriter.xml(for: template, ftp: 265)
+    #expect(xml.contains("<ftpOverride>265</ftpOverride>"))
+    #expect(xml.contains("<Warmup Duration=\"720\""))
+    #expect(xml.contains("<SteadyState Duration=\"1200\" Power=\"0.905\""))
+    #expect(xml.contains("<Cooldown"))
+  }
+
+  @Test func zwoFolderStaysInStep() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sync = ZwoFolderSync(directory: dir)
+    let a = WorkoutLibrary.template(id: "ss-2x20")!, b = WorkoutLibrary.template(id: "vo2-5x4")!
+    let sa = PlannedSession(date: .now, kind: .ride(templateID: a.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true)
+    let sb = PlannedSession(date: .now.addingTimeInterval(86_400), kind: .ride(templateID: b.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try "keep".write(to: dir.appendingPathComponent("Mine.zwo"), atomically: true, encoding: .utf8)
+    #expect(try sync.sync(sessions: [(sa, a), (sb, b)], ftp: 260).written.count == 2)
+    #expect(try sync.sync(sessions: [(sa, a), (sb, b)], ftp: 260).written.isEmpty)
+    let result = try sync.sync(sessions: [(sa, a)], ftp: 270)
+    #expect(result.written.count == 1 && result.removed.count == 1)
+    #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Mine.zwo").path))
+  }
+
+  @MainActor @Test func syncEnginePushesThenPulls() async throws {
+    final class Store: SyncStore {
+      var applied: [SyncRecord] = []
+      func records(changedSince: Date) -> [SyncRecord] {
+        [SyncRecord(kind: .settings, id: "settings", updatedAt: .now, payload: .object(["focus": .string("climbing")]))]
+      }
+      func apply(_ records: [SyncRecord]) { applied += records }
+    }
+    let transport = StubTransport()
+    transport.responses["PUT /v1/sync"] = (200, #"{"accepted":1,"now":5}"#)
+    transport.responses["GET /v1/sync"] = (200, #"{"records":[{"kind":"plan","id":"plan","updatedAt":3,"deleted":false,"payload":{"a":1}}],"now":10}"#)
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    let engine = SyncEngine(api: api(transport), defaults: defaults)
+    let store = Store()
+    let result = try await engine.sync(store)
+    #expect(result == .init(pushed: 1, pulled: 1))
+    #expect(store.applied.first?.kind == .plan)
+    #expect(engine.cursor == 10)
+  }
+
+  @Test func jsonValueRoundTrips() throws {
+    let profile = Fixtures.athlete
+    let value = try JSONValue(encoding: profile)
+    #expect(try value.decode(AthleteProfile.self).focus == profile.focus)
+  }
+}

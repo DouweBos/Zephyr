@@ -1,0 +1,184 @@
+import Foundation
+
+/// One thing the re-plan changed, explained for the rider.
+public struct ReplanChange: Hashable, Sendable {
+  public let sessionID: String?
+  public let message: String
+}
+
+/// Reshuffles the rest of the week after missed, extra or tired days. Completed sessions are never touched.
+public enum Replanner {
+  public static func replan(
+    week: TrainingWeek, activities: [Activity], today: Date, profile: AthleteProfile, tired: Bool = false,
+    calendar: Calendar = .training
+  ) -> (TrainingWeek, [ReplanChange]) {
+    var week = week
+    var changes: [ReplanChange] = []
+    let todayStart = calendar.startOfDay(for: today)
+    let inWeek = activities.filter { week.contains($0.startDate, calendar: calendar) }
+
+    // Match each activity to at most one planned session that day: rides to rides, strength to strength.
+    var unmatched: [Activity] = []
+    for activity in inWeek.sorted(by: { $0.startDate < $1.startDate }) {
+      let candidates = week.sessions.indices.filter { index in
+        let s = week.sessions[index]
+        return s.activityID == nil && s.status != .completed && calendar.isDate(s.date, inSameDayAs: activity.startDate)
+          && (activity.sport == .strength ? s.kind.isStrength : s.kind.isRide)
+      }
+      if let index = candidates.first(where: { week.sessions[$0].activityID == activity.id }) ?? candidates.first {
+        week.sessions[index].status = .completed
+        week.sessions[index].activityID = activity.id
+      } else if !week.sessions.contains(where: { $0.activityID == activity.id }) {
+        unmatched.append(activity)
+      }
+    }
+
+    // Anything planned before today that didn't happen is missed.
+    for index in week.sessions.indices where week.sessions[index].status == .planned && week.sessions[index].date < todayStart {
+      week.sessions[index].status = .missed
+    }
+
+    // A big unplanned ride takes tomorrow's load: tomorrow becomes easy.
+    for extra in unmatched where (extra.tss ?? 0) >= 40 {
+      let day = calendar.startOfDay(for: extra.startDate)
+      guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day), tomorrow >= todayStart else { continue }
+      for index in week.sessions.indices where calendar.isDate(week.sessions[index].date, inSameDayAs: tomorrow)
+        && week.sessions[index].status == .planned && week.sessions[index].kind.isRide {
+        let session = week.sessions[index]
+        if session.isKey, let moved = reschedule(session, in: &week, after: tomorrow, profile: profile, calendar: calendar) {
+          changes.append(ReplanChange(sessionID: moved, message: "Moved \(name(of: session)) after your extra ride."))
+        }
+        makeEasy(&week.sessions[index], note: "Easier after your extra ride")
+        changes.append(ReplanChange(sessionID: session.id, message: "Tomorrow is easier after your extra ride."))
+      }
+    }
+
+    // A missed quality session moves to the next free day if there is one.
+    for session in week.sessions where session.status == .missed && session.isKey && session.note?.hasPrefix("Rescheduled") != true {
+      guard let newID = reschedule(session, in: &week, after: todayStart.addingTimeInterval(-1), profile: profile, calendar: calendar)
+      else { continue }
+      if let index = week.sessions.firstIndex(where: { $0.id == session.id }) {
+        week.sessions[index].note = "Rescheduled"
+      }
+      changes.append(ReplanChange(sessionID: newID, message: "Moved missed \(name(of: session)) to later this week."))
+    }
+
+    // Tired: today's hard session becomes easy and moves later if it can.
+    if tired, let index = week.sessions.firstIndex(where: {
+      $0.status == .planned && $0.isKey && calendar.isDate($0.date, inSameDayAs: todayStart)
+    }) {
+      let session = week.sessions[index]
+      let moved = reschedule(session, in: &week, after: calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart,
+                             profile: profile, calendar: calendar)
+      if let target = week.sessions.firstIndex(where: { $0.id == session.id }) {
+        makeEasy(&week.sessions[target], note: "Taking it easy today")
+      }
+      changes.append(ReplanChange(
+        sessionID: session.id,
+        message: moved == nil ? "Today is an easy spin instead." : "Today is easy; \(name(of: session)) moved later this week."))
+    }
+    return (week, changes)
+  }
+
+  /// Puts a copy of `session` on the first day after `after` that has room and no hard day either side; it
+  /// replaces an easy ride there. Returns the new session's id.
+  @discardableResult
+  static func reschedule(
+    _ session: PlannedSession, in week: inout TrainingWeek, after: Date, profile: AthleteProfile, calendar: Calendar
+  ) -> String? {
+    for day in week.days where day > after {
+      let minutes = profile.minutes(on: Weekday(date: day, calendar: calendar))
+      guard minutes >= session.durationMinutes else { continue }
+      let neighbours = [-1, 0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: day) }
+      let clash = week.sessions.contains { other in
+        other.id != session.id && other.isKey && other.status != .skipped && other.status != .missed
+          && neighbours.contains { calendar.isDate(other.date, inSameDayAs: $0) }
+      }
+      guard !clash else { continue }
+      for index in week.sessions.indices where calendar.isDate(week.sessions[index].date, inSameDayAs: day)
+        && week.sessions[index].status == .planned && week.sessions[index].kind.isRide {
+        week.sessions[index].status = .skipped
+        week.sessions[index].note = "Made room for \(name(of: session))"
+      }
+      var copy = session
+      copy.id = UUID().uuidString
+      copy.date = calendar.startOfDay(for: day)
+      copy.status = .planned
+      copy.activityID = nil
+      copy.note = "Moved from \(Weekday(date: session.date, calendar: calendar).title)"
+      week.sessions.append(copy)
+      week.sessions.sort { $0.date < $1.date }
+      return copy.id
+    }
+    return nil
+  }
+
+  static func makeEasy(_ session: inout PlannedSession, note: String) {
+    let minutes = max(30, min(session.durationMinutes, 60))
+    let template = WorkoutLibrary.templates(in: .recovery)
+      .min { abs($0.durationMinutes() - minutes) < abs($1.durationMinutes() - minutes) }
+    guard let template else { return }
+    let variant = session.kind.variant ?? .outdoor
+    session.kind = .ride(templateID: template.id, variant: variant)
+    session.durationMinutes = template.durationMinutes(for: variant)
+    session.plannedTSS = template.tss(for: variant)
+    session.isKey = false
+    session.note = note
+  }
+
+  static func name(of session: PlannedSession) -> String {
+    switch session.kind {
+    case .ride(let id, _): WorkoutLibrary.template(id: id)?.name ?? "the session"
+    case .strength(let id): StrengthLibrary.session(id: id)?.name ?? "strength"
+    }
+  }
+}
+
+/// Keeps the rolling plan a few weeks ahead. Future weeks are rewritten freely; the current one only by the replanner.
+public enum PlanGenerator {
+  public static let weeksAhead = 3
+
+  public static func extend(
+    _ plan: TrainingPlan?, profile: AthleteProfile, fitness: Double, today: Date, regenerateFuture: Bool = false,
+    calendar: Calendar = .training
+  ) -> TrainingPlan {
+    let currentStart = calendar.startOfWeek(for: today)
+    var plan = plan ?? TrainingPlan(anchor: currentStart, weeks: [])
+    var projected = fitness
+    for offset in 0..<weeksAhead {
+      guard let start = calendar.date(byAdding: .day, value: 7 * offset, to: currentStart) else { continue }
+      let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)
+      let target = Periodization.targetTSS(position: position, fitness: projected, profile: profile)
+      let exists = plan.weeks.contains { $0.id == ISO8601.day(start, calendar: calendar) }
+      if !exists || (regenerateFuture && offset > 0) {
+        let recent = Set(plan.weeks.suffix(2).flatMap { $0.sessions.map(\.kind.templateID) })
+        plan.update(WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
+                                     avoiding: recent, calendar: calendar))
+      }
+      // Fitness moves about a sixth of the way to the week's daily load each week.
+      projected += (target / 7 - projected) * (1 - pow(1 - 1 / FitnessModel.fitnessDays, 7))
+    }
+    plan.weeks.removeAll { calendar.days(from: $0.start, to: currentStart) > 7 * 12 }
+    plan.updatedAt = .now
+    return plan
+  }
+
+  /// After onboarding or a settings change: re-plan the rest of this week, keeping what's done.
+  public static func regenerateCurrentWeek(
+    _ plan: TrainingPlan, profile: AthleteProfile, fitness: Double, today: Date, calendar: Calendar = .training
+  ) -> TrainingPlan {
+    var plan = plan
+    let start = calendar.startOfWeek(for: today)
+    let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)
+    let target = Periodization.targetTSS(position: position, fitness: fitness, profile: profile)
+    let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile, calendar: calendar)
+    let todayStart = calendar.startOfDay(for: today)
+    let kept = plan.week(containing: today)?.sessions.filter { $0.date < todayStart || $0.status == .completed } ?? []
+    var week = fresh
+    week.sessions = kept + fresh.sessions.filter { session in
+      session.date >= todayStart && !kept.contains { calendar.isDate($0.date, inSameDayAs: session.date) }
+    }
+    plan.update(week)
+    return extend(plan, profile: profile, fitness: fitness, today: today, regenerateFuture: true, calendar: calendar)
+  }
+}

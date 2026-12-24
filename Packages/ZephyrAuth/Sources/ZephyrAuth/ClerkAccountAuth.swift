@@ -1,0 +1,125 @@
+import AuthenticationServices
+import ClerkKit
+import Foundation
+import ZephyrKit
+
+/// Clerk behind `AccountAuthenticating`: Sign in with Apple (native on iPhone, web on the Mac), Google in a web
+/// authentication session, and an emailed code. The publishable key comes from the Worker's /v1/config (or the
+/// xcconfig), so nothing is baked in.
+@MainActor
+public final class ClerkAccountAuth: AccountAuthenticating {
+  private var configuredKey: String?
+  private var pendingSignIn: SignIn?
+  private var pendingSignUp: SignUp?
+
+  public init() {}
+
+  public func configure(publishableKey: String) async throws {
+    guard configuredKey != publishableKey else { return try await waitUntilLoaded() }
+    if configuredKey == nil {
+      Clerk.configure(publishableKey: publishableKey)
+    } else {
+      _ = try await Clerk.reconfigure(publishableKey: publishableKey)
+    }
+    configuredKey = publishableKey
+    try await waitUntilLoaded()
+  }
+
+  public var isSignedIn: Bool { configuredKey != nil && Clerk.shared.session != nil }
+
+  public var profile: AccountProfile? {
+    guard configuredKey != nil, let user = Clerk.shared.user else { return nil }
+    return AccountProfile(
+      firstName: user.firstName, lastName: user.lastName, email: user.primaryEmailAddress?.emailAddress,
+      imageURL: user.hasImage ? URL(string: user.imageUrl) : nil)
+  }
+
+  public func signInWithApple(idToken: String?) async throws {
+    if let idToken {
+      try await Clerk.shared.auth.signInWithIdToken(idToken, provider: .apple)
+    } else {
+      // Developer ID Mac apps can't carry the Sign in with Apple entitlement, so the Mac goes through the web.
+      try await signInWithOAuth(.apple)
+    }
+    try await requireSession()
+  }
+
+  public func signInWithGoogle() async throws {
+    try await signInWithOAuth(.google)
+    try await requireSession()
+  }
+
+  /// Closing the page is a cancel, not an error to show.
+  private func signInWithOAuth(_ provider: OAuthProvider) async throws {
+    do {
+      try await Clerk.shared.auth.signInWithOAuth(provider: provider)
+    } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+      throw CancellationError()
+    }
+  }
+
+  /// Sign in when the address has an account, sign up when it doesn't; either way Clerk mails a code.
+  public func sendEmailCode(_ email: String) async throws {
+    pendingSignIn = nil
+    pendingSignUp = nil
+    let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    do {
+      pendingSignIn = try await Clerk.shared.auth.signInWithEmailCode(emailAddress: address)
+    } catch {
+      let signUp = try await Clerk.shared.auth.signUp(emailAddress: address)
+      pendingSignUp = try await signUp.sendEmailCode()
+    }
+  }
+
+  public func verifyEmailCode(_ code: String) async throws {
+    let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let signIn = pendingSignIn {
+      _ = try await signIn.verifyCode(trimmed)
+    } else if let signUp = pendingSignUp {
+      _ = try await signUp.verifyEmailCode(trimmed)
+    } else {
+      throw ZephyrAuthError.noPendingCode
+    }
+    pendingSignIn = nil
+    pendingSignUp = nil
+    try await requireSession()
+  }
+
+  public func token() async throws -> String? {
+    guard configuredKey != nil, Clerk.shared.session != nil else { return nil }
+    return try await Clerk.shared.auth.getToken()
+  }
+
+  public func signOut() async throws {
+    guard configuredKey != nil, Clerk.shared.session != nil else { return }
+    try await Clerk.shared.auth.signOut()
+  }
+
+  /// Still not loaded after 10 s is an error, so nobody reads "signed out" off a half-loaded SDK.
+  private func waitUntilLoaded() async throws {
+    for _ in 0..<100 where !Clerk.shared.isLoaded {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    guard Clerk.shared.isLoaded else { throw ZephyrAuthError.notLoaded }
+  }
+
+  /// A finished flow leaves a session; anything else (a step this app doesn't offer) is an error, not a hang.
+  private func requireSession() async throws {
+    for _ in 0..<20 where Clerk.shared.session == nil {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    if Clerk.shared.session == nil { throw ZephyrAuthError.incomplete }
+  }
+}
+
+public enum ZephyrAuthError: LocalizedError {
+  case noPendingCode, incomplete, notLoaded
+
+  public var errorDescription: String? {
+    switch self {
+    case .noPendingCode: "Ask for a new code first."
+    case .incomplete: "Sign-in needs a step Zephyr doesn't support yet."
+    case .notLoaded: "Couldn't reach the sign-in service. Check your connection and try again."
+    }
+  }
+}

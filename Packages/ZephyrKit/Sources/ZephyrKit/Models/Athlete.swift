@@ -1,0 +1,156 @@
+import Foundation
+
+/// What the athlete wants to get better at. There is no event: the focus only shifts which intensity sessions the planner picks.
+public enum TrainingFocus: String, Codable, CaseIterable, Sendable, Identifiable {
+  case allRound, climbing, sprint, endurance
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .allRound: "All-round"
+    case .climbing: "Climbing"
+    case .sprint: "Sprint"
+    case .endurance: "Endurance"
+    }
+  }
+
+  public var summary: String {
+    switch self {
+    case .allRound: "A bit of everything: threshold, VO2max and long rides."
+    case .climbing: "Long sustained efforts around threshold and sweet spot."
+    case .sprint: "Short, maximal efforts on top of a solid base."
+    case .endurance: "Long rides, tempo and fatigue resistance."
+    }
+  }
+
+  public var symbol: String {
+    switch self {
+    case .allRound: "circle.hexagongrid"
+    case .climbing: "mountain.2"
+    case .sprint: "bolt"
+    case .endurance: "road.lanes"
+    }
+  }
+}
+
+/// What strength sessions can use.
+public enum Equipment: String, Codable, CaseIterable, Sendable, Identifiable {
+  case gym, home, none
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .gym: "Gym"
+    case .home: "Home (dumbbells, kettlebell)"
+    case .none: "No equipment"
+    }
+  }
+}
+
+/// ISO weekday, Monday first, the way training weeks are laid out.
+public enum Weekday: Int, Codable, CaseIterable, Sendable, Identifiable, Comparable {
+  case monday = 1, tuesday, wednesday, thursday, friday, saturday, sunday
+
+  public var id: Int { rawValue }
+
+  public static func < (lhs: Weekday, rhs: Weekday) -> Bool { lhs.rawValue < rhs.rawValue }
+
+  public var shortTitle: String {
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][rawValue - 1]
+  }
+
+  public var title: String {
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][rawValue - 1]
+  }
+
+  public init(date: Date, calendar: Calendar = .training) {
+    // Calendar weekday: 1 = Sunday.
+    let weekday = calendar.component(.weekday, from: date)
+    self = Weekday(rawValue: weekday == 1 ? 7 : weekday - 1) ?? .monday
+  }
+}
+
+/// Everything the planner needs to know about the rider.
+public struct AthleteProfile: Codable, Hashable, Sendable {
+  public var name: String
+  public var focus: TrainingFocus
+  /// Hours per week the rider wants to train, strength included.
+  public var weeklyHours: Double
+  /// Minutes available per weekday; 0 is a rest day.
+  public var availability: [Weekday: Int]
+  public var equipment: Equipment
+  public var hasSmartTrainer: Bool
+  public var weightKg: Double
+  /// Set by the rider; nil means use the estimate from the power curve.
+  public var ftpOverride: Double?
+  public var maxHeartRate: Int
+  public var restingHeartRate: Int
+  /// Strength sessions per week in base phases (1 or 2).
+  public var strengthPerWeek: Int
+  public var weather: WeatherThresholds
+  public var updatedAt: Date
+
+  public init(
+    name: String = "Rider",
+    focus: TrainingFocus = .allRound,
+    weeklyHours: Double = 8,
+    availability: [Weekday: Int] = AthleteProfile.defaultAvailability,
+    equipment: Equipment = .home,
+    hasSmartTrainer: Bool = true,
+    weightKg: Double = 72,
+    ftpOverride: Double? = nil,
+    maxHeartRate: Int = 188,
+    restingHeartRate: Int = 52,
+    strengthPerWeek: Int = 2,
+    weather: WeatherThresholds = .init(),
+    updatedAt: Date = .now
+  ) {
+    self.name = name
+    self.focus = focus
+    self.weeklyHours = weeklyHours
+    self.availability = availability
+    self.equipment = equipment
+    self.hasSmartTrainer = hasSmartTrainer
+    self.weightKg = weightKg
+    self.ftpOverride = ftpOverride
+    self.maxHeartRate = maxHeartRate
+    self.restingHeartRate = restingHeartRate
+    self.strengthPerWeek = strengthPerWeek
+    self.weather = weather
+    self.updatedAt = updatedAt
+  }
+
+  public static let defaultAvailability: [Weekday: Int] = [
+    .monday: 0, .tuesday: 75, .wednesday: 60, .thursday: 75, .friday: 45, .saturday: 180, .sunday: 150,
+  ]
+
+  public func minutes(on day: Weekday) -> Int { availability[day] ?? 0 }
+
+  /// Lactate threshold heart rate, estimated from max HR when there's nothing better.
+  public var thresholdHeartRate: Double { Double(maxHeartRate) * 0.9 }
+}
+
+extension Calendar {
+  /// Gregorian, Monday-first, in the device's time zone: the calendar every week in Zephyr is laid out on.
+  public static var training: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.firstWeekday = 2
+    calendar.minimumDaysInFirstWeek = 4
+    return calendar
+  }
+
+  public func startOfWeek(for date: Date) -> Date {
+    let comps = dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+    return self.date(from: comps).map { startOfDay(for: $0) } ?? startOfDay(for: date)
+  }
+
+  public func days(from start: Date, to end: Date) -> Int {
+    dateComponents([.day], from: startOfDay(for: start), to: startOfDay(for: end)).day ?? 0
+  }
+}
+
+// Encodes availability as `{"1": 60}` instead of a flat key/value array.
+extension Weekday: CodingKeyRepresentable {}
+extension Equipment: CodingKeyRepresentable {}

@@ -1,0 +1,118 @@
+import Foundation
+import Observation
+
+/// A provider whose OAuth, tokens and API calls live in the Worker; the app only opens the authorize URL and asks
+/// the Worker for activities and deliveries. Strava, Garmin and Zwift are all this, with different capabilities.
+@MainActor
+@Observable
+public final class WorkerConnection: ActivitySource, WorkoutDestination {
+  public let providerID: ProviderID
+  public let capabilities: Set<ConnectionCapability>
+  public private(set) var status: ConnectionStatus = .disconnected
+  @ObservationIgnored private let api: ZephyrAPI
+
+  public init(_ provider: ProviderID, api: ZephyrAPI) {
+    providerID = provider
+    self.api = api
+    capabilities = switch provider {
+    case .strava: [.activities, .webhooks]
+    case .garmin: [.activities, .workouts, .webhooks]
+    case .zwift: [.activities, .workouts, .fileExport]
+    }
+  }
+
+  public func authorizationURL() async throws -> URL {
+    status = .connecting
+    do {
+      return try await api.authorize(providerID)
+    } catch {
+      status = providerID == .zwift
+        ? .unavailable("Zwift needs partner approval. Workouts still go to Zwift as files.")
+        : .needsAttention(error.localizedDescription)
+      throw error
+    }
+  }
+
+  public func completeAuthorization(callback: URL) async throws {
+    let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    guard items.first(where: { $0.name == "status" })?.value == "connected" else {
+      let reason = items.first(where: { $0.name == "reason" })?.value ?? "cancelled"
+      status = .disconnected
+      throw ConnectionError.denied(reason)
+    }
+    await refreshStatus()
+  }
+
+  public func refreshStatus() async {
+    do {
+      let state = try await api.providers().first { $0.id == providerID.rawValue }
+      if let state, state.connected {
+        status = .connected(athlete: state.athleteName, since: state.connectedAt.map { Date(timeIntervalSince1970: $0 / 1000) })
+      } else {
+        status = .disconnected
+      }
+    } catch APIError.signedOut {
+      status = .unavailable("Sign in to connect \(providerID.name).")
+    } catch {
+      status = .needsAttention(error.localizedDescription)
+    }
+  }
+
+  public func disconnect() async throws {
+    try await api.disconnect(providerID)
+    status = .disconnected
+  }
+
+  public func fetchActivities(since: Date) async throws -> [Activity] {
+    guard status.isConnected else { throw ConnectionError.notConnected }
+    return try await api.activities(providerID, after: since)
+  }
+
+  public func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
+    guard capabilities.contains(.workouts) else {
+      return workouts.map { WorkoutDeliveryResult(id: $0.id, status: .unsupported) }
+    }
+    guard status.isConnected else { throw ConnectionError.notConnected }
+    return try await api.sendWorkouts(providerID, workouts)
+  }
+}
+
+/// A provider that works without a network, for previews, tests and `-ZephyrMock YES`.
+@MainActor
+@Observable
+public final class MockConnection: ActivitySource, WorkoutDestination {
+  public let providerID: ProviderID
+  public let capabilities: Set<ConnectionCapability>
+  public private(set) var status: ConnectionStatus
+  public private(set) var sent: [PlannedWorkout] = []
+  @ObservationIgnored public var activities: [Activity]
+
+  public init(_ provider: ProviderID, connected: Bool = true, activities: [Activity] = []) {
+    providerID = provider
+    capabilities = provider == .strava ? [.activities, .webhooks] : [.activities, .workouts, .webhooks]
+    status = connected ? .connected(athlete: "Sam Rider", since: .now.addingTimeInterval(-86_400 * 60)) : .disconnected
+    self.activities = activities
+  }
+
+  public func authorizationURL() async throws -> URL {
+    status = .connecting
+    return URL(string: "zephyr://connections/\(providerID.rawValue)?status=connected")!
+  }
+
+  public func completeAuthorization(callback: URL) async throws {
+    status = .connected(athlete: "Sam Rider", since: .now)
+  }
+
+  public func refreshStatus() async {}
+
+  public func disconnect() async throws { status = .disconnected }
+
+  public func fetchActivities(since: Date) async throws -> [Activity] {
+    activities.filter { $0.startDate >= since }
+  }
+
+  public func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
+    sent += workouts
+    return workouts.map { WorkoutDeliveryResult(id: $0.id, externalId: "mock-\($0.id.prefix(6))", status: .sent) }
+  }
+}

@@ -1,0 +1,161 @@
+import Foundation
+
+public enum WorkoutCategory: String, Codable, CaseIterable, Sendable, Identifiable {
+  case recovery, endurance, tempo, sweetSpot, threshold, vo2max, anaerobic, sprint
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .recovery: "Recovery"
+    case .endurance: "Endurance"
+    case .tempo: "Tempo"
+    case .sweetSpot: "Sweet Spot"
+    case .threshold: "Threshold"
+    case .vo2max: "VO2max"
+    case .anaerobic: "Anaerobic"
+    case .sprint: "Sprints"
+    }
+  }
+
+  /// Sessions that count as a hard day: the planner never puts two of them back to back.
+  public var isKey: Bool {
+    switch self {
+    case .recovery, .endurance: false
+    default: true
+    }
+  }
+
+  public var symbol: String {
+    switch self {
+    case .recovery: "leaf"
+    case .endurance: "road.lanes"
+    case .tempo: "metronome"
+    case .sweetSpot: "scope"
+    case .threshold: "gauge.with.dots.needle.67percent"
+    case .vo2max: "lungs"
+    case .anaerobic: "flame"
+    case .sprint: "bolt"
+    }
+  }
+
+  /// What to look for outdoors, where nothing holds the watts for you.
+  public var outdoorCue: String {
+    switch self {
+    case .recovery: "Flat roads, small gear, chat pace."
+    case .endurance: "Rolling roads; keep climbs in the range rather than surging."
+    case .tempo: "A long flat stretch or a steady drag; settle in."
+    case .sweetSpot: "A steady climb or quiet flat road without junctions."
+    case .threshold: "A climb that takes the full interval, or a long open road."
+    case .vo2max: "A 3–6 minute climb is ideal; recover rolling back down."
+    case .anaerobic: "Short climbs or a safe flat road; go hard from the start."
+    case .sprint: "A quiet road with a clear run-out; seated and standing starts."
+    }
+  }
+}
+
+/// Indoor sessions run in ERG at exact watts; outdoor sessions give a range and a cue.
+public enum RideVariant: String, Codable, CaseIterable, Sendable {
+  case outdoor, indoor
+
+  public var title: String { self == .outdoor ? "Outdoor" : "Indoor" }
+  public var symbol: String { self == .outdoor ? "sun.max" : "bicycle" }
+}
+
+public enum StepKind: String, Codable, Sendable {
+  case warmup, steady, interval, recovery, cooldown
+
+  /// The Worker's and Garmin's names for the same thing.
+  public var deliveryKind: String {
+    switch self {
+    case .warmup: "warmup"
+    case .steady, .interval: "active"
+    case .recovery: "recovery"
+    case .cooldown: "cooldown"
+    }
+  }
+}
+
+/// One block of a workout. Power is a fraction of FTP; warm-ups and cool-downs ramp from `powerLow` to `powerHigh`.
+public struct WorkoutStep: Codable, Hashable, Sendable {
+  public var kind: StepKind
+  public var durationSec: Int
+  public var powerLow: Double
+  public var powerHigh: Double
+  public var cadence: Int?
+
+  public init(kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil) {
+    self.kind = kind
+    self.durationSec = durationSec
+    self.powerLow = powerLow
+    self.powerHigh = powerHigh ?? powerLow
+    self.cadence = cadence
+  }
+
+  public var isRamp: Bool { kind == .warmup || kind == .cooldown }
+  /// The ERG target: the middle of the range (ramps are handled per second by the player).
+  public var target: Double { (powerLow + powerHigh) / 2 }
+}
+
+/// A structured ride from the library. The same template yields the indoor and the outdoor variant.
+public struct WorkoutTemplate: Codable, Hashable, Sendable, Identifiable {
+  public var id: String
+  public var name: String
+  public var category: WorkoutCategory
+  public var summary: String
+  public var steps: [WorkoutStep]
+
+  public init(id: String, name: String, category: WorkoutCategory, summary: String, steps: [WorkoutStep]) {
+    self.id = id
+    self.name = name
+    self.category = category
+    self.summary = summary
+    self.steps = steps
+  }
+
+  /// Indoor endurance is denser than outdoor (no coasting), so long steady blocks are trimmed by a quarter.
+  public func steps(for variant: RideVariant) -> [WorkoutStep] {
+    switch variant {
+    case .indoor:
+      guard category == .endurance || category == .recovery else { return steps }
+      return steps.map { step in
+        guard step.kind == .steady, step.durationSec >= 20 * 60 else { return step }
+        var trimmed = step
+        trimmed.durationSec = max(15 * 60, Int((Double(step.durationSec) * 0.75 / 60).rounded(.down)) * 60)
+        return trimmed
+      }
+    case .outdoor:
+      // Outdoors nobody holds a single number: give every steady block a ±3% band.
+      return steps.map { step in
+        guard !step.isRamp, step.powerLow == step.powerHigh else { return step }
+        var banded = step
+        banded.powerLow = step.powerLow - 0.03
+        banded.powerHigh = step.powerHigh + 0.03
+        return banded
+      }
+    }
+  }
+
+  public func durationSec(for variant: RideVariant = .outdoor) -> Int {
+    steps(for: variant).reduce(0) { $0 + $1.durationSec }
+  }
+
+  public func durationMinutes(for variant: RideVariant = .outdoor) -> Int { durationSec(for: variant) / 60 }
+
+  /// Normalized-power intensity factor: fourth-power mean of the targets, as NP would see a perfect execution.
+  public func intensityFactor(for variant: RideVariant = .outdoor) -> Double {
+    let steps = steps(for: variant)
+    let total = Double(steps.reduce(0) { $0 + $1.durationSec })
+    guard total > 0 else { return 0 }
+    let fourth = steps.reduce(0.0) { $0 + pow($1.target, 4) * Double($1.durationSec) }
+    return pow(fourth / total, 0.25)
+  }
+
+  public func tss(for variant: RideVariant = .outdoor) -> Double {
+    let intensity = intensityFactor(for: variant)
+    return Double(durationSec(for: variant)) / 3600 * intensity * intensity * 100
+  }
+
+  /// Peak target as a fraction of FTP, for the session card's intensity bar.
+  public var peakTarget: Double { steps.map(\.powerHigh).max() ?? 0 }
+}

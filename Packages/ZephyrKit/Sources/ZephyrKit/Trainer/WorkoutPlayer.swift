@@ -1,0 +1,129 @@
+import Foundation
+
+/// One interval of a session with absolute targets for the rider's FTP.
+public struct ResolvedInterval: Hashable, Sendable, Identifiable {
+  public let index: Int
+  public let startSec: Int
+  public let durationSec: Int
+  public let kind: StepKind
+  public let lowWatts: Double
+  public let highWatts: Double
+  public let cadence: Int?
+
+  public var id: Int { index }
+  public var endSec: Int { startSec + durationSec }
+
+  /// ERG target at `offset` seconds into the interval: ramps climb, everything else holds the middle.
+  public func target(at offset: Int) -> Double {
+    guard kind == .warmup || kind == .cooldown, durationSec > 0 else { return (lowWatts + highWatts) / 2 }
+    let progress = Double(min(max(offset, 0), durationSec)) / Double(durationSec)
+    return lowWatts + (highWatts - lowWatts) * progress
+  }
+
+  public var label: String {
+    switch kind {
+    case .warmup: "Warm-up"
+    case .cooldown: "Cool-down"
+    case .recovery: "Recover"
+    case .interval: "Interval"
+    case .steady: "Steady"
+    }
+  }
+}
+
+/// The state of an indoor ride: where in the workout we are, ERG paused or not, intensity scaling, skips.
+/// Time advances only through `advance(by:)`, so it's deterministic in tests.
+public struct WorkoutPlayer: Sendable {
+  public let intervals: [ResolvedInterval]
+  public private(set) var elapsed = 0
+  /// Seconds of workout time; skipping jumps it ahead without adding ride time.
+  public private(set) var position = 0
+  public private(set) var isErgPaused = false
+  public private(set) var isPaused = false
+  /// 1.0 = as planned; ±0.05 per tap.
+  public private(set) var intensity = 1.0
+
+  public init(template: WorkoutTemplate, ftp: Double, variant: RideVariant = .indoor) {
+    var start = 0
+    intervals = template.steps(for: variant).enumerated().map { index, step in
+      defer { start += step.durationSec }
+      return ResolvedInterval(index: index, startSec: start, durationSec: step.durationSec, kind: step.kind,
+                              lowWatts: step.powerLow * ftp, highWatts: step.powerHigh * ftp, cadence: step.cadence)
+    }
+  }
+
+  public var totalSec: Int { intervals.last?.endSec ?? 0 }
+  public var isFinished: Bool { position >= totalSec }
+  public var currentIndex: Int? { intervals.firstIndex { position < $0.endSec } }
+  public var current: ResolvedInterval? { currentIndex.map { intervals[$0] } }
+  public var next: ResolvedInterval? { currentIndex.flatMap { $0 + 1 < intervals.count ? intervals[$0 + 1] : nil } }
+  public var timeLeftInInterval: Int { current.map { $0.endSec - position } ?? 0 }
+  public var timeLeft: Int { max(0, totalSec - position) }
+
+  /// What the trainer should hold now; nil while ERG is paused (the rider rides free).
+  public var targetWatts: Int? {
+    guard !isErgPaused, let current else { return nil }
+    return Int((current.target(at: position - current.startSec) * intensity).rounded())
+  }
+
+  public var nextTargetWatts: Int? {
+    next.map { Int(($0.target(at: 0) * intensity).rounded()) }
+  }
+
+  public mutating func advance(by seconds: Int = 1) {
+    guard !isPaused, !isFinished else { return }
+    elapsed += seconds
+    position = min(position + seconds, totalSec)
+  }
+
+  public mutating func skipInterval() {
+    guard let current else { return }
+    position = current.endSec
+  }
+
+  public mutating func togglePause() { isPaused.toggle() }
+  public mutating func toggleErg() { isErgPaused.toggle() }
+
+  public mutating func adjustIntensity(by delta: Double) {
+    intensity = min(1.3, max(0.7, ((intensity + delta) * 100).rounded() / 100))
+  }
+}
+
+/// Collects per-second samples during a ride and turns them into an `Activity`.
+public struct RideRecorder: Sendable {
+  public private(set) var power: [Double] = []
+  public private(set) var heartRate: [Double] = []
+  public private(set) var cadence: [Double] = []
+  public let startDate: Date
+
+  public init(startDate: Date = .now) {
+    self.startDate = startDate
+  }
+
+  public mutating func record(power: Double?, heartRate: Double?, cadence: Double?) {
+    self.power.append(power ?? 0)
+    self.heartRate.append(heartRate ?? 0)
+    self.cadence.append(cadence ?? 0)
+  }
+
+  public var seconds: Int { power.count }
+
+  public func activity(name: String, sessionID: String?, ftp: Double, profile: AthleteProfile) -> Activity {
+    let hasHR = heartRate.contains { $0 > 0 }
+    let hasCadence = cadence.contains { $0 > 0 }
+    let streams = ActivityStreams(
+      time: Array(0..<power.count), power: power, heartRate: hasHR ? heartRate : nil, cadence: hasCadence ? cadence : nil)
+    let base = Activity(
+      id: "zephyr-\(UUID().uuidString)", source: .zephyr, name: name, sport: .virtualRide, startDate: startDate,
+      durationSec: power.count,
+      avgHeartRate: hasHR ? average(heartRate.filter { $0 > 0 }) : nil,
+      maxHeartRate: hasHR ? heartRate.max() : nil,
+      avgCadence: hasCadence ? average(cadence.filter { $0 > 0 }) : nil,
+      kilojoules: power.reduce(0, +) / 1000, streams: streams, plannedSessionID: sessionID)
+    return TrainingLoad.score(base, ftp: ftp, profile: profile).0
+  }
+
+  private func average(_ values: [Double]) -> Double? {
+    values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+  }
+}
