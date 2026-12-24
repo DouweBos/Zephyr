@@ -32,6 +32,7 @@ wrangler d1 create zephyr                 # paste database_id into wrangler.toml
 wrangler kv namespace create zephyr       # paste id into wrangler.toml
 wrangler r2 bucket create zephyr-fit
 wrangler d1 migrations apply zephyr --remote
+openssl rand -base64 32 | wrangler secret put TOKEN_ENCRYPTION_KEY   # encrypts provider tokens in KV; rotating it disconnects every provider
 wrangler secret put STRAVA_CLIENT_SECRET
 wrangler secret put STRAVA_WEBHOOK_VERIFY_TOKEN
 wrangler secret put GARMIN_CLIENT_SECRET

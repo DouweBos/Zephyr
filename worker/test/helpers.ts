@@ -44,6 +44,8 @@ export interface CallResult {
   bytes: Uint8Array;
 }
 
+export const TEST_TOKEN_KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i)));
+
 export function makeService(overrides: Partial<Env> = {}) {
   const issuer = makeIssuer();
   const kv = new MemoryKV();
@@ -57,6 +59,7 @@ export function makeService(overrides: Partial<Env> = {}) {
     ZEPHYR_DEV_JWKS: JSON.stringify(issuer.jwks),
     ZEPHYR_ORIGIN: "https://zephyr.houwert.dev",
     APP_REDIRECT_SCHEME: "zephyr",
+    TOKEN_ENCRYPTION_KEY: TEST_TOKEN_KEY,
     STRAVA_CLIENT_ID: "123",
     STRAVA_CLIENT_SECRET: "strava-secret",
     STRAVA_WEBHOOK_VERIFY_TOKEN: "verify-me",

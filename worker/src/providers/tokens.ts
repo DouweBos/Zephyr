@@ -1,4 +1,5 @@
 import type { Activity } from "../activity";
+import { open, seal } from "../crypto";
 import type { Env } from "../env";
 import type { Provider, TokenSet } from "./provider";
 
@@ -8,11 +9,15 @@ const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const tokenKey = (provider: string, userId: string) => `tokens:${provider}:${userId}`;
 
 export async function getTokens(env: Env, provider: string, userId: string): Promise<TokenSet | null> {
-  return env.KV.get<TokenSet>(tokenKey(provider, userId), "json");
+  const key = tokenKey(provider, userId);
+  const sealed = await env.KV.get(key);
+  if (!sealed) return null;
+  return JSON.parse(await open(env.TOKEN_ENCRYPTION_KEY, sealed, key)) as TokenSet;
 }
 
 export async function putTokens(env: Env, provider: string, userId: string, token: TokenSet): Promise<void> {
-  await env.KV.put(tokenKey(provider, userId), JSON.stringify(token));
+  const key = tokenKey(provider, userId);
+  await env.KV.put(key, await seal(env.TOKEN_ENCRYPTION_KEY, JSON.stringify(token), key));
 }
 
 export async function deleteTokens(env: Env, provider: string, userId: string): Promise<void> {

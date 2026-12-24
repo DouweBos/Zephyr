@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { garminWorkoutBody } from "../src/providers/garmin";
+import { getTokens, putTokens } from "../src/providers/tokens";
 import { jsonReply, mockFetch } from "./fetch";
 import { makeService, type Service } from "./helpers";
 import { rawDb } from "./d1";
@@ -44,7 +45,8 @@ describe("provider OAuth flow", () => {
     expect(form.get("code")).toBe("abc");
     expect(form.get("client_secret")).toBe("strava-secret");
 
-    const tokens = JSON.parse(svc.kv.data.get("tokens:strava:user_1")!.value);
+    expect(svc.kv.data.get("tokens:strava:user_1")!.value).not.toContain("at-1");
+    const tokens = (await getTokens(svc.env, "strava", "user_1"))!;
     expect(tokens).toMatchObject({ accessToken: "at-1", refreshToken: "rt-1", athleteId: "4242", athleteName: "Annemiek Rider" });
     expect(tokens.expiresAt).toBe(STRAVA_TOKEN.expires_at * 1000);
     expect(svc.kv.data.has(`oauth-state:${state}`)).toBe(false);
@@ -100,8 +102,8 @@ describe("provider OAuth flow", () => {
   it("refreshes an expired token before pulling activities", async () => {
     const svc = makeService();
     await connectStrava(svc);
-    const stored = JSON.parse(svc.kv.data.get("tokens:strava:user_1")!.value);
-    svc.kv.data.set("tokens:strava:user_1", { value: JSON.stringify({ ...stored, expiresAt: Date.now() - 1000 }) });
+    const stored = (await getTokens(svc.env, "strava", "user_1"))!;
+    await putTokens(svc.env, "strava", "user_1", { ...stored, expiresAt: Date.now() - 1000 });
     const { seen } = mockFetch({
       "POST https://www.strava.com/oauth/token": jsonReply({ ...STRAVA_TOKEN, access_token: "at-2", athlete: undefined }),
       "GET https://www.strava.com/api/v3/athlete/activities": jsonReply([
@@ -112,7 +114,7 @@ describe("provider OAuth flow", () => {
     expect(res.status).toBe(200);
     expect(res.json.activities[0]).toMatchObject({ id: "strava-1", sport: "other", streams: null });
     expect(seen[1].headers.get("authorization")).toBe("Bearer at-2");
-    expect(JSON.parse(svc.kv.data.get("tokens:strava:user_1")!.value).athleteName).toBe("Annemiek Rider");
+    expect((await getTokens(svc.env, "strava", "user_1"))!.athleteName).toBe("Annemiek Rider");
   });
 
   it("404s activities for an unconnected provider and unknown providers", async () => {
@@ -229,8 +231,8 @@ describe("Garmin", () => {
 
   it("pushes a workout with the Training API body shape, then schedules it", async () => {
     const svc = makeService();
-    svc.kv.data.set("tokens:garmin:user_1", {
-      value: JSON.stringify({ accessToken: "g-at", refreshToken: "g-rt", expiresAt: Date.now() + 3_600_000, athleteId: "g1", athleteName: null }),
+    await putTokens(svc.env, "garmin", "user_1", {
+      accessToken: "g-at", refreshToken: "g-rt", expiresAt: Date.now() + 3_600_000, athleteId: "g1", athleteName: null,
     });
     const { seen } = mockFetch({
       "POST https://apis.garmin.com/workoutportal/workout/v2": jsonReply({ workoutId: 777 }),

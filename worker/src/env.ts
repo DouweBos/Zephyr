@@ -8,6 +8,8 @@ export interface Env {
   /** Local only, honoured on localhost: trust this issuer and inline JWKS instead of Clerk. */
   ZEPHYR_DEV_ISSUER?: string;
   ZEPHYR_DEV_JWKS?: string;
+  /** Base64 32-byte AES-GCM key for provider tokens in KV (`openssl rand -base64 32`). */
+  TOKEN_ENCRYPTION_KEY?: string;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
   STRAVA_WEBHOOK_VERIFY_TOKEN?: string;
