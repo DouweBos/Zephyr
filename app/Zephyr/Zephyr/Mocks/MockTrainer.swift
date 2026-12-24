@@ -1,0 +1,67 @@
+// Mocks/MockTrainer.swift
+// Zephyr
+//
+// A trainer that rides itself: power chases the ERG target with a little noise, heart rate lags behind.
+
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class MockTrainer: TrainerControlling {
+    private(set) var state: TrainerState = .idle
+    private(set) var devices: [TrainerDevice] = []
+    private(set) var metrics = TrainerMetrics()
+    private(set) var connectedHeartRate: String?
+    @ObservationIgnored private var target: Int?
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    init(connected: Bool = false) {
+        if connected { connect(Self.kickr) }
+    }
+
+    static let kickr = TrainerDevice(id: UUID(), name: "KICKR CORE 5A1B", kind: .trainer)
+    static let strap = TrainerDevice(id: UUID(), name: "HRM-Pro", kind: .heartRate)
+
+    func startScan() {
+        state = .scanning
+        devices = [Self.kickr, Self.strap]
+    }
+
+    func stopScan() {
+        if state == .scanning { state = .idle }
+    }
+
+    func connect(_ device: TrainerDevice) {
+        if device.kind == .heartRate {
+            connectedHeartRate = device.name
+            return
+        }
+        state = .connected(device.name)
+        connectedHeartRate = Self.strap.name
+        metrics = TrainerMetrics(power: 0, cadence: 0, heartRate: 92, speedKph: 0)
+        task?.cancel()
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                self?.step()
+            }
+        }
+    }
+
+    func disconnect() {
+        task?.cancel()
+        state = .idle
+        connectedHeartRate = nil
+    }
+
+    func setTargetPower(_ watts: Int?) { target = watts }
+
+    private func step() {
+        let goal = Double(target ?? 150)
+        let power = (metrics.power ?? 0) + (goal - (metrics.power ?? 0)) * 0.35 + Double.random(in: -8...8)
+        let hr = (metrics.heartRate ?? 90) + ((95 + power * 0.28) - (metrics.heartRate ?? 90)) / 20
+        metrics = TrainerMetrics(power: max(0, power).rounded(), cadence: (88 + Double.random(in: -3...3)).rounded(),
+                                 heartRate: hr.rounded(), speedKph: (power / 8.5).rounded())
+    }
+}

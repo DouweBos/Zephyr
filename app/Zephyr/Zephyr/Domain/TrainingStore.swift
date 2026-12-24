@@ -1,0 +1,226 @@
+// Domain/TrainingStore.swift
+// Zephyr
+//
+// The rider's profile, plan and history, and everything derived from them: load, fitness, eFTP, today's sessions.
+
+import Foundation
+import Observation
+import ZephyrKit
+
+@MainActor
+@Observable
+final class TrainingStore {
+    private(set) var profile: AthleteProfile
+    private(set) var onboarded: Bool
+    private(set) var plan: TrainingPlan
+    private(set) var activities: [Activity]
+    /// What the last re-plan changed, shown once on Today.
+    private(set) var lastChanges: [ReplanChange] = []
+    private(set) var fitnessSeries: [FitnessPoint] = []
+    private(set) var estimate: CriticalPowerEstimate
+    @ObservationIgnored var changes: [String: Date]
+    @ObservationIgnored private let store: LocalStoring
+    @ObservationIgnored let now: () -> Date
+
+    init(store: LocalStoring, now: @escaping () -> Date = { .now }) {
+        self.store = store
+        self.now = now
+        let snapshot = store.load() ?? .empty
+        profile = snapshot.profile
+        onboarded = snapshot.onboarded
+        activities = snapshot.activities
+        changes = snapshot.changes
+        estimate = CriticalPower.estimate(curve: [:])
+        plan = snapshot.plan ?? TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
+        recompute()
+        if onboarded { refreshPlan() }
+    }
+
+    // MARK: - Derived
+
+    /// The FTP everything is scaled to: the rider's own number, else the estimate, else a conservative default.
+    var ftp: Double {
+        if let override = profile.ftpOverride, override > 0 { return override }
+        return estimate.eFTP > 0 ? estimate.eFTP : 200
+    }
+
+    var today: FitnessPoint? { fitnessSeries.last }
+    var form: Double { today?.form ?? 0 }
+    var formState: FormState { FormState(form: form) }
+    var currentWeek: TrainingWeek? { plan.week(containing: now()) }
+
+    var todaysSessions: [PlannedSession] {
+        currentWeek?.sessions(on: now()).filter { $0.status != .skipped } ?? []
+    }
+
+    /// The next few planned sessions after today, for the "coming up" list.
+    var upcoming: [PlannedSession] {
+        let tomorrow = Calendar.training.startOfDay(for: now()).addingTimeInterval(86_400)
+        return plan.weeks.flatMap(\.sessions)
+            .filter { $0.date >= tomorrow && $0.status == .planned }
+            .sorted { $0.date < $1.date }
+    }
+
+    func session(id: String) -> PlannedSession? { plan.session(id: id) }
+    func activity(id: String?) -> Activity? { id.flatMap { id in activities.first { $0.id == id } } }
+    func week(containing session: PlannedSession) -> TrainingWeek? { plan.week(containing: session.date) }
+
+    var powerCurve90: [Int: Double] { PowerCurve.curve(for: activities, since: now().addingTimeInterval(-90 * 86_400)) }
+    var powerCurveAllTime: [Int: Double] { PowerCurve.curve(for: activities, since: .distantPast) }
+
+    func ftpHistory(weeks: Int = 16) -> [(Date, Double)] {
+        CriticalPower.history(activities: activities, weeks: weeks, endingAt: now())
+    }
+
+    /// Done and planned load per week, for the weekly load chart.
+    func weeklyLoad(weeks: Int = 12) -> [(start: Date, done: Double, planned: Double)] {
+        let calendar = Calendar.training
+        let current = calendar.startOfWeek(for: now())
+        return (-(weeks - 3)...2).compactMap { offset in
+            guard let start = calendar.date(byAdding: .day, value: 7 * offset, to: current),
+                  let end = calendar.date(byAdding: .day, value: 7, to: start) else { return nil }
+            let done = activities.filter { $0.startDate >= start && $0.startDate < end }.reduce(0) { $0 + ($1.tss ?? 0) }
+            let planned = plan.weeks.first { calendar.isDate($0.start, inSameDayAs: start) }?.plannedTSS ?? 0
+            return (start, done, planned)
+        }
+    }
+
+    // MARK: - Profile and plan
+
+    func completeOnboarding(_ profile: AthleteProfile) {
+        self.profile = profile
+        self.profile.updatedAt = now()
+        onboarded = true
+        plan = TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
+        plan = PlanGenerator.extend(nil, profile: profile, fitness: today?.fitness ?? 0, today: now())
+        markChanged("settings", "settings")
+        markChanged("plan", plan.id)
+        persist()
+    }
+
+    /// A settings change re-plans the rest of this week and everything after it.
+    func updateProfile(_ change: (inout AthleteProfile) -> Void) {
+        change(&profile)
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        recompute()
+        guard onboarded else { return persist() }
+        plan = PlanGenerator.regenerateCurrentWeek(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
+        markChanged("plan", plan.id)
+        persist()
+    }
+
+    /// Extends the plan ahead and reconciles this week with what was actually done.
+    func refreshPlan(tired: Bool = false) {
+        plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
+        if let week = currentWeek {
+            let (replanned, changes) = Replanner.replan(week: week, activities: activities, today: now(), profile: profile, tired: tired)
+            if replanned != week {
+                plan.update(replanned)
+                markChanged("plan", plan.id)
+            }
+            if !changes.isEmpty { lastChanges = changes }
+        }
+        persist()
+    }
+
+    func replanTired() { refreshPlan(tired: true) }
+    func dismissChanges() { lastChanges = [] }
+
+    // MARK: - Swaps
+
+    func swap(_ option: SwapOption, session: PlannedSession, reason: String) {
+        guard var week = week(containing: session) else { return }
+        week = SwapAdvisor.apply(option, to: session.id, in: week, reason: reason, profile: profile)
+        plan.update(week)
+        markChanged("plan", plan.id)
+        persist()
+    }
+
+    func revertSwap(session: PlannedSession) {
+        guard var week = week(containing: session) else { return }
+        week = SwapAdvisor.revert(session.id, in: week)
+        plan.update(week)
+        markChanged("plan", plan.id)
+        persist()
+    }
+
+    func setVariant(_ variant: RideVariant, for session: PlannedSession) {
+        guard var week = week(containing: session), let index = week.sessions.firstIndex(where: { $0.id == session.id }),
+              let template = WorkoutLibrary.template(id: session.kind.templateID) else { return }
+        week.sessions[index].kind = .ride(templateID: template.id, variant: variant)
+        week.sessions[index].durationMinutes = template.durationMinutes(for: variant)
+        week.sessions[index].plannedTSS = template.tss(for: variant)
+        plan.update(week)
+        markChanged("plan", plan.id)
+        persist()
+    }
+
+    // MARK: - Activities
+
+    /// Adds activities from any source, scoring them and dropping duplicates of the same ride from another service.
+    @discardableResult
+    func addActivities(_ incoming: [Activity]) -> Int {
+        var added = 0
+        for activity in incoming {
+            let (scored, _) = TrainingLoad.score(activity, ftp: ftp, profile: profile)
+            if let index = activities.firstIndex(where: { $0.id == scored.id }) {
+                activities[index] = scored
+                continue
+            }
+            if let dup = activities.firstIndex(where: { isSameRide($0, scored) }) {
+                // Keep whichever has more data; streams beat summaries.
+                if (scored.streams != nil && activities[dup].streams == nil) || (scored.hasPower && !activities[dup].hasPower) {
+                    activities[dup] = scored
+                }
+                continue
+            }
+            activities.append(scored)
+            markChanged("workout", scored.id)
+            added += 1
+        }
+        activities.sort { $0.startDate < $1.startDate }
+        recompute()
+        refreshPlan()
+        return added
+    }
+
+    func logStrength(_ log: StrengthLog, sessionID: String?) -> Activity {
+        let template = StrengthLibrary.session(id: log.templateID)
+        let activity = Activity(
+            id: "strength-\(log.id)", source: .zephyr, name: template?.name ?? "Strength", sport: .strength,
+            startDate: log.performedAt, durationSec: log.durationMinutes * 60, strength: log, plannedSessionID: sessionID)
+        addActivities([activity])
+        return activities.first { $0.id == activity.id } ?? activity
+    }
+
+    private func isSameRide(_ a: Activity, _ b: Activity) -> Bool {
+        a.source != b.source && a.sport == b.sport && abs(a.startDate.timeIntervalSince(b.startDate)) < 180
+            && abs(a.durationSec - b.durationSec) < 300
+    }
+
+    // MARK: - Plumbing
+
+    func recompute() {
+        let curve = PowerCurve.curve(for: activities, since: now().addingTimeInterval(-90 * 86_400))
+        estimate = CriticalPower.estimate(curve: curve)
+        let start = activities.first?.startDate ?? now()
+        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now())
+    }
+
+    func markChanged(_ kind: String, _ id: String) { changes["\(kind):\(id)"] = now() }
+
+    func persist() {
+        store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: plan, activities: activities, changes: changes))
+    }
+
+    /// Replaces local state wholesale, for sync pulls and the mock session.
+    func replace(profile: AthleteProfile? = nil, plan: TrainingPlan? = nil, activities: [Activity]? = nil, onboarded: Bool? = nil) {
+        if let profile { self.profile = profile }
+        if let plan { self.plan = plan }
+        if let activities { self.activities = activities.sorted { $0.startDate < $1.startDate } }
+        if let onboarded { self.onboarded = onboarded }
+        recompute()
+        persist()
+    }
+}

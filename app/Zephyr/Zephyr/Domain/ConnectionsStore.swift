@@ -1,0 +1,157 @@
+// Domain/ConnectionsStore.swift
+// Zephyr
+//
+// Strava, Garmin and Zwift behind ZephyrKit's provider protocols: connecting, importing rides and sending
+// the coming week's sessions. The planner never sees which provider a ride came from.
+
+import Foundation
+import Observation
+import ZephyrKit
+
+typealias ProviderConnection = ActivitySource & WorkoutDestination
+
+@MainActor
+@Observable
+final class ConnectionsStore {
+    let providers: [ProviderConnection]
+    private(set) var isImporting = false
+    private(set) var lastImport: Date?
+    private(set) var lastDelivery: [ProviderID: Date] = [:]
+    private(set) var zwiftFolder: ZwiftFolderState = .off
+    private(set) var message: String?
+    @ObservationIgnored private let training: TrainingStore
+
+    enum ZwiftFolderState: Equatable {
+        case off
+        case synced(URL, count: Int, at: Date)
+        case failed(String)
+    }
+
+    init(providers: [ProviderConnection], training: TrainingStore) {
+        self.providers = providers
+        self.training = training
+    }
+
+    func provider(_ id: ProviderID) -> ProviderConnection? { providers.first { $0.providerID == id } }
+
+    func refreshStatuses() async {
+        for provider in providers { await provider.refreshStatus() }
+    }
+
+    func authorizationURL(for id: ProviderID) async -> URL? {
+        do {
+            return try await provider(id)?.authorizationURL()
+        } catch {
+            message = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// `zephyr://connections/<id>?status=…` from the Worker's OAuth callback.
+    func handleCallback(_ url: URL) async {
+        guard url.host == "connections", let id = ProviderID(rawValue: url.lastPathComponent), let provider = provider(id) else { return }
+        do {
+            try await provider.completeAuthorization(callback: url)
+            message = "Connected to \(id.name)."
+            await importActivities()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func disconnect(_ id: ProviderID) async {
+        do {
+            try await provider(id)?.disconnect()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func dismissMessage() { message = nil }
+
+    /// Pulls rides from every connected source since the last import (four months the first time).
+    func importActivities() async {
+        guard !isImporting else { return }
+        isImporting = true
+        defer { isImporting = false }
+        let since = lastImport?.addingTimeInterval(-2 * 86_400) ?? Date.now.addingTimeInterval(-120 * 86_400)
+        var incoming: [Activity] = []
+        for provider in providers where provider.status.isConnected && provider.capabilities.contains(.activities) {
+            do {
+                incoming += try await provider.fetchActivities(since: since)
+            } catch {
+                message = "\(provider.providerID.name): \(error.localizedDescription)"
+            }
+        }
+        let added = training.addActivities(incoming)
+        lastImport = .now
+        if added > 0 { message = "Imported \(added) \(added == 1 ? "ride" : "rides")." }
+    }
+
+    /// Ride sessions in the next 7 days with their templates.
+    func upcomingRides(indoorOnly: Bool) -> [(PlannedSession, WorkoutTemplate)] {
+        let end = Date.now.addingTimeInterval(7 * 86_400)
+        let start = Calendar.training.startOfDay(for: .now)
+        return training.plan.weeks.flatMap(\.sessions).compactMap { session in
+            guard session.status == .planned, session.date >= start, session.date < end, session.kind.isRide,
+                  !indoorOnly || session.kind.variant == .indoor,
+                  let template = WorkoutLibrary.template(id: session.kind.templateID) else { return nil }
+            return (session, template)
+        }
+    }
+
+    /// Garmin gets every ride (it guides outdoor ones too); Zwift only the indoor ones, with absolute watts.
+    func sendUpcomingWorkouts() async {
+        let ftp = training.ftp
+        for provider in providers where provider.status.isConnected && provider.capabilities.contains(.workouts) {
+            let rides = upcomingRides(indoorOnly: provider.providerID == .zwift)
+            let workouts = rides.map { PlannedWorkout(session: $0.0, template: $0.1, ftp: ftp) }
+            guard !workouts.isEmpty else { continue }
+            do {
+                let results = try await provider.send(workouts)
+                let sent = results.filter { $0.status == .sent }.count
+                lastDelivery[provider.providerID] = .now
+                message = "Sent \(sent) \(sent == 1 ? "workout" : "workouts") to \(provider.providerID.name)."
+            } catch {
+                message = "\(provider.providerID.name): \(error.localizedDescription)"
+            }
+        }
+        syncZwiftFolder()
+    }
+
+    /// Without Zwift partner access the Mac keeps .zwo files in Zwift's workouts folder in step with the plan.
+    func syncZwiftFolder() {
+        #if os(macOS)
+        guard let directory = Self.zwiftDirectory() else {
+            zwiftFolder = .failed("Zwift isn't installed (no Documents/Zwift/Workouts folder).")
+            return
+        }
+        do {
+            let rides = upcomingRides(indoorOnly: true)
+            try ZwoFolderSync(directory: directory).sync(sessions: rides, ftp: training.ftp)
+            zwiftFolder = .synced(directory, count: rides.count, at: .now)
+        } catch {
+            zwiftFolder = .failed(error.localizedDescription)
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    /// `~/Documents/Zwift/Workouts/<your Zwift id>/`: the numbered folder Zwift made, or a Zephyr one beside them.
+    static func zwiftDirectory() -> URL? {
+        if let override = LaunchOptions.zwiftFolder { return override }
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Zwift/Workouts")
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return nil }
+        let user = entries.filter { $0.allSatisfy(\.isNumber) }.sorted().first
+        return root.appendingPathComponent(user ?? "Zephyr", isDirectory: true)
+    }
+    #endif
+
+    /// A .zwo for sharing from the iPhone (or saving anywhere on the Mac).
+    func zwoFile(for session: PlannedSession) -> URL? {
+        guard let template = WorkoutLibrary.template(id: session.kind.templateID) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(ZwoWriter.fileName(for: session, template: template))
+        try? ZwoWriter.xml(for: template, ftp: training.ftp).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+}

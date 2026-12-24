@@ -1,0 +1,58 @@
+// Models/LaunchOptions.swift
+// Zephyr
+//
+// Dev launch flags, so agents and UI tests can drive the app headlessly.
+
+import Foundation
+import SwiftUI
+
+enum LaunchOptions {
+    private static var defaults: UserDefaults { .standard }
+
+    /// `-ZephyrMock YES`: fixtures, mock providers, weather, trainer and sign-in; no network.
+    static var isMock: Bool { defaults.bool(forKey: "ZephyrMock") }
+    static var tab: AppTab? { defaults.string(forKey: "ZephyrTab").flatMap(AppTab.init(rawValue:)) }
+    /// `-ZephyrOpenSession today` opens today's first session.
+    static var openSession: String? { defaults.string(forKey: "ZephyrOpenSession") }
+    static var action: ZephyrAction? { defaults.string(forKey: "ZephyrAction").flatMap(ZephyrAction.init(rawValue:)) }
+    static var forceOnboarding: Bool { defaults.bool(forKey: "ZephyrOnboarding") }
+    static var signedIn: Bool { defaults.bool(forKey: "ZephyrSignedIn") }
+    static var zwiftFolder: URL? { defaults.string(forKey: "ZephyrZwiftFolder").map { URL(fileURLWithPath: $0) } }
+
+    static var appearance: ColorScheme? {
+        switch defaults.string(forKey: "ZephyrAppearance") {
+        case "dark": .dark
+        case "light": .light
+        default: nil
+        }
+    }
+
+    /// True while running inside Xcode previews or unit tests, where nothing should touch disk or network.
+    static var isSandboxed: Bool {
+        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+}
+
+enum ZephyrPreferences {
+    enum Key {
+        static let receivesBetaUpdates = "ZephyrReceivesBetaUpdates"
+        static let appearance = "ZephyrAppearancePreference"
+        static let autoSyncZwift = "ZephyrAutoSyncZwift"
+        static let autoSendGarmin = "ZephyrAutoSendGarmin"
+    }
+
+    static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
+}
+
+enum AppConfig {
+    static var apiBaseURL: URL {
+        let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrAPIBaseURL") as? String
+        return URL(string: value?.isEmpty == false ? value! : "https://zephyr.houwert.dev")!
+    }
+
+    static var clerkPublishableKey: String? {
+        let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrClerkPublishableKey") as? String
+        return value?.isEmpty == false ? value : nil
+    }
+}
