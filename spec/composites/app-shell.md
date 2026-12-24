@@ -10,8 +10,8 @@ The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPa
 
 Status: observed
 
-- Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library and Connections are reached from Plan and Settings.
-- Signed in, Mac: sidebar with Today, Plan, Progress, Library, Connections, Edge Remote; settings in the Settings window (⌘,).
+- Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library, Sample plans and Connections are reached from Plan and Settings.
+- Signed in, Mac: sidebar with Today, Plan, Progress, Library, Sample Plans, Connections, Edge Remote; settings in the Settings window (⌘,).
 - Signed out, iPhone: tab bar with Sample Plans, Library, Settings (sign-in and appearance only).
 - Signed out, Mac: sidebar with Sample Plans and Library; the Settings window offers sign-in and appearance.
 - A toast floats over the bottom edge, in glass.
@@ -45,7 +45,7 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the Mac, when the user presses ⌘1 to ⌘6, then the matching sidebar item opens. no coverage: menus aren't UI-tested
+- [Mac] Given the Mac, when the user presses ⌘1 to ⌘7, then the matching sidebar item opens. no coverage: menus aren't UI-tested
 - [Mac] [iPhone] Given a toast, when the user taps its close button, then it goes away. preview `Root`
 
 ## Platform notes

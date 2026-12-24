@@ -56,4 +56,22 @@ struct AccessTests {
         #expect(app.onboardingSeed.focus == .climbing)
         #expect(app.onboardingSeed.weeklyHours == 12)
     }
+
+    @Test func signedInRidersKeepSamplePlans() {
+        #expect(AppTab.tabs(signedIn: true, compact: false).contains(.samplePlans))
+        let app = AppSession.mock()
+        #expect(app.isSignedIn)
+        app.select(.samplePlans)
+        app.accountChanged()
+        #expect(app.selectedTab == .samplePlans)
+
+        let rider = app.training.profile
+        app.startSamplePlan(focus: .sprint, hours: 5)
+        #expect(app.showsOnboarding)
+        #expect(!app.showsSignIn)
+        #expect(app.onboardingSeed.focus == .sprint)
+        #expect(app.onboardingSeed.weeklyHours == 5)
+        #expect(app.onboardingSeed.ftpOverride == rider.ftpOverride)
+        #expect(app.onboardingSeed.availability == rider.availability)
+    }
 }

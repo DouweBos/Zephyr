@@ -31,6 +31,9 @@ struct SettingsView: View {
                     NavigationLink { LibraryContent() } label: {
                         Label("Workout library", systemImage: "books.vertical")
                     }
+                    NavigationLink { SamplePlansContent() } label: {
+                        Label("Sample plans", systemImage: AppTab.samplePlans.symbol)
+                    }
                 } }
                 #endif
                 Section("Appearance") {

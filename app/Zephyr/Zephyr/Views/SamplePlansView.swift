@@ -12,12 +12,15 @@ struct SamplePlansView: View {
     }
 }
 
-private struct SamplePlansContent: View {
+struct SamplePlansContent: View {
+    @Environment(AppSession.self) private var app
+
     var body: some View {
         CatalogGate {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    Text("What a cycle looks like for each focus. Sign in to fit one to your fitness and week.")
+                    Text(app.isSignedIn ? "What a cycle looks like for each focus, for a rider starting fresh."
+                         : "What a cycle looks like for each focus. Sign in to fit one to your fitness and week.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                     ForEach(TrainingFocus.allCases) { focus in
@@ -64,6 +67,9 @@ struct SamplePlanDetail: View {
 
     static let hourOptions: [Double] = [5, 8, 12]
 
+    /// A rider with a plan changes theirs; onboarding opens on this focus and these hours with the rest kept.
+    private var switches: Bool { app.isSignedIn && app.training.onboarded }
+
     private var plan: TrainingPlan {
         PlanGenerator.sample(focus: focus, weeklyHours: hours, start: .now)
     }
@@ -86,8 +92,8 @@ struct SamplePlanDetail: View {
         .navigationTitle(focus.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Start this plan") { app.startSamplePlan(focus: focus, hours: hours) }
-                    .accessibilityLabel("Start the \(focus.title) plan at \(Int(hours)) hours a week")
+                Button(switches ? "Switch to this plan" : "Start this plan") { app.startSamplePlan(focus: focus, hours: hours) }
+                    .accessibilityLabel("\(switches ? "Switch to" : "Start") the \(focus.title) plan at \(Int(hours)) hours a week")
             }
         }
     }
@@ -147,6 +153,11 @@ private struct SampleSessionRow: View {
 
 #Preview("Sample plans") {
     SamplePlansView().environment(AppSession.mock(signedIn: false))
+}
+
+#Preview("Sample plan, signed in") {
+    NavigationStack { SamplePlanDetail(focus: .sprint) }
+        .environment(AppSession.preview())
 }
 
 #Preview("Sample plan") {

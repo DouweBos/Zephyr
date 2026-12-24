@@ -28,6 +28,7 @@ final class AppSession {
     var showsSignIn = false
     /// A sample plan the rider chose to start: onboarding begins from its focus and hours.
     private(set) var pendingSample: (focus: TrainingFocus, hours: Double)?
+    @ObservationIgnored private var shownSignedIn: Bool?
     private(set) var toast: String?
     /// How long local changes settle before they sync.
     @ObservationIgnored var autoSyncDelay: Duration = .seconds(5)
@@ -226,9 +227,12 @@ final class AppSession {
 
     /// Signing in shows the rider's own tabs (onboarding first, if there's no plan yet); signing out returns to browsing.
     func accountChanged() {
+        // Sample Plans is in both shells, so only an actual sign-in (not launch) moves the rider to Today.
+        let justSignedIn = shownSignedIn == false && isSignedIn
+        shownSignedIn = isSignedIn
         if isSignedIn {
             showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding || pendingSample != nil
-            if !AppTab.tabs(signedIn: true, compact: false).contains(selectedTab) { selectedTab = .today }
+            if justSignedIn || !AppTab.tabs(signedIn: true, compact: false).contains(selectedTab) { selectedTab = .today }
         } else {
             showsOnboarding = false
             if !AppTab.tabs(signedIn: false, compact: false).contains(selectedTab) { selectedTab = .samplePlans }

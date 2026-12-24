@@ -37,16 +37,16 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Signed out, only browsing: sample plans and the catalog (and, outside the Mac, Settings to sign in).
-    /// Signed in on iPhone, library and connections are reached from Plan and Settings; the Mac keeps settings in
-    /// the Settings window.
+    /// Signed in on iPhone, sample plans, library and connections are reached from Plan and Settings; the Mac keeps
+    /// settings in the Settings window. Sample plans stay so riders can compare focuses before changing theirs.
     static func tabs(signedIn: Bool, compact: Bool) -> [AppTab] {
         #if os(macOS)
-        signedIn ? [.today, .plan, .progress, .library, .connections, .remote] : [.samplePlans, .library]
+        signedIn ? [.today, .plan, .progress, .library, .samplePlans, .connections, .remote] : [.samplePlans, .library]
         #else
         switch (signedIn, compact) {
         case (false, _): [.samplePlans, .library, .settings]
         case (true, true): [.today, .plan, .progress, .settings]
-        case (true, false): [.today, .plan, .progress, .library, .connections, .settings]
+        case (true, false): [.today, .plan, .progress, .library, .samplePlans, .connections, .settings]
         }
         #endif
     }
