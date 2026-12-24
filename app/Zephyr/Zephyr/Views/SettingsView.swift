@@ -1,0 +1,131 @@
+// Views/SettingsView.swift
+// Zephyr
+//
+// Account and sync, training, the rider, weather limits, connections (iPhone), appearance and updates (Mac).
+
+import SwiftUI
+import ZephyrKit
+
+struct SettingsView: View {
+    @Environment(AppSession.self) private var app
+    @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+
+    private var profile: Binding<AthleteProfile> {
+        Binding(get: { app.training.profile }, set: { new in app.training.updateProfile { $0 = new } })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                AccountSection()
+                TrainingFields(profile: profile)
+                RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
+                WeatherFields(thresholds: profile.weather)
+                #if os(iOS)
+                Section("Services") {
+                    NavigationLink { ConnectionsContent() } label: {
+                        Label("Connections", systemImage: "link")
+                    }
+                    NavigationLink { LibraryContent() } label: {
+                        Label("Workout library", systemImage: "books.vertical")
+                    }
+                }
+                #endif
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                }
+                #if os(macOS)
+                UpdatesSection()
+                #endif
+                Section {
+                    Button("Show onboarding again") { app.showsOnboarding = true }
+                } footer: {
+                    Text("Zephyr \(Bundle.main.shortVersion) (\(Bundle.main.buildNumber))")
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Settings")
+        }
+    }
+}
+
+private struct AccountSection: View {
+    @Environment(AppSession.self) private var app
+
+    private var account: AccountStore { app.account }
+
+    var body: some View {
+        Section {
+            switch account.phase {
+            case .loading:
+                ProgressView()
+            case .signedIn:
+                if let profile = account.profile {
+                    HStack(spacing: Theme.Spacing.md) {
+                        Text(profile.initials)
+                            .font(.rowTitle)
+                            .foregroundStyle(Theme.onAccent)
+                            .frame(width: 40, height: 40)
+                            .background(Theme.accent, in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading) {
+                            Text(profile.displayName).font(.rowTitle)
+                            if let email = profile.email { Text(email).font(.caption).foregroundStyle(Theme.textSecondary) }
+                        }
+                    }
+                }
+                LabeledContent("Sync") {
+                    if account.isSyncing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text(account.lastSync.map { $0.formatted(.relative(presentation: .named)) } ?? "Not yet")
+                    }
+                }
+                Button("Sync now") { app.perform(.syncNow) }
+                Button("Sign out", role: .destructive) { app.perform(.signOut) }
+            case .signedOut, .signingIn:
+                Text("Sign in to sync your plan across iPhone and Mac and to connect Strava, Garmin and Zwift.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                Button("Sign in") { app.showsSignIn = true }
+            }
+            if let error = account.error {
+                Text(error).font(.caption).foregroundStyle(Theme.danger)
+            }
+        } header: {
+            Text("Account")
+        }
+    }
+}
+
+#if os(macOS)
+private struct UpdatesSection: View {
+    @Environment(AppUpdater.self) private var updater
+    @AppStorage(ZephyrPreferences.Key.receivesBetaUpdates) private var receivesBeta = false
+
+    var body: some View {
+        Section("Updates") {
+            Toggle("Receive beta updates", isOn: $receivesBeta)
+            Button("Check for Updates") { updater.checkForUpdates() }
+                .disabled(!updater.canCheckForUpdates)
+        }
+    }
+}
+#endif
+
+extension Bundle {
+    var shortVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0" }
+    var buildNumber: String { object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
+}
+
+#Preview("Settings") {
+    SettingsView()
+        .environment(AppSession.preview())
+        #if os(macOS)
+        .environment(AppUpdater())
+        #endif
+}

@@ -1,0 +1,163 @@
+// Components/ProfileFields.swift
+// Zephyr
+//
+// The rider's settings as form sections, shared by Settings and onboarding.
+
+import SwiftUI
+import ZephyrKit
+
+struct FocusPicker: View {
+    @Binding var focus: TrainingFocus
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            ForEach(TrainingFocus.allCases) { option in
+                Button { focus = option } label: {
+                    HStack(spacing: Theme.Spacing.md) {
+                        Image(systemName: option.symbol).frame(width: 28).foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
+                            Text(option.summary).font(.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: focus == option ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(focus == option ? Theme.accent : Theme.textSecondary)
+                    }
+                    .padding(Theme.Spacing.md)
+                    .background(focus == option ? Theme.selectionFill : Theme.subtleFill,
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.row))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(focus == option ? .isSelected : [])
+            }
+        }
+    }
+}
+
+struct AvailabilityEditor: View {
+    @Binding var profile: AthleteProfile
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            ForEach(Weekday.allCases) { day in
+                Stepper(value: Binding(
+                    get: { profile.minutes(on: day) },
+                    set: { profile.availability[day] = $0 }
+                ), in: 0...360, step: 15) {
+                    HStack {
+                        Text(day.title)
+                        Spacer()
+                        Text(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
+                            .font(.monoCaption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .accessibilityLabel("\(day.title) available time")
+                .accessibilityValue(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
+            }
+        }
+    }
+}
+
+struct TrainingFields: View {
+    @Binding var profile: AthleteProfile
+
+    var body: some View {
+        Section("Training") {
+            Picker("Focus", selection: $profile.focus) {
+                ForEach(TrainingFocus.allCases) { Text($0.title).tag($0) }
+            }
+            LabeledContent("Hours per week") {
+                Stepper("\(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) h",
+                        value: $profile.weeklyHours, in: 3...20, step: 0.5)
+            }
+            Stepper("Strength sessions: \(profile.strengthPerWeek) per week", value: $profile.strengthPerWeek, in: 0...2)
+            Picker("Strength equipment", selection: $profile.equipment) {
+                ForEach(Equipment.allCases) { Text($0.title).tag($0) }
+            }
+            Toggle("Smart trainer for indoor rides", isOn: $profile.hasSmartTrainer)
+        }
+        Section {
+            AvailabilityEditor(profile: $profile)
+        } header: {
+            Text("Available time")
+        } footer: {
+            Text("Zephyr fits sessions into these windows and keeps long rides for the days with the most time.")
+        }
+    }
+}
+
+struct RiderFields: View {
+    @Binding var profile: AthleteProfile
+    let estimatedFTP: Double
+
+    var body: some View {
+        Section {
+            LabeledContent("Weight") {
+                Stepper("\(Int(profile.weightKg)) kg", value: $profile.weightKg, in: 35...150, step: 1)
+            }
+            Toggle("Set FTP by hand", isOn: Binding(
+                get: { profile.ftpOverride != nil },
+                set: { profile.ftpOverride = $0 ? (profile.ftpOverride ?? estimatedFTP.rounded()) : nil }
+            ))
+            if let ftp = profile.ftpOverride {
+                LabeledContent("FTP") {
+                    Stepper("\(Int(ftp)) W", value: Binding(get: { ftp }, set: { profile.ftpOverride = $0 }), in: 80...500, step: 5)
+                }
+            }
+            LabeledContent("Max heart rate") {
+                Stepper("\(profile.maxHeartRate) bpm", value: $profile.maxHeartRate, in: 120...230)
+            }
+            LabeledContent("Resting heart rate") {
+                Stepper("\(profile.restingHeartRate) bpm", value: $profile.restingHeartRate, in: 30...100)
+            }
+        } header: {
+            Text("You")
+        } footer: {
+            Text(profile.ftpOverride == nil
+                 ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
+                 : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
+        }
+    }
+}
+
+struct WeatherFields: View {
+    @Binding var thresholds: WeatherThresholds
+
+    var body: some View {
+        Section {
+            LabeledContent("Rain chance above") {
+                Stepper("\(Int(thresholds.maxRainChance * 100))%", value: $thresholds.maxRainChance, in: 0.1...1, step: 0.1)
+            }
+            LabeledContent("Wind above") {
+                Stepper("\(Int(thresholds.maxWindKph)) km/h", value: $thresholds.maxWindKph, in: 15...70, step: 5)
+            }
+            LabeledContent("Colder than") {
+                Stepper("\(Int(thresholds.minTempC))°", value: $thresholds.minTempC, in: -10...15)
+            }
+            LabeledContent("Hotter than") {
+                Stepper("\(Int(thresholds.maxTempC))°", value: $thresholds.maxTempC, in: 22...42)
+            }
+        } header: {
+            Text("Weather swaps")
+        } footer: {
+            Text("Outdoor rides with weather past these limits get a swap card: indoors, strength or a drier day.")
+        }
+    }
+}
+
+#Preview("Profile fields") {
+    @Previewable @State var profile = Fixtures.athlete
+    Form {
+        TrainingFields(profile: $profile)
+        RiderFields(profile: $profile, estimatedFTP: 262)
+        WeatherFields(thresholds: $profile.weather)
+    }
+    .formStyle(.grouped)
+}
+
+#Preview("Focus picker") {
+    @Previewable @State var focus = TrainingFocus.climbing
+    FocusPicker(focus: $focus).padding().background(Theme.background)
+}

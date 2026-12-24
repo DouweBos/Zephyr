@@ -96,6 +96,8 @@ Close gaps continuously:
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
 - [Connections screen](composites/connections-screen.md)
+- [Settings and onboarding](composites/settings-onboarding.md)
+- [Account sign-in](composites/account-sign-in.md)
 
 ### Components
 
@@ -107,3 +109,4 @@ Close gaps continuously:
 - [Trainer pairing](components/trainer-pairing.md)
 - [Fitness chart](components/fitness-chart.md)
 - [Power curve chart](components/power-curve-chart.md)
+- [Profile fields](components/profile-fields.md)

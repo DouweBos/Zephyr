@@ -10,15 +10,19 @@ import ZephyrKit
 struct ZephyrApp: App {
     @State private var app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
     @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+    #if os(macOS)
+    @State private var updater = AppUpdater()
+    #endif
 
     var body: some Scene {
         #if os(macOS)
-        WindowGroup("Zephyr", id: "main") { main.frame(minWidth: 820, minHeight: 600) }
+        WindowGroup("Zephyr", id: "main") { main.environment(updater).frame(minWidth: 820, minHeight: 600) }
             .defaultSize(width: 1120, height: 780)
-            .commands { ZephyrCommands(app: app) }
+            .commands { ZephyrCommands(app: app, updater: updater) }
         Settings {
             SettingsView()
                 .environment(app)
+                .environment(updater)
                 .preferredColorScheme(colorScheme)
                 .frame(width: 560, height: 620)
         }

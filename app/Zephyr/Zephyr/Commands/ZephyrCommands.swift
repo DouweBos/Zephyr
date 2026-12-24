@@ -8,8 +8,13 @@ import SwiftUI
 
 struct ZephyrCommands: Commands {
     let app: AppSession
+    let updater: AppUpdater
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates") { updater.checkForUpdates() }
+                .disabled(!updater.canCheckForUpdates)
+        }
         CommandMenu("Training") {
             Button("Start Today's Ride") { app.perform(.startRide) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])

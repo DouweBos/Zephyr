@@ -1,0 +1,86 @@
+# Settings and onboarding
+
+Onboarding on first launch (focus, time, equipment, the rider, then an optional sign-in) builds the plan; Settings edits the same things later and re-plans from today.
+
+**Level:** composite<br>
+**Leads:** both<br>
+**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md)<br>
+**Used by:** [App shell](app-shell.md)
+
+## Anatomy
+
+Status: observed
+
+Onboarding, one step a page with a progress bar and Back / Continue:
+
+1. Welcome: what Zephyr does, no race date needed.
+2. Focus: all-round, climbing, sprint, endurance.
+3. Time: hours a week and minutes available per weekday.
+4. Equipment: smart trainer, strength equipment, strength sessions per week.
+5. The rider: weight, optional FTP, heart rates.
+6. Account: sign-in, with "Skip and build my plan".
+
+Settings, a grouped form:
+
+1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
+2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
+3. iPhone: Services, with Connections and the workout library.
+4. Appearance: System, Light, Dark.
+5. Mac: Updates, with beta channel and Check for Updates.
+6. Show onboarding again, and the version.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Account loading | Spinner in the account section |
+| Signed out | Why to sign in, Sign in |
+| Signed in | Profile, sync status, Sync now, Sign out |
+| Syncing | Spinner beside Sync |
+| Onboarding, last step, signed in | "Build my plan" |
+| Onboarding, last step, signed out | "Skip and build my plan" |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given onboarding finished, when the plan is built, then this week and the next three exist with the chosen focus. test `SettingsTests.swift#onboardingBuildsAPlan`
+- [Mac] [iPhone] Given fewer hours a week, when the setting changes, then the weeks from today on carry less load, and what's done stays. test `SettingsTests.swift#fewerHoursLowerTheWeek`
+- [Mac] [iPhone] Given no smart trainer, when the weather rules out a ride, then indoor isn't offered. test `SettingsTests.swift#noTrainerMeansNoIndoorSwap`
+- [Mac] [iPhone] Given Settings, when it shows, then every section is present. preview `Settings`
+- [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given signed in, when the user taps Sign out, then the session ends and sync stops. test `SettingsTests.swift#signOutEndsTheSession`
+- [Mac] Given the Mac, when the user turns on beta updates, then Sparkle also offers beta builds. no coverage: Sparkle is off in debug builds
+
+## Platform notes
+
+Status: observed
+
+- **Mac:** Settings is the Settings window (⌘,); Connections and Library are sidebar items instead of rows here; Updates is Mac-only (Sparkle).
+- **iPhone:** Settings is a tab and reaches Connections and the library.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+| iPad     | Unverified | Settings is a sidebar item |
+
+## Open questions
+
+- Should onboarding offer to connect Strava before building the plan, so the first plan uses real fitness? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`

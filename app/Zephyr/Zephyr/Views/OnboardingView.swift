@@ -1,0 +1,113 @@
+// Views/OnboardingView.swift
+// Zephyr
+//
+// First launch: focus, time, equipment and the rider, then the plan is built. No event, no goal date.
+
+import SwiftUI
+import ZephyrKit
+
+struct OnboardingView: View {
+    @Environment(AppSession.self) private var app
+    @State private var step = Step.welcome
+    @State private var profile = AthleteProfile()
+
+    enum Step: Int, CaseIterable { case welcome, focus, time, equipment, rider, account }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ProgressView(value: Double(step.rawValue), total: Double(Step.allCases.count - 1))
+                .tint(Theme.accent)
+                .padding(Theme.Spacing.lg)
+                .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    content
+                }
+                .padding(Theme.Spacing.xl)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .id(step)
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            }
+            footer
+        }
+        .background(Theme.background)
+        .animation(.snappy, value: step)
+        .interactiveDismissDisabled()
+    }
+
+    @ViewBuilder private var content: some View {
+        switch step {
+        case .welcome:
+            Image(systemName: "wind").font(.system(size: 56)).foregroundStyle(Theme.accent).padding(.top, Theme.Spacing.xl)
+            Text("Train like a pro, all year").font(.largeTitle.weight(.semibold))
+            Text("Zephyr builds rolling base, build and recovery blocks around your week, adds strength, "
+                 + "swaps sessions when the weather turns, and adapts every week to what you actually rode. No race date needed.")
+                .foregroundStyle(Theme.textSecondary)
+        case .focus:
+            title("What do you want to get better at?", "This shapes which hard sessions you get. Change it any time.")
+            FocusPicker(focus: $profile.focus)
+        case .time:
+            title("How much time do you have?", "Set the minutes you can ride each day. Zephyr won't plan past them.")
+            Stepper("About \(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) hours a week",
+                    value: $profile.weeklyHours, in: 3...20, step: 0.5)
+                .card()
+            AvailabilityEditor(profile: $profile).card()
+        case .equipment:
+            title("What do you train with?", "Indoor sessions use a smart trainer in ERG; strength sessions match your equipment.")
+            Toggle("I have a smart trainer", isOn: $profile.hasSmartTrainer).card()
+            Picker("Strength equipment", selection: $profile.equipment) {
+                ForEach(Equipment.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .card()
+            Stepper("Strength sessions: \(profile.strengthPerWeek) per week", value: $profile.strengthPerWeek, in: 0...2).card()
+        case .rider:
+            title("A bit about you", "Weight gives W/kg. Leave FTP to Zephyr: it's estimated from your rides once they're imported.")
+            Form { RiderFields(profile: $profile, estimatedFTP: app.training.ftp) }
+                .formStyle(.grouped)
+                .frame(minHeight: 320)
+                .scrollDisabled(true)
+        case .account:
+            SignInView(embedded: true)
+        }
+    }
+
+    private func title(_ text: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text(text).font(.pageTitle)
+            Text(detail).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            if step != .welcome {
+                Button("Back") { move(-1) }.buttonStyle(.bordered)
+            }
+            Spacer()
+            if step == .account {
+                Button(app.account.isSignedIn ? "Build my plan" : "Skip and build my plan") {
+                    Haptics.play(.success)
+                    app.completeOnboarding(profile)
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Button(step == .welcome ? "Get started" : "Continue") { move(1) }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .controlSize(.large)
+        .padding(Theme.Spacing.lg)
+        .background(.bar)
+    }
+
+    private func move(_ delta: Int) {
+        Haptics.play(.tap)
+        step = Step(rawValue: step.rawValue + delta) ?? step
+    }
+}
+
+#Preview("Onboarding") {
+    OnboardingView().environment(AppSession.preview(onboarded: false))
+}
