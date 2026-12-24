@@ -5,21 +5,19 @@ compatibility_flags = ["nodejs_compat"]
 
 routes = [{ pattern = "zephyr.houwert.dev", custom_domain = true }]
 
-# Create with `wrangler d1 create zephyr` and paste the id here.
 [[d1_databases]]
 binding = "DB"
 database_name = "zephyr"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "db663738-8ac7-4414-97bf-b349c914583c"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "FIT"
 bucket_name = "zephyr-fit"
 
-# Create with `wrangler kv namespace create zephyr` and paste the id here.
 [[kv_namespaces]]
 binding = "KV"
-id = "00000000000000000000000000000000"
+id = "3512dea65a164db18ba228ae94b54c36"
 
 [vars]
 ZEPHYR_ORIGIN = "https://zephyr.houwert.dev"
