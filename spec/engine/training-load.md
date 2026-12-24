@@ -22,16 +22,16 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| NP rolling window | 30 s | convention: Coggan normalized power |
-| TSS at an hour at FTP | 100 | convention: Coggan TSS |
-| Fitness time constant | 42 days | convention: Coggan performance management chart |
-| Fatigue time constant | 7 days | convention: Coggan performance management chart |
-| Threshold HR estimate | 90% of max HR | unreviewed |
-| hrTSS cap | 1.15 × threshold HR | unreviewed |
-| Average-HR uplift | 3% | unreviewed |
-| Unmeasured ride load | 50 TSS/h | unreviewed |
-| Form bands | ≥5, −10, −30 | unreviewed |
-| Safe ramp rate | ~8 fitness/week | unreviewed |
+| NP rolling window | 30 s | convention: Coggan normalized power; no published validation found |
+| TSS at an hour at FTP | 100 | convention: Coggan TSS [E11]; tracks fitness gains about as well as TRIMP [E1] [E7] |
+| Fitness time constant | 42 days | convention: Coggan performance management chart, a nominal default [E11]; fitted constants vary widely [E5] [E6] |
+| Fatigue time constant | 7 days | convention: Coggan performance management chart; 4–12 days fits some riders better [E11]; individual constants unstable [E4] [E5] |
+| Threshold HR estimate | 90% of max HR | convention: Zephyr fallback; fixed %HRmax anchors vary widely [E8], a measured threshold HR is stable [E9] |
+| hrTSS cap | 1.15 × threshold HR | convention: Zephyr; HR and power loads correlate but on different scales [E2] [E3] |
+| Average-HR uplift | 3% | convention: Zephyr |
+| Unmeasured ride load | 50 TSS/h | convention: Zephyr |
+| Form bands | ≥5, −10, −30 | convention: Coggan treats about −10 to +10 as neutral [E11]; weak link to readiness [E6] |
+| Safe ramp rate | ~8 fitness/week | convention: Friel, 5–8 a week [E12]; experiments use % of weekly load [E10] |
 
 ## Rules
 
@@ -46,18 +46,35 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Sanders D, Abt G, Hesselink MKC, Myers T, Akubat I (2017). Methods of Monitoring Training Load and Their Relationships to Changes in Fitness and Performance in Competitive Road Cyclists. IJSPP. doi:10.1123/ijspp.2016-0454. Supports: TSS related to threshold-power gains about as well as iTRIMP; individualised TRIMPs did better for time-trial gains (15 well-trained cyclists). Grade: limited
+- [E2] van Erp T, Foster C, de Koning JJ (2019). Relationship Between Various Training-Load Measures in Elite Cyclists During Training, Road Races, and Time Trials. IJSPP. doi:10.1123/ijspp.2017-0722. Supports: TSS correlates almost perfectly with HR and RPE loads but on a different slope, and less well in races (21 pros, 11,655 sessions). Grade: limited
+- [E3] Vermeire KM, Van de Casteele F, Gosseries M, Bourgois JG, Ghijs M, Boone J (2021). The Influence of Different Training Load Quantification Methods on the Fitness-Fatigue Model. IJSPP. doi:10.1123/ijspp.2020-0662. Supports: load methods fit equally well but evolve differently and aren't interchangeable. Grade: limited
+- [E4] Vermeire K, Ghijs M, Bourgois JG, Boone J (2022). The Fitness-Fatigue Model: What's in the Numbers? IJSPP. doi:10.1123/ijspp.2021-0494. Supports: fitted parameters depend on start values, method and load input; avoid general constants. Grade: practice
+- [E5] Hellard P et al. (2006). Assessing the limitations of the Banister model in monitoring training. J Sports Sci. doi:10.1080/02640410500244697. Supports: good fit but very wide time-constant intervals (fitness about 38 d, 17–59; fatigue about 19 d, 6–32) in 9 elite swimmers. Grade: limited
+- [E6] Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F (2025). Statistical flaws of the fitness-fatigue sports performance prediction model. Sci Rep. doi:10.1038/s41598-025-88153-7. Supports: ill-conditioned model; the fatigue term adds no out-of-sample prediction, so form isn't a day-level predictor. Grade: moderate
+- [E7] Gallo G et al. (2023). Relationships between training dose and record power outputs in professional road cyclists. Biol Sport. doi:10.5114/biolsport.2023.114284. Supports: TSS only weakly related to monthly record powers (46 WorldTour riders). Grade: limited
+- [E8] Meixner B, Filipas L, Holmberg HC, Sperlich B (2025). Zone 2 Intensity: individual variability in submaximal intensity boundaries. Transl Sports Med. doi:10.1155/tsm2/2008291. Supports: fixed %HRmax markers miss measured thresholds widely (50 cyclists; zone 2, not LTHR). Grade: limited
+- [E9] Lucía A, Hoyos J, Pérez M, Chicharro JL (2000). Heart rate and performance parameters in elite cyclists. MSSE. doi:10.1097/00005768-200010000-00018. Supports: heart rate at the thresholds stays stable across a season (13 pros). Grade: limited
+- [E10] Woods AL et al. (2018). The effects of intensified training on resting metabolic rate, body composition and performance in trained cyclists. PLoS One. doi:10.1371/journal.pone.0191644. Supports: weekly load at 120–150% of baseline caused overreaching that reversed with recovery (13 trained cyclists). Grade: limited
+- [E11] Coggan A (2023). The Science of the Performance Manager. TrainingPeaks. https://www.trainingpeaks.com/learn/articles/the-science-of-the-performance-manager/. Supports: TSS and the PMC are Banister's model with 42/7 as nominal defaults; some riders fit 4–5 or 10–12 day fatigue; about ±10 TSB is neutral. Grade: practice
+- [E12] Friel J (2026). Why Ramp Rate Is an Important Training Metric. TrainingPeaks. https://www.trainingpeaks.com/learn/articles/why-ramp-rate-is-an-important-training-metric/. Supports: 5–8 fitness points a week for most athletes, above 10 only briefly, from coaching experience. Grade: practice
 
-- That 42/7-day constants describe fitness and fatigue well enough for amateurs, and what the impulse-response literature says about individual constants.
-- How well TSB predicts readiness and performance on the day.
-- Whether hrTSS with a 90%-of-max threshold tracks power TSS closely enough to mix the two.
-- A safe weekly ramp rate for amateurs.
+Disagreements and gaps:
+
+- NP, IF and TSS have no published origin or validation paper; as a dose measure TSS is about as good as TRIMP, not better [E1] [E7].
+- 42/7 are nominal defaults [E11]; fitted constants are wide and unstable [E5] [E6], and experts advise against general constants [E4].
+- Form doesn't predict performance on the day out of sample [E6]; the bands are guidance only.
+- HR and power load correlate but aren't on one scale [E2] [E3]; nothing supports 90% of max HR as threshold HR [E8], nor the 1.15 cap, 3% uplift or 50 TSS/h guess.
+- The safe ramp rate is coaching practice [E12].
 
 ## Open questions
 
-- Should the time constants adapt to the rider (age, training history)? Owner: Douwe.
+- Should the time constants adapt to the rider (age, training history)? A fatigue-constant setting (4–12 days) is the simplest step [E11], ahead of per-rider fitting [E4] [E5]. Owner: Douwe.
+- Threshold HR: ask for a measured or test-derived value and keep 90% of max only as a labelled fallback [E8] [E9]. Owner: Douwe.
+- Weeks mixing HR- and power-based load: flag them, since the two aren't on one scale [E2] [E3]. Owner: Douwe.
+- Ramp-rate warning: advisory, and lower at low fitness [E12]. Owner: Douwe.
 
 ## Implementations
 

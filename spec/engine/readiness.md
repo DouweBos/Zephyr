@@ -23,14 +23,14 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Baseline | 75 | unreviewed |
-| Form weight | 1.2 per TSB point, −45 to +20 | unreviewed |
-| Load spike ratio | fatigue > 1.3 × fitness | unreviewed |
-| Spike penalty | 50 per unit, max 20 | unreviewed |
-| Big day | > 1.5 × fitness and > 80 TSS, −8 | unreviewed |
-| Days in a row | ≥ 5 days of ≥ 20 TSS, −5 | unreviewed |
-| Bands | ready ≥ 70, steady ≥ 50 | unreviewed |
-| History needed | 14 days, fitness ≥ 3 | unreviewed |
+| Baseline | 75 | convention: Zephyr, no literature basis exists |
+| Form weight | 1.2 per TSB point, −45 to +20 | convention: Zephyr; TSB as a readiness predictor is contested [E1] [E2] |
+| Load spike ratio | fatigue > 1.3 × fitness | convention: team-sport ACWR injury figure [E3]; contested [E4] [E5] [E6] |
+| Spike penalty | 50 per unit, max 20 | convention: Zephyr |
+| Big day | > 1.5 × fitness and > 80 TSS, −8 | convention: Zephyr |
+| Days in a row | ≥ 5 days of ≥ 20 TSS, −5 | convention: coaching practice; recovery principle [E12], no evidence on a day count |
+| Bands | ready ≥ 70, steady ≥ 50 | convention: Zephyr |
+| History needed | 14 days, fitness ≥ 3 | convention: Zephyr |
 
 ## Rules
 
@@ -43,16 +43,34 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F (2025). Statistical flaws of the fitness-fatigue sports performance prediction model. Sci Rep. doi:10.1038/s41598-025-88153-7. Supports: contradicts form as a predictor; the fatigue term added no out-of-sample prediction in two datasets. Grade: moderate
+- [E2] Hellard P et al. (2006). Assessing the limitations of the Banister model in monitoring training. J Sports Sci. doi:10.1080/02640410500244697. Supports: partly contradicts form as a predictor; good fit but ill-conditioned with wide parameter intervals (9 elite swimmers). Grade: limited
+- [E3] Gabbett TJ (2016). The training–injury prevention paradox: should athletes be training smarter and harder? Br J Sports Med 50:273–280. doi:10.1136/bjsports-2015-095788. Supports: origin of the 0.8–1.3 / ≥1.5 ratio figures, for injury in elite team sports, not cycling performance. Grade: limited
+- [E4] Maupin D, Schram B, Canetti E, Orr R (2020). The Relationship Between Acute:Chronic Workload Ratios and Injury Risk in Sports: A Systematic Review. Open Access J Sports Med. doi:10.2147/OAJSM.S231405. Supports: a heterogeneous, moderate-quality trend for lowest injury risk at 0.8–1.3, team sports. Grade: limited
+- [E5] Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ (2020). Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. IJSPP. doi:10.1123/ijspp.2019-0864. Supports: contradicts using the ratio in load management at all. Grade: moderate
+- [E6] Impellizzeri FM, Woodcock S, Coutts AJ, Fanchini M, McCall A, Vigotsky AD (2021). What Role Do Chronic Workloads Play in the Acute to Chronic Workload Ratio? Time to Dismiss ACWR and Its Underlying Theory. Sports Med. doi:10.1007/s40279-020-01378-6. Supports: contradicts the spike penalty; fixed or random chronic loads reproduce the effect and the ratio predicts no better than chance. Grade: moderate
+- [E7] Saw AE, Main LC, Gastin PB (2016). Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review. Br J Sports Med 50:281–291. doi:10.1136/bjsports-2015-094758. Supports: subjective wellness tracks load better than objective markers; resting HR largely unresponsive. Grade: moderate
+- [E8] Nuuttila OP, Uusitalo A, Kokkonen VP, Weerarathna N, Kyröläinen H (2024). Monitoring fatigue state with heart rate-based and subjective methods during intensified training in recreational runners. Eur J Sport Sci. doi:10.1002/ejsc.12115. Supports: self-rated readiness and nocturnal HR separated overreached recreational athletes from those who adapted. Grade: limited
+- [E9] Düking P et al. (2021). Monitoring and adapting endurance training on the basis of heart rate variability monitored by wearable technologies: a systematic review with meta-analysis. J Sci Med Sport. doi:10.1016/j.jsams.2021.04.012. Supports: HRV-guided training gives a small, non-significant performance benefit and fewer non-responders. Grade: moderate
+- [E10] Bosquet L, Merkari S, Arvisais D, Aubert AE (2008). Is heart rate a convenient tool to monitor over-reaching? A systematic review of the literature. Br J Sports Med. doi:10.1136/bjsm.2007.042200. Supports: resting HR changes after overload sit within day-to-day noise. Grade: moderate
+- [E11] Buchheit M (2014). Monitoring training status with HR measures: do all roads lead to Rome? Front Physiol. doi:10.3389/fphys.2014.00073. Supports: near-daily HRV against the rider's own rolling baseline, alongside logs and questionnaires. Grade: practice
+- [E12] Meeusen R et al. (2013). Prevention, diagnosis, and treatment of the overtraining syndrome: ECSS/ACSM joint consensus. MSSE. doi:10.1249/MSS.0b013e318279a10a. Supports: overload needs recovery; no single marker detects overtraining. Grade: practice
 
-- How well TSB alone predicts readiness or performance on the day, and whether acute:chronic load ratios (and 1.3 as a threshold) say anything useful for injury, illness or performance in cyclists.
-- Whether subjective wellness, HRV or resting heart rate would improve a load-only score enough to ask for them.
+Disagreements and gaps:
+
+- No study opened validates form (TSB) as readiness on the day in cyclists; the fitness-fatigue model fits after the fact but doesn't predict [E1] [E2]. The score is a load-context indicator, not a validated prediction.
+- The load spike rests on the acute:chronic ratio, whose thresholds come from team-sport injury data [E3] [E4] and which recent analyses argue against using at all [E5] [E6].
+- Subjective readiness is the best-supported addition [E7] [E8]; HRV helps a little [E9] [E11]; resting HR alone is noise [E10].
+- Nothing found on how many training days in a row is too many; tolerance varies between riders [E8].
 
 ## Open questions
 
-- Should the rider be able to report how they feel to adjust the score? Owner: Douwe.
+- Should the rider be able to report how they feel to adjust the score? A one-tap "how ready do you feel" (and soreness) is the best-supported input [E7] [E8], and could outweigh the fixed streak rule. Owner: Douwe.
+- Load spike: drop the acute:chronic ratio penalty [E5] [E6], or replace it with this week's load against the rider's own recent weeks, labelled as convention. Owner: Douwe.
+- Wording: present the score as load-based readiness, not a prediction, since form doesn't predict performance on the day [E1]. Owner: Douwe.
+- HRV from Health against a 7-day baseline as an optional iPhone input [E9] [E11]; not resting HR alone [E10]. Owner: Douwe.
 
 ## Implementations
 
