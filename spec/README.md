@@ -93,6 +93,7 @@ Close gaps continuously:
 - [Plan screen](composites/plan-screen.md)
 - [Library screen](composites/library-screen.md)
 - [Indoor ride](composites/indoor-ride.md)
+- [Strength session](composites/strength-session.md)
 
 ### Components
 

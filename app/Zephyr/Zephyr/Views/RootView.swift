@@ -22,7 +22,7 @@ struct RootView: View {
         .tint(Theme.accent)
         .overlay(alignment: .bottom) { toast }
         .sheet(item: Binding(get: { app.strength }, set: { if $0 == nil { app.closeStrength() } })) { target in
-            StrengthSessionView(target: target)
+            StrengthSessionView(target: target, training: app.training)
         }
         .rideCover(isPresented: Binding(get: { app.ride != nil }, set: { if !$0 { app.closeRide() } })) {
             if let ride = app.ride { IndoorRideView(ride: ride) }
