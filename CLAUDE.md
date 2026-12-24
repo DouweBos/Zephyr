@@ -35,7 +35,7 @@ xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -dest
 - For local builds without the maintainer's team, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` or set your own in `Config/Zephyr.local.xcconfig`.
 - UI tests run only on request; they take over the screen.
 
-Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weather and sign-in. `-ZephyrTab today|plan|progress|strength|connections|settings` picks the tab (Mac: sidebar item). `-ZephyrOpenSession today` opens today's session. `-ZephyrAction <ZephyrAction rawValue>` (e.g. `startRide`, `replanTired`, `syncNow`) runs once launched. `-ZephyrOnboarding YES` shows onboarding. `-ZephyrSignedIn YES` starts the mock signed in. `-ZephyrAppearance dark|light` forces an appearance. `-ZephyrZwiftFolder <path>` writes .zwo files there instead of `~/Documents/Zwift/Workouts`.
+Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weather and sign-in. `-ZephyrTab today|plan|progress|library|connections|remote|settings` picks the tab (Mac: sidebar item; `remote` is Mac-only). `-ZephyrOpenSession today` opens today's session. `-ZephyrAction <ZephyrAction rawValue>` (e.g. `startRide`, `replanTired`, `syncNow`) runs once launched. `-ZephyrOnboarding YES` shows onboarding. `-ZephyrSignedIn YES` starts the mock signed in. `-ZephyrAppearance dark|light` forces an appearance. `-ZephyrZwiftFolder <path>` writes .zwo files there instead of `~/Documents/Zwift/Workouts`.
 
 ## Development Guidelines
 

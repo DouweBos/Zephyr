@@ -125,6 +125,7 @@ final class AppSession {
         _ = await (weatherRefresh, statuses)
         if let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
+        connections.syncZwiftFolder()
     }
 
     func handleOpenURL(_ url: URL) async {
@@ -158,6 +159,7 @@ final class AppSession {
             show(message)
             connections.dismissMessage()
         }
+        connections.syncZwiftFolder()
     }
 
     func perform(_ action: ZephyrAction) {
