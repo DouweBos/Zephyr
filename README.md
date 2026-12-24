@@ -1,59 +1,82 @@
 # Zephyr
 
-# Zephyr: train like a pro, whatever the weather
+Train like a pro, whatever the weather. Zephyr is a cycling coach for Mac, iPhone and iPad that gets you steadily stronger the way pros train, with no event to aim at: a continuous plan of rolling base, build and recovery weeks, strength work for cyclists, and sessions that swap themselves around the weather.
 
-Build the complete app in this run, not a scaffold. Platforms: iPhone and Mac (one multiplatform target; iPad comes along via the blueprint but is not a design focus). Bundle id prefix dev.houwert.zephyr.
+## Features
 
-## How to run this build (overrides the blueprint where they conflict)
-- One-shot it. Do not stop to ask the user anything and do not wait for confirmations: not for specs, platform choices, names, integrations or design. Decide, note the decision in the final report, and keep going. Mistakes get fixed later.
-- Specs: write each feature's spec before its code as the blueprint says, keep them `Status: observed`, and move straight on to building. List them in the final report for review.
-- Integrations (Strava, Garmin, Zwift, Clerk, Cloudflare): build them fully against their documented APIs, behind interfaces, with Mock providers for previews, tests and dev launch flags. Do not wait for API keys, partner approval or live testing; the app must build, run and be fully usable with the mocks. Put every key, secret and approval needed in the final report.
-- Work through the whole feature list below before release plumbing. Only stop early if you run out of time, and then report exactly what's left.
+- **Adaptive, goal-free plan.** Pick a focus (all-round, climbing, sprint, endurance), weekly hours, the days you can ride, your equipment and whether you have a smart trainer. Zephyr lays out four-week cycles (base → build → recovery) that nudge your load up every cycle, and re-plans the rest of the week when you miss a session, ride extra or feel tired.
+- **Fitness, fatigue and form** (CTL/ATL/TSB) from every ride, with power-based TSS and a heart-rate fallback.
+- **eFTP without tests**, from your mean-max power curve with a critical-power fit; zones follow it automatically.
+- **~150 structured sessions** (endurance to sprints), each with an outdoor variant (ranges and cues) and an indoor ERG variant.
+- **Strength for cyclists**: squats, deadlifts, lunges, step-ups, core and plyometrics in gym, home and no-equipment versions; foundation sessions in base weeks, maintenance in build weeks, logged as sets × reps × weight and counted toward fatigue.
+- **Weather swaps**: the forecast for each outdoor session is checked against your limits (rain, wind, cold, heat). When it fails, one tap rides it indoors, does a load-equivalent strength session instead, or moves it to a drier day. Every swap can be undone.
+- **Connections**: Strava (import, live webhook), Garmin Connect (import, planned workouts sent to your device), Zwift (import and the next 7 days of indoor sessions in Zwift; without partner access, .zwo files kept in step in Zwift's workouts folder on the Mac, or shared from the iPhone).
+- **Indoor rides**: control a smart trainer over Bluetooth FTMS in ERG mode, with a live interval view, on Mac and iPhone; the ride is saved as an activity.
+- **Garmin Edge as a remote** (Mac): the Edge shows pages the Mac defines (workout, Zwift controls, media, swap to strength) and sends button presses back over Bluetooth.
+- **Accounts and sync**: sign in with Apple, Google or email (Clerk); plans are made on-device and synced through Zephyr's Cloudflare Worker.
 
-## Product
-A cycling coach for getting steadily stronger the way pros train, with no event goal. Like JOIN's adaptive plans, but goal-free and continuous, with strength training and weather-aware swaps. Use our own name and branding only.
+## Requirements
 
-### Training model (ZephyrKit, platform-neutral, unit-tested)
-- User picks a focus (all-round, climbing, sprint, endurance), weekly hours and per-day availability, equipment (gym/home/none) and whether they have a smart trainer.
-- Continuous pro-style periodization: rolling polarized blocks (base → build → recovery week), each cycle nudging load up.
-- Fitness/fatigue/form (CTL/ATL/TSB) from completed activities (power-based TSS, HR fallback).
-- eFTP estimated from the mean-max power curve (critical power), no tests needed; zones update automatically.
-- Weekly re-plan: missed, extra or tired days reshuffle the rest of the week.
-- Workout library of ~150 structured sessions (endurance, tempo, sweet spot, threshold, VO2max, anaerobic, sprints), each with outdoor and indoor (ERG) variants, defined as data.
+- macOS 15+ or iOS/iPadOS 18+
+- Xcode 26+ to build (Swift tools 6.2)
+- Node 20+ for the Worker and the spec check
 
-### Strength training
-- 1-2 cyclist-specific sessions a week in base, maintenance in build (squats, deadlifts, lunges, step-ups, core, plyometrics), each in gym/home/no-equipment variants.
-- Logged as sets × reps × weight with an estimated training load that counts toward fatigue.
+## Building from source
 
-### Weather swaps
-- Forecast via WeatherKit for each planned outdoor session against user thresholds (rain chance, wind, cold, heat).
-- When it fails: offer (1) the indoor version of the same session if they have a trainer, (2) a load-equivalent strength session, (3) moving it to a drier day this week. Swaps are one tap and reversible.
+```sh
+git clone https://github.com/DouweBos/Zephyr.git && cd Zephyr
+swift build && swift test   # ZephyrKit
+cd app/Zephyr
+xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build \
+  -destination 'platform=macOS,arch=arm64' build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+open build/Build/Products/Debug/Zephyr.app --args -ZephyrMock YES
+```
 
-### Connections (all behind interfaces so more can be added)
-- ZephyrKit protocols: `ConnectionProvider` (auth, status, capabilities), `ActivitySource` (fetch/pushed completed activities), `WorkoutDestination` (send planned sessions). One normalized `Activity` model (power, HR, cadence, GPS, laps). The planner never knows the source.
-- Worker side: one module per provider (OAuth token exchange, webhook, mapping) behind a common provider interface and route pattern.
-- Required in v1:
-  - Strava: OAuth, activity import, webhook through the Worker.
-  - Garmin Connect: OAuth, activity import, push planned workouts to the Garmin device via the Training API.
-  - Zwift: via Zwift's partner Training/Link API (as JOIN does): import Zwift rides and keep the next 7 days of indoor sessions synced to Zwift automatically, with absolute watt targets from Zephyr's eFTP. Fallback that works without approval: on the Mac, write each indoor session as a `.zwo` into `~/Documents/Zwift/Workouts/<id>/` and keep it in step; on iPhone, share as `.zwo`.
+iOS simulator: `xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'generic/platform=iOS Simulator' build`. Tests: `... test -only-testing:ZephyrTests` on macOS. Use your own team and bundle id prefix in `app/Zephyr/Config/Zephyr.local.xcconfig`.
 
-### Indoor riding
-- Smart-trainer control over Bluetooth FTMS on iPhone and Mac with ERG mode, live interval view (target watts, power, HR, cadence, time left, next interval), and saving the ride as an activity.
+`-ZephyrMock YES` runs the whole app on fixtures (a rider four months into training, a rainy forecast, mock providers, mock sign-in with code `424242`), with no network.
 
-### Standout feature: Garmin Edge as a remote (port Freewheel)
-- Port the proof of concept at /Users/douwe/Work/Houwert/Projects/Freewheel (read its README, garmin/ Monkey C app and mac/ Python server; it has no git history, read the files directly).
-- Mac: reimplement mac/server.py + link.py natively in Swift as a CoreBluetooth peripheral in the Zephyr Mac app, keeping Freewheel's text protocol and 20-byte framing.
-- Edge: move the Connect IQ app into `garmin/` in this repo, renamed to Zephyr, staying a generic page renderer (the Mac defines pages).
-- Pages: Workout (current interval, target watts, time left, next; buttons: skip interval, pause ERG, ±5% intensity), Zwift controls, Media (Music/Apple TV from Freewheel), and "Swap to strength".
-- Report the Connect IQ build/sideload steps and Bluetooth/Automation permissions.
+The Worker: `cd worker && npm install && npm test`, `npm run dev` for `wrangler dev`. See [worker/README.md](worker/README.md). The Edge app: see [garmin/README.md](garmin/README.md).
 
-### Accounts and backend (like Argus)
-- Clerk sign-in (Apple, Google, email) on clerk.houwert.dev through a `ZephyrAuth` module using clerk-ios `ClerkKit`, modeled on Argus's `clients/apple/ArgusAuth` and `ArgusCore/Account`.
-- Cloudflare Worker in this repo (e.g. `worker/`, TypeScript, wrangler) at zephyr.houwert.dev, modeled on Proteus's worker (apps/web/worker) and houwert.dev's `server/argus-account` (Clerk session verification, D1 migrations, rate limiting). Bindings: D1 (users, settings, plans, completed workouts, strength logs), R2 (FIT files), KV (rate limits, provider tokens). Include tests and a `wrangler dev` setup.
-- Offline-first: plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges) and webhooks.
+UX specs live in [`spec/`](spec/README.md); check them with `npx tsx scripts/check-specs.ts`.
 
-## UI
-Pretty, modern and Apple-Design-Award-worthy: native SwiftUI, platform-appropriate navigation (iPhone tab bar; Mac sidebar + toolbar), Liquid Glass materials where Apple's own apps use them, SF Symbols, Swift Charts for fitness/form, power curve and weekly load, smooth matched transitions, haptics on iPhone, full light/dark, Dynamic Type and accessibility labels. Use Mirage's design system as the starting point (/Users/douwe/Work/Houwert/Projects/Mirage: app/Mirage/Mirage/DesignSystem — Theme, CardSurface, Glass, GlassControls, HeroTransition, Banner, EmptyStateView, and its CLAUDE.md design rules), but a bit less splashy: calmer surfaces, restraint with glass and color, one confident accent, data-forward typography. Key screens: Today (the session, weather swap card, form), Plan (week and block), Session detail, Indoor ride, Strength session, Progress (fitness/fatigue/form, eFTP, power curve), Connections, Settings/onboarding. Realistic mock data so every screen looks finished in previews and with `-ZephyrMock YES`.
+## Architecture
 
-## Release
-Mac via Sparkle (Developer ID), iPhone via TestFlight, per the blueprint. No StoreKit subscriptions in v1.
+```
+Packages/ZephyrKit   UI-free engine: models, workout + strength libraries, metrics, planner, weather, connections, remote, trainer
+Packages/ZephyrAuth  Clerk sign-in behind ZephyrKit's AccountAuthenticating
+app/Zephyr/Zephyr    the SwiftUI app (one target for macOS and iOS)
+worker/              Cloudflare Worker: Clerk verification, sync (D1), FIT files (R2), provider OAuth + tokens (KV), webhooks
+garmin/              Connect IQ app: a generic page renderer for the Edge remote
+```
+
+### App directory structure
+
+```
+Zephyr/
+├── Commands/        # Menu bar commands and ZephyrAction, dispatched through AppSession.handle(_:)
+├── Components/      # Session card, workout profile, charts, metric tiles, weather card
+├── DesignSystem/    # Theme, cards, glass, banners, empty states, hero transitions, haptics
+├── Domain/          # AppSession and stores; platform services: WeatherKit, Bluetooth trainer, Edge remote, Zwift folder
+├── Mocks/           # Mock trainer, weather and the -ZephyrMock session
+├── Models/          # App-only value types (tabs, preferences, launch options)
+├── Views/           # Today, Plan, Session, Ride, Strength, Progress, Connections, Settings, Onboarding, Account, Remote
+├── Updates/         # Sparkle (macOS only)
+└── Utilities/       # Persistence, logging
+```
+
+### Key patterns
+
+- **Engine in ZephyrKit**: everything that can be computed is, in a platform-neutral package with tests. The app only adds UI and platform services.
+- **Protocol-driven**: views and stores depend on `AccountAuthenticating`, `ConnectionProvider`/`ActivitySource`/`WorkoutDestination`, `WeatherProviding`, `TrainerControlling`, each with a mock.
+- **Offline-first**: `LocalStore` keeps the profile, plan, activities and strength logs on disk; `SyncEngine` pushes and pulls them through the Worker, last write wins.
+- **The planner never knows the source**: every provider maps to one normalized `Activity` (power, HR, cadence, GPS, laps).
+
+### Data flow
+
+```
+Strava / Garmin / Zwift ─▶ Worker ─▶ ZephyrAPI ─▶ ConnectionsStore ─▶ TrainingStore ─▶ Views
+Trainer (FTMS) ─▶ RideViewModel ─▶ RideRecorder ─────────────────────▶ TrainingStore
+TrainingStore: activities → TSS → fitness/fatigue/form, power curve → eFTP → plan (PlanGenerator + Replanner)
+WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / revert
+```

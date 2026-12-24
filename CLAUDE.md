@@ -1,0 +1,105 @@
+# Zephyr
+
+A cycling coach for macOS, iPhone and iPad, built with SwiftUI: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
+
+**Agent brief.** One multiplatform target (macOS 15, iOS 18). Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+
+## Repository layout
+
+```
+Packages/ZephyrKit/     # the UI-free engine (training model, library, metrics, planner, weather, connections, remote, trainer)
+Packages/ZephyrAuth/    # Clerk sign-in behind ZephyrKit's AccountAuthenticating; the only package importing ClerkKit
+app/Zephyr/             # Zephyr.xcodeproj, app sources (Zephyr/), tests, Config/Zephyr.xcconfig
+worker/                 # Cloudflare Worker at zephyr.houwert.dev (TypeScript, wrangler): sync, OAuth, webhooks
+garmin/                 # Connect IQ app for the Edge remote (Monkey C), a generic page renderer
+spec/                   # UX specs, the source of truth for UX
+scripts/                # render-icon.swift, check-specs.ts
+fastlane/  .github/workflows/release.yml  .changeset/
+```
+
+## Build and test
+
+```sh
+swift build && swift test                              # ZephyrKit, from the repository root
+swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves clerk-ios)
+npx tsx scripts/check-specs.ts                         # specs, from the repository root
+cd worker && npm test && npx tsc --noEmit              # the Worker
+cd app/Zephyr
+xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' build
+xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' test -only-testing:ZephyrTests
+xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'generic/platform=iOS Simulator' build
+```
+
+- **How to verify:** after any Swift change, also run the iOS simulator build; SwiftLint and the macOS build miss iOS-only breakage.
+- Launch with `open -n build/Build/Products/Debug/Zephyr.app`. Lint with `swiftlint` from `app/Zephyr`.
+- For local builds without the maintainer's team, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` or set your own in `Config/Zephyr.local.xcconfig`.
+- UI tests run only on request; they take over the screen.
+
+Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weather and sign-in. `-ZephyrTab today|plan|progress|strength|connections|settings` picks the tab (Mac: sidebar item). `-ZephyrOpenSession today` opens today's session. `-ZephyrAction <ZephyrAction rawValue>` (e.g. `startRide`, `replanTired`, `syncNow`) runs once launched. `-ZephyrOnboarding YES` shows onboarding. `-ZephyrSignedIn YES` starts the mock signed in. `-ZephyrAppearance dark|light` forces an appearance. `-ZephyrZwiftFolder <path>` writes .zwo files there instead of `~/Documents/Zwift/Workouts`.
+
+## Development Guidelines
+
+- This is not a production app. Never plan or implement data migrations — just refactor directly.
+- Prefer functions on ViewModels over writing to properties directly. This makes adding analytics easier later.
+- ViewModels use `@Observable` and `@MainActor`. `AppSession` owns the stores (`TrainingStore`, `ConnectionsStore`, `WeatherStore`, `AccountStore`, the ride and the Edge remote); menus and `-ZephyrAction` go through `AppSession.handle(_:)`.
+- Never move toolbar items out of `.toolbar {}` into the view hierarchy.
+- One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder. Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
+- Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks. Keep `worker/`'s API and `ZephyrAPI` in step.
+
+## ZephyrKit
+
+`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`.
+
+- No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
+- All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.
+- Workouts are data (`WorkoutNotation` strings in `WorkoutLibrary`); add sessions there, not in code.
+- Keep `swift build && swift test` at the repository root green, along with the app's build and tests. Its `Package.swift` and the root one must keep the same targets and settings.
+- Fix bugs found through the app in ZephyrKit, not around them in the app.
+
+## ZephyrAuth
+
+`Packages/ZephyrAuth` wraps Clerk (`ClerkKit`) behind `AccountAuthenticating`, modeled on Argus's ArgusAuth. Nothing else imports Clerk. The publishable key comes from the Worker's `/v1/config` unless `ZEPHYR_CLERK_PUBLISHABLE_KEY` is set in the xcconfig.
+
+## Design system
+
+1. All colors come from `Theme` (asset catalog tokens, light and dark). No `Color.red`, `Color(red:)`, hex or platform colors in views. Zones and charts use `Theme.zone(_:)`, `Theme.fatigue`, `Theme.form`.
+2. Content sits in cards (`.card()`, or `.panel()` for edge-to-edge lists) on `Theme.background`. Calm surfaces, one accent; color carries meaning (zones, weather, form), not decoration.
+3. Glass only for chrome that floats over content, as Apple's apps use it (`.glass(in:)`, `GlassIconButton`, the ride controls). Never glass cards in scrolling content.
+4. SF Symbols only, no emoji. Numbers use the `metric*` fonts or `.monoCaption` (tabular digits).
+5. Reusable components live in `DesignSystem/` (tokens and primitives) or `Components/` (Zephyr-specific), each with a `#Preview`. Check both before building a one-off.
+6. Every control has an accessibility label; layouts hold up at the largest Dynamic Type sizes. Haptics on iPhone go through `Haptics`.
+
+## Specs (`spec/`) are the source of truth for UX
+
+Same system as Argus's (`spec/README.md`): Zephyr for Mac and the iPhone app lead; the iPad follows the Mac where it shows a sidebar and the iPhone elsewhere.
+
+- **Spec first:** a new feature or UX change starts with its spec (or the diff to it), confirmed with the person asking before code. Unattended runs write it as `Status: observed` for later confirmation.
+- **Ship it with the code:** the commit that changes UX updates the spec and its Conformance table.
+- **Backfill:** touching a feature or component without a spec → write one from what the leading platforms do today, all `observed`, and record any drift found.
+- **Followers from the spec:** the iPad is built from the spec, with deliberate differences in its platform notes.
+- `npx tsx scripts/check-specs.ts` checks every spec's sections, proofs, links and paths.
+
+## Reviewing
+
+Any review of a change, by an agent or a person, reads the spec diff in `spec/` before the code diff and blocks on:
+
+- **A UX change without its spec.** New or changed behaviour with no spec diff, or a spec diff the code doesn't do.
+- **A missing backfill.** A touched feature or component that has no spec yet.
+- **Weak proof.** A tagged line whose cited preview or test doesn't check it, or a `no coverage` a preview or test could easily cover.
+- **Unrecorded drift.** The iPad behaving differently from its spec with no platform note, or a Conformance row the change made wrong.
+- **Silent re-decisions.** A change to a `confirmed by` line without new sign-off from the engineer.
+- **The usual same-commit companions.** Changeset, tests, previews and docs for what the change adds.
+
+## Release and changesets
+
+Releases: run the Release workflow on `main` with a `beta` or `production` channel. The Mac leg runs `fastlane mac release publish:false` (version from the pending changesets, Developer ID, notarized, Sparkle appcast served through houwert.dev/zephyr/updates); the iOS leg runs `fastlane ios testflight` in parallel with the same version and build number; `fastlane mac publish` then tags and creates the GitHub release once both pass.
+
+## Conventions
+
+- Files under 500 lines, views under 300; split when approaching that.
+- Commit when a thing is done. Every feature, fix or refactor gets its own commit the moment it works, with its spec, tests and docs, so each one stands alone and is revertable. If several unrelated changes have piled up in the tree, split them by hunk rather than committing one lump.
+- Commit messages: Conventional Commits, `type(scope): subject`, one short lowercase subject.
+- Comments explain why, in 1–2 lines, describing the code as it stands.
+- Buttons, menu items and links never end in "…". While async work resolves, show a loading state instead of flashing a default.
+- User-facing changes add a changeset: `.changeset/<name>.md` with front matter `"zephyr": minor` (new features) or `"zephyr": patch` (fixes), and a short note for users (a `- ` list for several). These become the release notes and set the version bump. Never write `major`: Zephyr stays 0.x until 1.0 is a deliberate decision, and the release lane rejects it.
+- See `docs/CONVENTIONS.md` for protocols, naming and testing.
