@@ -22,8 +22,8 @@ public enum FitnessTest: String, Codable, Sendable, CaseIterable {
 
   /// Between the 95% convention and the 88–91% that matches lactate steady state; riders hold 95% for well under an hour.
   public static let twentyMinuteFactor = 0.93
-  /// Critical power sits a few percent above FTP.
-  public static let criticalPowerFactor = 0.97
+  /// The same CP-to-FTP factor as the estimate from rides.
+  public static var criticalPowerFactor: Double { CriticalPower.ftpFactor }
 
   /// The FTP the test points to, or nil for tests that don't estimate it.
   public func ftp(from power: [Double]) -> Double? {

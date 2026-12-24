@@ -82,7 +82,7 @@ struct LibraryTests {
     #expect(FitnessTest.ftp20.results(from: twenty).first?.formatted == "279 W ± 14")
     // 3 min at 360 W and 12 min at 300 W: CP = (300·720 − 360·180) / 540 = 280.
     let cp = Array(repeating: 360.0, count: 180) + Array(repeating: 100.0, count: 1200) + Array(repeating: 300.0, count: 720)
-    #expect(FitnessTest.criticalPower.ftp(from: cp) == (280 * 0.97).rounded())
+    #expect(FitnessTest.criticalPower.ftp(from: cp) == (280 * 0.95).rounded())
     #expect(!FitnessTest.isRealChange(250, from: 245) && FitnessTest.isRealChange(260, from: 245))
   }
 

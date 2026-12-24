@@ -54,7 +54,7 @@ struct MetricsTests {
     #expect(estimate.method == .criticalPower)
     #expect(abs(estimate.criticalPower - cp) < 1)
     #expect(abs(estimate.wPrime - wPrime) < 200)
-    #expect(estimate.eFTP == (cp * 0.97).rounded())
+    #expect(estimate.eFTP == (cp * 0.95).rounded())
   }
 
   @Test func criticalPowerFallsBackToTwentyMinutes() {

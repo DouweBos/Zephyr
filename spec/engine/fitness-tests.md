@@ -11,7 +11,7 @@ Status: observed
 
 - Ramp: 1-minute steps of 6% from 50% FTP, in ERG. It ends on failure (under 85% of the step for 15 s, or under 50 rpm for 10 s). FTP = 75% of the best minute, a protocol convention with no validation found; the step stays fixed because peak power depends on the slope [E10] [E11].
 - 20-minute test: a primed warm-up then 20 minutes all out. FTP = 93% of it: 0.95 overestimates MLSS [E2] [E3] and riders hold it for 42–51 minutes, not an hour [E4] [E5].
-- Critical power test: 3 minutes all out, 20 minutes easy, then 12 minutes all out. CP from the two-point work–time line, `CP = (P12·720 − P3·180) / 540`; CP from two all-out efforts of 2–15 minutes is standard [E16]; FTP = 97% of CP, since CP sits about 7 W above FTP [E6].
+- Critical power test: 3 minutes all out, 20 minutes easy, then 12 minutes all out. CP from the two-point work–time line, `CP = (P12·720 − P3·180) / 540`; CP from two all-out efforts of 2–15 minutes is standard [E16]; FTP = 95% of CP, the same factor as the estimate from rides ([FTP estimation](ftp-estimation.md)): MLSS sits 5–11% below CP.
 - Anaerobic test: two 20 s efforts, a minute and five minutes, all out. Results: best 20 s, 1 min and 5 min (convention: Zephyr power-profile durations; not reviewed against a study).
 - Aerobic durability: 12 minutes all out fresh and again after two hours that include three 5-minute threshold efforts. Results: both, tired as a share of fresh, and the work before the tired effort in kJ/kg. The threshold efforts are there because work below CP usually costs under 5% [E13]; the fatiguing work must stay the same between tests [E12], and kJ/kg is how prior work is compared [E14].
 - A drop under 3% is reported as within test noise: the test–retest CV is 2.9% [E8].
@@ -30,7 +30,7 @@ Status: observed
 | Ramp failure | < 85% for 15 s or < 50 rpm for 10 s | convention: Zephyr; protocols use ad hoc cut-offs |
 | 20-min FTP | 0.93 × best 20 min | [E2] [E3] [E4] [E5]: 0.95 runs high against MLSS and riders hold it 42–51 min; 0.93 sits between the convention and 0.88–0.91 |
 | CP test efforts | 3 min and 12 min all out | [E6] [E16]: two efforts 2–15 min apart fit the work–time line |
-| FTP from CP | 0.97 × CP | [E6]: CP sits about 7 W (≈3%) above 20-min FTP |
+| FTP from CP | 0.95 × CP | [E6] and [FTP estimation](ftp-estimation.md) E8 E9: CP about 7 W above 95%-of-20-min FTP, MLSS 5–11% below CP |
 | Typical error | ramp ±8%, 20 min ±5%, CP ±5% | [E1] [E4] [E7]; ramp wider because peak power depends on the protocol [E10] |
 | Real change | ≥ 3% | [E8]: test–retest CV 2.9% |
 | Durability fresh/tired | 12 min after ~2 h with 3 × 5 min at 105%; 20 s after 90 min | [E12] [E13]: work above CP is what makes the tired effort drop; convention: Zephyr for the exact block |
@@ -40,7 +40,7 @@ Status: observed
 Status: observed
 
 - [Engine] Given test rides, when their power is read, then FTP, bests and durability come out. test `LibraryTests.swift#testsTurnPowerIntoResults`
-- [Engine] Given a 3- and a 12-minute best, when the critical power test is read, then FTP is 97% of the two-point CP; a change under 3% is no real change; FTP shows its typical error. test `LibraryTests.swift#testsTurnPowerIntoResults`
+- [Engine] Given a 3- and a 12-minute best, when the critical power test is read, then FTP is 95% of the two-point CP; a change under 3% is no real change; FTP shows its typical error. test `LibraryTests.swift#testsTurnPowerIntoResults`
 - [Engine] Given a durability test with a drop under 3%, when it's read, then it's flagged as test noise, with the work before in kJ/kg. test `LibraryTests.swift#testsTurnPowerIntoResults`
 - [Engine] Given a ramp test, when the rider can't hold the step, then it moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Engine] Given an all-out step, when it plays, then the trainer is released. test `TestRideTests.swift#allOutStepsReleaseTheTrainer`
@@ -80,7 +80,7 @@ Disagreements and gaps:
 
 - Should the ramp factor depend on the rider's anaerobic capacity (sprinters overestimate)? Owner: Douwe.
 - Aerobic durability: set the prior work by kJ/kg (10–15) for each rider instead of a fixed block [E14] [E15]. Owner: Douwe.
-- Is 0.97 × CP right for riders with a large W′? The CP–FTP gap varies by ±13 W [E6]. Owner: Douwe.
+- Is 0.95 × CP right for riders with a large W′? The CP–FTP gap varies by ±13 W [E6]. Owner: Douwe.
 
 ## Implementations
 

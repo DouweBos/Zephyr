@@ -20,8 +20,8 @@ public struct CriticalPowerEstimate: Hashable, Sendable {
 public enum CriticalPower {
   /// Efforts between 3 and 20 minutes fit the model best; shorter ones are anaerobic, longer ones fatigue-limited.
   public static let fitRange = 180...1200
-  /// CP sits a little above the power you can hold for an hour.
-  public static let ftpFactor = 0.97
+  /// Lactate steady state sits 5–11% below CP; 0.95 also agrees with the 0.93 × 20-minute factor on the same ride.
+  public static let ftpFactor = 0.95
 
   /// Least squares on work = CP·t + W′ over the curve's points in `fitRange`.
   public static func estimate(curve: [Int: Double]) -> CriticalPowerEstimate {
@@ -47,7 +47,7 @@ public enum CriticalPower {
     }
     if let twenty = curve[1200], twenty > 0 {
       return CriticalPowerEstimate(
-        criticalPower: twenty * 0.98, wPrime: 0, eFTP: (twenty * FitnessTest.twentyMinuteFactor).rounded(), method: .twentyMinute, pointsUsed: 1)
+        criticalPower: twenty * FitnessTest.twentyMinuteFactor / ftpFactor, wPrime: 0, eFTP: (twenty * FitnessTest.twentyMinuteFactor).rounded(), method: .twentyMinute, pointsUsed: 1)
     }
     return CriticalPowerEstimate(criticalPower: 0, wPrime: 0, eFTP: 0, method: .insufficientData, pointsUsed: 0)
   }

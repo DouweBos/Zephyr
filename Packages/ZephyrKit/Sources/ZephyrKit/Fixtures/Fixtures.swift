@@ -60,7 +60,7 @@ public enum Fixtures {
           avgPower: np * 0.92, normalizedPower: np, avgHeartRate: 128 + intensity * 30, maxHeartRate: 168 + intensity * 12,
           avgCadence: 88, kilojoules: np * 0.92 * Double(duration) / 1000,
           meanMax: meanMax(cp: cp, wPrime: 19_500, pmax: 1_050, effort: effort, durationSec: duration))
-        activity.tss = TrainingLoad.tss(durationSec: activity.movingSec ?? duration, normalizedPower: np, ftp: cp * 0.97)
+        activity.tss = TrainingLoad.tss(durationSec: activity.movingSec ?? duration, normalizedPower: np, ftp: cp * CriticalPower.ftpFactor)
         result.append(activity)
       }
       if (weekday == .monday || weekday == .friday) && !recoveryWeek && rng.next() > 0.2 {
