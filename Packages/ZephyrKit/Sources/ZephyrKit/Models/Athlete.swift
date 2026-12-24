@@ -1,13 +1,19 @@
 import Foundation
 
-/// What the athlete wants to get better at. There is no event: the focus only shifts which intensity sessions the planner picks.
+/// What the athlete wants to get better at. There is no event: the focus shifts which intensity sessions the planner
+/// picks; the two on-ramps (getting started, getting back into it) also plan fewer, gentler ones from a lower load.
 public enum TrainingFocus: String, Codable, CaseIterable, Sendable, Identifiable {
-  case allRound, climbing, sprint, endurance
+  case gettingStarted, comeback, allRound, climbing, sprint, endurance
+
+  /// New to structured training, or returning after a break: fewer and gentler quality sessions.
+  public var isOnRamp: Bool { self == .gettingStarted || self == .comeback }
 
   public var id: String { rawValue }
 
   public var title: String {
     switch self {
+    case .gettingStarted: "Get started"
+    case .comeback: "Get back into it"
     case .allRound: "All-round"
     case .climbing: "Climbing"
     case .sprint: "Sprint"
@@ -17,6 +23,8 @@ public enum TrainingFocus: String, Codable, CaseIterable, Sendable, Identifiable
 
   public var summary: String {
     switch self {
+    case .gettingStarted: "New to structured training: mostly easy riding, one steady session a week."
+    case .comeback: "Back after a break: rebuild the base, then bring the hard sessions back."
     case .allRound: "A bit of everything: threshold, VO2max and long rides."
     case .climbing: "Long sustained efforts around threshold and sweet spot."
     case .sprint: "Short, maximal efforts on top of a solid base."
@@ -26,6 +34,8 @@ public enum TrainingFocus: String, Codable, CaseIterable, Sendable, Identifiable
 
   public var symbol: String {
     switch self {
+    case .gettingStarted: "figure.outdoor.cycle"
+    case .comeback: "arrow.uturn.up"
     case .allRound: "circle.hexagongrid"
     case .climbing: "mountain.2"
     case .sprint: "bolt"

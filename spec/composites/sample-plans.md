@@ -11,7 +11,7 @@ What a Zephyr plan looks like for each focus: one four-week cycle for a template
 
 Status: observed
 
-1. A card per focus (All-round, Climbing, Sprint, Endurance): its symbol, name and summary.
+1. A card per focus, the two on-ramps first (Get started, Get back into it), then All-round, Climbing, Sprint, Endurance: its symbol, name and summary.
 2. Focus detail: an hours-a-week picker (5, 8, 12 hours), then one section per week of the cycle: its phase ("Base week 1 of 4"), target load, and a row per session with weekday, name, duration and load, coloured by category.
 3. Toolbar: Start this plan, or Switch to this plan for a rider who has one.
 
@@ -23,7 +23,7 @@ Status: observed
 | ----- | ---------- |
 | Catalog loading | "Loading workouts" with a spinner |
 | Catalog unavailable | "Workouts need a connection the first time" and Try again |
-| Ready | The four focus cards; a focus shows its cycle |
+| Ready | The six focus cards; a focus shows its cycle |
 | Hours changed | The cycle re-plans for the new hours |
 
 ## Rules

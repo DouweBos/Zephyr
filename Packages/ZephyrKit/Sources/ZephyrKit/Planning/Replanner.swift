@@ -183,7 +183,7 @@ public enum PlanGenerator {
     let availability = AthleteProfile.defaultAvailability.mapValues { minutes in Int((Double(minutes) * scale / 15).rounded()) * 15 }
     let profile = AthleteProfile(focus: focus, weeklyHours: weeklyHours, availability: availability)
     let monday = calendar.startOfWeek(for: start)
-    let fitness = weeklyHours * Periodization.startingTSSPerHour / 7
+    let fitness = weeklyHours * Periodization.startingTSSPerHour(focus: focus) / 7
     return extend(TrainingPlan(anchor: monday, weeks: []), profile: profile, fitness: fitness, today: monday, calendar: calendar)
   }
 

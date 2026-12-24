@@ -40,7 +40,7 @@ struct PlanningTests {
     let position = CyclePosition(cycle: 1, weekInCycle: phase == .recovery ? 4 : phase == .build ? 3 : 1, phase: phase)
     let week = WeekPlanner.plan(weekStart: monday, position: position, targetTSS: 450, profile: profile)
     let keyDays = week.sessions.filter(\.isKey).map { calendar.days(from: monday, to: $0.date) }.sorted()
-    #expect(keyDays.count == Periodization.keySessionCount(for: phase, availableDays: 6))
+    #expect(keyDays.count == Periodization.keySessionCount(for: phase, focus: Fixtures.athlete.focus, availableDays: 6))
     for (a, b) in zip(keyDays, keyDays.dropFirst()) { #expect(b - a > 1) }
     for day in week.days {
       let used = week.sessions(on: day).reduce(0) { $0 + $1.durationMinutes }
@@ -76,6 +76,35 @@ struct PlanningTests {
     let recent = PlanGenerator.recentTemplates(before: third, in: plan, calendar: calendar)
     let expected = Set(plan.weeks[0...1].flatMap { $0.sessions.map(\.kind.templateID) })
     #expect(recent == expected)
+  }
+
+  @Test func onRampsPlanFewerGentlerSessionsFromALowerLoad() {
+    let start = PlanGenerator.sample(focus: .gettingStarted, weeklyHours: 5, start: monday)
+    let back = PlanGenerator.sample(focus: .comeback, weeklyHours: 5, start: monday)
+    let trained = PlanGenerator.sample(focus: .allRound, weeklyHours: 5, start: monday)
+    #expect(start.weeks[0].targetTSS < back.weeks[0].targetTSS)
+    #expect(back.weeks[0].targetTSS < trained.weeks[0].targetTSS)
+    let keys = { (plan: TrainingPlan) in plan.weeks.map { $0.sessions.filter(\.isKey).count } }
+    #expect(keys(start) == [1, 1, 1, 1])
+    #expect(keys(back) == [1, 1, 2, 1])
+    // No threshold or harder until build, and no plyometric strength at all.
+    let hard: Set<WorkoutCategory> = [.threshold, .vo2max, .anaerobic, .sprint]
+    for plan in [start, back] {
+      for week in plan.weeks where week.phase == .base {
+        #expect(!week.sessions.contains { $0.isKey && $0.kind.isRide
+          && hard.contains(WorkoutLibrary.template(id: $0.kind.templateID)?.category ?? .endurance) })
+      }
+      #expect(!plan.weeks.flatMap(\.sessions).contains { $0.kind.templateID == "str-power" })
+    }
+  }
+
+  @Test(arguments: TrainingFocus.allCases)
+  func shortDaysFallBackToTheNextCategoryInTheRotation(focus: TrainingFocus) {
+    // 5 h a week leaves 45-minute weekdays (six riding days), too short for some categories' sessions.
+    let plan = PlanGenerator.sample(focus: focus, weeklyHours: 5, start: monday)
+    for week in plan.weeks {
+      #expect(week.sessions.filter(\.isKey).count == Periodization.keySessionCount(for: week.phase, focus: focus, availableDays: 6))
+    }
   }
 
   @Test func enduranceBuildIncludesVO2max() {

@@ -31,7 +31,7 @@ public enum WeekPlanner {
     }
 
     // Quality sessions: not next to the long ride or each other, weekdays with room first.
-    let keyCount = Periodization.keySessionCount(for: position.phase, availableDays: rideDays.count)
+    let keyCount = Periodization.keySessionCount(for: position.phase, focus: profile.focus, availableDays: rideDays.count)
     var keyDays: [Int] = []
     let keyCandidates = rideDays.filter { $0 != longDay && minutes[$0] >= 45 }
     for _ in 0..<keyCount {
@@ -41,14 +41,17 @@ public enum WeekPlanner {
     }
     let categories = Periodization.keyCategories(focus: profile.focus, phase: position.phase)
     for (k, day) in keyDays.sorted().enumerated() where !categories.isEmpty {
-      let category = categories[(seed + k) % categories.count]
       let variant: RideVariant = profile.hasSmartTrainer && day < 5 ? .indoor : .outdoor
       // Recovery weeks keep one short session: intensity held with less work keeps fitness.
       let room = position.phase == .recovery ? min(minutes[day], 50) : minutes[day]
-      let desired = min(room, position.phase == .recovery ? 45 : profile.focus == .climbing || profile.focus == .endurance ? 95 : 80)
+      let desired = min(room, position.phase == .recovery ? 45 : Self.qualityMinutes(focus: profile.focus))
       if k == 0, let test, test != .aerobicDurability, let template = testTemplate(test, max: minutes[day]) {
         add(template, day: day, variant: test == .ramp ? .indoor : variant, note: "Fitness test")
-      } else if let template = pick(category, max: room, desired: desired, variant: variant, seed: seed + k, avoid: used) {
+      } else if let template = (0..<categories.count).lazy.compactMap({ step in
+        // A short day may fit no session of its category; the next in the rotation keeps the quality day.
+        pick(categories[(seed + k + step) % categories.count], max: room, desired: desired, variant: variant,
+             seed: seed + k, avoid: used)
+      }).first {
         add(template, day: day, variant: variant)
       }
     }
@@ -122,12 +125,25 @@ public enum WeekPlanner {
     return score
   }
 
+  /// How long a quality session aims to be: longer for sustained-effort focuses, shorter on the on-ramps.
+  static func qualityMinutes(focus: TrainingFocus) -> Int {
+    switch focus {
+    case .gettingStarted: 60
+    case .comeback: 70
+    case .climbing, .endurance: 95
+    case .allRound, .sprint: 80
+    }
+  }
+
   static func strengthTemplates(for position: CyclePosition, profile: AthleteProfile) -> [StrengthSessionTemplate] {
     switch position.phase {
     case .base:
       let foundation = StrengthLibrary.sessions(for: .foundation)
-      // Sprinters get the power session in rotation; everyone else alternates A and B.
-      return profile.focus == .sprint ? foundation : foundation.filter { $0.id != "str-power" || position.cycle.isMultiple(of: 2) }
+      // Sprinters get the power session in rotation; the on-ramps never (its 4-rep heavy lifts are past novice
+      // loading); everyone else alternates A and B.
+      if profile.focus == .sprint { return foundation }
+      if profile.focus.isOnRamp { return foundation.filter { $0.id != "str-power" } }
+      return foundation.filter { $0.id != "str-power" || position.cycle.isMultiple(of: 2) }
     case .build: return StrengthLibrary.sessions(for: .maintenance)
     case .recovery: return StrengthLibrary.sessions(for: .mobility)
     }

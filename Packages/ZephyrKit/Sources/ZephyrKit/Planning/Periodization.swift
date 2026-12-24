@@ -35,7 +35,7 @@ public enum Periodization {
     // About 60 TSS an hour is what a well-structured week averages; that's the ceiling.
     let ceiling = hours * 60
     // Without history, start from an easy week of the chosen hours.
-    let baseline = fitness > 5 ? fitness * 7 : hours * startingTSSPerHour
+    let baseline = fitness > 5 ? fitness * 7 : hours * startingTSSPerHour(focus: profile.focus)
     // Loading weeks at 120–130% of current load climb fitness; the recovery week cuts about 45% from them, like a taper.
     let multiplier: Double = switch position.phase {
     case .base: position.weekInCycle == 1 ? 1.20 : 1.25
@@ -50,6 +50,15 @@ public enum Periodization {
   /// A week of endurance riding with no history: about 42 TSS an hour.
   public static let startingTSSPerHour = 42.0
 
+  /// The on-ramps start lower: mostly easy riding (IF about 0.55–0.6) while the habit and the base form.
+  public static func startingTSSPerHour(focus: TrainingFocus) -> Double {
+    switch focus {
+    case .gettingStarted: 30
+    case .comeback: 35
+    case .allRound, .climbing, .sprint, .endurance: startingTSSPerHour
+    }
+  }
+
   /// The share of the gap between daily load and fitness that fitness closes in a week (42-day constant).
   public static let weeklyFitnessResponse = 1 - exp(-7 / FitnessModel.fitnessDays)
 
@@ -58,10 +67,12 @@ public enum Periodization {
   public static func rampPoints(fitness: Double) -> Double { min(8, max(4, fitness / 8)) }
 
   /// Quality sessions per week, by phase.
-  public static func keySessionCount(for phase: TrainingPhase, availableDays: Int) -> Int {
-    let wanted = switch phase {
-    case .base, .build: 2
-    case .recovery: 1
+  public static func keySessionCount(for phase: TrainingPhase, focus: TrainingFocus = .allRound, availableDays: Int) -> Int {
+    let wanted = switch (phase, focus) {
+    case (.recovery, _): 1
+    // New riders get one quality session; returning riders rebuild with one in base, two once build starts.
+    case (_, .gettingStarted), (.base, .comeback): 1
+    case (.base, _), (.build, _): 2
     }
     return min(wanted, max(0, availableDays - 1))
   }
@@ -77,7 +88,13 @@ public enum Periodization {
   /// Which kinds of quality session the focus calls for in each phase; the planner rotates through them.
   public static func keyCategories(focus: TrainingFocus, phase: TrainingPhase) -> [WorkoutCategory] {
     switch (focus, phase) {
+    case (.gettingStarted, .recovery): [.sweetSpot]
+    case (.comeback, .recovery): [.threshold]
     case (_, .recovery): [.threshold, .vo2max]
+    case (.gettingStarted, .base): [.tempo, .sweetSpot, .torque]
+    case (.gettingStarted, .build): [.sweetSpot, .threshold, .sweetSpot, .vo2max]
+    case (.comeback, .base): [.tempo, .sweetSpot, .torque]
+    case (.comeback, .build): [.sweetSpot, .threshold, .vo2max, .threshold]
     case (.allRound, .base): [.sweetSpot, .tempo, .torque, .sweetSpot, .sprint]
     case (.allRound, .build): [.vo2max, .threshold, .anaerobic, .threshold]
     case (.climbing, .base): [.sweetSpot, .torque, .tempo]
