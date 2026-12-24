@@ -1,6 +1,6 @@
 # Settings and onboarding
 
-Onboarding on first launch (focus, time, equipment, the rider, then an optional sign-in) builds the plan; Settings edits the same things later and re-plans from today.
+Onboarding after the first sign-in (focus, time, equipment, the rider) builds the plan; Settings edits the same things later and re-plans from today.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -17,8 +17,9 @@ Onboarding, one step a page with a progress bar and Back / Continue:
 2. Focus: all-round, climbing, sprint, endurance.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
-5. The rider: weight, optional FTP, heart rates.
-6. Account: sign-in, with "Skip and build my plan".
+5. The rider: weight, optional FTP, heart rates; Build my plan.
+
+Started from a sample plan, the focus and hours start at that plan's.
 
 Settings, a grouped form:
 
@@ -36,11 +37,10 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | Account loading | Spinner in the account section |
-| Signed out | Why to sign in, Sign in |
+| Signed out | Why to sign in, Sign in, Appearance and the version; no training fields |
 | Signed in | Profile, sync status, Sync now, Sign out |
 | Syncing | Spinner beside Sync |
-| Onboarding, last step, signed in | "Build my plan" |
-| Onboarding, last step, signed out | "Skip and build my plan" |
+| Onboarding, last step | "Build my plan" |
 
 ## Rules
 

@@ -6,12 +6,13 @@
 import Foundation
 
 enum AppTab: String, CaseIterable, Identifiable, Hashable {
-    case today, plan, progress, library, connections, remote, settings
+    case samplePlans, today, plan, progress, library, connections, remote, settings
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .samplePlans: "Sample Plans"
         case .today: "Today"
         case .plan: "Plan"
         case .progress: "Progress"
@@ -24,6 +25,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
+        case .samplePlans: "rectangle.stack"
         case .today: "sun.horizon"
         case .plan: "calendar"
         case .progress: "chart.xyaxis.line"
@@ -34,15 +36,18 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// iPhone's tab bar: library and connections are reached from Plan and Settings there.
-    static var phoneTabs: [AppTab] { [.today, .plan, .progress, .settings] }
-
-    /// The Mac's sidebar; settings live in the Settings window.
-    static var sidebarTabs: [AppTab] {
+    /// Signed out, only browsing: sample plans and the catalog (and, outside the Mac, Settings to sign in).
+    /// Signed in on iPhone, library and connections are reached from Plan and Settings; the Mac keeps settings in
+    /// the Settings window.
+    static func tabs(signedIn: Bool, compact: Bool) -> [AppTab] {
         #if os(macOS)
-        [.today, .plan, .progress, .library, .connections, .remote]
+        signedIn ? [.today, .plan, .progress, .library, .connections, .remote] : [.samplePlans, .library]
         #else
-        [.today, .plan, .progress, .library, .connections, .settings]
+        switch (signedIn, compact) {
+        case (false, _): [.samplePlans, .library, .settings]
+        case (true, true): [.today, .plan, .progress, .settings]
+        case (true, false): [.today, .plan, .progress, .library, .connections, .settings]
+        }
         #endif
     }
 }

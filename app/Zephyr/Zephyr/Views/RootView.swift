@@ -2,6 +2,7 @@
 // Zephyr
 //
 // The shell: a tab bar on iPhone, a sidebar on the Mac and iPad, and the sheets every tab can raise.
+// Signed out it's read only: sample plans and the catalog.
 
 import SwiftUI
 import ZephyrKit
@@ -13,7 +14,11 @@ struct RootView: View {
     var body: some View {
         @Bindable var app = app
         Group {
-            if sizeClass == .compact {
+            if app.account.phase == .loading {
+                ProgressView("Loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background)
+            } else if sizeClass == .compact {
                 tabs
             } else {
                 sidebar
@@ -28,13 +33,13 @@ struct RootView: View {
             if let ride = app.ride { IndoorRideView(ride: ride) }
         }
         .sheet(isPresented: $app.showsSignIn) { SignInView() }
-        .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView() }
+        .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
     }
 
     private var tabs: some View {
         @Bindable var app = app
         return TabView(selection: $app.selectedTab) {
-            ForEach(AppTab.phoneTabs) { tab in
+            ForEach(AppTab.tabs(signedIn: app.isSignedIn, compact: true)) { tab in
                 Tab(tab.title, systemImage: tab.symbol, value: tab) { content(for: tab) }
             }
         }
@@ -44,7 +49,7 @@ struct RootView: View {
         @Bindable var app = app
         return NavigationSplitView {
             List(selection: Binding(get: { app.selectedTab }, set: { if let tab = $0 { app.select(tab) } })) {
-                ForEach(AppTab.sidebarTabs) { tab in
+                ForEach(AppTab.tabs(signedIn: app.isSignedIn, compact: false)) { tab in
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
                 }
             }
@@ -57,6 +62,7 @@ struct RootView: View {
 
     @ViewBuilder private func content(for tab: AppTab) -> some View {
         switch tab {
+        case .samplePlans: SamplePlansView()
         case .today: TodayView()
         case .plan: PlanView()
         case .progress: ProgressScreen()

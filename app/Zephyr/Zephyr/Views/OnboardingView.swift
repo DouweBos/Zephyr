@@ -1,7 +1,7 @@
 // Views/OnboardingView.swift
 // Zephyr
 //
-// First launch: focus, time, equipment and the rider, then the plan is built. No event, no goal date.
+// After the first sign-in: focus, time, equipment and the rider, then the plan is built. No event, no goal date.
 
 import SwiftUI
 import ZephyrKit
@@ -9,9 +9,14 @@ import ZephyrKit
 struct OnboardingView: View {
     @Environment(AppSession.self) private var app
     @State private var step = Step.welcome
-    @State private var profile = AthleteProfile()
+    @State private var profile: AthleteProfile
 
-    enum Step: Int, CaseIterable { case welcome, focus, time, equipment, rider, account }
+    enum Step: Int, CaseIterable { case welcome, focus, time, equipment, rider }
+
+    /// `seed` carries a chosen sample plan's focus and hours.
+    init(seed: AthleteProfile = AthleteProfile()) {
+        _profile = State(initialValue: seed)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,8 +73,6 @@ struct OnboardingView: View {
                 .formStyle(.grouped)
                 .frame(minHeight: 320)
                 .scrollDisabled(true)
-        case .account:
-            SignInView(embedded: true)
         }
     }
 
@@ -86,12 +89,13 @@ struct OnboardingView: View {
                 Button("Back") { move(-1) }.buttonStyle(.bordered)
             }
             Spacer()
-            if step == .account {
-                Button(app.account.isSignedIn ? "Build my plan" : "Skip and build my plan") {
+            if step == .rider {
+                Button("Build my plan") {
                     Haptics.play(.success)
                     app.completeOnboarding(profile)
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(app.catalog.phase != .ready)
             } else {
                 Button(step == .welcome ? "Get started" : "Continue") { move(1) }
                     .buttonStyle(.borderedProminent)

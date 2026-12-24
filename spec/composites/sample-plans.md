@@ -1,0 +1,67 @@
+# Sample plans
+
+What a Zephyr plan looks like for each focus, before signing in: one four-week cycle for a template rider, browsable without an account, with a way to start it.
+
+**Level:** composite<br>
+**Leads:** both<br>
+**Uses:** [Library screen](library-screen.md), [Account sign-in](account-sign-in.md)<br>
+**Used by:** [App shell](app-shell.md)
+
+## Anatomy
+
+Status: observed
+
+1. A card per focus (All-round, Climbing, Sprint, Endurance): its symbol, name and summary.
+2. Focus detail: an hours-a-week picker (5, 8, 12 hours), then one section per week of the cycle: its phase ("Base week 1 of 4"), target load, and a row per session with weekday, name, duration and load, coloured by category.
+3. Toolbar: Start this plan.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Catalog loading | "Loading workouts" with a spinner |
+| Catalog unavailable | "Workouts need a connection the first time" and Try again |
+| Ready | The four focus cards; a focus shows its cycle |
+| Hours changed | The cycle re-plans for the new hours |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given a focus and weekly hours, when the sample shows, then it's one base-to-recovery cycle with quality sessions and strength, planned on the device from the catalog. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`
+- [Mac] [iPhone] Given signed out, when the sample plans show, then every focus is browsable. preview `Sample plans`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given a ride in the sample, when the user taps it, then its workout detail opens, read only when signed out. preview `Sample plan`
+- [Mac] [iPhone] Given a sample, when the user taps Start this plan while signed out, then sign-in opens, and once signed in onboarding starts with that focus and hours chosen. test `AccessTests.swift#startingASamplePlanSignsInThenSeedsOnboarding`
+
+## Platform notes
+
+Status: observed
+
+- **iPhone:** a tab while signed out.
+- **Mac:** a sidebar item while signed out.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+| iPad     | Unverified | Sidebar item, as on the Mac |
+
+## Open questions
+
+- Should signed-in riders keep Sample plans, to compare focuses before changing theirs? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`

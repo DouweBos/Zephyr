@@ -1,17 +1,19 @@
 # App shell
 
-The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPad, and the sheets any screen can raise (indoor ride, strength session, sign-in, onboarding), plus the toast that confirms actions.
+The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPad, and the sheets any screen can raise (indoor ride, strength session, sign-in, onboarding), plus the toast that confirms actions. Signed out it's read only: sample plans and the workout catalog; everything personal needs an account.
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md), [Edge remote](edge-remote.md)
+**Uses:** [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md), [Edge remote](edge-remote.md)
 
 ## Anatomy
 
 Status: observed
 
-- iPhone: tab bar with Today, Plan, Progress, Settings. Library and Connections are reached from Plan and Settings.
-- Mac: sidebar with Today, Plan, Progress, Library, Connections, Edge Remote; settings in the Settings window (⌘,).
+- Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library and Connections are reached from Plan and Settings.
+- Signed in, Mac: sidebar with Today, Plan, Progress, Library, Connections, Edge Remote; settings in the Settings window (⌘,).
+- Signed out, iPhone: tab bar with Sample Plans, Library, Settings (sign-in and appearance only).
+- Signed out, Mac: sidebar with Sample Plans and Library; the Settings window offers sign-in and appearance.
 - A toast floats over the bottom edge, in glass.
 - Full-screen covers (iPhone) or large sheets (Mac) for the indoor ride and onboarding; a sheet for the strength session and sign-in.
 
@@ -21,8 +23,10 @@ Status: observed
 
 | State | What shows |
 | ----- | ---------- |
-| First launch, not onboarded | Onboarding covers everything until finished |
-| Onboarded | The last selected tab, Today on launch |
+| Account loading | A spinner, so neither shell flashes |
+| Signed out | The read-only shell, on Sample Plans |
+| Signed in, not onboarded | Onboarding covers everything until finished |
+| Signed in, onboarded | The last selected tab, Today on launch |
 | A ride in progress | The ride cover; the tabs stay underneath |
 | An action finished (swap, import, save) | A toast for three seconds, dismissible |
 
@@ -30,7 +34,10 @@ Status: observed
 
 Status: observed
 
-- [Mac] [iPhone] Given the rider hasn't finished onboarding, when the app opens, then onboarding shows first. test `TodayTests.swift#notOnboardedShowsOnboarding`
+- [Mac] [iPhone] Given a signed-in rider who hasn't finished onboarding, when the app opens, then onboarding shows first. test `TodayTests.swift#notOnboardedShowsOnboarding`
+- [Mac] [iPhone] Given signed out, when the app opens, then the read-only tabs show and onboarding doesn't. test `AccessTests.swift#signedOutIsReadOnly`
+- [Mac] [iPhone] Given signed out, when a personal action runs (a ride, strength, sync, replan), then sign-in opens instead. test `AccessTests.swift#personalActionsAskToSignIn`
+- [Mac] [iPhone] Given a rider signs in for the first time, when sign-in finishes, then onboarding starts; signing out returns to the read-only shell. test `AccessTests.swift#signingInStartsOnboardingAndSigningOutReturnsToBrowsing`
 - [Mac] [iPhone] Given any screen, when the shell shows, then the tabs or sidebar items are the ones listed above. preview `Root`
 - [Mac] Given the Mac, when the user opens the Training menu, then it offers start ride, start strength, ease the next days, import, send workouts, sync and refresh weather. no coverage: menus aren't UI-tested
 

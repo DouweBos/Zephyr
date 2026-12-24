@@ -15,4 +15,7 @@ enum ZephyrAction: String, CaseIterable {
     case sendWorkouts
     case refreshWeather
     case signOut
+
+    /// Everything but signing out touches the rider's own plan, rides or location, so it needs an account.
+    var isPersonal: Bool { self != .signOut }
 }

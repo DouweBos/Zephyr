@@ -102,6 +102,7 @@ Close gaps continuously:
 ### Composites
 
 - [App shell](composites/app-shell.md)
+- [Sample plans](composites/sample-plans.md)
 - [Today screen](composites/today-screen.md)
 - [Session detail](composites/session-detail.md)
 - [Plan screen](composites/plan-screen.md)

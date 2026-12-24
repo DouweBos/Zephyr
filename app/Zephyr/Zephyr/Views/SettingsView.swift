@@ -1,7 +1,7 @@
 // Views/SettingsView.swift
 // Zephyr
 //
-// Account and sync, training, the rider, weather limits, connections (iPhone), appearance and updates (Mac).
+// Account and sync, then (signed in) training, the rider, weather limits, connections (iPhone), appearance and updates (Mac).
 
 import SwiftUI
 import ZephyrKit
@@ -18,18 +18,20 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 AccountSection()
-                TrainingFields(profile: profile)
-                RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
-                WeatherFields(thresholds: profile.weather)
+                if app.isSignedIn {
+                    TrainingFields(profile: profile)
+                    RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
+                    WeatherFields(thresholds: profile.weather)
+                }
                 #if os(iOS)
-                Section("Services") {
+                if app.isSignedIn { Section("Services") {
                     NavigationLink { ConnectionsContent() } label: {
                         Label("Connections", systemImage: "link")
                     }
                     NavigationLink { LibraryContent() } label: {
                         Label("Workout library", systemImage: "books.vertical")
                     }
-                }
+                } }
                 #endif
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
@@ -42,7 +44,7 @@ struct SettingsView: View {
                 UpdatesSection()
                 #endif
                 Section {
-                    Button("Show onboarding again") { app.showsOnboarding = true }
+                    if app.isSignedIn { Button("Show onboarding again") { app.showsOnboarding = true } }
                 } footer: {
                     Text("Zephyr \(Bundle.main.shortVersion) (\(Bundle.main.buildNumber))")
                 }
@@ -88,7 +90,7 @@ private struct AccountSection: View {
                 Button("Sync now") { app.perform(.syncNow) }
                 Button("Sign out", role: .destructive) { app.perform(.signOut) }
             case .signedOut, .signingIn:
-                Text("Sign in to sync your plan across iPhone and Mac and to connect Strava, Garmin and Zwift.")
+                Text("Sign in to get a plan fitted to you, synced across iPhone and Mac, with Strava, Garmin and Zwift.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
                 Button("Sign in") { app.showsSignIn = true }
@@ -125,6 +127,14 @@ extension Bundle {
 #Preview("Settings") {
     SettingsView()
         .environment(AppSession.preview())
+        #if os(macOS)
+        .environment(AppUpdater())
+        #endif
+}
+
+#Preview("Settings, signed out") {
+    SettingsView()
+        .environment(AppSession.mock(signedIn: false))
         #if os(macOS)
         .environment(AppUpdater())
         #endif

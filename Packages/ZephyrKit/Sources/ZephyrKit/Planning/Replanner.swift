@@ -175,6 +175,18 @@ public enum PlanGenerator {
     return plan
   }
 
+  /// One cycle for a template rider of this focus and hours, for browsing before signing in. Fitness starts where
+  /// those hours of endurance riding would hold it; the default week's days are scaled to the hours.
+  public static func sample(focus: TrainingFocus, weeklyHours: Double, start: Date, calendar: Calendar = .training) -> TrainingPlan {
+    let defaultMinutes = Double(AthleteProfile.defaultAvailability.values.reduce(0, +))
+    let scale = weeklyHours * 60 / defaultMinutes
+    let availability = AthleteProfile.defaultAvailability.mapValues { minutes in Int((Double(minutes) * scale / 15).rounded()) * 15 }
+    let profile = AthleteProfile(focus: focus, weeklyHours: weeklyHours, availability: availability)
+    let monday = calendar.startOfWeek(for: start)
+    let fitness = weeklyHours * Periodization.startingTSSPerHour / 7
+    return extend(TrainingPlan(anchor: monday, weeks: []), profile: profile, fitness: fitness, today: monday, calendar: calendar)
+  }
+
   /// The workouts of the two weeks before `start`, so a week never repeats the ones just ridden.
   static func recentTemplates(before start: Date, in plan: TrainingPlan, calendar: Calendar) -> Set<String> {
     let earlier = plan.weeks.filter { $0.start < start && calendar.days(from: $0.start, to: start) <= 14 }

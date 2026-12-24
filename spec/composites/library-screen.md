@@ -25,6 +25,9 @@ Status: observed
 | All | Every workout, library order |
 | Category chosen | That category; its chip filled with the accent |
 | Search | Workouts whose name contains the text |
+| Catalog loading | "Loading workouts" with a spinner |
+| Catalog unavailable | "Workouts need a connection the first time" and Try again |
+| Signed out | The whole catalog; workout detail without Ride it now, with Sign in to ride it |
 
 ## Rules
 
@@ -38,6 +41,7 @@ Status: observed
 
 Status: observed
 
+- [Mac] [iPhone] Given signed out, when a workout's detail shows, then it's read only and offers Sign in to ride it. preview `Workout template, signed out`
 - [Mac] [iPhone] Given a workout's detail, when the user taps Ride it now, then the indoor ride opens with that workout. preview `Workout template`
 - [Mac] [iPhone] Given a workout in several lengths, when the user picks a length, then the numbers and profile switch to that length and Ride it now rides it. preview `Workout template`
 - [Mac] [iPhone] Given a chip, when the user taps it, then the list filters to that category. preview `Library`
@@ -46,7 +50,7 @@ Status: observed
 
 Status: observed
 
-- **iPhone:** reached from Plan's toolbar rather than a tab.
+- **iPhone:** reached from Plan's toolbar rather than a tab when signed in; a tab when signed out.
 
 ## Conformance
 

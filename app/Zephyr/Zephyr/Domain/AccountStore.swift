@@ -23,6 +23,8 @@ final class AccountStore {
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
+    /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
+    @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
 
     init(auth: any AccountAuthenticating, api: ZephyrAPI) {
         self.auth = auth
@@ -30,6 +32,9 @@ final class AccountStore {
     }
 
     var isSignedIn: Bool { phase == .signedIn }
+
+    /// Reads the session without configuring; the mock needs no key, so it starts in its signed-in state at once.
+    func readSession() { refreshState() }
 
     /// Configures Clerk from the xcconfig or the Worker's /v1/config, then reads the session.
     func load() async {
@@ -42,7 +47,7 @@ final class AccountStore {
             }
             try await auth.configure(publishableKey: key)
         } catch {
-            // Offline or unconfigured: the app works fully without an account.
+            // Offline or unconfigured: browsing works without an account.
             self.error = nil
         }
         refreshState()
@@ -119,7 +124,9 @@ final class AccountStore {
     }
 
     private func refreshState() {
+        let was = isSignedIn
         phase = auth.isSignedIn ? .signedIn : .signedOut
         profile = auth.profile
+        if was != isSignedIn { onSignedInChange?(isSignedIn) }
     }
 }

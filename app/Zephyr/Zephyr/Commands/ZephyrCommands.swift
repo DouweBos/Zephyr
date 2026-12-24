@@ -31,7 +31,7 @@ struct ZephyrCommands: Commands {
             Button("Refresh Weather") { app.perform(.refreshWeather) }
         }
         CommandGroup(after: .sidebar) {
-            ForEach(Array(AppTab.sidebarTabs.enumerated()), id: \.element) { index, tab in
+            ForEach(Array(AppTab.tabs(signedIn: app.isSignedIn, compact: false).enumerated()), id: \.element) { index, tab in
                 Button(tab.title) { app.select(tab) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }

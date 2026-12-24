@@ -35,7 +35,7 @@ public enum Periodization {
     // About 60 TSS an hour is what a well-structured week averages; that's the ceiling.
     let ceiling = hours * 60
     // Without history, start from an easy week of the chosen hours.
-    let baseline = fitness > 5 ? fitness * 7 : hours * 42
+    let baseline = fitness > 5 ? fitness * 7 : hours * startingTSSPerHour
     // Loading weeks at 120–130% of current load climb fitness; the recovery week cuts about 45% from them, like a taper.
     let multiplier: Double = switch position.phase {
     case .base: position.weekInCycle == 1 ? 1.20 : 1.25
@@ -46,6 +46,9 @@ public enum Periodization {
     let target = baseline * multiplier
     return min(target, ceiling, position.phase == .recovery ? target : rampCap).rounded()
   }
+
+  /// A week of endurance riding with no history: about 42 TSS an hour.
+  public static let startingTSSPerHour = 42.0
 
   /// The share of the gap between daily load and fitness that fitness closes in a week (42-day constant).
   public static let weeklyFitnessResponse = 1 - exp(-7 / FitnessModel.fitnessDays)

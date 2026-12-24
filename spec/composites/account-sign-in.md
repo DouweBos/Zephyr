@@ -1,6 +1,6 @@
 # Account sign-in
 
-Signing in with Apple, Google or an emailed code, through Clerk. Optional: Zephyr works fully offline without an account; signing in adds sync between devices and is needed to connect services.
+Signing in with Apple, Google or an emailed code, through Clerk. Signed out, Zephyr is read only: sample plans and the workout catalog. An account is needed for anything personal: the plan, rides, progress, connections and sync.
 
 **Level:** composite<br>
 **Leads:** both<br>

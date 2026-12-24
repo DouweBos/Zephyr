@@ -49,6 +49,7 @@ Status: observed
 - [Engine] Given base weeks, when quality sessions rotate, then torque comes in. test `PlanningVarietyTests.swift#baseCyclesRotateTorqueIn`
 - [Engine] Given a sprint focus in build, when quality sessions are picked, then they're anaerobic, sprint or VO2max. test `PlanningTests.swift#focusChangesTheQualitySessions`
 - [Engine] Given the endurance focus in build, when categories are picked, then VO2max is among them. test `PlanningTests.swift#enduranceBuildIncludesVO2max`
+- [Engine] Given a focus and weekly hours with no history, when a sample plan is made, then it's one base-to-recovery cycle starting from the starting load, with quality sessions and strength. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`
 
 ## Evidence
 

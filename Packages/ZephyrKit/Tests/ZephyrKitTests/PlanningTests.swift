@@ -57,6 +57,19 @@ struct PlanningTests {
     if phase == .recovery { #expect(week.sessions.filter(\.isKey).allSatisfy { $0.durationMinutes <= 50 }) }
   }
 
+  @Test(arguments: TrainingFocus.allCases)
+  func samplePlanIsOneCycleForATemplateRider(focus: TrainingFocus) {
+    let plan = PlanGenerator.sample(focus: focus, weeklyHours: 8, start: monday)
+    #expect(plan.weeks.map(\.phase) == [.base, .base, .build, .recovery])
+    for week in plan.weeks {
+      #expect(week.sessions.contains { $0.isKey })
+      #expect(week.sessions.reduce(0) { $0 + $1.durationMinutes } <= 8 * 60 + 30)
+    }
+    #expect(plan.weeks.flatMap(\.sessions).contains { $0.kind.isStrength })
+    let longer = PlanGenerator.sample(focus: focus, weeklyHours: 12, start: monday)
+    #expect(longer.weeks[0].targetTSS > plan.weeks[0].targetTSS)
+  }
+
   @Test func rotationMemoryReadsTheWeeksBefore() {
     let plan = PlanGenerator.extend(nil, profile: Fixtures.athlete, fitness: 55, today: monday)
     let third = plan.weeks[2].start

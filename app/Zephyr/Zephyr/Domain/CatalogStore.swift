@@ -13,6 +13,8 @@ final class CatalogStore {
     enum Phase: Equatable { case loading, ready, unavailable }
 
     private(set) var phase: Phase
+    /// The loaded catalog's version; views read it so they redraw when a new catalog arrives.
+    private(set) var version: String
     /// Called when a new catalog replaced the library, so plans can fill in.
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let api: ZephyrAPI
@@ -29,6 +31,7 @@ final class CatalogStore {
             etag = UserDefaults.standard.string(forKey: Self.etagKey)
         }
         phase = WorkoutLibrary.isLoaded ? .ready : .loading
+        version = WorkoutLibrary.version
     }
 
     static let etagKey = "ZephyrCatalogETag"
@@ -46,6 +49,7 @@ final class CatalogStore {
                 return
             }
             WorkoutLibrary.load(fresh.catalog)
+            version = fresh.catalog.version + (fresh.etag ?? "")
             etag = fresh.etag
             if let cacheURL {
                 try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)

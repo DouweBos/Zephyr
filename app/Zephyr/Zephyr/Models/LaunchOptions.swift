@@ -16,7 +16,7 @@ enum LaunchOptions {
     static var openSession: String? { defaults.string(forKey: "ZephyrOpenSession") }
     static var action: ZephyrAction? { defaults.string(forKey: "ZephyrAction").flatMap(ZephyrAction.init(rawValue:)) }
     static var forceOnboarding: Bool { defaults.bool(forKey: "ZephyrOnboarding") }
-    static var signedIn: Bool { defaults.bool(forKey: "ZephyrSignedIn") }
+    static var signedIn: Bool { defaults.object(forKey: "ZephyrSignedIn") == nil || defaults.bool(forKey: "ZephyrSignedIn") }
     static var zwiftFolder: URL? { defaults.string(forKey: "ZephyrZwiftFolder").map { URL(fileURLWithPath: $0) } }
 
     static var appearance: ColorScheme? {

@@ -13,6 +13,7 @@ struct LibraryView: View {
 }
 
 struct LibraryContent: View {
+    @Environment(AppSession.self) private var app
     @State private var category: WorkoutCategory?
     @State private var query = ""
 
@@ -24,6 +25,12 @@ struct LibraryContent: View {
     }
 
     var body: some View {
+        CatalogGate { list }
+            .background(Theme.background)
+            .navigationTitle("Library")
+    }
+
+    private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -46,8 +53,7 @@ struct LibraryContent: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.background)
-        .navigationTitle("Library")
+        .id(app.catalog.version)
         .searchable(text: $query, prompt: "Search workouts")
     }
 
@@ -126,11 +132,19 @@ struct WorkoutTemplateDetail: View {
                     MetricTile(label: "IF", value: String(format: "%.2f", template.intensityFactor()))
                 }
                 WorkoutProfileView(steps: template.steps, height: 96).card()
-                Button { app.startRide(template: template) } label: {
-                    Label("Ride it now", systemImage: "play.fill").frame(maxWidth: .infinity)
+                if app.isSignedIn {
+                    Button { app.startRide(template: template) } label: {
+                        Label("Ride it now", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                } else {
+                    Button { app.showsSignIn = true } label: {
+                        Label("Sign in to ride it", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: 720)
@@ -146,6 +160,13 @@ struct WorkoutTemplateDetail: View {
 }
 
 #Preview("Workout template") {
+    let app = AppSession.preview()
     NavigationStack { WorkoutTemplateDetail(template: WorkoutLibrary.templates(in: .threshold)[0]) }
-        .environment(AppSession.preview())
+        .environment(app)
+}
+
+#Preview("Workout template, signed out") {
+    let app = AppSession.mock(signedIn: false)
+    NavigationStack { WorkoutTemplateDetail(template: WorkoutLibrary.templates(in: .threshold)[0]) }
+        .environment(app)
 }

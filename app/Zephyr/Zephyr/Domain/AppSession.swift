@@ -26,6 +26,8 @@ final class AppSession {
     private(set) var strength: StrengthSessionTarget?
     var showsOnboarding = false
     var showsSignIn = false
+    /// A sample plan the rider chose to start: onboarding begins from its focus and hours.
+    private(set) var pendingSample: (focus: TrainingFocus, hours: Double)?
     private(set) var toast: String?
     /// How long local changes settle before they sync.
     @ObservationIgnored var autoSyncDelay: Duration = .seconds(5)
@@ -47,8 +49,8 @@ final class AppSession {
         self.account = account
         self.trainer = trainer
         self.isMock = isMock
-        showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
+        account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
     }
 
@@ -82,7 +84,7 @@ final class AppSession {
             MockConnection(.garmin, connected: true),
             MockConnection(.zwift, connected: false)
         ]
-        return AppSession(
+        let session = AppSession(
             catalog: catalog,
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
@@ -90,6 +92,9 @@ final class AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api),
             trainer: MockTrainer(),
             isMock: true)
+        session.account.readSession()
+        session.accountChanged()
+        return session
     }
 
     static func preview(onboarded: Bool = true) -> AppSession {
@@ -135,12 +140,15 @@ final class AppSession {
         if LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
         await catalog.refresh()
         await account.load()
-        async let weatherRefresh: Void = weather.refresh()
-        async let statuses: Void = connections.refreshStatuses()
-        _ = await (weatherRefresh, statuses)
+        accountChanged()
+        if isSignedIn {
+            async let weatherRefresh: Void = weather.refresh()
+            async let statuses: Void = connections.refreshStatuses()
+            _ = await (weatherRefresh, statuses)
+        }
         if let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
-        connections.syncZwiftFolder()
+        if isSignedIn { connections.syncZwiftFolder() }
         started = true
     }
 
@@ -169,6 +177,16 @@ final class AppSession {
     // MARK: - Actions
 
     func handle(_ action: ZephyrAction) async {
+        guard isSignedIn || !action.isPersonal else { return showsSignIn = true }
+        await run(action)
+        if let message = connections.message {
+            show(message)
+            connections.dismissMessage()
+        }
+        if isSignedIn { connections.syncZwiftFolder() }
+    }
+
+    private func run(_ action: ZephyrAction) async {
         switch action {
         case .startRide:
             startRide(training.todaysSessions.first { $0.kind.isRide })
@@ -191,11 +209,6 @@ final class AppSession {
         case .signOut:
             await account.signOut()
         }
-        if let message = connections.message {
-            show(message)
-            connections.dismissMessage()
-        }
-        connections.syncZwiftFolder()
     }
 
     func perform(_ action: ZephyrAction) {
@@ -206,16 +219,48 @@ final class AppSession {
 
     func select(_ tab: AppTab) { selectedTab = tab }
 
+    // MARK: - Access
+
+    /// Signed out, Zephyr is read only: sample plans and the catalog. Everything personal needs an account.
+    var isSignedIn: Bool { account.isSignedIn }
+
+    /// Signing in shows the rider's own tabs (onboarding first, if there's no plan yet); signing out returns to browsing.
+    func accountChanged() {
+        if isSignedIn {
+            showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding || pendingSample != nil
+            if !AppTab.tabs(signedIn: true, compact: false).contains(selectedTab) { selectedTab = .today }
+        } else {
+            showsOnboarding = false
+            if !AppTab.tabs(signedIn: false, compact: false).contains(selectedTab) { selectedTab = .samplePlans }
+        }
+    }
+
+    /// Start from a sample plan: sign in first if needed, then onboarding with its focus and hours.
+    func startSamplePlan(focus: TrainingFocus, hours: Double) {
+        pendingSample = (focus, hours)
+        if isSignedIn { showsOnboarding = true } else { showsSignIn = true }
+    }
+
+    /// Where onboarding starts: a chosen sample plan's focus and hours, or the defaults.
+    var onboardingSeed: AthleteProfile {
+        var profile = training.onboarded ? training.profile : AthleteProfile()
+        if let pendingSample {
+            profile.focus = pendingSample.focus
+            profile.weeklyHours = pendingSample.hours
+        }
+        return profile
+    }
+
     /// Starts an indoor ride for a planned session, or a free endurance ride when there's none.
     func startRide(_ session: PlannedSession?) {
-        let template = session.flatMap { WorkoutLibrary.template(id: $0.kind.templateID) }
-            ?? WorkoutLibrary.template(id: "end-60")
-            ?? WorkoutLibrary.all[0]
+        guard let template = session.flatMap({ WorkoutLibrary.template(id: $0.kind.templateID) })
+            ?? WorkoutLibrary.template(id: "end-60") ?? WorkoutLibrary.all.first else { return }
         startRide(template: template, session: session)
     }
 
     /// Any library workout, planned or not.
     func startRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
+        guard isSignedIn else { return showsSignIn = true }
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
@@ -263,6 +308,7 @@ final class AppSession {
     }
 
     func startStrength(_ session: PlannedSession?) {
+        guard isSignedIn else { return showsSignIn = true }
         guard let template = session.flatMap({ StrengthLibrary.session(id: $0.kind.templateID) })
             ?? StrengthLibrary.closest(toTSS: 35, preferring: training.currentWeek?.phase == .build ? .maintenance : .foundation)
         else { return }
@@ -280,6 +326,7 @@ final class AppSession {
 
     func completeOnboarding(_ profile: AthleteProfile) {
         training.completeOnboarding(profile)
+        pendingSample = nil
         showsOnboarding = false
     }
 
