@@ -196,6 +196,11 @@ final class AppSession {
         show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
     }
 
+    func deleteActivity(_ activity: Activity) {
+        training.deleteActivity(id: activity.id)
+        show("Deleted \(activity.name).")
+    }
+
     func startStrength(_ session: PlannedSession?) {
         let template = session.flatMap { StrengthLibrary.session(id: $0.kind.templateID) }
             ?? StrengthLibrary.closest(toTSS: 35, preferring: training.currentWeek?.phase == .build ? .maintenance : .foundation)

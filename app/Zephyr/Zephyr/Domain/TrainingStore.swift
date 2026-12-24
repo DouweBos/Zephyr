@@ -162,7 +162,7 @@ final class TrainingStore {
     @discardableResult
     func addActivities(_ incoming: [Activity]) -> Int {
         var added = 0
-        for activity in incoming {
+        for activity in incoming where !isDeleted(activity.id) {
             let (scored, _) = TrainingLoad.score(activity, ftp: ftp, profile: profile)
             if let index = activities.firstIndex(where: { $0.id == scored.id }) {
                 activities[index] = scored
@@ -171,12 +171,14 @@ final class TrainingStore {
             if let dup = activities.firstIndex(where: { isSameRide($0, scored) }) {
                 // Keep whichever has more data; streams beat summaries.
                 if (scored.streams != nil && activities[dup].streams == nil) || (scored.hasPower && !activities[dup].hasPower) {
+                    // The replaced id becomes a tombstone, so other devices swap it too.
                     activities[dup] = scored
+                    markChanged(Self.changeKind(scored), scored.id)
                 }
                 continue
             }
             activities.append(scored)
-            markChanged("workout", scored.id)
+            markChanged(Self.changeKind(scored), scored.id)
             added += 1
         }
         activities.sort { $0.startDate < $1.startDate }
@@ -184,6 +186,23 @@ final class TrainingStore {
         refreshPlan()
         return added
     }
+
+    /// Removes an activity here and, through its tombstone, on every synced device; it's never re-imported.
+    func deleteActivity(id: String) {
+        guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
+        let removed = activities.remove(at: index)
+        markChanged(Self.changeKind(removed), id)
+        recompute()
+        refreshPlan()
+    }
+
+    /// A tombstone: the activity changed here or in sync, and is gone.
+    func isDeleted(_ id: String) -> Bool {
+        (changes["workout:\(id)"] != nil || changes["strength:\(id)"] != nil) && !activities.contains { $0.id == id }
+    }
+
+    /// Strength logs sync as their own record kind, so the change key carries it for tombstones too.
+    static func changeKind(_ activity: Activity) -> String { activity.strength == nil ? "workout" : "strength" }
 
     func logStrength(_ log: StrengthLog, sessionID: String?) -> Activity {
         let template = StrengthLibrary.session(id: log.templateID)

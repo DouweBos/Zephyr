@@ -16,17 +16,15 @@ extension TrainingStore: SyncStore {
                 return try? SyncRecord(kind: .settings, id: "settings", updatedAt: changed, payload: JSONValue(encoding: profile))
             case "plan":
                 return try? SyncRecord(kind: .plan, id: plan.id, updatedAt: changed, payload: JSONValue(encoding: plan))
-            case "workout":
+            case "workout", "strength":
+                let kind: SyncRecord.Kind = parts[0] == "strength" ? .strength : .workout
                 guard let activity = activities.first(where: { $0.id == parts[1] }) else {
-                    return SyncRecord(kind: .workout, id: parts[1], updatedAt: changed, deleted: true, payload: .null)
+                    return SyncRecord(kind: kind, id: parts[1], updatedAt: changed, deleted: true, payload: .null)
                 }
                 var light = activity
                 // Streams go to R2 as FIT; the record only carries the summary.
                 light.streams = nil
-                if let log = activity.strength {
-                    return try? SyncRecord(kind: .strength, id: log.id, updatedAt: changed, payload: JSONValue(encoding: light))
-                }
-                return try? SyncRecord(kind: .workout, id: activity.id, updatedAt: changed, payload: JSONValue(encoding: light))
+                return try? SyncRecord(kind: kind, id: activity.id, updatedAt: changed, payload: JSONValue(encoding: light))
             default:
                 return nil
             }
@@ -34,24 +32,45 @@ extension TrainingStore: SyncStore {
     }
 
     func apply(_ records: [SyncRecord]) {
+        var pulled = Pulled()
+        for record in records { take(record, into: &pulled) }
+        // A remote edit newer than a local tombstone brings the activity back.
+        for activity in pulled.incoming { changes["\(Self.changeKind(activity)):\(activity.id)"] = nil }
+        replace(profile: pulled.profile, plan: pulled.plan, activities: activities.filter { !pulled.removed.contains($0.id) },
+                onboarded: pulled.profile.map { _ in true })
+        if !pulled.incoming.isEmpty { addActivities(pulled.incoming) }
+        // Stamped with the record's own time, so the next push doesn't echo it back.
+        changes.merge(pulled.stamps) { _, remote in remote }
+        if !pulled.removed.isEmpty { refreshPlan() } else { persist() }
+    }
+
+    /// What a pull changes: only records newer than this device's own change to them.
+    private struct Pulled {
         var profile: AthleteProfile?
         var plan: TrainingPlan?
         var incoming: [Activity] = []
-        for record in records {
-            let changed = Date(timeIntervalSince1970: record.updatedAt / 1000)
-            switch record.kind {
-            case .settings:
-                guard changed > (changes["settings:settings"] ?? .distantPast) else { continue }
-                profile = try? record.payload.decode(AthleteProfile.self)
-            case .plan:
-                guard changed > (changes["plan:\(record.id)"] ?? .distantPast) else { continue }
-                plan = try? record.payload.decode(TrainingPlan.self)
-            case .workout, .strength:
-                guard !record.deleted, let activity = try? record.payload.decode(Activity.self) else { continue }
-                incoming.append(activity)
+        var removed: Set<String> = []
+        var stamps: [String: Date] = [:]
+    }
+
+    private func take(_ record: SyncRecord, into pulled: inout Pulled) {
+        let changed = Date(timeIntervalSince1970: record.updatedAt / 1000)
+        let key = record.kind == .settings ? "settings:settings" : "\(record.kind.rawValue):\(record.id)"
+        guard changed > (changes[key] ?? .distantPast) else { return }
+        switch record.kind {
+        case .settings:
+            pulled.profile = try? record.payload.decode(AthleteProfile.self)
+        case .plan:
+            pulled.plan = try? record.payload.decode(TrainingPlan.self)
+        case .workout, .strength:
+            if record.deleted {
+                pulled.removed.insert(record.id)
+            } else if let activity = try? record.payload.decode(Activity.self) {
+                pulled.incoming.append(activity)
+            } else {
+                return
             }
+            pulled.stamps[key] = changed
         }
-        replace(profile: profile, plan: plan, onboarded: profile != nil ? true : nil)
-        if !incoming.isEmpty { addActivities(incoming) }
     }
 }

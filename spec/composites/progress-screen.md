@@ -16,7 +16,7 @@ Status: observed
 3. Power curve chart.
 4. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
 5. Weekly load: done bars over planned bars for the last nine weeks and the next three.
-6. Recent: the last eight activities with source, load and duration.
+6. Recent: the last eight activities with source, load and duration; each has Delete in its context menu.
 
 ## States
 
@@ -42,6 +42,9 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
+- [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
+- [Mac] [iPhone] Given an activity deleted on another device, when sync pulls, then it's removed here too. test `SyncTests.swift#pulledDeleteRemovesTheActivity` (confirmed by @DouweBos)
+- [Mac] [iPhone] Given an activity edited here after it was deleted elsewhere, when sync pulls, then the newer edit wins. test `SyncTests.swift#newerLocalEditBeatsAPulledDelete`
 
 ## Platform notes
 

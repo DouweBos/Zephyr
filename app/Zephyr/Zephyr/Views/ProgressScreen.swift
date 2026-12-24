@@ -35,7 +35,7 @@ struct ProgressScreen: View {
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
-                        RecentActivities(activities: Array(training.activities.suffix(8).reversed()))
+                        RecentActivities(activities: Array(training.activities.suffix(8).reversed())) { app.deleteActivity($0) }
                     }
                 }
                 .padding(Theme.Spacing.lg)
@@ -109,6 +109,8 @@ private struct WeeklyLoadCard: View {
 
 private struct RecentActivities: View {
     let activities: [Activity]
+    let onDelete: (Activity) -> Void
+    @State private var pendingDelete: Activity?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -116,11 +118,26 @@ private struct RecentActivities: View {
             VStack(spacing: 0) {
                 ForEach(activities) { activity in
                     ActivityRow(activity: activity)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = activity }
+                        }
+                        .accessibilityAction(named: "Delete") { pendingDelete = activity }
                     if activity.id != activities.last?.id { Divider().padding(.leading, 56) }
                 }
             }
             .panel()
         }
+        .confirmationDialog(pendingDelete.map { "Delete \($0.name)?" } ?? "", isPresented: isConfirming, titleVisibility: .visible,
+                            presenting: pendingDelete) { activity in
+            Button("Delete", role: .destructive) { onDelete(activity) }
+        } message: { _ in
+            Text("It's removed from your history and load on all your devices. Strava, Garmin and Zwift keep their copy.")
+        }
+    }
+
+    private var isConfirming: Binding<Bool> {
+        Binding { pendingDelete != nil } set: { if !$0 { pendingDelete = nil } }
     }
 }
 
