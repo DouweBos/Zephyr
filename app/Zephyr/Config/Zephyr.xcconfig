@@ -1,0 +1,27 @@
+// Build settings for every target. The project's Debug and Release
+// configurations are based on this file; targets add nothing that overrides it.
+
+// The maintainer's Apple team. Building yourself? Set your own in
+// `Zephyr.local.xcconfig` (below) instead of editing the project.
+DEVELOPMENT_TEAM = CKZT75PN5T
+
+// Every target's bundle id starts with this. Bundle ids belong to one team, so
+// a contributor signing with their own team sets their own prefix.
+ZEPHYR_BUNDLE_ID_PREFIX = dev.houwert.zephyr
+
+// Spelled through `SLASH` because xcconfig reads a literal `//` as a comment.
+SLASH = /
+// The Zephyr Worker: sync, provider OAuth and webhooks.
+ZEPHYR_API_BASE_URL = https:$(SLASH)$(SLASH)zephyr.houwert.dev
+// Empty: the app asks the Worker's /v1/config for Clerk's publishable key.
+ZEPHYR_CLERK_PUBLISHABLE_KEY =
+
+// WeatherKit and Sign in with Apple need a provisioning profile with those
+// capabilities. Debug builds sign without one by default (weather then comes
+// from Open-Meteo); point these at `Zephyr-iOS.entitlements` once you have one.
+ZEPHYR_IOS_DEBUG_ENTITLEMENTS = Config/Zephyr-iOS-Dev.entitlements
+ZEPHYR_MAC_ENTITLEMENTS = Config/Zephyr-macOS.entitlements
+
+// A gitignored `Zephyr.local.xcconfig` beside this file wins, included last so
+// its values override the defaults above.
+#include? "Zephyr.local.xcconfig"

@@ -1,0 +1,693 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BE4106062F90000000C0FFEE /* ZephyrKit in Frameworks */ = {isa = PBXBuildFile; productRef = BE4106052F90000000C0FFEE /* ZephyrKit */; };
+		BE4106082F90000000C0FFEE /* ZephyrAuth in Frameworks */ = {isa = PBXBuildFile; productRef = BE4106092F90000000C0FFEE /* ZephyrAuth */; };
+		BE4106032F90000000C0FFEE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = BE4106022F90000000C0FFEE /* Sparkle */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BE41059D2F6D84D200DE8FDD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE4105852F6D84D200DE8FDD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BE41058C2F6D84D200DE8FDD;
+			remoteInfo = Zephyr;
+		};
+		BE4105A72F6D84D200DE8FDD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE4105852F6D84D200DE8FDD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BE41058C2F6D84D200DE8FDD;
+			remoteInfo = Zephyr;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		BE4107012F90000000C0FFEE /* Zephyr.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Zephyr.xcconfig; sourceTree = "<group>"; };
+		BE41058D2F6D84D200DE8FDD /* Zephyr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zephyr.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE41059C2F6D84D200DE8FDD /* ZephyrTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZephyrTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE4105A62F6D84D200DE8FDD /* ZephyrUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ZephyrUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		BE4105C02F6D84D200DE8FDD /* Exceptions for "Zephyr" folder in "Zephyr" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = BE41058C2F6D84D200DE8FDD /* Zephyr */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		BE41058F2F6D84D200DE8FDD /* Zephyr */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BE4105C02F6D84D200DE8FDD /* Exceptions for "Zephyr" folder in "Zephyr" target */,
+			);
+			path = Zephyr;
+			sourceTree = "<group>";
+		};
+		BE41059F2F6D84D200DE8FDD /* ZephyrTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ZephyrTests;
+			sourceTree = "<group>";
+		};
+		BE4105A92F6D84D200DE8FDD /* ZephyrUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ZephyrUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BE41058A2F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BE4106032F90000000C0FFEE /* Sparkle in Frameworks */,
+				BE4106062F90000000C0FFEE /* ZephyrKit in Frameworks */,
+				BE4106082F90000000C0FFEE /* ZephyrAuth in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE4105992F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE4105A32F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		BE4105842F6D84D200DE8FDD = {
+			isa = PBXGroup;
+			children = (
+				BE4107022F90000000C0FFEE /* Config */,
+				BE41058F2F6D84D200DE8FDD /* Zephyr */,
+				BE41059F2F6D84D200DE8FDD /* ZephyrTests */,
+				BE4105A92F6D84D200DE8FDD /* ZephyrUITests */,
+				BE41058E2F6D84D200DE8FDD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BE41058E2F6D84D200DE8FDD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BE41058D2F6D84D200DE8FDD /* Zephyr.app */,
+				BE41059C2F6D84D200DE8FDD /* ZephyrTests.xctest */,
+				BE4105A62F6D84D200DE8FDD /* ZephyrUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BE4107022F90000000C0FFEE /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				BE4107012F90000000C0FFEE /* Zephyr.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BE41058C2F6D84D200DE8FDD /* Zephyr */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE4105B02F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "Zephyr" */;
+			buildPhases = (
+				BE4105892F6D84D200DE8FDD /* Sources */,
+				BE41058A2F6D84D200DE8FDD /* Frameworks */,
+				BE41058B2F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BE41058F2F6D84D200DE8FDD /* Zephyr */,
+			);
+			name = Zephyr;
+			packageProductDependencies = (
+				BE4106022F90000000C0FFEE /* Sparkle */,
+				BE4106052F90000000C0FFEE /* ZephyrKit */,
+				BE4106092F90000000C0FFEE /* ZephyrAuth */,
+			);
+			productName = Zephyr;
+			productReference = BE41058D2F6D84D200DE8FDD /* Zephyr.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BE41059B2F6D84D200DE8FDD /* ZephyrTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE4105B32F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "ZephyrTests" */;
+			buildPhases = (
+				BE4105982F6D84D200DE8FDD /* Sources */,
+				BE4105992F6D84D200DE8FDD /* Frameworks */,
+				BE41059A2F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BE41059E2F6D84D200DE8FDD /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				BE41059F2F6D84D200DE8FDD /* ZephyrTests */,
+			);
+			name = ZephyrTests;
+			packageProductDependencies = (
+			);
+			productName = ZephyrTests;
+			productReference = BE41059C2F6D84D200DE8FDD /* ZephyrTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BE4105A52F6D84D200DE8FDD /* ZephyrUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE4105B62F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "ZephyrUITests" */;
+			buildPhases = (
+				BE4105A22F6D84D200DE8FDD /* Sources */,
+				BE4105A32F6D84D200DE8FDD /* Frameworks */,
+				BE4105A42F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BE4105A82F6D84D200DE8FDD /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				BE4105A92F6D84D200DE8FDD /* ZephyrUITests */,
+			);
+			name = ZephyrUITests;
+			packageProductDependencies = (
+			);
+			productName = ZephyrUITests;
+			productReference = BE4105A62F6D84D200DE8FDD /* ZephyrUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BE4105852F6D84D200DE8FDD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					BE41058C2F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					BE41059B2F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = BE41058C2F6D84D200DE8FDD;
+					};
+					BE4105A52F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = BE41058C2F6D84D200DE8FDD;
+					};
+				};
+			};
+			buildConfigurationList = BE4105882F6D84D200DE8FDD /* Build configuration list for PBXProject "Zephyr" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = BE4105842F6D84D200DE8FDD;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BE4106012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */,
+				BE4106042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrKit" */,
+				BE4106072F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrAuth" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BE41058E2F6D84D200DE8FDD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BE41058C2F6D84D200DE8FDD /* Zephyr */,
+				BE41059B2F6D84D200DE8FDD /* ZephyrTests */,
+				BE4105A52F6D84D200DE8FDD /* ZephyrUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BE41058B2F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE41059A2F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE4105A42F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BE4105892F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE4105982F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BE4105A22F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BE41059E2F6D84D200DE8FDD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BE41058C2F6D84D200DE8FDD /* Zephyr */;
+			targetProxy = BE41059D2F6D84D200DE8FDD /* PBXContainerItemProxy */;
+		};
+		BE4105A82F6D84D200DE8FDD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BE41058C2F6D84D200DE8FDD /* Zephyr */;
+			targetProxy = BE4105A72F6D84D200DE8FDD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		BE4105AE2F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BE4107012F90000000C0FFEE /* Zephyr.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		BE4105AF2F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BE4107012F90000000C0FFEE /* Zephyr.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		BE4105B12F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(ZEPHYR_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "$(ZEPHYR_IOS_DEBUG_ENTITLEMENTS)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Zephyr/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Zephyr;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		BE4105B22F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "$(ZEPHYR_MAC_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Config/Zephyr-iOS.entitlements";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match AppStore $(ZEPHYR_BUNDLE_ID_PREFIX)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Zephyr/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Zephyr;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		BE4105B42F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zephyr.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zephyr";
+			};
+			name = Debug;
+		};
+		BE4105B52F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zephyr.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zephyr";
+			};
+			name = Release;
+		};
+		BE4105B72F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Zephyr;
+			};
+			name = Debug;
+		};
+		BE4105B82F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ZEPHYR_BUNDLE_ID_PREFIX)UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Zephyr;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BE4105882F6D84D200DE8FDD /* Build configuration list for PBXProject "Zephyr" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE4105AE2F6D84D200DE8FDD /* Debug */,
+				BE4105AF2F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BE4105B02F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "Zephyr" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE4105B12F6D84D200DE8FDD /* Debug */,
+				BE4105B22F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BE4105B32F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "ZephyrTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE4105B42F6D84D200DE8FDD /* Debug */,
+				BE4105B52F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BE4105B62F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "ZephyrUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE4105B72F6D84D200DE8FDD /* Debug */,
+				BE4105B82F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		BE4106042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/ZephyrKit;
+		};
+		BE4106072F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrAuth" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/ZephyrAuth;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BE4106012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BE4106022F90000000C0FFEE /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BE4106012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		BE4106052F90000000C0FFEE /* ZephyrKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ZephyrKit;
+		};
+		BE4106092F90000000C0FFEE /* ZephyrAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ZephyrAuth;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = BE4105852F6D84D200DE8FDD /* Project object */;
+}
