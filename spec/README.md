@@ -17,6 +17,8 @@ A spec describes the leading platform's behaviour. A follower may differ only wh
 - **Components** (`components/`) — one reusable piece: a card, a row, a chart. What it shows for each state of its data.
 - **Composites** (`composites/`) — higher-order pieces built from components: a screen, a sheet, a sidebar. Which components they place, in what order, and how the arrangement changes with state.
 
+- **Engine** (`engine/`) — the models and algorithms behind the screens: training load, FTP, zones, periodization, the planner, the workout library, tests. What they compute, every parameter with its basis, and the evidence for it.
+
 A composite refers to its components instead of restating them, and specs link to each other freely (`[Session card](../components/session-card.md)`).
 
 ## Writing a spec
@@ -56,6 +58,18 @@ Every section but Open questions and Implementations starts with a `Status:` lin
 - `Status: confirmed by @name in 1a2b3c4` — the engineer agreed this is the intended UX. Name who, and where (a commit, a PR, a conversation).
 
 One line that differs from its section gets a trailing `(observed)` or `(confirmed by @name)`. A guess is neither: it goes under Open questions.
+
+## Engine specs
+
+Copy [`_engine-template.md`](_engine-template.md). They follow the rules above with their own sections, in this order:
+
+1. **Model** — what it computes from what, in plain words.
+2. **Parameters** — a `| Parameter | Value | Basis |` table. The basis cites evidence (`[E1]`), names a convention (`convention: Coggan TSS`), or says `unreviewed`. A number nobody has checked says so.
+3. **Rules** — `[Engine]` tagged Given/when/then lines, each proved by a ZephyrKit test.
+4. **Evidence** — `Last reviewed: YYYY-MM-DD` (or `never`), then the sources as `- [E1] Authors (year). Title. Journal. DOI or URL. Supports: … Grade: strong|moderate|limited|practice`, then anything the literature contradicts or leaves open.
+5. **Open questions** and **Implementations**, as above.
+
+The `sports-science-review` skill (`.claude/skills/sports-science-review/`) keeps Evidence current: it researches a spec's claims, fills in sources and grades, and proposes changes where the evidence disagrees with a parameter. A change to the model itself is a spec change like any other: confirmed with the engineer before the code moves.
 
 ## Workflow
 
@@ -99,6 +113,18 @@ Close gaps continuously:
 - [Settings and onboarding](composites/settings-onboarding.md)
 - [Account sign-in](composites/account-sign-in.md)
 - [Edge remote](composites/edge-remote.md)
+
+### Engine
+
+- [Training load](engine/training-load.md)
+- [FTP estimation](engine/ftp-estimation.md)
+- [Power and heart-rate zones](engine/power-zones.md)
+- [Strength load](engine/strength-load.md)
+- [Periodization](engine/periodization.md)
+- [Week planner](engine/week-planner.md)
+- [Replanning](engine/replanning.md)
+- [Workout library](engine/workout-library.md)
+- [Fitness tests](engine/fitness-tests.md)
 
 ### Components
 

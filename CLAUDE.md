@@ -79,6 +79,13 @@ Same system as Argus's (`spec/README.md`): Zephyr for Mac and the iPhone app lea
 - **Followers from the spec:** the iPad is built from the spec, with deliberate differences in its platform notes.
 - `npx tsx scripts/check-specs.ts` checks every spec's sections, proofs, links and paths.
 
+### Engine specs (`spec/engine/`)
+
+The training model is specced too: training load, FTP, zones, periodization, the week planner, replanning, the workout library, tests. Each parameter names its basis (`[E1]` evidence, `convention: …` or `unreviewed`), each rule is proved by a ZephyrKit test.
+
+- A change to a model, parameter or planner rule updates its engine spec in the same commit, and is confirmed like a UX change.
+- New parameters start `unreviewed`. Run the `sports-science-review` skill (`.claude/skills/sports-science-review/`) on the specs a change touches; it researches the literature, records sources and grades under Evidence, and turns disagreements into Open questions rather than code changes.
+
 ## Reviewing
 
 Any review of a change, by an agent or a person, reads the spec diff in `spec/` before the code diff and blocks on:
@@ -88,6 +95,7 @@ Any review of a change, by an agent or a person, reads the spec diff in `spec/` 
 - **Weak proof.** A tagged line whose cited preview or test doesn't check it, or a `no coverage` a preview or test could easily cover.
 - **Unrecorded drift.** The iPad behaving differently from its spec with no platform note, or a Conformance row the change made wrong.
 - **Silent re-decisions.** A change to a `confirmed by` line without new sign-off from the engineer.
+- **An engine change without its spec.** A changed parameter, model or planner rule in ZephyrKit with no matching `spec/engine/` diff, or a spec value that no longer matches the code.
 - **The usual same-commit companions.** Changeset, tests, previews and docs for what the change adds.
 
 ## Release and changesets

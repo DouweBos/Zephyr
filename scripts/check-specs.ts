@@ -7,7 +7,7 @@ import path from "node:path";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const SPEC_DIR = path.join(ROOT, "spec");
-const SKIP_FILES = new Set(["README.md", "_template.md"]);
+const SKIP_FILES = new Set(["README.md", "_template.md", "_engine-template.md"]);
 
 const SECTIONS = [
   "Anatomy",
@@ -19,6 +19,17 @@ const SECTIONS = [
   "Open questions",
   "Implementations",
 ];
+// Engine specs (`spec/engine/`) describe models and algorithms rather than screens: no platforms, and every
+// parameter names its basis, so the sports-science review can check it against the literature.
+const ENGINE_SECTIONS = [
+  "Model",
+  "Parameters",
+  "Rules",
+  "Evidence",
+  "Open questions",
+  "Implementations",
+];
+const BASIS = /\[E\d+\]|convention: \S|unreviewed/;
 const WITHOUT_STATUS = new Set(["Open questions", "Implementations"]);
 const PLATFORMS = ["Mac", "iPhone", "iPad"];
 const CONFORMANCE = [
@@ -88,6 +99,9 @@ function checkSpec(file: string): string[] {
   const problems: string[] = [];
   const report = (i: number, message: string) =>
     problems.push(`${rel}:${i + 1}: ${message}`);
+  const engine = rel.startsWith(`spec${path.sep}engine${path.sep}`);
+  const sections = engine ? ENGINE_SECTIONS : SECTIONS;
+  const platforms = engine ? ["Engine"] : PLATFORMS;
 
   if (!lines[0]?.startsWith("# ")) {
     report(0, "a spec starts with a `# Title`");
@@ -97,10 +111,10 @@ function checkSpec(file: string): string[] {
     line.startsWith("## ") ? [{ title: line.slice(3).trim(), i }] : [],
   );
   const titles = headings.map((h) => h.title);
-  if (titles.join("|") !== SECTIONS.join("|")) {
+  if (titles.join("|") !== sections.join("|")) {
     report(
       0,
-      `sections must be exactly, in order: ${SECTIONS.join(", ")} (found: ${titles.join(", ")})`,
+      `sections must be exactly, in order: ${sections.join(", ")} (found: ${titles.join(", ")})`,
     );
   }
 
@@ -124,6 +138,12 @@ function checkSpec(file: string): string[] {
     if (heading.title === "Conformance") {
       checkConformance(body, heading.i + 1, report);
     }
+    if (engine && heading.title === "Parameters") {
+      checkParameters(body, heading.i + 1, report);
+    }
+    if (engine && heading.title === "Evidence") {
+      checkEvidence(lines, body, heading.i + 1, report);
+    }
     if (heading.title === "Implementations") {
       body.forEach((line, j) => {
         for (const [, p] of line.matchAll(/`([^`]+\/[^`]+)`/g)) {
@@ -138,17 +158,17 @@ function checkSpec(file: string): string[] {
     }
   }
 
-  const tag = new RegExp(`^- (\\[(${PLATFORMS.join("|")})\\] )+`);
+  const tag = new RegExp(`^- (\\[(${platforms.join("|")})\\] )+`);
   lines.forEach((line, i) => {
     for (const [, target] of line.matchAll(/\]\(([^)#]+\.md)(#[^)]*)?\)/g)) {
       if (!existsSync(path.resolve(path.dirname(file), target))) {
         report(i, `link to ${target} does not resolve`);
       }
     }
-    if (/^- \[[^\]]+\] /.test(line) && !tag.test(line)) {
+    if (/^- \[[^\]]+\] /.test(line) && !tag.test(line) && !/^- \[E\d+\] /.test(line)) {
       report(
         i,
-        `platform tags are ${PLATFORMS.map((p) => `[${p}]`).join(", ")}`,
+        `platform tags are ${platforms.map((p) => `[${p}]`).join(", ")}`,
       );
     }
     if (!tag.test(line)) {
@@ -180,6 +200,68 @@ function checkSpec(file: string): string[] {
   });
 
   return problems;
+}
+
+function tableRows(body: string[]): { cells: string[]; j: number }[] {
+  return body
+    .map((line, j) => ({
+      cells: line
+        .split("|")
+        .slice(1, -1)
+        .map((c) => c.trim()),
+      j,
+    }))
+    .filter(({ cells }) => cells.length >= 3 && !/^-+$/.test(cells[0]));
+}
+
+/** `| Parameter | Value | Basis |`: the basis cites evidence, names a convention, or admits it's unreviewed. */
+function checkParameters(
+  body: string[],
+  offset: number,
+  report: (i: number, message: string) => void,
+): void {
+  const rows = tableRows(body).filter(({ cells }) => cells[0] !== "Parameter");
+  if (rows.length === 0) {
+    report(offset, "Parameters is a `| Parameter | Value | Basis |` table");
+  }
+  for (const { cells, j } of rows) {
+    if (!BASIS.test(cells[2] ?? "")) {
+      report(
+        offset + j,
+        "a parameter's basis cites `[E1]`, says `convention: <whose>`, or says `unreviewed`",
+      );
+    }
+  }
+}
+
+/** A `Last reviewed:` date, and every `[E1]` cited anywhere in the spec defined here. */
+function checkEvidence(
+  all: string[],
+  body: string[],
+  offset: number,
+  report: (i: number, message: string) => void,
+): void {
+  if (!body.some((l) => /^Last reviewed: (never|\d{4}-\d{2}-\d{2})$/.test(l))) {
+    report(offset, "Evidence has a `Last reviewed: YYYY-MM-DD` (or `never`) line");
+  }
+  const defined = new Set(
+    body.flatMap((l) => {
+      const m = l.match(/^- \[(E\d+)\] /);
+      return m ? [m[1]] : [];
+    }),
+  );
+  body.forEach((l, j) => {
+    if (/^- \[E\d+\] /.test(l) && !/Grade: (strong|moderate|limited|practice)/.test(l)) {
+      report(offset + j, "evidence ends with `Grade: strong|moderate|limited|practice`");
+    }
+  });
+  all.forEach((l, i) => {
+    for (const [, id] of l.matchAll(/\[(E\d+)\](?!\()/g)) {
+      if (!defined.has(id)) {
+        report(i, `[${id}] is cited but not listed under Evidence`);
+      }
+    }
+  });
 }
 
 function checkConformance(
