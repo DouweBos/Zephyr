@@ -20,8 +20,8 @@ public enum PowerZones {
   public static let all: [Zone] = [
     Zone(index: 1, name: "Recovery", lower: 0, upper: 0.56),
     Zone(index: 2, name: "Endurance", lower: 0.56, upper: 0.76),
-    Zone(index: 3, name: "Tempo", lower: 0.76, upper: 0.88),
-    Zone(index: 4, name: "Threshold", lower: 0.88, upper: 1.06),
+    Zone(index: 3, name: "Tempo", lower: 0.76, upper: 0.91),
+    Zone(index: 4, name: "Threshold", lower: 0.91, upper: 1.06),
     Zone(index: 5, name: "VO2max", lower: 1.06, upper: 1.21),
     Zone(index: 6, name: "Anaerobic", lower: 1.21, upper: 1.50),
     Zone(index: 7, name: "Neuromuscular", lower: 1.50, upper: nil),

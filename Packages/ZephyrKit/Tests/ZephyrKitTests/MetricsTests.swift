@@ -72,7 +72,7 @@ struct MetricsTests {
 
   @Test func powerZonesAreContiguous() {
     for (a, b) in zip(PowerZones.all, PowerZones.all.dropFirst()) { #expect(a.upper == b.lower) }
-    #expect(PowerZones.zone(forFraction: 0.9).name == "Threshold")
+    #expect(PowerZones.zone(forFraction: 0.9).name == "Tempo" && PowerZones.zone(forFraction: 0.91).name == "Threshold")
     #expect(PowerZones.watts(for: PowerZones.all[1], ftp: 250) == 140...189)
   }
 }

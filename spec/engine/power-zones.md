@@ -9,7 +9,7 @@ The zones every workout target, chart color and time-in-zone figure is written a
 
 Status: observed
 
-- Seven power zones as fractions of FTP, lower bound inclusive; the top zone is open. The bounds follow Coggan's levels [E1] except threshold, which starts at 88% rather than 91%, and neuromuscular at 150% (convention: Zephyr). Fixed fractions of a threshold are practice: they track physiological domains on average but not for each rider [E3] [E4] [E6].
+- Seven power zones as fractions of FTP, lower bound inclusive; the top zone is open. The bounds follow Coggan's levels [E1], threshold from 91%; neuromuscular from 150% is convention: Zephyr. Fixed fractions of a threshold are practice: they track physiological domains on average but not for each rider [E3] [E4] [E6].
 - Five heart-rate zones as fractions of lactate threshold heart rate, Friel's bounds with 5a–5c merged into one top zone [E2] (convention: Friel).
 
 ## Parameters
@@ -18,7 +18,7 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Power zone bounds | 0.56, 0.76, 0.88, 1.06, 1.21, 1.50 | convention: Coggan seven-zone model [E1], with threshold from 0.88 (Coggan 0.91) and 1.50 a Zephyr convention; fixed fractions don't match each rider's domains [E3] [E4] [E6] |
+| Power zone bounds | 0.56, 0.76, 0.91, 1.06, 1.21, 1.50 | convention: Coggan seven-zone model [E1]; 1.50 a Zephyr convention; fixed fractions don't match each rider's domains [E3] [E4] [E6] |
 | Heart-rate zone bounds | 0.81, 0.90, 0.94, 1.00 of LTHR | convention: Friel heart-rate zones [E2]; no validation found |
 
 ## Rules
@@ -45,7 +45,7 @@ Last reviewed: 2026-12-24
 
 Disagreements and gaps:
 
-- The bounds aren't Coggan's as the code comment says: Zephyr's threshold zone starts at 0.88, Coggan's at 0.91, so sweet-spot work (88–90%) counts as threshold; and Coggan gives no 150% bound [E1].
+- Coggan gives no 150% bound for neuromuscular power; Zephyr's is a convention. Sweet spot (84–94%) now straddles tempo and threshold.
 - Zone 2's top (0.76 FTP) may sit above VT1 for many riders: VT1 is about 30% below CP [E7], about 0.72 of FTP with eFTP at 0.97 × CP ([FTP estimation](ftp-estimation.md)). Individual spread is wide [E6].
 - Fixed fractions of FTP inherit FTP's error against MLSS (±25–60 W, [Fitness tests](fitness-tests.md)), and no study validates FTP-fraction zones against domains; reviews favour CP and a first threshold as anchors [E3] [E5].
 - Heart-rate zones as fractions of LTHR have no validation found; only %HRmax has been tested, and it varies widely [E4] [E6].
@@ -53,7 +53,6 @@ Disagreements and gaps:
 ## Open questions
 
 - Should zone 2 be anchored to a first-threshold estimate rather than a fraction of FTP? VT1 sits near 0.72 FTP on average and varies widely [E6] [E7]. Owner: Douwe.
-- Threshold zone from 0.88 or Coggan's 0.91? Either match Coggan [E1] or label the bound a Zephyr choice (sweet spot inside threshold). Owner: Douwe.
 
 ## Implementations
 
