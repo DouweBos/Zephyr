@@ -94,6 +94,7 @@ Close gaps continuously:
 - [Library screen](composites/library-screen.md)
 - [Indoor ride](composites/indoor-ride.md)
 - [Strength session](composites/strength-session.md)
+- [Progress screen](composites/progress-screen.md)
 
 ### Components
 
@@ -103,3 +104,5 @@ Close gaps continuously:
 - [Form card](components/form-card.md)
 - [Week progress card](components/week-progress-card.md)
 - [Trainer pairing](components/trainer-pairing.md)
+- [Fitness chart](components/fitness-chart.md)
+- [Power curve chart](components/power-curve-chart.md)

@@ -1,7 +1,6 @@
 // Temporary until each screen lands.
 import SwiftUI
 
-struct ProgressScreen: View { var body: some View { Text("Progress") } }
 struct ConnectionsView: View { var body: some View { Text("Connections") } }
 struct RemoteView: View { var body: some View { Text("Remote") } }
 struct SettingsView: View { var body: some View { Text("Settings") } }

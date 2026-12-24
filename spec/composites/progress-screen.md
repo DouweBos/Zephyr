@@ -1,0 +1,69 @@
+# Progress screen
+
+How the rider is developing: fitness, fatigue and form, the power curve with critical power, eFTP by week, weekly load against plan, and recent activities.
+
+**Level:** composite<br>
+**Leads:** both<br>
+**Uses:** [Fitness chart](../components/fitness-chart.md), [Power curve chart](../components/power-curve-chart.md)<br>
+**Used by:** [App shell](app-shell.md)
+
+## Anatomy
+
+Status: observed
+
+1. Range picker: 6 weeks, 3 months, 6 months.
+2. Fitness chart.
+3. Power curve chart.
+4. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
+5. Weekly load: done bars over planned bars for the last nine weeks and the next three.
+6. Recent: the last eight activities with source, load and duration.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| No activities | "No rides yet" with Import rides |
+| History | Every card filled |
+| FTP set by hand | eFTP card reads "(set by you)" |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given enough power data, when Progress shows, then eFTP comes from a critical-power fit of 3–20 minute bests. test `ProgressTests.swift#eftpComesFromCriticalPower`
+- [Mac] [iPhone] Given an FTP set in settings, when Progress shows, then that FTP is used everywhere. test `ProgressTests.swift#ftpOverrideWins`
+- [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
+- [Mac] [iPhone] Given history, when Progress shows, then all cards show. preview `Progress`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
+
+## Platform notes
+
+Status: observed
+
+None.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+| iPad     | Unverified |       |
+
+## Open questions
+
+- Should activities open a detail with their streams? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
