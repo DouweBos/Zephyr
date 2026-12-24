@@ -1,0 +1,328 @@
+require "cgi"
+require "json"
+require "tempfile"
+
+default_platform(:mac)
+
+TEAM_ID    = "CKZT75PN5T"
+REPO       = "DouweBos/Zephyr"
+PROJECT    = "app/Zephyr/Zephyr.xcodeproj"
+APP_ID     = "dev.houwert.zephyr"
+IOS_APP_ID = APP_ID
+# The houwert.dev proxy serves the appcast and archives from this repo's releases.
+DOWNLOADS  = "https://houwert.dev/zephyr/updates/"
+ROOT       = File.expand_path("..", __dir__)
+DIST       = File.join(ROOT, "dist")
+CHANGESETS = File.join(ROOT, ".changeset")
+ASSETS     = File.join(ROOT, "release-assets.txt")
+BUMPS      = %w[patch minor].freeze
+# Build numbers are the workflow's run number; nothing shipped before it, so no offset.
+BUILD_NUMBER_OFFSET = 0
+
+# CI Mac runners and Apple's notary service fail now and then for a moment; a release shouldn't die on one.
+def sh_retrying(*command, attempts: 4, pause: 20)
+  (1..attempts).each do |attempt|
+    begin
+      return sh(*command)
+    rescue StandardError => e
+      raise if attempt == attempts
+      UI.important("Attempt #{attempt} of #{attempts} failed (#{e.message.lines.first&.strip}); retrying in #{pause}s")
+      sleep(pause)
+    end
+  end
+end
+
+# Sparkle and TestFlight order builds by CFBundleVersion: the workflow's run number keeps it growing on both.
+def ci_build_number
+  run = ENV["GITHUB_RUN_NUMBER"].to_s
+  UI.user_error!("GITHUB_RUN_NUMBER is not set: release builds come from the GitHub workflow") if run.empty?
+  (run.to_i + BUILD_NUMBER_OFFSET).to_s
+end
+
+# `.changeset/*.md`: front matter `"zephyr": minor|patch`, then a user-facing note (a "- " list gives several).
+# There's no major: Zephyr stays 0.x until 1.0 is tagged deliberately.
+def changesets
+  Dir[File.join(CHANGESETS, "*.md")].sort.map do |path|
+    front, body = File.read(path).match(/\A---\s*\n(.*?)\n---\s*\n(.*)\z/m)&.captures
+    bump = front.to_s[/"?zephyr"?\s*:\s*(\w+)/, 1]
+    UI.user_error!("#{File.basename(path)} needs front matter `\"zephyr\": minor` or `\"zephyr\": patch`") unless BUMPS.include?(bump)
+    lines = body.to_s.strip.lines.map(&:strip).reject(&:empty?)
+    notes = lines.all? { |line| line.start_with?("- ") } ? lines.map { |line| line.delete_prefix("- ") } : [lines.join(" ")]
+    { path: path, bump: bump, notes: notes.reject(&:empty?) }
+  end
+end
+
+def pending_changesets
+  pending = changesets
+  UI.user_error!("No changesets in .changeset/, so there's nothing to release") if pending.empty?
+  pending
+end
+
+def check_channel(channel)
+  UI.user_error!("channel must be beta or production") unless %w[beta production].include?(channel)
+  channel
+end
+
+# Every leg of a release runs on the same commit, so each resolves the same version from the tags and changesets.
+def resolve_version(pending, channel)
+  bump = pending.map { |changeset| changeset[:bump] }.max_by { |level| BUMPS.index(level) }
+  base = next_version(last_stable_version, bump)
+  version = if channel == "production"
+              base
+            else
+              existing = sh("git", "tag", "-l", "v#{base}-beta.*", log: false).lines.map { |t| t[/-beta\.(\d+)$/, 1].to_i }
+              "#{base}-beta.#{(existing.max || 0) + 1}"
+            end
+  UI.user_error!("v#{version} already exists") if git_tag_exists(tag: "v#{version}")
+  version
+end
+
+# Production tags are plain v<x.y.z>; before the first one the betas already count from 0.1.0.
+def last_stable_version
+  stable = sh("git", "tag", "-l", "v*", log: false).lines.map(&:strip).grep(/\Av\d+\.\d+\.\d+\z/)
+  stable.map { |tag| tag.delete_prefix("v") }.max_by { |version| Gem::Version.new(version) } || "0.1.0"
+end
+
+def next_version(stable, bump)
+  major, minor, patch = stable.split(".").map(&:to_i)
+  bump == "minor" ? "#{major}.#{minor + 1}.0" : "#{major}.#{minor}.#{patch + 1}"
+end
+
+def load_app_store_connect_api_key
+  %w[APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_KEY_ISSUER_ID APP_STORE_CONNECT_API_KEY_CONTENT].each do |key|
+    UI.user_error!("Missing #{key}") if ENV[key].to_s.empty?
+  end
+  app_store_connect_api_key(
+    key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+    issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+    key_content: ENV["APP_STORE_CONNECT_API_KEY_CONTENT"],
+    in_house: false
+  )
+end
+
+platform :mac do
+  desc "Install the Developer ID cert from the shared match repo."
+  lane :certs do
+    match(type: "developer_id", readonly: true, platform: "macos", skip_provisioning_profiles: true,
+          api_key: ENV["APP_STORE_CONNECT_API_KEY_ID"] ? load_app_store_connect_api_key : nil)
+  end
+
+  # The version comes from the pending changesets' largest bump. Betas are v<next>-beta.N and leave the changesets
+  # in place; a production release rolls them into CHANGELOG.md and deletes them.
+  desc "Build, notarize and package a Sparkle release: channel:beta|production, publish:false to stop before tagging, allow_dirty:true for CI"
+  lane :release do |options|
+    channel = check_channel(options.fetch(:channel, "beta").to_s)
+    publish = options.fetch(:publish, true).to_s != "false"
+    ensure_git_branch(branch: "main")
+    ensure_git_status_clean unless options[:allow_dirty].to_s == "true"
+
+    pending = pending_changesets
+    version = resolve_version(pending, channel)
+    build = ci_build_number
+    notes = pending.flat_map { |changeset| changeset[:notes] }
+    UI.success("Building Zephyr #{version} (#{build}) for the Mac on #{channel}")
+
+    api_key = load_app_store_connect_api_key
+    match(type: "developer_id", readonly: true, api_key: api_key, platform: "macos", skip_provisioning_profiles: true)
+
+    sh("rm", "-rf", DIST)
+    build_mac_app(
+      project: File.join(ROOT, PROJECT),
+      scheme: "Zephyr",
+      configuration: "Release",
+      destination: "generic/platform=macOS",
+      export_method: "developer-id",
+      export_team_id: TEAM_ID,
+      output_directory: DIST,
+      output_name: "Zephyr",
+      skip_package_pkg: true,
+      xcargs: "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build} " \
+              "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Developer ID Application' DEVELOPMENT_TEAM=#{TEAM_ID}"
+    )
+    app = File.join(DIST, "Zephyr.app")
+    sign_sparkle(app)
+    notarize(package: app, api_key: api_key, bundle_id: APP_ID, print_log: true)
+
+    feed = File.join(DIST, "appcast")
+    archive = File.join(feed, "Zephyr-#{version}.zip")
+    zip(path: app, output_path: archive, symlinks: true)
+    appcast = update_appcast(feed, version, channel, notes)
+    disk_image = make_disk_image(app, version)
+    notarize(package: disk_image, api_key: api_key, bundle_id: APP_ID, print_log: true)
+
+    assets = [archive, appcast, disk_image]
+    if publish
+      publish_release(version, channel, notes, pending, assets)
+    else
+      write_release_assets(assets)
+      UI.success("Built #{assets.map { |path| File.basename(path) }.join(", ")}; not published")
+    end
+  end
+
+  # The workflow's last job: once the Mac and iPhone legs have both passed, tag the version and publish what the
+  # Mac leg built. Run on the same commit, so it resolves the same version.
+  desc "Tag and publish a release the Mac leg built: channel:beta|production assets_dir:<dir>"
+  lane :publish do |options|
+    channel = check_channel(options.fetch(:channel, "beta").to_s)
+    pending = pending_changesets
+    version = resolve_version(pending, channel)
+    dir = File.expand_path(options.fetch(:assets_dir, "release-dist"), ROOT)
+    assets = Dir[File.join(dir, "*")].sort
+    UI.user_error!("No release assets in #{dir}") if assets.empty?
+    publish_release(version, channel, pending.flat_map { |changeset| changeset[:notes] }, pending, assets)
+  end
+
+  def publish_release(version, channel, notes, pending, assets)
+    record_release(version, notes, pending) if channel == "production"
+    tag = "v#{version}"
+    add_git_tag(tag: tag)
+    push_git_tags(tag: tag)
+    set_github_release(
+      repository_name: REPO,
+      api_bearer: ENV.fetch("GITHUB_TOKEN"),
+      tag_name: tag,
+      name: "Zephyr #{version}",
+      description: notes.map { |line| "- #{line}" }.join("\n"),
+      is_prerelease: channel == "beta",
+      upload_assets: assets
+    )
+  end
+
+  # What a `publish:false` run built, one path per line, for the workflow to upload once every leg has passed.
+  def write_release_assets(paths)
+    missing = paths.reject { |path| File.exist?(path) }
+    UI.user_error!("Missing release assets: #{missing.join(", ")}") unless missing.empty?
+    File.write(ASSETS, paths.join("\n") + "\n")
+  end
+
+  # Prepends the release to CHANGELOG.md, deletes the changesets it used, and pushes that as the tagged commit.
+  def record_release(version, notes, pending)
+    changelog = File.join(ROOT, "CHANGELOG.md")
+    previous = File.exist?(changelog) ? File.read(changelog).sub(/\A# Changelog\s*/, "") : ""
+    entry = "## #{version}\n\n#{notes.map { |line| "- #{line}" }.join("\n")}\n"
+    File.write(changelog, "# Changelog\n\n#{entry}\n#{previous}".rstrip + "\n")
+    pending.each { |changeset| File.delete(changeset[:path]) }
+    git_add(path: ["CHANGELOG.md", ".changeset"])
+    git_commit(path: ["CHANGELOG.md", ".changeset"], message: "chore(release): v#{version}", allow_nothing_to_commit: false)
+    push_to_git_remote(remote: "origin", local_branch: "main", remote_branch: "main", tags: false)
+  end
+
+  # Carries the previous appcast forward and adds this release, signed with the Sparkle key.
+  def update_appcast(feed, version, channel, notes)
+    previous = sh("gh", "release", "list", "--repo", REPO, "--exclude-drafts", "--limit", "1",
+                  "--json", "tagName", "-q", ".[0].tagName", log: false).strip
+    unless previous.empty?
+      sh("gh", "release", "download", previous, "--repo", REPO, "--pattern", "appcast.xml", "--dir", feed) do |status, _|
+        UI.important("No appcast on #{previous}; starting a new one") unless status.success?
+      end
+    end
+
+    escaped = notes.map { |line| "<li>#{CGI.escapeHTML(line)}</li>" }.join
+    File.write(File.join(feed, "Zephyr-#{version}.html"), "<ul>#{escaped}</ul>\n")
+
+    args = [sparkle_tool("generate_appcast"), "--download-url-prefix", DOWNLOADS, "--embed-release-notes", "--maximum-deltas", "0"]
+    args += ["--channel", "beta"] if channel == "beta"
+    key = ENV["SPARKLE_PRIVATE_KEY"].to_s
+    if key.empty?
+      sh(*args, "--account", "zephyr", feed)
+    else
+      Tempfile.create("sparkle-key") do |file|
+        file.write(key)
+        file.flush
+        sh(*args, "--ed-key-file", file.path, feed)
+      end
+    end
+    File.join(feed, "appcast.xml")
+  end
+
+  # The export leaves Sparkle's nested helpers with Sparkle's own signature, which notarization rejects.
+  def sign_sparkle(app)
+    sparkle = File.join(app, "Contents/Frameworks/Sparkle.framework")
+    sign = ["codesign", "--force", "--sign", "Developer ID Application", "--options", "runtime", "--timestamp"]
+    sh_retrying(*sign, File.join(sparkle, "Versions/B/XPCServices/Installer.xpc"))
+    sh_retrying(*sign, "--preserve-metadata=entitlements", File.join(sparkle, "Versions/B/XPCServices/Downloader.xpc"))
+    sh_retrying(*sign, File.join(sparkle, "Versions/B/Autoupdate"))
+    sh_retrying(*sign, File.join(sparkle, "Versions/B/Updater.app"))
+    sh_retrying(*sign, sparkle)
+    sh_retrying(*sign, "--preserve-metadata=entitlements,requirements,flags", app)
+    sh("codesign", "--verify", "--deep", "--strict", app)
+  end
+
+  # First installs come from the DMG; Sparkle updates use the zip.
+  def make_disk_image(app, version)
+    stage = Dir.mktmpdir
+    FileUtils.cp_r(app, stage)
+    File.symlink("/Applications", File.join(stage, "Applications"))
+    output = File.join(DIST, "Zephyr-#{version}.dmg")
+    sh_retrying("hdiutil", "create", "-quiet", "-volname", "Zephyr", "-srcfolder", stage, "-ov", "-format", "UDZO", output)
+    sh_retrying("codesign", "--sign", "Developer ID Application", "--timestamp", output)
+    output
+  ensure
+    FileUtils.rm_rf(stage) if stage
+  end
+
+  # Sparkle's command-line tools at the version the app links.
+  def sparkle_tool(name)
+    resolved = JSON.parse(File.read(File.join(ROOT, PROJECT, "project.xcworkspace/xcshareddata/swiftpm/Package.resolved")))
+    version = resolved["pins"].find { |pin| pin["identity"] == "sparkle" }["state"]["version"]
+    dir = File.expand_path("~/Library/Caches/zephyr-release/sparkle-#{version}")
+    unless File.executable?(File.join(dir, "bin", name))
+      FileUtils.mkdir_p(dir)
+      sh("curl -fsSL https://github.com/sparkle-project/Sparkle/releases/download/#{version}/Sparkle-#{version}.tar.xz | tar -xJ -C #{dir.shellescape}")
+    end
+    File.join(dir, "bin", name)
+  end
+end
+
+platform :ios do
+  desc "One-time, local: create the iPhone app in App Store Connect and the App Store profile TestFlight builds sign with. Logs in with your Apple ID (API keys can't create apps). Pass name: for the App Store name."
+  lane :testflight_setup do |options|
+    produce(
+      app_identifier: IOS_APP_ID,
+      app_name:       options.fetch(:name, "Zephyr Cycling Coach"),
+      language:       "en-US",
+      sku:            "zephyr",
+      platform:       "ios",
+      enable_services: { sign_in_with_apple: "on" }
+    )
+    # The Matchfile skips profiles for the Mac's Developer ID cert; the iPhone app needs one.
+    match(type: "appstore", platform: "ios", app_identifier: [IOS_APP_ID], readonly: false, skip_provisioning_profiles: false)
+  end
+
+  desc "Build the iPhone app and upload it to TestFlight: channel:beta|production. The Release workflow runs it in parallel with the Mac build, so both share a version and build number."
+  lane :testflight do |options|
+    channel = check_channel(options.fetch(:channel, "beta").to_s)
+    api_key = load_app_store_connect_api_key
+    match(type: "appstore", platform: "ios", app_identifier: [IOS_APP_ID], readonly: true, api_key: api_key,
+          skip_provisioning_profiles: false)
+
+    pending = pending_changesets
+    # App Store versions are plain x.y.z, so a beta drops its suffix; the build number still tells them apart.
+    version = resolve_version(pending, channel).sub(/-.*\z/, "")
+    build = ci_build_number
+    out = File.join(ROOT, "release-ios")
+    FileUtils.rm_rf(out)
+
+    # The project's Release config signs iphoneos with "match AppStore <bundle id>" and Apple Distribution.
+    ipa = build_app(
+      project:          File.join(ROOT, PROJECT),
+      scheme:           "Zephyr",
+      configuration:    "Release",
+      destination:      "generic/platform=iOS",
+      export_method:    "app-store",
+      export_options:   { provisioningProfiles: { IOS_APP_ID => "match AppStore #{IOS_APP_ID}" } },
+      output_directory: out,
+      xcargs:           "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}"
+    )
+
+    notes = pending.flat_map { |changeset| changeset[:notes] }.map { |line| "- #{line}" }.join("\n")
+    upload_to_testflight(
+      api_key:                           api_key,
+      app_identifier:                    IOS_APP_ID,
+      ipa:                               ipa,
+      changelog:                         notes[0, 4000],
+      skip_waiting_for_build_processing: true
+    )
+    UI.success("Uploaded Zephyr #{version} (#{build}) to TestFlight")
+  end
+end

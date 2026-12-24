@@ -57,12 +57,13 @@ Zephyr/
 ├── Commands/        # Menu bar commands and ZephyrAction, dispatched through AppSession.handle(_:)
 ├── Components/      # Session card, workout profile, charts, metric tiles, weather card
 ├── DesignSystem/    # Theme, cards, glass, banners, empty states, hero transitions, haptics
-├── Domain/          # AppSession and stores; platform services: WeatherKit, Bluetooth trainer, Edge remote, Zwift folder
-├── Mocks/           # Mock trainer, weather and the -ZephyrMock session
+├── Domain/          # AppSession and stores; platform services: WeatherKit, Bluetooth trainer, Zwift folder
+├── Mocks/           # Mock trainer and weather for -ZephyrMock and previews
 ├── Models/          # App-only value types (tabs, preferences, launch options)
+├── Remote/          # The Edge remote host: CoreBluetooth peripheral and its pages (macOS only)
 ├── Views/           # Today, Plan, Session, Ride, Strength, Progress, Connections, Settings, Onboarding, Account, Remote
 ├── Updates/         # Sparkle (macOS only)
-└── Utilities/       # Persistence, logging
+└── Utilities/       # Persistence, formatting, haptics
 ```
 
 ### Key patterns
@@ -80,3 +81,13 @@ Trainer (FTMS) ─▶ RideViewModel ─▶ RideRecorder ────────
 TrainingStore: activities → TSS → fitness/fatigue/form, power curve → eFTP → plan (PlanGenerator + Replanner)
 WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / revert
 ```
+
+## Releasing
+
+Run the **Release** workflow on `main` with a `beta` or `production` channel. The version comes from the pending `.changeset/*.md` files (`"zephyr": minor` or `patch`); the build number is the run number.
+
+- **Mac:** `fastlane mac release publish:false` builds, signs with Developer ID, notarizes and writes the zip, DMG and Sparkle appcast (signed with the Sparkle key) that houwert.dev/zephyr/updates serves.
+- **iPhone:** `fastlane ios testflight` builds with the App Store profile from match and uploads to TestFlight, in parallel and with the same version and build number.
+- **Publish:** once both pass, `fastlane mac publish` tags the version, creates the GitHub release with the Mac assets and, for production, rolls the changesets into `CHANGELOG.md`.
+
+One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Store Connect app and its profile.
