@@ -1,0 +1,182 @@
+// Ride/ZephyrRideSession.swift
+// Zephyr
+//
+// One Zephyr Ride: moves the rider along the route from their power, tells the trainer the road's gradient (free ride)
+// or the workout's target (ERG), records, and saves an activity with the distance and climbing.
+
+import Foundation
+import Observation
+import ZephyrKit
+
+@MainActor
+@Observable
+final class ZephyrRideSession {
+    enum Phase: Equatable { case ready, riding, finished }
+
+    let route: Route
+    let workout: RouteWorkout?
+    let template: WorkoutTemplate?
+    let plannedSession: PlannedSession?
+    let ftp: Double
+    private(set) var phase: Phase = .ready
+    private(set) var isPaused = false
+    /// Metres ridden since the start, laps included.
+    private(set) var distance: Double
+    /// m/s.
+    private(set) var speed = 0.0
+    private(set) var climbed = 0.0
+    private(set) var player: WorkoutPlayer?
+    private(set) var recorder = RideRecorder()
+    private(set) var displayPower: Int?
+    private(set) var savedActivity: Activity?
+    /// Share of the real gradient the trainer simulates.
+    private(set) var difficulty = 0.5
+    @ObservationIgnored let trainer: any TrainerControlling
+    @ObservationIgnored let physics: RidePhysics
+    @ObservationIgnored private let profile: AthleteProfile
+    @ObservationIgnored private let startDistance: Double
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var lastSecond = Date.now
+    @ObservationIgnored private var lastGrade: Double?
+    @ObservationIgnored private var lastTarget: Int?
+    @ObservationIgnored private var recent: [Double] = []
+    @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+
+    static let tickRate = 20.0
+
+    init(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
+         ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
+        self.route = route
+        self.workout = workout
+        self.template = template
+        plannedSession = session
+        self.ftp = ftp
+        self.profile = profile
+        self.trainer = trainer
+        physics = RidePhysics(riderKg: profile.weightKg)
+        startDistance = workout?.startM ?? 0
+        distance = startDistance
+        player = template.map { WorkoutPlayer(template: $0, ftp: ftp, variant: .indoor) }
+    }
+
+    var metrics: TrainerMetrics { trainer.metrics }
+    var isTrainerConnected: Bool {
+        if case .connected = trainer.state { return true }
+        return false
+    }
+    var ridden: Double { distance - startDistance }
+    var lap: Int { Int(distance / route.lengthM) - Int(startDistance / route.lengthM) + 1 }
+    var grade: Double { route.smoothedGrade(at: distance) }
+    var upcomingClimb: Climb? { route.climb(near: distance) }
+    var title: String { template?.name ?? route.name }
+    /// ERG holds the workout's target; otherwise the trainer rides the road.
+    var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
+
+    func start() {
+        guard phase == .ready else { return }
+        recorder = RideRecorder(startDate: .now)
+        phase = .riding
+        lastSecond = .now
+        pushTrainer()
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(Int(1000 / Self.tickRate)))
+                self?.tick(dt: 1 / Self.tickRate)
+            }
+        }
+    }
+
+    /// Physics every tick; the workout, recording and trainer once a second.
+    func tick(dt: Double, now: Date = .now) {
+        guard phase == .riding, !isPaused else { return }
+        let before = route.elevation(at: distance)
+        speed = physics.advance(speed: speed, power: metrics.power ?? 0, grade: grade, dt: dt)
+        distance += speed * dt
+        climbed += max(0, route.elevation(at: distance) - before)
+        guard now.timeIntervalSince(lastSecond) >= 1 else { return }
+        lastSecond = now
+        second()
+    }
+
+    func second() {
+        recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
+        recent = (recent + [metrics.power ?? 0]).suffix(3)
+        displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
+        if var player {
+            player.observe(power: metrics.power, cadence: metrics.cadence)
+            player.advance()
+            self.player = player
+            if player.isFinished { return finish() }
+        }
+        pushTrainer()
+    }
+
+    func togglePause() {
+        guard phase == .riding else { return }
+        isPaused.toggle()
+        player?.togglePause()
+        if isPaused { speed = 0 }
+        lastTarget = nil
+        lastGrade = nil
+        if isPaused { trainer.setTargetPower(nil) } else { pushTrainer() }
+    }
+
+    func toggleErg() {
+        player?.toggleErg()
+        lastTarget = nil
+        lastGrade = nil
+        pushTrainer()
+    }
+
+    func adjustIntensity(up: Bool) {
+        player?.adjustIntensity(by: up ? 0.05 : -0.05)
+        pushTrainer()
+    }
+
+    func skipInterval() {
+        player?.skipInterval()
+        pushTrainer()
+    }
+
+    func setDifficulty(_ value: Double) {
+        difficulty = min(1, max(0, value))
+        lastGrade = nil
+        pushTrainer()
+    }
+
+    func finish() {
+        guard phase == .riding else { return }
+        ticker?.cancel()
+        trainer.setTargetPower(nil)
+        phase = .finished
+        guard recorder.seconds >= 60 else { return }
+        var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
+        activity.distanceM = ridden
+        activity.elevationM = climbed
+        savedActivity = activity
+        onFinish(activity)
+    }
+
+    func discard() {
+        ticker?.cancel()
+        trainer.setTargetPower(nil)
+        phase = .finished
+    }
+
+    /// ERG target or simulated grade, written only when it changes enough to matter.
+    private func pushTrainer() {
+        if let player, isErg {
+            let target = player.targetWatts
+            guard target != lastTarget else { return }
+            lastTarget = target
+            lastGrade = nil
+            trainer.setTargetPower(target)
+        } else {
+            let simulated = (grade * difficulty * 1000).rounded() / 1000
+            guard lastGrade.map({ abs($0 - simulated) >= 0.002 }) ?? true else { return }
+            lastGrade = simulated
+            lastTarget = nil
+            trainer.setSimulatedGrade(simulated)
+        }
+    }
+}

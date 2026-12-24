@@ -108,6 +108,7 @@ Close gaps continuously:
 - [Plan screen](composites/plan-screen.md)
 - [Library screen](composites/library-screen.md)
 - [Indoor ride](composites/indoor-ride.md)
+- [Zephyr Ride](composites/zephyr-ride.md)
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
 - [Connections screen](composites/connections-screen.md)
@@ -128,6 +129,7 @@ Close gaps continuously:
 - [Fitness tests](engine/fitness-tests.md)
 - [Readiness](engine/readiness.md)
 - [Training summary](engine/training-summary.md)
+- [Ride simulation](engine/ride-simulation.md)
 
 ### Components
 

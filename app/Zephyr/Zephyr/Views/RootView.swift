@@ -66,6 +66,7 @@ struct RootView: View {
         case .today: TodayView()
         case .plan: PlanView()
         case .progress: ProgressScreen()
+        case .zephyrRide: ZephyrRideView()
         case .library: LibraryView()
         case .connections: ConnectionsView()
         case .remote: RemoteView()

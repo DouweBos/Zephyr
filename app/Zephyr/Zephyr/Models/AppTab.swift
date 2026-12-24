@@ -6,7 +6,7 @@
 import Foundation
 
 enum AppTab: String, CaseIterable, Identifiable, Hashable {
-    case samplePlans, today, plan, progress, library, connections, remote, settings
+    case samplePlans, today, plan, progress, zephyrRide, library, connections, remote, settings
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .today: "Today"
         case .plan: "Plan"
         case .progress: "Progress"
+        case .zephyrRide: "Zephyr Ride"
         case .library: "Library"
         case .connections: "Connections"
         case .remote: "Edge Remote"
@@ -29,6 +30,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .today: "sun.horizon"
         case .plan: "calendar"
         case .progress: "chart.xyaxis.line"
+        case .zephyrRide: "bicycle"
         case .library: "books.vertical"
         case .connections: "link"
         case .remote: "applewatch.radiowaves.left.and.right"
@@ -41,7 +43,9 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
     /// settings in the Settings window. Sample plans stay so riders can compare focuses before changing theirs.
     static func tabs(signedIn: Bool, compact: Bool) -> [AppTab] {
         #if os(macOS)
-        signedIn ? [.today, .plan, .progress, .library, .samplePlans, .connections, .remote] : [.samplePlans, .library]
+        // Zephyr Ride renders only on the Mac and needs no account: it's offline by design.
+        signedIn ? [.today, .plan, .progress, .zephyrRide, .library, .samplePlans, .connections, .remote]
+            : [.samplePlans, .library, .zephyrRide]
         #else
         switch (signedIn, compact) {
         case (false, _): [.samplePlans, .library, .settings]

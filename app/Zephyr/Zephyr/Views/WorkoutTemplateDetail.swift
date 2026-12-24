@@ -71,20 +71,35 @@ struct WorkoutTemplateDetail: View {
     }
 
     @ViewBuilder private var rideButtons: some View {
-        if app.isSignedIn {
-            Button { app.startRide(template: template) } label: {
-                Label("Ride it now", systemImage: "play.fill").frame(maxWidth: .infinity)
+        VStack(spacing: Theme.Spacing.sm) {
+            #if os(macOS)
+            // Zephyr Ride is offline and needs no account; the plain ERG ride does.
+            Button { app.openZephyrRide(template: template) } label: {
+                Label("Start in Zephyr Ride", systemImage: AppTab.zephyrRide.symbol).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-        } else {
-            Button { app.showsSignIn = true } label: {
-                Label("Sign in to ride it", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
+            #endif
+            if app.isSignedIn {
+                Button { app.startRide(template: template) } label: {
+                    Label(Self.plainRideTitle, systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .modifier(PlainRideStyle())
+            } else {
+                Button { app.showsSignIn = true } label: {
+                    Label("Sign in to ride it", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
         }
     }
+
+    #if os(macOS)
+    private static let plainRideTitle = "Ride without the world"
+    #else
+    private static let plainRideTitle = "Ride it now"
+    #endif
 
     @ViewBuilder private var targets: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -138,6 +153,17 @@ struct WorkoutTemplateDetail: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// The plain ERG ride is the main action on iPhone and iPad, second to Zephyr Ride on the Mac.
+private struct PlainRideStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.buttonStyle(.bordered).controlSize(.large)
+        #else
+        content.buttonStyle(.borderedProminent).controlSize(.large)
+        #endif
     }
 }
 

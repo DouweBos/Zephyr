@@ -14,6 +14,7 @@ final class MockTrainer: TrainerControlling {
     private(set) var metrics = TrainerMetrics()
     private(set) var connectedHeartRate: String?
     @ObservationIgnored private(set) var target: Int?
+    @ObservationIgnored private(set) var grade: Double?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(connected: Bool = false) {
@@ -55,7 +56,16 @@ final class MockTrainer: TrainerControlling {
         connectedHeartRate = nil
     }
 
-    func setTargetPower(_ watts: Int?) { target = watts }
+    func setTargetPower(_ watts: Int?) {
+        target = watts
+        grade = nil
+    }
+
+    /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
+    func setSimulatedGrade(_ grade: Double) {
+        target = nil
+        self.grade = grade
+    }
 
     /// Holds the reported numbers still, so tests can ride a known effort.
     func simulate(power: Double, cadence: Double = 90) {
@@ -64,7 +74,7 @@ final class MockTrainer: TrainerControlling {
     }
 
     private func step() {
-        let goal = Double(target ?? 150)
+        let goal = Double(target ?? Int(200 + (grade ?? 0) * 1500))
         let power = (metrics.power ?? 0) + (goal - (metrics.power ?? 0)) * 0.35 + Double.random(in: -8...8)
         let hr = (metrics.heartRate ?? 90) + ((95 + power * 0.28) - (metrics.heartRate ?? 90)) / 20
         metrics = TrainerMetrics(power: max(0, power).rounded(), cadence: (88 + Double.random(in: -3...3)).rounded(),

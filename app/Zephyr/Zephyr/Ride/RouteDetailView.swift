@@ -1,0 +1,156 @@
+// Ride/RouteDetailView.swift
+// Zephyr
+//
+// A route before riding it: its profile and climbs, or a workout laid along it with the hard parts on the climbs;
+// the trainer; Start.
+
+import SwiftUI
+import ZephyrKit
+
+struct RouteDetailView: View {
+    @Environment(AppSession.self) private var app
+    @State private var route: Route?
+    @State private var matched: RouteWorkout?
+    @State private var matching = false
+    let workout: WorkoutTemplate?
+    let session: PlannedSession?
+
+    init(route: Route) {
+        _route = State(initialValue: route)
+        workout = nil
+        session = nil
+    }
+
+    init(workout: WorkoutTemplate, session: PlannedSession?) {
+        self.workout = workout
+        self.session = session
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                if matching || route == nil {
+                    ProgressView("Finding the route that fits")
+                        .frame(maxWidth: .infinity, minHeight: 240)
+                } else if let route {
+                    overview(route)
+                    climbs(route)
+                }
+                TrainerPairingView(trainer: app.trainer).card()
+            }
+            .padding(Theme.Spacing.lg)
+            .frame(maxWidth: 860)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Theme.background)
+        .navigationTitle(workout?.name ?? route?.name ?? "Zephyr Ride")
+        .toolbar {
+            if workout != nil {
+                ToolbarItem {
+                    Menu {
+                        ForEach(RouteLibrary.all) { option in
+                            Button(option.name) { Task { await match(on: [option]) } }
+                        }
+                    } label: {
+                        Label("Route", systemImage: "map")
+                    }
+                    .disabled(matching)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(isConnected ? "Start" : "Start without a trainer") { start() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(route == nil || matching)
+            }
+        }
+        .task {
+            if workout != nil, matched == nil { await match(on: RouteLibrary.all) }
+        }
+    }
+
+    private var isConnected: Bool {
+        if case .connected = app.trainer.state { return true }
+        return false
+    }
+
+    private func overview(_ route: Route) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            HStack(spacing: Theme.Spacing.xl) {
+                MetricTile(label: "Distance", value: Format.km(matched?.distanceM ?? route.lengthM))
+                MetricTile(label: "Climbing", value: "\(Int(route.gainM)) m")
+                MetricTile(label: "Style", value: route.style.title)
+                if let matched {
+                    MetricTile(label: "Hard on climbs", value: "\(Int((matched.hardOnClimbs * 100).rounded()))%")
+                }
+            }
+            if let matched {
+                Text("\(route.name), starting \(Format.km(matched.startM)) in.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                ElevationProfileView(route: route, range: matched.startM...(matched.startM + matched.distanceM),
+                                     placements: matched.placements, height: 160)
+            } else {
+                ElevationProfileView(route: route, height: 160)
+            }
+        }
+        .card()
+    }
+
+    private func climbs(_ route: Route) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Climbs").font(.headline).foregroundStyle(Theme.textPrimary)
+            if route.climbs.isEmpty {
+                Text("No climbs: a route for steady power and speed.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+            ForEach(Array(route.climbs.enumerated()), id: \.offset) { index, climb in
+                HStack {
+                    Text("Climb \(index + 1)").font(.rowTitle).foregroundStyle(Theme.textPrimary)
+                    Text("at \(Format.km(climb.startM))").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Text("\(Format.km(climb.lengthM)) · \(percent(climb.averageGrade)) avg · \(percent(climb.maxGrade)) max")
+                        .font(.monoCaption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .card()
+    }
+
+    private func percent(_ grade: Double) -> String { String(format: "%.1f%%", grade * 100) }
+
+    /// Matching tries every start on every route; off the main actor so the page stays responsive.
+    private func match(on routes: [Route]) async {
+        guard let workout else { return }
+        matching = true
+        let ftp = app.training.ftp, physics = app.ridePhysics
+        let result = await Task.detached(priority: .userInitiated) {
+            RouteWorkout.best(for: workout, ftp: ftp, physics: physics, routes: routes)
+        }.value
+        matched = result
+        route = result?.route
+        matching = false
+    }
+
+    private func start() {
+        guard let route else { return }
+        if let workout {
+            app.zephyrRideWorkout = (workout, session)
+        } else {
+            app.clearZephyrRideWorkout()
+        }
+        app.startZephyrRide(route: route, workout: workout == nil ? nil : matched)
+    }
+}
+
+#Preview("Route detail") {
+    NavigationStack { RouteDetailView(route: RouteLibrary.all[7]) }
+        .environment(AppSession.preview())
+        .frame(width: 900, height: 760)
+}
+
+#Preview("Route detail, workout") {
+    NavigationStack { RouteDetailView(workout: WorkoutLibrary.templates(in: .threshold)[0], session: nil) }
+        .environment(AppSession.preview())
+        .frame(width: 900, height: 760)
+}

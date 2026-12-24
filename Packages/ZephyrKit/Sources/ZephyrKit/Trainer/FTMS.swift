@@ -63,6 +63,8 @@ public enum FTMS {
   public enum Command: Equatable, Sendable {
     case requestControl, reset, start, stop, pause
     case targetPower(Int)
+    /// Indoor bike simulation (0x11): wind m/s, grade as a fraction, Crr, wind resistance coefficient kg/m.
+    case simulation(windSpeed: Double, grade: Double, crr: Double, windResistance: Double)
 
     public var data: Data {
       switch self {
@@ -74,6 +76,14 @@ public enum FTMS {
       case .targetPower(let watts):
         let value = UInt16(bitPattern: Int16(clamping: max(0, min(watts, 2000))))
         return Data([0x05, UInt8(value & 0xFF), UInt8(value >> 8)])
+      case .simulation(let wind, let grade, let crr, let cw):
+        // Wind in 0.001 m/s, grade in 0.01 %, Crr in 0.0001, Cw in 0.01 kg/m (FTMS 4.16.2.18).
+        let windValue = UInt16(bitPattern: Int16(clamping: Int((wind * 1000).rounded())))
+        let gradeValue = UInt16(bitPattern: Int16(clamping: Int((grade * 10000).rounded())))
+        let crrValue = UInt8(clamping: Int((crr * 10000).rounded()))
+        let cwValue = UInt8(clamping: Int((cw * 100).rounded()))
+        return Data([0x11, UInt8(windValue & 0xFF), UInt8(windValue >> 8), UInt8(gradeValue & 0xFF),
+                     UInt8(gradeValue >> 8), crrValue, cwValue])
       }
     }
   }

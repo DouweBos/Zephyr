@@ -37,12 +37,31 @@ function_body_length:
 
 identifier_name:
   min_length: 2
+  # Vector and colour maths (the 3D world, charts) reads best in its own notation.
   excluded:
     - id
     - x
     - y
+    - z
     - i
     - j
+    - k
+    - a
+    - b
+    - c
+    - d
+    - f
+    - g
+    - h
+    - l
+    - n
+    - p
+    - q
+    - r
+    - s
+    - t
+    - v
+    - w
 
 nesting:
   type_level: 3

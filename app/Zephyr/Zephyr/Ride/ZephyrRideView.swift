@@ -1,0 +1,130 @@
+// Ride/ZephyrRideView.swift
+// Zephyr
+//
+// Zephyr Ride's home: every route by style, and a workout to match to one. Riding takes over the window.
+
+import SwiftUI
+import ZephyrKit
+
+struct ZephyrRideView: View {
+    @Environment(AppSession.self) private var app
+
+    var body: some View {
+        if let ride = app.zephyrRide {
+            RideScreen(ride: ride)
+        } else {
+            NavigationStack { RoutePickerView() }
+        }
+    }
+}
+
+struct RoutePickerView: View {
+    @Environment(AppSession.self) private var app
+    @State private var style: RouteStyle?
+
+    private var todaysRide: PlannedSession? {
+        app.isSignedIn ? app.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned } : nil
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                workoutCard
+                HStack(spacing: Theme.Spacing.sm) {
+                    chip(nil, title: "All")
+                    ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Theme.Spacing.md)], spacing: Theme.Spacing.md) {
+                    ForEach(RouteLibrary.all.filter { style == nil || $0.style == style }) { route in
+                        NavigationLink { RouteDetailView(route: route) } label: { RouteCard(route: route) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(Theme.Spacing.lg)
+        }
+        .background(Theme.background)
+        .navigationTitle("Zephyr Ride")
+    }
+
+    /// A workout waiting from its detail page, or today's planned ride, matched to a route.
+    @ViewBuilder private var workoutCard: some View {
+        let pending = app.zephyrRideWorkout?.template ?? todaysRide.flatMap { WorkoutLibrary.template(id: $0.kind.templateID) }
+        if let template = pending {
+            NavigationLink {
+                RouteDetailView(workout: template, session: app.zephyrRideWorkout?.session ?? todaysRide)
+            } label: {
+                HStack(spacing: Theme.Spacing.md) {
+                    Image(systemName: template.category.symbol)
+                        .font(.title2)
+                        .foregroundStyle(Theme.category(template.category))
+                        .frame(width: 36)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(app.zephyrRideWorkout == nil ? "Today's ride" : "Ride a workout")
+                            .font(.sectionLabel)
+                            .foregroundStyle(Theme.textSecondary)
+                        Text(template.name).font(.headline).foregroundStyle(Theme.textPrimary)
+                        Text("Matched to a route so the hard parts land on the climbs.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                }
+                .card()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func chip(_ value: RouteStyle?, title: String) -> some View {
+        let selected = style == value
+        return Button { style = value } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, 6)
+                .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
+                .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct RouteCard: View {
+    @Environment(AppSession.self) private var app
+    let route: Route
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label(route.style.title, systemImage: route.style.symbol)
+                    .font(.sectionLabel)
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text(Format.minutes(Int(app.ridePhysics.estimatedSeconds(for: route, power: app.training.ftp * 0.7) / 60)))
+                    .font(.monoCaption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Text(route.name).font(.headline).foregroundStyle(Theme.textPrimary)
+            ElevationProfileView(route: route, height: 56)
+            HStack(spacing: Theme.Spacing.lg) {
+                Label(Format.km(route.lengthM), systemImage: "arrow.left.and.right")
+                Label("\(Int(route.gainM)) m", systemImage: "arrow.up.right")
+                Label("\(route.climbs.count) climbs", systemImage: "mountain.2")
+            }
+            .font(.monoCaption)
+            .foregroundStyle(Theme.textSecondary)
+        }
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Zephyr Ride routes") {
+    NavigationStack { RoutePickerView() }
+        .environment(AppSession.preview())
+        .frame(width: 900, height: 700)
+}

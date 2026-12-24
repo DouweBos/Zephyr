@@ -38,6 +38,8 @@ protocol TrainerControlling: AnyObject {
     func disconnect()
     /// ERG target in watts; nil releases the trainer (free ride).
     func setTargetPower(_ watts: Int?)
+    /// Free ride on a road: the trainer resists like this grade (a fraction, already scaled by trainer difficulty).
+    func setSimulatedGrade(_ grade: Double)
 }
 
 enum TrainerError: LocalizedError {
@@ -64,6 +66,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     @ObservationIgnored private var controlPoint: CBCharacteristic?
     @ObservationIgnored private var hasControl = false
     @ObservationIgnored private var pendingTarget: Int?
+    @ObservationIgnored private var pendingGrade: Double?
     @ObservationIgnored private var wantsScan = false
 
     private static let services = [FTMS.service, FTMS.heartRateService, FTMS.cyclingPowerService].map { CBUUID(string: $0) }
@@ -103,6 +106,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
 
     func setTargetPower(_ watts: Int?) {
         pendingTarget = watts
+        pendingGrade = nil
         guard let trainer, let controlPoint, hasControl else { return }
         let command: FTMS.Command = watts.map { .targetPower($0) } ?? .reset
         trainer.writeValue(command.data, for: controlPoint, type: .withResponse)
@@ -135,7 +139,18 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     private func tookControl(_ controlPoint: CBCharacteristic) {
         hasControl = true
         trainer?.writeValue(FTMS.Command.start.data, for: controlPoint, type: .withResponse)
-        setTargetPower(pendingTarget)
+        if let pendingGrade { setSimulatedGrade(pendingGrade) } else { setTargetPower(pendingTarget) }
+    }
+
+    func setSimulatedGrade(_ grade: Double) {
+        pendingGrade = grade
+        pendingTarget = nil
+        guard let trainer, let controlPoint, hasControl else { return }
+        // Crr and Cw as RidePhysics uses them (Cw = ½ρCdA), so the trainer and the world agree on the road.
+        let physics = RidePhysics(riderKg: 75)
+        let command = FTMS.Command.simulation(windSpeed: 0, grade: grade, crr: physics.crr,
+                                              windResistance: 0.5 * physics.airDensity * physics.cda)
+        trainer.writeValue(command.data, for: controlPoint, type: .withResponse)
     }
 
     fileprivate func discovered(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {

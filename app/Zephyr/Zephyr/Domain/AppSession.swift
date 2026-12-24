@@ -23,6 +23,9 @@ final class AppSession {
     /// The session shown in detail (pushed on iPhone, in the detail column on the Mac).
     var openSessionID: String?
     private(set) var ride: RideViewModel?
+    /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
+    var zephyrRide: ZephyrRideSession?
+    var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
     private(set) var strength: StrengthSessionTarget?
     var showsOnboarding = false
     var showsSignIn = false
@@ -142,6 +145,7 @@ final class AppSession {
         await catalog.refresh()
         await account.load()
         accountChanged()
+        if let id = LaunchOptions.route, let route = RouteLibrary.route(id: id) { launchRide(on: route) }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()
@@ -276,7 +280,7 @@ final class AppSession {
         ride = nil
     }
 
-    private func finishRide(_ activity: Activity) {
+    func finishRide(_ activity: Activity) {
         _ = training.addActivities([activity])
         Haptics.play(.success)
         show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
