@@ -51,6 +51,7 @@ In the spec's Evidence section:
 - Drop a claim from "Claims for the first review" once it's covered.
 - Set `Last reviewed:` to today's date.
 - Leave every `Status:` line as it is. A review is not sign-off.
+- When a decision is made from the evidence (an Open question resolved, a value changed), cite the studies beside it in Model and in the Parameters Basis, not only under Evidence. Every Model line with a number cites `[E#]`, links the spec holding the evidence, or says `convention: <whose>`; check-specs enforces this once a spec has a review date.
 
 Where the evidence supports a different value or rule, don't edit the Model, the value or the code. Add an Open question instead:
 

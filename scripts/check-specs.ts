@@ -255,6 +255,16 @@ function checkEvidence(
       report(offset + j, "evidence ends with `Grade: strong|moderate|limited|practice`");
     }
   });
+  // Once reviewed, every numeric decision in Model names its source next to it.
+  if (body.some((l) => /^Last reviewed: \d{4}/.test(l))) {
+    const model = all.findIndex((l) => l === "## Model");
+    const end = all.findIndex((l, i) => i > model && l.startsWith("## "));
+    all.slice(model + 1, end).forEach((l, j) => {
+      if (/^- .*\d/.test(l) && !/\[E\d+\]|convention|\(\.\.?\/|\]\([^)]*\.md\)/.test(l)) {
+        report(model + 1 + j, "a reviewed Model line with a number cites `[E1]`, a linked spec, or says `convention`");
+      }
+    });
+  }
   all.forEach((l, i) => {
     for (const [, id] of l.matchAll(/\[(E\d+)\](?!\()/g)) {
       if (!defined.has(id)) {

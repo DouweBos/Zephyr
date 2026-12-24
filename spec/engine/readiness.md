@@ -9,14 +9,14 @@ A daily 0–100 readiness score from training load and the rider's morning check
 
 Status: observed
 
-- Needs 14 days of history and fitness of at least 3; otherwise there's no score.
-- Starts at 75. Form (today's TSB, which is yesterday's fitness minus fatigue) adds 1.2 points per TSB point, between −45 and +20.
-- The morning check-in (Awful, Tired, OK, Good, Great) adds −25, −12, 0, +5 or +10. It's stored per day in the profile, so it syncs, and kept for 14 days.
+- Needs 14 days of history and fitness of at least 3; otherwise there's no score (convention: Zephyr).
+- Starts at 75. Form (today's TSB, which is yesterday's fitness minus fatigue) adds 1.2 points per TSB point, between −45 and +20 (a Zephyr convention; form fits training after the fact but doesn't predict the day [E1] [E2]).
+- The morning check-in (Awful, Tired, OK, Good, Great) adds −25, −12, 0, +5 or +10. Self-reported wellness tracks the training response better than objective markers [E7] and separated overreached riders from adapted ones [E8]; the weights are a Zephyr convention. It's stored per day in the profile, so it syncs, and kept for 14 days.
 - No acute:chronic load-ratio penalty: the ratio predicts no better than chance [E5] [E6].
-- A big day yesterday (more than 1.5 × fitness and more than 80 TSS) takes 8.
-- Five or more days in a row with 20 TSS or more takes 5.
-- Clamped to 0–100. Ready from 70, steady from 50, recover below.
-- The card says the score comes "from your training load", and "and how you feel" once checked in.
+- A big day yesterday (more than 1.5 × fitness and more than 80 TSS) takes 8 (convention: Zephyr).
+- Five or more days in a row with 20 TSS or more takes 5 (convention; overload needs recovery [E12], but no study sets a day count).
+- Clamped to 0–100. Ready from 70, steady from 50, recover below (convention: Zephyr; no study validates readiness bands).
+- The card says the score comes "from your training load", and "and how you feel" once checked in: it describes load, not a prediction [E1].
 - Low readiness on a quality day suggests easing the next days; it never changes the plan by itself.
 
 ## Parameters

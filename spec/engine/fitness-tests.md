@@ -9,15 +9,15 @@ The test rides and how their power turns into results: FTP, short-power bests an
 
 Status: observed
 
-- Ramp: 1-minute steps of 6% from 50% FTP, in ERG. It ends on failure (under 85% of the step for 15 s, or under 50 rpm for 10 s). FTP = 75% of the best minute.
-- 20-minute test: a primed warm-up then 20 minutes all out. FTP = 93% of it.
-- Critical power test: 3 minutes all out, 20 minutes easy, then 12 minutes all out. CP from the two-point work–time line, `CP = (P12·720 − P3·180) / 540`; FTP = 97% of CP.
-- Anaerobic test: two 20 s efforts, a minute and five minutes, all out. Results: best 20 s, 1 min and 5 min.
-- Aerobic durability: 12 minutes all out fresh and again after two hours that include three 5-minute threshold efforts. Results: both, tired as a share of fresh, and the work before the tired effort in kJ/kg.
-- A drop under 3% is reported as within test noise.
-- Anaerobic durability: 20 s efforts fresh and after 90 minutes. Results the same way.
-- FTP results show a typical error: ramp ±8%, 20-minute and critical power ±5% ("279 W ± 14").
-- A test's FTP is offered to the rider, never applied on its own; within 3% of the current FTP it says that's no real change.
+- Ramp: 1-minute steps of 6% from 50% FTP, in ERG. It ends on failure (under 85% of the step for 15 s, or under 50 rpm for 10 s). FTP = 75% of the best minute, a protocol convention with no validation found; the step stays fixed because peak power depends on the slope [E10] [E11].
+- 20-minute test: a primed warm-up then 20 minutes all out. FTP = 93% of it: 0.95 overestimates MLSS [E2] [E3] and riders hold it for 42–51 minutes, not an hour [E4] [E5].
+- Critical power test: 3 minutes all out, 20 minutes easy, then 12 minutes all out. CP from the two-point work–time line, `CP = (P12·720 − P3·180) / 540`; CP from two all-out efforts of 2–15 minutes is standard [E16]; FTP = 97% of CP, since CP sits about 7 W above FTP [E6].
+- Anaerobic test: two 20 s efforts, a minute and five minutes, all out. Results: best 20 s, 1 min and 5 min (convention: Zephyr power-profile durations; not reviewed against a study).
+- Aerobic durability: 12 minutes all out fresh and again after two hours that include three 5-minute threshold efforts. Results: both, tired as a share of fresh, and the work before the tired effort in kJ/kg. The threshold efforts are there because work below CP usually costs under 5% [E13]; the fatiguing work must stay the same between tests [E12], and kJ/kg is how prior work is compared [E14].
+- A drop under 3% is reported as within test noise: the test–retest CV is 2.9% [E8].
+- Anaerobic durability: 20 s efforts fresh and after 90 minutes. Results the same way. Sprint power drops most with prior work [E13]; the 90 minutes is convention: Zephyr.
+- FTP results show a typical error: ramp ±8%, 20-minute and critical power ±5% ("279 W ± 14"), from the individual error against lab markers [E1] [E4] [E7]; the ramp is wider as its factor depends on the protocol [E10].
+- A test's FTP is offered to the rider, never applied on its own; within 3% of the current FTP it says that's no real change [E8].
 
 ## Parameters
 

@@ -11,7 +11,7 @@ Status: observed
 
 - Four-week cycles. Odd cycles run base, base, build, recovery; even cycles base, build, build, recovery, so the emphasis rolls over.
 - Weekly target TSS starts from current fitness × 7 (or 42 TSS an hour of the rider's weekly hours when fitness is under 5), times a phase multiplier, times a nudge of +2.5% per cycle (up to +15%).
-- The target is capped by about 60 TSS per available hour and, except in recovery weeks, by a ramp of 4 to 8 fitness points a week: fitness ÷ 8, so a low base climbs gently (Friel's 5–8 a week, lower at low fitness; see [Training load](training-load.md)).
+- The target is capped by about 60 TSS per available hour and, except in recovery weeks, by a ramp of 4 to 8 fitness points a week: fitness ÷ 8, so a low base climbs gently (Friel 2026, 5–8 a week for most athletes, practice-grade; [Training load](training-load.md) E12).
 - Quality sessions per week: 1 in base, 2 in build, none in recovery, and never more than the riding days minus one.
 - Strength: up to 2 a week in base, 1 in build and recovery (mobility).
 - Each focus has its own rotation of quality categories per phase. Base weeks bring in torque work for every focus.

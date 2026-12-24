@@ -11,7 +11,7 @@ Status: observed
 
 - The power curve is the best mean power for a set of durations over the last 90 days of rides.
 - The two-parameter critical power model (work = CP · t + W′) is fitted by least squares to the curve between 3 and 20 minutes. A fit is trusted only when CP > 50 W and 2 kJ < W′ < 60 kJ.
-- eFTP = 0.97 × CP. Without a trusted fit, 93% of the best 20 minutes, the same factor as the 20-minute test ([Fitness tests](fitness-tests.md)). Without either, no estimate.
+- eFTP = 0.97 × CP. Without a trusted fit, 93% of the best 20 minutes, the same factor as the 20-minute test, chosen from Lillo-Beviá 2022, Inglis 2020, Borszcz 2018 and Gough 2025 ([Fitness tests](fitness-tests.md) E2–E5). Without either, no estimate.
 - An FTP set by hand (by the rider, or accepted from a test) wins over the estimate.
 
 ## Parameters

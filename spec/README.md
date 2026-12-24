@@ -63,7 +63,7 @@ One line that differs from its section gets a trailing `(observed)` or `(confirm
 
 Copy [`_engine-template.md`](_engine-template.md). They follow the rules above with their own sections, in this order:
 
-1. **Model** — what it computes from what, in plain words.
+1. **Model** — what it computes from what, in plain words. Once a spec is reviewed, every decision with a number cites its source next to it (`[E1]`), links the spec that holds the evidence, or says `convention: <whose>`, so a reader sees why without cross-referencing the table.
 2. **Parameters** — a `| Parameter | Value | Basis |` table. The basis cites evidence (`[E1]`), names a convention (`convention: Coggan TSS`), or says `unreviewed`. A number nobody has checked says so.
 3. **Rules** — `[Engine]` tagged Given/when/then lines, each proved by a ZephyrKit test.
 4. **Evidence** — `Last reviewed: YYYY-MM-DD` (or `never`), then the sources as `- [E1] Authors (year). Title. Journal. DOI or URL. Supports: … Grade: strong|moderate|limited|practice`, then anything the literature contradicts or leaves open.

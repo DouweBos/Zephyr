@@ -9,7 +9,7 @@ One or two sentences: what it computes and what depends on it.
 
 Status: observed
 
-What goes in, what comes out, and how, in plain words.
+What goes in, what comes out, and how, in plain words. Cite the source beside each decision: "FTP = 93% of it [E2] [E3]", or "(convention: Zephyr)".
 
 ## Parameters
 
