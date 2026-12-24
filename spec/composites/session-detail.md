@@ -5,7 +5,7 @@ One planned session in full, pushed from Today or Plan: its shape and steps in t
 **Level:** composite<br>
 **Leads:** both<br>
 **Uses:** [Workout profile](../components/workout-profile.md)<br>
-**Used by:** [Today screen](today-screen.md)
+**Used by:** [Today screen](today-screen.md), [Plan screen](plan-screen.md)
 
 ## Anatomy
 

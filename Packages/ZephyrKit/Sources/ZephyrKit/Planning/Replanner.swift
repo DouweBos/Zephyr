@@ -136,6 +136,7 @@ public enum Replanner {
 
 /// Keeps the rolling plan a few weeks ahead. Future weeks are rewritten freely; the current one only by the replanner.
 public enum PlanGenerator {
+  /// Weeks planned after the current one.
   public static let weeksAhead = 3
 
   public static func extend(
@@ -145,7 +146,7 @@ public enum PlanGenerator {
     let currentStart = calendar.startOfWeek(for: today)
     var plan = plan ?? TrainingPlan(anchor: currentStart, weeks: [])
     var projected = fitness
-    for offset in 0..<weeksAhead {
+    for offset in 0...weeksAhead {
       guard let start = calendar.date(byAdding: .day, value: 7 * offset, to: currentStart) else { continue }
       let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)
       let target = Periodization.targetTSS(position: position, fitness: projected, profile: profile)

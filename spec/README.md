@@ -90,6 +90,8 @@ Close gaps continuously:
 - [App shell](composites/app-shell.md)
 - [Today screen](composites/today-screen.md)
 - [Session detail](composites/session-detail.md)
+- [Plan screen](composites/plan-screen.md)
+- [Library screen](composites/library-screen.md)
 
 ### Components
 

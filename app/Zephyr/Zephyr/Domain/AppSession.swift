@@ -54,7 +54,7 @@ final class AppSession {
         let providers: [ProviderConnection] = ProviderID.allCases.map { WorkerConnection($0, api: api) }
         return AppSession(
             training: training,
-            connections: ConnectionsStore(providers: providers, training: training),
+            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
             account: AccountStore(auth: auth, api: api),
             trainer: BluetoothTrainer(),
@@ -72,7 +72,7 @@ final class AppSession {
         ]
         return AppSession(
             training: training,
-            connections: ConnectionsStore(providers: providers, training: training),
+            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api),
             trainer: MockTrainer(),
@@ -83,6 +83,19 @@ final class AppSession {
         let session = mock(onboarded: onboarded, signedIn: true)
         session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
         return session
+    }
+
+    private static func liveZwiftDirectory() -> URL? {
+        #if os(macOS)
+        ConnectionsStore.installedZwiftDirectory()
+        #else
+        nil
+        #endif
+    }
+
+    /// The mock never touches the real Zwift folder: `-ZephyrZwiftFolder` or a scratch folder.
+    private static func mockZwiftDirectory() -> URL? {
+        LaunchOptions.zwiftFolder ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockZwift", isDirectory: true)
     }
 
     /// Today's ride, waiting on the mock Strava for the first import.
@@ -161,6 +174,11 @@ final class AppSession {
         let template = session.flatMap { WorkoutLibrary.template(id: $0.kind.templateID) }
             ?? WorkoutLibrary.template(id: "end-60")
             ?? WorkoutLibrary.all[0]
+        startRide(template: template, session: session)
+    }
+
+    /// Any library workout, planned or not.
+    func startRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         self.ride = ride

@@ -20,6 +20,8 @@ final class ConnectionsStore {
     private(set) var zwiftFolder: ZwiftFolderState = .off
     private(set) var message: String?
     @ObservationIgnored private let training: TrainingStore
+    /// Where .zwo files go on the Mac; nil when Zwift isn't installed.
+    @ObservationIgnored private let zwiftDirectory: () -> URL?
 
     enum ZwiftFolderState: Equatable {
         case off
@@ -27,9 +29,10 @@ final class ConnectionsStore {
         case failed(String)
     }
 
-    init(providers: [ProviderConnection], training: TrainingStore) {
+    init(providers: [ProviderConnection], training: TrainingStore, zwiftDirectory: @escaping () -> URL? = { nil }) {
         self.providers = providers
         self.training = training
+        self.zwiftDirectory = zwiftDirectory
     }
 
     func provider(_ id: ProviderID) -> ProviderConnection? { providers.first { $0.providerID == id } }
@@ -122,7 +125,7 @@ final class ConnectionsStore {
     /// Without Zwift partner access the Mac keeps .zwo files in Zwift's workouts folder in step with the plan.
     func syncZwiftFolder() {
         #if os(macOS)
-        guard let directory = Self.zwiftDirectory() else {
+        guard let directory = zwiftDirectory() else {
             zwiftFolder = .failed("Zwift isn't installed (no Documents/Zwift/Workouts folder).")
             return
         }
@@ -138,7 +141,7 @@ final class ConnectionsStore {
 
     #if os(macOS)
     /// `~/Documents/Zwift/Workouts/<your Zwift id>/`: the numbered folder Zwift made, or a Zephyr one beside them.
-    static func zwiftDirectory() -> URL? {
+    static func installedZwiftDirectory() -> URL? {
         if let override = LaunchOptions.zwiftFolder { return override }
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Zwift/Workouts")
         guard let entries = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return nil }

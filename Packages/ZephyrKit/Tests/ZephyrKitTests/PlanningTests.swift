@@ -62,7 +62,7 @@ struct PlanningTests {
 
   @Test func planExtendsAheadAndKeepsCurrentWeek() {
     let plan = PlanGenerator.extend(nil, profile: Fixtures.athlete, fitness: 55, today: monday)
-    #expect(plan.weeks.count == PlanGenerator.weeksAhead)
+    #expect(plan.weeks.count == PlanGenerator.weeksAhead + 1)
     let again = PlanGenerator.extend(plan, profile: Fixtures.athlete, fitness: 55, today: monday.addingTimeInterval(86_400))
     #expect(again.weeks.first == plan.weeks.first)
   }
