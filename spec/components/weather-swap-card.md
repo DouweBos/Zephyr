@@ -1,0 +1,63 @@
+# Weather swap card
+
+An outdoor session the forecast rules out, with one-tap alternatives that keep the week's load: ride it indoors, a strength session of similar load, or the next drier day that fits.
+
+**Level:** component<br>
+**Leads:** both<br>
+**Used by:** [Today screen](../composites/today-screen.md)
+
+## Anatomy
+
+Status: observed
+
+1. The issue's symbol (rain, wind, cold, heat) in the warning color, then "Saturday: Long Ride" and the issues ("76% chance of rain · Wind 39 km/h").
+2. Up to three option rows, in order: Ride indoors (only with a smart trainer), Strength instead (with its load), Move to a drier day (only when one fits the availability).
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Smart trainer | Ride indoors first |
+| No smart trainer | Strength first |
+| A drier day this week fits | Move row naming the day and top temperature |
+| No drier day fits | No move row |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given a ruled-out session, when the card shows, then the options appear indoor, strength, move. test `WeatherTests.swift`
+- [Mac] [iPhone] Given an option, when VoiceOver focuses it, then it reads the option and its detail. preview `Weather swap card`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given an option, when the user taps it, then the swap applies at once and a toast says it can be undone from the session. test `TodayTests.swift#weatherSwapAppliesAndUndoes`
+
+## Platform notes
+
+Status: observed
+
+- **iPhone:** a light haptic confirms the tap.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+| iPad     | Unverified |       |
+
+## Open questions
+
+- Should swaps apply automatically overnight when the rider opts in? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Components/WeatherSwapCard.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Components/WeatherSwapCard.swift`

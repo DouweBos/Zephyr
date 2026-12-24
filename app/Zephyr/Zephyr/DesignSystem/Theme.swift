@@ -31,7 +31,7 @@ enum Theme {
     static let successFill = success.opacity(0.11)
 
     private static let zones: [Color] = [
-        Color(.zone1), Color(.zone2), Color(.zone3), Color(.zone4), Color(.zone5), Color(.zone6), Color(.zone7),
+        Color(.zone1), Color(.zone2), Color(.zone3), Color(.zone4), Color(.zone5), Color(.zone6), Color(.zone7)
     ]
 
     /// Power zone color for a fraction of FTP.

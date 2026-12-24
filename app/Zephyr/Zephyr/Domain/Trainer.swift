@@ -112,25 +112,30 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         guard let data = characteristic.value else { return }
         switch characteristic.uuid.uuidString {
         case FTMS.indoorBikeData:
-            guard let bike = FTMS.parseBikeData(data) else { return }
-            metrics.power = bike.power ?? metrics.power
-            metrics.cadence = bike.cadence ?? metrics.cadence
-            metrics.speedKph = bike.speedKph ?? metrics.speedKph
-            if let hr = bike.heartRate, hr > 0, connectedHeartRate == nil { metrics.heartRate = hr }
+            if let bike = FTMS.parseBikeData(data) { apply(bike) }
         case FTMS.heartRateMeasurement:
             metrics.heartRate = FTMS.parseHeartRate(data)
         case FTMS.cyclingPowerMeasurement:
             if peripheral != trainer || controlPoint == nil { metrics.power = FTMS.parseCyclingPower(data) }
         case FTMS.controlPoint:
-            guard let response = FTMS.parseResponse(data) else { return }
-            if response.opCode == 0x00, response.success {
-                hasControl = true
-                trainer?.writeValue(FTMS.Command.start.data, for: characteristic, type: .withResponse)
-                setTargetPower(pendingTarget)
-            }
+            if let response = FTMS.parseResponse(data), response.opCode == 0x00, response.success { tookControl(characteristic) }
         default:
             break
         }
+    }
+
+    private func apply(_ bike: FTMS.BikeData) {
+        metrics.power = bike.power ?? metrics.power
+        metrics.cadence = bike.cadence ?? metrics.cadence
+        metrics.speedKph = bike.speedKph ?? metrics.speedKph
+        if let heartRate = bike.heartRate, heartRate > 0, connectedHeartRate == nil { metrics.heartRate = heartRate }
+    }
+
+    /// Control granted: start the session, then send whatever target arrived while waiting.
+    private func tookControl(_ controlPoint: CBCharacteristic) {
+        hasControl = true
+        trainer?.writeValue(FTMS.Command.start.data, for: controlPoint, type: .withResponse)
+        setTargetPower(pendingTarget)
     }
 
     fileprivate func discovered(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {

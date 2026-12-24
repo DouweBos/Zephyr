@@ -87,4 +87,14 @@ Close gaps continuously:
 
 ### Composites
 
+- [App shell](composites/app-shell.md)
+- [Today screen](composites/today-screen.md)
+- [Session detail](composites/session-detail.md)
+
 ### Components
+
+- [Session card](components/session-card.md)
+- [Workout profile](components/workout-profile.md)
+- [Weather swap card](components/weather-swap-card.md)
+- [Form card](components/form-card.md)
+- [Week progress card](components/week-progress-card.md)

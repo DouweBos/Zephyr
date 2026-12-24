@@ -84,6 +84,11 @@ public struct WeatherVerdict: Hashable, Sendable {
   public var issues: [WeatherIssue]
   public var hours: [HourlyForecast]
 
+  public init(issues: [WeatherIssue], hours: [HourlyForecast]) {
+    self.issues = issues
+    self.hours = hours
+  }
+
   public var passes: Bool { issues.isEmpty }
   public var minTemp: Double? { hours.map(\.temperatureC).min() }
   public var maxTemp: Double? { hours.map(\.temperatureC).max() }

@@ -1,0 +1,36 @@
+// Commands/ZephyrCommands.swift
+// Zephyr
+//
+// The Mac's menus: training actions and navigation, all through AppSession.handle.
+
+#if os(macOS)
+import SwiftUI
+
+struct ZephyrCommands: Commands {
+    let app: AppSession
+
+    var body: some Commands {
+        CommandMenu("Training") {
+            Button("Start Today's Ride") { app.perform(.startRide) }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            Button("Start Today's Strength") { app.perform(.startStrength) }
+            Divider()
+            Button("Ease the Next Days") { app.perform(.replanTired) }
+            Divider()
+            Button("Import Rides") { app.perform(.importActivities) }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("Send Workouts") { app.perform(.sendWorkouts) }
+            Button("Sync Now") { app.perform(.syncNow) }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+            Button("Refresh Weather") { app.perform(.refreshWeather) }
+        }
+        CommandGroup(after: .sidebar) {
+            ForEach(Array(AppTab.sidebarTabs.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { app.select(tab) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+            Divider()
+        }
+    }
+}
+#endif

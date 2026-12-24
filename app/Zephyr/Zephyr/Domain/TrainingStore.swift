@@ -73,7 +73,7 @@ final class TrainingStore {
     }
 
     /// Done and planned load per week, for the weekly load chart.
-    func weeklyLoad(weeks: Int = 12) -> [(start: Date, done: Double, planned: Double)] {
+    func weeklyLoad(weeks: Int = 12) -> [WeeklyLoad] {
         let calendar = Calendar.training
         let current = calendar.startOfWeek(for: now())
         return (-(weeks - 3)...2).compactMap { offset in
@@ -81,7 +81,7 @@ final class TrainingStore {
                   let end = calendar.date(byAdding: .day, value: 7, to: start) else { return nil }
             let done = activities.filter { $0.startDate >= start && $0.startDate < end }.reduce(0) { $0 + ($1.tss ?? 0) }
             let planned = plan.weeks.first { calendar.isDate($0.start, inSameDayAs: start) }?.plannedTSS ?? 0
-            return (start, done, planned)
+            return WeeklyLoad(start: start, done: done, planned: planned)
         }
     }
 
@@ -194,9 +194,9 @@ final class TrainingStore {
         return activities.first { $0.id == activity.id } ?? activity
     }
 
-    private func isSameRide(_ a: Activity, _ b: Activity) -> Bool {
-        a.source != b.source && a.sport == b.sport && abs(a.startDate.timeIntervalSince(b.startDate)) < 180
-            && abs(a.durationSec - b.durationSec) < 300
+    private func isSameRide(_ lhs: Activity, _ rhs: Activity) -> Bool {
+        lhs.source != rhs.source && lhs.sport == rhs.sport && abs(lhs.startDate.timeIntervalSince(rhs.startDate)) < 180
+            && abs(lhs.durationSec - rhs.durationSec) < 300
     }
 
     // MARK: - Plumbing
@@ -223,4 +223,11 @@ final class TrainingStore {
         recompute()
         persist()
     }
+}
+
+struct WeeklyLoad: Identifiable, Hashable {
+    let start: Date
+    let done: Double
+    let planned: Double
+    var id: Date { start }
 }

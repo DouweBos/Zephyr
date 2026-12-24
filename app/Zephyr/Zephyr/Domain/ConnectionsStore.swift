@@ -142,7 +142,7 @@ final class ConnectionsStore {
         if let override = LaunchOptions.zwiftFolder { return override }
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Zwift/Workouts")
         guard let entries = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return nil }
-        let user = entries.filter { $0.allSatisfy(\.isNumber) }.sorted().first
+        let user = entries.filter { $0.allSatisfy(\.isNumber) }.min()
         return root.appendingPathComponent(user ?? "Zephyr", isDirectory: true)
     }
     #endif

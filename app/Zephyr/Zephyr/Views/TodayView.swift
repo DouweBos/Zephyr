@@ -1,0 +1,189 @@
+// Views/TodayView.swift
+// Zephyr
+//
+// Today: the session to do, what the weather means for the next days, form, and what's coming.
+
+import SwiftUI
+import ZephyrKit
+
+struct TodayView: View {
+    @Environment(AppSession.self) private var app
+    @Namespace private var zoom
+
+    private var training: TrainingStore { app.training }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    header
+                    if !training.lastChanges.isEmpty { changesBanner }
+                    todaySection
+                    weatherSection
+                    FormCard(point: training.today, ftp: training.ftp, weightKg: training.profile.weightKg)
+                    WeekProgressCard(week: training.currentWeek, activities: training.activities)
+                    upcomingSection
+                    tiredButton
+                }
+                .padding(Theme.Spacing.lg)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Theme.background)
+            .navigationTitle("Today")
+            .refreshable { await app.handle(.syncNow) }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { app.perform(.importActivities) } label: {
+                        Label("Import rides", systemImage: "arrow.down.circle")
+                    }
+                    .disabled(app.connections.isImporting)
+                }
+            }
+            .sessionDestination(for: .today, namespace: zoom)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
+                .font(.sectionLabel)
+                .foregroundStyle(Theme.textSecondary)
+            if let week = training.currentWeek {
+                Text("\(week.phase.title) week \(week.weekInCycle) of 4")
+                    .font(.pageTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(week.phase.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var changesBanner: some View {
+        Banner(symbol: "arrow.triangle.2.circlepath",
+               message: training.lastChanges.map(\.message).joined(separator: "\n"),
+               tone: .positive,
+               onDismiss: { training.dismissChanges() })
+    }
+
+    @ViewBuilder private var todaySection: some View {
+        let sessions = training.todaysSessions
+        if sessions.isEmpty {
+            EmptyStateView(systemImage: "bed.double", title: "Rest day",
+                           subtitle: "Nothing planned. Recovery is where the fitness comes from.",
+                           actionTitle: "Ride anyway", action: { app.startRide(nil) })
+                .card()
+        } else {
+            ForEach(sessions) { session in
+                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                    Button { app.openSession(session.id) } label: { SessionCard(session: session) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the session")
+                    if session.status == .planned { startButton(session) }
+                    if let note = session.note {
+                        Text(note).font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .card()
+                .zoomSource(session.id, in: zoom)
+            }
+        }
+    }
+
+    @ViewBuilder private func startButton(_ session: PlannedSession) -> some View {
+        if session.kind.isStrength {
+            Button { app.startStrength(session) } label: {
+                Label("Start strength", systemImage: "play.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        } else if session.kind.variant == .indoor {
+            Button { app.startRide(session) } label: {
+                Label("Start ride", systemImage: "play.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        } else {
+            HStack {
+                Button { app.openSession(session.id) } label: {
+                    Label("Ride outside", systemImage: "sun.max").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                Button { app.startRide(session) } label: {
+                    Label("Ride indoors", systemImage: "bicycle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .controlSize(.large)
+        }
+    }
+
+    @ViewBuilder private var weatherSection: some View {
+        let candidates = training.todaysSessions + training.upcoming
+        let flagged = app.weather.flagged(in: candidates, thresholds: training.profile.weather)
+        if !flagged.isEmpty {
+            SectionHeader(title: "Weather", detail: app.weather.placeName)
+            ForEach(flagged, id: \.0.id) { session, verdict in
+                if let week = training.week(containing: session) {
+                    WeatherSwapCard(
+                        session: session, verdict: verdict,
+                        options: SwapAdvisor.options(for: session, in: week, profile: training.profile,
+                                                     forecast: app.weather.forecast, today: .now)
+                    ) { option in
+                        training.swap(option, session: session, reason: verdict.issues.first?.title ?? "weather")
+                        app.show("Swapped. Undo it from the session.")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var upcomingSection: some View {
+        let upcoming = Array(training.upcoming.prefix(4))
+        if !upcoming.isEmpty {
+            SectionHeader(title: "Coming up")
+            VStack(spacing: 0) {
+                ForEach(upcoming) { session in
+                    Button { app.openSession(session.id) } label: {
+                        SessionCard(session: session, style: .compact, showsDay: true)
+                            .padding(Theme.Spacing.md)
+                    }
+                    .buttonStyle(.plain)
+                    .zoomSource(session.id, in: zoom)
+                    if session.id != upcoming.last?.id { Divider().padding(.leading, 60) }
+                }
+            }
+            .panel()
+        }
+    }
+
+    private var tiredButton: some View {
+        Button { app.perform(.replanTired) } label: {
+            Label("Feeling tired? Ease the next days", systemImage: "battery.25percent")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+}
+
+struct SectionHeader: View {
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title.uppercased()).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            if let detail { Text(detail).font(.caption).foregroundStyle(Theme.textSecondary) }
+        }
+        .padding(.top, Theme.Spacing.sm)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+#Preview("Today") {
+    TodayView().environment(AppSession.preview())
+}

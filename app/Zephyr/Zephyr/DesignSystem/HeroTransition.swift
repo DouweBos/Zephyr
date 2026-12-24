@@ -29,3 +29,23 @@ private struct HeroModifier: ViewModifier {
         }
     }
 }
+
+extension View {
+    /// The card a pushed screen zooms out of (iPhone and iPad; the Mac pushes without zoom).
+    func zoomSource(_ id: String, in namespace: Namespace.ID) -> some View {
+        #if os(iOS)
+        matchedTransitionSource(id: id, in: namespace)
+        #else
+        self
+        #endif
+    }
+
+    /// The pushed screen that grows from its `zoomSource`.
+    func zoomDestination(_ id: String, in namespace: Namespace.ID) -> some View {
+        #if os(iOS)
+        navigationTransition(.zoom(sourceID: id, in: namespace))
+        #else
+        self
+        #endif
+    }
+}

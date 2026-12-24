@@ -34,37 +34,44 @@ final class WeatherKitProvider: WeatherProviding {
 /// Open-Meteo's free forecast API, no key needed.
 final class OpenMeteoProvider: WeatherProviding {
     private struct Response: Decodable {
+        // Open-Meteo's field names are snake_case.
         struct Hourly: Decodable {
             var time: [String]
-            var temperature_2m: [Double]
-            var precipitation_probability: [Double?]
+            var temperature2m: [Double]
+            var precipitationProbability: [Double?]
             var precipitation: [Double?]
-            var wind_speed_10m: [Double]
-            var wind_gusts_10m: [Double?]
-            var weather_code: [Int]
+            var windSpeed10m: [Double]
+            var windGusts10m: [Double?]
+            var weatherCode: [Int]
         }
         var hourly: Hourly
     }
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
 
     func hourlyForecast(latitude: Double, longitude: Double, from: Date, to: Date) async throws -> [HourlyForecast] {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
             .init(name: "latitude", value: String(latitude)), .init(name: "longitude", value: String(longitude)),
             .init(name: "hourly", value: "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,weather_code"),
-            .init(name: "forecast_days", value: "10"), .init(name: "timezone", value: "UTC"),
+            .init(name: "forecast_days", value: "10"), .init(name: "timezone", value: "UTC")
         ]
         let (data, _) = try await URLSession.shared.data(from: components.url!)
-        let hourly = try JSONDecoder().decode(Response.self, from: data).hourly
+        let hourly = try Self.decoder.decode(Response.self, from: data).hourly
         let parser = DateFormatter()
         parser.dateFormat = "yyyy-MM-dd'T'HH:mm"
         parser.timeZone = TimeZone(identifier: "UTC")
         return hourly.time.indices.compactMap { i in
             guard let date = parser.date(from: hourly.time[i]), date >= from.addingTimeInterval(-3600), date <= to else { return nil }
-            let (symbol, condition) = Self.describe(hourly.weather_code[i])
+            let (symbol, condition) = Self.describe(hourly.weatherCode[i])
             return HourlyForecast(
-                date: date, temperatureC: hourly.temperature_2m[i], precipitationChance: (hourly.precipitation_probability[i] ?? 0) / 100,
-                precipitationMM: hourly.precipitation[i] ?? 0, windSpeedKph: hourly.wind_speed_10m[i],
-                windGustKph: hourly.wind_gusts_10m[i], symbol: symbol, condition: condition)
+                date: date, temperatureC: hourly.temperature2m[i], precipitationChance: (hourly.precipitationProbability[i] ?? 0) / 100,
+                precipitationMM: hourly.precipitation[i] ?? 0, windSpeedKph: hourly.windSpeed10m[i],
+                windGustKph: hourly.windGusts10m[i], symbol: symbol, condition: condition)
         }
     }
 

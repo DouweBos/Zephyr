@@ -66,9 +66,9 @@ final class AppSession {
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
         let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: OfflineTransport()) { nil }
         let providers: [ProviderConnection] = [
-            MockConnection(.strava, connected: true, activities: [Fixtures.recordedRide(on: .now.addingTimeInterval(-3_600))]),
+            MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
             MockConnection(.garmin, connected: true),
-            MockConnection(.zwift, connected: false),
+            MockConnection(.zwift, connected: false)
         ]
         return AppSession(
             training: training,
@@ -83,6 +83,15 @@ final class AppSession {
         let session = mock(onboarded: onboarded, signedIn: true)
         session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
         return session
+    }
+
+    /// Today's ride, waiting on the mock Strava for the first import.
+    private static func mockStravaRide() -> Activity {
+        var ride = Fixtures.recordedRide(on: .now)
+        ride.id = "strava-mock-today"
+        ride.source = .strava
+        ride.name = "Lunch Ride"
+        return ride
     }
 
     private static func mockSnapshot(onboarded: Bool) -> LocalSnapshot {

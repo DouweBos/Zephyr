@@ -1,18 +1,45 @@
 // ZephyrApp.swift
 // Zephyr
 //
-// Application entry point.
+// Application entry point: one AppSession for the app's lifetime, live or mock.
 
 import SwiftUI
 import ZephyrKit
 
 @main
 struct ZephyrApp: App {
+    @State private var app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+    @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+
     var body: some Scene {
-        WindowGroup("Zephyr") {
-            Text("Zephyr: \(WorkoutLibrary.all.count) sessions")
-                .padding()
-                .background(Theme.background)
+        #if os(macOS)
+        WindowGroup("Zephyr", id: "main") { main.frame(minWidth: 820, minHeight: 560) }
+            .commands { ZephyrCommands(app: app) }
+        Settings {
+            SettingsView()
+                .environment(app)
+                .preferredColorScheme(colorScheme)
+                .frame(width: 560, height: 620)
+        }
+        #else
+        WindowGroup("Zephyr", id: "main") { main }
+        #endif
+    }
+
+    private var main: some View {
+        RootView()
+            .environment(app)
+            .preferredColorScheme(colorScheme)
+            .task { await app.start() }
+            .onOpenURL { url in Task { await app.handleOpenURL(url) } }
+    }
+
+    private var colorScheme: ColorScheme? {
+        if let forced = LaunchOptions.appearance { return forced }
+        return switch appearance {
+        case "dark": .dark
+        case "light": .light
+        default: nil
         }
     }
 }
