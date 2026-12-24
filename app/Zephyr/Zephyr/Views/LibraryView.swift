@@ -1,7 +1,7 @@
 // Views/LibraryView.swift
 // Zephyr
 //
-// Every workout Zephyr can plan, by category, to browse or ride on its own.
+// Every workout Zephyr can plan, by category, to browse or ride on its own. One card per workout; lengths are picked in its detail.
 
 import SwiftUI
 import ZephyrKit
@@ -17,7 +17,7 @@ struct LibraryContent: View {
     @State private var query = ""
 
     private var templates: [WorkoutTemplate] {
-        WorkoutLibrary.all.filter { template in
+        WorkoutLibrary.families.filter { template in
             (category == nil || template.category == category)
                 && (query.isEmpty || template.name.localizedCaseInsensitiveContains(query))
         }
@@ -78,7 +78,7 @@ private struct TemplateRow: View {
                     .accessibilityHidden(true)
                 Text(template.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                 Spacer()
-                Text("\(Format.minutes(template.durationMinutes())) · \(Format.tss(template.tss()))")
+                Text(durations)
                     .font(.monoCaption)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -87,17 +87,38 @@ private struct TemplateRow: View {
         .card(padding: Theme.Spacing.md)
         .accessibilityElement(children: .combine)
     }
+
+    /// A range for workouts that come in several lengths, else the one duration and its load.
+    private var durations: String {
+        let lengths = WorkoutLibrary.lengths(of: template.family)
+        guard let first = lengths.first, let last = lengths.last, lengths.count > 1 else {
+            return "\(Format.minutes(template.durationMinutes())) · \(Format.tss(template.tss()))"
+        }
+        return "\(Format.minutes(first.durationMinutes()))–\(Format.minutes(last.durationMinutes()))"
+    }
 }
 
 struct WorkoutTemplateDetail: View {
     @Environment(AppSession.self) private var app
-    let template: WorkoutTemplate
+    @State private var template: WorkoutTemplate
+
+    init(template: WorkoutTemplate) {
+        _template = State(initialValue: template)
+    }
+
+    private var lengths: [WorkoutTemplate] { WorkoutLibrary.lengths(of: template.family) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 Text(template.category.title.uppercased()).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                 Text(template.summary).foregroundStyle(Theme.textSecondary)
+                if lengths.count > 1 {
+                    Picker("Length", selection: $template) {
+                        ForEach(lengths) { Text(Format.minutes($0.durationMinutes())).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
                 HStack(spacing: Theme.Spacing.xl) {
                     MetricTile(label: "Outdoor", value: Format.minutes(template.durationMinutes(for: .outdoor)))
                     MetricTile(label: "Indoor", value: Format.minutes(template.durationMinutes(for: .indoor)))

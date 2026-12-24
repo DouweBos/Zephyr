@@ -1,7 +1,7 @@
 import Foundation
 
 public enum WorkoutCategory: String, Codable, CaseIterable, Sendable, Identifiable {
-  case recovery, endurance, tempo, sweetSpot, threshold, vo2max, anaerobic, sprint
+  case recovery, endurance, tempo, sweetSpot, threshold, vo2max, anaerobic, sprint, torque, test
 
   public var id: String { rawValue }
 
@@ -15,6 +15,8 @@ public enum WorkoutCategory: String, Codable, CaseIterable, Sendable, Identifiab
     case .vo2max: "VO2max"
     case .anaerobic: "Anaerobic"
     case .sprint: "Sprints"
+    case .torque: "Torque"
+    case .test: "Tests"
     }
   }
 
@@ -36,6 +38,8 @@ public enum WorkoutCategory: String, Codable, CaseIterable, Sendable, Identifiab
     case .vo2max: "lungs"
     case .anaerobic: "flame"
     case .sprint: "bolt"
+    case .torque: "gearshape.2"
+    case .test: "stopwatch"
     }
   }
 
@@ -50,6 +54,8 @@ public enum WorkoutCategory: String, Codable, CaseIterable, Sendable, Identifiab
     case .vo2max: "A 3–6 minute climb is ideal; recover rolling back down."
     case .anaerobic: "Short climbs or a safe flat road; go hard from the start."
     case .sprint: "A quiet road with a clear run-out; seated and standing starts."
+    case .torque: "A steady climb or a headwind in a big gear; stay seated, upper body still."
+    case .test: "A quiet, steady drag or flat road you can ride the same way next time."
     }
   }
 }
@@ -83,13 +89,30 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
   public var powerLow: Double
   public var powerHigh: Double
   public var cadence: Int?
+  /// Ridden all out with the trainer released; the power is only the expected effort, for load and the profile.
+  public var allOut: Bool
 
-  public init(kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil) {
+  public init(
+    kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil, allOut: Bool = false
+  ) {
     self.kind = kind
     self.durationSec = durationSec
     self.powerLow = powerLow
     self.powerHigh = powerHigh ?? powerLow
     self.cadence = cadence
+    self.allOut = allOut
+  }
+
+  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut }
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    kind = try container.decode(StepKind.self, forKey: .kind)
+    durationSec = try container.decode(Int.self, forKey: .durationSec)
+    powerLow = try container.decode(Double.self, forKey: .powerLow)
+    powerHigh = try container.decode(Double.self, forKey: .powerHigh)
+    cadence = try container.decodeIfPresent(Int.self, forKey: .cadence)
+    allOut = try container.decodeIfPresent(Bool.self, forKey: .allOut) ?? false
   }
 
   public var isRamp: Bool { kind == .warmup || kind == .cooldown }
@@ -104,13 +127,25 @@ public struct WorkoutTemplate: Codable, Hashable, Sendable, Identifiable {
   public var category: WorkoutCategory
   public var summary: String
   public var steps: [WorkoutStep]
+  /// The workout every length of it shares; the library shows one card per family.
+  public var family: String
+  /// Set for fitness tests: how the ride turns into a result.
+  public var test: FitnessTest?
+  /// A long ride with its efforts placed for fatigue resistance; the planner may use it as the week's long ride.
+  public var isLongRide: Bool
 
-  public init(id: String, name: String, category: WorkoutCategory, summary: String, steps: [WorkoutStep]) {
+  public init(
+    id: String, name: String, category: WorkoutCategory, summary: String, steps: [WorkoutStep],
+    family: String? = nil, test: FitnessTest? = nil, isLongRide: Bool = false
+  ) {
     self.id = id
     self.name = name
     self.category = category
     self.summary = summary
     self.steps = steps
+    self.family = family ?? id
+    self.test = test
+    self.isLongRide = isLongRide
   }
 
   /// Indoor endurance is denser than outdoor (no coasting), so long steady blocks are trimmed by a quarter.

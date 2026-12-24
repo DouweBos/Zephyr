@@ -46,10 +46,12 @@ enum Theme {
         case .recovery: zones[0]
         case .endurance: zones[1]
         case .tempo: zones[2]
-        case .sweetSpot, .threshold: zones[3]
+        // Torque work sits at sweet spot to threshold; tests aren't a zone, so they take the neutral info color.
+        case .sweetSpot, .threshold, .torque: zones[3]
         case .vo2max: zones[4]
         case .anaerobic: zones[5]
         case .sprint: zones[6]
+        case .test: info
         }
     }
 

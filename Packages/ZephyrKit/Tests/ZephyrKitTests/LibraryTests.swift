@@ -19,8 +19,8 @@ struct LibraryTests {
   }
 
   @Test func libraryHasAboutOneHundredFiftySessionsAcrossEveryCategory() {
-    #expect(WorkoutLibrary.all.count == WorkoutLibrary.entries.count)
-    #expect(WorkoutLibrary.all.count >= 145)
+    #expect(WorkoutLibrary.base.count == WorkoutLibrary.entries.count)
+    #expect(WorkoutLibrary.families.count >= 250)
     #expect(Set(WorkoutLibrary.all.map(\.id)).count == WorkoutLibrary.all.count)
     for category in WorkoutCategory.allCases {
       #expect(WorkoutLibrary.templates(in: category).count >= 5, "\(category)")
@@ -34,6 +34,50 @@ struct LibraryTests {
       #expect(template.tss() > 10 && template.tss() < 400, "\(template.id)")
       #expect(template.intensityFactor() < 1.1, "\(template.id)")
     }
+  }
+
+  @Test func hardWorkoutsComeInSeveralLengthsWithTheSameCore() throws {
+    let lengths = WorkoutLibrary.lengths(of: "thr-2x20")
+    #expect(lengths.count >= 5)
+    #expect(Set(lengths.map(\.family)) == ["thr-2x20"])
+    let short = try #require(lengths.first)
+    let long = try #require(lengths.last)
+    #expect(short.id == "thr-2x20" && long.durationMinutes() >= 120)
+    let intervals = { (template: WorkoutTemplate) in template.steps.filter { $0.kind == .interval } }
+    #expect(intervals(short) == intervals(long))
+    #expect(WorkoutLibrary.lengths(of: "test-ftp20").count == 1)
+    #expect(WorkoutLibrary.lengths(of: "end").count == 12)
+  }
+
+  @Test func allOutStepsParseAsIntervalsWithoutATarget() throws {
+    let steps = try WorkoutNotation.parse("wu10 20@!100 12s@!190r100 cd5")
+    #expect(steps[1].allOut && steps[1].kind == .interval && steps[1].powerLow == 1.0)
+    #expect(steps[2].allOut && steps[2].cadence == 100)
+    #expect(!steps[0].allOut && !steps[3].allOut)
+  }
+
+  @Test func libraryCoversTorqueAndEveryTest() {
+    #expect(WorkoutLibrary.families.filter { $0.category == .torque }.count >= 20)
+    for test in FitnessTest.allCases { #expect(WorkoutLibrary.all.contains { $0.test == test }, "\(test)") }
+    #expect(WorkoutLibrary.all.filter(\.isLongRide).count >= 10)
+  }
+
+  @Test func testsTurnPowerIntoResults() {
+    let twenty = Array(repeating: 150.0, count: 600) + Array(repeating: 300.0, count: 1200) + Array(repeating: 100.0, count: 300)
+    #expect(FitnessTest.ftp20.ftp(from: twenty) == 285)
+    let ramp = (0..<600).map { Double(150 + $0 / 60 * 20) }
+    #expect(FitnessTest.ramp.ftp(from: ramp) == 248)
+    let durability = Array(repeating: 320.0, count: 720) + Array(repeating: 180.0, count: 3600)
+      + Array(repeating: 288.0, count: 720)
+    let results = FitnessTest.aerobicDurability.results(from: durability)
+    #expect(results.first { $0.label == "Durability" }?.percent == 90)
+    #expect(FitnessTest.warmup.results(from: twenty).isEmpty)
+  }
+
+  @Test func shortVO2EffortsAreRiddenHarder() throws {
+    let two = try #require(WorkoutLibrary.template(id: "vo2-6x2")?.steps.first { $0.kind == .interval })
+    let six = try #require(WorkoutLibrary.template(id: "vo2-3x6")?.steps.first { $0.kind == .interval })
+    #expect(two.target > six.target + 0.1)
   }
 
   @Test func indoorEnduranceIsShorterAndOutdoorGetsABand() throws {

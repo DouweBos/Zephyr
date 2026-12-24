@@ -11,10 +11,10 @@ Every workout Zephyr can plan, filterable by category and searchable, each one r
 
 Status: observed
 
-1. Category chips: All, then the eight categories.
-2. A count ("152 workouts").
-3. A card per workout: category icon, name, duration · load, and its profile.
-4. Workout detail: category, summary, outdoor and indoor duration, load, IF, a large profile, Ride it now.
+1. Category chips: All, then the ten categories (Recovery through Sprint, then Torque and Tests).
+2. A count of workouts ("279 workouts"); each workout counts once, whatever lengths it comes in.
+3. A card per workout: category icon, name, its length range ("45m–4h") or, for a single length, duration · load, and its profile at the length closest to an hour.
+4. Workout detail: category, summary, a Length menu when it comes in several lengths, outdoor and indoor duration, load, IF, a large profile, Ride it now.
 
 ## States
 
@@ -30,7 +30,8 @@ Status: observed
 
 Status: observed
 
-- [Mac] [iPhone] Given the library, when it shows, then it holds about 150 workouts across every category. test `PlanTests.swift#libraryHoldsAboutAHundredFiftyWorkouts`
+- [Mac] [iPhone] Given the library, when it shows, then it holds at least 250 workouts across every category, hard ones in several lengths. test `PlanTests.swift#libraryHoldsWorkoutsInSeveralLengths`
+- [Mac] [iPhone] Given a hard workout, when it comes in several lengths, then every length keeps the same intervals and only the endurance around them changes. test `LibraryTests.swift#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
 - [Mac] [iPhone] Given a workout, when its detail shows, then the indoor duration is shorter than outdoor for endurance work. preview `Workout template`
 
 ## Interactions
@@ -38,6 +39,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given a workout's detail, when the user taps Ride it now, then the indoor ride opens with that workout. preview `Workout template`
+- [Mac] [iPhone] Given a workout in several lengths, when the user picks a length, then the numbers and profile switch to that length and Ride it now rides it. preview `Workout template`
 - [Mac] [iPhone] Given a chip, when the user taps it, then the list filters to that category. preview `Library`
 
 ## Platform notes

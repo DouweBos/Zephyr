@@ -6,6 +6,7 @@ import Foundation
 ///
 /// - `wuN` / `cdN`: N-minute warm-up (45→70%) or cool-down (65→40%).
 /// - `D@P` or `D@L-H`: D minutes (or `30s` seconds) at P% of FTP, or a range; `rNN` adds a cadence.
+/// - `D@!P`: ridden all out with the trainer released; P is the expected effort, for load and the profile.
 /// - `Nx(…)`: repeat the comma-separated steps N times.
 public enum WorkoutNotation {
   public enum ParseError: Error, Equatable {
@@ -87,6 +88,8 @@ public enum WorkoutNotation {
     guard halves.count == 2 else { throw ParseError.badToken(token) }
     let duration = try parseDuration(halves[0], token: token)
     var target = halves[1]
+    let allOut = target.hasPrefix("!")
+    if allOut { target.removeFirst() }
     var cadence: Int?
     if let r = target.firstIndex(of: "r") {
       cadence = Int(target[target.index(after: r)...])
@@ -94,7 +97,8 @@ public enum WorkoutNotation {
     }
     let bounds = target.split(separator: "-").compactMap { Double($0) }
     guard bounds.count == 1 || bounds.count == 2 else { throw ParseError.badToken(token) }
-    return WorkoutStep(kind: .steady, durationSec: duration, powerLow: bounds[0] / 100, powerHigh: bounds.last! / 100, cadence: cadence)
+    return WorkoutStep(kind: .steady, durationSec: duration, powerLow: bounds[0] / 100, powerHigh: bounds.last! / 100, cadence: cadence,
+                        allOut: allOut)
   }
 
   private static func parseDuration(_ text: String, token: String) throws -> Int {
@@ -109,7 +113,7 @@ public enum WorkoutNotation {
     return steps.map { step in
       guard step.kind == .steady else { return step }
       var step = step
-      if step.target >= 1.0 || (step.target >= 0.80 && step.durationSec <= 30 * 60) {
+      if step.allOut || step.target >= 1.0 || (step.target >= 0.80 && step.durationSec <= 30 * 60) {
         step.kind = .interval
       } else if hasHard && step.target <= 0.60 {
         step.kind = .recovery

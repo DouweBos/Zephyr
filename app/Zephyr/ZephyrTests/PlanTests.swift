@@ -13,8 +13,9 @@ struct PlanTests {
         #expect(ahead.allSatisfy { $0.weekInCycle >= 1 && $0.weekInCycle <= 4 })
     }
 
-    @Test func libraryHoldsAboutAHundredFiftyWorkouts() {
-        #expect(WorkoutLibrary.all.count >= 140)
+    @Test func libraryHoldsWorkoutsInSeveralLengths() {
+        #expect(WorkoutLibrary.families.count >= 250)
+        #expect(WorkoutLibrary.all.count > WorkoutLibrary.families.count * 3)
         #expect(Set(WorkoutLibrary.all.map(\.category)) == Set(WorkoutCategory.allCases))
     }
 
