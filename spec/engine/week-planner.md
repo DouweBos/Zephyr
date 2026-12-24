@@ -14,8 +14,8 @@ Status: observed
 - A quality session aims for 80 minutes (95 for climbing and endurance focus) or the day's time if less. Each workout is considered once, at its length closest to that aim; every workout about as close (within 10 minutes) is a candidate, recent ones are skipped, and the week's seed picks among the rest (convention: Zephyr).
 - Fitness tests replace the first quality session (the ramp test indoors, the 20-minute test without a smart trainer). The aerobic durability test replaces the long ride when it's due and the day has 3 hours (convention: Zephyr; protocols in [Fitness tests](fitness-tests.md)).
 - Test schedule, when tests are on: FTP in the first week of every odd cycle after the first, and in the very first week when there's no history and no FTP set; durability in the third week of every fourth cycle. Retesting often is pointless when changes under about 3% are test noise ([Fitness tests](fitness-tests.md)); the cadence itself is coaching practice.
-- Long ride: about 38% of the week's load (30% in recovery weeks), at least an hour (convention: Zephyr). Recovery weeks use steady endurance (IF ≤ 0.70): riding below the first threshold barely disturbs recovery [E2]. The third week of a cycle (build) uses a long ride with efforts placed late, from the focus's build categories or tempo, when one fits, to train durability [E3] (convention: Zephyr; no trial of late efforts as training found). It counts as the long ride, not a quality session.
-- Strength goes on easy days, never the day before a quality session, at least two days apart: strength and endurance done with no rest between blunt both, a day apart works best [E4] (convention: Zephyr for the spacing).
+- Long ride: about 38% of the week's load (30% in recovery weeks), at least an hour (convention: Zephyr). Recovery weeks use steady endurance (IF ≤ 0.70): riding below the first threshold barely disturbs recovery [E2]. The third week of a cycle (build) uses a long ride with efforts placed late, from the focus's build categories or tempo, when one fits, to train durability [E3] (convention: Zephyr; no trial of late efforts as training found). It counts as the long ride, not a quality session. Time below the first threshold went with better power after 2000 kJ in professional riders [E8], and both easy and hard training improved durability in untrained people [E9]; hard efforts tire a rider with less prior work than easy riding [E10]. Short sprints inside long easy rides raised sprint power without hurting recovery in elite cyclists [E11] [E12]; no focus adds them yet.
+- Strength goes on easy days, never the day before a quality session, at least two days apart: strength and endurance done with no rest between blunt both, a day apart works best [E4], and fatigue from a strength session can lower the quality of riding for hours to days after [E7] (convention: Zephyr for the spacing). When both fall on one day, strength before riding favours leg strength [E5], while explosive strength suffers most when both share a session rather than sitting at least 3 hours apart [E6]; maximal strength and muscle mass aren't blunted by adding endurance training [E6].
 - The remaining load is spread over the other days as endurance, or recovery spins before a quality day, under 40 minutes, or in recovery weeks (convention: Zephyr). Short indoor-capable sessions on weekdays go indoor when the rider has a smart trainer.
 
 ## Parameters
@@ -26,12 +26,12 @@ Status: observed
 | --------- | ----- | ----- |
 | Quality day spacing | never adjacent, not beside the long ride | [E1] [E2]: 24–48 h or more to recover from hard sessions |
 | Quality session aim | 80 min (95 climbing, endurance) | convention: Zephyr |
-| Long ride share | 38% of load (30% recovery) | convention: Zephyr; no evidence found |
+| Long ride share | 38% of load (30% recovery) | convention: Zephyr; no study sets a share; easy volume goes with durability [E8] [E9] |
 | Recovery long ride ceiling | IF 0.70 | [E2]: below the first threshold barely disturbs recovery; convention: Zephyr for 0.70 |
 | Endurance TSS per hour | 46 | convention: Zephyr (IF about 0.68, endurance zone) |
 | FTP test cadence | every 8 weeks | convention: coaching practice; changes under 3% are noise ([Fitness tests](fitness-tests.md)) |
 | Durability test cadence | every 16 weeks | convention: Zephyr; [E3] |
-| Strength spacing | easy days, two days apart, not before a quality day | [E4]: no rest between strength and endurance blunts both; convention: Zephyr for the rest |
+| Strength spacing | easy days, two days apart, not before a quality day | [E4]: no rest between strength and endurance blunts both; [E7]: strength fatigue carries into the next rides; [E5] [E6]: same-day order and a 3-hour gap; convention: Zephyr for the rest |
 | Rotation memory | the last two weeks' workouts | convention: Zephyr |
 
 ## Rules
@@ -56,19 +56,30 @@ Last reviewed: 2026-12-24
 - [E3] Maunder E, Seiler S, Mildenhall MJ, Kilding AE, Plews DJ (2021). The Importance of 'Durability' in the Physiological Profiling of Endurance Athletes. Sports Med. doi:10.1007/s40279-021-01459-0. Supports: thresholds and efficiency drift during prolonged exercise and durability should be profiled; proposes, but doesn't test, training for it. Grade: practice
 - [E4] Robineau J, Babault N, Piscione J, Lacome M, Bigard AX (2016). Specific Training Effects of Concurrent Aerobic and Strength Exercises Depend on Recovery Duration. J Strength Cond Res. doi:10.1519/jsc.0000000000000798. Supports: strength straight before aerobic work blunted strength and VO2peak gains; 24 h apart gave the best VO2peak gain (58 amateur rugby players). Grade: limited
 
+- [E5] Eddens L, van Someren K, Howatson G (2018). The Role of Intra-Session Exercise Sequence in the Interference Effect: A Systematic Review with Meta-Analysis. Sports Med. doi:10.1007/s40279-017-0784-1. Supports: strength then endurance in one session gave about 7% more lower-body dynamic strength than the reverse, with no effect on VO2max (10 studies, healthy adults). Grade: moderate
+- [E6] Schumann M, Feuerbacher JF, Sünkeler M et al. (2022). Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis. Sports Med. doi:10.1007/s40279-021-01587-7. Supports: adding aerobic training doesn't blunt maximal strength or hypertrophy; explosive strength is blunted, most when both share a session, not when at least 3 hours apart (43 studies). Grade: moderate
+- [E7] Doma K, Deakin GB, Bentley DJ (2017). Implications of Impaired Endurance Performance following Single Bouts of Resistance Training: An Alternate Concurrent Training Perspective. Sports Med. doi:10.1007/s40279-017-0758-3. Supports: a strength session leaves fatigue that can impair endurance sessions for hours to days; narrative review. Grade: limited
+- [E8] Spragg J, Leo P, Swart J (2023). The relationship between training characteristics and durability in professional cyclists across a competitive season. Eur J Sport Sci. doi:10.1080/17461391.2022.2049886. Supports: more time below the first threshold, and a shift towards polarized training, went with better 12-minute power after 2000 kJ (30 U23 professionals, observational). Grade: limited
+- [E9] Matomäki P, Heinonen OJ, Nummela A et al. (2023). Durability is improved by both low and high intensity endurance training. Front Physiol. doi:10.3389/fphys.2023.1128111. Supports: 10 weeks of easy (6.8 h a week) or hard (1.6 h a week) cycling improved durability in a 3-hour ride alike (35 sedentary or recreationally active adults). Grade: limited
+- [E10] Sánchez-Jiménez JL, Salas-Montoro JA, Mateo-March M et al. (2026). Is intensity the most important factor in determining the amount of prior work accumulated that affects cyclists' acute durability? A systematic review. EJAP. doi:10.1007/s00421-025-05885-0. Supports: work above critical power cuts later power 10–20% after less prior work than easy riding does (21 studies); acute fatigue, not training. Grade: limited
+- [E11] Almquist NW, Wilhelmsen M, Ellefsen S, Sandbakk Ø, Rønnestad BR (2021). Effects of Including Sprints in LIT Sessions during a 14-d Camp on Muscle Biology and Performance Measures in Elite Cyclists. MSSE. doi:10.1249/MSS.0000000000002709. Supports: 12×30-s sprints in five long easy rides raised sprint power without worse stress or recovery (18 elite cyclists). Grade: limited
+- [E12] Almquist NW, Ellefsen S, Sandbakk Ø, Rønnestad BR (2021). Effects of including sprints during prolonged cycling on hormonal and muscular responses and recovery in elite cyclists. Scand J Med Sci Sports. doi:10.1111/sms.13865. Supports: three sets of 3×30-s sprints in a 4-hour easy ride left knee-extension torque fully recovered 24 h later (12 elite cyclists, crossover). Grade: limited
+
 Disagreements and gaps:
 
 - Hard-day spacing rests on autonomic recovery, a proxy [E1] [E2]; less-trained riders may need more than 48 hours [E1] [E2], which the planner doesn't vary.
-- No study sets the long ride's share of the week, nor tests late efforts in a long ride as durability training [E3]; the durability test itself is reviewed in [Fitness tests](fitness-tests.md).
+- No study sets the long ride's share of the week, nor tests late efforts in a long ride as durability training [E3]; the durability test itself is reviewed in [Fitness tests](fitness-tests.md). What evidence there is ties durability to easy volume [E8] and finds easy and hard training improve it alike in untrained people [E9]; hard efforts late in a long ride are a heavier stimulus than easy riding [E10], so the late-efforts ride is a quality-level load even though the planner doesn't count it as one.
+- Sprints in long easy rides raised sprint power without a recovery cost in elite cyclists [E11] [E12]; the planner never adds them, even for a sprint focus.
 - Retesting every eight weeks is practice; [Fitness tests](fitness-tests.md) notes that only changes over about 3% are real.
-- Strength scheduling evidence comes from rugby players [E4]; nothing tests strength the day before intervals in cyclists.
+- Strength scheduling evidence comes from rugby players [E4] and mixed healthy adults [E5] [E6]; nothing tests strength the day before intervals in cyclists, though strength fatigue can carry into the next rides [E7]. The evidence allows strength on a quality day when it's a separate session hours after the ride [E6]; strength first favours strength [E5] but would tire the intervals [E7].
 - Drift: when no easy day is left, the code puts strength on a quality day, and a day before a quality session is only a last choice, not excluded; the spec says never.
 - Drift: rotation memory reads the last two weeks stored in the plan, which while regenerating future weeks are the later weeks rather than the two before; re-planning the current week skips it.
 
 ## Open questions
 
 - Should readiness move a quality session within the week before the rider asks? Owner: Douwe.
-- Strength on a quality day: forbid the fallback, since no rest between strength and endurance blunts both [E4], or spec it as a deliberate last resort. Owner: Douwe.
+- Strength on a quality day: forbid the fallback, since no rest between strength and endurance blunts both [E4], or spec it as a deliberate last resort placed after the ride with at least 3 hours between them, which spares maximal strength and interval quality [E6] [E7]. Owner: Douwe.
+- Sprint focus: add short sprints (for example 3×3×30 s) to endurance and long rides, which raised sprint power without a recovery cost in elite cyclists [E11] [E12]. Owner: Douwe.
 - Widen hard-day spacing for less-trained riders, who recover more slowly [E1] [E2]? Owner: Douwe.
 
 ## Implementations
