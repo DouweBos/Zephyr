@@ -49,8 +49,12 @@ struct ZephyrApp: App {
             .preferredColorScheme(colorScheme)
             .task { await app.start() }
             .onOpenURL { url in Task { await app.handleOpenURL(url) } }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { Task { await app.didBecomeActive() } }
+                #if os(iOS)
+                // Look for a Mac riding Zephyr Ride only while in the foreground.
+                if phase == .active { app.findRideRemote() } else { app.stopFindingRideRemote() }
+                #endif
             }
     }
 

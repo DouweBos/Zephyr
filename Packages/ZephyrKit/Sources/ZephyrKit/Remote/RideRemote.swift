@@ -1,0 +1,115 @@
+import Foundation
+
+/// What the Mac tells a phone driving its Zephyr Ride: the live numbers and what the rider can do next.
+nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
+  public enum Phase: String, Codable, Sendable { case ready, riding, paused, finished }
+
+  public var title: String
+  public var phase: Phase
+  public var power: Int?
+  public var heartRate: Int?
+  public var cadence: Int?
+  /// km/h.
+  public var speed: Double
+  /// Metres ridden.
+  public var distance: Double
+  public var elapsedSec: Int
+  public var grade: Double
+  public var interval: Interval?
+  public var junction: Junction?
+  public var isErg: Bool
+
+  public struct Interval: Codable, Hashable, Sendable {
+    public var label: String
+    public var targetWatts: Int?
+    public var secondsLeft: Int
+    public var next: String?
+
+    public init(label: String, targetWatts: Int?, secondsLeft: Int, next: String?) {
+      self.label = label
+      self.targetWatts = targetWatts
+      self.secondsLeft = secondsLeft
+      self.next = next
+    }
+  }
+
+  public struct Junction: Codable, Hashable, Sendable {
+    public var name: String
+    public var metres: Double
+    public var turn: Turn
+
+    public init(name: String, metres: Double, turn: Turn) {
+      self.name = name
+      self.metres = metres
+      self.turn = turn
+    }
+  }
+
+  public init(title: String, phase: Phase, power: Int? = nil, heartRate: Int? = nil, cadence: Int? = nil, speed: Double = 0,
+              distance: Double = 0, elapsedSec: Int = 0, grade: Double = 0, interval: Interval? = nil,
+              junction: Junction? = nil, isErg: Bool = false) {
+    self.title = title
+    self.phase = phase
+    self.power = power
+    self.heartRate = heartRate
+    self.cadence = cadence
+    self.speed = speed
+    self.distance = distance
+    self.elapsedSec = elapsedSec
+    self.grade = grade
+    self.interval = interval
+    self.junction = junction
+    self.isErg = isErg
+  }
+}
+
+/// What a phone asks the Mac's ride to do.
+nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
+  case start, togglePause, harder, easier, skipInterval, toggleErg, finish
+  case turn(Turn)
+}
+
+/// Everything that crosses the local network between the Mac and a phone.
+nonisolated public enum RideRemoteMessage: Codable, Hashable, Sendable {
+  case status(RideRemoteStatus)
+  /// The Mac has no ride open.
+  case idle
+  case command(RideRemoteCommand)
+}
+
+/// Messages on a stream: each is its JSON preceded by its length as four big-endian bytes.
+nonisolated public enum RideRemoteCodec {
+  /// The Bonjour service the Mac advertises and phones browse for.
+  public static let serviceType = "_zephyr-ride._tcp"
+  /// Anything larger is a broken stream, not a message.
+  public static let maxMessageBytes = 64 * 1024
+
+  public static func frame(_ message: RideRemoteMessage) throws -> Data {
+    let body = try JSONEncoder().encode(message)
+    var length = UInt32(body.count).bigEndian
+    return Data(bytes: &length, count: 4) + body
+  }
+
+  /// Collects bytes as they arrive and hands back whole messages.
+  public struct Deframer: Sendable {
+    private var buffer = Data()
+
+    public init() {}
+
+    /// Adds `data` and returns the messages it completed. Throws when the stream can't be a run of messages.
+    public mutating func push(_ data: Data) throws -> [RideRemoteMessage] {
+      buffer.append(data)
+      var out: [RideRemoteMessage] = []
+      while buffer.count >= 4 {
+        let length = buffer.prefix(4).reduce(0) { $0 << 8 | Int($1) }
+        guard length <= RideRemoteCodec.maxMessageBytes else { throw DecodingError.dataCorrupted(.init(codingPath: [],
+                                                                                                         debugDescription: "Message too large")) }
+        guard buffer.count >= 4 + length else { break }
+        let body = buffer.subdata(in: buffer.startIndex + 4..<buffer.startIndex + 4 + length)
+        buffer = Data(buffer.dropFirst(4 + length))
+        out.append(try JSONDecoder().decode(RideRemoteMessage.self, from: body))
+      }
+      return out
+    }
+  }
+}

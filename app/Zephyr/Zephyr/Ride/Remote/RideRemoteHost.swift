@@ -1,0 +1,112 @@
+// Ride/Remote/RideRemoteHost.swift
+// Zephyr
+//
+// The Mac's side of the iPhone remote: while Zephyr Ride is on screen it advertises itself on the local network,
+// sends each connected phone the ride's numbers twice a second, and runs the commands they send back.
+
+import Foundation
+import Network
+import Observation
+import ZephyrKit
+
+@MainActor
+@Observable
+final class RideRemoteHost {
+    private(set) var phones = 0
+    @ObservationIgnored private var listener: NWListener?
+    @ObservationIgnored private var links: [ObjectIdentifier: Link] = [:]
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    /// What to send, and what to do with a command; set by the app session.
+    @ObservationIgnored var status: () -> RideRemoteMessage = { .idle }
+    @ObservationIgnored var perform: (RideRemoteCommand) -> Void = { _ in }
+
+    private struct Link {
+        let connection: NWConnection
+        var deframer = RideRemoteCodec.Deframer()
+    }
+
+    var isRunning: Bool { listener != nil }
+
+    func start() {
+        guard listener == nil, let listener = try? NWListener(using: .tcp) else { return }
+        // No name: Bonjour advertises the Mac's own.
+        listener.service = NWListener.Service(type: RideRemoteCodec.serviceType)
+        listener.newConnectionHandler = { [weak self] connection in
+            MainActor.assumeIsolated { self?.accept(connection) }
+        }
+        // A failed listener (the network changed) is replaced, so phones can find the Mac again.
+        listener.stateUpdateHandler = { [weak self] state in
+            guard case .failed = state else { return }
+            MainActor.assumeIsolated {
+                self?.stop()
+                self?.start()
+            }
+        }
+        listener.start(queue: .main)
+        self.listener = listener
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                self?.broadcast()
+            }
+        }
+    }
+
+    func stop() {
+        ticker?.cancel()
+        ticker = nil
+        listener?.cancel()
+        listener = nil
+        for link in links.values { link.connection.cancel() }
+        links = [:]
+        phones = 0
+    }
+
+    private func accept(_ connection: NWConnection) {
+        let id = ObjectIdentifier(connection)
+        links[id] = Link(connection: connection)
+        phones = links.count
+        connection.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .failed, .cancelled: MainActor.assumeIsolated { self?.drop(id) }
+            default: break
+            }
+        }
+        connection.start(queue: .main)
+        receive(on: connection)
+        send(status(), to: connection)
+    }
+
+    private func receive(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { [weak self] data, _, isComplete, error in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let id = ObjectIdentifier(connection)
+                if let data, !data.isEmpty, var link = self.links[id] {
+                    let messages = try? link.deframer.push(data)
+                    self.links[id] = link
+                    guard let messages else { return self.drop(id) }
+                    for case .command(let command) in messages { self.perform(command) }
+                    if !messages.isEmpty { self.broadcast() }
+                }
+                if isComplete || error != nil { self.drop(id) } else { self.receive(on: connection) }
+            }
+        }
+    }
+
+    private func drop(_ id: ObjectIdentifier) {
+        links[id]?.connection.cancel()
+        links[id] = nil
+        phones = links.count
+    }
+
+    private func broadcast() {
+        let message = status()
+        for link in links.values { send(message, to: link.connection) }
+    }
+
+    private func send(_ message: RideRemoteMessage, to connection: NWConnection) {
+        guard let data = try? RideRemoteCodec.frame(message) else { return }
+        connection.send(content: data, completion: .idempotent)
+    }
+}

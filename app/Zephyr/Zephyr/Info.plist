@@ -32,6 +32,10 @@
 		<key>UIColorName</key>
 		<string>Background</string>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_zephyr-ride._tcp</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

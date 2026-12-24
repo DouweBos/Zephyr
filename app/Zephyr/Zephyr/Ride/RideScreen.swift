@@ -43,6 +43,10 @@ struct RideScreen: View {
             lastActivity = .now
             withAnimation { showsControls = true }
         }
+        #if os(macOS)
+        .onAppear { app.hostRideRemote() }
+        .onDisappear { app.stopHostingRideRemote() }
+        #endif
         .task {
             // Controls fade after 3 s without the pointer moving, so the road has the screen.
             while !Task.isCancelled {
@@ -134,6 +138,13 @@ struct RideScreen: View {
                 }
                 GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
                 GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) { ride.finish() }
+            }
+            if app.rideRemoteHost.phones > 0 {
+                Label("iPhone", systemImage: "iphone")
+                    .font(.monoCaption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, Theme.Spacing.sm)
+                    .accessibilityLabel("iPhone connected as a remote")
             }
         }
         .padding(Theme.Spacing.sm)

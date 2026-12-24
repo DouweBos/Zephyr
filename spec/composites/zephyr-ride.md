@@ -22,6 +22,13 @@ Status: observed
    - With a workout: the current interval, its target and countdown, and the next interval, as in [Indoor ride](indoor-ride.md).
    - Controls in glass (pause, ERG/SIM, camera, end), hidden after 3 s without pointer movement.
 4. **Finished:** a summary like the indoor ride's (time, distance, elevation, load, NP), saved as an activity with the route's distance and elevation.
+5. **iPhone remote:** while a Mac on the same network has Zephyr Ride open, a glass banner floats at the top of the iPhone app: "Control your ride on the Mac", the ride's name and the current power. Tapping it opens the remote full screen:
+   - Power, big, with the phase (ready, paused, finished).
+   - Heart rate, cadence, speed, grade, distance and time in cards.
+   - With a workout: the interval, its countdown, target (and "ERG" while held) and the next interval.
+   - Free ride: the junction card, as on the Mac.
+   - Ready: Start riding. Riding: easier, harder, skip interval and ERG (with a workout), then Pause/Resume and End (confirmed).
+   - Close returns to the app; the banner stays while the Mac rides.
 
 The world is Zephyr's own, built in code: the island's height field with the roads cut into it, terrain tiles that get finer near the rider, a two-lane road with red cycle lanes (the rider rides in the right-hand one), broadleaf woods, conifers up the pass, poplars along polder roads, villages round the junctions, polder windmills and a lighthouse, grass that moves in the wind, a sea, a painted sky that also lights the scene, distance haze and soft sun shadows. The rider is modelled from smooth shapes: a road bike with spoked wheels and drop bars, jersey, bibs, socks and helmet, legs turning the cranks. Surfaces are Metal shaders colored from Theme's world palette. There are no art assets, and nothing is recreated from another game.
 
@@ -50,6 +57,9 @@ Status: observed
 - [Mac] Given a workout, when it's matched to a route, then its hard intervals fall on climbs where the route has them. test `RideTests.swift#hardIntervalsLandOnClimbs`
 - [Mac] Given the ride, when it's saved, then it's a normal activity (load, NP, power curve) with its distance and climbing, which the plan counts. test `ZephyrRideTests.swift#aSavedRideKeepsItsDistanceAndClimbing`
 - [Mac] Given no network or no account, when the rider opens Zephyr Ride, then every route and every feature works. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
+- [iPhone] Given the Mac's ride, when the phone reads it, then it sees the ride's phase, numbers, interval and next junction as the Mac shows them, and the Mac says when no ride is open. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, test `RideRemoteHostTests.swift#theMacSaysIdleWithoutARide`
+- [iPhone] Given the remote, when messages cross the network, then each is length-prefixed JSON, split or joined however the bytes arrive, and an oversized one closes the connection. test `RideRemoteTests.swift#messagesSurviveTheStreamInAnyPieces`, test `RideRemoteTests.swift#aBrokenStreamIsRefused`
+- [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network
 - [Mac] Given the world's assets, when the snapshot tests run, then the island map, each route over it with its profile, the rider, the scenery models and the road at six places render to `build/snapshots/world/` for inspection, the 3D ones by RealityKit with the real shaders. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`, test `WorldRenderSnapshotTests.swift#scene`, test `WorldRenderSnapshotTests.swift#rider`, test `WorldRenderSnapshotTests.swift#sceneryModels`
 
 ## Interactions
@@ -59,14 +69,16 @@ Status: observed
 - [Mac] Given a workout's detail, when the user clicks Start in Zephyr Ride, then Zephyr Ride opens with that workout ready to match to a route. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
 - [Mac] Given riding, when the user presses Space, then the ride starts, pauses or resumes; C changes the camera; ↑/↓ change the ERG target by 5%; ←/→ pick the next turn in free ride (pressing the same arrow again goes back to straight on) and change the camera on a route. no coverage: key presses aren't driven in unit tests
 - [Mac] Given free ride, when the user clicks a turn button in the junction card, then that's the turn taken at the next junction. preview `Junction card`
-- [iPhone] Given a Mac riding nearby on the same network, when Zephyr opens, then a banner offers "Control your ride on the Mac". It shows the live numbers, the next interval and big pause/skip/±5% buttons. no coverage: not built yet
+- [iPhone] Given a Mac riding nearby on the same network, when Zephyr is in the foreground, then a banner offers "Control your ride on the Mac"; tapping it opens the remote. preview `Ride remote banner`
+- [iPhone] Given the remote, when the rider taps start, pause, easier, harder, skip, ERG, a turn or End, then the Mac's ride does the same as its keys and buttons, with a haptic on the phone. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, test `RideRemoteHostTests.swift#turnsFromThePhoneSteerAFreeRide`, preview `Ride remote`
+- [iPhone] Given no Mac riding, when the remote is open, then it says "No ride on the Mac" and how to start one. preview `Ride remote, no Mac`
 
 ## Platform notes
 
 Status: observed
 
 - **Mac:** the only place the world renders; full-screen window, optionally on an external display or Apple TV via AirPlay.
-- **iPhone:** remote and second screen over the local network (Bonjour + Network framework, peer to peer, no server). Starting a workout from the iPhone with no Mac around opens the existing indoor ride.
+- **iPhone:** remote and second screen over the local network (Bonjour `_zephyr-ride._tcp` + Network framework, peer to peer, no server, no account). It looks for a Mac only while in the foreground; the first look asks for local network access. Starting a workout from the iPhone with no Mac around opens the existing indoor ride. The remote's renders land in `build/snapshots/world/remote-*.png`.
 - **iPad:** the remote, like the iPhone; a later version could render the world.
 
 ## Conformance
@@ -76,7 +88,7 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac      | Leads      | One island, free ride and named loops |
-| iPhone   | Leads      | Remote not built yet |
+| iPhone   | Leads      | Remote over the local network |
 | iPad     | Unverified | Remote, as the iPhone |
 
 ## Open questions
@@ -88,4 +100,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
-- iPhone/iPad: not built yet
+- iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`

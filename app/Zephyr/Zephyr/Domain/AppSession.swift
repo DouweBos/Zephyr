@@ -26,6 +26,10 @@ final class AppSession {
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
+    /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
+    let rideRemoteHost = RideRemoteHost()
+    let rideRemoteClient = RideRemoteClient()
+    var showsRideRemote = false
     private(set) var strength: StrengthSessionTarget?
     var showsOnboarding = false
     var showsSignIn = false

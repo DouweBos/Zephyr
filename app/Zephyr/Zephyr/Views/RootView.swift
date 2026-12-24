@@ -26,6 +26,12 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .overlay(alignment: .bottom) { toast }
+        #if os(iOS)
+        .overlay(alignment: .top) { rideRemoteBanner }
+        .fullScreenCover(isPresented: Binding(get: { app.showsRideRemote }, set: { if !$0 { app.closeRideRemote() } })) {
+            RideRemoteView(status: app.rideRemoteClient.status, send: app.sendRideRemote, close: app.closeRideRemote)
+        }
+        #endif
         .sheet(item: Binding(get: { app.strength }, set: { if $0 == nil { app.closeStrength() } })) { target in
             StrengthSessionView(target: target, training: app.training)
         }
@@ -73,6 +79,16 @@ struct RootView: View {
         case .settings: SettingsView()
         }
     }
+
+    #if os(iOS)
+    @ViewBuilder private var rideRemoteBanner: some View {
+        if let status = app.rideRemoteClient.status, !app.showsRideRemote, app.ride == nil {
+            RideRemoteBanner(status: status, open: app.openRideRemote)
+                .padding(.horizontal, Theme.Spacing.lg)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+    #endif
 
     @ViewBuilder private var toast: some View {
         if let message = app.toast {

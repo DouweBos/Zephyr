@@ -1,0 +1,80 @@
+import Foundation
+import AppKit
+import SwiftUI
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+@MainActor
+struct RideRemoteHostTests {
+    @Test func thePhoneSeesTheRideAndDrivesIt() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
+        app.openZephyrRide(template: template)
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
+                                   route: route, startM: 0)
+        app.startZephyrRide(route: route, workout: matched)
+        let ride = try #require(app.zephyrRide)
+        #expect(ride.remoteStatus.phase == .ready)
+
+        trainer.simulate(power: 250)
+        ride.perform(.start)
+        ride.second()
+        let riding = ride.remoteStatus
+        #expect(riding.phase == .riding)
+        #expect(riding.title == template.name)
+        #expect(riding.power == 250)
+        #expect(riding.interval?.targetWatts == ride.player?.targetWatts)
+        #expect(riding.junction == nil)
+
+        let target = ride.player?.targetWatts ?? 0
+        ride.perform(.harder)
+        #expect((ride.player?.targetWatts ?? 0) > target)
+        ride.perform(.togglePause)
+        #expect(ride.remoteStatus.phase == .paused)
+        ride.perform(.togglePause)
+        ride.perform(.finish)
+        #expect(ride.remoteStatus.phase == .finished)
+    }
+
+    @Test func turnsFromThePhoneSteerAFreeRide() throws {
+        let app = AppSession.mock()
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        let ride = try #require(app.zephyrRide)
+        ride.perform(.turn(.left))
+        let junction = try #require(ride.remoteStatus.junction)
+        #expect(junction.turn == .left)
+        #expect(junction.name == "Beech Crossing")
+    }
+
+    @Test func theMacSaysIdleWithoutARide() throws {
+        let app = AppSession.mock()
+        #expect(app.rideRemoteMessage == .idle)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(status.title == "Polder Loop")
+    }
+}
+
+@MainActor
+struct RideRemoteSnapshotTests {
+    @Test func theRemoteRenders() throws {
+        let views: [(String, AnyView)] = [
+            ("remote-riding", AnyView(RideRemoteView(status: .preview, send: { _ in }, close: {}))),
+            ("remote-ready", AnyView(RideRemoteView(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), send: { _ in }, close: {}))),
+            ("remote-banner", AnyView(RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background)))
+        ]
+        for (name, view) in views {
+            // A hosting view, not ImageRenderer: that leaves navigation stacks and scroll views blank.
+            let host = NSHostingView(rootView: view.environment(\.colorScheme, .light))
+            host.frame = CGRect(x: 0, y: 0, width: 390, height: name == "remote-banner" ? 120 : 844)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
+        }
+    }
+}
