@@ -11,6 +11,7 @@ Status: observed
 
 - Seven power zones as fractions of FTP, lower bound inclusive; the top zone is open. The bounds follow Coggan's levels [E1], threshold from 91%; neuromuscular from 150% is convention: Zephyr. Fixed fractions of a threshold are practice: they track physiological domains on average but not for each rider [E3] [E4] [E6].
 - Five heart-rate zones as fractions of lactate threshold heart rate, Friel's bounds with 5a–5c merged into one top zone [E2] (convention: Friel).
+- Before a ride, each workout step shows how hard it should feel and its heart-rate band, read from the step's power zone (ramps by where they end, all-out steps as maximal). RPE on Borg's CR10 per power zone, from Coggan's zone descriptions (convention: Coggan, unreviewed). Heart rate per power zone as Friel's LTHR bands [E2]; none above VO2max, where efforts end before heart rate settles (convention: Zephyr).
 
 ## Parameters
 
@@ -20,12 +21,16 @@ Status: observed
 | --------- | ----- | ----- |
 | Power zone bounds | 0.56, 0.76, 0.91, 1.06, 1.21, 1.50 | convention: Coggan seven-zone model [E1]; 1.50 a Zephyr convention; fixed fractions don't match each rider's domains [E3] [E4] [E6] |
 | Heart-rate zone bounds | 0.81, 0.90, 0.94, 1.00 of LTHR | convention: Friel heart-rate zones [E2]; no validation found |
+| RPE by power zone (CR10) | Z1 1–2, Z2 3–4, Z3 5–6, Z4 7, Z5 8–9, Z6 9–10, Z7 10 | unreviewed (convention: Coggan's zone descriptions) |
+| Heart rate by power zone | Z1 65–81%, Z2 81–89%, Z3 90–93%, Z4 94–99%, Z5 100–106% of LTHR; none for Z6–Z7 | convention: Friel bands [E2]; Z1 floor and Z5 ceiling convention: Zephyr |
 
 ## Rules
 
 Status: observed
 
 - [Engine] Given the zones, when they're laid out, then they're contiguous from 0 with an open top. test `MetricsTests.swift#powerZonesAreContiguous`
+- [Engine] Given a workout, when it's broken down for reading, then back-to-back repeats fold into one block and the blocks add up to the whole workout. test `WorkoutBreakdownTests.swift#repeatsFoldIntoOneBlock`
+- [Engine] Given a step, when it's described, then it carries its zone's RPE, its watts at the rider's FTP and its heart-rate band, with no watts or heart rate for all-out efforts. test `WorkoutBreakdownTests.swift#stepsCarryEffortWattsAndHeartRate`
 
 ## Evidence
 
@@ -52,8 +57,11 @@ Disagreements and gaps:
 
 ## Open questions
 
+- RPE by power zone is unreviewed; a review should check it against session-RPE studies at fixed %FTP. Owner: Douwe.
+
 - Should zone 2 be anchored to a first-threshold estimate rather than a fraction of FTP? VT1 sits near 0.72 FTP on average and varies widely [E6] [E7]. Owner: Douwe.
 
 ## Implementations
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Zones.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutBreakdown.swift`

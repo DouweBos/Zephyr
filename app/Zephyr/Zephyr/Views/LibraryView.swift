@@ -104,69 +104,6 @@ private struct TemplateRow: View {
     }
 }
 
-struct WorkoutTemplateDetail: View {
-    @Environment(AppSession.self) private var app
-    @State private var template: WorkoutTemplate
-
-    init(template: WorkoutTemplate) {
-        _template = State(initialValue: template)
-    }
-
-    private var lengths: [WorkoutTemplate] { WorkoutLibrary.lengths(of: template.family) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                Text(template.category.title.uppercased()).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-                Text(template.summary).foregroundStyle(Theme.textSecondary)
-                if lengths.count > 1 {
-                    Picker("Length", selection: $template) {
-                        ForEach(lengths) { Text(Format.minutes($0.durationMinutes())).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                }
-                HStack(spacing: Theme.Spacing.xl) {
-                    MetricTile(label: "Outdoor", value: Format.minutes(template.durationMinutes(for: .outdoor)))
-                    MetricTile(label: "Indoor", value: Format.minutes(template.durationMinutes(for: .indoor)))
-                    MetricTile(label: "Load", value: Format.tss(template.tss()))
-                    MetricTile(label: "IF", value: String(format: "%.2f", template.intensityFactor()))
-                }
-                WorkoutProfileView(steps: template.steps, height: 96).card()
-                if app.isSignedIn {
-                    Button { app.startRide(template: template) } label: {
-                        Label("Ride it now", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                } else {
-                    Button { app.showsSignIn = true } label: {
-                        Label("Sign in to ride it", systemImage: "person.crop.circle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                }
-            }
-            .padding(Theme.Spacing.lg)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Theme.background)
-        .navigationTitle(template.name)
-    }
-}
-
 #Preview("Library") {
     LibraryView().environment(AppSession.preview())
-}
-
-#Preview("Workout template") {
-    let app = AppSession.preview()
-    NavigationStack { WorkoutTemplateDetail(template: WorkoutLibrary.templates(in: .threshold)[0]) }
-        .environment(app)
-}
-
-#Preview("Workout template, signed out") {
-    let app = AppSession.mock(signedIn: false)
-    NavigationStack { WorkoutTemplateDetail(template: WorkoutLibrary.templates(in: .threshold)[0]) }
-        .environment(app)
 }
