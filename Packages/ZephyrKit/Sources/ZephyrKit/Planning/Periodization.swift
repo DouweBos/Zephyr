@@ -70,13 +70,13 @@ public enum Periodization {
   public static func keyCategories(focus: TrainingFocus, phase: TrainingPhase) -> [WorkoutCategory] {
     switch (focus, phase) {
     case (_, .recovery): []
-    case (.allRound, .base): [.sweetSpot, .tempo, .sweetSpot, .sprint]
+    case (.allRound, .base): [.sweetSpot, .tempo, .torque, .sweetSpot, .sprint]
     case (.allRound, .build): [.vo2max, .threshold, .anaerobic, .threshold]
-    case (.climbing, .base): [.sweetSpot, .tempo]
+    case (.climbing, .base): [.sweetSpot, .torque, .tempo]
     case (.climbing, .build): [.threshold, .vo2max, .sweetSpot, .threshold]
-    case (.sprint, .base): [.sprint, .tempo, .sweetSpot]
+    case (.sprint, .base): [.sprint, .torque, .tempo, .sweetSpot]
     case (.sprint, .build): [.anaerobic, .sprint, .vo2max, .anaerobic]
-    case (.endurance, .base): [.tempo, .sweetSpot]
+    case (.endurance, .base): [.tempo, .torque, .sweetSpot]
     case (.endurance, .build): [.sweetSpot, .threshold, .tempo]
     }
   }

@@ -7,21 +7,22 @@ public enum WeekPlanner {
 
   public static func plan(
     weekStart: Date, position: CyclePosition, targetTSS: Double, profile: AthleteProfile,
-    avoiding recent: Set<String> = [], calendar: Calendar = .training
+    avoiding recent: Set<String> = [], test: FitnessTest? = nil, calendar: Calendar = .training
   ) -> TrainingWeek {
     let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: weekStart) }
     var minutes = days.map { profile.minutes(on: Weekday(date: $0, calendar: calendar)) }
     let rideDays = days.indices.filter { minutes[$0] >= 30 }
     var sessions: [PlannedSession] = []
     let seed = position.cycle * 7 + position.weekInCycle
-    var used = recent
+    // Rotation is by workout, not length: a 60- and a 90-minute version of last week's session still count as a repeat.
+    var used = Set(recent.map { WorkoutLibrary.template(id: $0)?.family ?? $0 })
 
-    func add(_ template: WorkoutTemplate, day: Int, variant: RideVariant, note: String? = nil) {
+    func add(_ template: WorkoutTemplate, day: Int, variant: RideVariant, note: String? = nil, key: Bool? = nil) {
       sessions.append(PlannedSession(
         date: days[day], kind: .ride(templateID: template.id, variant: variant), plannedTSS: template.tss(for: variant),
-        durationMinutes: template.durationMinutes(for: variant), isKey: template.category.isKey, note: note))
+        durationMinutes: template.durationMinutes(for: variant), isKey: key ?? template.category.isKey, note: note))
       minutes[day] -= template.durationMinutes(for: variant)
-      used.insert(template.id)
+      used.insert(template.family)
     }
 
     // Long ride on the roomiest day, Saturday winning ties.
@@ -43,7 +44,9 @@ public enum WeekPlanner {
       let category = categories[(seed + k) % categories.count]
       let variant: RideVariant = profile.hasSmartTrainer && day < 5 ? .indoor : .outdoor
       let desired = min(minutes[day], profile.focus == .climbing || profile.focus == .endurance ? 95 : 80)
-      if let template = pick(category, max: minutes[day], desired: desired, variant: variant, seed: seed + k, avoid: used) {
+      if k == 0, let test, test != .aerobicDurability, let template = testTemplate(test, max: minutes[day]) {
+        add(template, day: day, variant: test == .ramp ? .indoor : variant, note: "Fitness test")
+      } else if let template = pick(category, max: minutes[day], desired: desired, variant: variant, seed: seed + k, avoid: used) {
         add(template, day: day, variant: variant)
       }
     }
@@ -78,10 +81,10 @@ public enum WeekPlanner {
     if let longDay {
       let share = position.phase == .recovery ? 0.3 : 0.38
       let desired = max(60, min(minutes[longDay], Int(targetTSS * share / enduranceTSSPerHour * 60)))
-      let category: WorkoutCategory = profile.focus == .endurance && position.phase == .build ? .tempo : .endurance
-      if let template = pick(.endurance, max: minutes[longDay], desired: desired, variant: .outdoor, seed: seed, avoid: used)
-        ?? pick(category, max: minutes[longDay], desired: desired, variant: .outdoor, seed: seed, avoid: used) {
-        add(template, day: longDay, variant: .outdoor, note: "Long ride")
+      if let template = longRide(position: position, profile: profile, test: test, max: minutes[longDay], desired: desired,
+                                 seed: seed, avoid: used) {
+        // The long ride keeps its own slot even when it carries efforts; key sessions are already spaced around it.
+        add(template, day: longDay, variant: .outdoor, note: template.test == nil ? "Long ride" : "Fitness test", key: false)
         remaining -= template.tss(for: .outdoor)
       }
     }
@@ -126,15 +129,47 @@ public enum WeekPlanner {
     }
   }
 
-  /// Templates that fit `max`, closest to `desired`; rotates among the best few so weeks don't repeat.
-  static func pick(
-    _ category: WorkoutCategory, max: Int, desired: Int, variant: RideVariant, seed: Int, avoid: Set<String>
+  /// The week's long ride: steady in recovery weeks, a long ride with efforts in the late build week, a durability
+  /// test when one is due and there's room, endurance otherwise.
+  static func longRide(
+    position: CyclePosition, profile: AthleteProfile, test: FitnessTest?, max: Int, desired: Int, seed: Int, avoid: Set<String>
   ) -> WorkoutTemplate? {
-    let fitting = WorkoutLibrary.templates(in: category).filter { $0.durationMinutes(for: variant) <= max }
-    guard !fitting.isEmpty else { return nil }
-    let ranked = fitting.sorted { abs($0.durationMinutes(for: variant) - desired) < abs($1.durationMinutes(for: variant) - desired) }
-    let fresh = ranked.prefix(4).filter { !avoid.contains($0.id) }
-    let pool = fresh.isEmpty ? Array(ranked.prefix(3)) : Array(fresh.prefix(3))
-    return pool[abs(seed) % pool.count]
+    if test == .aerobicDurability, let template = testTemplate(.aerobicDurability, max: max) { return template }
+    switch position.phase {
+    case .recovery:
+      return pick(.endurance, max: max, desired: desired, variant: .outdoor, seed: seed, avoid: avoid) { $0.intensityFactor() <= 0.70 }
+    case .build where position.weekInCycle == 3:
+      let categories = Set(Periodization.keyCategories(focus: profile.focus, phase: .build) + [.tempo])
+      let efforts = categories.sorted { $0.rawValue < $1.rawValue }.compactMap { category in
+        pick(category, max: max, desired: desired, variant: .outdoor, seed: seed, avoid: avoid) { $0.isLongRide }
+      }.filter { $0.durationMinutes() >= Swift.min(desired, 120) }
+      if !efforts.isEmpty { return efforts[abs(seed) % efforts.count] }
+    default: break
+    }
+    let category: WorkoutCategory = profile.focus == .endurance && position.phase == .build ? .tempo : .endurance
+    return pick(.endurance, max: max, desired: desired, variant: .outdoor, seed: seed, avoid: avoid)
+      ?? pick(category, max: max, desired: desired, variant: .outdoor, seed: seed, avoid: avoid)
+  }
+
+  static func testTemplate(_ test: FitnessTest, max: Int) -> WorkoutTemplate? {
+    WorkoutLibrary.templates(in: .test).first { $0.test == test && $0.durationMinutes() <= max }
+  }
+
+  /// One length per workout, the one closest to `desired` that fits `max`; rotates among every workout about as close,
+  /// skipping recent ones, so weeks don't repeat. Tests and long-ride workouts only come in through `matching`.
+  static func pick(
+    _ category: WorkoutCategory, max: Int, desired: Int, variant: RideVariant, seed: Int, avoid: Set<String>,
+    matching: (WorkoutTemplate) -> Bool = { $0.test == nil && !$0.isLongRide }
+  ) -> WorkoutTemplate? {
+    let distance = { (template: WorkoutTemplate) in abs(template.durationMinutes(for: variant) - desired) }
+    let fitting = WorkoutLibrary.templates(in: category).filter { $0.durationMinutes(for: variant) <= max && matching($0) }
+    let best = Dictionary(grouping: fitting, by: \.family).compactMap { $0.value.min { distance($0) < distance($1) } }
+      .sorted { distance($0) != distance($1) ? distance($0) < distance($1) : $0.id < $1.id }
+    guard let closest = best.first else { return nil }
+    let near = best.filter { distance($0) <= distance(closest) + 10 }
+    let fresh = near.filter { !avoid.contains($0.family) }
+    let pool = fresh.isEmpty ? near : fresh
+    // A prime stride spreads consecutive seeds across the pool instead of walking it in order.
+    return pool[abs(seed &* 7919) % pool.count]
   }
 }

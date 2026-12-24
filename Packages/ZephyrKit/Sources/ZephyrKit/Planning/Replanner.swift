@@ -115,7 +115,7 @@ public enum Replanner {
 
   static func makeEasy(_ session: inout PlannedSession, note: String) {
     let minutes = max(30, min(session.durationMinutes, 60))
-    let template = WorkoutLibrary.templates(in: .recovery)
+    let template = WorkoutLibrary.lengths(of: "rec")
       .min { abs($0.durationMinutes() - minutes) < abs($1.durationMinutes() - minutes) }
     guard let template else { return }
     let variant = session.kind.variant ?? .outdoor
@@ -153,8 +153,9 @@ public enum PlanGenerator {
       let exists = plan.weeks.contains { $0.id == ISO8601.day(start, calendar: calendar) }
       if !exists || (regenerateFuture && offset > 0) {
         let recent = Set(plan.weeks.suffix(2).flatMap { $0.sessions.map(\.kind.templateID) })
+        let test = testWeek(position: position, fitness: projected, profile: profile, plan: plan, start: start, calendar: calendar)
         plan.update(WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
-                                     avoiding: recent, calendar: calendar))
+                                     avoiding: recent, test: test, calendar: calendar))
       }
       // Fitness moves about a sixth of the way to the week's daily load each week.
       projected += (target / 7 - projected) * (1 - pow(1 - 1 / FitnessModel.fitnessDays, 7))
@@ -172,7 +173,9 @@ public enum PlanGenerator {
     let start = calendar.startOfWeek(for: today)
     let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)
     let target = Periodization.targetTSS(position: position, fitness: fitness, profile: profile)
-    let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile, calendar: calendar)
+    let test = testWeek(position: position, fitness: fitness, profile: profile, plan: plan, start: start, calendar: calendar)
+    let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile, test: test,
+                                 calendar: calendar)
     let todayStart = calendar.startOfDay(for: today)
     let kept = plan.week(containing: today)?.sessions.filter { $0.date < todayStart || $0.status == .completed } ?? []
     var week = fresh
@@ -181,5 +184,19 @@ public enum PlanGenerator {
     }
     plan.update(week)
     return extend(plan, profile: profile, fitness: fitness, today: today, regenerateFuture: true, calendar: calendar)
+  }
+
+  /// The test a week carries, if any: FTP at the start of every other cycle (and the first week when there's no history),
+  /// an aerobic durability test in the build week of every fourth cycle.
+  static func testWeek(
+    position: CyclePosition, fitness: Double, profile: AthleteProfile, plan: TrainingPlan, start: Date, calendar: Calendar
+  ) -> FitnessTest? {
+    guard profile.includesTests else { return nil }
+    let ftpTest: FitnessTest = profile.hasSmartTrainer ? .ramp : .ftp20
+    let firstWeek = calendar.days(from: plan.anchor, to: start) < 7
+    if firstWeek && fitness < 5 && profile.ftpOverride == nil { return ftpTest }
+    if position.weekInCycle == 1 && position.cycle > 1 && position.cycle % 2 == 1 { return ftpTest }
+    if position.cycle.isMultiple(of: 4) && position.weekInCycle == 3 { return .aerobicDurability }
+    return nil
   }
 }

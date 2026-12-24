@@ -90,6 +90,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   /// Strength sessions per week in base phases (1 or 2).
   public var strengthPerWeek: Int
   public var weather: WeatherThresholds
+  /// Whether the plan schedules fitness tests; nil (profiles saved before tests existed) means yes.
+  public var plansTests: Bool?
   public var updatedAt: Date
 
   public init(
@@ -127,6 +129,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   ]
 
   public func minutes(on day: Weekday) -> Int { availability[day] ?? 0 }
+
+  public var includesTests: Bool { plansTests ?? true }
 
   /// Lactate threshold heart rate, estimated from max HR when there's nothing better.
   public var thresholdHeartRate: Double { Double(maxHeartRate) * 0.9 }
