@@ -1,0 +1,90 @@
+# Specs
+
+Living documents describing how Zephyr's features look and behave, state by state, on every platform. They are the source of truth for UX: when two platforms disagree, the spec decides, and when the spec is silent, the leading platforms decide and the spec gets written.
+
+## Leading platforms
+
+**Zephyr for Mac** (desktop) and **the iPhone app** (phone) lead the UX. The iPad follows them:
+
+| Platform | Follows                                        |
+| -------- | ---------------------------------------------- |
+| iPad     | Mac where it shows a sidebar, iPhone elsewhere |
+
+A spec describes the leading platform's behaviour. A follower may differ only where the spec says so (a platform note), never by accident.
+
+## Levels
+
+- **Components** (`components/`) — one reusable piece: a card, a row, a chart. What it shows for each state of its data.
+- **Composites** (`composites/`) — higher-order pieces built from components: a screen, a sheet, a sidebar. Which components they place, in what order, and how the arrangement changes with state.
+
+A composite refers to its components instead of restating them, and specs link to each other freely (`[Session card](../components/session-card.md)`).
+
+## Writing a spec
+
+Copy [`_template.md`](_template.md). Keep it about what the user sees and does, not how it's built: no type names, file paths only under Implementations. `npx tsx scripts/check-specs.ts` (from the repository root) checks every rule below.
+
+### Sections
+
+Exactly these `##` sections, in this order (`###` subsections are free). Write "Not applicable." under one that doesn't apply, with the reason.
+
+1. **Anatomy** — what it's made of, in order.
+2. **States** — a table per aspect: each state the data can be in and exactly what shows. If a state is missing, platforms will each invent one.
+3. **Rules** — the invariants that hold in every state, as tagged lines.
+4. **Interactions** — what clicks, taps, menus and keys do, as tagged lines.
+5. **Platform notes** — the deliberate differences, each with its reason.
+6. **Conformance** — one row per platform: Leads, Matches, Drift, Missing, Not applicable or Unverified. Drift and Not applicable say what in the notes. Known drift is written down, not hidden; fixing it flips the row.
+7. **Open questions** — what nobody has decided yet, each with who can answer it.
+8. **Implementations** — where each platform builds it; the paths must exist.
+
+### Tagged lines and their proof
+
+Anything a test or a look at the app could check is a line tagged with the platforms it holds on, written as Given/when/then, ending in its proof:
+
+```markdown
+- [Mac] [iPhone] Given an outdoor session with rain forecast, when Today shows, then the weather card offers the indoor version first. test `WeatherTests.swift#optionsOfferIndoorStrengthAndADrierDay`
+- [Mac] [iPhone] Given a planned session, when Today shows, then its card shows the name, duration and load. preview `Session card`
+- [iPhone] Given a swap was applied, when the user taps Undo, then the original session returns. no coverage: swap undo isn't UI-tested yet
+```
+
+The tags are `[Mac]`, `[iPhone]`, `[iPad]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
+
+### Status
+
+Every section but Open questions and Implementations starts with a `Status:` line, so readers know what has been signed off:
+
+- `Status: observed` — read from the code or seen in the running app; not yet agreed as intended. A backfill starts here, and it may record today's bugs.
+- `Status: confirmed by @name in 1a2b3c4` — the engineer agreed this is the intended UX. Name who, and where (a commit, a PR, a conversation).
+
+One line that differs from its section gets a trailing `(observed)` or `(confirmed by @name)`. A guess is neither: it goes under Open questions.
+
+## Workflow
+
+1. **Spec first.** Before building a feature or changing a specced one's UX, write or update its spec: anatomy, every state, rules, interactions.
+2. **Confirm with the engineer.** Show them the spec (or the diff to it) and get a yes on the UX before writing code; the sections they agree to become `confirmed by`. Questions about the UX are settled in the spec, not in the implementation.
+3. **Build to the spec**, on the leading platforms first and then the iPad, in the same change.
+4. **Ship the spec with the code.** The commit that changes the UX carries the spec change and the previews or tests it cites; its Conformance table says which platforms match.
+
+## Reviewing
+
+A review of a change that touches UX reads the spec diff before the code diff, then checks the code does what the lines say. It flags:
+
+- A UX change with no spec diff, or a spec diff that doesn't match the code.
+- A touched feature or component with no spec (backfill missing).
+- A tagged line whose proof doesn't actually check it, or a `no coverage` that a preview or test could easily cover.
+- A follower platform behaving differently from the spec without a platform note, or a Conformance row that the change made wrong.
+- A section marked `confirmed by` that the change altered without new sign-off.
+
+## Backfilling
+
+Close gaps continuously:
+
+- Touching a feature or component without a spec → write one for it in the same change, describing what the leading platforms do today, all `observed`.
+- Touching one with a spec → check it still matches, and fix the spec or the code where it doesn't.
+- Drift found anywhere goes into the Conformance table immediately, even before it's fixed.
+- The iPad implementing a feature starts from its spec, not from reading the Mac's or iPhone's code; no spec yet → write it first (backfill), then build.
+
+## Index
+
+### Composites
+
+### Components
