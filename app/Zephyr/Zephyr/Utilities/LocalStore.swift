@@ -28,6 +28,8 @@ protocol LocalStoring: AnyObject {
 @MainActor
 final class FileLocalStore: LocalStoring {
     private let url: URL
+    /// Set when the file exists but couldn't be read (e.g. still protected), so a save never replaces it with less.
+    private var unreadable = false
 
     init(directory: URL? = nil) {
         let base = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -37,11 +39,26 @@ final class FileLocalStore: LocalStoring {
     }
 
     func load() -> LocalSnapshot? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder.zephyr.decode(LocalSnapshot.self, from: data)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        guard let data = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder.zephyr.decode(LocalSnapshot.self, from: data) else {
+            unreadable = true
+            return nil
+        }
+        unreadable = false
+        return snapshot
     }
 
+    // Not .completeFileProtection: rides finish with the phone locked, and that class can't be written then.
+    // The Mac relies on FileVault; there a protected file can't be read back.
+    #if os(iOS)
+    private static let writeOptions: Data.WritingOptions = [.atomic, .completeFileProtectionUnlessOpen]
+    #else
+    private static let writeOptions: Data.WritingOptions = [.atomic]
+    #endif
+
     func save(_ snapshot: LocalSnapshot) {
+        guard !unreadable else { return }
         var trimmed = snapshot
         let cutoff = Date.now.addingTimeInterval(-30 * 86_400)
         trimmed.activities = snapshot.activities.map { activity in
@@ -51,7 +68,7 @@ final class FileLocalStore: LocalStoring {
             return light
         }
         guard let data = try? JSONEncoder.zephyr.encode(trimmed) else { return }
-        try? data.write(to: url, options: .atomic)
+        try? data.write(to: url, options: Self.writeOptions)
     }
 }
 
@@ -65,5 +82,13 @@ final class MemoryLocalStore: LocalStoring {
     }
 
     func load() -> LocalSnapshot? { snapshot }
+    // Not .completeFileProtection: rides finish with the phone locked, and that class can't be written then.
+    // The Mac relies on FileVault; there a protected file can't be read back.
+    #if os(iOS)
+    private static let writeOptions: Data.WritingOptions = [.atomic, .completeFileProtectionUnlessOpen]
+    #else
+    private static let writeOptions: Data.WritingOptions = [.atomic]
+    #endif
+
     func save(_ snapshot: LocalSnapshot) { self.snapshot = snapshot }
 }
