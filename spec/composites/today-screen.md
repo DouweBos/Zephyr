@@ -13,7 +13,7 @@ Status: observed
 
 1. Date, then the phase and week in the cycle ("Base week 2 of 4") with the phase's one-line summary.
 2. A banner listing what the last re-plan changed, when it changed something.
-3. Readiness card.
+3. Readiness card, with the morning check-in.
 4. Today's workout: each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.
 5. Weather: a swap card per outdoor session in the next four days that the forecast rules out.
 6. Block progress card.

@@ -114,6 +114,14 @@ final class TrainingStore {
         persist()
     }
 
+    /// The morning check-in: kept in the profile so it syncs, without re-planning the week.
+    func checkIn(_ feeling: Feeling) {
+        profile.checkIn(feeling, on: now())
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
     /// Extends the plan ahead and reconciles this week with what was actually done.
     func refreshPlan(tired: Bool = false) {
         plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())

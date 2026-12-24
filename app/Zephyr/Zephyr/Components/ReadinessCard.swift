@@ -1,13 +1,15 @@
 // Components/ReadinessCard.swift
 // Zephyr
 //
-// Today's readiness: a score, a one-line verdict, and the reasons behind it.
+// Today's readiness: a score, a one-line verdict, the reasons behind it, and the rider's check-in.
 
 import SwiftUI
 import ZephyrKit
 
 struct ReadinessCard: View {
     let readiness: Readiness?
+    var feeling: Feeling?
+    var onCheckIn: (Feeling) -> Void = { _ in }
 
     var body: some View {
         Group {
@@ -18,6 +20,14 @@ struct ReadinessCard: View {
 
     private func content(_ readiness: Readiness) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            summary(readiness)
+            checkIn
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summary(_ readiness: Readiness) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             HStack(spacing: Theme.Spacing.lg) {
                 StatRing(label: "Readiness", value: "\(readiness.score)", progress: Double(readiness.score) / 100,
                          color: Self.color(readiness.level), size: 72)
@@ -25,6 +35,9 @@ struct ReadinessCard: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     Text(readiness.headline).font(.cardTitle).foregroundStyle(Theme.textPrimary)
                     Text(readiness.advice).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Text(feeling == nil ? "From your training load" : "From your training load and how you feel")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -32,8 +45,35 @@ struct ReadinessCard: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) { chips(readiness) }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    // How the rider feels is the best-supported readiness signal; load alone misses sleep, illness and stress.
+    private var checkIn: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("How do you feel?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.sm) { feelingButtons }
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) { feelingButtons }
+            }
+        }
+    }
+
+    @ViewBuilder private var feelingButtons: some View {
+        ForEach(Feeling.allCases, id: \.self) { option in
+            let selected = option == feeling
+            Button { onCheckIn(option) } label: {
+                Text(option.title)
+                    .font(.caption.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.xs)
+                    .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Feeling \(option.title)")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
     }
 
     @ViewBuilder private func chips(_ readiness: Readiness) -> some View {
@@ -82,6 +122,7 @@ struct ReadinessCard: View {
     let app = AppSession.preview()
     VStack {
         ReadinessCard(readiness: app.training.readiness)
+        ReadinessCard(readiness: app.training.readiness, feeling: .tired)
         ReadinessCard(readiness: nil)
     }
     .padding()

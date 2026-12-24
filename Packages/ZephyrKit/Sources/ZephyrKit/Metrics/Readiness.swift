@@ -1,6 +1,35 @@
 import Foundation
 
-/// How ready the rider is to train today, from load alone: form, a recent load spike, yesterday's ride and days in a row.
+/// How the rider says they feel today; self-reports track fatigue better than most measured markers.
+public enum Feeling: Int, Codable, CaseIterable, Sendable, Identifiable {
+  case awful = 1, tired, okay, good, great
+
+  public var id: Int { rawValue }
+
+  public var title: String {
+    switch self {
+    case .awful: "Awful"
+    case .tired: "Tired"
+    case .okay: "OK"
+    case .good: "Good"
+    case .great: "Great"
+    }
+  }
+
+  /// Weighted so a bad day outweighs good form: feeling wrecked is the clearest single warning sign.
+  public var points: Int {
+    switch self {
+    case .awful: -25
+    case .tired: -12
+    case .okay: 0
+    case .good: 5
+    case .great: 10
+    }
+  }
+}
+
+/// How ready the rider is to train today: training load (form, yesterday's ride, days in a row) and, when given, how they
+/// feel. It describes load and self-report; it doesn't predict performance on the day.
 public struct Readiness: Hashable, Sendable {
   public enum Level: String, Sendable {
     case ready, steady, recover
@@ -17,6 +46,7 @@ public struct Readiness: Hashable, Sendable {
   public let score: Int
   public let level: Level
   public let factors: [Factor]
+  public let feeling: Feeling?
 
   public var headline: String {
     switch level {
@@ -36,12 +66,11 @@ public struct Readiness: Hashable, Sendable {
 
   static let baseline = 75.0
   static let formWeight = 1.2
-  static let spikeRatio = 1.3
   static let readyFrom = 70
   static let steadyFrom = 50
 
   /// Needs two weeks of history and some fitness; nil means not enough to say.
-  public static func assess(_ points: [FitnessPoint]) -> Readiness? {
+  public static func assess(_ points: [FitnessPoint], feeling: Feeling? = nil) -> Readiness? {
     guard points.count >= 14, let today = points.last, today.fitness >= 3 else { return nil }
     let yesterday = points[points.count - 2]
     var factors: [Factor] = []
@@ -49,11 +78,8 @@ public struct Readiness: Hashable, Sendable {
     let form = Int((min(max(today.form, -45 / formWeight), 20 / formWeight) * formWeight).rounded())
     factors.append(Factor(title: "Form", detail: "\(today.form >= 0 ? "+" : "")\(Int(today.form.rounded())) TSB", points: form))
 
-    // Fatigue well above fitness means the last week was a jump, whatever the form says.
-    let ratio = yesterday.fatigue / max(yesterday.fitness, 1)
-    if ratio > spikeRatio {
-      let points = -Int(min((ratio - spikeRatio) * 50, 20).rounded())
-      factors.append(Factor(title: "Load spike", detail: "Last week was \(Int((ratio * 100).rounded()))% of usual", points: points))
+    if let feeling {
+      factors.append(Factor(title: "Feeling", detail: feeling.title, points: feeling.points))
     }
 
     if yesterday.tss > max(yesterday.fitness * 1.5, 80) {
@@ -67,6 +93,6 @@ public struct Readiness: Hashable, Sendable {
 
     let score = Int(min(max(baseline + Double(factors.reduce(0) { $0 + $1.points }), 0), 100))
     let level: Level = score >= readyFrom ? .ready : score >= steadyFrom ? .steady : .recover
-    return Readiness(score: score, level: level, factors: factors)
+    return Readiness(score: score, level: level, factors: factors, feeling: feeling)
   }
 }

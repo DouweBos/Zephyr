@@ -96,6 +96,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var thresholdHeartRateOverride: Int?
   /// Fatigue time constant in days (4–12); nil means the conventional 7.
   public var fatigueDays: Double?
+  /// How the rider felt, by day (`YYYY-MM-DD`, 1 awful to 5 great). Kept in the profile so it syncs; pruned to two weeks.
+  public var checkIns: [String: Int]?
   public var updatedAt: Date
 
   public init(
@@ -140,6 +142,18 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var thresholdHeartRate: Double { thresholdHeartRateOverride.map(Double.init) ?? Double(maxHeartRate) * 0.9 }
 
   public var fatigueTimeConstant: Double { min(max(fatigueDays ?? FitnessModel.fatigueDays, 4), 12) }
+
+  public func feeling(on date: Date, calendar: Calendar = .training) -> Feeling? {
+    checkIns?[ISO8601.day(date, calendar: calendar)].flatMap(Feeling.init(rawValue:))
+  }
+
+  /// Records today's check-in and drops ones older than two weeks.
+  public mutating func checkIn(_ feeling: Feeling, on date: Date, calendar: Calendar = .training) {
+    var all = checkIns ?? [:]
+    all[ISO8601.day(date, calendar: calendar)] = feeling.rawValue
+    let cutoff = ISO8601.day(calendar.date(byAdding: .day, value: -14, to: date) ?? date, calendar: calendar)
+    checkIns = all.filter { $0.key >= cutoff }
+  }
 }
 
 extension Calendar {

@@ -1,6 +1,6 @@
 # Readiness
 
-A daily 0–100 readiness score from training load alone, with the reasons behind it.
+A daily 0–100 readiness score from training load and the rider's morning check-in, with the reasons behind it. It describes load, it doesn't predict performance.
 
 **Level:** engine<br>
 **Used by:** [Readiness card](../components/readiness-card.md), [Today screen](../composites/today-screen.md), [Training load](training-load.md)
@@ -11,10 +11,12 @@ Status: observed
 
 - Needs 14 days of history and fitness of at least 3; otherwise there's no score.
 - Starts at 75. Form (today's TSB, which is yesterday's fitness minus fatigue) adds 1.2 points per TSB point, between −45 and +20.
-- A load spike (yesterday's fatigue over 1.3 × fitness) takes 50 points per unit above 1.3, at most 20.
+- The morning check-in (Awful, Tired, OK, Good, Great) adds −25, −12, 0, +5 or +10. It's stored per day in the profile, so it syncs, and kept for 14 days.
+- No acute:chronic load-ratio penalty: the ratio predicts no better than chance [E5] [E6].
 - A big day yesterday (more than 1.5 × fitness and more than 80 TSS) takes 8.
 - Five or more days in a row with 20 TSS or more takes 5.
 - Clamped to 0–100. Ready from 70, steady from 50, recover below.
+- The card says the score comes "from your training load", and "and how you feel" once checked in.
 - Low readiness on a quality day suggests easing the next days; it never changes the plan by itself.
 
 ## Parameters
@@ -25,8 +27,7 @@ Status: observed
 | --------- | ----- | ----- |
 | Baseline | 75 | convention: Zephyr, no literature basis exists |
 | Form weight | 1.2 per TSB point, −45 to +20 | convention: Zephyr; TSB as a readiness predictor is contested [E1] [E2] |
-| Load spike ratio | fatigue > 1.3 × fitness | convention: team-sport ACWR injury figure [E3]; contested [E4] [E5] [E6] |
-| Spike penalty | 50 per unit, max 20 | convention: Zephyr |
+| Check-in weights | Awful −25, Tired −12, OK 0, Good +5, Great +10 | convention: Zephyr; subjective wellness is the best-supported readiness input [E7] [E8], weights not studied; feeling bad counts more than feeling good, since it can drop a rider a band |
 | Big day | > 1.5 × fitness and > 80 TSS, −8 | convention: Zephyr |
 | Days in a row | ≥ 5 days of ≥ 20 TSS, −5 | convention: coaching practice; recovery principle [E12], no evidence on a day count |
 | Bands | ready ≥ 70, steady ≥ 50 | convention: Zephyr |
@@ -36,7 +37,9 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a rested rider, when readiness is assessed, then it's ready; after a big block, recover, with the spike and the streak as reasons. test `DashboardTests.swift#readinessIsHighWhenRestedAndLowAfterABigBlock`
+- [Engine] Given a rested rider, when readiness is assessed, then it's ready; after a big block, recover, with the streak as a reason and no load-ratio penalty. test `DashboardTests.swift#readinessIsHighWhenRestedAndLowAfterABigBlock`
+- [Engine] Given a check-in, when readiness is assessed, then feeling awful takes 25 points and feeling great adds some, as a Feeling reason. test `DashboardTests.swift#feelingMovesReadinessMoreThanGoodForm`
+- [Engine] Given check-ins, when a new one is saved, then ones older than two weeks are dropped. test `DashboardTests.swift#checkInsSyncInTheProfileAndExpire`
 - [Engine] Given under two weeks of history, when readiness is assessed, then there's no score. test `DashboardTests.swift#readinessNeedsHistory`
 
 ## Evidence
@@ -67,9 +70,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should the rider be able to report how they feel to adjust the score? A one-tap "how ready do you feel" (and soreness) is the best-supported input [E7] [E8], and could outweigh the fixed streak rule. Owner: Douwe.
-- Load spike: drop the acute:chronic ratio penalty [E5] [E6], or replace it with this week's load against the rider's own recent weeks, labelled as convention. Owner: Douwe.
-- Wording: present the score as load-based readiness, not a prediction, since form doesn't predict performance on the day [E1]. Owner: Douwe.
+- Soreness as a second check-in question [E7]; and whether a check-in should replace the fixed streak rule. Owner: Douwe.
 - HRV from Health against a 7-day baseline as an optional iPhone input [E9] [E11]; not resting HR alone [E10]. Owner: Douwe.
 
 ## Implementations

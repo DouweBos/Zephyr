@@ -20,8 +20,27 @@ struct DashboardTests {
     #expect(rested.level == .ready && rested.score >= 70)
     let cooked = try #require(Readiness.assess(series(Array(repeating: 50, count: 30) + Array(repeating: 140, count: 7) + [0])))
     #expect(cooked.level == .recover)
-    #expect(cooked.factors.contains { $0.title == "Load spike" })
+    #expect(!cooked.factors.contains { $0.title == "Load spike" })
     #expect(cooked.factors.contains { $0.title == "Days in a row" })
+  }
+
+  @Test func feelingMovesReadinessMoreThanGoodForm() throws {
+    let rested = series(Array(repeating: 50, count: 40) + [0, 0, 0, 0])
+    let fine = try #require(Readiness.assess(rested))
+    let awful = try #require(Readiness.assess(rested, feeling: .awful))
+    let great = try #require(Readiness.assess(rested, feeling: .great))
+    #expect(awful.score == fine.score - 25 && awful.level != .ready)
+    #expect(great.score > fine.score)
+    #expect(awful.factors.contains { $0.title == "Feeling" && $0.detail == "Awful" })
+  }
+
+  @Test func checkInsSyncInTheProfileAndExpire() {
+    var profile = AthleteProfile()
+    let today = start.addingTimeInterval(20 * 86_400)
+    profile.checkIn(.tired, on: start)
+    profile.checkIn(.good, on: today)
+    #expect(profile.feeling(on: today) == .good)
+    #expect(profile.feeling(on: start) == nil, "older than two weeks is pruned")
   }
 
   @Test func fatigueConstantAndThresholdHeartRateAreTheRiders() {

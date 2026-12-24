@@ -230,6 +230,11 @@ final class AppSession {
         show("FTP set to \(Int(watts.rounded())) W.")
     }
 
+    func checkIn(_ feeling: Feeling) {
+        training.checkIn(feeling)
+        Haptics.play(.tap)
+    }
+
     private func shuffleToday() {
         guard let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }) else { return }
         shuffle(session)

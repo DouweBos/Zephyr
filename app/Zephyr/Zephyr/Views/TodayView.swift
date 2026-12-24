@@ -18,7 +18,7 @@ struct TodayView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
-                    ReadinessCard(readiness: training.readiness)
+                    ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn)
                     SectionHeader(title: "Today's workout")
                     todaySection
                     weatherSection

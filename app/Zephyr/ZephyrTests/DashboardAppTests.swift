@@ -31,6 +31,17 @@ struct DashboardAppTests {
         #expect(app.training.shuffle(session) == nil)
     }
 
+    @Test func checkInMovesReadinessWithoutReplanning() throws {
+        let app = AppSession.mock()
+        let plan = app.training.plan
+        let before = try #require(app.training.readiness)
+        app.checkIn(.awful)
+        let after = try #require(app.training.readiness)
+        #expect(app.training.todaysFeeling == .awful && after.feeling == .awful)
+        #expect(after.score < before.score)
+        #expect(app.training.plan == plan)
+    }
+
     @Test func fatigueConstantReshapesForm() throws {
         let app = AppSession.mock()
         let form = try #require(app.training.today?.form)

@@ -7,7 +7,8 @@ import Foundation
 import ZephyrKit
 
 extension TrainingStore {
-    var readiness: Readiness? { Readiness.assess(fitnessSeries) }
+    var readiness: Readiness? { Readiness.assess(fitnessSeries, feeling: todaysFeeling) }
+    var todaysFeeling: Feeling? { profile.feeling(on: now()) }
     var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
 
     func totals(days: Int) -> ActivityTotals {
