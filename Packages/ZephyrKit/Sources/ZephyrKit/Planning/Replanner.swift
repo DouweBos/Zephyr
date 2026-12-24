@@ -160,7 +160,7 @@ public enum PlanGenerator {
       let target = Periodization.targetTSS(position: position, fitness: projected, profile: profile)
       let exists = plan.weeks.contains { $0.id == ISO8601.day(start, calendar: calendar) }
       if !exists || (regenerateFuture && offset > 0) {
-        let recent = Set(plan.weeks.suffix(2).flatMap { $0.sessions.map(\.kind.templateID) })
+        let recent = recentTemplates(before: start, in: plan, calendar: calendar)
         let test = testWeek(position: position, fitness: projected, profile: profile, plan: plan, start: start, calendar: calendar)
         plan.update(WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
                                      avoiding: recent, test: test, calendar: calendar))
@@ -173,6 +173,12 @@ public enum PlanGenerator {
     return plan
   }
 
+  /// The workouts of the two weeks before `start`, so a week never repeats the ones just ridden.
+  static func recentTemplates(before start: Date, in plan: TrainingPlan, calendar: Calendar) -> Set<String> {
+    let earlier = plan.weeks.filter { $0.start < start && calendar.days(from: $0.start, to: start) <= 14 }
+    return Set(earlier.flatMap { $0.sessions.map(\.kind.templateID) })
+  }
+
   /// After onboarding or a settings change: re-plan the rest of this week, keeping what's done.
   public static func regenerateCurrentWeek(
     _ plan: TrainingPlan, profile: AthleteProfile, fitness: Double, today: Date, calendar: Calendar = .training
@@ -182,7 +188,8 @@ public enum PlanGenerator {
     let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)
     let target = Periodization.targetTSS(position: position, fitness: fitness, profile: profile)
     let test = testWeek(position: position, fitness: fitness, profile: profile, plan: plan, start: start, calendar: calendar)
-    let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile, test: test,
+    let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
+                                 avoiding: recentTemplates(before: start, in: plan, calendar: calendar), test: test,
                                  calendar: calendar)
     let todayStart = calendar.startOfDay(for: today)
     let kept = plan.week(containing: today)?.sessions.filter { $0.date < todayStart || $0.status == .completed } ?? []

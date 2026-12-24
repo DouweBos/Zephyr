@@ -10,13 +10,13 @@ The never-ending sequence of four-week cycles and how much load each week asks f
 Status: observed
 
 - Four-week cycles, three loading weeks and a recovery week, as in the "best practice" traditional arm that matched block periodization in trained cyclists [E3]; no trial compares 3:1 with 2:1 (convention: coaching practice). Odd cycles run base, base, build, recovery; even cycles base, build, build, recovery, so the emphasis rolls over: mixed weeks do about as well as concentrated blocks [E1] [E3].
-- Weekly target TSS starts from current fitness × 7 (or 42 TSS an hour of the rider's weekly hours when fitness is under 5), times a phase multiplier, times a nudge of +2.5% per cycle (up to +15%) (convention: Zephyr; no study sets these numbers).
-- The recovery week asks for 0.62 of fitness × 7, about 43% under the loading weeks, inside the 41–60% volume cut of effective tapers [E4] (convention: Zephyr; tapers are not recovery weeks). It drops every quality session, though when training is cut it's lost intensity that costs aerobic fitness, while frequency and duration can drop by up to two-thirds with intensity kept [E27] [E28] [E29]; over a single week the loss is likely small (convention: Zephyr).
-- The target is capped by about 60 TSS per available hour (convention: Zephyr) and, except in recovery weeks, by a ramp of 4 to 8 fitness points a week: fitness ÷ 8, so a low base climbs gently (Friel 2026, 5–8 a week for most athletes, practice-grade; E12 in [Training load](training-load.md)).
-- Quality sessions per week: 1 in base, 2 in build, none in recovery, and never more than the riding days minus one. Mostly easy riding with a few hard sessions is how endurance athletes train [E7]; two longer interval sessions beat four shorter ones [E8]; recreational riders gain at least as much from a pyramidal week as from a polarized one [E5] [E6]. Weeks heavy in riding between the thresholds (a threshold distribution) trail polarized ones [E19] [E20] [E21] [E22], so the base week keeps its one sweet spot or tempo session inside mostly easy riding, a pyramidal week. Two interval sessions a week is the dose in most cycling trials; in recreational cyclists on about 6 hours a week, two sessions of 4×8 minutes beat easy riding alone and beat 4×4 and 4×16 [E23], and short intervals (30/15) beat effort-matched long ones [E24]. No trial compares one quality session with two in base, or two with three (convention: Zephyr for the counts).
+- Weekly target TSS is current fitness × 7 (or 42 TSS an hour of the rider's weekly hours when fitness is 5 or under) times a phase multiplier: base 1.20 then 1.25, build 1.25 then 1.30 in week 3. A cycle followed as planned climbs fitness about 3 points at fitness 50. Three weeks at 120–130% of baseline load is the functional overreaching that reversed with recovery in trained cyclists (E10 in [Training load](training-load.md)); the exact multipliers are convention: Zephyr.
+- The recovery week asks for 0.70 of fitness × 7, about 45% under the loading weeks, inside the 41–60% volume cut of effective tapers [E4] (convention: Zephyr; tapers are not recovery weeks). It keeps one short quality session (threshold or VO2max, at most 50 minutes), because reduced training holds fitness when intensity is kept and loses it when intensity drops [E27] [E28] [E29], as tapers keep intensity [E4].
+- The target is capped by about 60 TSS per available hour (convention: Zephyr) and, except in recovery weeks, so that fitness itself climbs at most 4 to 8 points a week: daily load up to fitness + ramp points ÷ 0.154 (the share of the gap a 42-day fitness closes in a week), with ramp points fitness ÷ 8 (Friel 2026, 5–8 a week for most athletes, practice-grade; E12 in [Training load](training-load.md)).
+- Quality sessions per week: 2 in base and build, 1 short one in recovery, and never more than the riding days minus one. Two interval sessions a week is the dose in cycling trials and beat easy riding alone in recreational cyclists [E23]. Mostly easy riding with a few hard sessions is how endurance athletes train [E7]; two longer interval sessions beat four shorter ones [E8]; recreational riders gain at least as much from a pyramidal week as from a polarized one [E5] [E6]. Weeks heavy in riding between the thresholds (a threshold distribution) trail polarized ones [E19] [E20] [E21] [E22], so the base week keeps its one sweet spot or tempo session inside mostly easy riding, a pyramidal week. Two interval sessions a week is the dose in most cycling trials; in recreational cyclists on about 6 hours a week, two sessions of 4×8 minutes beat easy riding alone and beat 4×4 and 4×16 [E23], and short intervals (30/15) beat effort-matched long ones [E24]. No trial compares one quality session with two in base, or two with three (convention: Zephyr for the counts).
 - Strength: up to 2 a week in base, 1 in build and recovery (mobility): twice a week builds strength and once a week keeps it in cyclists [E10]; heavy strength work improves cycling performance [E9] [E11].
 - Base leans on sweet spot and tempo, build on VO2max, threshold and anaerobic work. Moving from a pyramidal to a polarized distribution did best in one trial of runners [E18], but the order of interval sessions across 12 weeks made no difference in 63 cyclists [E15], reverse periodization (intensity first) is neither better nor worse [E16], and no periodization model wins over 8–12 weeks in trained cyclists [E17]; the general-to-specific order is practice (convention: Zephyr).
-- Each focus has its own rotation of quality categories per phase. Base weeks bring in torque work for every focus: low-cadence high-force intervals help in some small trials [E12] [E13] and not in others [E14] (convention: Zephyr for the rotations). Sprint focus leans on sprint and anaerobic work, which raises sprint power in trained cyclists [E26] [E12]; long intervals of 4 minutes or more improve time trials more than sprint intervals [E25], which backs threshold and long VO2max work for climbing and endurance focus [E13]. No trial tests a focus-specific rotation as a whole.
+- Each focus has its own rotation of quality categories per phase. Base weeks bring in torque work for every focus: low-cadence high-force intervals help in some small trials [E12] [E13] and not in others [E14] (convention: Zephyr for the rotations). Sprint focus leans on sprint and anaerobic work, which raises sprint power in trained cyclists [E26] [E12]; long intervals of 4 minutes or more improve time trials more than sprint intervals [E25], which backs threshold and long VO2max work for climbing and endurance focus [E13]. No trial tests a focus-specific rotation as a whole. The endurance focus build includes VO2max: sweet spot, threshold and tempo alone make a threshold distribution, which trails polarized [E19] [E20] [E21] [E22], and long intervals help sustained power [E23] [E25].
 
 ## Parameters
 
@@ -25,30 +25,30 @@ Status: observed
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
 | Cycle length | 4 weeks (3 loading + 1 recovery) | convention: coaching practice; used in both arms of [E2] [E3]; no trial of 3:1 against 2:1 found |
-| Base multipliers | 1.04, then 1.08 | convention: Zephyr |
-| Build multipliers | 1.10, 1.12 in week 3 | convention: Zephyr |
-| Recovery multiplier | 0.62 | convention: Zephyr; a ≈43% drop, inside the 41–60% volume cut of tapers [E4], which keep intensity |
-| Cycle nudge | +2.5% per cycle, max +15% | convention: Zephyr |
+| Base multipliers | 1.20, then 1.25 | E10 in [Training load](training-load.md): 120–150% of baseline load overreached, then reversed with recovery; convention: Zephyr for the values |
+| Build multipliers | 1.25, 1.30 in week 3 | E10 in [Training load](training-load.md), as base; convention: Zephyr for the values |
+| Recovery multiplier | 0.70 | [E4]: a ≈45% cut from loading weeks, inside the 41–60% volume cut of tapers; convention: Zephyr |
 | Load ceiling | 60 TSS per available hour | convention: Zephyr (an average IF of about 0.77) |
-| Ramp cap | +fitness ÷ 8 a week, 4–8 | convention: Friel, 5–8 a week for most riders, less at low fitness; E12 in [Training load](training-load.md) |
+| Ramp cap | fitness climbs ≤ fitness ÷ 8 a week, 4–8 | convention: Friel, 5–8 a week for most riders, less at low fitness; E12 in [Training load](training-load.md) |
 | Starting load | 42 TSS/h of weekly hours | convention: Zephyr (endurance riding, IF about 0.65) |
-| Quality sessions | base 1, build 2, recovery 0 | [E5] [E6] [E7] [E8]: a few hard sessions in mostly easy weeks; [E23] [E24]: two interval sessions a week is the trial dose; convention: Zephyr for 1 in base and 0 in recovery ([E27] [E28] favour keeping some intensity) |
+| Quality sessions | base 2, build 2, recovery 1 short (≤ 50 min) | [E23] [E24]: two interval sessions a week is the trial dose; [E27] [E28] [E29] [E4]: keep intensity when load drops; [E5] [E6] [E7] [E8]: a few hard sessions in mostly easy weeks |
 | Strength sessions | base up to 2, build 1, recovery 1 | [E10]: 2 a week to build, 1 to maintain; [E9] [E11] |
 | All-round base rotation | sweet spot, tempo, torque, sweet spot, sprint | convention: Zephyr; one moderate session in an easy week is pyramidal [E5] [E6]; torque [E12] [E13] [E14] |
 | All-round build rotation | VO2max, threshold, anaerobic, threshold | convention: Zephyr for the order; [E15] [E16] [E17]: the order of interval types barely matters; [E23] [E24] [E25]: long and short VO2max intervals |
 | Climbing base / build | sweet spot, torque, tempo / threshold, VO2max, sweet spot, threshold | convention: Zephyr; low-cadence uphill intervals [E13]; long intervals for sustained power [E25] |
 | Sprint base / build | sprint, torque, tempo, sweet spot / anaerobic, sprint, VO2max, anaerobic | convention: Zephyr; sprint training raises sprint power [E12] [E26] |
-| Endurance base / build | tempo, torque, sweet spot / sweet spot, threshold, tempo | convention: Zephyr; contested: a build with no VO2max work is a threshold distribution, which trails polarized [E19] [E20] [E21] [E22] |
+| Endurance base / build | tempo, torque, sweet spot / sweet spot, VO2max, threshold, tempo | convention: Zephyr for the order; VO2max in build [E19] [E20] [E21] [E22] [E25] |
 
 ## Rules
 
 Status: observed
 
 - [Engine] Given cycles 1 and 2, when phases are laid out, then they roll base, base, build, recovery and base, build, build, recovery. test `PlanningTests.swift#cyclesRollBaseBuildRecovery`
-- [Engine] Given later cycles and recovery weeks, when targets are set, then load nudges up each cycle, drops in recovery and stays under the hours cap. test `PlanningTests.swift#loadNudgesUpEachCycleAndDropsInRecovery`
+- [Engine] Given a cycle followed as planned, when fitness is projected, then it climbs, and the recovery week cuts 40–60% from the build week, under the hours cap. test `PlanningTests.swift#aCompletedCycleRaisesFitnessAndRecoveryCutsLoad`
 - [Engine] Given low and high fitness, when the ramp cap is set, then it's 4 and 8 points a week. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`
 - [Engine] Given base weeks, when quality sessions rotate, then torque comes in. test `PlanningVarietyTests.swift#baseCyclesRotateTorqueIn`
 - [Engine] Given a sprint focus in build, when quality sessions are picked, then they're anaerobic, sprint or VO2max. test `PlanningTests.swift#focusChangesTheQualitySessions`
+- [Engine] Given the endurance focus in build, when categories are picked, then VO2max is among them. test `PlanningTests.swift#enduranceBuildIncludesVO2max`
 
 ## Evidence
 
@@ -89,15 +89,12 @@ Last reviewed: 2026-12-24
 Disagreements and gaps:
 
 - No study compares 3:1 with 2:1 loading, or sets the size of a recovery week; the 3:1 cycle is practice [E3], and the 43% drop borrows from taper data [E4].
-- Tapers keep intensity and frequency [E4]; the recovery week drops every quality session.
-- The multipliers barely progress load: a cycle averages (1.04 + 1.08 + 1.12 + 0.62) ÷ 4 ≈ 0.97 of fitness × 7 in the first cycle and about 1.0 in the next two, so fitness holds level for about twelve weeks before the nudge makes it climb. Overreaching sets in at 120–150% of baseline load (E10 in [Training load](training-load.md)), far above this.
-- The ramp cap doesn't do what its name says: the code caps the week at (fitness + ramp points) × 7 × 1.05, which raises fitness by about 1.5–2 points a week, not 4–8.
 - Block periodization beat mixed weeks in one small trial [E2] but not against a progressive mixed week [E3]; the pooled effect is small and uncertain [E1].
 - Polarized and pyramidal distributions do about the same; recreational riders may favour pyramidal [E5] [E6], which the base rotations (sweet spot, tempo) already lean towards. A threshold distribution (much riding between the thresholds, little above) trails polarized in small trials [E19] [E20] [E21] [E22]: one sweet spot session in an easy week is pyramidal, but the endurance focus build (sweet spot, threshold, tempo, no VO2max) leans threshold.
 - Base to build: the evidence doesn't favour any order. Pyramidal then polarized did best in runners [E18], but ordering interval types made no difference in cyclists [E15], reverse periodization is no better [E16], and no model wins in trained cyclists [E17]. The base-then-build roll is defensible as practice, not as an evidence-backed requirement.
-- Quality-session counts: cycling trials almost all use two interval sessions a week [E23] [E24] [E15], and two beat easy riding alone in recreational cyclists [E23]; the base phase's single session is under that dose. No trial compares two with three a week in amateurs.
+- Quality-session counts: cycling trials almost all use two interval sessions a week [E23] [E24] [E15], and two beat easy riding alone in recreational cyclists [E23]. No trial compares one with two, or two with three, in amateurs.
 - Interval dose: 4×8 minutes (32 minutes of work) beat 4×4 and 4×16 in recreational cyclists [E23]; 30/15 short intervals beat long ones in trained cyclists [E24]; long intervals help time trials more than sprint intervals [E25]. The rotation doesn't yet aim for a dose of time at high intensity per session.
-- Recovery weeks: reduced training keeps fitness when intensity is kept and loses it when intensity drops [E27] [E28] [E29], from untrained subjects over 15 weeks; nothing tests one quality session in a single recovery week.
+- Recovery weeks: reduced training keeps fitness when intensity is kept [E27] [E28] [E29], from untrained subjects over 15 weeks; nothing tests one short quality session in a single recovery week.
 - Focus: sprint training raises sprint power [E26] [E12], long intervals help sustained power more [E25]; no trial tests a focus-specific rotation.
 - Torque work: low-cadence high-force intervals helped in two small trials [E12] [E13] and not in one at 40 rpm and moderate intensity [E14]; transfer to amateurs is unclear.
 - Strength helps cycling performance [E9] [E11]; the evidence is mostly heavy lifting, twice a week to build and once to maintain [E10].
@@ -105,11 +102,6 @@ Disagreements and gaps:
 ## Open questions
 
 - Should the cycle length adapt (for example 2:1 for older riders)? No trial compares the two [E3]. Owner: Douwe.
-- Load progression: loading weeks at 1.04–1.12 of fitness × 7 hold fitness about level for the first three cycles; consider multipliers that average above 1 per cycle from the start, still well under the 120–150% that overreached cyclists (E10 in [Training load](training-load.md)). Owner: Douwe.
-- Ramp cap: either size the weekly cap so fitness itself climbs 4–8 points (about fitness × 7 + 45 × ramp points per week with a 42-day constant), or describe it as "daily load up to 4–8 above fitness". Owner: Douwe.
-- Keep one short quality session in recovery weeks, as tapers keep intensity [E4] and reduced training only holds fitness when intensity is kept [E27] [E28] [E29]? Owner: Douwe.
-- Base quality sessions: consider 2 a week in base (one sweet spot or tempo, one threshold or torque), as two interval sessions a week is the dose in cycling trials and beat easy riding alone in recreational cyclists [E23]; keep the riding-days-minus-one limit. Owner: Douwe.
-- Endurance focus build: add VO2max (long intervals of 4–8 minutes) to the rotation, since a build of sweet spot, threshold and tempo is a threshold distribution, which trails polarized [E19] [E20] [E21] [E22], and long intervals help sustained power [E23] [E25]. Owner: Douwe.
 
 ## Implementations
 

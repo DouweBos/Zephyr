@@ -11,11 +11,11 @@ Status: observed
 
 - The long ride goes on the day with the most time, Saturday winning ties.
 - Quality sessions go on days with at least 45 minutes (convention: Zephyr), never next to each other, avoiding the day beside the long ride; Tuesday and Thursday are favored. Full autonomic recovery takes 24–48 hours after threshold work and at least 48 after high-intensity work [E1], and longer in less-trained riders [E2].
-- A quality session aims for 80 minutes (95 for climbing and endurance focus) or the day's time if less. Each workout is considered once, at its length closest to that aim; every workout about as close (within 10 minutes) is a candidate, recent ones are skipped, and the week's seed picks among the rest (convention: Zephyr).
+- A quality session aims for 80 minutes (95 for climbing and endurance focus) or the day's time if less. Each workout is considered once, at its length closest to that aim; every workout about as close (within 10 minutes) is a candidate, workouts from the two weeks before are skipped (convention: Zephyr), also when the current week is re-planned, and the week's seed picks among the rest (convention: Zephyr).
 - Fitness tests replace the first quality session (the ramp test indoors, the 20-minute test without a smart trainer). The aerobic durability test replaces the long ride when it's due and the day has 3 hours (convention: Zephyr; protocols in [Fitness tests](fitness-tests.md)).
 - Test schedule, when tests are on: FTP in the first week of every odd cycle after the first, and in the very first week when there's no history and no FTP set; durability in the third week of every fourth cycle. Retesting often is pointless when changes under about 3% are test noise ([Fitness tests](fitness-tests.md)); the cadence itself is coaching practice.
 - Long ride: about 38% of the week's load (30% in recovery weeks), at least an hour (convention: Zephyr). Recovery weeks use steady endurance (IF ≤ 0.70): riding below the first threshold barely disturbs recovery [E2]. The third week of a cycle (build) uses a long ride with efforts placed late, from the focus's build categories or tempo, when one fits, to train durability [E3] (convention: Zephyr; no trial of late efforts as training found). It counts as the long ride, not a quality session. Time below the first threshold went with better power after 2000 kJ in professional riders [E8], and both easy and hard training improved durability in untrained people [E9]; hard efforts tire a rider with less prior work than easy riding [E10]. Short sprints inside long easy rides raised sprint power without hurting recovery in elite cyclists [E11] [E12]; no focus adds them yet.
-- Strength goes on easy days, never the day before a quality session, at least two days apart: strength and endurance done with no rest between blunt both, a day apart works best [E4], and fatigue from a strength session can lower the quality of riding for hours to days after [E7] (convention: Zephyr for the spacing). When both fall on one day, strength before riding favours leg strength [E5], while explosive strength suffers most when both share a session rather than sitting at least 3 hours apart [E6]; maximal strength and muscle mass aren't blunted by adding endurance training [E6].
+- Strength goes on easy days, never the day before a quality session, at least two days apart: strength and endurance done with no rest between blunt both, a day apart works best [E4], and fatigue from a strength session can lower the quality of riding for hours to days after [E7] (convention: Zephyr for the spacing). The day before a quality session is excluded outright. When no easy day is left, the last resort is the quality day itself, marked "After your ride, at least 3 hours apart", since a 3-hour gap spares strength gains and the intervals come first [E6] [E7]; never on a quality day that is itself the day before another. When both fall on one day, strength before riding favours leg strength [E5], while explosive strength suffers most when both share a session rather than sitting at least 3 hours apart [E6]; maximal strength and muscle mass aren't blunted by adding endurance training [E6].
 - The remaining load is spread over the other days as endurance, or recovery spins before a quality day, under 40 minutes, or in recovery weeks (convention: Zephyr). Short indoor-capable sessions on weekdays go indoor when the rider has a smart trainer.
 
 ## Parameters
@@ -31,14 +31,15 @@ Status: observed
 | Endurance TSS per hour | 46 | convention: Zephyr (IF about 0.68, endurance zone) |
 | FTP test cadence | every 8 weeks | convention: coaching practice; changes under 3% are noise ([Fitness tests](fitness-tests.md)) |
 | Durability test cadence | every 16 weeks | convention: Zephyr; [E3] |
-| Strength spacing | easy days, two days apart, not before a quality day | [E4]: no rest between strength and endurance blunts both; [E7]: strength fatigue carries into the next rides; [E5] [E6]: same-day order and a 3-hour gap; convention: Zephyr for the rest |
-| Rotation memory | the last two weeks' workouts | convention: Zephyr |
+| Strength spacing | easy days, two days apart, never the day before a quality day; last resort after the quality ride, 3 h apart | [E4]: no rest between strength and endurance blunts both; [E7]: strength fatigue carries into the next rides; [E6]: a 3-hour gap spares strength; convention: Zephyr for the rest |
+| Rotation memory | the two weeks before the one planned | convention: Zephyr |
 
 ## Rules
 
 Status: observed
 
-- [Engine] Given any phase, when a week is laid out, then quality days are never adjacent and nothing exceeds a day's availability. test `PlanningTests.swift#weekPlanKeepsHardDaysApartAndFitsAvailability`
+- [Engine] Given any phase, when a week is laid out, then quality days are never adjacent, nothing exceeds a day's availability, strength is never the day before a quality session (and on a quality day only as the marked last resort), and a recovery week's quality session is 50 minutes at most. test `PlanningTests.swift#weekPlanKeepsHardDaysApartAndFitsAvailability`
+- [Engine] Given a plan, when a week's rotation memory is read, then it's the two weeks before it. test `PlanningTests.swift#rotationMemoryReadsTheWeeksBefore`
 - [Engine] Given 45-minute weekdays, when a build week is laid out, then both quality sessions still fit. test `PlanningVarietyTests.swift#shortDaysStillGetTheirQualitySession`
 - [Engine] Given recovery and late-build weeks, when the long ride is picked, then it's steady in recovery and carries efforts late in build. test `PlanningVarietyTests.swift#recoveryLongRideIsSteadyAndLateBuildLongRideCarriesEfforts`
 - [Engine] Given tests are on, when the plan reaches an odd cycle's first week, then it carries an FTP test; turned off, it carries none. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`
@@ -72,13 +73,10 @@ Disagreements and gaps:
 - Sprints in long easy rides raised sprint power without a recovery cost in elite cyclists [E11] [E12]; the planner never adds them, even for a sprint focus.
 - Retesting every eight weeks is practice; [Fitness tests](fitness-tests.md) notes that only changes over about 3% are real.
 - Strength scheduling evidence comes from rugby players [E4] and mixed healthy adults [E5] [E6]; nothing tests strength the day before intervals in cyclists, though strength fatigue can carry into the next rides [E7]. The evidence allows strength on a quality day when it's a separate session hours after the ride [E6]; strength first favours strength [E5] but would tire the intervals [E7].
-- Drift: when no easy day is left, the code puts strength on a quality day, and a day before a quality session is only a last choice, not excluded; the spec says never.
-- Drift: rotation memory reads the last two weeks stored in the plan, which while regenerating future weeks are the later weeks rather than the two before; re-planning the current week skips it.
 
 ## Open questions
 
 - Should readiness move a quality session within the week before the rider asks? Owner: Douwe.
-- Strength on a quality day: forbid the fallback, since no rest between strength and endurance blunts both [E4], or spec it as a deliberate last resort placed after the ride with at least 3 hours between them, which spares maximal strength and interval quality [E6] [E7]. Owner: Douwe.
 - Sprint focus: add short sprints (for example 3×3×30 s) to endurance and long rides, which raised sprint power without a recovery cost in elite cyclists [E11] [E12]. Owner: Douwe.
 - Widen hard-day spacing for less-trained riders, who recover more slowly [E1] [E2]? Owner: Douwe.
 

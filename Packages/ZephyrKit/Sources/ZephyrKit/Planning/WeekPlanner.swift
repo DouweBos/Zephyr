@@ -43,36 +43,40 @@ public enum WeekPlanner {
     for (k, day) in keyDays.sorted().enumerated() where !categories.isEmpty {
       let category = categories[(seed + k) % categories.count]
       let variant: RideVariant = profile.hasSmartTrainer && day < 5 ? .indoor : .outdoor
-      let desired = min(minutes[day], profile.focus == .climbing || profile.focus == .endurance ? 95 : 80)
+      // Recovery weeks keep one short session: intensity held with less work keeps fitness.
+      let room = position.phase == .recovery ? min(minutes[day], 50) : minutes[day]
+      let desired = min(room, position.phase == .recovery ? 45 : profile.focus == .climbing || profile.focus == .endurance ? 95 : 80)
       if k == 0, let test, test != .aerobicDurability, let template = testTemplate(test, max: minutes[day]) {
         add(template, day: day, variant: test == .ramp ? .indoor : variant, note: "Fitness test")
-      } else if let template = pick(category, max: minutes[day], desired: desired, variant: variant, seed: seed + k, avoid: used) {
+      } else if let template = pick(category, max: room, desired: desired, variant: variant, seed: seed + k, avoid: used) {
         add(template, day: day, variant: variant)
       }
     }
 
-    // Strength on easy days, never the day before a quality session.
+    // Strength on easy days, never the day before a quality session: its fatigue carries into the next day's ride.
     let strengthCount = Periodization.strengthCount(for: position.phase, profile: profile)
     let strengthPool = strengthTemplates(for: position, profile: profile)
     let strengthCandidates = days.indices
-      .filter { !keyDays.contains($0) && $0 != longDay && minutes[$0] >= 40 }
-      .sorted { lhs, rhs in
-        let l = keyDays.contains(lhs + 1) ? 1 : 0, r = keyDays.contains(rhs + 1) ? 1 : 0
-        return l != r ? l < r : minutes[lhs] > minutes[rhs]
-      }
+      .filter { !keyDays.contains($0) && !keyDays.contains($0 + 1) && $0 != longDay && minutes[$0] >= 40 }
+      .sorted { minutes[$0] > minutes[$1] }
     var strengthDays: [Int] = []
     for day in strengthCandidates where strengthDays.count < strengthCount {
       if strengthDays.contains(where: { abs($0 - day) < 2 }) { continue }
       strengthDays.append(day)
     }
-    if strengthDays.count < strengthCount, let fallback = keyDays.first(where: { minutes[$0] >= 40 }) {
+    // Last resort: after a quality ride, at least 3 hours apart, which spares the strength gains.
+    var afterRide: Set<Int> = []
+    if strengthDays.count < strengthCount,
+       let fallback = keyDays.first(where: { minutes[$0] >= 40 && !keyDays.contains($0 + 1) && !strengthDays.contains($0) }) {
       strengthDays.append(fallback)
+      afterRide.insert(fallback)
     }
     for (k, day) in strengthDays.sorted().enumerated() where !strengthPool.isEmpty {
       let template = strengthPool[(seed + k) % strengthPool.count]
       sessions.append(PlannedSession(
         date: days[day], kind: .strength(templateID: template.id), plannedTSS: template.estimatedTSS,
-        durationMinutes: template.durationMinutes, isKey: false))
+        durationMinutes: template.durationMinutes, isKey: false,
+        note: afterRide.contains(day) ? "After your ride, at least 3 hours apart" : nil))
       minutes[day] -= template.durationMinutes
     }
 

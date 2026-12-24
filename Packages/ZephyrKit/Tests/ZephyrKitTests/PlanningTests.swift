@@ -16,13 +16,18 @@ struct PlanningTests {
     #expect(position.cycle == 2 && position.weekInCycle == 1 && position.phase == .base)
   }
 
-  @Test func loadNudgesUpEachCycleAndDropsInRecovery() {
-    let profile = AthleteProfile(weeklyHours: 12)
-    let base1 = Periodization.targetTSS(position: .init(cycle: 1, weekInCycle: 1, phase: .base), fitness: 50, profile: profile)
-    let base3 = Periodization.targetTSS(position: .init(cycle: 3, weekInCycle: 1, phase: .base), fitness: 50, profile: profile)
-    let recovery = Periodization.targetTSS(position: .init(cycle: 1, weekInCycle: 4, phase: .recovery), fitness: 50, profile: profile)
-    #expect(base3 > base1)
-    #expect(recovery < base1 * 0.7)
+  @Test func aCompletedCycleRaisesFitnessAndRecoveryCutsLoad() {
+    let profile = AthleteProfile(weeklyHours: 14)
+    let phases: [TrainingPhase] = [.base, .base, .build, .recovery]
+    var fitness = 50.0
+    var loads: [Double] = []
+    for (index, phase) in phases.enumerated() {
+      let load = Periodization.targetTSS(position: .init(cycle: 1, weekInCycle: index + 1, phase: phase), fitness: fitness, profile: profile)
+      loads.append(load)
+      fitness += (load / 7 - fitness) * Periodization.weeklyFitnessResponse
+    }
+    #expect(fitness > 53, "a cycle followed as planned climbs about 3 points or more")
+    #expect(loads[3] < loads[2] * 0.6 && loads[3] > loads[2] * 0.4, "recovery cuts 40–60% like a taper")
     let capped = Periodization.targetTSS(position: .init(cycle: 6, weekInCycle: 3, phase: .build), fitness: 120, profile: AthleteProfile(weeklyHours: 5))
     #expect(capped <= 5 * 60)
   }
@@ -42,6 +47,24 @@ struct PlanningTests {
     let strength = week.sessions.filter { $0.kind.isStrength }.count
     #expect(strength == Periodization.strengthCount(for: phase, profile: profile))
     #expect(week.sessions(on: monday).isEmpty, "Monday is a rest day in the fixture")
+    for session in week.sessions where session.kind.isStrength {
+      let day = calendar.days(from: monday, to: session.date)
+      #expect(!keyDays.contains(day + 1), "strength the day before intervals")
+      if keyDays.contains(day) { #expect(session.note == "After your ride, at least 3 hours apart") }
+    }
+    if phase == .recovery { #expect(week.sessions.filter(\.isKey).allSatisfy { $0.durationMinutes <= 50 }) }
+  }
+
+  @Test func rotationMemoryReadsTheWeeksBefore() {
+    let plan = PlanGenerator.extend(nil, profile: Fixtures.athlete, fitness: 55, today: monday)
+    let third = plan.weeks[2].start
+    let recent = PlanGenerator.recentTemplates(before: third, in: plan, calendar: calendar)
+    let expected = Set(plan.weeks[0...1].flatMap { $0.sessions.map(\.kind.templateID) })
+    #expect(recent == expected)
+  }
+
+  @Test func enduranceBuildIncludesVO2max() {
+    #expect(Periodization.keyCategories(focus: .endurance, phase: .build).contains(.vo2max))
   }
 
   @Test func baseWeekUsesFoundationStrengthAndBuildUsesMaintenance() {
