@@ -27,6 +27,7 @@ Status: observed
 | Signing in | Controls disabled |
 | Code sent | Code entry |
 | Wrong code / failure | Error text; controls enabled again |
+| Sign-in not configured (no Clerk key from the Worker) | Browsing works; trying a way in shows "Sign-in isn't available yet." |
 | Signed in | "Signed in as …" and Done; the sheet closes and a sync runs |
 
 ## Rules

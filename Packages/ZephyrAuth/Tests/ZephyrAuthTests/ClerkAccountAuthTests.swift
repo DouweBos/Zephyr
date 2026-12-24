@@ -11,4 +11,14 @@ struct ClerkAccountAuthTests {
     #expect(try await auth.token() == nil)
     await #expect(throws: ZephyrAuthError.self) { try await auth.verifyEmailCode("123456") }
   }
+
+  @Test func anEmptyOrMalformedKeyIsRefusedBeforeClerk() async {
+    let auth = ClerkAccountAuth()
+    for key in ["", "not-a-key"] {
+      await #expect(throws: ZephyrAuthError.notConfigured) { try await auth.configure(publishableKey: key) }
+    }
+    #expect(!auth.isSignedIn)
+    await #expect(throws: ZephyrAuthError.notConfigured) { try await auth.sendEmailCode("rider@example.com") }
+    await #expect(throws: ZephyrAuthError.notConfigured) { try await auth.signInWithGoogle() }
+  }
 }

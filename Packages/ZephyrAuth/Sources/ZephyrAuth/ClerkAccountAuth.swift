@@ -15,6 +15,10 @@ public final class ClerkAccountAuth: AccountAuthenticating {
   public init() {}
 
   public func configure(publishableKey: String) async throws {
+    // ClerkKit traps on a malformed key, so an unconfigured Worker ("") must never reach it.
+    guard publishableKey.hasPrefix("pk_test_") || publishableKey.hasPrefix("pk_live_") else {
+      throw ZephyrAuthError.notConfigured
+    }
     guard configuredKey != publishableKey else { return try await waitUntilLoaded() }
     if configuredKey == nil {
       Clerk.configure(publishableKey: publishableKey)
@@ -35,6 +39,7 @@ public final class ClerkAccountAuth: AccountAuthenticating {
   }
 
   public func signInWithApple(idToken: String?) async throws {
+    try requireConfigured()
     if let idToken {
       try await Clerk.shared.auth.signInWithIdToken(idToken, provider: .apple)
     } else {
@@ -51,6 +56,7 @@ public final class ClerkAccountAuth: AccountAuthenticating {
 
   /// Closing the page is a cancel, not an error to show.
   private func signInWithOAuth(_ provider: OAuthProvider) async throws {
+    try requireConfigured()
     do {
       try await Clerk.shared.auth.signInWithOAuth(provider: provider)
     } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
@@ -60,6 +66,7 @@ public final class ClerkAccountAuth: AccountAuthenticating {
 
   /// Sign in when the address has an account, sign up when it doesn't; either way Clerk mails a code.
   public func sendEmailCode(_ email: String) async throws {
+    try requireConfigured()
     pendingSignIn = nil
     pendingSignUp = nil
     let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -95,6 +102,11 @@ public final class ClerkAccountAuth: AccountAuthenticating {
     try await Clerk.shared.auth.signOut()
   }
 
+  /// Touching `Clerk.shared` before `Clerk.configure` traps, so every flow checks first.
+  private func requireConfigured() throws {
+    if configuredKey == nil { throw ZephyrAuthError.notConfigured }
+  }
+
   /// Still not loaded after 10 s is an error, so nobody reads "signed out" off a half-loaded SDK.
   private func waitUntilLoaded() async throws {
     for _ in 0..<100 where !Clerk.shared.isLoaded {
@@ -113,13 +125,14 @@ public final class ClerkAccountAuth: AccountAuthenticating {
 }
 
 public enum ZephyrAuthError: LocalizedError {
-  case noPendingCode, incomplete, notLoaded
+  case noPendingCode, incomplete, notLoaded, notConfigured
 
   public var errorDescription: String? {
     switch self {
     case .noPendingCode: "Ask for a new code first."
     case .incomplete: "Sign-in needs a step Zephyr doesn't support yet."
     case .notLoaded: "Couldn't reach the sign-in service. Check your connection and try again."
+    case .notConfigured: "Sign-in isn't available yet."
     }
   }
 }
