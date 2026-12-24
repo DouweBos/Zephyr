@@ -1,43 +1,67 @@
 // DesignSystem/Theme+World.swift
 // Zephyr
 //
-// Zephyr Ride's world palette: the land, road, buildings and rider, from the asset catalog like every other color.
+// Zephyr Ride's world palette: the land, road, sky and rider, from the asset catalog like every other color. The
+// world's shaders read the paints through a palette texture built from these.
 
 import SwiftUI
+
+/// The world's paints, in the order the shaders index them (`World.metal`'s `Paint`).
+enum WorldPaint: Int, CaseIterable, Sendable {
+    case grass, grassDry, field, dirt, sand, rock, snow, road, roadLine, lane, water, waterShallow, haze, foliage,
+         foliageLight, conifer
+}
 
 extension Theme {
     enum World {
         static let sky = Color(.worldSky)
+        static let sun = Color(.worldSun)
         static let jersey = Color(.worldJersey)
         static let skin = Color(.worldSkin)
+        static let bibs = Color(.worldBibs)
+        static let helmet = Color(.worldHelmet)
+        static let frame = Color(.worldFrame)
+        static let tyre = Color(.worldTyre)
+        static let trunk = Color(.worldTrunk)
+        static let roof = Color(.worldRoof)
+        static let wall = Color(.worldWall)
 
         // swiftlint:disable:next cyclomatic_complexity
-        static func color(_ surface: WorldSurface) -> Color {
-            switch surface {
+        static func paint(_ paint: WorldPaint) -> Color {
+            switch paint {
             case .grass: Color(.worldGrass)
             case .grassDry: Color(.worldGrassDry)
-            case .road: Color(.worldRoad)
-            case .roadLine: Color(.worldRoadLine)
+            case .field: Color(.worldField)
+            case .dirt: Color(.worldDirt)
             case .sand: Color(.worldSand)
             case .rock: Color(.worldRock)
             case .snow: Color(.worldSnow)
-            case .trunk: Color(.worldTrunk)
-            case .foliage: Color(.worldFoliage)
-            case .conifer: Color(.worldConifer)
-            case .roof: Color(.worldRoof)
-            case .wall: Color(.worldWall)
+            case .road: Color(.worldRoad)
+            case .roadLine: Color(.worldRoadLine)
+            case .lane: Color(.worldLane)
             case .water: Color(.worldWater)
+            case .waterShallow: Color(.worldWaterShallow)
+            case .haze: Color(.worldHaze)
+            case .foliage: Color(.worldFoliage)
+            case .foliageLight: Color(.worldFoliageLight)
+            case .conifer: Color(.worldConifer)
             }
         }
     }
 }
 
 #Preview("World palette") {
+    let kit: [(String, Color)] = [
+        ("sky", Theme.World.sky), ("sun", Theme.World.sun), ("jersey", Theme.World.jersey), ("skin", Theme.World.skin),
+        ("bibs", Theme.World.bibs), ("helmet", Theme.World.helmet), ("frame", Theme.World.frame),
+        ("tyre", Theme.World.tyre), ("trunk", Theme.World.trunk), ("roof", Theme.World.roof), ("wall", Theme.World.wall)
+    ]
+    let swatches = WorldPaint.allCases.map { (String(describing: $0), Theme.World.paint($0)) } + kit
     ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 90))]) {
-            ForEach(Array(WorldSurface.allCases.enumerated()), id: \.offset) { _, surface in
-                RoundedRectangle(cornerRadius: Theme.Radius.tile).fill(Theme.World.color(surface)).frame(height: 50)
-                    .overlay(Text(String(describing: surface)).font(.caption).foregroundStyle(Theme.textPrimary))
+            ForEach(swatches, id: \.0) { name, color in
+                RoundedRectangle(cornerRadius: Theme.Radius.tile).fill(color).frame(height: 50)
+                    .overlay(Text(name).font(.caption).foregroundStyle(Theme.textPrimary))
             }
         }
         .padding()

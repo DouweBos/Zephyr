@@ -1,0 +1,223 @@
+// Ride/World/World.metal
+// Zephyr
+//
+// Zephyr Ride's surfaces: terrain painted from height, slope and noise; asphalt with its markings and cycle lanes;
+// moving water; foliage and grass that sway in the wind; and haze that softens the distance. Colors come from the
+// palette texture built from Theme.World, indexed by Paint.
+
+#include <metal_stdlib>
+#include <RealityKit/RealityKit.h>
+using namespace metal;
+
+namespace Paint {
+constant int grass = 0, grassDry = 1, field = 2, dirt = 3, sand = 4, rock = 5, snow = 6, road = 7, roadLine = 8,
+             lane = 9, water = 10, waterShallow = 11, haze = 12, foliage = 13, foliageLight = 14, conifer = 15;
+}
+
+constexpr sampler paletteSampler(filter::nearest, address::clamp_to_edge);
+
+static half3 paint(realitykit::surface_parameters params, int index) {
+    return params.textures().custom().sample(paletteSampler, float2((float(index) + 0.5) / 16.0, 0.5)).rgb;
+}
+
+static float hash21(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+static float vnoise(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + float2(1, 0)), u.x), mix(hash21(i + float2(0, 1)), hash21(i + float2(1, 1)), u.x), u.y);
+}
+
+static float fbm(float2 p) {
+    float sum = 0, amplitude = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += amplitude * vnoise(p);
+        p = p * 2.03 + float2(17.1, 9.3);
+        amplitude *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+/// Aerial perspective: far surfaces fade into the horizon's haze. Haze is emitted so it matches the unlit sky.
+static void finish(realitykit::surface_parameters params, half3 base, half roughness) {
+    float3 wp = params.geometry().world_position();
+    float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
+    float distance = length(vp.xyz);
+    float fog = clamp(1.0 - exp(-distance * 0.00022), 0.0, 0.92);
+    // Thinner haze high up, so peaks stand out against the sky.
+    fog *= clamp(1.15 - wp.y * 0.0004, 0.45, 1.0);
+    params.surface().set_base_color(base * half(1.0 - fog));
+    params.surface().set_emissive_color(paint(params, Paint::haze) * half(fog * 0.95));
+    params.surface().set_roughness(roughness);
+}
+
+/// The meadow's color at a point: lush and dry grass in broad patches. Grass blades share it so they sit in the ground.
+static half3 meadow(realitykit::surface_parameters params, float2 p) {
+    float broad = fbm(p * 0.0035), mid = fbm(p * 0.035);
+    half3 color = mix(paint(params, Paint::grass), paint(params, Paint::grassDry), half(smoothstep(0.5, 0.78, broad)));
+    return color * half(0.84 + 0.3 * mid);
+}
+
+/// uv0: x is metres to the nearest road, y how much the ground is polder (0 to 1).
+[[visible]]
+void terrainSurface(realitykit::surface_parameters params) {
+    float3 wp = params.geometry().world_position();
+    float3 n = normalize(params.geometry().normal());
+    float2 uv = params.geometry().uv0();
+    float2 p = wp.xz;
+    float slope = 1.0 - n.y;
+    float broad = fbm(p * 0.0035), mid = fbm(p * 0.035), fine = vnoise(p * 0.9), grain = vnoise(p * 6.0);
+
+    half3 lush = paint(params, Paint::grass), dry = paint(params, Paint::grassDry);
+    half3 color = meadow(params, p);
+
+    // Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
+    if (uv.y > 0.05) {
+        float2 parcel = float2(p.x / 70.0, p.y / 210.0);
+        float pick = hash21(floor(parcel) + 3.0);
+        half3 crop = pick < 0.35 ? paint(params, Paint::field) : pick < 0.75 ? lush * 1.05h : dry;
+        float rows = 0.93 + 0.07 * sin(p.x * 2.4 + pick * 30.0);
+        float2 edge = abs(fract(parcel) - 0.5) * float2(70.0, 210.0);
+        float ditch = smoothstep(33.5, 34.5, edge.x);
+        crop = mix(crop * half(rows), lush * 0.7h, half(ditch));
+        color = mix(color, crop, half(smoothstep(0.05, 0.6, uv.y)));
+    }
+
+    // High meadows thin out to scree and rock, and snow lies where it can.
+    float alpine = smoothstep(950.0, 1250.0, wp.y + (mid - 0.5) * 160.0);
+    color = mix(color, mix(dry, paint(params, Paint::rock), 0.5h), half(alpine * 0.7));
+    float rockiness = smoothstep(0.30, 0.48, slope + (mid - 0.5) * 0.18) + alpine * smoothstep(0.15, 0.3, slope);
+    half3 rock = paint(params, Paint::rock) * half(0.8 + 0.35 * fine);
+    color = mix(color, rock, half(saturate(rockiness)));
+    float snow = smoothstep(1280.0, 1380.0, wp.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
+    color = mix(color, paint(params, Paint::snow), half(snow));
+
+    // Beaches where the land meets the sea.
+    float beach = smoothstep(4.0, 1.5, wp.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
+    color = mix(color, paint(params, Paint::sand) * half(0.92 + 0.12 * fine), half(beach));
+
+    // A gravel shoulder against the tarmac, then worn grass.
+    float roadside = fmod(uv.x, 100.0);
+    // Distant woods: the forest share packed above the road distance darkens the ground where trees aren't drawn.
+    float forest = floor(uv.x / 100.0) / 9.0;
+    color = mix(color, paint(params, Paint::foliage) * 0.75h, half(forest * 0.85));
+    color = mix(color, paint(params, Paint::dirt) * half(0.85 + 0.3 * grain), half(smoothstep(6.0, 5.0, roadside)));
+    color *= half(mix(0.86, 1.0, smoothstep(5.0, 9.0, roadside)));
+
+    color *= half(0.92 + 0.16 * grain);
+    finish(params, color, 0.95h);
+}
+
+/// uv0: x is metres across the road from its centre (right positive), y metres along it.
+[[visible]]
+void roadSurface(realitykit::surface_parameters params) {
+    float2 uv = params.geometry().uv0();
+    float3 wp = params.geometry().world_position();
+    float across = abs(uv.x), along = uv.y;
+    float grain = vnoise(wp.xz * 5.0), patches = fbm(wp.xz * 0.08);
+
+    half3 tarmac = paint(params, Paint::road) * half(0.88 + 0.16 * grain) * half(0.92 + 0.14 * patches);
+    // Tyres polish two darker tracks in each lane.
+    float track = exp(-pow((fmod(across, 3.0) - 1.6) / 0.35, 2.0));
+    tarmac *= half(1.0 - 0.07 * track * step(across, 3.0));
+    half3 color = tarmac;
+    half roughness = 0.82h;
+
+    half3 lane = paint(params, Paint::lane) * half(0.9 + 0.14 * grain);
+    float inLane = smoothstep(3.02, 3.07, across) * smoothstep(4.45, 4.4, across);
+    color = mix(color, lane, half(inLane));
+
+    half3 line = paint(params, Paint::roadLine) * half(0.93 + 0.1 * grain);
+    float edgeLine = smoothstep(2.83, 2.86, across) * smoothstep(3.0, 2.97, across);
+    float centreLine = smoothstep(0.08, 0.06, across) * step(fract(along / 9.0), 0.42);
+    float lines = max(edgeLine, centreLine);
+    color = mix(color, line, half(lines));
+    roughness = mix(roughness, 0.6h, half(lines));
+
+    finish(params, color, roughness);
+}
+
+/// A sea that moves: crossing swells bend the normal; shallows near the eye turn turquoise.
+[[visible]]
+void waterSurface(realitykit::surface_parameters params) {
+    float3 wp = params.geometry().world_position();
+    float t = params.uniforms().time();
+    float2 p = wp.xz;
+    float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
+    // Ripples fade with distance before they alias into moiré; far water is calm and mirror-like.
+    float near = exp(-length(vp.xyz) / 250.0), mid = exp(-length(vp.xyz) / 1500.0);
+    float2 d = float2(0);
+    d += float2(0.8, 0.6) * cos(dot(p, float2(0.8, 0.6)) * 0.35 + t * 1.1) * 0.12 * mid;
+    d += float2(-0.5, 0.85) * cos(dot(p, float2(-0.5, 0.85)) * 0.9 + t * 1.7) * 0.06 * near;
+    d += float2(0.2, -0.98) * cos(dot(p, float2(0.2, -0.98)) * 2.3 + t * 2.6) * 0.03 * near;
+    params.surface().set_normal(normalize(float3(d.x, d.y, 1.0)));
+    float3 view = params.geometry().view_direction();
+    float facing = saturate(view.y);
+    half3 color = mix(paint(params, Paint::water), paint(params, Paint::waterShallow), half(pow(facing, 3.0) * 0.6));
+    params.surface().set_specular(0.6h);
+    finish(params, color, 0.08h);
+}
+
+/// Leaves and needles. custom_parameter: x picks broadleaf (0), conifer (1) or grass (2).
+/// uv0: x a tint from dark to light, y how far up the plant (shaded at the root, lit at the tips).
+[[visible]]
+void foliageSurface(realitykit::surface_parameters params) {
+    float2 uv = params.geometry().uv0();
+    float kind = params.uniforms().custom_parameter().x;
+    half3 dark, light;
+    if (kind > 1.5) {
+        half3 ground = meadow(params, params.geometry().world_position().xz);
+        dark = ground * 0.7h;
+        light = ground * 1.2h;
+    } else if (kind > 0.5) {
+        dark = paint(params, Paint::conifer) * 0.8h;
+        light = paint(params, Paint::conifer) * 1.25h;
+    } else {
+        dark = paint(params, Paint::foliage);
+        light = paint(params, Paint::foliageLight);
+    }
+    half3 color = mix(dark, light, half(uv.x)) * half(0.55 + 0.45 * uv.y);
+    params.surface().set_specular(0.08h);
+    finish(params, color, 0.9h);
+}
+
+/// Wind: tips move more than roots, in gusts that roll across the land.
+[[visible]]
+void windSway(realitykit::geometry_parameters params) {
+    float3 wp = params.geometry().world_position();
+    float t = params.uniforms().time();
+    float height = params.geometry().uv0().y;
+    float strength = params.uniforms().custom_parameter().y;
+    float gust = 0.6 + 0.4 * sin(t * 0.7 + wp.x * 0.05 + wp.z * 0.03);
+    float sway = sin(t * 2.1 + wp.x * 0.35 + wp.z * 0.27) * gust * strength * height * height;
+    params.geometry().set_world_position_offset(float3(sway, 0.0, sway * 0.6));
+}
+
+/// Houses, rocks and trunks: a flat paint with a little grain. custom_parameter: linear rgb and roughness.
+[[visible]]
+void solidSurface(realitykit::surface_parameters params) {
+    float4 c = params.uniforms().custom_parameter();
+    float3 wp = params.geometry().world_position();
+    float grain = vnoise(wp.xz * 3.0 + wp.y * 2.0);
+    finish(params, half3(c.rgb) * half(0.9 + 0.2 * grain), half(c.a));
+}
+
+/// Grass cards: a texture of drawn blades, alpha-tested, tinted to the meadow it stands in.
+/// uv0: x across the card, y up it (0 at the root, 1 at the top).
+[[visible]]
+void grassCardSurface(realitykit::surface_parameters params) {
+    constexpr sampler bladeSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    float2 uv = params.geometry().uv0();
+    half4 blades = params.textures().base_color().sample(bladeSampler, float2(uv.x, 1.0 - uv.y));
+    if (blades.a < 0.5h) { discard_fragment(); }
+    half3 ground = meadow(params, params.geometry().world_position().xz);
+    // The texture is premultiplied: undo it so blade edges don't darken.
+    half grey = blades.r / max(blades.a, 0.01h);
+    half3 color = ground * grey * half(0.95 + 0.5 * uv.y);
+    params.surface().set_specular(0.0h);
+    finish(params, color, 1.0h);
+}

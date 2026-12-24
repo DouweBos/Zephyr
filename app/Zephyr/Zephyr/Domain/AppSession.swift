@@ -145,7 +145,9 @@ final class AppSession {
         await catalog.refresh()
         await account.load()
         accountChanged()
-        if let id = LaunchOptions.route, let route = RouteLibrary.route(id: id) { launchRide(on: route) }
+        if let id = LaunchOptions.route, let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
+            launchRide(on: route)
+        }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()

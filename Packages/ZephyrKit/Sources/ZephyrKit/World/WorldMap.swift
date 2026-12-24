@@ -1,0 +1,157 @@
+import Foundation
+
+/// Which way to go at the next junction when riding free.
+nonisolated public enum Turn: String, Codable, CaseIterable, Sendable {
+  case left, straight, right
+}
+
+/// The nearest road to a point on the island.
+nonisolated public struct RoadHit: Sendable {
+  /// Horizontal distance to the road's centre line, metres.
+  public let distanceM: Double
+  public let elevationM: Double
+  /// Which side: positive to the right of the road's direction of travel.
+  public let side: Double
+  /// The road's direction there, radians counter-clockwise from east.
+  public let heading: Double
+}
+
+/// Aeolia: the island's ground, roads and junctions, generated on the device the same way every time.
+nonisolated public final class WorldMap: Sendable {
+  public static let aeolia = WorldMap()
+
+  public let junctions: [Junction]
+  public let roads: [Road]
+  private let index: [Int64: [SegmentRef]]
+
+  struct SegmentRef: Sendable {
+    let road: Int
+    let sample: Int
+  }
+
+  /// Road surface half-width, metres: two lanes and a red cycle lane each side.
+  public static let roadHalfWidth = 4.6
+  /// Ground under the road and its verges is level with it out to here, then eases back to the hillside.
+  public static let shoulderM = 9.0
+  static let reachM = 90.0
+  static let cellM = 64.0
+
+  init() {
+    junctions = RoadBuilder.junctions()
+    roads = RoadBuilder.roads(junctions: junctions)
+    var index: [Int64: [SegmentRef]] = [:]
+    for road in roads {
+      for i in 0..<(road.samples.count - 1) {
+        let a = road.samples[i], b = road.samples[i + 1]
+        let minX = Self.cell(min(a.x, b.x) - Self.reachM), maxX = Self.cell(max(a.x, b.x) + Self.reachM)
+        let minY = Self.cell(min(a.y, b.y) - Self.reachM), maxY = Self.cell(max(a.y, b.y) + Self.reachM)
+        for cx in minX...maxX {
+          for cy in minY...maxY { index[Self.key(cx, cy), default: []].append(SegmentRef(road: road.id, sample: i)) }
+        }
+      }
+    }
+    self.index = index
+  }
+
+  static func cell(_ v: Double) -> Int { Int(floor(v / cellM)) }
+  static func key(_ cx: Int, _ cy: Int) -> Int64 { Int64(cx) << 32 | Int64(UInt32(bitPattern: Int32(cy))) }
+
+  public func junction(_ id: String) -> Junction? { junctions.first { $0.id == id } }
+
+  /// The road nearest to a point, if one is within `reachM`.
+  public func nearestRoad(x: Double, y: Double) -> RoadHit? {
+    guard let refs = index[Self.key(Self.cell(x), Self.cell(y))] else { return nil }
+    var best: RoadHit?
+    for ref in refs {
+      let samples = roads[ref.road].samples
+      let a = samples[ref.sample], b = samples[ref.sample + 1]
+      let ex = b.x - a.x, ey = b.y - a.y
+      let length2 = max(1e-9, ex * ex + ey * ey)
+      let t = min(1, max(0, ((x - a.x) * ex + (y - a.y) * ey) / length2))
+      let px = a.x + ex * t, py = a.y + ey * t
+      let distance = hypot(x - px, y - py)
+      if distance < (best?.distanceM ?? Self.reachM) {
+        let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
+        best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
+                       heading: atan2(ey, ex))
+      }
+    }
+    return best
+  }
+
+  /// The ground with the roads cut in: level beside them, then easing back to the hillside like a cutting or bank.
+  public func height(x: Double, y: Double) -> Double {
+    let raw = IslandTerrain.height(x: x, y: y)
+    guard let road = nearestRoad(x: x, y: y) else { return raw }
+    let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, 12 + abs(raw - road.elevationM) * 1.6)
+    let w = smoothstep(bank, Self.shoulderM, road.distanceM)
+    return raw + (road.elevationM - 0.12 - raw) * w
+  }
+
+  // MARK: - Getting around
+
+  public func samples(_ traversal: Traversal) -> [RoadSample] {
+    let samples = roads[traversal.road].samples
+    return traversal.forward ? samples : samples.reversed()
+  }
+
+  public func end(of traversal: Traversal) -> String {
+    traversal.forward ? roads[traversal.road].to : roads[traversal.road].from
+  }
+
+  public func start(of traversal: Traversal) -> String {
+    traversal.forward ? roads[traversal.road].from : roads[traversal.road].to
+  }
+
+  /// Every way out of a junction.
+  public func departures(from junction: String) -> [Traversal] {
+    roads.flatMap { road -> [Traversal] in
+      var out: [Traversal] = []
+      if road.from == junction { out.append(Traversal(road: road.id, forward: true)) }
+      if road.to == junction { out.append(Traversal(road: road.id, forward: false)) }
+      return out
+    }
+  }
+
+  /// The road taken at the end of `traversal` for a turn: the sharpest left, the straightest on, or the sharpest right.
+  /// Going back the way you came is only for dead ends.
+  public func next(after traversal: Traversal, turn: Turn) -> Traversal {
+    let arriving = samples(traversal)
+    let inHeading = heading(arriving[arriving.count - 1], from: arriving[max(0, arriving.count - 6)])
+    let options = departures(from: end(of: traversal)).filter { $0.road != traversal.road }
+    guard !options.isEmpty else { return Traversal(road: traversal.road, forward: !traversal.forward) }
+    let scored = options.map { option -> (Traversal, Double) in
+      let leaving = samples(option)
+      let outHeading = heading(leaving[min(leaving.count - 1, 5)], from: leaving[0])
+      return (option, remainder(outHeading - inHeading, 2 * .pi))
+    }
+    switch turn {
+    case .left: return scored.max { $0.1 < $1.1 }!.0
+    case .right: return scored.min { $0.1 < $1.1 }!.0
+    case .straight: return scored.min { abs($0.1) < abs($1.1) }!.0
+    }
+  }
+
+  /// Heading in radians, counter-clockwise from east.
+  func heading(_ b: RoadSample, from a: RoadSample) -> Double { atan2(b.y - a.y, b.x - a.x) }
+
+  /// A ride along these roads in order, as a route.
+  public func route(id: String, name: String, style: RouteStyle, through traversals: [Traversal], isLoop: Bool) -> Route {
+    var samples: [RoadSample] = []
+    for traversal in traversals {
+      let next = self.samples(traversal)
+      samples += samples.isEmpty ? next : Array(next.dropFirst())
+    }
+    return Route(id: id, name: name, style: style, samples: samples, isLoop: isLoop)
+  }
+
+  /// Junction ids in order round a loop, as the roads joining each to the next.
+  public func traversals(through stops: [String]) -> [Traversal]? {
+    var out: [Traversal] = []
+    for (a, b) in zip(stops, stops.dropFirst()) {
+      guard let road = roads.first(where: { ($0.from == a && $0.to == b) || ($0.from == b && $0.to == a) }) else { return nil }
+      out.append(Traversal(road: road.id, forward: road.from == a))
+    }
+    return out
+  }
+}

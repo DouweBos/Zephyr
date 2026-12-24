@@ -9,7 +9,7 @@ struct ZephyrRideTests {
         let app: AppSession, ride: ZephyrRideSession, trainer: MockTrainer
     }
 
-    private func ride(on id: String = "polder-lap", workout: Bool = false) throws -> Setup {
+    private func ride(on id: String = "polder-loop", workout: Bool = false) throws -> Setup {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let route = try #require(RouteLibrary.route(id: id))
@@ -54,7 +54,7 @@ struct ZephyrRideTests {
     }
 
     @Test func aSavedRideKeepsItsDistanceAndClimbing() throws {
-        let setupRide = try ride(on: "three-ridges")
+        let setupRide = try ride(on: "beech-hills")
         let ride = setupRide.ride, trainer = setupRide.trainer, app = setupRide.app
         let before = app.training.activities.count
         trainer.simulate(power: 220)
@@ -67,6 +67,30 @@ struct ZephyrRideTests {
         #expect(app.training.activities.count == before + 1)
         app.closeZephyrRide()
         #expect(app.zephyrRide == nil)
+    }
+
+    @Test func aFreeRideGrowsTheRoadTheWayTheRiderTurns() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        let ride = try #require(app.zephyrRide)
+        let first = try #require(ride.freeRide?.traversals.first)
+        #expect(!ride.route.isLoop)
+        #expect(ride.junctionAhead?.name == "Beech Crossing")
+        ride.setTurn(.right)
+        #expect(ride.nextTurn == .right)
+        trainer.simulate(power: 400)
+        ride.start()
+        let start = Date.now
+        var k = 0
+        while ride.freeRide?.traversals.count == 1, k < 20_000 {
+            k += 1
+            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+        }
+        let next = try #require(ride.freeRide?.traversals.last)
+        #expect(next != first)
+        #expect(next == WorldMap.aeolia.next(after: first, turn: .right))
+        #expect(ride.route.lengthM > WorldMap.aeolia.roads[first.road].lengthM)
     }
 
     @Test func aWorkoutOpensZephyrRideWithoutAnAccount() throws {

@@ -16,8 +16,9 @@ struct RideScreen: View {
 
     var body: some View {
         ZStack {
-            RideWorldView(route: ride.route, distance: { ride.distance },
-                          cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, cameraCycle: cameraCycle)
+            RideWorldView(route: { ride.route }, distance: { ride.distance },
+                          cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
+                          cameraCycle: cameraCycle, title: ride.title)
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride) { app.closeZephyrRide() }
@@ -33,8 +34,9 @@ struct RideScreen: View {
             if ride.phase == .ready { ride.start() } else { ride.togglePause() }
             return .handled
         }
-        .onKeyPress(.leftArrow) { cameraCycle += 1; return .handled }
-        .onKeyPress(.rightArrow) { cameraCycle += 1; return .handled }
+        .onKeyPress(.leftArrow) { turnOrCycle(.left) }
+        .onKeyPress(.rightArrow) { turnOrCycle(.right) }
+        .onKeyPress("c") { cameraCycle += 1; return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
         .onContinuousHover { _ in
@@ -48,6 +50,16 @@ struct RideScreen: View {
                 if Date.now.timeIntervalSince(lastActivity) > 3, ride.phase == .riding { withAnimation { showsControls = false } }
             }
         }
+    }
+
+    /// Riding free the arrows pick the next turn (again to go straight on); otherwise they change the camera.
+    private func turnOrCycle(_ turn: Turn) -> KeyPress.Result {
+        if ride.freeRide != nil {
+            ride.setTurn(ride.nextTurn == turn ? .straight : turn)
+        } else {
+            cameraCycle += 1
+        }
+        return .handled
     }
 
     private var overlay: some View {
@@ -68,6 +80,9 @@ struct RideScreen: View {
                 ])
             }
             Spacer()
+            if let junction = ride.junctionAhead {
+                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
+            }
             if let player = ride.player { RideIntervalCard(player: player, isErg: ride.isErg) }
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack {

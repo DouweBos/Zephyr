@@ -1,50 +1,70 @@
 // Ride/RideWorldView.swift
 // Zephyr
 //
-// The world in a RealityView: built once for the route, moved every frame to where the ride has got to.
+// The world in a RealityView: built once, moved every frame to where the ride has got to.
 
 import RealityKit
 import SwiftUI
 import ZephyrKit
 
 struct RideWorldView: View {
-    let route: Route
-    /// Where the rider is and how fast the legs turn, read every frame.
+    /// The road being ridden and where on it, read every frame: a free ride's road grows as it goes.
+    let route: () -> Route
     let distance: () -> Double
     let cadence: () -> Double
+    let speed: () -> Double
     var cameraCycle = 0
+    var title = "Zephyr Ride"
     @State private var scene: WorldScene?
     @State private var subscription: EventSubscription?
+    @State private var environment: EnvironmentResource?
 
     var body: some View {
         RealityView { content in
-            let scene = WorldScene(route: route)
+            let scene = WorldScene()
             content.add(scene.root)
             content.camera = .virtual
-            scene.update(distance: distance(), cadence: cadence(), dt: 1)
+            scene.onEnvironment = { environment = $0 }
+            scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), dt: 1)
             subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 MainActor.assumeIsolated {
-                    scene.update(distance: distance(), cadence: cadence(), dt: Float(event.deltaTime))
+                    scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(),
+                                 dt: Float(event.deltaTime))
                 }
             }
             self.scene = scene
+        } update: { content in
+            // The painted sky lights the scene once it's ready.
+            if let environment { content.environment = .skybox(environment) }
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
-        .accessibilityLabel("The road ahead on \(route.name)")
+        .accessibilityLabel("The road ahead on \(title)")
+    }
+}
+
+extension RideWorldView {
+    /// A still view of a route, for previews and the route page.
+    init(route: Route, at distance: Double) {
+        self.init(route: { route }, distance: { distance }, cadence: { 85 }, speed: { 0 }, title: route.name)
     }
 }
 
 #Preview("World, hills") {
-    RideWorldView(route: RouteLibrary.all[6], distance: { 1200 }, cadence: { 90 })
+    RideWorldView(route: RouteLibrary.route(id: "beech-hills")!, at: 1200)
         .frame(width: 960, height: 540)
 }
 
 #Preview("World, alpine") {
-    RideWorldView(route: RouteLibrary.all[9], distance: { 2400 }, cadence: { 90 })
+    RideWorldView(route: RouteLibrary.route(id: "col-du-vent")!, at: 9000)
         .frame(width: 960, height: 540)
 }
 
 #Preview("World, coast") {
-    RideWorldView(route: RouteLibrary.all[4], distance: { 800 }, cadence: { 90 })
+    RideWorldView(route: RouteLibrary.route(id: "lighthouse-loop")!, at: 5200)
+        .frame(width: 960, height: 540)
+}
+
+#Preview("World, polder") {
+    RideWorldView(route: RouteLibrary.route(id: "polder-loop")!, at: 3000)
         .frame(width: 960, height: 540)
 }

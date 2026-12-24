@@ -1,0 +1,147 @@
+// Ride/World/Scenery.swift
+// Zephyr
+//
+// What grows and stands on the island: broadleaf woods, conifers up the mountain, poplars along polder roads, rocks,
+// villages round the junctions and a few landmarks. Placed per tile from its coordinates, so it's the same every ride.
+
+import Foundation
+import simd
+import ZephyrKit
+
+/// A tile's scenery, one mesh per material.
+nonisolated struct SceneryMeshes: Sendable {
+    var foliage = WorldMesh()
+    var conifer = WorldMesh()
+    var trunk = WorldMesh()
+    var rock = WorldMesh()
+    var wall = WorldMesh()
+    var roof = WorldMesh()
+
+    var triangleCount: Int {
+        [foliage, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
+    }
+
+    mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
+        foliage.append(other.foliage, transform: transform)
+        conifer.append(other.conifer, transform: transform)
+        trunk.append(other.trunk, transform: transform)
+        rock.append(other.rock, transform: transform)
+        wall.append(other.wall, transform: transform)
+        roof.append(other.roof, transform: transform)
+    }
+}
+
+nonisolated enum Scenery {
+    // MARK: Placement
+
+    static func scatter(_ key: TileKey, map: WorldMap) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        var rng = SeededRandom(seed: UInt64(bitPattern: Int64(key.x &* 73_856_093 ^ key.y &* 19_349_663)) &+ 0x5EED)
+        let near = key.level == 0
+        let ground = near ? DrawnGround(map: map, minX: key.minX, minY: key.minY, size: key.size) : nil
+        let cell = 10.0
+        let count = Int(key.size / cell)
+        for j in 0..<count {
+            for i in 0..<count {
+                let x = key.minX + (Double(i) + Double.random(in: 0.1...0.9, using: &rng)) * cell
+                let y = key.minY + (Double(j) + Double.random(in: 0.1...0.9, using: &rng)) * cell
+                let roll = Double.random(in: 0..<1, using: &rng), pick = Double.random(in: 0..<1, using: &rng)
+                let scale = Float.random(in: 0.75...1.3, using: &rng), turn = Float.random(in: 0..<(2 * .pi), using: &rng)
+                guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map) else { continue }
+                let h = (ground?.sample(x, y).height ?? map.height(x: x, y: y)) - 0.35
+                let prototype = near ? item.near : item.far
+                out.append(prototype, transform: place(x, y, h, turn: turn, scale: scale * item.scale))
+            }
+        }
+        villages(key, map: map, rng: &rng, into: &out)
+        landmarks(key, map: map, into: &out)
+        return out
+    }
+
+    struct Choice {
+        let near: SceneryMeshes
+        let far: SceneryMeshes
+        var scale: Float = 1
+    }
+
+    /// What, if anything, grows at a spot: woods where the forest is, poplars along polder roads, rocks on steep ground.
+    static func choose(x: Double, y: Double, roll: Double, pick: Double, map: WorldMap) -> Choice? {
+        let road = map.nearestRoad(x: x, y: y)
+        let roadside = road?.distanceM ?? 999
+        guard roadside > 7.5 else { return nil }
+        let h = IslandTerrain.height(x: x, y: y)
+        guard h > 3.5 else { return nil }
+        let polder = IslandTerrain.polder(x: x, y: y)
+        if polder > 0.5 {
+            // Poplars in rows along the roads, every other cell.
+            if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(near: poplar, far: poplarFar) }
+            return roll < 0.004 ? Choice(near: broadleaf[Int(pick * 3)], far: broadleafFar) : nil
+        }
+        let slope = slopeAt(x: x, y: y, h: h)
+        if slope > 0.5 || h > 1150 {
+            return roll < 0.06 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)], scale: 1.6) : nil
+        }
+        let forest = IslandTerrain.forest(x: x, y: y, elevationM: h)
+        let hedgerow = roadside > 9 && roadside < 12 ? 0.12 : 0
+        guard roll < forest * 0.8 + 0.025 + hedgerow else {
+            return roll > 0.995 && slope > 0.2 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)]) : nil
+        }
+        let coniferShare = smoothstep(350, 700, h)
+        if pick < coniferShare { return Choice(near: conifers[Int(pick * 997) % 2], far: coniferFar) }
+        return Choice(near: broadleaf[Int(pick * 997) % 3], far: broadleafFar)
+    }
+
+    static func slopeAt(x: Double, y: Double, h: Double) -> Double {
+        let dx = IslandTerrain.height(x: x + 6, y: y) - h, dy = IslandTerrain.height(x: x, y: y + 6) - h
+        return hypot(dx, dy) / 6
+    }
+
+    static func place(_ x: Double, _ y: Double, _ h: Double, turn: Float, scale: Float) -> simd_float4x4 {
+        var m = simd_float4x4(simd_quatf(angle: turn, axis: [0, 1, 0]))
+        m.columns.0 *= scale
+        m.columns.1 *= scale
+        m.columns.2 *= scale
+        m.columns.3 = SIMD4(Float(x), Float(h), Float(-y), 1)
+        return m
+    }
+
+    /// Houses along the roads near junctions, side-on to the road.
+    static func villages(_ key: TileKey, map: WorldMap, rng: inout SeededRandom, into out: inout SceneryMeshes) {
+        let cell = 34.0, count = Int(key.size / cell)
+        for j in 0..<count {
+            for i in 0..<count {
+                let x = key.minX + (Double(i) + 0.5) * cell, y = key.minY + (Double(j) + 0.5) * cell
+                let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<2, using: &rng)
+                guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.distanceM > 14, road.distanceM < 24,
+                      map.junctions.contains(where: { hypot($0.x - x, $0.y - y) < 420 }) else { continue }
+                let h = IslandTerrain.height(x: x, y: y)
+                guard h > 3.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
+                out.append(houses[pick], transform: place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2,
+                                                          scale: 1))
+            }
+        }
+    }
+
+    /// The windmills of the polders and the lighthouse on its point.
+    static func landmarks(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        for mark in landmarkSpots(map: map) where mark.x >= key.minX && mark.x < key.minX + key.size
+            && mark.y >= key.minY && mark.y < key.minY + key.size {
+            out.append(mark.isLighthouse ? lighthouse : windmill,
+                       transform: place(mark.x, mark.y, map.height(x: mark.x, y: mark.y) - 0.3, turn: mark.turn, scale: 1))
+        }
+    }
+
+    struct Landmark {
+        let x: Double
+        let y: Double
+        let turn: Float
+        let isLighthouse: Bool
+    }
+
+    static func landmarkSpots(map: WorldMap) -> [Landmark] {
+        let mills: [(Double, Double)] = [(-4.3, 0.55), (-6.9, -1.3), (-7.0, 2.6), (-5.9, -3.9)]
+        var spots = mills.map { Landmark(x: $0.0 * 1000, y: $0.1 * 1000, turn: 0.6, isLighthouse: false) }
+        spots.append(Landmark(x: 6250, y: -7050, turn: 0, isLighthouse: true))
+        return spots.filter { (map.nearestRoad(x: $0.x, y: $0.y)?.distanceM ?? 999) > 18 }
+    }
+}

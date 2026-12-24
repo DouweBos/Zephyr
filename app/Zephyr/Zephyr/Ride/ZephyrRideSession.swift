@@ -1,8 +1,8 @@
 // Ride/ZephyrRideSession.swift
 // Zephyr
 //
-// One Zephyr Ride: moves the rider along the route from their power, tells the trainer the road's gradient (free ride)
-// or the workout's target (ERG), records, and saves an activity with the distance and climbing.
+// One Zephyr Ride: moves the rider along a route or freely round the island from their power, tells the trainer the
+// road's gradient or the workout's target (ERG), records, and saves an activity with the distance and climbing.
 
 import Foundation
 import Observation
@@ -13,7 +13,9 @@ import ZephyrKit
 final class ZephyrRideSession {
     enum Phase: Equatable { case ready, riding, finished }
 
-    let route: Route
+    private(set) var route: Route
+    /// Riding free: the road ahead grows at each junction, the way the rider chose to turn.
+    private(set) var freeRide: FreeRide?
     let workout: RouteWorkout?
     let template: WorkoutTemplate?
     let plannedSession: PlannedSession?
@@ -44,9 +46,10 @@ final class ZephyrRideSession {
 
     static let tickRate = 20.0
 
-    init(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
-         ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
-        self.route = route
+    init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
+         session: PlannedSession? = nil, ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
+        self.route = freeRide?.route ?? route
+        self.freeRide = freeRide
         self.workout = workout
         self.template = template
         plannedSession = session
@@ -65,7 +68,12 @@ final class ZephyrRideSession {
         return false
     }
     var ridden: Double { distance - startDistance }
-    var lap: Int { Int(distance / route.lengthM) - Int(startDistance / route.lengthM) + 1 }
+    var lap: Int { route.isLoop ? Int(distance / route.lengthM) - Int(startDistance / route.lengthM) + 1 : 1 }
+    /// The next junction and how far off it is, when riding free.
+    var junctionAhead: (name: String, metres: Double)? {
+        guard let freeRide, let junction = freeRide.nextJunction() else { return nil }
+        return (junction.name, freeRide.metresToJunction(from: distance))
+    }
     var grade: Double { route.smoothedGrade(at: distance) }
     var upcomingClimb: Climb? { route.climb(near: distance) }
     var title: String { template?.name ?? route.name }
@@ -92,6 +100,7 @@ final class ZephyrRideSession {
         let before = route.elevation(at: distance)
         speed = physics.advance(speed: speed, power: metrics.power ?? 0, grade: grade, dt: dt)
         distance += speed * dt
+        growRoad()
         climbed += max(0, route.elevation(at: distance) - before)
         guard now.timeIntervalSince(lastSecond) >= 1 else { return }
         lastSecond = now
@@ -109,6 +118,20 @@ final class ZephyrRideSession {
             if player.isFinished { return finish() }
         }
         pushTrainer()
+    }
+
+    /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
+    func setTurn(_ turn: Turn) {
+        guard freeRide != nil else { return }
+        freeRide?.turn = turn
+    }
+
+    var nextTurn: Turn? { freeRide?.turn }
+
+    private func growRoad() {
+        guard var ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
+        freeRide = ride
+        route = ride.route
     }
 
     func togglePause() {

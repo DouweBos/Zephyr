@@ -2,7 +2,7 @@ import Foundation
 
 /// Watts to speed on a road: the steady-state cycling power model (rolling resistance, gravity, drag, drivetrain loss)
 /// with the rider's mass as inertia, so speed builds and fades rather than jumping.
-public struct RidePhysics: Hashable, Sendable {
+nonisolated public struct RidePhysics: Hashable, Sendable {
   public var riderKg: Double
   public var bikeKg = 8.0
   public var cda = 0.32

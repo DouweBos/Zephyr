@@ -1,0 +1,163 @@
+// Ride/World/SceneryModels.swift
+// Zephyr
+//
+// The scenery's models, built once from smooth shapes: lumpy canopies, tiered conifers, poplars, rocks, houses,
+// a polder windmill and a lighthouse. Each comes near (detailed) and, for the trees, far (a few dozen triangles).
+
+import Foundation
+import simd
+import ZephyrKit
+
+nonisolated extension Scenery {
+    static let broadleaf: [SceneryMeshes] = (0..<3).map { broadleafTree(variant: $0, detailed: true) }
+    static let broadleafFar = broadleafTree(variant: 0, detailed: false)
+    static let conifers: [SceneryMeshes] = (0..<2).map { coniferTree(variant: $0, detailed: true) }
+    static let coniferFar = coniferTree(variant: 0, detailed: false)
+    static let poplar = poplarTree(detailed: true)
+    static let poplarFar = poplarTree(detailed: false)
+    static let rocks: [SceneryMeshes] = (0..<3).map(rock)
+    static let houses: [SceneryMeshes] = [house(width: 7, length: 10, height: 5.2), house(width: 8, length: 7, height: 6)]
+    static let windmill = makeWindmill()
+    static let lighthouse = makeLighthouse()
+
+    /// Lumps on a canopy or rock: a few crossing waves over the unit sphere.
+    static func lumps(seed: Float, amount: Float) -> (SIMD3<Float>) -> Float {
+        { u in
+            amount * (sin(u.x * 7 + seed) * sin(u.y * 6 + seed * 1.7) * sin(u.z * 8 + seed * 0.6)
+                + 0.5 * sin(u.x * 15 + seed * 2.3) * sin(u.z * 13 + seed))
+        }
+    }
+
+    static func broadleafTree(variant: Int, detailed: Bool) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        let v = Float(variant)
+        let trunkTop: Float = 3.4 + v * 0.4
+        out.trunk.append(.loft([[0, -0.6, 0], [0.05, trunkTop * 0.6, 0], [0.12, trunkTop, 0.05]],
+                               radii: [[0.32, 0.32], [0.24, 0.24], [0.16, 0.16]], sides: detailed ? 8 : 4))
+        guard detailed else {
+            out.foliage.append(.ellipsoid([0, trunkTop + 2.6, 0], radii: [3.2, 3, 3.2], rings: 4, segments: 6,
+                                          uv: [0.5, 0]))
+            out.foliage.setHeightUV(tint: 0.5)
+            return out
+        }
+        out.trunk.append(.tube([0.05, trunkTop * 0.7, 0], [1.4, trunkTop + 1.2, 0.4], radius: 0.1, sides: 5))
+        out.trunk.append(.tube([0.05, trunkTop * 0.8, 0], [-1.1, trunkTop + 1.5, -0.6], radius: 0.09, sides: 5))
+        struct Blob {
+            let center: SIMD3<Float>, radii: SIMD3<Float>, tint: Float
+            init(_ center: SIMD3<Float>, _ radii: SIMD3<Float>, _ tint: Float) {
+                self.center = center
+                self.radii = radii
+                self.tint = tint
+            }
+        }
+        let blobs: [Blob] = [
+            Blob([0, trunkTop + 2.8, 0], [3.1, 2.6, 3.0], 0.55),
+            Blob([1.7, trunkTop + 1.8, 0.8], [2.1, 1.8, 2.0], 0.35),
+            Blob([-1.6, trunkTop + 2.0, -0.7], [2.2, 1.9, 2.1], 0.7),
+            Blob([0.4, trunkTop + 4.3, -0.4], [2.0, 1.7, 2.0], 0.9),
+            Blob([-0.6, trunkTop + 1.6, 1.6], [1.8, 1.5, 1.8], 0.25)
+        ]
+        for (k, blob) in blobs.enumerated() {
+            out.foliage.append(.ellipsoid(blob.center, radii: blob.radii * (1 + v * 0.06), rings: 10, segments: 14,
+                                          uv: [blob.tint, 0], displace: lumps(seed: Float(k) * 1.9 + v * 3.1, amount: 0.1)))
+        }
+        out.foliage.setHeightUV(tint: nil)
+        return out
+    }
+
+    static func coniferTree(variant: Int, detailed: Bool) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        let height: Float = 13 + Float(variant) * 3
+        out.trunk.append(.tube([0, -0.6, 0], [0, 2.2, 0], radius: 0.25, sides: detailed ? 6 : 4))
+        let tiers = detailed ? 6 : 1
+        var path: [SIMD3<Float>] = [[0, 1.4, 0]], radii: [SIMD2<Float>] = [[0.4, 0.4]]
+        if detailed {
+            for t in 0..<tiers {
+                let f = Float(t) / Float(tiers)
+                let base = 1.8 + f * (height - 3), r = 2.9 * (1 - f * 0.85)
+                path += [[0, base, 0], [0, base + 0.5, 0], [0, base + (height - 3) / Float(tiers), 0]]
+                radii += [[r, r], [r * 0.82, r * 0.82], [r * 0.38, r * 0.38]]
+            }
+        } else {
+            path += [[0, 2, 0], [0, height, 0]]
+            radii += [[2.9, 2.9], [0.05, 0.05]]
+        }
+        path.append([0, height + 0.8, 0])
+        radii.append([0.02, 0.02])
+        var crown = WorldMesh.loft(path, radii: radii, sides: detailed ? 10 : 5, up: [0, 0, 1])
+        crown.setHeightUV(tint: 0.35 + Float(variant) * 0.3)
+        out.conifer.append(crown)
+        return out
+    }
+
+    static func poplarTree(detailed: Bool) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.trunk.append(.tube([0, -0.6, 0], [0, 3, 0], radius: 0.22, sides: detailed ? 6 : 4))
+        out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.6, 7.5, 1.6], rings: detailed ? 10 : 4, segments: detailed ? 9 : 5,
+                                      uv: [0.75, 0], displace: detailed ? lumps(seed: 4.2, amount: 0.1) : nil))
+        out.foliage.setHeightUV(tint: 0.7)
+        return out
+    }
+
+    static func rock(_ variant: Int) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        let v = Float(variant)
+        out.rock.append(.ellipsoid([0, 0.2, 0], radii: [1.4 + v * 0.3, 0.9 + v * 0.2, 1.1], rings: 6, segments: 9,
+                                   displace: lumps(seed: v * 2.7 + 1, amount: 0.22)))
+        return out
+    }
+
+    static func house(width: Float, length: Float, height: Float) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.wall.append(.box([0, height / 2 - 0.5, 0], size: [width, height + 1, length]))
+        out.roof.append(.roof([0, height, 0], width: width, length: length, rise: width * 0.45))
+        out.wall.append(.box([width * 0.22, height + width * 0.4, length * 0.25], size: [0.7, 1.6, 0.7]))
+        return out
+    }
+
+    static func makeWindmill() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.trunk.append(.loft([[0, -0.5, 0], [0, 4, 0], [0, 13, 0]], radii: [[3.6, 3.6], [3.3, 3.3], [2.2, 2.2]], sides: 8))
+        out.roof.append(.ellipsoid([0, 13.4, 0], radii: [2.6, 2.0, 3.0], rings: 6, segments: 10))
+        let hub = SIMD3<Float>(0, 13.6, -3.2)
+        for k in 0..<4 {
+            let angle = Float(k) * .pi / 2 + 0.3
+            let direction = SIMD3<Float>(cos(angle), sin(angle), 0)
+            out.wall.append(.loft([hub, hub + direction * 11], radii: [[0.15, 0.15], [0.1, 0.1]], sides: 4))
+            let sail = hub + direction * 6.6 + SIMD3(-direction.y, direction.x, 0) * 0.85
+            var board = WorldMesh.box(.zero, size: [1.5, 8.2, 0.08])
+            board = board.transformed(simd_float4x4(simd_quatf(angle: angle - .pi / 2, axis: [0, 0, 1])), offset: sail)
+            out.wall.append(board)
+        }
+        return out
+    }
+
+    static func makeLighthouse() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.wall.append(.loft([[0, -0.5, 0], [0, 7, 0]], radii: [[2.6, 2.6], [2.3, 2.3]], sides: 16))
+        out.roof.append(.loft([[0, 7, 0], [0, 12, 0]], radii: [[2.3, 2.3], [2.05, 2.05]], sides: 16))
+        out.wall.append(.loft([[0, 12, 0], [0, 19, 0]], radii: [[2.05, 2.05], [1.7, 1.7]], sides: 16))
+        out.wall.append(.loft([[0, 19, 0], [0, 19.4, 0]], radii: [[2.4, 2.4], [2.4, 2.4]], sides: 16))
+        out.rock.append(.loft([[0, 19.4, 0], [0, 21.6, 0]], radii: [[1.3, 1.3], [1.3, 1.3]], sides: 12))
+        out.roof.append(.loft([[0, 21.6, 0], [0, 22, 0], [0, 23.6, 0]], radii: [[1.6, 1.6], [1.5, 1.5], [0.1, 0.1]], sides: 12))
+        return out
+    }
+}
+
+nonisolated extension WorldMesh {
+    /// uv for foliage: x the tint (kept per vertex when nil), y the height up the shape, 0 at its foot and 1 at its top.
+    mutating func setHeightUV(tint: Float?) {
+        guard let low = positions.map(\.y).min(), let high = positions.map(\.y).max(), high > low else { return }
+        for i in positions.indices {
+            uvs[i] = SIMD2(tint ?? uvs[i].x, (positions[i].y - low) / (high - low))
+        }
+    }
+
+    func transformed(_ rotation: simd_float4x4, offset: SIMD3<Float>) -> WorldMesh {
+        var m = rotation
+        m.columns.3 = SIMD4(offset, 1)
+        var out = WorldMesh()
+        out.append(self, transform: m)
+        return out
+    }
+}

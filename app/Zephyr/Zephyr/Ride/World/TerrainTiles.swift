@@ -1,0 +1,225 @@
+// Ride/World/TerrainTiles.swift
+// Zephyr
+//
+// The island's ground in square tiles, finer near the rider: four nested rings, each snapped to the tiles of the next,
+// so they never overlap. Tiles carry skirts so a coarse neighbour never shows a crack. Near tiles also carry their
+// stretch of road. World space: x east, y up, z south (z = -north).
+
+import Foundation
+import simd
+import ZephyrKit
+
+/// A tile of one level of detail.
+nonisolated struct TileKey: Hashable, Sendable {
+    let level: Int
+    let x: Int
+    let y: Int
+
+    /// Level 0 and 1 share 256 m tiles at 4 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m.
+    static let sizes: [Double] = [256, 256, 1024, 4096]
+    static let cells = [64, 16, 16, 16]
+
+    var size: Double { Self.sizes[level] }
+    var step: Double { size / Double(Self.cells[level]) }
+    var minX: Double { Double(x) * size }
+    var minY: Double { Double(y) * size }
+    var center: SIMD2<Double> { SIMD2(minX + size / 2, minY + size / 2) }
+
+    /// The tiles to show around a point, by level.
+    static func wanted(around x: Double, _ y: Double) -> Set<TileKey> {
+        func index(_ v: Double, _ size: Double) -> Int { Int(floor(v / size)) }
+        var out = Set<TileKey>()
+        let x0 = index(x, 256), y0 = index(y, 256)
+        let x2 = index(x, 1024), y2 = index(y, 1024)
+        let x3 = index(x, 4096), y3 = index(y, 4096)
+        for dx in -1...1 { for dy in -1...1 { out.insert(TileKey(level: 0, x: x0 + dx, y: y0 + dy)) } }
+        // Level 1 fills the 3 x 3 kilometre tiles round the rider, less what level 0 covers.
+        for tx in (x2 - 1) * 4..<(x2 + 2) * 4 {
+            for ty in (y2 - 1) * 4..<(y2 + 2) * 4 where abs(tx - x0) > 1 || abs(ty - y0) > 1 {
+                out.insert(TileKey(level: 1, x: tx, y: ty))
+            }
+        }
+        // Level 2 fills the 3 x 3 four-kilometre tiles, less level 1's block.
+        for tx in (x3 - 1) * 4..<(x3 + 2) * 4 {
+            for ty in (y3 - 1) * 4..<(y3 + 2) * 4 where abs(tx - x2) > 1 || abs(ty - y2) > 1 {
+                out.insert(TileKey(level: 2, x: tx, y: ty))
+            }
+        }
+        // Level 3 covers the rest of the island.
+        for tx in -4..<4 {
+            for ty in -3..<3 where abs(tx - x3) > 1 || abs(ty - y3) > 1 {
+                out.insert(TileKey(level: 3, x: tx, y: ty))
+            }
+        }
+        return out
+    }
+}
+
+/// A tile's meshes, by what they're painted with.
+nonisolated struct TileGeometry: Sendable {
+    let key: TileKey
+    var terrain = WorldMesh()
+    var road = WorldMesh()
+    var scenery = SceneryMeshes()
+}
+
+nonisolated enum TerrainTiles {
+    static func world(_ x: Double, _ y: Double, _ h: Double) -> SIMD3<Float> { SIMD3(Float(x), Float(h), Float(-y)) }
+
+    static func build(_ key: TileKey, world map: WorldMap = .aeolia) -> TileGeometry {
+        var tile = TileGeometry(key: key)
+        tile.terrain = terrain(key, map: map)
+        if key.level <= 1 { tile.road = roads(key, map: map) }
+        if key.level == 0 || (key.level == 1 && key.isNear) { tile.scenery = Scenery.scatter(key, map: map) }
+        return tile
+    }
+
+    /// Height of the ground where it's drawn, coarse tiles sinking a little beside roads so they never poke through.
+    static func groundHeight(_ x: Double, _ y: Double, level: Int, map: WorldMap) -> (height: Double, road: RoadHit?) {
+        let road = map.nearestRoad(x: x, y: y)
+        var h = map.height(x: x, y: y)
+        if level > 0, let road { h -= 1.2 * smoothstep(26, 10, road.distanceM) }
+        return (h, road)
+    }
+
+    static func terrain(_ key: TileKey, map: WorldMap) -> WorldMesh {
+        var mesh = WorldMesh()
+        let cells = TileKey.cells[key.level], step = key.step
+        let n = cells + 1
+        var heights = [Double](repeating: 0, count: n * n)
+        var uvs = [SIMD2<Float>](repeating: .zero, count: n * n)
+        for j in 0..<n {
+            for i in 0..<n {
+                let x = key.minX + Double(i) * step, y = key.minY + Double(j) * step
+                let ground = groundHeight(x, y, level: key.level, map: map)
+                heights[j * n + i] = ground.height
+                let polder = IslandTerrain.polder(x: x, y: y)
+                let forest = key.level >= 2 ? IslandTerrain.forest(x: x, y: y, elevationM: ground.height) : 0
+                // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
+                let roadside = min(99.0, ground.road?.distanceM ?? 99)
+                uvs[j * n + i] = SIMD2(Float((forest * 9).rounded() * 100 + roadside), Float(polder))
+            }
+        }
+        func normal(_ i: Int, _ j: Int) -> SIMD3<Float> {
+            let l = heights[j * n + max(0, i - 1)], r = heights[j * n + min(n - 1, i + 1)]
+            let d = heights[max(0, j - 1) * n + i], u = heights[min(n - 1, j + 1) * n + i]
+            let sx = Double(min(n - 1, i + 1) - max(0, i - 1)) * step, sy = Double(min(n - 1, j + 1) - max(0, j - 1)) * step
+            // World z runs south, so the north slope flips sign.
+            return simd_normalize(SIMD3(Float(-(r - l) / sx), 1, Float((u - d) / sy)))
+        }
+        for j in 0..<n {
+            for i in 0..<n {
+                let x = key.minX + Double(i) * step, y = key.minY + Double(j) * step
+                mesh.vertex(world(x, y, heights[j * n + i]), normal(i, j), uvs[j * n + i])
+            }
+        }
+        for j in 0..<cells {
+            for i in 0..<cells {
+                let a = UInt32(j * n + i), b = a + 1, c = a + UInt32(n) + 1, d = a + UInt32(n)
+                mesh.triangle(a, b, c)
+                mesh.triangle(a, c, d)
+            }
+        }
+        // Skirts: a curtain down from each edge, hiding the gap to a coarser neighbour.
+        let drop = step * 0.6 + 2
+        let edges: [[Int]] = [
+            (0..<n).map { $0 }, (0..<n).map { (n - 1) * n + $0 }, (0..<n).map { $0 * n }, (0..<n).map { $0 * n + n - 1 }
+        ]
+        for (e, edge) in edges.enumerated() {
+            let lowered = edge.map { k -> UInt32 in
+                var p = mesh.positions[k]
+                p.y -= Float(drop)
+                return mesh.vertex(p, mesh.normals[k], mesh.uvs[k])
+            }
+            for k in 0..<(edge.count - 1) {
+                let a = UInt32(edge[k]), b = UInt32(edge[k + 1]), c = lowered[k + 1], d = lowered[k]
+                if e == 1 || e == 2 {
+                    mesh.triangle(a, b, c)
+                    mesh.triangle(a, c, d)
+                } else {
+                    mesh.triangle(a, c, b)
+                    mesh.triangle(a, d, c)
+                }
+            }
+        }
+        return mesh
+    }
+
+    /// Road surface across: kerb bevel, the road's edge, and its centre line, metres from the centre.
+    static let across: [(offset: Double, drop: Double)] = [
+        (-WorldMap.roadHalfWidth - 0.5, 0.3), (-WorldMap.roadHalfWidth, 0), (-3, 0), (0, 0), (3, 0),
+        (WorldMap.roadHalfWidth, 0), (WorldMap.roadHalfWidth + 0.5, 0.3)
+    ]
+
+    /// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
+    static func roads(_ key: TileKey, map: WorldMap) -> WorldMesh {
+        var mesh = WorldMesh()
+        let lift = key.level == 0 ? 0.05 : 0.6
+        for road in map.roads {
+            let s = road.samples
+            var run: [Int] = []
+            func flush() {
+                guard !run.isEmpty else { return }
+                ribbon(road, from: run[0], to: run[run.count - 1] + 1, lift: lift, into: &mesh)
+                run = []
+            }
+            for i in 0..<(s.count - 1) {
+                let mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2
+                if mx >= key.minX, mx < key.minX + key.size, my >= key.minY, my < key.minY + key.size {
+                    if let last = run.last, last != i - 1 { flush() }
+                    run.append(i)
+                } else { flush() }
+            }
+            flush()
+        }
+        return mesh
+    }
+
+    /// Sub-steps between road samples, so tight bends and hairpins stay round.
+    static let ribbonSteps = 3
+
+    static func ribbon(_ road: Road, from start: Int, to end: Int, lift: Double, into mesh: inout WorldMesh) {
+        let s = road.samples
+        // Roads meeting at a junction sit at slightly different heights so they don't flicker where they overlap.
+        let layer = lift + Double(road.id % 5) * 0.012
+        func sample(_ i: Int) -> RoadSample { s[min(s.count - 1, max(0, i))] }
+        /// Catmull-Rom between samples i and i + 1.
+        func point(_ i: Int, _ t: Double) -> RoadSample {
+            let p0 = sample(i - 1), p1 = sample(i), p2 = sample(i + 1), p3 = sample(i + 2)
+            func cr(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
+                0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
+            }
+            return RoadSample(x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y),
+                              elevationM: p1.elevationM + (p2.elevationM - p1.elevationM) * t)
+        }
+        var previousRow: [UInt32] = []
+        let steps = (start...end).flatMap { i in (0..<(i == end ? 1 : ribbonSteps)).map { (i, Double($0) / Double(ribbonSteps)) } }
+        for step in steps {
+            let here = point(step.0, step.1)
+            // The tangent from the curve either side, the same whichever tile draws this row, so tiles meet cleanly.
+            let next = point(step.0, step.1 + 0.02), back = point(step.0, step.1 - 0.02)
+            let dx = next.x - back.x, dy = next.y - back.y, length = max(1e-6, hypot(dx, dy))
+            // Right of travel in island coordinates: (dy, -dx).
+            let rx = dy / length, ry = -dx / length
+            let along = (Double(step.0) + step.1) * Route.spacing
+            let row = across.map { column -> UInt32 in
+                let x = here.x + rx * column.offset, y = here.y + ry * column.offset
+                return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
+                                   SIMD2(Float(max(-4.75, min(4.75, column.offset))), Float(along)))
+            }
+            if !previousRow.isEmpty {
+                for c in 0..<(row.count - 1) {
+                    let p0 = previousRow[c], p1 = previousRow[c + 1], q0 = row[c], q1 = row[c + 1]
+                    mesh.triangle(p0, p1, q1)
+                    mesh.triangle(p0, q1, q0)
+                }
+            }
+            previousRow = row
+        }
+    }
+}
+
+nonisolated extension TileKey {
+    /// Level 1 tiles next to level 0 still get scenery, in its simpler form.
+    var isNear: Bool { level == 1 }
+}

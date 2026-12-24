@@ -1,8 +1,8 @@
 // Ride/WorldScene.swift
 // Zephyr
 //
-// The RealityKit side of Zephyr Ride: turns the route's chunk geometry into entities near the rider, keeps the sky,
-// sun and chase camera with them, and moves the avatar along the road.
+// The RealityKit side of Zephyr Ride: streams the island's terrain tiles and grass round the rider, keeps the sky, sun
+// and chase camera with them, and moves the avatar along the road in the cycle lane.
 
 import Foundation
 import RealityKit
@@ -15,189 +15,206 @@ final class WorldScene {
     enum CameraMode: CaseIterable { case chase, high, side }
 
     let root = Entity()
-    let frame: WorldFrame
-    let avatar: RiderAvatar
+    let camera = PerspectiveCamera()
+    let avatar = RiderAvatar()
+    let materials = WorldMaterials()
     var cameraMode: CameraMode = .chase
+    private(set) var environment: EnvironmentResource?
 
-    private let camera = PerspectiveCamera()
-    private let sky: ModelEntity
+    private let map = WorldMap.aeolia
+    private let sky = ModelEntity()
     private let sun = DirectionalLight()
-    private var materials: [WorldSurface: SimpleMaterial] = [:]
-    private var geometry: [Int: ChunkGeometry] = [:]
-    private var chunks: [Int: Entity] = [:]
-    private var building: Set<Int> = []
+    private var tiles: [TileKey: Entity] = [:]
+    private var grass: [GrassKey: Entity] = [:]
+    private var building: Set<TileKey> = []
+    private var buildingGrass: Set<GrassKey> = []
     private var cameraPosition: SIMD3<Float>?
     private var crank: Float = 0
 
-    /// Chunks (1 km each) kept loaded behind and ahead of the rider.
-    static let behind = 1, ahead = 4
+    /// Metres right of the road's centre line: the middle of the cycle lane.
+    static let laneOffset = 3.75
+    static let maxBuilds = 4
 
-    init(route: Route) {
-        frame = WorldFrame(route: route)
-        avatar = RiderAvatar()
-        for surface in WorldSurface.allCases {
-            materials[surface] = SimpleMaterial(color: .init(Theme.World.color(surface)), roughness: 0.9, isMetallic: false)
+    init() {
+        camera.camera.fieldOfViewInDegrees = 60
+        camera.camera.near = 0.15
+        camera.camera.far = 40_000
+        sun.light.intensity = 5500
+        sun.light.color = .init(Theme.World.sun)
+        sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 70, depthBias: 1.5)
+        sun.look(at: .zero, from: WorldMaterials.sunDirection * 100, relativeTo: nil)
+        if let dome = WorldMesh.skyDome(radius: 30_000).resource(named: "sky") {
+            sky.model = ModelComponent(mesh: dome, materials: [UnlitMaterial(color: .init(Theme.World.sky))])
         }
-        var skyMaterial = UnlitMaterial(color: .init(Theme.World.sky))
-        skyMaterial.faceCulling = .front
-        sky = ModelEntity(mesh: .generateSphere(radius: 4500), materials: [skyMaterial])
-        camera.camera.fieldOfViewInDegrees = 62
-        camera.camera.near = 0.2
-        camera.camera.far = 9000
-        sun.light.intensity = 9000
-        sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 40, depthBias: 2)
-        sun.look(at: [0, 0, 0], from: [-300, 500, 200], relativeTo: nil)
+        sky.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(sky)
         root.addChild(sun)
         root.addChild(camera)
         root.addChild(avatar.root)
+        root.addChild(sea())
+        paintSky()
     }
 
+    private func sea() -> Entity {
+        var mesh = WorldMesh()
+        let r: Float = 40_000
+        let ids = [SIMD3(-r, 0, -r), SIMD3(r, 0, -r), SIMD3(r, 0, r), SIMD3(-r, 0, r)].map { mesh.vertex($0, [0, 1, 0]) }
+        mesh.triangle(ids[0], ids[2], ids[1])
+        mesh.triangle(ids[0], ids[3], ids[2])
+        let entity = ModelEntity()
+        if let resource = mesh.resource(named: "sea") { entity.model = ModelComponent(mesh: resource, materials: [materials.water]) }
+        entity.position.y = Float(IslandTerrain.seaLevel)
+        entity.components.set(DynamicLightShadowComponent(castsShadow: false))
+        return entity
+    }
+
+    /// The sky's image is painted off the main actor, then becomes the dome's texture and the scene's light.
+    private func paintSky() {
+        let palette = SkyPainter.palette, sun = WorldMaterials.sunDirection
+        Task.detached(priority: .userInitiated) {
+            guard let image = SkyPainter.image(width: 1536, height: 768, palette: palette, sun: sun) else { return }
+            await MainActor.run { [weak self] in self?.applySky(image) }
+        }
+    }
+
+    func applySky(_ image: CGImage) {
+        if let texture = try? TextureResource(image: image, options: .init(semantic: .color)) {
+            var material = UnlitMaterial()
+            material.color = .init(tint: .white, texture: .init(texture))
+            sky.model?.materials = [material]
+        }
+        environment = try? EnvironmentResource(equirectangular: image)
+        onEnvironment?(environment)
+    }
+
+    var onEnvironment: ((EnvironmentResource?) -> Void)?
+
     /// Moves everything to the rider's place on the road; `dt` smooths the camera.
-    func update(distance: Double, cadence: Double, dt: Float) {
-        loadChunks(around: distance)
-        let center = frame.center(at: distance)
-        let forward = frame.forward(at: distance)
-        let right = frame.right(at: distance)
-        let ahead = frame.center(at: distance + 3)
-        // Ride on the right-hand lane, pitched with the road.
-        let position = center + right * 1.6
-        avatar.root.look(at: ahead + right * 1.6, from: position, relativeTo: nil)
+    func update(route: Route, distance: Double, cadence: Double, speed: Double, dt: Float) {
+        let here = route.position(at: distance)
+        stream(around: here.x, here.y)
+
+        let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
+        let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
+        let ahead = route.position(at: distance + 2.5)
+        let lane = right * Float(Self.laneOffset)
+        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + lane
+        let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + lane
+        avatar.root.look(at: target, from: position, relativeTo: nil)
         crank += Float(cadence / 60 * 2 * .pi) * dt
-        avatar.pedal(crank: crank)
+        avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
 
         let up = SIMD3<Float>(0, 1, 0)
-        let goal: SIMD3<Float>, target: SIMD3<Float>
+        let goal: SIMD3<Float>, look: SIMD3<Float>
         switch cameraMode {
-        case .chase: goal = position - forward * 5.5 + up * 2.1; target = position + forward * 6 + up * 0.9
-        case .high: goal = position - forward * 14 + up * 9; target = position + forward * 10
-        case .side: goal = position + right * 4.5 + up * 1.4 + forward * 0.5; target = position + up * 0.9
+        case .chase:
+            goal = position - forward * 4.6 + up * 1.75 - right * 0.4
+            look = position + forward * 6 + up * 0.95
+        case .high:
+            goal = position - forward * 16 + up * 10
+            look = position + forward * 12
+        case .side:
+            goal = position + right * 3.6 + up * 1.2 + forward * 0.8
+            look = position + up * 0.85
         }
-        let smoothing = 1 - exp(-dt * 5)
-        let current = cameraPosition.map { $0 + (goal - $0) * smoothing } ?? goal
-        // Never under the ground beside a climb.
-        cameraPosition = SIMD3(current.x, max(current.y, center.y + 0.8), current.z)
-        camera.look(at: target, from: cameraPosition ?? goal, relativeTo: nil)
-        sky.position = cameraPosition ?? goal
+        let smoothing = 1 - exp(-dt * 4)
+        var current = cameraPosition.map { $0 + (goal - $0) * smoothing } ?? goal
+        // Never under the hillside beside a climb.
+        current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
+        cameraPosition = current
+        camera.look(at: look, from: current, relativeTo: nil)
+        sky.position = current
         sun.position = position
     }
 
-    private func loadChunks(around distance: Double) {
-        let count = WorldGeometry.chunkCount(frame.route)
-        let here = Int(frame.route.wrap(distance) / Route.spacing) / WorldGeometry.pointsPerChunk
-        let wanted = Set((-Self.behind...Self.ahead).map { (here + $0 + count) % count })
-        for index in chunks.keys where !wanted.contains(index) {
-            chunks[index]?.removeFromParent()
-            chunks[index] = nil
-        }
-        for index in wanted where chunks[index] == nil {
-            if let geometry = geometry[index] {
-                let entity = makeEntity(geometry)
-                root.addChild(entity)
-                chunks[index] = entity
-            } else if !building.contains(index) {
-                building.insert(index)
-                let frame = frame
-                Task.detached(priority: .userInitiated) {
-                    let built = WorldGeometry.chunk(index, frame: frame)
-                    await MainActor.run { [weak self] in
-                        self?.geometry[index] = built
-                        self?.building.remove(index)
-                    }
-                }
+    // MARK: - Streaming
+
+    private func stream(around x: Double, _ y: Double) {
+        let wanted = TileKey.wanted(around: x, y)
+        let missing = wanted.subtracting(tiles.keys).subtracting(building)
+            .sorted { ($0.level, distance($0, x, y)) < ($1.level, distance($1, x, y)) }
+        for key in missing.prefix(max(0, Self.maxBuilds - building.count)) {
+            building.insert(key)
+            Task.detached(priority: key.level == 0 ? .userInitiated : .utility) {
+                let geometry = TerrainTiles.build(key)
+                await MainActor.run { [weak self] in self?.install(geometry) }
             }
+        }
+        // Old tiles stay until their replacements are in, so the ground never opens up.
+        if building.isEmpty {
+            for key in tiles.keys where !wanted.contains(key) {
+                tiles[key]?.removeFromParent()
+                tiles[key] = nil
+            }
+        }
+
+        let wantedGrass = GrassKey.wanted(around: x, y)
+        for key in wantedGrass.subtracting(grass.keys).subtracting(buildingGrass) where buildingGrass.count < 2 {
+            buildingGrass.insert(key)
+            Task.detached(priority: .utility) {
+                let mesh = Grass.build(key)
+                await MainActor.run { [weak self] in self?.installGrass(key, mesh) }
+            }
+        }
+        for key in grass.keys where !wantedGrass.contains(key) {
+            grass[key]?.removeFromParent()
+            grass[key] = nil
         }
     }
 
-    private func makeEntity(_ geometry: ChunkGeometry) -> Entity {
+    private func distance(_ key: TileKey, _ x: Double, _ y: Double) -> Double {
+        hypot(key.center.x - x, key.center.y - y)
+    }
+
+    func install(_ geometry: TileGeometry) {
+        building.remove(geometry.key)
         let entity = Entity()
-        for (surface, mesh) in geometry.meshes where !mesh.isEmpty {
-            var descriptor = MeshDescriptor(name: "chunk-\(geometry.index)-\(surface)")
-            descriptor.positions = MeshBuffers.Positions(mesh.positions)
-            descriptor.normals = MeshBuffers.Normals(mesh.normals)
-            descriptor.primitives = .triangles((0..<UInt32(mesh.positions.count)).map { $0 })
-            guard let resource = try? MeshResource.generate(from: [descriptor]), let material = materials[surface] else { continue }
-            entity.addChild(ModelEntity(mesh: resource, materials: [material]))
+        let casts = geometry.key.level == 0
+        struct Part {
+            let mesh: WorldMesh, material: any RealityKit.Material, castsShadow: Bool
+            init(_ mesh: WorldMesh, _ material: any RealityKit.Material, _ castsShadow: Bool) {
+                self.mesh = mesh
+                self.material = material
+                self.castsShadow = castsShadow
+            }
         }
-        return entity
+        let parts: [Part] = [
+            Part(geometry.terrain, materials.terrain, false), Part(geometry.road, materials.road, false),
+            Part(geometry.scenery.foliage, materials.foliage, casts), Part(geometry.scenery.conifer, materials.conifer, casts),
+            Part(geometry.scenery.trunk, materials.trunk, casts), Part(geometry.scenery.rock, materials.rock, casts),
+            Part(geometry.scenery.wall, materials.wall, casts), Part(geometry.scenery.roof, materials.roof, casts)
+        ]
+        for part in parts {
+            guard let resource = part.mesh.resource(named: "tile") else { continue }
+            let model = ModelEntity(mesh: resource, materials: [part.material])
+            if !part.castsShadow { model.components.set(DynamicLightShadowComponent(castsShadow: false)) }
+            entity.addChild(model)
+        }
+        root.addChild(entity)
+        tiles[geometry.key]?.removeFromParent()
+        tiles[geometry.key] = entity
+    }
+
+    func installGrass(_ key: GrassKey, _ mesh: WorldMesh) {
+        buildingGrass.remove(key)
+        guard let resource = mesh.resource(named: "grass") else { return }
+        let model = ModelEntity(mesh: resource, materials: [materials.grass])
+        model.components.set(DynamicLightShadowComponent(castsShadow: false))
+        root.addChild(model)
+        grass[key]?.removeFromParent()
+        grass[key] = model
+    }
+
+    /// Everything round a point built at once, for previews and snapshots that render a single frame.
+    func loadImmediately(around x: Double, _ y: Double, levels: ClosedRange<Int> = 0...3) {
+        for key in TileKey.wanted(around: x, y) where levels.contains(key.level) && tiles[key] == nil {
+            install(TerrainTiles.build(key))
+        }
+        for key in GrassKey.wanted(around: x, y) where grass[key] == nil { installGrass(key, Grass.build(key)) }
     }
 
     func cycleCamera() {
         let all = CameraMode.allCases
         cameraMode = all[(all.firstIndex(of: cameraMode)! + 1) % all.count]
-    }
-}
-
-/// A low-poly rider on a bike, legs turning with the cranks. Local axes: -z forward, +y up.
-@MainActor
-final class RiderAvatar {
-    let root = Entity()
-    private var thighs: [ModelEntity] = []
-    private var shins: [ModelEntity] = []
-    private let bottomBracket = SIMD3<Float>(0, 0.3, 0)
-    private let hip = SIMD3<Float>(0, 0.98, 0.2)
-    private let segment: Float = 0.47
-
-    init() {
-        let frameMaterial = SimpleMaterial(color: .init(Theme.World.color(.road)), roughness: 0.4, isMetallic: true)
-        let jersey = SimpleMaterial(color: .init(Theme.World.jersey), roughness: 0.7, isMetallic: false)
-        let skin = SimpleMaterial(color: .init(Theme.World.skin), roughness: 0.8, isMetallic: false)
-        let tyre = SimpleMaterial(color: .init(Theme.World.color(.road)), roughness: 0.9, isMetallic: false)
-
-        for z: Float in [0.52, -0.52] {
-            let wheel = ModelEntity(mesh: .generateCylinder(height: 0.03, radius: 0.34), materials: [tyre])
-            wheel.position = [0, 0.34, z]
-            wheel.orientation = simd_quatf(angle: .pi / 2, axis: [0, 0, 1])
-            root.addChild(wheel)
-        }
-        func bar(_ from: SIMD3<Float>, _ to: SIMD3<Float>, _ material: SimpleMaterial, width: Float = 0.04) {
-            let entity = ModelEntity(mesh: .generateBox(size: [width, width, simd_length(to - from)]), materials: [material])
-            entity.look(at: to, from: (from + to) / 2, relativeTo: root)
-            root.addChild(entity)
-        }
-        bar([0, 0.34, 0.52], bottomBracket, frameMaterial)
-        bar(bottomBracket, [0, 0.9, 0.15], frameMaterial)
-        bar(bottomBracket, [0, 0.85, -0.42], frameMaterial)
-        bar([0, 0.9, 0.15], [0, 0.85, -0.42], frameMaterial)
-        bar([0, 0.85, -0.42], [0, 0.34, -0.52], frameMaterial)
-        bar([0, 0.9, 0.15], [0, 0.34, 0.52], frameMaterial)
-        bar([-0.2, 0.95, -0.5], [0.2, 0.95, -0.5], frameMaterial, width: 0.03)
-
-        bar(hip, [0, 1.33, -0.32], jersey, width: 0.3)
-        let head = ModelEntity(mesh: .generateSphere(radius: 0.12), materials: [skin])
-        head.position = [0, 1.47, -0.45]
-        root.addChild(head)
-        let helmet = ModelEntity(mesh: .generateSphere(radius: 0.135), materials: [jersey])
-        helmet.position = [0, 1.52, -0.43]
-        helmet.scale = [1, 0.7, 1.25]
-        root.addChild(helmet)
-        for x: Float in [-0.17, 0.17] { bar([x, 1.3, -0.3], [x * 1.1, 0.96, -0.5], skin, width: 0.07) }
-        for _ in 0..<2 {
-            let thigh = ModelEntity(mesh: .generateBox(size: [0.12, 0.12, segment]), materials: [jersey])
-            let shin = ModelEntity(mesh: .generateBox(size: [0.09, 0.09, segment]), materials: [skin])
-            root.addChild(thigh)
-            root.addChild(shin)
-            thighs.append(thigh)
-            shins.append(shin)
-        }
-        pedal(crank: 0)
-    }
-
-    /// Two-bone leg: the knee sits where thigh and shin of fixed length meet, bent forward.
-    func pedal(crank: Float) {
-        for leg in 0..<2 {
-            let angle = crank + Float(leg) * .pi
-            let x: Float = leg == 0 ? -0.11 : 0.11
-            let hipPoint = hip + SIMD3(x, 0, 0)
-            let foot = bottomBracket + SIMD3(x, -sin(angle) * 0.17, -cos(angle) * 0.17)
-            let reach = foot - hipPoint
-            let distance = min(simd_length(reach), segment * 2 - 0.01)
-            let along = simd_normalize(reach)
-            var bend = SIMD3<Float>(0, -along.z, along.y)
-            if bend.z > 0 { bend = -bend }
-            let knee = hipPoint + along * (distance / 2) + bend * sqrt(max(0, segment * segment - distance * distance / 4))
-            thighs[leg].look(at: knee, from: (hipPoint + knee) / 2, relativeTo: root)
-            shins[leg].look(at: foot, from: (knee + foot) / 2, relativeTo: root)
-        }
     }
 }

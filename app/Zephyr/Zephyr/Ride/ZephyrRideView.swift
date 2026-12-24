@@ -1,7 +1,8 @@
 // Ride/ZephyrRideView.swift
 // Zephyr
 //
-// Zephyr Ride's home: every route by style, and a workout to match to one. Riding takes over the window.
+// Zephyr Ride's home: ride free round the island, every route by style, and a workout to match to one. Riding takes
+// over the window.
 
 import SwiftUI
 import ZephyrKit
@@ -30,6 +31,7 @@ struct RoutePickerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 workoutCard
+                freeRideCard
                 HStack(spacing: Theme.Spacing.sm) {
                     chip(nil, title: "All")
                     ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
@@ -45,6 +47,26 @@ struct RoutePickerView: View {
         }
         .background(Theme.background)
         .navigationTitle("Zephyr Ride")
+    }
+
+    /// The whole island, no route: turn where you like at each junction.
+    private var freeRideCard: some View {
+        Button { app.startZephyrRide(route: AppSession.freeRideStart.route) } label: {
+            HStack(spacing: Theme.Spacing.md) {
+                Image(systemName: "map").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Free ride").font(.headline).foregroundStyle(Theme.textPrimary)
+                    Text("Roam Aeolia from Market Square: pick your turn at each junction with the arrow keys.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "play.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Free ride round the island")
     }
 
     /// A workout waiting from its detail page, or today's planned ride, matched to a route.

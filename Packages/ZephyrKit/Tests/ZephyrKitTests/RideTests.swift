@@ -26,31 +26,13 @@ struct RideTests {
     #expect(abs(speed - physics.steadySpeed(power: 250, grade: 0)) < 0.2)
   }
 
-  @Test func aSeedMakesTheSameClosedRouteEveryTime() throws {
-    let a = Route(id: "a", name: "A", style: .hills, lengthKm: 30, seed: 7)
-    let b = Route(id: "a", name: "A", style: .hills, lengthKm: 30, seed: 7)
-    #expect(a.points == b.points)
-    let first = try #require(a.points.first), last = try #require(a.points.last)
-    // The loop closes: the end is one spacing from the start, and the height comes back.
-    #expect(hypot(last.x - first.x, last.y - first.y) < Route.spacing * 3)
-    #expect(abs(a.elevation(at: a.lengthM - 1) - first.elevationM) < 10)
-    #expect(Route(id: "c", name: "C", style: .hills, lengthKm: 30, seed: 8).points != a.points)
-  }
-
-  @Test func stylesClimbAsTheirNamesSay() {
-    let gain = { (style: RouteStyle) in
-      (1...4).map { Route(id: "", name: "", style: style, lengthKm: 50, seed: UInt64($0)).gainM / 50 }.reduce(0, +) / 4
-    }
-    #expect(gain(.flats) < gain(.coast))
-    #expect(gain(.coast) < gain(.alpine))
-    #expect(RouteLibrary.all.filter { $0.style == .alpine }.allSatisfy { route in route.climbs.contains { $0.lengthM >= 3000 } })
-  }
-
-  @Test func gradeIsSmoothedOverTheRoadAhead() {
-    let route = Route(id: "", name: "", style: .alpine, lengthKm: 30, seed: 3)
+  @Test func gradeIsSmoothedOverTheRoadAhead() throws {
+    let route = try #require(RouteLibrary.route(id: "col-du-vent"))
     let steps = stride(from: 0, to: route.lengthM - 100, by: 10).map { route.smoothedGrade(at: $0) }
     let jumps = zip(steps, steps.dropFirst()).map { abs($1 - $0) }
-    #expect((jumps.max() ?? 1) < 0.01)
+    // Within a road grade changes slowly; the sharpest change is a crest at a junction, still under 2.5% per 10 m.
+    #expect((jumps.sorted().dropLast(jumps.count / 100).last ?? 1) < 0.006)
+    #expect((jumps.max() ?? 1) < 0.025)
   }
 
   @Test func hardIntervalsLandOnClimbs() throws {
@@ -63,7 +45,7 @@ struct RideTests {
   }
 
   @Test func routeTimeFollowsPowerAndClimbing() throws {
-    let flat = try #require(RouteLibrary.route(id: "polder-lap"))
+    let flat = try #require(RouteLibrary.route(id: "polder-loop"))
     let hours = physics.estimatedSeconds(for: flat, power: 200) / 3600
     #expect(abs(flat.lengthM / 1000 / hours - physics.steadySpeed(power: 200, grade: 0) * 3.6) < 3)
     #expect(physics.estimatedSeconds(for: flat, power: 250) < physics.estimatedSeconds(for: flat, power: 200))

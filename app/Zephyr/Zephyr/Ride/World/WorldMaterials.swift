@@ -1,0 +1,185 @@
+// Ride/World/WorldMaterials.swift
+// Zephyr
+//
+// The world's materials: World.metal's surfaces reading a palette texture built from Theme.World, plus the sky,
+// painted once into an image that is both the dome round the camera and the light the scene is lit by.
+
+import CoreGraphics
+import Foundation
+import Metal
+import RealityKit
+import simd
+import SwiftUI
+import ZephyrKit
+
+@MainActor
+final class WorldMaterials {
+    let terrain: any RealityKit.Material
+    let road: any RealityKit.Material
+    let water: any RealityKit.Material
+    let foliage: any RealityKit.Material
+    let conifer: any RealityKit.Material
+    let grass: any RealityKit.Material
+    let trunk: any RealityKit.Material
+    let rock: any RealityKit.Material
+    let wall: any RealityKit.Material
+    let roof: any RealityKit.Material
+
+    /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows.
+    static let sunDirection = simd_normalize(SIMD3<Float>(-0.45, 0.5, 0.74))
+
+    init() {
+        let palette = Self.paletteTexture()
+        let library = MTLCreateSystemDefaultDevice()?.makeDefaultLibrary()
+        func custom(_ shader: String, sway: Bool = false, value: SIMD4<Float> = .zero, fallback: Color,
+                    doubleSided: Bool = false) -> any RealityKit.Material {
+            guard let library, let palette else { return SimpleMaterial(color: .init(fallback), isMetallic: false) }
+            do {
+                let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
+                let modifier = sway ? CustomMaterial.GeometryModifier(named: "windSway", in: library) : nil
+                var material = try CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit)
+                material.custom.texture = .init(palette)
+                material.custom.value = value
+                if doubleSided { material.faceCulling = .none }
+                return material
+            } catch {
+                return SimpleMaterial(color: .init(fallback), isMetallic: false)
+            }
+        }
+        func solid(_ color: Color, roughness: Float) -> any RealityKit.Material {
+            let c = color.resolve(in: EnvironmentValues())
+            return custom("solidSurface", value: SIMD4(c.linearRed, c.linearGreen, c.linearBlue, roughness), fallback: color)
+        }
+        terrain = custom("terrainSurface", fallback: Theme.World.paint(.grass))
+        road = custom("roadSurface", fallback: Theme.World.paint(.road))
+        water = custom("waterSurface", fallback: Theme.World.paint(.water))
+        foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage))
+        conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer))
+        grass = Self.grassMaterial(library: library, palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)),
+                                                                                         isMetallic: false)
+        trunk = solid(Theme.World.trunk, roughness: 0.9)
+        rock = solid(Theme.World.paint(.rock), roughness: 0.85)
+        wall = solid(Theme.World.wall, roughness: 0.8)
+        roof = solid(Theme.World.roof, roughness: 0.7)
+    }
+
+    static func grassMaterial(library: (any MTLLibrary)?, palette: TextureResource?) -> CustomMaterial? {
+        guard let library, let palette, let image = GrassTexture.image(),
+              let blades = try? TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
+        else { return nil }
+        let surface = CustomMaterial.SurfaceShader(named: "grassCardSurface", in: library)
+        let modifier = CustomMaterial.GeometryModifier(named: "windSway", in: library)
+        guard var material = try? CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit) else {
+            return nil
+        }
+        material.baseColor.texture = .init(blades)
+        material.custom.texture = .init(palette)
+        material.custom.value = [2, 0.07, 0, 0]
+        return material
+    }
+
+    /// One texel per paint, in WorldPaint order.
+    static func paletteTexture() -> TextureResource? {
+        let paints = WorldPaint.allCases
+        var bytes = [UInt8]()
+        for paint in paints {
+            let c = Theme.World.paint(paint).resolve(in: EnvironmentValues())
+            bytes += [c.red, c.green, c.blue].map { UInt8(max(0, min(255, ($0 * 255).rounded()))) } + [255]
+        }
+        guard let image = rgbaImageNonisolated(bytes, width: paints.count, height: 1) else { return nil }
+        return try? TextureResource(image: image, options: .init(semantic: .color))
+    }
+}
+
+/// The sky as an equirectangular image: deep blue overhead fading to haze at the horizon, the sun's glow, and a few
+/// fair-weather clouds. Rows run from straight up (top) to straight down (bottom); columns go round from +x.
+nonisolated enum SkyPainter {
+    struct Palette: Sendable {
+        let zenith: SIMD3<Float>
+        let haze: SIMD3<Float>
+        let sun: SIMD3<Float>
+    }
+
+    @MainActor
+    static var palette: Palette {
+        func rgb(_ color: Color) -> SIMD3<Float> {
+            let c = color.resolve(in: EnvironmentValues())
+            return SIMD3(c.red, c.green, c.blue)
+        }
+        return Palette(zenith: rgb(Theme.World.sky), haze: rgb(Theme.World.paint(.haze)), sun: rgb(Theme.World.sun))
+    }
+
+    static func image(width: Int, height: Int, palette: Palette, sun: SIMD3<Float>) -> CGImage? {
+        var bytes = [UInt8](repeating: 255, count: width * height * 4)
+        for row in 0..<height {
+            let lat = (0.5 - (Float(row) + 0.5) / Float(height)) * .pi
+            for column in 0..<width {
+                let lon = (Float(column) + 0.5) / Float(width) * 2 * .pi
+                let dir = SIMD3(cos(lon) * cos(lat), sin(lat), sin(lon) * cos(lat))
+                let c = color(dir, palette: palette, sun: sun)
+                let k = (row * width + column) * 4
+                bytes[k] = UInt8(max(0, min(255, c.x * 255)))
+                bytes[k + 1] = UInt8(max(0, min(255, c.y * 255)))
+                bytes[k + 2] = UInt8(max(0, min(255, c.z * 255)))
+            }
+        }
+        return WorldMaterials.rgbaImageNonisolated(bytes, width: width, height: height)
+    }
+
+    static func color(_ dir: SIMD3<Float>, palette: Palette, sun: SIMD3<Float>) -> SIMD3<Float> {
+        let e = dir.y
+        var sky: SIMD3<Float>
+        if e < 0 {
+            sky = palette.haze * (0.92 - min(0.25, -e * 0.6))
+        } else {
+            sky = simd_mix(palette.haze, palette.zenith, SIMD3(repeating: pow(e, 0.5)))
+        }
+        let toSun = max(0, simd_dot(dir, sun))
+        sky += palette.sun * (pow(toSun, 8) * 0.25 + pow(toSun, 60) * 0.35)
+        if e > 0.015 {
+            // Clouds on a plane overhead, thinning towards the horizon where they would crowd together.
+            let p = SIMD2(dir.x, dir.z) / (e + 0.12) * 1.6
+            let n = Float(Noise.fbm(Double(p.x), Double(p.y), octaves: 5, seed: 77))
+            let cover = smoothstep(0.18, 0.5, Double(n)) * smoothstep(0.015, 0.2, Double(e))
+            let lit = simd_mix(palette.haze * 0.92, simd_mix(SIMD3(repeating: 1), palette.sun, SIMD3(repeating: 0.3)),
+                               SIMD3(repeating: 0.55 + 0.45 * toSun))
+            sky = simd_mix(sky, lit, SIMD3(repeating: Float(cover) * 0.9))
+        }
+        sky += palette.sun * pow(toSun, 2500) * 3
+        return sky
+    }
+}
+
+nonisolated extension WorldMaterials {
+    static func rgbaImageNonisolated(_ bytes: [UInt8], width: Int, height: Int) -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                       space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+}
+
+nonisolated extension WorldMesh {
+    /// A sphere seen from inside, its uv matching SkyPainter's image.
+    static func skyDome(radius: Float, rings: Int = 32, segments: Int = 64) -> WorldMesh {
+        var mesh = WorldMesh()
+        for r in 0...rings {
+            let v = Float(r) / Float(rings), lat = (0.5 - v) * .pi
+            for s in 0...segments {
+                let u = Float(s) / Float(segments), lon = u * 2 * .pi
+                let dir = SIMD3(cos(lon) * cos(lat), sin(lat), sin(lon) * cos(lat))
+                mesh.vertex(dir * radius, -dir, SIMD2(u, 1 - v))
+            }
+        }
+        let row = UInt32(segments + 1)
+        for r in 0..<UInt32(rings) {
+            for s in 0..<UInt32(segments) {
+                let a = r * row + s, b = a + 1, c = a + row + 1, d = a + row
+                mesh.triangle(a, c, b)
+                mesh.triangle(a, d, c)
+            }
+        }
+        return mesh
+    }
+}

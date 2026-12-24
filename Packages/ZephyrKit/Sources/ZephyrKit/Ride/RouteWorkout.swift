@@ -1,7 +1,7 @@
 import Foundation
 
 /// A workout laid along a route: where each interval will fall, picked so the hard ones land on climbs.
-public struct RouteWorkout: Hashable, Sendable {
+nonisolated public struct RouteWorkout: Hashable, Sendable {
   public struct Placement: Hashable, Sendable {
     public let startM: Double
     public let endM: Double
