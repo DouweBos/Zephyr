@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct WeatherTests {
+  init() { TestCatalog.load() }
+
   let calendar = Calendar.training
   var saturday: Date {
     calendar.nextDate(after: Date(timeIntervalSince1970: 1_767_000_000), matching: DateComponents(weekday: 7), matchingPolicy: .nextTime)!
@@ -68,8 +70,8 @@ struct WeatherTests {
     #expect(indoor.sessions[0].durationMinutes < 120)
   }
 
-  @Test func strengthSwapIsLoadEquivalent() {
-    let pick = StrengthLibrary.closest(toTSS: 45, preferring: .foundation)
+  @Test func strengthSwapIsLoadEquivalent() throws {
+    let pick = try #require(StrengthLibrary.closest(toTSS: 45, preferring: .foundation))
     #expect(abs(pick.estimatedTSS - 45) < 25)
   }
 }

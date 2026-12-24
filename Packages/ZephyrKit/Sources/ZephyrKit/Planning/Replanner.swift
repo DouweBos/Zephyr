@@ -153,6 +153,8 @@ public enum PlanGenerator {
   ) -> TrainingPlan {
     let currentStart = calendar.startOfWeek(for: today)
     var plan = plan ?? TrainingPlan(anchor: currentStart, weeks: [])
+    // Without a catalog there's nothing to plan with; weeks fill in once it arrives.
+    guard WorkoutLibrary.isLoaded else { return plan }
     var projected = fitness
     for offset in 0...weeksAhead {
       guard let start = calendar.date(byAdding: .day, value: 7 * offset, to: currentStart) else { continue }
@@ -183,6 +185,7 @@ public enum PlanGenerator {
   public static func regenerateCurrentWeek(
     _ plan: TrainingPlan, profile: AthleteProfile, fitness: Double, today: Date, calendar: Calendar = .training
   ) -> TrainingPlan {
+    guard WorkoutLibrary.isLoaded else { return plan }
     var plan = plan
     let start = calendar.startOfWeek(for: today)
     let position = Periodization.position(of: start, anchor: plan.anchor, calendar: calendar)

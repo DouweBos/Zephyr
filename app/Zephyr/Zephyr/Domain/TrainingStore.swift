@@ -40,6 +40,11 @@ final class TrainingStore {
         if onboarded { refreshPlan() }
     }
 
+    /// A new catalog arrived: fill in weeks that couldn't be planned without one.
+    func catalogDidChange() {
+        if onboarded { refreshPlan() }
+    }
+
     // MARK: - Derived
 
     /// The FTP everything is scaled to: the rider's own number, else the estimate, else a conservative default.

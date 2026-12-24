@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct TestRideTests {
+  init() { TestCatalog.load() }
+
   @Test func allOutStepsReleaseTheTrainer() throws {
     let template = try #require(WorkoutLibrary.template(id: "test-ftp20"))
     var player = WorkoutPlayer(template: template, ftp: 250)

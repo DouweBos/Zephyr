@@ -1,4 +1,5 @@
 import { authenticate } from "./auth";
+import { getCatalog } from "./catalog";
 import type { Ctx, WaitUntil } from "./context";
 import type { Env } from "./env";
 import { getFit, putFit } from "./fit";
@@ -32,6 +33,7 @@ const HOOKS: [string, Limit] = ["webhook", LIMITS.webhookPerIp];
 
 const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/v1\/config$/, handler: config, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/v1\/catalog$/, handler: getCatalog, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/v1\/me$/, handler: me, auth: true },
   { method: "PUT", pattern: /^\/v1\/sync$/, handler: putSync, auth: true },
   { method: "GET", pattern: /^\/v1\/sync$/, handler: getSync, auth: true },

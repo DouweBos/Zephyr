@@ -9,7 +9,8 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "noUncheckedIndexedAccess": false
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  "include": ["src", "test", "catalog", "vitest.config.ts"]
 }

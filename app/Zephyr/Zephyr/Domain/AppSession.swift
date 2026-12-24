@@ -11,6 +11,7 @@ import ZephyrKit
 @MainActor
 @Observable
 final class AppSession {
+    let catalog: CatalogStore
     let training: TrainingStore
     let connections: ConnectionsStore
     let weather: WeatherStore
@@ -37,8 +38,9 @@ final class AppSession {
         var template: StrengthSessionTemplate
     }
 
-    init(training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore, account: AccountStore,
-         trainer: any TrainerControlling, isMock: Bool) {
+    init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore,
+         account: AccountStore, trainer: any TrainerControlling, isMock: Bool) {
+        self.catalog = catalog
         self.training = training
         self.connections = connections
         self.weather = weather
@@ -47,16 +49,20 @@ final class AppSession {
         self.isMock = isMock
         showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
+        catalog.onChange = { [weak training] in training?.catalogDidChange() }
     }
 
     // MARK: - Factories
 
     static func live() -> AppSession {
-        let training = TrainingStore(store: FileLocalStore())
         let auth = ClerkAccountAuth()
         let api = ZephyrAPI(baseURL: AppConfig.apiBaseURL) { [auth] in try await auth.token() }
+        // The catalog loads first: plans are built from it.
+        let catalog = CatalogStore(api: api, cacheURL: CatalogStore.liveCacheURL)
+        let training = TrainingStore(store: FileLocalStore())
         let providers: [ProviderConnection] = ProviderID.allCases.map { WorkerConnection($0, api: api) }
         return AppSession(
+            catalog: catalog,
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
@@ -68,14 +74,16 @@ final class AppSession {
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
                      transport: any HTTPTransport = OfflineTransport()) -> AppSession {
-        let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
         let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
+        let catalog = CatalogStore(api: api, cacheURL: nil, cached: MockCatalog.catalog)
+        let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
         let providers: [ProviderConnection] = [
             MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
             MockConnection(.garmin, connected: true),
             MockConnection(.zwift, connected: false)
         ]
         return AppSession(
+            catalog: catalog,
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
@@ -125,6 +133,7 @@ final class AppSession {
     func start() async {
         if let tab = LaunchOptions.tab { selectedTab = tab }
         if LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
+        await catalog.refresh()
         await account.load()
         async let weatherRefresh: Void = weather.refresh()
         async let statuses: Void = connections.refreshStatuses()
@@ -254,8 +263,9 @@ final class AppSession {
     }
 
     func startStrength(_ session: PlannedSession?) {
-        let template = session.flatMap { StrengthLibrary.session(id: $0.kind.templateID) }
+        guard let template = session.flatMap({ StrengthLibrary.session(id: $0.kind.templateID) })
             ?? StrengthLibrary.closest(toTSS: 35, preferring: training.currentWeek?.phase == .build ? .maintenance : .foundation)
+        else { return }
         strength = StrengthSessionTarget(session: session, template: template)
     }
 

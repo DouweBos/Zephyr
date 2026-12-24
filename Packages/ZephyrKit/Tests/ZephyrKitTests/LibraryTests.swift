@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct LibraryTests {
+  init() { TestCatalog.load() }
+
   @Test func notationParsesRepeatsRampsAndCadence() throws {
     let steps = try WorkoutNotation.parse("wu10 3x(12@88-93, 5@55) 30s@150r100 cd8")
     #expect(steps.count == 1 + 6 + 1 + 1)
@@ -13,13 +15,21 @@ struct LibraryTests {
     #expect(steps.last?.kind == .cooldown)
   }
 
+  @Test func catalogRoundTripsAndReplacesTheLibrary() throws {
+    let catalog = WorkoutLibrary.catalog
+    #expect(try WorkoutCatalog.decode(catalog.encoded()) == catalog)
+    let one = WorkoutCatalog(version: "t", workouts: [catalog.workouts[0]], exercises: [], strengthSessions: [])
+    #expect(one.workouts[0].derivesLengths == false, "recovery keeps its written length")
+    #expect(!catalog.strengthSessions.isEmpty && catalog.exercises.count >= 10)
+  }
+
   @Test func notationRejectsGarbage() {
     #expect(throws: WorkoutNotation.ParseError.self) { try WorkoutNotation.parse("3x(12@88") }
     #expect(throws: WorkoutNotation.ParseError.self) { try WorkoutNotation.parse("hello") }
   }
 
   @Test func libraryHasAboutOneHundredFiftySessionsAcrossEveryCategory() {
-    #expect(WorkoutLibrary.base.count == WorkoutLibrary.entries.count)
+    #expect(WorkoutLibrary.catalog.workouts.allSatisfy { (try? WorkoutNotation.parse($0.notation)) != nil })
     #expect(WorkoutLibrary.families.count >= 250)
     #expect(Set(WorkoutLibrary.all.map(\.id)).count == WorkoutLibrary.all.count)
     for category in WorkoutCategory.allCases {

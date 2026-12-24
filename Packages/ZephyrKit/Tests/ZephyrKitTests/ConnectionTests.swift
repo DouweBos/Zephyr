@@ -15,6 +15,21 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
 }
 
 struct ConnectionTests {
+  init() { TestCatalog.load() }
+
+  @Test func catalogIsFetchedWithoutATokenAndSkippedWhenUnchanged() async throws {
+    let stub = StubTransport()
+    let json = String(decoding: try WorkoutLibrary.catalog.encoded(), as: UTF8.self)
+    stub.responses["GET /v1/catalog"] = (200, json)
+    let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.test")!, transport: stub) { nil }
+    let fetched = try #require(try await api.catalog(etag: nil))
+    #expect(fetched.catalog.workouts.count == WorkoutLibrary.catalog.workouts.count)
+    #expect(stub.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    stub.responses["GET /v1/catalog"] = (304, "")
+    #expect(try await api.catalog(etag: "\"abc\"") == nil)
+    #expect(stub.requests[1].value(forHTTPHeaderField: "If-None-Match") == "\"abc\"")
+  }
+
   static let workerActivity = """
     {"activities":[{"id":"strava-1","source":"strava","externalId":"1","name":"Morning Ride","sport":"ride",
     "startDate":"2026-12-20T08:00:00Z","durationSec":3600,"movingSec":3500,"distanceM":30000,"elevationM":300,

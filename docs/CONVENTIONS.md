@@ -59,7 +59,7 @@ Inject them with `.environment()` and read them with `@Environment(Type.self)`, 
 
 Model types crossing protocol boundaries are `struct` or `enum` and `Sendable`: `Activity`, `PlannedSession`,
 `TrainingWeek`, `WorkoutTemplate`, `StrengthLog`, `HourlyForecast`. Never expose mutable reference types from
-protocol methods. Workouts are data: `WorkoutNotation` strings in `WorkoutLibrary`.
+protocol methods. Workouts are data: `WorkoutNotation` strings in `worker/catalog/catalog.json`, loaded into `WorkoutLibrary` from `/v1/catalog`.
 
 ---
 

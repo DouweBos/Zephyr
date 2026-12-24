@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { makeService } from "./helpers";
+
+describe("catalog", () => {
+  it("serves the workouts without an account, cached by content", async () => {
+    const svc = makeService();
+    const res = await svc.call("GET", "/v1/catalog");
+    expect(res.status).toBe(200);
+    expect(res.json.workouts.length).toBeGreaterThan(250);
+    expect(res.json.strengthSessions.length).toBeGreaterThan(0);
+    expect(res.json.exercises.length).toBeGreaterThan(0);
+    const tag = res.headers.get("etag");
+    expect(tag).toMatch(/^"[0-9a-f]{24}"$/);
+    const again = await svc.call("GET", "/v1/catalog", { headers: { "if-none-match": tag! } });
+    expect(again.status).toBe(304);
+  });
+
+  it("holds unique ids and the fields the app needs", async () => {
+    const { json } = await makeService().call("GET", "/v1/catalog");
+    const ids = json.workouts.map((w: { id: string }) => w.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const w of json.workouts) {
+      expect(typeof w.name).toBe("string");
+      expect(typeof w.notation).toBe("string");
+      expect(typeof w.category).toBe("string");
+    }
+  });
+});

@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct DashboardTests {
+  init() { TestCatalog.load() }
+
   let start = Date(timeIntervalSince1970: 1_767_000_000)
 
   func series(_ daily: [Double]) -> [FitnessPoint] {

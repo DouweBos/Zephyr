@@ -36,8 +36,9 @@ public enum SwapAdvisor {
     var options: [SwapOption] = []
     if profile.hasSmartTrainer { options.append(.indoor) }
     let phase: StrengthPhase = week.phase == .base ? .foundation : .maintenance
-    let strength = StrengthLibrary.closest(toTSS: session.plannedTSS, preferring: phase)
-    options.append(.strength(templateID: strength.id, tss: strength.estimatedTSS))
+    if let strength = StrengthLibrary.closest(toTSS: session.plannedTSS, preferring: phase) {
+      options.append(.strength(templateID: strength.id, tss: strength.estimatedTSS))
+    }
     for day in week.days where day > session.date && calendar.startOfDay(for: day) >= calendar.startOfDay(for: today) {
       let minutes = profile.minutes(on: Weekday(date: day, calendar: calendar))
       guard minutes >= session.durationMinutes else { continue }

@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct MetricsTests {
+  init() { TestCatalog.load() }
+
   @Test func steadyHourAtFTPIsOneHundredTSS() {
     let power = Array(repeating: 250.0, count: 3600)
     let np = TrainingLoad.normalizedPower(power)!

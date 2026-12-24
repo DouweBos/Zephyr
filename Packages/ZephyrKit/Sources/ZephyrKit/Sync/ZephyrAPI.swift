@@ -115,6 +115,16 @@ public final class ZephyrAPI: Sendable {
 
   public func config() async throws -> ServerConfig { try await get("v1/config", authenticated: false) }
 
+  /// The public workout catalog; nil when the server's copy still matches `etag`.
+  public func catalog(etag: String?) async throws -> (catalog: WorkoutCatalog, data: Data, etag: String?)? {
+    var request = try await request("GET", "v1/catalog", authenticated: false)
+    if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+    let (data, response) = try await transport.send(request)
+    if response.statusCode == 304 { return nil }
+    guard (200..<300).contains(response.statusCode) else { throw APIError.server(status: response.statusCode, code: "catalog") }
+    return (try WorkoutCatalog.decode(data), data, response.value(forHTTPHeaderField: "ETag"))
+  }
+
   public func pull(since: Double) async throws -> (records: [SyncRecord], now: Double) {
     struct Response: Decodable { var records: [SyncRecord]; var now: Double }
     let response: Response = try await get("v1/sync?since=\(Int(since))")

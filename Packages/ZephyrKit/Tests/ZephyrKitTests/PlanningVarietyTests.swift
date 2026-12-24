@@ -3,6 +3,8 @@ import Testing
 @testable import ZephyrKit
 
 struct PlanningVarietyTests {
+  init() { TestCatalog.load() }
+
   let calendar = Calendar.training
   var monday: Date { calendar.startOfWeek(for: Date(timeIntervalSince1970: 1_767_000_000)) }
 

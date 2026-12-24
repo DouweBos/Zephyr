@@ -15,6 +15,8 @@ final class TestPage: RemotePage {
 
 @MainActor
 struct DeviceTests {
+  init() { TestCatalog.load() }
+
   @Test func framesSplitAtNineteenBytesAndReassemble() {
     let message = "G|0|Workout|3|skip|Skip|erg|Pause ERG|up|+5%"
     let frames = RemoteProtocol.frames(for: message)

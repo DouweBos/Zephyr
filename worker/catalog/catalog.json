@@ -1,0 +1,2821 @@
+{
+  "exercises" : [
+    {
+      "id" : "squat",
+      "pattern" : "squat",
+      "variants" : {
+        "gym" : {
+          "cue" : "Brace, sit between the hips, drive up through the whole foot.",
+          "isLoaded" : true,
+          "name" : "Back Squat"
+        },
+        "home" : {
+          "cue" : "Hold the weight at your chest, elbows inside the knees.",
+          "isLoaded" : true,
+          "name" : "Goblet Squat"
+        },
+        "none" : {
+          "cue" : "Three seconds down, one second pause, fast up.",
+          "isLoaded" : false,
+          "name" : "Tempo Squat"
+        }
+      }
+    },
+    {
+      "id" : "deadlift",
+      "pattern" : "hinge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hips back, flat back, push the floor away.",
+          "isLoaded" : true,
+          "name" : "Trap-Bar Deadlift"
+        },
+        "home" : {
+          "cue" : "Soft knees, hinge until you feel the hamstrings.",
+          "isLoaded" : true,
+          "name" : "Kettlebell Romanian Deadlift"
+        },
+        "none" : {
+          "cue" : "Reach long from head to heel, hips square.",
+          "isLoaded" : false,
+          "name" : "Single-Leg Hip Hinge"
+        }
+      }
+    },
+    {
+      "id" : "split-squat",
+      "pattern" : "lunge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Rear foot on a bench, front shin near vertical.",
+          "isLoaded" : true,
+          "name" : "Bulgarian Split Squat"
+        },
+        "home" : {
+          "cue" : "Step back, drop the back knee, drive through the front heel.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Reverse Lunge"
+        },
+        "none" : {
+          "cue" : "Controlled down, powerful up, stay tall.",
+          "isLoaded" : false,
+          "name" : "Reverse Lunge"
+        }
+      }
+    },
+    {
+      "id" : "step-up",
+      "pattern" : "stepUp",
+      "variants" : {
+        "gym" : {
+          "cue" : "Knee-height box, no push from the back leg.",
+          "isLoaded" : true,
+          "name" : "Barbell Step-Up"
+        },
+        "home" : {
+          "cue" : "A sturdy bench or stair; finish tall at the top.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Step-Up"
+        },
+        "none" : {
+          "cue" : "Slow on the way down, the working leg does it all.",
+          "isLoaded" : false,
+          "name" : "Chair Step-Up"
+        }
+      }
+    },
+    {
+      "id" : "hip-thrust",
+      "pattern" : "hip",
+      "variants" : {
+        "gym" : {
+          "cue" : "Shoulders on the bench, ribs down, squeeze at the top.",
+          "isLoaded" : true,
+          "name" : "Barbell Hip Thrust"
+        },
+        "home" : {
+          "cue" : "Weight on the hips, pause for a second at the top.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Hip Thrust"
+        },
+        "none" : {
+          "cue" : "Push through the heel, keep the hips level.",
+          "isLoaded" : false,
+          "name" : "Single-Leg Glute Bridge"
+        }
+      }
+    },
+    {
+      "id" : "calf-raise",
+      "pattern" : "calf",
+      "variants" : {
+        "gym" : {
+          "cue" : "Full range, pause at the top.",
+          "isLoaded" : true,
+          "name" : "Standing Calf Raise"
+        },
+        "home" : {
+          "cue" : "Hold a dumbbell, heel below the step.",
+          "isLoaded" : true,
+          "name" : "Single-Leg Calf Raise"
+        },
+        "none" : {
+          "cue" : "On a step, slow on the way down.",
+          "isLoaded" : false,
+          "name" : "Single-Leg Calf Raise"
+        }
+      }
+    },
+    {
+      "id" : "plank",
+      "pattern" : "core",
+      "variants" : {
+        "gym" : {
+          "cue" : "Plate on the back, straight line from head to heel.",
+          "isLoaded" : true,
+          "name" : "Weighted Plank"
+        },
+        "home" : {
+          "cue" : "Elbows under shoulders, squeeze glutes and quads.",
+          "isLoaded" : false,
+          "name" : "Plank"
+        },
+        "none" : {
+          "cue" : "Elbows under shoulders, squeeze glutes and quads.",
+          "isLoaded" : false,
+          "name" : "Plank"
+        }
+      }
+    },
+    {
+      "id" : "side-plank",
+      "pattern" : "core",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hips high, top arm to the ceiling.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        },
+        "home" : {
+          "cue" : "Hips high, top arm to the ceiling.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        },
+        "none" : {
+          "cue" : "Hips high, top arm to the ceiling.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        }
+      }
+    },
+    {
+      "id" : "anti-rotation",
+      "pattern" : "core",
+      "variants" : {
+        "gym" : {
+          "cue" : "Press out and hold; don't let the cable turn you.",
+          "isLoaded" : true,
+          "name" : "Cable Pallof Press"
+        },
+        "home" : {
+          "cue" : "Press out and hold; don't let the band turn you.",
+          "isLoaded" : false,
+          "name" : "Band Pallof Press"
+        },
+        "none" : {
+          "cue" : "Opposite arm and leg long, hips still.",
+          "isLoaded" : false,
+          "name" : "Bird Dog"
+        }
+      }
+    },
+    {
+      "id" : "dead-bug",
+      "pattern" : "core",
+      "variants" : {
+        "gym" : {
+          "cue" : "Lower back pressed down, breathe out as you extend.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        },
+        "home" : {
+          "cue" : "Lower back pressed down, breathe out as you extend.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        },
+        "none" : {
+          "cue" : "Lower back pressed down, breathe out as you extend.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        }
+      }
+    },
+    {
+      "id" : "box-jump",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Jump up, land soft, step down. Quality over height.",
+          "isLoaded" : false,
+          "name" : "Box Jump"
+        },
+        "home" : {
+          "cue" : "Quarter squat, explode, land quietly.",
+          "isLoaded" : false,
+          "name" : "Squat Jump"
+        },
+        "none" : {
+          "cue" : "Quarter squat, explode, land quietly.",
+          "isLoaded" : false,
+          "name" : "Squat Jump"
+        }
+      }
+    },
+    {
+      "id" : "skater",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Bound sideways, stick each landing for a second.",
+          "isLoaded" : false,
+          "name" : "Skater Bound"
+        },
+        "home" : {
+          "cue" : "Bound sideways, stick each landing for a second.",
+          "isLoaded" : false,
+          "name" : "Skater Bound"
+        },
+        "none" : {
+          "cue" : "Bound sideways, stick each landing for a second.",
+          "isLoaded" : false,
+          "name" : "Skater Bound"
+        }
+      }
+    },
+    {
+      "id" : "pogo",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Stiff ankles, quick contacts.",
+          "isLoaded" : false,
+          "name" : "Pogo Hops"
+        },
+        "home" : {
+          "cue" : "Stiff ankles, quick contacts.",
+          "isLoaded" : false,
+          "name" : "Pogo Hops"
+        },
+        "none" : {
+          "cue" : "Stiff ankles, quick contacts.",
+          "isLoaded" : false,
+          "name" : "Pogo Hops"
+        }
+      }
+    }
+  ],
+  "strengthSessions" : [
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "deadlift",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "step-up",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-foundation-a",
+      "name" : "Foundation A",
+      "phase" : "foundation",
+      "summary" : "Heavy squats and hinges with core: the base-phase staple."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "box-jump",
+          "isTimed" : false,
+          "reps" : 5,
+          "restSec" : 90,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "split-squat",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 120,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "calf-raise",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "dead-bug",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-foundation-b",
+      "name" : "Foundation B",
+      "phase" : "foundation",
+      "summary" : "Single-leg strength and power for climbing and sprinting."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "pogo",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 60,
+          "rpe" : 5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "skater",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 60,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 180,
+          "rpe" : 8,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "deadlift",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 180,
+          "rpe" : 8,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-power",
+      "name" : "Power",
+      "phase" : "foundation",
+      "summary" : "Plyometrics into heavy lifts: turns strength into watts."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 150,
+          "rpe" : 8,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "deadlift",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 150,
+          "rpe" : 8,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "box-jump",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 90,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 40,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-maintenance",
+      "name" : "Maintenance",
+      "phase" : "maintenance",
+      "summary" : "Short and heavy: keeps the strength without tiring your legs for the bike."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "split-squat",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 120,
+          "rpe" : 8,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "step-up",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-maintenance-single-leg",
+      "name" : "Single-Leg Maintenance",
+      "phase" : "maintenance",
+      "summary" : "Single-leg work at low volume for balance between the legs."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "dead-bug",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 4,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 45,
+          "rpe" : 4,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-mobility",
+      "name" : "Core & Mobility",
+      "phase" : "mobility",
+      "summary" : "Easy core work for recovery weeks."
+    }
+  ],
+  "version" : "1",
+  "workouts" : [
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-30",
+      "name" : "Easy Spin 30",
+      "notation" : "wu5 20@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-40",
+      "name" : "Easy Spin 40",
+      "notation" : "wu5 30@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-45",
+      "name" : "Easy Spin 45",
+      "notation" : "wu5 35@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-50",
+      "name" : "Easy Spin 50",
+      "notation" : "wu5 40@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-60",
+      "name" : "Easy Spin 60",
+      "notation" : "wu5 50@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "recovery",
+      "family" : "rec",
+      "id" : "rec-75",
+      "name" : "Easy Spin 75",
+      "notation" : "wu5 65@50r90 cd5",
+      "summary" : "Very easy, high cadence. Flushes the legs without adding fatigue."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-45",
+      "name" : "Endurance 45",
+      "notation" : "wu10 30@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-60",
+      "name" : "Endurance 60",
+      "notation" : "wu10 45@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-75",
+      "name" : "Endurance 75",
+      "notation" : "wu10 60@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-90",
+      "name" : "Endurance 90",
+      "notation" : "wu10 75@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-105",
+      "name" : "Endurance 105",
+      "notation" : "wu10 90@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-120",
+      "name" : "Endurance 120",
+      "notation" : "wu10 105@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-150",
+      "name" : "Endurance 150",
+      "notation" : "wu10 135@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-180",
+      "name" : "Endurance 180",
+      "notation" : "wu10 165@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-210",
+      "name" : "Endurance 210",
+      "notation" : "wu10 195@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-240",
+      "name" : "Endurance 240",
+      "notation" : "wu10 225@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-270",
+      "name" : "Endurance 270",
+      "notation" : "wu10 255@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end",
+      "id" : "end-300",
+      "name" : "Endurance 300",
+      "notation" : "wu10 285@68 cd5",
+      "summary" : "Steady zone 2. The foundation everything else is built on."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad",
+      "id" : "end-cad-60",
+      "name" : "Cadence Builder 60",
+      "notation" : "wu10 12@66 5x(1@66r110, 2@66) 13@66 cd10",
+      "summary" : "Endurance with high-cadence spells to smooth out your pedal stroke."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad",
+      "id" : "end-cad-90",
+      "name" : "Cadence Builder 90",
+      "notation" : "wu10 27@66 5x(1@66r110, 2@66) 28@66 cd10",
+      "summary" : "Endurance with high-cadence spells to smooth out your pedal stroke."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad",
+      "id" : "end-cad-120",
+      "name" : "Cadence Builder 120",
+      "notation" : "wu10 42@66 5x(1@66r110, 2@66) 43@66 cd10",
+      "summary" : "Endurance with high-cadence spells to smooth out your pedal stroke."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-burst",
+      "id" : "end-burst-90",
+      "name" : "Endurance with Bursts 90",
+      "notation" : "wu10 45@68 6x(15s@150, 285s@65) cd5",
+      "summary" : "Zone 2 with short punchy efforts to keep the top end awake."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-burst",
+      "id" : "end-burst-120",
+      "name" : "Endurance with Bursts 120",
+      "notation" : "wu10 75@68 6x(15s@150, 285s@65) cd5",
+      "summary" : "Zone 2 with short punchy efforts to keep the top end awake."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-burst",
+      "id" : "end-burst-150",
+      "name" : "Endurance with Bursts 150",
+      "notation" : "wu10 105@68 6x(15s@150, 285s@65) cd5",
+      "summary" : "Zone 2 with short punchy efforts to keep the top end awake."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-burst",
+      "id" : "end-burst-180",
+      "name" : "Endurance with Bursts 180",
+      "notation" : "wu10 135@68 6x(15s@150, 285s@65) cd5",
+      "summary" : "Zone 2 with short punchy efforts to keep the top end awake."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-tempo-finish",
+      "id" : "end-tempo-finish-120",
+      "name" : "Long Ride, Tempo Finish 120",
+      "notation" : "wu10 85@67 20@80 cd5",
+      "summary" : "Long endurance ride with tempo on tired legs at the end: fatigue resistance."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-tempo-finish",
+      "id" : "end-tempo-finish-150",
+      "name" : "Long Ride, Tempo Finish 150",
+      "notation" : "wu10 115@67 20@80 cd5",
+      "summary" : "Long endurance ride with tempo on tired legs at the end: fatigue resistance."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-tempo-finish",
+      "id" : "end-tempo-finish-180",
+      "name" : "Long Ride, Tempo Finish 180",
+      "notation" : "wu10 145@67 20@80 cd5",
+      "summary" : "Long endurance ride with tempo on tired legs at the end: fatigue resistance."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-tempo-finish",
+      "id" : "end-tempo-finish-240",
+      "name" : "Long Ride, Tempo Finish 240",
+      "notation" : "wu10 205@67 20@80 cd5",
+      "summary" : "Long endurance ride with tempo on tired legs at the end: fatigue resistance."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-hills",
+      "id" : "end-hills-90",
+      "name" : "Hilly Endurance 90",
+      "notation" : "wu10 4x(12@66, 6@78r75) cd5",
+      "summary" : "Zone 2 with steady climbs at tempo, seated and controlled."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-hills",
+      "id" : "end-hills-120",
+      "name" : "Hilly Endurance 120",
+      "notation" : "wu10 4x(20@66, 6@78r75) cd5",
+      "summary" : "Zone 2 with steady climbs at tempo, seated and controlled."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-hills",
+      "id" : "end-hills-150",
+      "name" : "Hilly Endurance 150",
+      "notation" : "wu10 4x(27@66, 6@78r75) cd5",
+      "summary" : "Zone 2 with steady climbs at tempo, seated and controlled."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-hills",
+      "id" : "end-hills-180",
+      "name" : "Hilly Endurance 180",
+      "notation" : "wu10 4x(35@66, 6@78r75) cd5",
+      "summary" : "Zone 2 with steady climbs at tempo, seated and controlled."
+    },
+    {
+      "category" : "recovery",
+      "id" : "rec-openers-45",
+      "name" : "Openers 45",
+      "notation" : "wu10 20@55 3x(1@105, 2@50) cd6",
+      "summary" : "Easy with a few short efforts to wake the legs up before a big day."
+    },
+    {
+      "category" : "recovery",
+      "id" : "rec-openers-60",
+      "name" : "Openers 60",
+      "notation" : "wu10 30@58 4x(30s@130, 150s@50) cd10",
+      "summary" : "Pre-ride openers: short, sharp, then easy."
+    },
+    {
+      "category" : "recovery",
+      "id" : "rec-spin-ups",
+      "name" : "Spin-Ups 40",
+      "notation" : "wu5 6x(1@55r120, 3@50) 6@50 cd5",
+      "summary" : "Easy spinning with cadence spin-ups."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-2x5",
+      "name" : "Upper Endurance 2×5",
+      "notation" : "wu10 15@66 2x(5@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-2x8",
+      "name" : "Upper Endurance 2×8",
+      "notation" : "wu10 15@66 2x(8@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-2x10",
+      "name" : "Upper Endurance 2×10",
+      "notation" : "wu10 15@66 2x(10@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-2x20",
+      "name" : "Upper Endurance 2×20",
+      "notation" : "wu10 15@66 2x(20@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-3x12",
+      "name" : "Upper Endurance 3×12",
+      "notation" : "wu10 15@66 3x(12@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-4x8",
+      "name" : "Upper Endurance 4×8",
+      "notation" : "wu10 15@66 4x(8@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-4x12",
+      "name" : "Upper Endurance 4×12",
+      "notation" : "wu10 15@66 4x(12@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-5x5",
+      "name" : "Upper Endurance 5×5",
+      "notation" : "wu10 15@66 5x(5@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-5x8",
+      "name" : "Upper Endurance 5×8",
+      "notation" : "wu10 15@66 5x(8@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-1x30",
+      "name" : "Upper Endurance 1×30",
+      "notation" : "wu10 15@66 1x(30@75-78, 5@65) 15@66 cd5",
+      "summary" : "Zone 2 with blocks at the top of the zone: more aerobic work without tipping into tempo."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-prog",
+      "id" : "end-prog-60",
+      "name" : "Progressive Endurance 60",
+      "notation" : "wu10 11@62 11@68 11@74 12@80 cd5",
+      "summary" : "Starts easy and builds to the top of zone 2, the way a good long ride feels."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-prog",
+      "id" : "end-prog-90",
+      "name" : "Progressive Endurance 90",
+      "notation" : "wu10 18@62 18@68 18@74 21@80 cd5",
+      "summary" : "Starts easy and builds to the top of zone 2, the way a good long ride feels."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-prog",
+      "id" : "end-prog-120",
+      "name" : "Progressive Endurance 120",
+      "notation" : "wu10 26@62 26@68 26@74 27@80 cd5",
+      "summary" : "Starts easy and builds to the top of zone 2, the way a good long ride feels."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad-spells",
+      "id" : "end-cad-spells-3",
+      "name" : "Cadence Spells 3×1",
+      "notation" : "wu10 20@66 3x(1@66r105, 4@66) 20@66 cd5",
+      "summary" : "Easy riding with minute-long spells at a high cadence."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad-spells",
+      "id" : "end-cad-spells-6",
+      "name" : "Cadence Spells 6×1",
+      "notation" : "wu10 20@66 6x(1@66r105, 4@66) 20@66 cd5",
+      "summary" : "Easy riding with minute-long spells at a high cadence."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-cad-spells",
+      "id" : "end-cad-spells-8",
+      "name" : "Cadence Spells 8×1",
+      "notation" : "wu10 20@66 8x(1@66r105, 4@66) 20@66 cd5",
+      "summary" : "Easy riding with minute-long spells at a high cadence."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-int-alt",
+      "name" : "Upper Endurance Waves",
+      "notation" : "wu10 3x(10@76, 20@66) cd5",
+      "summary" : "Ten minutes high in zone 2, twenty easy, three times over."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-rising-90",
+      "name" : "Rising Blocks 90",
+      "notation" : "wu10 3x(15@65, 5@72, 5@78) cd5",
+      "summary" : "Each block steps up through zone 2 before settling back."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-cad-pyramid",
+      "name" : "Cadence Pyramid",
+      "notation" : "wu10 15@66 1@66r95 1@66r100 1@66r105 1@66r110 1@66r105 1@66r100 1@66r95 15@66 cd5",
+      "summary" : "Cadence climbs a step a minute and comes back down at an easy power."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-cad-pyramid-x2",
+      "name" : "Double Cadence Pyramid",
+      "notation" : "wu10 10@66 2x(1@66r95, 1@66r100, 1@66r105, 1@66r110, 1@66r105, 1@66r100, 1@66r95, 8@66) 10@66 cd5",
+      "summary" : "Two cadence pyramids for a smoother, faster pedal stroke."
+    },
+    {
+      "category" : "endurance",
+      "id" : "end-short-30",
+      "name" : "Short Aerobic 30",
+      "notation" : "wu8 10@76 7@66 cd5",
+      "summary" : "A short ride with ten minutes high in zone 2, for the busiest days."
+    },
+    {
+      "category" : "recovery",
+      "id" : "rec-openers-sprint",
+      "name" : "Sprint Openers",
+      "notation" : "wu10 15@60 3x(8s@!180, 2@55) 4@85 3@95 1@103 5@55 cd5",
+      "summary" : "Three short sprints and a quick build to threshold: legs ready for tomorrow's race or test."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-2x15",
+      "name" : "Tempo 2×15",
+      "notation" : "wu12 2x(15@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-2x20",
+      "name" : "Tempo 2×20",
+      "notation" : "wu12 2x(20@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-3x15",
+      "name" : "Tempo 3×15",
+      "notation" : "wu12 3x(15@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-2x25",
+      "name" : "Tempo 2×25",
+      "notation" : "wu12 2x(25@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-3x20",
+      "name" : "Tempo 3×20",
+      "notation" : "wu12 3x(20@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-2x30",
+      "name" : "Tempo 2×30",
+      "notation" : "wu12 2x(30@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-4x15",
+      "name" : "Tempo 4×15",
+      "notation" : "wu12 4x(15@78-84, 4@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-1x45",
+      "name" : "Tempo 1×45",
+      "notation" : "wu12 45@78-84 cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-1x60",
+      "name" : "Tempo 1×60",
+      "notation" : "wu12 60@78-84 cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-3x25",
+      "name" : "Tempo 3×25",
+      "notation" : "wu12 3x(25@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-2x40",
+      "name" : "Tempo 2×40",
+      "notation" : "wu12 2x(40@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-4x20",
+      "name" : "Tempo 4×20",
+      "notation" : "wu12 4x(20@78-84, 5@55) cd8",
+      "summary" : "Sustained zone 3: steady, comfortably hard, builds aerobic power."
+    },
+    {
+      "category" : "tempo",
+      "family" : "tempo-blocks",
+      "id" : "tempo-blocks-90",
+      "name" : "Tempo Blocks 90",
+      "notation" : "wu10 3x(15@68, 10@82) cd5",
+      "summary" : "Endurance ride broken up by tempo blocks."
+    },
+    {
+      "category" : "tempo",
+      "family" : "tempo-blocks",
+      "id" : "tempo-blocks-120",
+      "name" : "Tempo Blocks 120",
+      "notation" : "wu10 3x(25@68, 10@82) cd5",
+      "summary" : "Endurance ride broken up by tempo blocks."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-surge-3x15",
+      "name" : "Tempo with Surges 3×15",
+      "notation" : "wu12 3x(4x(3@82, 45s@105), 5@55) cd8",
+      "summary" : "Tempo with short surges over threshold, like riding in a group."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-lowcad-3x12",
+      "name" : "Low-Cadence Tempo 3×12",
+      "notation" : "wu12 3x(12@80-85r65, 5@55) cd8",
+      "summary" : "Big-gear tempo for muscular endurance on climbs."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-5x5",
+      "name" : "Tempo 5×5",
+      "notation" : "wu12 5x(5@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-5x6",
+      "name" : "Tempo 5×6",
+      "notation" : "wu12 5x(6@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-5x8",
+      "name" : "Tempo 5×8",
+      "notation" : "wu12 5x(8@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-4x10",
+      "name" : "Tempo 4×10",
+      "notation" : "wu12 4x(10@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-4x12",
+      "name" : "Tempo 4×12",
+      "notation" : "wu12 4x(12@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-10x2",
+      "name" : "Tempo 10×2",
+      "notation" : "wu12 10x(2@80-85, 3@60) cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-1x30",
+      "name" : "Tempo 1×30",
+      "notation" : "wu12 30@80-85 cd8",
+      "summary" : "Shorter tempo reps with brief recoveries: zone 3 without the long grind."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-pacing-5515",
+      "name" : "Tempo Pacing 5-5-15",
+      "notation" : "wu12 2x(5@80, 5@86, 15@78, 5@58) cd8",
+      "summary" : "Change pace inside the tempo zone, then hold it steady: practice for riding with others."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-pacing-101020",
+      "name" : "Tempo Pacing 10-10-20",
+      "notation" : "wu12 10@78 10@85 20@80 cd8",
+      "summary" : "Forty minutes of tempo with a lift in the middle."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-sprint-6x3",
+      "name" : "Tempo with Sprint Starts 6×3",
+      "notation" : "wu12 6x(10s@!170, 3@80, 2@55) cd8",
+      "summary" : "A sprint, then settle straight into tempo: control after a hard start."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-sprint-4x5",
+      "name" : "Tempo with Sprint Starts 4×5",
+      "notation" : "wu12 4x(10s@!170, 5@80, 3@55) cd8",
+      "summary" : "Longer tempo blocks, each started with a sprint."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-accel-3x10",
+      "name" : "Tempo with Accelerations",
+      "notation" : "wu12 3x(9@80, 3x(10s@150, 10s@80), 4@55) cd8",
+      "summary" : "Tempo blocks finished with short accelerations."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-alt-1-3",
+      "name" : "Tempo Waves",
+      "notation" : "wu12 6x(1@85, 3@76) 5@55 6x(1@85, 3@76) cd8",
+      "summary" : "A minute of tempo, three high in zone 2, without a break."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-long-4020",
+      "longRide" : true,
+      "name" : "Long Ride, 40/20s then Tempo",
+      "notation" : "wu15 2x(8x(40s@120, 20s@50), 6@60) 50@68 20@82 cd10",
+      "summary" : "Hard efforts early, then endurance and tempo on tired legs."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-long-3030",
+      "longRide" : true,
+      "name" : "Long Ride, 30/30s then Tempo",
+      "notation" : "wu15 2x(10x(30s@125, 30s@55), 6@60) 60@68 2x(15@82, 5@60) cd10",
+      "summary" : "Short VO2 efforts early in a long ride, tempo near the end."
+    },
+    {
+      "category" : "tempo",
+      "id" : "tempo-long-sprints",
+      "longRide" : true,
+      "name" : "Long Ride, Sprints then Tempo",
+      "notation" : "wu15 8x(12s@!190, 4@65) 60@68 30@80 40@68 cd10",
+      "summary" : "Sprints while fresh, then a long tempo block in the second half."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x10",
+      "name" : "Sweet Spot 3×10",
+      "notation" : "wu12 3x(10@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-2x15",
+      "name" : "Sweet Spot 2×15",
+      "notation" : "wu12 2x(15@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x12",
+      "name" : "Sweet Spot 3×12",
+      "notation" : "wu12 3x(12@88-93, 4@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-2x20",
+      "name" : "Sweet Spot 2×20",
+      "notation" : "wu12 2x(20@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x15",
+      "name" : "Sweet Spot 3×15",
+      "notation" : "wu12 3x(15@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-4x10",
+      "name" : "Sweet Spot 4×10",
+      "notation" : "wu12 4x(10@88-93, 4@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-4x12",
+      "name" : "Sweet Spot 4×12",
+      "notation" : "wu12 4x(12@88-93, 4@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x20",
+      "name" : "Sweet Spot 3×20",
+      "notation" : "wu12 3x(20@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-2x30",
+      "name" : "Sweet Spot 2×30",
+      "notation" : "wu12 2x(30@88-93, 6@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-5x8",
+      "name" : "Sweet Spot 5×8",
+      "notation" : "wu12 5x(8@88-93, 3@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-4x15",
+      "name" : "Sweet Spot 4×15",
+      "notation" : "wu12 4x(15@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-1x40",
+      "name" : "Sweet Spot 1×40",
+      "notation" : "wu12 40@88-93 cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-6x8",
+      "name" : "Sweet Spot 6×8",
+      "notation" : "wu12 6x(8@88-93, 3@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x18",
+      "name" : "Sweet Spot 3×18",
+      "notation" : "wu12 3x(18@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-2x25",
+      "name" : "Sweet Spot 2×25",
+      "notation" : "wu12 2x(25@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-5x10",
+      "name" : "Sweet Spot 5×10",
+      "notation" : "wu12 5x(10@88-93, 3@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-2x35",
+      "name" : "Sweet Spot 2×35",
+      "notation" : "wu12 2x(35@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-3x25",
+      "name" : "Sweet Spot 3×25",
+      "notation" : "wu12 3x(25@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-4x20",
+      "name" : "Sweet Spot 4×20",
+      "notation" : "wu12 4x(20@88-93, 5@55) cd8",
+      "summary" : "Just below threshold: lots of training effect for the fatigue it costs."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-overunder-3x9",
+      "name" : "Sweet Spot Over-Unders 3×9",
+      "notation" : "wu12 3x(3x(2@90, 1@103), 5@55) cd8",
+      "summary" : "Sweet spot with surges over threshold to teach clearing lactate."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-climb-2x20",
+      "name" : "Seated Climb 2×20",
+      "notation" : "wu12 2x(20@88-92r70, 6@55) cd8",
+      "summary" : "Sweet spot at climbing cadence, seated and steady."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-ramp-3x12",
+      "name" : "Sweet Spot Ramps 3×12",
+      "notation" : "wu12 3x(4@86, 4@90, 4@94, 4@55) cd8",
+      "summary" : "Each interval steps up through the sweet spot range."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-long-2x40",
+      "name" : "Long Sweet Spot 2×40",
+      "notation" : "wu15 2x(40@85-88, 8@55) cd10",
+      "summary" : "Long, steady sweet spot for climbers and time-trialists."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-float-20",
+      "name" : "Sweet Spot Floats 20",
+      "notation" : "wu12 2x(5@88, 5@84) cd8",
+      "summary" : "Sweet spot that floats between two levels every five minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-float-2x20",
+      "name" : "Sweet Spot Floats 2×20",
+      "notation" : "wu12 2x(2x(5@88, 5@84), 5@55) cd8",
+      "summary" : "Two floating sweet spot blocks."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-float-40",
+      "name" : "Sweet Spot Floats 40",
+      "notation" : "wu12 4x(5@88, 5@84) cd8",
+      "summary" : "Forty minutes floating through sweet spot without a break."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-float-50",
+      "name" : "Sweet Spot Floats 50",
+      "notation" : "wu12 5x(5@88, 5@84) cd8",
+      "summary" : "Fifty unbroken minutes of floating sweet spot."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-12",
+      "name" : "Sweet Spot with Kicks 12",
+      "notation" : "wu12 3x(225s@88, 15s@130) cd8",
+      "summary" : "Sweet spot with a short kick every four minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-3x12",
+      "name" : "Sweet Spot with Kicks 3×12",
+      "notation" : "wu12 3x(3x(225s@88, 15s@130), 5@55) cd8",
+      "summary" : "Three sweet spot blocks with kicks every four minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-2x15",
+      "name" : "Sweet Spot with Kicks 2×15",
+      "notation" : "wu12 2x(3x(285s@88, 15s@130), 5@55) cd8",
+      "summary" : "Fifteen-minute blocks with a kick every five minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-2x19",
+      "name" : "Sweet Spot with Kicks 2×19",
+      "notation" : "wu12 2x(4x(4@88, 15s@130), 2@88, 5@55) cd8",
+      "summary" : "Longer blocks, a kick every four and a quarter minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-2x18",
+      "name" : "Sweet Spot with Long Kicks 2×18",
+      "notation" : "wu12 2x(3x(340s@88, 20s@135), 5@55) cd8",
+      "summary" : "Sweet spot with twenty-second kicks every six minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-kick-24",
+      "name" : "Sweet Spot with Kicks 24",
+      "notation" : "wu12 3x(460s@88, 20s@135) cd8",
+      "summary" : "One long sweet spot block, kicking every eight minutes."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-4x8-accel",
+      "name" : "Sweet Spot 4×8 and Accelerations",
+      "notation" : "wu12 4x(8@90, 3@55) 5x(10s@150, 50s@60) cd8",
+      "summary" : "Sweet spot, then seated accelerations to finish."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-prog-345",
+      "name" : "Progressive Sweet Spot 3-4-5",
+      "notation" : "wu12 2x(3@86, 4@90, 5@94, 5@55) cd8",
+      "summary" : "Each set climbs through sweet spot into threshold."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-alt-2x16",
+      "name" : "Alternating Sweet Spot 2×16",
+      "notation" : "wu12 2x(4x(2@86, 2@94), 5@55) cd8",
+      "summary" : "Two minutes low, two minutes high in the sweet spot range."
+    },
+    {
+      "category" : "sweetSpot",
+      "id" : "ss-alt-3x16",
+      "name" : "Alternating Sweet Spot 3×16",
+      "notation" : "wu12 3x(4x(2@86, 2@94), 5@55) cd8",
+      "summary" : "Three alternating sweet spot blocks."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x8",
+      "name" : "Threshold 2×8",
+      "notation" : "wu15 2x(8@95-100, 4@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x8",
+      "name" : "Threshold 3×8",
+      "notation" : "wu15 3x(8@95-100, 4@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x10",
+      "name" : "Threshold 2×10",
+      "notation" : "wu15 2x(10@95-100, 5@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x10",
+      "name" : "Threshold 3×10",
+      "notation" : "wu15 3x(10@95-100, 5@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-4x8",
+      "name" : "Threshold 4×8",
+      "notation" : "wu15 4x(8@95-100, 4@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x12",
+      "name" : "Threshold 2×12",
+      "notation" : "wu15 2x(12@95-100, 6@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x12",
+      "name" : "Threshold 3×12",
+      "notation" : "wu15 3x(12@95-100, 5@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x15",
+      "name" : "Threshold 2×15",
+      "notation" : "wu15 2x(15@95-100, 6@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-4x10",
+      "name" : "Threshold 4×10",
+      "notation" : "wu15 4x(10@95-100, 5@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x20",
+      "name" : "Threshold 2×20",
+      "notation" : "wu15 2x(20@95-100, 8@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x15",
+      "name" : "Threshold 3×15",
+      "notation" : "wu15 3x(15@95-100, 6@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-1x30",
+      "name" : "Threshold 1×30",
+      "notation" : "wu15 30@95-100 cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-5x6",
+      "name" : "Threshold 5×6",
+      "notation" : "wu15 5x(6@95-100, 3@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-6x5",
+      "name" : "Threshold 6×5",
+      "notation" : "wu15 6x(5@95-100, 2.5@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-4x12",
+      "name" : "Threshold 4×12",
+      "notation" : "wu15 4x(12@95-100, 6@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x20",
+      "name" : "Threshold 3×20",
+      "notation" : "wu15 3x(20@95-100, 8@50) cd10",
+      "summary" : "At FTP: the effort you can hold for about an hour, the engine of every cyclist."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-overunder-3x12",
+      "name" : "Over-Unders 3×12",
+      "notation" : "wu15 3x(3x(2@95, 2@105), 6@50) cd10",
+      "summary" : "Alternating just under and just over FTP."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-overunder-4x8",
+      "name" : "Over-Unders 4×8",
+      "notation" : "wu15 4x(2x(3@95, 1@110), 4@50) cd10",
+      "summary" : "Short surges over threshold within sustained efforts."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-climb-3x10",
+      "name" : "Threshold Climbs 3×10",
+      "notation" : "wu15 3x(10@96-100r70, 6@50) cd10",
+      "summary" : "Threshold at climbing cadence."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-ladder",
+      "name" : "Threshold Ladder",
+      "notation" : "wu15 6@95 3@50 9@97 4@50 12@100 5@50 cd10",
+      "summary" : "Growing intervals at threshold: 6, 9 and 12 minutes."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-tt-2x20",
+      "name" : "Time Trial 2×20",
+      "notation" : "wu15 2x(20@98-102, 10@50) cd10",
+      "summary" : "Race-pace efforts, steady from the first minute to the last."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-bursts-3x10",
+      "name" : "Threshold with Kicks 3×10",
+      "notation" : "wu15 3x(5x(105s@97, 15s@140), 5@50) cd10",
+      "summary" : "Threshold with short kicks, like attacks on a climb."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-1x10",
+      "name" : "Threshold 1×10",
+      "notation" : "wu15 10@98-102 cd10",
+      "summary" : "Short threshold reps: a way in to FTP work, or a sharpener before a race."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-2x5",
+      "name" : "Threshold 2×5",
+      "notation" : "wu15 2x(5@98-102, 3@50) cd10",
+      "summary" : "Short threshold reps: a way in to FTP work, or a sharpener before a race."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-3x5",
+      "name" : "Threshold 3×5",
+      "notation" : "wu15 3x(5@98-102, 3@50) cd10",
+      "summary" : "Short threshold reps: a way in to FTP work, or a sharpener before a race."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-5x5",
+      "name" : "Threshold 5×5",
+      "notation" : "wu15 5x(5@98-102, 3@50) cd10",
+      "summary" : "Short threshold reps: a way in to FTP work, or a sharpener before a race."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-5x3",
+      "name" : "Threshold 5×3",
+      "notation" : "wu15 5x(3@98-102, 2@50) cd10",
+      "summary" : "Short threshold reps: a way in to FTP work, or a sharpener before a race."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-sts-1",
+      "name" : "Sprint, Threshold, Sprint ×1",
+      "notation" : "wu15 1x(10s@!170, 8@97, 10s@!170, 5@50) cd10",
+      "summary" : "A sprint into eight minutes at threshold and a sprint out of it."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-sts-2",
+      "name" : "Sprint, Threshold, Sprint ×2",
+      "notation" : "wu15 2x(10s@!170, 8@97, 10s@!170, 5@50) cd10",
+      "summary" : "A sprint into eight minutes at threshold and a sprint out of it."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-sts-3",
+      "name" : "Sprint, Threshold, Sprint ×3",
+      "notation" : "wu15 3x(10s@!170, 8@97, 10s@!170, 5@50) cd10",
+      "summary" : "A sprint into eight minutes at threshold and a sprint out of it."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-sts-4",
+      "name" : "Sprint, Threshold, Sprint ×4",
+      "notation" : "wu15 4x(10s@!170, 8@97, 10s@!170, 5@50) cd10",
+      "summary" : "A sprint into eight minutes at threshold and a sprint out of it."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-tempo-5-10",
+      "name" : "Threshold into Tempo 3×15",
+      "notation" : "wu15 3x(5@100, 10@82, 4@55) cd10",
+      "summary" : "Threshold, then hold tempo while the legs recover."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-tempo-10-10",
+      "name" : "Threshold into Tempo 2×20",
+      "notation" : "wu15 2x(10@100, 10@82, 5@55) cd10",
+      "summary" : "Ten minutes at threshold flowing into ten of tempo."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-rising-15",
+      "name" : "Rising Threshold 15",
+      "notation" : "wu15 3@94 3@97 3@100 3@103 3@106 cd10",
+      "summary" : "Five three-minute steps from just under to just over FTP."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-rising-2x15",
+      "name" : "Rising Threshold 2×15",
+      "notation" : "wu15 2x(3@94, 3@97, 3@100, 3@103, 3@106, 6@50) cd10",
+      "summary" : "Two sets of rising threshold steps."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-climb-surge-3x10",
+      "name" : "Climb with Surges 3×10",
+      "notation" : "wu15 3x(3x(170s@96r75, 30s@125), 5@50) cd10",
+      "summary" : "Threshold at climbing cadence with surges, like attacks on a long climb."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-standing-2x18",
+      "name" : "Standing Surges 2×18",
+      "notation" : "wu15 2x(4x(4@96, 30s@130r65), 5@50) cd10",
+      "summary" : "Seated threshold broken by out-of-the-saddle surges in a big gear."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-248",
+      "name" : "Threshold 2-4-8",
+      "notation" : "wu15 2@102 2@50 4@100 3@50 8@97 cd10",
+      "summary" : "Growing efforts that settle into a long threshold block."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-248-x2",
+      "name" : "Threshold 2-4-8 ×2",
+      "notation" : "wu15 2x(2@102, 2@50, 4@100, 3@50, 8@97, 6@50) cd10",
+      "summary" : "The 2-4-8 set twice."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-ramp-3x8",
+      "name" : "Threshold Ramps 3×8",
+      "notation" : "wu15 3x(3@92, 2@97, 2@102, 1@!120, 6@50) cd10",
+      "summary" : "Each interval builds through threshold and ends in a minute all out."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-descend-20-10-5",
+      "name" : "Descending Threshold 20-10-5",
+      "notation" : "wu15 20@95 6@50 10@100 4@50 5@104 cd10",
+      "summary" : "Shorter and harder each time."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-uo-2x16",
+      "name" : "Under-Overs 2×16",
+      "notation" : "wu15 2x(4x(3@95, 1@106), 6@50) cd10",
+      "summary" : "Three minutes under FTP, one over, without a break."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-uo-2x24",
+      "name" : "Under-Overs 2×24",
+      "notation" : "wu15 2x(4x(5@95, 1@106), 8@50) cd10",
+      "summary" : "Longer unders between the surges."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-uo-2x28",
+      "name" : "Under-Overs 2×28",
+      "notation" : "wu15 2x(4x(6@95, 1@106), 8@50) cd10",
+      "summary" : "The longest under-over blocks."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-attack-hold",
+      "name" : "Attack and Hold",
+      "notation" : "wu15 5x(20s@160, 160s@100, 3@60) cd10",
+      "summary" : "Attack, then hold threshold to stay away."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-break-sprint",
+      "name" : "Break and Sprint",
+      "notation" : "wu15 3x(20s@160, 5@100, 10s@!180, 5@55) cd10",
+      "summary" : "Get away, ride at threshold, sprint for the line."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-pyramid-5x5",
+      "name" : "Threshold Pyramid",
+      "notation" : "wu15 5@95 3@50 5@100 3@50 5@104 3@50 5@100 3@50 5@95 cd10",
+      "summary" : "Five threshold reps that peak in the middle."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-pyramid-2x15",
+      "name" : "Threshold Pyramid 2×15",
+      "notation" : "wu15 2x(3@95, 3@100, 3@104, 3@100, 3@95, 6@50) cd10",
+      "summary" : "Two unbroken threshold pyramids."
+    },
+    {
+      "category" : "threshold",
+      "id" : "thr-end-tempo",
+      "longRide" : true,
+      "name" : "Threshold, Endurance, Tempo",
+      "notation" : "wu15 2x(10@98, 5@55) 60@68 20@82 cd10",
+      "summary" : "Threshold while fresh, an hour of zone 2, then tempo on tired legs."
+    },
+    {
+      "category" : "threshold",
+      "family" : "thr-fresh-tired",
+      "id" : "thr-fresh-tired-120",
+      "longRide" : true,
+      "name" : "Fresh and Tired Threshold 120",
+      "notation" : "wu15 10@100 5@60 70@68 10@100 cd10",
+      "summary" : "The same threshold effort at the start and at the end of a long ride."
+    },
+    {
+      "category" : "threshold",
+      "family" : "thr-fresh-tired",
+      "id" : "thr-fresh-tired-180",
+      "longRide" : true,
+      "name" : "Fresh and Tired Threshold 180",
+      "notation" : "wu15 10@100 5@60 130@68 10@100 cd10",
+      "summary" : "The same threshold effort at the start and at the end of a long ride."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-5x3",
+      "name" : "VO2max 5×3",
+      "notation" : "wu15 5x(3@118-122, 3@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-6x3",
+      "name" : "VO2max 6×3",
+      "notation" : "wu15 6x(3@118-122, 3@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4x4",
+      "name" : "VO2max 4×4",
+      "notation" : "wu15 4x(4@114-118, 4@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-5x4",
+      "name" : "VO2max 5×4",
+      "notation" : "wu15 5x(4@114-118, 4@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4x5",
+      "name" : "VO2max 4×5",
+      "notation" : "wu15 4x(5@112-116, 5@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-5x5",
+      "name" : "VO2max 5×5",
+      "notation" : "wu15 5x(5@112-116, 5@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-6x2",
+      "name" : "VO2max 6×2",
+      "notation" : "wu15 6x(2@123-128, 2@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-8x2",
+      "name" : "VO2max 8×2",
+      "notation" : "wu15 8x(2@123-128, 2@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-3x6",
+      "name" : "VO2max 3×6",
+      "notation" : "wu15 3x(6@110-114, 6@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-6x4",
+      "name" : "VO2max 6×4",
+      "notation" : "wu15 6x(4@114-118, 3@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-7x3",
+      "name" : "VO2max 7×3",
+      "notation" : "wu15 7x(3@118-122, 3@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4x6",
+      "name" : "VO2max 4×6",
+      "notation" : "wu15 4x(6@110-114, 5@50) cd10",
+      "summary" : "Hard intervals that push your aerobic ceiling. Breathe hard, stay smooth."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-3010-3x10",
+      "name" : "30/30s 3×10",
+      "notation" : "wu15 3x(10x(30s@125, 30s@55), 5@50) cd10",
+      "summary" : "Short on/off efforts that pile up time near VO2max."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4020-3x8",
+      "name" : "40/20s 3×8",
+      "notation" : "wu15 3x(8x(40s@120, 20s@50), 6@50) cd10",
+      "summary" : "Short on, shorter off: a cousin of the studied 30/15 format."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-3015-3x13",
+      "name" : "30/15s 3×13",
+      "notation" : "wu15 3x(13x(30s@118, 15s@50), 5@50) cd10",
+      "summary" : "Short-recovery micro-intervals: proven VO2max work."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-pyramid",
+      "name" : "VO2max Pyramid",
+      "notation" : "wu15 1@115 1@50 2@115 2@50 3@115 3@50 4@112 4@50 3@115 3@50 2@115 2@50 1@120 cd10",
+      "summary" : "Up and down a pyramid of VO2max efforts."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-hill-6x3",
+      "name" : "Hill Repeats 6×3",
+      "notation" : "wu15 6x(3@110-115r75, 3@50) cd10",
+      "summary" : "Climbing VO2max repeats at lower cadence."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-descending",
+      "name" : "Descending VO2max",
+      "notation" : "wu15 5@108 4@50 4@112 4@50 3@116 3@50 2@120 3@50 cd10",
+      "summary" : "Shorter and harder each time."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-billats",
+      "name" : "Billats 2×(6×1)",
+      "notation" : "wu15 2x(6x(1@125, 1@60), 6@50) cd10",
+      "summary" : "Minute on, minute off."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-hardstart-5x4",
+      "name" : "Hard-Start VO2 5×4",
+      "notation" : "wu15 5x(30s@140, 210s@110, 4@50) cd10",
+      "summary" : "A fast start drives oxygen uptake up sooner."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-bracket-3",
+      "name" : "Bracketed VO2 ×3",
+      "notation" : "wu15 3x(10s@!170, 100s@120, 10s@!170, 4@50) cd10",
+      "summary" : "Two minutes of VO2 work opened and closed with a sprint."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-bracket-4",
+      "name" : "Bracketed VO2 ×4",
+      "notation" : "wu15 4x(10s@!170, 100s@120, 10s@!170, 4@50) cd10",
+      "summary" : "Two minutes of VO2 work opened and closed with a sprint."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-bracket-5",
+      "name" : "Bracketed VO2 ×5",
+      "notation" : "wu15 5x(10s@!170, 100s@120, 10s@!170, 4@50) cd10",
+      "summary" : "Two minutes of VO2 work opened and closed with a sprint."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-stepdown-3",
+      "name" : "VO2 Step-Downs ×3",
+      "notation" : "wu15 3x(90s@118, 150s@100, 4@85, 4@50) cd10",
+      "summary" : "VO2max stepping down through threshold into tempo without a break."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-stepdown-4",
+      "name" : "VO2 Step-Downs ×4",
+      "notation" : "wu15 4x(90s@118, 150s@100, 4@85, 4@50) cd10",
+      "summary" : "VO2max stepping down through threshold into tempo without a break."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-power-pyramid",
+      "name" : "Power Pyramid",
+      "notation" : "wu15 2@105 2@115 2@125 2@115 2@105 cd10",
+      "summary" : "Ten unbroken minutes climbing to VO2max and back."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-power-pyramid-x2",
+      "name" : "Power Pyramid ×2",
+      "notation" : "wu15 2x(2@105, 2@115, 2@125, 2@115, 2@105, 8@50) cd10",
+      "summary" : "Two power pyramids."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-everything",
+      "name" : "A Bit of Everything",
+      "notation" : "wu15 5@!108 8@55 2x(10x(30s@125, 30s@55), 4@55) 10@90 5@55 3x(10s@!180, 2@55) cd10",
+      "summary" : "Five minutes all out, short VO2 efforts, sweet spot and sprints in one ride."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-race-medley",
+      "name" : "Race Medley",
+      "notation" : "wu15 3x(1@125, 3@88, 20s@160, 2@85, 5@55) 2x(3@115, 3@55) cd10",
+      "summary" : "Surges, tempo and kicks the way a race throws them at you."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-mixed-bag",
+      "name" : "Mixed Bag",
+      "notation" : "wu15 3@115 3@55 2@120 3@55 1@130 3@55 30s@150 4@55 3x(40s@120, 20s@50) 5@55 cd10",
+      "summary" : "Shorter and harder efforts, then a few 40/20s."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4020-2x10",
+      "name" : "40/20s 2×10",
+      "notation" : "wu15 2x(10x(40s@120, 20s@50), 6@50) cd10",
+      "summary" : "Ten minutes of 40/20s, twice."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-3030-2x12",
+      "name" : "30/30s 2×12",
+      "notation" : "wu15 2x(12x(30s@125, 30s@55), 6@50) cd10",
+      "summary" : "Twelve minutes of 30/30s, twice."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-alt-4x3",
+      "name" : "VO2 and Threshold Waves",
+      "notation" : "wu15 4x(3x(1@120, 40s@98), 4@50) cd10",
+      "summary" : "VO2max minutes with only threshold to recover on."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-thr-1",
+      "name" : "1′ VO2 into Threshold",
+      "notation" : "wu15 3x(1@125, 6@96, 4@50) cd10",
+      "summary" : "A minute over VO2max, then hold threshold."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-thr-2",
+      "name" : "2′ VO2 into Threshold",
+      "notation" : "wu15 3x(2@120, 6@96, 5@50) cd10",
+      "summary" : "Two minutes at VO2max, then hold threshold."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-1050-tempo",
+      "name" : "Micro-Bursts into Tempo",
+      "notation" : "wu15 3x(5x(10s@160, 50s@85), 10@82, 4@55) cd10",
+      "summary" : "Ten-second bursts over tempo, then steady tempo."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-1050-2x10",
+      "name" : "Micro-Bursts 2×10",
+      "notation" : "wu15 2x(10x(10s@160, 50s@80), 5@55) cd10",
+      "summary" : "Ten-second bursts every minute for ten minutes, twice."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-tempo-3x6",
+      "name" : "VO2 into Tempo 3×6",
+      "notation" : "wu15 3x(2@120, 4@85, 4@55) cd10",
+      "summary" : "Two minutes at VO2max, recovering at tempo."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-tempo-2x10",
+      "name" : "VO2 into Tempo 2×10",
+      "notation" : "wu15 2x(2@120, 8@85, 5@55) cd10",
+      "summary" : "Two minutes at VO2max into a long tempo block."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-final-km",
+      "name" : "Final Kilometre",
+      "notation" : "wu15 6x(1@105, 1@115, 30s@!150, 4@50) cd10",
+      "summary" : "Build through the last two minutes and finish all out."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-4020-tempo",
+      "name" : "40/20s and Tempo",
+      "notation" : "wu15 3x(6x(40s@120, 20s@50), 5@85, 4@55) cd10",
+      "summary" : "Six 40/20s, then five minutes of tempo."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-2x3x4",
+      "name" : "VO2max 2×(3×4)",
+      "notation" : "wu15 2x(3x(4@116, 3@50), 5@50) cd10",
+      "summary" : "Two sets of four-minute VO2max reps."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-2x3x3",
+      "name" : "VO2max 2×(3×3)",
+      "notation" : "wu15 2x(3x(3@120, 3@50), 5@50) cd10",
+      "summary" : "Two sets of three-minute VO2max reps."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-10x1",
+      "name" : "VO2max 10×1",
+      "notation" : "wu15 10x(1@122, 1@55) cd10",
+      "summary" : "Ten one-minute reps, a minute easy between."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-6x2-6x1",
+      "name" : "VO2max 6×2 and 6×1",
+      "notation" : "wu15 6x(2@122, 2@50) 5@50 6x(1@126, 1@50) cd10",
+      "summary" : "Two-minute reps, then harder one-minute reps."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-ladder-up",
+      "name" : "VO2 Ladder Up ×2",
+      "notation" : "wu15 2x(1@126, 1@50, 2@122, 2@50, 3@118, 3@50, 5@50) cd10",
+      "summary" : "Longer each time, a little easier each time."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-ladder-down",
+      "name" : "VO2 Ladder Down ×2",
+      "notation" : "wu15 2x(3@118, 3@50, 2@122, 2@50, 1@126, 6@50) cd10",
+      "summary" : "Shorter and harder each time."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-race-sim",
+      "longRide" : true,
+      "name" : "Race Simulation",
+      "notation" : "wu15 30@70 2x(2@120, 3@85) 10@70 5@!110 30@68 cd10",
+      "summary" : "Ride in the group, cover moves, then go all out for five minutes."
+    },
+    {
+      "category" : "vo2max",
+      "id" : "vo2-breakaway",
+      "longRide" : true,
+      "name" : "Breakaway",
+      "notation" : "wu15 40@68 1@!130 20@92 5@60 40@68 3x(30s@140, 90s@95) 20@68 cd10",
+      "summary" : "Attack, hold the gap, and fight to stay away late in a long ride."
+    },
+    {
+      "category" : "vo2max",
+      "family" : "vo2-long-finish",
+      "id" : "vo2-long-finish-180",
+      "longRide" : true,
+      "name" : "Long Ride, VO2 Finish 180",
+      "notation" : "wu15 120@68 5x(3@115, 3@55) cd15",
+      "summary" : "VO2max reps after hours in the saddle: the race-winning kind of fitness."
+    },
+    {
+      "category" : "vo2max",
+      "family" : "vo2-long-finish",
+      "id" : "vo2-long-finish-240",
+      "longRide" : true,
+      "name" : "Long Ride, VO2 Finish 240",
+      "notation" : "wu15 180@68 5x(3@115, 3@55) cd15",
+      "summary" : "VO2max reps after hours in the saddle: the race-winning kind of fitness."
+    },
+    {
+      "category" : "vo2max",
+      "family" : "vo2-long-micro",
+      "id" : "vo2-long-micro-180",
+      "longRide" : true,
+      "name" : "Long Ride, Micro-Burst Finish 180",
+      "notation" : "wu15 130@68 2x(10x(15s@140, 15s@60), 5@60) cd15",
+      "summary" : "A long ride ending in bursts on tired legs."
+    },
+    {
+      "category" : "vo2max",
+      "family" : "vo2-long-micro",
+      "id" : "vo2-long-micro-270",
+      "longRide" : true,
+      "name" : "Long Ride, Micro-Burst Finish 270",
+      "notation" : "wu15 220@68 2x(10x(15s@140, 15s@60), 5@60) cd15",
+      "summary" : "A long ride ending in bursts on tired legs."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-8x1",
+      "name" : "Anaerobic 8×1",
+      "notation" : "wu15 8x(1@130-140, 2@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-10x45s",
+      "name" : "Anaerobic 10×45s",
+      "notation" : "wu15 10x(45s@130-140, 2@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-6x90s",
+      "name" : "Anaerobic 6×90s",
+      "notation" : "wu15 6x(90s@130-140, 3@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-5x2",
+      "name" : "Anaerobic 5×2",
+      "notation" : "wu15 5x(2@130-140, 4@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-12x30s",
+      "name" : "Anaerobic 12×30s",
+      "notation" : "wu15 12x(30s@130-140, 90s@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-8x75s",
+      "name" : "Anaerobic 8×75s",
+      "notation" : "wu15 8x(75s@130-140, 3@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-10x1",
+      "name" : "Anaerobic 10×1",
+      "notation" : "wu15 10x(1@130-140, 3@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-6x1",
+      "name" : "Anaerobic 6×1",
+      "notation" : "wu15 6x(1@130-140, 2@45) cd10",
+      "summary" : "Above VO2max: builds the power to bridge gaps and attack."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-3015-2x8",
+      "name" : "Anaerobic 2×(8×30/15)",
+      "notation" : "wu15 2x(8x(30s@145, 15s@40), 8@50) cd10",
+      "summary" : "Repeated hard efforts with barely any recovery."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-attacks",
+      "name" : "Attack Simulation",
+      "notation" : "wu15 6x(20s@!170, 4@85, 4@55) cd10",
+      "summary" : "Attack, hold tempo, recover: race-like."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-hill-sprints",
+      "name" : "Hill Repeats 8×1",
+      "notation" : "wu15 8x(1@135r75, 3@50) cd10",
+      "summary" : "Short steep climbs, full gas."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-tabata",
+      "name" : "Tabata Sets 3×8",
+      "notation" : "wu15 3x(8x(20s@!170, 10s@40), 6@50) cd10",
+      "summary" : "Very short, very hard."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-pyramid",
+      "name" : "Anaerobic Pyramid",
+      "notation" : "wu15 30s@150 2@50 1@135 3@50 90s@128 4@50 1@135 3@50 30s@150 cd10",
+      "summary" : "Short efforts building and descending."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-capacity-4x3",
+      "name" : "Anaerobic Capacity 4×3",
+      "notation" : "wu15 4x(3@121-125, 6@50) cd10",
+      "summary" : "Long anaerobic efforts that stretch your tolerance."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-microbursts",
+      "name" : "Microbursts 3×(10×15/15)",
+      "notation" : "wu15 3x(10x(15s@150, 15s@50), 5@55) cd10",
+      "summary" : "Rapid-fire efforts that train recovery between surges."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-bridge",
+      "name" : "Bridge the Gap",
+      "notation" : "wu15 5x(45s@140, 3@90, 3@50) cd10",
+      "summary" : "Close a gap, then sit in at tempo."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-long-sprints",
+      "name" : "Long Sprints",
+      "notation" : "wu15 3x(20s@!170, 4@50) 3x(40s@!140, 5@50) 2x(1@!125, 6@50) cd10",
+      "summary" : "All-out efforts growing from twenty seconds to a minute."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-2040-2x7",
+      "name" : "20/40s 2×7",
+      "notation" : "wu15 2x(7x(20s@150, 40s@55), 6@50) cd10",
+      "summary" : "Twenty seconds hard every minute."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-2040-3x5",
+      "name" : "20/40s 3×5",
+      "notation" : "wu15 3x(5x(20s@150, 40s@55), 5@50) cd10",
+      "summary" : "Shorter sets of twenty seconds hard every minute."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-allout-5x1",
+      "name" : "All-Out Minutes 5×1",
+      "notation" : "wu15 5x(1@!130, 5@50) cd10",
+      "summary" : "Five minutes ridden as hard as you can, fully recovered between."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-allout-6x40s",
+      "name" : "All-Out 6×40s",
+      "notation" : "wu15 6x(40s@!140, 5@50) cd10",
+      "summary" : "Forty seconds flat out, six times."
+    },
+    {
+      "category" : "anaerobic",
+      "id" : "ana-allout-tempo",
+      "longRide" : true,
+      "name" : "All-Out Minutes and Tempo",
+      "notation" : "wu15 5x(1@!130, 4@50) 3x(15@82, 4@55) cd10",
+      "summary" : "Anaerobic minutes first, then long tempo on heavy legs."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-6x10s",
+      "name" : "Sprints 6×10s",
+      "notation" : "wu15 6x(10s@!200, 3@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-8x10s",
+      "name" : "Sprints 8×10s",
+      "notation" : "wu15 8x(10s@!200, 4@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-6x15s",
+      "name" : "Sprints 6×15s",
+      "notation" : "wu15 6x(15s@!200, 4@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-8x15s",
+      "name" : "Sprints 8×15s",
+      "notation" : "wu15 8x(15s@!200, 5@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-6x20s",
+      "name" : "Sprints 6×20s",
+      "notation" : "wu15 6x(20s@!200, 5@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-10x8s",
+      "name" : "Sprints 10×8s",
+      "notation" : "wu15 10x(8s@!200, 3@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-5x30s",
+      "name" : "Sprints 5×30s",
+      "notation" : "wu15 5x(30s@!200, 8@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-12x6s",
+      "name" : "Sprints 12×6s",
+      "notation" : "wu15 12x(6s@!200, 2@50) 15@65 cd10",
+      "summary" : "Maximal sprints, fully recovered between. Quality over quantity."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-standing-starts",
+      "name" : "Standing Starts",
+      "notation" : "wu15 8x(12s@!220r60, 4@50) 10@65 cd10",
+      "summary" : "From almost stopped, big gear, as hard as you can."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-high-cadence",
+      "name" : "Spin-Up Sprints",
+      "notation" : "wu15 8x(15s@!180r120, 4@50) 10@65 cd10",
+      "summary" : "Light-gear sprints for leg speed."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-leadout",
+      "name" : "Lead-Out Sprints",
+      "notation" : "wu15 6x(1@105, 15s@!200, 5@50) 10@65 cd10",
+      "summary" : "Sprint off a fast lead-out, like the end of a race."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-endurance",
+      "name" : "Endurance with Sprints 90",
+      "notation" : "wu15 20@68 6x(10s@!200, 4@65) 21@68 cd10",
+      "summary" : "A zone-2 ride with sprints sprinkled in."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-endurance-120",
+      "name" : "Endurance with Sprints 120",
+      "notation" : "wu15 30@68 8x(12s@!200, 4@65) 37@68 cd10",
+      "summary" : "Longer endurance ride with fresh-legs sprints."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-tempo-finish",
+      "name" : "Sprint After Tempo",
+      "notation" : "wu15 3x(8@82, 15s@!190, 5@50) cd10",
+      "summary" : "Sprint on tired legs at the end of a tempo block."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-ladder",
+      "name" : "Sprint Ladder",
+      "notation" : "wu15 6s@!220 3@50 10s@!210 3@50 15s@!200 4@50 20s@!190 5@50 30s@!170 8@50 cd10",
+      "summary" : "Growing sprints, from a jump to a long kick."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-6x12s",
+      "name" : "Sprints 6×12s",
+      "notation" : "wu15 6x(12s@!200, 4@50) 15@65 cd10",
+      "summary" : "Twelve-second sprints with full recovery."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-pyramid",
+      "name" : "Sprint Pyramid ×2",
+      "notation" : "wu15 2x(6s@!220, 3@50, 10s@!210, 4@50, 15s@!200, 5@50, 10s@!210, 4@50, 6s@!220, 6@50) cd10",
+      "summary" : "Sprints growing and shrinking, twice."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-seated-tempo",
+      "name" : "Seated Sprints and Tempo",
+      "notation" : "wu15 6x(12s@!190r100, 4@55) 3x(10@82, 4@55) cd10",
+      "summary" : "Seated sprints for leg speed, then tempo."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-leadout-long",
+      "name" : "Long Lead-Outs",
+      "notation" : "wu15 5x(1@100, 30s@!170, 8@50) 10@65 cd10",
+      "summary" : "A minute at threshold, then a long sprint off the front."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-increasing",
+      "name" : "Increasing Sprints ×2",
+      "notation" : "wu15 2x(5s@!180, 3@50, 5s@!200, 3@50, 5s@!220, 6@50) 10@65 cd10",
+      "summary" : "Three short sprints, each harder than the last."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-2x4x12s",
+      "name" : "Sprints 2×(4×12s)",
+      "notation" : "wu15 2x(4x(12s@!200, 3@50), 6@55) 10@65 cd10",
+      "summary" : "Two sets of four all-out sprints."
+    },
+    {
+      "category" : "sprint",
+      "id" : "spr-standing-2x4",
+      "name" : "Standing Starts 2×4",
+      "notation" : "wu15 2x(4x(6s@!230r60, 3@50), 6@55) 10@65 cd10",
+      "summary" : "Six-second jumps from a crawl in a big gear."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-3x1",
+      "name" : "Torque 3×1",
+      "notation" : "wu15 3x(1@95r60, 3@65r90) cd10",
+      "summary" : "A minute at threshold at 60 rpm: strength you can use on the bike."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-5x1",
+      "name" : "Torque 5×1",
+      "notation" : "wu15 5x(1@95r60, 3@65r90) cd10",
+      "summary" : "A minute at threshold at 60 rpm: strength you can use on the bike."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-6x1",
+      "name" : "Torque 6×1",
+      "notation" : "wu15 6x(1@95r60, 3@65r90) cd10",
+      "summary" : "A minute at threshold at 60 rpm: strength you can use on the bike."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-2x4x1",
+      "name" : "Torque 2×(4×1)",
+      "notation" : "wu15 2x(4x(1@95r60, 2@65r90), 5@60) cd10",
+      "summary" : "Two sets of low-cadence minutes at threshold."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-2x5x1",
+      "name" : "Torque 2×(5×1)",
+      "notation" : "wu15 2x(5x(1@95r60, 2@65r90), 5@60) cd10",
+      "summary" : "Two sets of low-cadence minutes at threshold."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-3x90s",
+      "name" : "Torque 3×90s",
+      "notation" : "wu15 3x(90s@95r60, 3@65r90) cd10",
+      "summary" : "Longer low-cadence efforts at threshold."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-5x90s",
+      "name" : "Torque 5×90s",
+      "notation" : "wu15 5x(90s@95r60, 3@65r90) cd10",
+      "summary" : "Longer low-cadence efforts at threshold."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-1x10",
+      "name" : "Long Torque 1×10",
+      "notation" : "wu15 10@85r60 cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-2x10",
+      "name" : "Long Torque 2×10",
+      "notation" : "wu15 2x(10@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-3x10",
+      "name" : "Long Torque 3×10",
+      "notation" : "wu15 3x(10@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-2x8",
+      "name" : "Long Torque 2×8",
+      "notation" : "wu15 2x(8@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-3x8",
+      "name" : "Long Torque 3×8",
+      "notation" : "wu15 3x(8@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-4x8",
+      "name" : "Long Torque 4×8",
+      "notation" : "wu15 4x(8@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-5x5",
+      "name" : "Long Torque 5×5",
+      "notation" : "wu15 5x(5@85r60, 5@60r90) cd10",
+      "summary" : "Sweet spot at 60 rpm: muscular endurance for long climbs."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-lowhigh-4",
+      "name" : "Low and High Cadence ×4",
+      "notation" : "wu15 4x(1@92r60, 2@75r110) cd10",
+      "summary" : "A minute grinding, two spinning: switch between force and speed."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-lowhigh-6",
+      "name" : "Low and High Cadence ×6",
+      "notation" : "wu15 6x(1@92r60, 2@75r110) cd10",
+      "summary" : "A minute grinding, two spinning: switch between force and speed."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-lowhigh-2x4",
+      "name" : "Low and High Cadence 2×4",
+      "notation" : "wu15 2x(4x(1@92r60, 2@75r110), 5@55) cd10",
+      "summary" : "Two sets switching between grinding and spinning."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-lowhigh-2x5",
+      "name" : "Low and High Cadence 2×5",
+      "notation" : "wu15 2x(5x(1@92r60, 2@75r110), 5@55) cd10",
+      "summary" : "Two sets switching between grinding and spinning."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-3x5",
+      "name" : "Torque and Fast Tempo 3×5",
+      "notation" : "wu15 3x(2x(1@92r60, 1@65), 5@82r100, 4@55) cd10",
+      "summary" : "Low-cadence minutes, then tempo at a quick cadence."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-3x10",
+      "name" : "Torque and Fast Tempo 3×10",
+      "notation" : "wu15 3x(2x(1@92r60, 1@65), 10@82r100, 4@55) cd10",
+      "summary" : "Low-cadence minutes, then tempo at a quick cadence."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-3x15",
+      "name" : "Torque and Fast Tempo 3×15",
+      "notation" : "wu15 3x(2x(1@92r60, 1@65), 15@82r100, 4@55) cd10",
+      "summary" : "Low-cadence minutes, then tempo at a quick cadence."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-20",
+      "name" : "Torque and Fast Tempo 20",
+      "notation" : "wu15 4x(1@92r60, 2@65) 20@82r100 cd10",
+      "summary" : "Four torque minutes, then twenty minutes of tempo at 100 rpm."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-2x2x10",
+      "name" : "Long Torque 2×(2×10)",
+      "notation" : "wu15 2x(2x(10@85r60, 4@65r90), 6@55) cd10",
+      "summary" : "Four long low-cadence blocks in two sets."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-sprint-1",
+      "name" : "Torque and Seated Sprints",
+      "notation" : "wu15 4x(1@95r60, 15s@!180r100, 4@55) cd10",
+      "summary" : "A torque minute straight into a seated sprint."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-sprint-5",
+      "name" : "Long Torque and Seated Sprints",
+      "notation" : "wu15 3x(5@85r60, 15s@!180r100, 5@55) cd10",
+      "summary" : "Five low-cadence minutes, then a seated sprint."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-max-2x3",
+      "name" : "Max Torque 2×3",
+      "notation" : "wu15 2x(3x(20s@!150r60, 4@55), 5@55) cd10",
+      "summary" : "Twenty seconds as hard as you can at 60 rpm."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-max-15-20",
+      "name" : "Max Torque 15s and 20s",
+      "notation" : "wu15 4x(15s@!160r60, 3@55) 5@60 4x(20s@!150r60, 4@55) cd10",
+      "summary" : "Short, maximal low-cadence efforts."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-switch-5x5",
+      "name" : "Torque to Threshold 5×5",
+      "notation" : "wu15 5x(3@88r60, 2@98r100, 3@55) cd10",
+      "summary" : "Three minutes grinding, then two minutes at threshold at a high cadence."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-rpm-mix",
+      "name" : "Cadence Mix",
+      "notation" : "wu15 3x(2@85r60, 2@85r80, 2@85r100, 2@85r110, 4@55) cd10",
+      "summary" : "The same power at four cadences."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-lowcad-3x8",
+      "name" : "Low-Cadence Tempo 3×8",
+      "notation" : "wu15 3x(8@84r70, 4@60) cd10",
+      "summary" : "Tempo at 70 rpm."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-tempo-lowcad-5x5",
+      "name" : "Low-Cadence Tempo 5×5",
+      "notation" : "wu15 5x(5@84r70, 3@60) cd10",
+      "summary" : "Shorter tempo reps at 70 rpm."
+    },
+    {
+      "category" : "torque",
+      "id" : "torque-long-ride",
+      "longRide" : true,
+      "name" : "Long Ride with Torque and Sprints",
+      "notation" : "wu15 3x(5@85r60, 3@65) 75@68 6x(10s@!180, 3@65) cd10",
+      "summary" : "Torque sets fresh, a long stretch of zone 2, sprints at the end."
+    },
+    {
+      "category" : "test",
+      "id" : "test-ramp",
+      "name" : "Ramp Test",
+      "notation" : "wu5 1@50 1@56 1@62 1@68 1@74 1@80 1@86 1@92 1@98 1@104 1@110 1@116 1@122 1@128 1@134 1@140 1@146 cd10",
+      "summary" : "Steps get harder every minute until you can't hold them. FTP is 75% of your best minute.",
+      "test" : "ramp"
+    },
+    {
+      "category" : "test",
+      "id" : "test-ftp20",
+      "name" : "20-Minute FTP Test",
+      "notation" : "wu20 3x(10s@140, 1@60) 5@60 20@!100 cd10",
+      "summary" : "Twenty minutes as hard as you can hold, evenly paced. FTP is 93% of it.",
+      "test" : "ftp20"
+    },
+    {
+      "category" : "test",
+      "id" : "test-cp",
+      "name" : "Critical Power Test",
+      "notation" : "wu20 3x(10s@140, 1@60) 5@60 3@!118 20@55 12@!104 cd10",
+      "summary" : "Three minutes and twelve minutes all out. Your critical power comes from the two, and FTP from that.",
+      "test" : "criticalPower"
+    },
+    {
+      "category" : "test",
+      "id" : "test-anaerobic",
+      "name" : "Anaerobic Test",
+      "notation" : "wu20 3x(10s@140, 1@60) 5@60 20s@!180 5@50 20s@!180 8@50 1@!140 15@55 5@!115 cd10",
+      "summary" : "Your best 20 seconds, 1 minute and 5 minutes in one ride.",
+      "test" : "anaerobic"
+    },
+    {
+      "category" : "test",
+      "id" : "test-durability",
+      "longRide" : true,
+      "name" : "Aerobic Durability Test",
+      "notation" : "wu20 5@60 12@!102 10@55 50@70 3x(5@105, 5@60) 30@70 12@!100 cd10",
+      "summary" : "Twelve minutes all out fresh, and again after two hours that include threshold work: how much you keep when tired.",
+      "test" : "aerobicDurability"
+    },
+    {
+      "category" : "test",
+      "id" : "test-anaerobic-durability",
+      "name" : "Anaerobic Durability Test",
+      "notation" : "wu20 3x(20s@!180, 4@55) 90@68 3x(20s@!170, 4@55) cd10",
+      "summary" : "Short sprints fresh and after ninety minutes: how much punch you keep.",
+      "test" : "anaerobicDurability"
+    },
+    {
+      "category" : "test",
+      "id" : "test-warmup",
+      "name" : "Race and Test Warm-Up",
+      "notation" : "wu10 5@75 3@90 2@60 3x(10s@140, 50s@60) 2@105 cd5",
+      "summary" : "A full warm-up before a race or a test.",
+      "test" : "warmup"
+    }
+  ]
+}

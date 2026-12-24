@@ -9,7 +9,7 @@ The structured rides the planner chooses from: their categories, intensities, le
 
 Status: observed
 
-- Workouts are data, written in a compact notation: warm-up (45→70% FTP) and cool-down (65→40%) ramps, steady blocks at a target or range with an optional cadence, all-out blocks with the trainer released, and nested repeats. The ramps are convention: Zephyr; an active warm-up helps most performance [E17], and moderate or heavy work 10 minutes before a hard effort raises it [E15] [E16].
+- The catalog lives on the Worker (`worker/catalog/catalog.json`, served publicly at `/v1/catalog`) and holds only the written workouts, exercises and strength sessions; the app keeps the last copy on disk and plans from it, deriving lengths, load and plans on the device. Without a catalog nothing is planned. Workouts are data, written in a compact notation: warm-up (45→70% FTP) and cool-down (65→40%) ramps, steady blocks at a target or range with an optional cadence, all-out blocks with the trainer released, and nested repeats. The ramps are convention: Zephyr; an active warm-up helps most performance [E17], and moderate or heavy work 10 minutes before a hard effort raises it [E15] [E16].
 - Ten categories: recovery, endurance, tempo, sweet spot, threshold, VO2max, anaerobic, sprint, torque (on-bike low cadence) and tests. Hard blocks become intervals and the easy blocks between them recoveries. Category targets are fixed fractions of FTP (convention: Coggan zones, [Power zones](power-zones.md)), which land at different places against each rider's thresholds [E18].
 - Every hard workout also comes in 30 to 240 minutes: the same core set with endurance at 65% around it (a quarter of the extra, up to 20 minutes, before, the rest after), or a trimmed warm-up (10 min) and cool-down (5 min) at 45 minutes or less. Recovery, endurance, tests and long-ride workouts keep their written lengths. A length that would make the session too dense (IF ≥ 1.1) is dropped. (convention: Zephyr)
 - Long-ride workouts place their efforts for fatigue resistance (late, or fresh and again tired) and are used only as the week's long ride; the evidence on prior work and durability is in [Fitness tests](fitness-tests.md).
@@ -40,6 +40,8 @@ Status: observed
 
 Status: observed
 
+- [Engine] Given the catalog, when it's encoded and decoded, then it round-trips and every workout parses. test `LibraryTests.swift#catalogRoundTripsAndReplacesTheLibrary`
+- [Engine] Given the API, when the catalog is fetched, then no token is sent and an unchanged copy is skipped. test `ConnectionTests.swift#catalogIsFetchedWithoutATokenAndSkippedWhenUnchanged`
 - [Engine] Given the notation, when it's parsed, then repeats, ramps, cadence and all-out steps come out right and garbage is rejected. test `LibraryTests.swift#notationParsesRepeatsRampsAndCadence`
 - [Engine] Given every workout and length, when it's checked, then it's at least 25 minutes, between 10 and 400 TSS, IF under 1.1, and indoor no longer than outdoor. test `LibraryTests.swift#everySessionHasSaneIndoorAndOutdoorVariants`
 - [Engine] Given a hard workout in several lengths, when they're compared, then the intervals are identical. test `LibraryTests.swift#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
@@ -90,7 +92,11 @@ Disagreements and gaps:
 
 ## Implementations
 
+- `worker/catalog/catalog.json`
+- `worker/src/catalog.ts`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutCatalog.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLibrary.swift`
+- `app/Zephyr/Zephyr/Domain/CatalogStore.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutNotation.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLength.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Workout.swift`
