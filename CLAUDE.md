@@ -83,8 +83,8 @@ Same system as Argus's (`spec/README.md`): Zephyr for Mac and the iPhone app lea
 
 The training model is specced too: training load, FTP, zones, periodization, the week planner, replanning, the workout library, tests. Each parameter names its basis (`[E1]` evidence, `convention: …` or `unreviewed`), each rule is proved by a ZephyrKit test.
 
-- A change to a model, parameter or planner rule updates its engine spec in the same commit, and is confirmed like a UX change.
-- New parameters start `unreviewed`. Run the `sports-science-review` skill (`.claude/skills/sports-science-review/`) on the specs a change touches; it researches the literature, records sources and grades under Evidence, and turns disagreements into Open questions rather than code changes.
+- A change to a model, parameter or planner rule updates its engine spec in the same commit. Fixes the evidence clearly supports, and spec/code drift, are made without asking; judgement calls are confirmed like a UX change.
+- New parameters start `unreviewed`. Run the `sports-science-review` skill (`.claude/skills/sports-science-review/`) on the specs a change touches; it researches the literature, records sources and grades under Evidence, fixes what the evidence clearly contradicts, and leaves judgement calls as Open questions.
 
 ## Reviewing
 

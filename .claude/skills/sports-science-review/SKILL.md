@@ -7,7 +7,7 @@ description: Research the sports-science literature behind Zephyr's training eng
 
 Zephyr's training engine is specified in `spec/engine/*.md`. Every parameter there names its basis: `[E1]` evidence, `convention: …`, or `unreviewed`. This skill checks those claims against the literature and records what it finds, so the model can be validated again and again as the code and the research move.
 
-It researches and writes down evidence. It never changes the engine's behaviour by itself: a better value it finds becomes a proposal for the engineer, as the spec workflow requires.
+It researches, writes down evidence, and fixes what it finds: drift between spec and code, and values or rules the evidence clearly contradicts, are fixed in the same run without asking. Only judgement calls the evidence leaves open become Open questions.
 
 ## 1. Pick what to review
 
@@ -53,7 +53,7 @@ In the spec's Evidence section:
 - Leave every `Status:` line as it is. A review is not sign-off.
 - When a decision is made from the evidence (an Open question resolved, a value changed), cite the studies beside it in Model and in the Parameters Basis, not only under Evidence. Every Model line with a number cites `[E#]`, links the spec holding the evidence, or says `convention: <whose>`; check-specs enforces this once a spec has a review date.
 
-Where the evidence supports a different value or rule, don't edit the Model, the value or the code. Add an Open question instead:
+Where the evidence supports a different value or rule, or the code drifts from the spec, fix it: change the code, the Model and Parameters (citing the studies beside the new value), the Rules and their tests, and add a changeset when riders will notice. Don't ask first. Where the evidence is mixed or silent and it's a judgement call, add an Open question instead:
 
 ```markdown
 - Ramp FTP factor: 0.75 overestimates FTP for riders with a large anaerobic capacity [E3]; consider 0.72, or a factor from the 5-minute share of the curve. Owner: Douwe.
@@ -70,7 +70,7 @@ End with a short table per reviewed spec, most consequential first:
 
 Verdicts: supported, partly supported, contested, unsupported, no evidence found, drift (code ≠ spec). Then list the specs still waiting for review.
 
-Commit the spec changes on their own: `docs(spec): review evidence for <spec names>`. Code changes that follow from a proposal are a separate, confirmed change with their own spec diff, tests and changeset.
+Commit the spec changes on their own: `docs(spec): review evidence for <spec names>`. Each fix is its own commit with its spec diff, tests and changeset (`fix(engine): …` or `feat(plan): …`), after the evidence commit. Run the full checks (root `swift test`, the app tests, the iOS build, swiftlint, check-specs) before committing a fix.
 
 ## Running it continuously
 
