@@ -77,10 +77,11 @@ struct RideTests {
         trainer.simulate(power: 300)
         for _ in 0..<1300 { ride.tick() }
         ride.finish()
-        #expect(ride.suggestedFTP == 285)
+        #expect(ride.suggestedFTP == 279)
         #expect(ride.testResults.first?.label == "FTP")
+        #expect(ride.suggestionIsNoise == !FitnessTest.isRealChange(279, from: ride.ftp))
         ride.acceptSuggestedFTP()
-        #expect(app.training.profile.ftpOverride == 285)
+        #expect(app.training.profile.ftpOverride == 279)
         #expect(ride.acceptedFTP)
     }
 }

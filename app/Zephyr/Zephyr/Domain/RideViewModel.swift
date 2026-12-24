@@ -104,12 +104,17 @@ final class RideViewModel {
         phase = .finished
         guard recorder.seconds >= 60 else { return }
         if let test = template.test {
-            testResults = test.results(from: recorder.power)
+            testResults = test.results(from: recorder.power, weightKg: profile.weightKg)
             suggestedFTP = test.ftp(from: recorder.power)
         }
         let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
         savedActivity = activity
         onFinish(activity)
+    }
+
+    /// The test's FTP is within its noise of the current one: no real change to act on.
+    var suggestionIsNoise: Bool {
+        suggestedFTP.map { !FitnessTest.isRealChange($0, from: ftp) } ?? false
     }
 
     func acceptSuggestedFTP() {

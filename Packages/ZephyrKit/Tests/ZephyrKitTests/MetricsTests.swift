@@ -59,7 +59,7 @@ struct MetricsTests {
 
   @Test func criticalPowerFallsBackToTwentyMinutes() {
     #expect(CriticalPower.estimate(curve: [1200: 300]).method == .twentyMinute)
-    #expect(CriticalPower.estimate(curve: [1200: 300]).eFTP == 285)
+    #expect(CriticalPower.estimate(curve: [1200: 300]).eFTP == 279)
     #expect(CriticalPower.estimate(curve: [:]).method == .insufficientData)
   }
 

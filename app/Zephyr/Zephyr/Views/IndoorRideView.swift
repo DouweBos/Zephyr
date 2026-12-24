@@ -83,9 +83,17 @@ extension IndoorRideView {
         VStack(spacing: Theme.Spacing.md) {
             HStack(spacing: Theme.Spacing.xl) {
                 ForEach(ride.testResults, id: \.label) { result in
-                    MetricTile(label: result.label,
-                               value: result.watts.map { "\(Int($0)) W" } ?? result.percent.map { "\(Int($0))%" } ?? "–")
+                    MetricTile(label: result.label, value: result.formatted)
                 }
+            }
+            ForEach(ride.testResults.compactMap(\.note), id: \.self) { note in
+                Text(note).font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+            if ride.suggestionIsNoise {
+                Text("Within test noise of your current \(Int(ride.ftp)) W: no real change.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
             }
             if let ftp = ride.suggestedFTP {
                 Button(ride.acceptedFTP ? "FTP set to \(Int(ftp)) W" : "Set FTP to \(Int(ftp)) W") { ride.acceptSuggestedFTP() }

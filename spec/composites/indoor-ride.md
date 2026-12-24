@@ -14,7 +14,7 @@ Status: observed
 - Ready: workout name, duration, load and FTP, the indoor profile, trainer pairing, Start (or Start without ERG).
 - Riding: name with elapsed and remaining time and a PAUSED / ERG OFF flag; Target and Power in hero numbers, heart rate and cadence; the interval's name, cadence cue and countdown; the next interval; the profile with a playhead; a glass control bar.
 - Control bar: −5%, intensity, +5%, pause/resume, ERG off/on, skip interval, end.
-- Finished: saved (time, load, NP, heart rate) or discarded, and Done. After a fitness test, a card with its results and, for FTP tests, Set FTP to N W.
+- Finished: saved (time, load, NP, heart rate) or discarded, and Done. After a fitness test, a card with its results (FTP with its typical error, "279 W ± 14"), any notes, and, for FTP tests, Set FTP to N W.
 
 ## States
 
@@ -30,7 +30,9 @@ Status: observed
 | All-out step | Target reads "All out"; the trainer is released so the rider sets the power |
 | Ramp test, rider cracks | The ride jumps to the cool-down |
 | Finished, at least a minute | "Nice work" and the ride's numbers |
-| Finished test | Its results (FTP; or 20 s, 1 min, 5 min bests; or fresh, tired and durability) and Set FTP to N W for FTP tests |
+| Finished test | Its results (FTP ± error; or 20 s, 1 min, 5 min bests; or fresh, tired, durability and work before in kJ/kg) and Set FTP to N W for FTP tests |
+| Durability drop under 3% | "Within test noise: no real drop" under the results |
+| Test FTP within 3% of current | "Within test noise of your current N W: no real change." above the Set FTP button |
 | FTP accepted | The button reads "FTP set to N W" and is disabled |
 | Finished, under a minute / discarded | "Ride discarded" |
 
@@ -44,7 +46,7 @@ Status: observed
 - [Mac] [iPhone] Given the ride view, when it's riding, then target power is colored by its zone. preview `Indoor ride, riding`
 - [Mac] [iPhone] Given an all-out step, when it starts, then the trainer is released and ERG returns on the next step. test `RideTests.swift#allOutStepsReleaseTheTrainer`
 - [Mac] [iPhone] Given a ramp test, when power stays under 85% of the step for 15 s or cadence under 50 rpm for 10 s, then the ride moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
-- [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
+- [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap, and flagged as noise when within 3% of the current FTP. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 
 ## Interactions
 

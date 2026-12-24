@@ -47,7 +47,7 @@ public enum CriticalPower {
     }
     if let twenty = curve[1200], twenty > 0 {
       return CriticalPowerEstimate(
-        criticalPower: twenty * 0.98, wPrime: 0, eFTP: (twenty * 0.95).rounded(), method: .twentyMinute, pointsUsed: 1)
+        criticalPower: twenty * 0.98, wPrime: 0, eFTP: (twenty * FitnessTest.twentyMinuteFactor).rounded(), method: .twentyMinute, pointsUsed: 1)
     }
     return CriticalPowerEstimate(criticalPower: 0, wPrime: 0, eFTP: 0, method: .insufficientData, pointsUsed: 0)
   }

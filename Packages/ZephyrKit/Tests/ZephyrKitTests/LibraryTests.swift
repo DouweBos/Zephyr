@@ -64,14 +64,26 @@ struct LibraryTests {
 
   @Test func testsTurnPowerIntoResults() {
     let twenty = Array(repeating: 150.0, count: 600) + Array(repeating: 300.0, count: 1200) + Array(repeating: 100.0, count: 300)
-    #expect(FitnessTest.ftp20.ftp(from: twenty) == 285)
+    #expect(FitnessTest.ftp20.ftp(from: twenty) == 279)
     let ramp = (0..<600).map { Double(150 + $0 / 60 * 20) }
     #expect(FitnessTest.ramp.ftp(from: ramp) == 248)
     let durability = Array(repeating: 320.0, count: 720) + Array(repeating: 180.0, count: 3600)
       + Array(repeating: 288.0, count: 720)
     let results = FitnessTest.aerobicDurability.results(from: durability)
     #expect(results.first { $0.label == "Durability" }?.percent == 90)
+    #expect(results.first { $0.label == "Durability" }?.note == nil)
+    let flat = Array(repeating: 300.0, count: 720) + Array(repeating: 180.0, count: 3600) + Array(repeating: 296.0, count: 720)
+    let steady = FitnessTest.aerobicDurability.results(from: flat, weightKg: 70)
+    #expect(steady.first { $0.label == "Durability" }?.note != nil, "a 1% drop is noise")
+    let kilojoules = (300.0 * 720 + 180 * 3600) / 1000
+    let perKilo = Int((kilojoules / 70).rounded())
+    #expect(steady.first { $0.label == "Work before" }?.value == "\(perKilo) kJ/kg")
     #expect(FitnessTest.warmup.results(from: twenty).isEmpty)
+    #expect(FitnessTest.ftp20.results(from: twenty).first?.formatted == "279 W ± 14")
+    // 3 min at 360 W and 12 min at 300 W: CP = (300·720 − 360·180) / 540 = 280.
+    let cp = Array(repeating: 360.0, count: 180) + Array(repeating: 100.0, count: 1200) + Array(repeating: 300.0, count: 720)
+    #expect(FitnessTest.criticalPower.ftp(from: cp) == (280 * 0.97).rounded())
+    #expect(!FitnessTest.isRealChange(250, from: 245) && FitnessTest.isRealChange(260, from: 245))
   }
 
   @Test func shortVO2EffortsAreRiddenHarder() throws {
