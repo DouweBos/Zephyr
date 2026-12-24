@@ -1,0 +1,80 @@
+# Edge remote
+
+The Mac as a Bluetooth host for a Garmin Edge 840 running the Zephyr Connect IQ app: from the bars, control the indoor ride, Zwift, music and the Apple TV, or swap today's ride for strength. The Edge renders whatever pages the Mac sends (ported from Freewheel).
+
+**Level:** composite<br>
+**Leads:** Mac<br>
+**Uses:** [Indoor ride](indoor-ride.md)<br>
+**Used by:** [App shell](app-shell.md)
+
+## Anatomy
+
+Status: observed
+
+On the Mac (Edge Remote in the sidebar):
+
+1. A switch to turn the remote on, with its state.
+2. Pages on the Edge, with their buttons and which one is on screen.
+3. Setup: install the Edge app, Bluetooth, Automation and Accessibility, and the Apple TV (with a name field).
+
+On the Edge, one page at a time, title and two status lines over a button grid:
+
+| Page     | Buttons | Status |
+| -------- | ------- | ------ |
+| Workout  | Start ride; while riding Skip, ERG off/on, −5%, +5%, Pause/Resume, End | Interval and time left; target / power |
+| Zwift    | Left, U-turn, Right, Power-up, Cam n, Skip blk, Bias −, Bias + | — |
+| Music    | Prev, Play/Pause, Next, Vol −, Vol + | Track and artist |
+| Apple TV | Back, Up, Home, Left, OK, Right, −10s, Down, Play | What's playing |
+| Swap     | To strength; once swapped Undo swap, Start | Today's session |
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Off | "Off" |
+| Bluetooth off / not allowed | Warning text naming the fix |
+| On, no Edge yet | "Waiting for the Edge"; the Edge shows "Looking for Zephyr..." |
+| Edge connected | "Edge connected"; the visible page is marked "On screen" |
+
+## Rules
+
+Status: observed
+
+- [Mac] Given the Edge connects, when it says hello, then the Mac sends the page count, every layout and status. test `RemoteTests.swift#helloSendsEveryPage`
+- [Mac] Given a page's buttons or status change, when the Mac polls every two seconds, then only what changed is resent. test `DeviceTests.swift`
+- [Mac] Given messages longer than a frame, when they're sent, then they're split into 20-byte frames with the last flagged, and resent when Bluetooth's queue frees up. test `DeviceTests.swift`
+
+## Interactions
+
+Status: observed
+
+- [Mac] Given a ride in progress, when the rider presses Skip, ERG off or +5% on the Edge, then the ride does the same. test `RemoteTests.swift#edgeSkipsTheIntervalAndPausesErg`
+- [Mac] Given a planned ride today, when the rider presses To strength, then it's swapped for a strength session of similar load, and Undo swap restores it. test `RemoteTests.swift#edgeSwapsTodaysRideForStrengthAndBack`
+- [Mac] Given Zwift running, when the rider presses a Zwift button, then Zwift gets the matching key. no coverage: needs Zwift and Accessibility
+- [Mac] Given the Mac, when the user flips the switch, then the remote starts or stops advertising. preview `Edge remote`
+
+## Platform notes
+
+Status: observed
+
+- **iPhone and iPad:** not available; the screen explains the remote lives on the Mac. The Edge pairs with the Mac because Zwift, music and the Apple TV are controlled from there.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status         | Notes |
+| -------- | -------------- | ----- |
+| Mac      | Leads          |       |
+| iPhone   | Not applicable | Mac-only by design |
+| iPad     | Not applicable | Mac-only by design |
+
+## Open questions
+
+- Should the iPhone also host the remote for indoor rides away from the Mac? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Remote/EdgeRemote.swift`, `app/Zephyr/Zephyr/Remote/TrainingPages.swift`, `app/Zephyr/Zephyr/Remote/MacPages.swift`, `app/Zephyr/Zephyr/Views/RemoteView.swift`, `garmin/source/Remote.mc`

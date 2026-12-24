@@ -8,15 +8,26 @@ import ZephyrKit
 
 @main
 struct ZephyrApp: App {
-    @State private var app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+    @State private var app: AppSession
     @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
     #if os(macOS)
     @State private var updater = AppUpdater()
+    @State private var remote: EdgeRemote
     #endif
+
+    init() {
+        let app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+        _app = State(initialValue: app)
+        #if os(macOS)
+        _remote = State(initialValue: EdgeRemote(app: app))
+        #endif
+    }
 
     var body: some Scene {
         #if os(macOS)
-        WindowGroup("Zephyr", id: "main") { main.environment(updater).frame(minWidth: 820, minHeight: 600) }
+        WindowGroup("Zephyr", id: "main") {
+            main.environment(updater).environment(remote).frame(minWidth: 820, minHeight: 600)
+        }
             .defaultSize(width: 1120, height: 780)
             .commands { ZephyrCommands(app: app, updater: updater) }
         Settings {

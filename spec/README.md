@@ -98,6 +98,7 @@ Close gaps continuously:
 - [Connections screen](composites/connections-screen.md)
 - [Settings and onboarding](composites/settings-onboarding.md)
 - [Account sign-in](composites/account-sign-in.md)
+- [Edge remote](composites/edge-remote.md)
 
 ### Components
 
