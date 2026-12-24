@@ -11,7 +11,7 @@ Status: observed
 
 - Each activity completes at most one planned session on its day: rides match rides, strength matches strength.
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
-- An unplanned ride of 40 TSS or more makes the next day's ride an easy spin, and moves a quality session from that day later in the week (convention: Zephyr for the 40 TSS; recovery depends on intensity more than load [E1]).
+- A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
 - Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
 
 ## Parameters
@@ -20,7 +20,7 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Extra ride that eases tomorrow | 40 TSS | convention: Zephyr; recovery time depends on intensity (≤ 24 h easy, 24–48 h threshold, ≥ 48 h high intensity) more than on load [E1] |
+| Extra ride that eases tomorrow | IF ≥ 0.85 and ≥ 30 TSS, or ≥ 100 TSS | [E1]: recovery depends on intensity (≤ 24 h easy, 24–48 h threshold, ≥ 48 h high intensity); convention: Zephyr for the cut-offs |
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 
@@ -31,6 +31,7 @@ Status: observed
 - [Engine] Given an activity on a planned day, when the week replans, then the session is completed and linked. test `PlanningTests.swift#completedActivityMarksSessionDone`
 - [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `PlanningTests.swift#missedKeySessionMovesLaterInTheWeek`
 - [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`
+- [Engine] Given an extra ride, when it's judged, then a hard half hour or a long ride eases tomorrow, an easy hour or a short burst doesn't. test `PlanningTests.swift#onlyHardOrLongExtraRidesEaseTomorrow`
 - [Engine] Given the rider is tired, when the week replans, then today's quality session becomes recovery. test `PlanningTests.swift#tiredTurnsTodaysKeyIntoRecovery`
 
 ## Evidence
@@ -48,12 +49,11 @@ Last reviewed: 2026-12-24
 Disagreements and gaps:
 
 - No study compares moving a missed session with dropping it. One session is small against the 10–14 days of cessation it takes to lose measurable fitness [E2] [E3], so dropping is safe; moving is a convention, kept sound by the gap rule [E1].
-- The 40 TSS trigger is load, but recovery is driven by intensity [E1]: an hour of easy riding (about 40–45 TSS) eases tomorrow, while a short hard ride under 40 TSS doesn't.
+- Nothing sets how long a ride must be before its volume alone needs a recovery day; 100 TSS is a convention.
 - Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
 
-- Extra ride trigger: ease tomorrow on intensity (for example time above threshold, or an intensity factor of about 0.85 or more) or on TSS relative to fitness rather than a fixed 40 TSS [E1]. Owner: Douwe.
 - Good days: autoregulation that also adds load when the rider checks in fresh, as the studied programmes did [E4] [E5]. Owner: Douwe.
 
 ## Implementations

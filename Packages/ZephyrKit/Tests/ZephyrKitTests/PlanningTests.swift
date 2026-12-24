@@ -98,6 +98,16 @@ struct PlanningTests {
     #expect(!changes.isEmpty)
   }
 
+  @Test func onlyHardOrLongExtraRidesEaseTomorrow() {
+    func ride(minutes: Int, tss: Double) -> Activity {
+      Activity(id: "x", source: .strava, name: "Ride", sport: .ride, startDate: monday, durationSec: minutes * 60, tss: tss)
+    }
+    #expect(!Replanner.needsRecovery(ride(minutes: 75, tss: 53)), "an easy 75 minutes at IF 0.65")
+    #expect(Replanner.needsRecovery(ride(minutes: 30, tss: 45)), "a hard half hour at IF 0.95")
+    #expect(Replanner.needsRecovery(ride(minutes: 210, tss: 150)), "a long ride")
+    #expect(!Replanner.needsRecovery(ride(minutes: 10, tss: 18)), "a short burst")
+  }
+
   @Test func tiredTurnsTodaysKeyIntoRecovery() throws {
     let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
     let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })

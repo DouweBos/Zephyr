@@ -38,8 +38,8 @@ public enum Replanner {
       week.sessions[index].status = .missed
     }
 
-    // A big unplanned ride takes tomorrow's load: tomorrow becomes easy.
-    for extra in unmatched where (extra.tss ?? 0) >= 40 {
+    // A hard or very long unplanned ride takes tomorrow's load: tomorrow becomes easy. Easy riding recovers overnight.
+    for extra in unmatched where needsRecovery(extra) {
       let day = calendar.startOfDay(for: extra.startDate)
       guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day), tomorrow >= todayStart else { continue }
       for index in week.sessions.indices where calendar.isDate(week.sessions[index].date, inSameDayAs: tomorrow)
@@ -111,6 +111,14 @@ public enum Replanner {
       return copy.id
     }
     return nil
+  }
+
+  /// Threshold work and above needs 24–48 h; easy riding is back within a day unless it was a very long one.
+  static func needsRecovery(_ activity: Activity) -> Bool {
+    guard activity.strength == nil, let tss = activity.tss, tss > 0 else { return false }
+    let hours = Double(activity.movingSec ?? activity.durationSec) / 3600
+    let intensity = hours > 0 ? (tss / hours / 100).squareRoot() : 0
+    return tss >= 100 || (intensity >= 0.85 && tss >= 30)
   }
 
   static func makeEasy(_ session: inout PlannedSession, note: String) {
