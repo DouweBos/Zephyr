@@ -1,0 +1,59 @@
+# Zephyr Worker
+
+Cloudflare Worker behind `https://zephyr.houwert.dev`. Zephyr generates plans on-device, so this backend only:
+verifies Clerk sessions, syncs records (last-write-wins), stores FIT files in R2, runs provider OAuth and
+holds provider tokens (KV), proxies provider calls, and receives provider webhooks.
+
+## Develop
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # fill in what you have; everything is optional locally
+npm run db:migrate:local
+npm run dev                      # http://localhost:8787
+npm test
+npm run typecheck
+```
+
+On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own session JWTs instead of Clerk's.
+
+## Layout
+
+- `src/router.ts`: route table, auth, per-user / per-IP rate limits
+- `src/sync.ts`, `src/fit.ts`: `/v1/sync`, `/v1/fit/:id`
+- `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line
+- `src/providers/routes.ts`: the generic authorize / callback / activities / workouts / webhook routes
+- `src/providers/{strava,garmin,zwift}.ts`: provider modules. Zwift's endpoints sit in one `ZWIFT` constant and still need confirming once partner access is granted
+
+## Production setup
+
+```sh
+wrangler d1 create zephyr                 # paste database_id into wrangler.toml
+wrangler kv namespace create zephyr       # paste id into wrangler.toml
+wrangler r2 bucket create zephyr-fit
+wrangler d1 migrations apply zephyr --remote
+wrangler secret put STRAVA_CLIENT_SECRET
+wrangler secret put STRAVA_WEBHOOK_VERIFY_TOKEN
+wrangler secret put GARMIN_CLIENT_SECRET
+wrangler secret put ZWIFT_CLIENT_SECRET
+wrangler secret put ZWIFT_WEBHOOK_SECRET
+npm run deploy
+```
+
+Set these `[vars]` in `wrangler.toml`: `CLERK_PUBLISHABLE_KEY`, `STRAVA_CLIENT_ID`, `GARMIN_CLIENT_ID`, `ZWIFT_CLIENT_ID`, and `ZWIFT_API_BASE` once Zwift confirms it.
+
+## Provider consoles
+
+| Provider | Register | Callback | Webhook |
+|---|---|---|---|
+| Strava | strava.com/settings/api (Authorization Callback Domain `zephyr.houwert.dev`) | `https://zephyr.houwert.dev/oauth/strava/callback` | `https://zephyr.houwert.dev/webhooks/strava` |
+| Garmin | Garmin Connect Developer Program (Health/Activity API + Training API) | `https://zephyr.houwert.dev/oauth/garmin/callback` | `https://zephyr.houwert.dev/webhooks/garmin` (push: activities, activityDetails, manuallyUpdatedActivities, deregistrations) |
+| Zwift | Zwift partner programme (approval required) | `https://zephyr.houwert.dev/oauth/zwift/callback` | `https://zephyr.houwert.dev/webhooks/zwift` (signed with `x-zwift-signature`) |
+
+Create the Strava push subscription once deployed:
+
+```sh
+curl -X POST https://www.strava.com/api/v3/push_subscriptions \
+  -F client_id=$STRAVA_CLIENT_ID -F client_secret=$STRAVA_CLIENT_SECRET \
+  -F callback_url=https://zephyr.houwert.dev/webhooks/strava -F verify_token=$STRAVA_WEBHOOK_VERIFY_TOKEN
+```

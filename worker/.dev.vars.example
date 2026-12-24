@@ -1,0 +1,14 @@
+# Copy to .dev.vars for `wrangler dev`. Secrets in production: `wrangler secret put <NAME>`.
+# Strava app client secret (strava.com/settings/api).
+STRAVA_CLIENT_SECRET=
+# Any random string; must match the verify_token used when creating the push subscription.
+STRAVA_WEBHOOK_VERIFY_TOKEN=
+# Garmin Connect Developer Program consumer secret.
+GARMIN_CLIENT_SECRET=
+# Zwift partner OAuth client secret (after partner approval).
+ZWIFT_CLIENT_SECRET=
+# Shared secret Zwift signs webhook bodies with (x-zwift-signature, HMAC-SHA256 hex).
+ZWIFT_WEBHOOK_SECRET=
+# Local only: trust this issuer + inline JWKS instead of Clerk when serving on localhost.
+ZEPHYR_DEV_ISSUER=
+ZEPHYR_DEV_JWKS=

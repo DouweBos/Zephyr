@@ -1,0 +1,31 @@
+name = "zephyr"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [{ pattern = "zephyr.houwert.dev", custom_domain = true }]
+
+# Create with `wrangler d1 create zephyr` and paste the id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "zephyr"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "FIT"
+bucket_name = "zephyr-fit"
+
+# Create with `wrangler kv namespace create zephyr` and paste the id here.
+[[kv_namespaces]]
+binding = "KV"
+id = "00000000000000000000000000000000"
+
+[vars]
+ZEPHYR_ORIGIN = "https://zephyr.houwert.dev"
+APP_REDIRECT_SCHEME = "zephyr"
+CLERK_PUBLISHABLE_KEY = ""
+STRAVA_CLIENT_ID = ""
+GARMIN_CLIENT_ID = ""
+ZWIFT_CLIENT_ID = ""
+ZWIFT_API_BASE = "https://us-or-rly101.zwift.com"

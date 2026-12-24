@@ -1,0 +1,35 @@
+export interface Env {
+  DB: D1Database;
+  FIT: R2Bucket;
+  KV: KVNamespace;
+  ZEPHYR_ORIGIN?: string;
+  APP_REDIRECT_SCHEME?: string;
+  CLERK_PUBLISHABLE_KEY: string;
+  /** Local only, honoured on localhost: trust this issuer and inline JWKS instead of Clerk. */
+  ZEPHYR_DEV_ISSUER?: string;
+  ZEPHYR_DEV_JWKS?: string;
+  STRAVA_CLIENT_ID?: string;
+  STRAVA_CLIENT_SECRET?: string;
+  STRAVA_WEBHOOK_VERIFY_TOKEN?: string;
+  GARMIN_CLIENT_ID?: string;
+  GARMIN_CLIENT_SECRET?: string;
+  ZWIFT_CLIENT_ID?: string;
+  ZWIFT_CLIENT_SECRET?: string;
+  ZWIFT_WEBHOOK_SECRET?: string;
+  ZWIFT_API_BASE?: string;
+}
+
+/** `pk_(test|live)_<base64("<host>$")>` → `https://<host>`. */
+export function frontendApiFromKey(publishableKey: string): string {
+  const encoded = publishableKey.replace(/^pk_(test|live)_/, "");
+  const host = atob(encoded).replace(/\$$/, "");
+  return `https://${host}`;
+}
+
+export function originOf(env: Env): string {
+  return env.ZEPHYR_ORIGIN || "https://zephyr.houwert.dev";
+}
+
+export function appScheme(env: Env): string {
+  return env.APP_REDIRECT_SCHEME || "zephyr";
+}

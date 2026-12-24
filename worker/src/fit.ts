@@ -1,0 +1,35 @@
+import type { Ctx } from "./context";
+import { HttpError, json } from "./http";
+
+export const MAX_FIT_BYTES = 25 * 1024 * 1024;
+const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+function fitKey(userId: string, activityId: string): string {
+  if (!ID_PATTERN.test(activityId) || activityId.startsWith(".")) throw new HttpError("bad_request");
+  return `users/${userId}/fit/${activityId}.fit`;
+}
+
+export async function putFit(ctx: Ctx): Promise<Response> {
+  const activityId = decodeURIComponent(ctx.params[0]);
+  const key = fitKey(ctx.userId, activityId);
+  const declared = Number(ctx.request.headers.get("content-length") ?? "0");
+  if (declared > MAX_FIT_BYTES) throw new HttpError("too_large");
+  const body = await ctx.request.arrayBuffer();
+  if (body.byteLength > MAX_FIT_BYTES) throw new HttpError("too_large");
+  if (body.byteLength === 0) throw new HttpError("bad_request");
+  await ctx.env.FIT.put(key, body, { httpMetadata: { contentType: "application/vnd.ant.fit" } });
+  // Links the file to the synced workout when it already exists; harmless otherwise.
+  await ctx.env.DB.prepare("UPDATE completed_workouts SET fit_key = ? WHERE user_id = ? AND id = ?")
+    .bind(key, ctx.userId, activityId)
+    .run();
+  return json({ key });
+}
+
+export async function getFit(ctx: Ctx): Promise<Response> {
+  const key = fitKey(ctx.userId, decodeURIComponent(ctx.params[0]));
+  const obj = await ctx.env.FIT.get(key);
+  if (!obj) throw new HttpError("not_found");
+  return new Response(obj.body, {
+    headers: { "content-type": "application/vnd.ant.fit", "cache-control": "private, no-store" },
+  });
+}
