@@ -4,7 +4,7 @@ The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPa
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md)
+**Uses:** [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md), [Connections screen](connections-screen.md)
 
 ## Anatomy
 

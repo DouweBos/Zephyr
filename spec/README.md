@@ -95,6 +95,7 @@ Close gaps continuously:
 - [Indoor ride](composites/indoor-ride.md)
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
+- [Connections screen](composites/connections-screen.md)
 
 ### Components
 

@@ -1,7 +1,6 @@
 // Temporary until each screen lands.
 import SwiftUI
 
-struct ConnectionsView: View { var body: some View { Text("Connections") } }
 struct RemoteView: View { var body: some View { Text("Remote") } }
 struct SettingsView: View { var body: some View { Text("Settings") } }
 struct SignInView: View { var body: some View { Text("Sign in") } }
