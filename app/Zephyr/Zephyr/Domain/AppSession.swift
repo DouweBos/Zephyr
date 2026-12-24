@@ -25,7 +25,6 @@ final class AppSession {
     private(set) var strength: StrengthSessionTarget?
     var showsOnboarding = false
     var showsSignIn = false
-    var showsTrainerPairing = false
     private(set) var toast: String?
 
     struct StrengthSessionTarget: Identifiable, Equatable {
@@ -179,10 +178,9 @@ final class AppSession {
 
     /// Any library workout, planned or not.
     func startRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
-        let ride = RideViewModel(session: session, template: template, ftp: training.ftp, trainer: trainer)
+        let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         self.ride = ride
-        if case .connected = trainer.state {} else { showsTrainerPairing = true }
     }
 
     func closeRide() {

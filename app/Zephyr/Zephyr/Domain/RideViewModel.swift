@@ -27,7 +27,10 @@ final class RideViewModel {
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
 
-    init(session: PlannedSession?, template: WorkoutTemplate, ftp: Double, trainer: any TrainerControlling) {
+    @ObservationIgnored private let profile: AthleteProfile
+
+    init(session: PlannedSession?, template: WorkoutTemplate, ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
+        self.profile = profile
         self.session = session
         self.template = template
         self.ftp = ftp
@@ -93,7 +96,7 @@ final class RideViewModel {
         trainer.setTargetPower(nil)
         phase = .finished
         guard recorder.seconds >= 60 else { return }
-        let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: AthleteProfile())
+        let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
         savedActivity = activity
         onFinish(activity)
     }

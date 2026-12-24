@@ -13,7 +13,8 @@ struct ZephyrApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        WindowGroup("Zephyr", id: "main") { main.frame(minWidth: 820, minHeight: 560) }
+        WindowGroup("Zephyr", id: "main") { main.frame(minWidth: 820, minHeight: 600) }
+            .defaultSize(width: 1120, height: 780)
             .commands { ZephyrCommands(app: app) }
         Settings {
             SettingsView()
