@@ -20,6 +20,7 @@ struct ZephyrCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Start Today's Strength") { app.perform(.startStrength) }
             Divider()
+            Button("Another Workout Today") { app.perform(.shuffleToday) }
             Button("Ease the Next Days") { app.perform(.replanTired) }
             Divider()
             Button("Import Rides") { app.perform(.importActivities) }

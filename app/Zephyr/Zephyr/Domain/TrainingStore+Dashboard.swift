@@ -1,0 +1,35 @@
+// Domain/TrainingStore+Dashboard.swift
+// Zephyr
+//
+// What the athlete dashboard reads: readiness, trend, totals, time in zones, records and the on-plan streak.
+
+import Foundation
+import ZephyrKit
+
+extension TrainingStore {
+    var readiness: Readiness? { Readiness.assess(fitnessSeries) }
+    var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
+
+    func totals(days: Int) -> ActivityTotals {
+        let end = now()
+        return TrainingSummary.totals(activities, from: end.addingTimeInterval(-Double(days) * 86_400), to: end.addingTimeInterval(1))
+    }
+
+    /// Rides without power count by the workout they were planned as, when they matched one.
+    func timeInZones(days: Int) -> [Int: Int] {
+        let since = now().addingTimeInterval(-Double(days) * 86_400)
+        return TrainingSummary.timeInZones(activities.filter { $0.startDate >= since }, ftp: ftp) { [plan] activity in
+            activity.plannedSessionID.flatMap { plan.session(id: $0) }.flatMap(\.rideTemplate).map { $0.steps(for: .indoor) }
+        }
+    }
+
+    func records(days: Int = 28) -> [PowerRecord] {
+        TrainingSummary.records(activities, since: now().addingTimeInterval(-Double(days) * 86_400))
+    }
+
+    /// Weeks in a row on plan, not counting the week in progress.
+    var weekStreak: Int {
+        let current = Calendar.training.startOfWeek(for: now())
+        return TrainingSummary.streak(weeklyLoad(weeks: 26).filter { $0.start < current }.map { ($0.planned, $0.done) })
+    }
+}

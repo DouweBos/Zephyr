@@ -1,7 +1,7 @@
 // Components/WeekProgressCard.swift
 // Zephyr
 //
-// This week's load done against planned, day by day.
+// This week's load done against planned, day by day, with the rider's rest days marked.
 
 import SwiftUI
 import ZephyrKit
@@ -9,6 +9,8 @@ import ZephyrKit
 struct WeekProgressCard: View {
     let week: TrainingWeek?
     let activities: [Activity]
+    /// Days the rider doesn't train; they show a rest mark instead of an empty dot.
+    var restDays: Set<Weekday> = []
 
     var body: some View {
         if let week {
@@ -27,7 +29,7 @@ struct WeekProgressCard: View {
                     .accessibilityValue("\(Int(done)) of \(Int(week.plannedTSS)) TSS")
                 HStack(spacing: Theme.Spacing.xs) {
                     ForEach(week.days, id: \.self) { day in
-                        DayDot(day: day, sessions: week.sessions(on: day))
+                        DayDot(day: day, sessions: week.sessions(on: day), isRestDay: restDays.contains(Weekday(date: day)))
                     }
                 }
             }
@@ -39,6 +41,7 @@ struct WeekProgressCard: View {
 private struct DayDot: View {
     let day: Date
     let sessions: [PlannedSession]
+    let isRestDay: Bool
 
     var body: some View {
         let isToday = Calendar.training.isDateInToday(day)
@@ -46,10 +49,17 @@ private struct DayDot: View {
             Text(day.formatted(.dateTime.weekday(.narrow)))
                 .font(.caption2.weight(isToday ? .bold : .regular))
                 .foregroundStyle(isToday ? Theme.accent : Theme.textSecondary)
-            Circle()
-                .fill(fill)
-                .frame(width: 10, height: 10)
-                .overlay(Circle().strokeBorder(Theme.border, lineWidth: sessions.isEmpty ? 1 : 0))
+            if isRestDay && sessions.isEmpty {
+                Image(systemName: "moon.zzz")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(height: 10)
+            } else {
+                Circle()
+                    .fill(fill)
+                    .frame(width: 10, height: 10)
+                    .overlay(Circle().strokeBorder(Theme.border, lineWidth: sessions.isEmpty ? 1 : 0))
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement()
@@ -64,14 +74,14 @@ private struct DayDot: View {
     }
 
     private var summary: String {
-        if sessions.isEmpty { return "rest" }
+        if sessions.isEmpty { return isRestDay ? "rest day" : "nothing planned" }
         return sessions.map { "\($0.title), \($0.status.rawValue)" }.joined(separator: "; ")
     }
 }
 
 #Preview("Week progress") {
     let app = AppSession.preview()
-    WeekProgressCard(week: app.training.currentWeek, activities: app.training.activities)
+    WeekProgressCard(week: app.training.currentWeek, activities: app.training.activities, restDays: [.monday])
         .padding()
         .background(Theme.background)
 }

@@ -1,7 +1,7 @@
 // Views/ProgressScreen.swift
 // Zephyr
 //
-// Progress: fitness and form, the power curve and eFTP, weekly load, and recent activities.
+// Progress: fitness and form, the power curve and eFTP, weekly load, totals, time in zones, records and recent activities.
 
 import Charts
 import SwiftUI
@@ -35,7 +35,12 @@ struct ProgressScreen: View {
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
-                        RecentActivities(activities: Array(training.activities.suffix(8).reversed())) { app.deleteActivity($0) }
+                        TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
+                        TimeInZonesCard(seconds: training.timeInZones(days: 28))
+                        RecordsCard(records: training.records())
+                        ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),
+                                     onDelete: { app.deleteActivity($0) },
+                                     footer: { NavigationLink("All activities") { AllActivitiesView() } })
                     }
                 }
                 .padding(Theme.Spacing.lg)
@@ -104,68 +109,6 @@ private struct WeeklyLoadCard: View {
             }
         }
         .card()
-    }
-}
-
-private struct RecentActivities: View {
-    let activities: [Activity]
-    let onDelete: (Activity) -> Void
-    @State private var pendingDelete: Activity?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            SectionHeader(title: "Recent")
-            VStack(spacing: 0) {
-                ForEach(activities) { activity in
-                    ActivityRow(activity: activity)
-                        .contentShape(Rectangle())
-                        .contextMenu {
-                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = activity }
-                        }
-                        .accessibilityAction(named: "Delete") { pendingDelete = activity }
-                    if activity.id != activities.last?.id { Divider().padding(.leading, 56) }
-                }
-            }
-            .panel()
-        }
-        .confirmationDialog(pendingDelete.map { "Delete \($0.name)?" } ?? "", isPresented: isConfirming, titleVisibility: .visible,
-                            presenting: pendingDelete) { activity in
-            Button("Delete", role: .destructive) { onDelete(activity) }
-        } message: { _ in
-            Text("It's removed from your history and load on all your devices. Strava, Garmin and Zwift keep their copy.")
-        }
-    }
-
-    private var isConfirming: Binding<Bool> {
-        Binding { pendingDelete != nil } set: { if !$0 { pendingDelete = nil } }
-    }
-}
-
-private struct ActivityRow: View {
-    let activity: Activity
-
-    private var isStrength: Bool { activity.sport == .strength }
-    private var subtitle: String {
-        "\(activity.startDate.formatted(.dateTime.weekday().day().month())) · \(activity.source.title)"
-    }
-
-    var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: isStrength ? "figure.strengthtraining.traditional" : "bicycle")
-                .foregroundStyle(isStrength ? Theme.info : Theme.accent)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(activity.name).font(.rowTitle)
-                Text(subtitle).font(.caption).foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Format.tss(activity.tss ?? 0)).font(.monoCaption)
-                Text(Format.minutes(activity.durationSec / 60)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
-            }
-        }
-        .padding(Theme.Spacing.md)
-        .accessibilityElement(children: .combine)
     }
 }
 

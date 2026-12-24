@@ -149,6 +149,27 @@ final class TrainingStore {
         persist()
     }
 
+    /// Swaps a planned ride for the next similar workout; nil when there's nothing comparable.
+    @discardableResult
+    func shuffle(_ session: PlannedSession) -> WorkoutTemplate? {
+        guard session.status == .planned, let template = session.rideTemplate,
+              var week = week(containing: session), let index = week.sessions.firstIndex(where: { $0.id == session.id }) else { return nil }
+        let variant = session.kind.variant ?? .outdoor
+        // Aim at the day's slot the way the planner did, so repeated shuffles don't drift shorter.
+        let others = week.sessions(on: session.date).filter { $0.id != session.id }.reduce(0) { $0 + $1.durationMinutes }
+        let slot = profile.minutes(on: Weekday(date: session.date)) - others
+        let aim = profile.focus == .climbing || profile.focus == .endurance ? 95 : 80
+        let minutes = session.isKey ? max(min(slot, aim), 30) : session.durationMinutes
+        guard let next = WorkoutSuggester.next(after: template, minutes: minutes, variant: variant) else { return nil }
+        week.sessions[index].kind = .ride(templateID: next.id, variant: variant)
+        week.sessions[index].durationMinutes = next.durationMinutes(for: variant)
+        week.sessions[index].plannedTSS = next.tss(for: variant)
+        plan.update(week)
+        markChanged("plan", plan.id)
+        persist()
+        return next
+    }
+
     func setVariant(_ variant: RideVariant, for session: PlannedSession) {
         guard var week = week(containing: session), let index = week.sessions.firstIndex(where: { $0.id == session.id }),
               let template = WorkoutLibrary.template(id: session.kind.templateID) else { return }

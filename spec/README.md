@@ -125,6 +125,8 @@ Close gaps continuously:
 - [Replanning](engine/replanning.md)
 - [Workout library](engine/workout-library.md)
 - [Fitness tests](engine/fitness-tests.md)
+- [Readiness](engine/readiness.md)
+- [Training summary](engine/training-summary.md)
 
 ### Components
 
@@ -137,3 +139,8 @@ Close gaps continuously:
 - [Fitness chart](components/fitness-chart.md)
 - [Power curve chart](components/power-curve-chart.md)
 - [Profile fields](components/profile-fields.md)
+- [Readiness card](components/readiness-card.md)
+- [Block progress card](components/block-progress-card.md)
+- [Stat ring](components/stat-ring.md)
+- [Activity list](components/activity-list.md)
+- [Training summary cards](components/training-summary-cards.md)

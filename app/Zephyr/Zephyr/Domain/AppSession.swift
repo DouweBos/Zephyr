@@ -168,6 +168,8 @@ final class AppSession {
         case .replanTired:
             training.replanTired()
             show("Eased the next days. Your form comes first.")
+        case .shuffleToday:
+            shuffleToday()
         case .importActivities:
             await connections.importActivities()
         case .syncNow:
@@ -226,6 +228,19 @@ final class AppSession {
     func setFTP(_ watts: Double) {
         training.updateProfile { $0.ftpOverride = watts.rounded() }
         show("FTP set to \(Int(watts.rounded())) W.")
+    }
+
+    private func shuffleToday() {
+        guard let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }) else { return }
+        shuffle(session)
+    }
+
+    func shuffle(_ session: PlannedSession) {
+        if let next = training.shuffle(session) {
+            show("Swapped for \(next.name).")
+        } else {
+            show("Nothing similar fits this day.")
+        }
     }
 
     func deleteActivity(_ activity: Activity) {

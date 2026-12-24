@@ -16,7 +16,10 @@ Status: observed
 3. Power curve chart.
 4. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
 5. Weekly load: done bars over planned bars for the last nine weeks and the next three.
-6. Recent: the last eight activities with source, load and duration; each has Delete in its context menu.
+6. Totals card.
+7. Time in zones card.
+8. New bests card.
+9. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
 
 ## States
 
@@ -36,11 +39,15 @@ Status: observed
 - [Mac] [iPhone] Given an FTP set in settings, when Progress shows, then that FTP is used everywhere. test `ProgressTests.swift#ftpOverrideWins`
 - [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
 - [Mac] [iPhone] Given history, when Progress shows, then all cards show. preview `Progress`
+- [Mac] [iPhone] Given a period, when the totals card shows, then it counts activities, time, distance, climbing and load in it, and the streak counts finished weeks in a row at 75% of planned load or more. test `DashboardTests.swift#streakCountsWeeksOnPlan`
+- [Mac] [iPhone] Given rides in the last four weeks, when time in zones shows, then power streams count by the second, rides without one by their planned workout, else by their intensity. test `DashboardTests.swift#totalsAndTimeInZones`
+- [Mac] [iPhone] Given the last four weeks, when new bests show, then only durations that beat every earlier ride are listed. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`
 
 ## Interactions
 
 Status: observed
 
+- [Mac] [iPhone] Given the totals card, when the user picks 7 days, 4 weeks or Year, then the totals follow. preview `Totals`
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
 - [Mac] [iPhone] Given an activity deleted on another device, when sync pulls, then it's removed here too. test `SyncTests.swift#pulledDeleteRemovesTheActivity` (confirmed by @DouweBos)

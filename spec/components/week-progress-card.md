@@ -1,6 +1,6 @@
 # Week progress card
 
-This week's load done against planned, with a dot per day.
+This week's load done against planned, with a dot per day and the rider's rest days marked.
 
 **Level:** component<br>
 **Leads:** both<br>
@@ -20,7 +20,8 @@ Status: observed
 
 | State | What shows |
 | ----- | ---------- |
-| Rest day | Empty outlined dot |
+| Rest day (no availability) | A sleeping-moon symbol |
+| Nothing planned on a riding day | Empty outlined dot |
 | Key session planned | Accent dot |
 | Easy session planned | Faint accent dot |
 | All done | Success dot |
@@ -31,7 +32,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given a week, when the card shows, then done load counts every activity in the week, planned or not. preview `Week progress`
-- [Mac] [iPhone] Given VoiceOver, when a dot is focused, then it reads the day and its sessions with their status. preview `Week progress`
+- [Mac] [iPhone] Given VoiceOver, when a dot is focused, then it reads the day and its sessions with their status, "rest day" or "nothing planned". preview `Week progress`
 
 ## Interactions
 

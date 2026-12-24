@@ -9,6 +9,7 @@ enum ZephyrAction: String, CaseIterable {
     case startRide
     case startStrength
     case replanTired
+    case shuffleToday
     case importActivities
     case syncNow
     case sendWorkouts

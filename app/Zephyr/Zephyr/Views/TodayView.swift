@@ -1,7 +1,7 @@
 // Views/TodayView.swift
 // Zephyr
 //
-// Today: the session to do, what the weather means for the next days, form, and what's coming.
+// Today: readiness, the workout to do, what the weather means for the next days, the block, form, what's coming and what's done.
 
 import SwiftUI
 import ZephyrKit
@@ -18,11 +18,16 @@ struct TodayView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
+                    ReadinessCard(readiness: training.readiness)
+                    SectionHeader(title: "Today's workout")
                     todaySection
                     weatherSection
+                    BlockProgressCard(week: training.currentWeek, activities: training.activities, trend: training.fitnessTrend)
+                    WeekProgressCard(week: training.currentWeek, activities: training.activities,
+                                     restDays: Set(Weekday.allCases.filter { training.profile.minutes(on: $0) == 0 }))
                     FormCard(point: training.today, ftp: training.ftp, weightKg: training.profile.weightKg)
-                    WeekProgressCard(week: training.currentWeek, activities: training.activities)
                     upcomingSection
+                    recentSection
                     tiredButton
                 }
                 .padding(Theme.Spacing.lg)
@@ -82,6 +87,7 @@ struct TodayView: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens the session")
                     if session.status == .planned { startButton(session) }
+                    if session.status == .planned, session.kind.isRide { suggestionRow(session) }
                     if let note = session.note {
                         Text(note).font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
@@ -117,6 +123,29 @@ struct TodayView: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.large)
+        }
+    }
+
+    /// Another workout like it, and an easier day when readiness says so.
+    @ViewBuilder private func suggestionRow(_ session: PlannedSession) -> some View {
+        if session.isKey, training.readiness?.level == .recover {
+            Banner(symbol: "gauge.with.dots.needle.0percent",
+                   message: "Readiness is low today. An easy spin now and this session later will do more.",
+                   tone: .caution, actionTitle: "Make it easier", action: { app.perform(.replanTired) })
+        }
+        if session.rideTemplate?.test == nil {
+            Button { app.shuffle(session) } label: {
+                Label("Another workout like this", systemImage: "shuffle").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    @ViewBuilder private var recentSection: some View {
+        let recent = Array(training.activities.suffix(3).reversed())
+        if !recent.isEmpty {
+            ActivityList(title: "Recent activities", activities: recent, onDelete: { app.deleteActivity($0) },
+                         footer: { NavigationLink("All activities") { AllActivitiesView() } })
         }
     }
 
