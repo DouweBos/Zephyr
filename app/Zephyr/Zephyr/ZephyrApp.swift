@@ -10,6 +10,7 @@ import ZephyrKit
 struct ZephyrApp: App {
     @State private var app: AppSession
     @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @State private var updater = AppUpdater()
     @State private var remote: EdgeRemote
@@ -48,6 +49,9 @@ struct ZephyrApp: App {
             .preferredColorScheme(colorScheme)
             .task { await app.start() }
             .onOpenURL { url in Task { await app.handleOpenURL(url) } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await app.didBecomeActive() } }
+            }
     }
 
     private var colorScheme: ColorScheme? {

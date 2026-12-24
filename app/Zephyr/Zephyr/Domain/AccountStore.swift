@@ -22,6 +22,7 @@ final class AccountStore {
     @ObservationIgnored let auth: any AccountAuthenticating
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
+    @ObservationIgnored private var syncAgain = false
 
     init(auth: any AccountAuthenticating, api: ZephyrAPI) {
         self.auth = auth
@@ -82,18 +83,24 @@ final class AccountStore {
         refreshState()
     }
 
+    /// A sync asked for while one runs becomes one more pass, so a change made mid-sync isn't left behind.
     func sync(_ store: SyncStore) async {
-        guard isSignedIn, !isSyncing else { return }
+        guard isSignedIn else { return }
+        guard !isSyncing else { return syncAgain = true }
         isSyncing = true
         defer { isSyncing = false }
         if engine == nil { engine = SyncEngine(api: api) }
-        do {
-            _ = try await engine?.sync(store)
-            lastSync = .now
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
+        repeat {
+            syncAgain = false
+            do {
+                _ = try await engine?.sync(store)
+                lastSync = .now
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+                return
+            }
+        } while syncAgain
     }
 
     private func run(_ provider: AccountSignInProvider, keepSignedOut: Bool = false, _ work: @escaping () async throws -> Void) async {

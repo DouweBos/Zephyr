@@ -59,4 +59,56 @@ struct SyncTests {
         #expect(app.training.activity(id: ride.id) != nil)
         #expect(!app.training.records(changedSince: sent).contains { $0.id == ride.id })
     }
+
+    @Test func localChangesSyncAfterTheyCalmDown() async throws {
+        let transport = SyncTransport()
+        let app = AppSession.mock(signedIn: true, transport: transport)
+        app.autoSyncDelay = .milliseconds(50)
+        await app.account.load()
+        app.training.replanTired()
+        app.training.dismissChanges()
+        let ride = try #require(app.training.activities.last)
+        app.deleteActivity(ride)
+        try await waitUntil { transport.pushes > 0 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(transport.pushes == 1)
+        #expect(transport.pushedIDs.contains(ride.id))
+    }
+
+    @Test func signedOutChangesStayLocal() async throws {
+        let transport = SyncTransport()
+        let app = AppSession.mock(signedIn: false, transport: transport)
+        app.autoSyncDelay = .milliseconds(10)
+        app.training.replanTired()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(transport.pushes == 0)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(condition())
+    }
+}
+
+/// Serves `/v1/sync`: accepts every push and pulls nothing.
+final class SyncTransport: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pushed: [[String]] = []
+
+    var pushes: Int { lock.withLock { pushed.count } }
+    var pushedIDs: [String] { lock.withLock { pushed.flatMap(\.self) } }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        guard let url = request.url, url.path.hasSuffix("/v1/sync") else { throw URLError(.notConnectedToInternet) }
+        let body: Data
+        if request.httpMethod == "PUT" {
+            struct Push: Decodable { var records: [SyncRecord] }
+            let records = try JSONDecoder.zephyr.decode(Push.self, from: request.httpBody ?? Data()).records
+            lock.withLock { pushed.append(records.map(\.id)) }
+            body = try JSONSerialization.data(withJSONObject: ["accepted": records.count])
+        } else {
+            body = try JSONSerialization.data(withJSONObject: ["records": [], "now": Date.now.timeIntervalSince1970 * 1000])
+        }
+        return (body, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
 }

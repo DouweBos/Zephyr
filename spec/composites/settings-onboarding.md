@@ -49,6 +49,9 @@ Status: observed
 - [Mac] [iPhone] Given onboarding finished, when the plan is built, then this week and the next three exist with the chosen focus. test `SettingsTests.swift#onboardingBuildsAPlan`
 - [Mac] [iPhone] Given fewer hours a week, when the setting changes, then the weeks from today on carry less load, and what's done stays. test `SettingsTests.swift#fewerHoursLowerTheWeek`
 - [Mac] [iPhone] Given no smart trainer, when the weather rules out a ride, then indoor isn't offered. test `SettingsTests.swift#noTrainerMeansNoIndoorSwap`
+- [Mac] [iPhone] Given signed in, when anything changes on this device (a ride, a swap, a setting, a delete), then it syncs once the changes have settled for five seconds. test `SyncTests.swift#localChangesSyncAfterTheyCalmDown` (confirmed by @DouweBos)
+- [Mac] [iPhone] Given signed out, when anything changes, then it stays on this device. test `SyncTests.swift#signedOutChangesStayLocal`
+- [Mac] [iPhone] Given signed in, when Zephyr comes back to the foreground at least 30 seconds after the last sync, then it syncs. no coverage: scene phase isn't driven in unit tests (confirmed by @DouweBos)
 - [Mac] [iPhone] Given Settings, when it shows, then every section is present. preview `Settings`
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 

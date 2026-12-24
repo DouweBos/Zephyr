@@ -32,6 +32,8 @@ extension TrainingStore: SyncStore {
     }
 
     func apply(_ records: [SyncRecord]) {
+        applyingRemote = true
+        defer { applyingRemote = false }
         var pulled = Pulled()
         for record in records { take(record, into: &pulled) }
         // A remote edit newer than a local tombstone brings the activity back.

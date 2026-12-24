@@ -19,6 +19,10 @@ final class TrainingStore {
     private(set) var fitnessSeries: [FitnessPoint] = []
     private(set) var estimate: CriticalPowerEstimate
     @ObservationIgnored var changes: [String: Date]
+    /// Called after every change made on this device, so the session can schedule a sync.
+    @ObservationIgnored var onLocalChange: (() -> Void)?
+    /// Set while sync applies pulled records: those aren't local changes to push back.
+    @ObservationIgnored var applyingRemote = false
     @ObservationIgnored private let store: LocalStoring
     @ObservationIgnored let now: () -> Date
 
@@ -227,7 +231,10 @@ final class TrainingStore {
         fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now())
     }
 
-    func markChanged(_ kind: String, _ id: String) { changes["\(kind):\(id)"] = now() }
+    func markChanged(_ kind: String, _ id: String) {
+        changes["\(kind):\(id)"] = now()
+        if !applyingRemote { onLocalChange?() }
+    }
 
     func persist() {
         store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: plan, activities: activities, changes: changes))

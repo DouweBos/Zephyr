@@ -26,6 +26,10 @@ final class AppSession {
     var showsOnboarding = false
     var showsSignIn = false
     private(set) var toast: String?
+    /// How long local changes settle before they sync.
+    @ObservationIgnored var autoSyncDelay: Duration = .seconds(5)
+    @ObservationIgnored private var autoSync: Task<Void, Never>?
+    @ObservationIgnored private var started = false
 
     struct StrengthSessionTarget: Identifiable, Equatable {
         var id: String { session?.id ?? template.id }
@@ -42,6 +46,7 @@ final class AppSession {
         self.trainer = trainer
         self.isMock = isMock
         showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding
+        training.onLocalChange = { [weak self] in self?.scheduleSync() }
     }
 
     // MARK: - Factories
@@ -61,9 +66,10 @@ final class AppSession {
     }
 
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
-    static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn) -> AppSession {
+    static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
+                     transport: any HTTPTransport = OfflineTransport()) -> AppSession {
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
-        let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: OfflineTransport()) { nil }
+        let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
         let providers: [ProviderConnection] = [
             MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
             MockConnection(.garmin, connected: true),
@@ -126,6 +132,25 @@ final class AppSession {
         if let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
         connections.syncZwiftFolder()
+        started = true
+    }
+
+    /// Back in the foreground: pick up what other devices changed meanwhile.
+    func didBecomeActive() async {
+        guard started else { return }
+        if let last = account.lastSync, Date.now.timeIntervalSince(last) < 30 { return }
+        await account.sync(training)
+    }
+
+    /// Debounced: a burst of edits (a swap, then a variant) syncs once.
+    func scheduleSync() {
+        guard account.isSignedIn else { return }
+        autoSync?.cancel()
+        autoSync = Task { [weak self, autoSyncDelay] in
+            try? await Task.sleep(for: autoSyncDelay)
+            guard !Task.isCancelled, let self else { return }
+            await account.sync(training)
+        }
     }
 
     func handleOpenURL(_ url: URL) async {
