@@ -56,6 +56,16 @@ struct LibraryTests {
     #expect(!steps[0].allOut && !steps[3].allOut)
   }
 
+  @Test func sprintsReleaseTheTrainerAndRecoverFully() {
+    for template in WorkoutLibrary.all where template.category == .sprint {
+      let steps = template.steps(for: .indoor)
+      for (index, step) in steps.enumerated() where step.target >= 1.7 {
+        #expect(step.allOut, "\(template.id)")
+        if step.durationSec >= 30, index + 1 < steps.count { #expect(steps[index + 1].durationSec >= 8 * 60, "\(template.id)") }
+      }
+    }
+  }
+
   @Test func libraryCoversTorqueAndEveryTest() {
     #expect(WorkoutLibrary.families.filter { $0.category == .torque }.count >= 20)
     for test in FitnessTest.allCases { #expect(WorkoutLibrary.all.contains { $0.test == test }, "\(test)") }

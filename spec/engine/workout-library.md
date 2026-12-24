@@ -30,8 +30,8 @@ Status: observed
 | VO2max, long reps | 2 min 123–128%, 3 min 118–122%, 4 min 114–118%, 5 min 112–116%, 6 min 110–114% | [E3]: the tolerable intensity falls as reps lengthen, and 4 × 8 min at a lower intensity beat 4 × 4 min; convention: Zephyr for the exact values |
 | VO2max, short reps | 30/30 at 125%, 40/20 at 120%, 30/15 at 118% | [E1] [E2]: 30/15 beat effort-matched 5-min reps in trained cyclists, ridden at maximal sustainable effort, not a fixed %; [E5] for 30/30 (runners); no study found for 40/20 |
 | Hard-start VO2max reps | 30 s at 140% into 110% | [E4]: varied-power reps add time above 90% of VO2max |
-| Anaerobic | 125–150% for 30 s–3 min | convention: Coggan zone 6 (121–150%); no study found |
-| Sprint | ~200% for 6–30 s, full recovery | [E12]: power after a 30 s sprint isn't back even after 6 min; convention: Zephyr for 200% |
+| Anaerobic | 121–150% for 30 s–3 min; 20 s attacks and Tabata at 170% with the trainer released | convention: Coggan zone 6 (121–150%); no study found |
+| Sprint | 170–230% nominal for 5–30 s with the trainer released, 8 min after 30 s sprints | [E12]: power after a 30 s sprint isn't back even after 6 min; the nominal % only scores load (convention: Zephyr) |
 | Torque | 85–95% at 60 rpm, max torque all-out at 60 rpm | [E6] [E7]: low-cadence (60–70 rpm) hard intervals helped; [E8]: 40 rpm at moderate intensity didn't |
 | Indoor endurance trim | 25% of blocks ≥ 20 min | convention: Zephyr; indoor power is steadier [E14] and lower at the same effort [E13] |
 | Outdoor band | ±3% | convention: Zephyr; outdoor within-ride power SD is about twice indoor [E14] |
@@ -44,6 +44,7 @@ Status: observed
 - [Engine] Given every workout and length, when it's checked, then it's at least 25 minutes, between 10 and 400 TSS, IF under 1.1, and indoor no longer than outdoor. test `LibraryTests.swift#everySessionHasSaneIndoorAndOutdoorVariants`
 - [Engine] Given a hard workout in several lengths, when they're compared, then the intervals are identical. test `LibraryTests.swift#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
 - [Engine] Given VO2max reps of different lengths, when targets are set, then shorter reps are harder. test `LibraryTests.swift#shortVO2EffortsAreRiddenHarder`
+- [Engine] Given a sprint workout, when it's ridden, then every sprint releases the trainer and 30 s sprints get 8 minutes to recover. test `LibraryTests.swift#sprintsReleaseTheTrainerAndRecoverFully`
 - [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `LibraryTests.swift#libraryCoversTorqueAndEveryTest`
 - [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `LibraryTests.swift#indoorEnduranceIsShorterAndOutdoorGetsABand`
 
@@ -75,10 +76,9 @@ Last reviewed: 2026-12-24
 Disagreements and gaps:
 
 - The studies behind short reps prescribe them at maximal sustainable effort, not a fixed % [E1] [E2] [E3]; a fixed % can sit in a different domain for each rider [E18].
-- The 40/20s summary calls them Rønnestad-style, but Rønnestad's studies used 30/15 [E1] [E2]; no study of 40/20 was found.
+- No study of 40/20 was found; the studied short-interval format is 30/15 [E1] [E2].
 - Sweet spot and over-unders have no controlled evidence; threshold-heavy weeks did worse than polarized ones in trained riders [E9] [E10] [E11], though not in time-limited amateurs specifically.
 - Low-cadence work helps at 60–70 rpm and high intensity [E6] [E7] but not at 40 rpm and moderate intensity [E8]; the 70 rpm low-cadence tempo has no direct evidence.
-- Sprints at 200% in ERG cap a real sprint; full recovery after a 30 s sprint takes more than 6 min [E12].
 - No study supports the 25% indoor trim or the ±3% band; mean power matches indoors and out over 20 min [E14] but not at the same effort over 40 km [E13].
 - Nothing tests whether target-based fourth-power IF overstates very short sprints; it remains a modelling question ([Training load](training-load.md)).
 
@@ -86,10 +86,7 @@ Disagreements and gaps:
 
 - Should load for sprint-heavy sessions use a 30 s smoothed IF like NP? Owner: Douwe.
 - VO2max short and long reps: ride them at maximal sustainable effort (RPE-led or the trainer released, as in [E1] [E3]) with the % only as a guide, rather than a fixed ERG %. Owner: Douwe.
-- Sprints: release the trainer for every sprint instead of holding 200%, and give 30 s sprints more than 6 min [E12]. Owner: Douwe.
-- Relabel the 40/20s summary; cite 30/15 as the studied format [E1] [E2]. Owner: Douwe.
 - Torque: keep it at 60 rpm and near threshold [E7], and reconsider the 70 rpm, 84% low-cadence tempo, closest to the protocol that showed nothing [E8]. Owner: Douwe.
-- Anaerobic targets in the library run 121–170% (3-min reps at 121–125%, 20 s at 170%), outside the spec's 125–150% for 30 s–3 min: widen the spec or move those workouts. Owner: Douwe.
 
 ## Implementations
 

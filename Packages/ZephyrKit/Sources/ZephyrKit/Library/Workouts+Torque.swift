@@ -19,16 +19,16 @@ extension WorkoutLibrary {
   ]
 
   static let sprintVariety: [Entry] = [
-    Entry("spr-6x12s", "Sprints 6×12s", .sprint, "wu15 6x(12s@200, 4@50) 15@65 cd10",
+    Entry("spr-6x12s", "Sprints 6×12s", .sprint, "wu15 6x(12s@!200, 4@50) 15@65 cd10",
           "Twelve-second sprints with full recovery."),
     Entry("spr-pyramid", "Sprint Pyramid ×2", .sprint,
           "wu15 2x(6s@!220, 3@50, 10s@!210, 4@50, 15s@!200, 5@50, 10s@!210, 4@50, 6s@!220, 6@50) cd10",
           "Sprints growing and shrinking, twice."),
     Entry("spr-seated-tempo", "Seated Sprints and Tempo", .sprint, "wu15 6x(12s@!190r100, 4@55) 3x(10@82, 4@55) cd10",
           "Seated sprints for leg speed, then tempo."),
-    Entry("spr-leadout-long", "Long Lead-Outs", .sprint, "wu15 5x(1@100, 30s@170, 5@50) 10@65 cd10",
+    Entry("spr-leadout-long", "Long Lead-Outs", .sprint, "wu15 5x(1@100, 30s@!170, 8@50) 10@65 cd10",
           "A minute at threshold, then a long sprint off the front."),
-    Entry("spr-increasing", "Increasing Sprints ×2", .sprint, "wu15 2x(5s@180, 3@50, 5s@200, 3@50, 5s@!220, 6@50) 10@65 cd10",
+    Entry("spr-increasing", "Increasing Sprints ×2", .sprint, "wu15 2x(5s@!180, 3@50, 5s@!200, 3@50, 5s@!220, 6@50) 10@65 cd10",
           "Three short sprints, each harder than the last."),
     Entry("spr-2x4x12s", "Sprints 2×(4×12s)", .sprint, "wu15 2x(4x(12s@!200, 3@50), 6@55) 10@65 cd10",
           "Two sets of four all-out sprints."),

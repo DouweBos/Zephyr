@@ -35,7 +35,7 @@ extension WorkoutLibrary {
     Entry("vo2-3010-3x10", "30/30s 3×10", .vo2max, "wu15 3x(10x(30s@125, 30s@55), 5@50) cd10",
           "Short on/off efforts that pile up time near VO2max."),
     Entry("vo2-4020-3x8", "40/20s 3×8", .vo2max, "wu15 3x(8x(40s@120, 20s@50), 6@50) cd10",
-          "Ronnestad-style efforts with short recoveries."),
+          "Short on, shorter off: a cousin of the studied 30/15 format."),
     Entry("vo2-3015-3x13", "30/15s 3×13", .vo2max, "wu15 3x(13x(30s@118, 15s@50), 5@50) cd10",
           "Short-recovery micro-intervals: proven VO2max work."),
     Entry("vo2-pyramid", "VO2max Pyramid", .vo2max, "wu15 1@115 1@50 2@115 2@50 3@115 3@50 4@112 4@50 3@115 3@50 2@115 2@50 1@120 cd10",
