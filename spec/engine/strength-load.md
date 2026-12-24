@@ -10,7 +10,8 @@ How a strength session counts toward training load, so it shares one fitness and
 Status: observed
 
 - Session RPE scaled to TSS: hours × (RPE / 10)² × 100, so an hour at RPE 10 equals an hour at FTP (convention: Zephyr). Session RPE × minutes [E8] is a valid load measure for cycling [E1] and for lifting [E2] [E3], but no study maps it to TSS, and TSS and session RPE load sit on different slopes ([Training load](training-load.md)).
-- From a log: the average logged RPE (the session's prescribed RPE when none was logged), times a load factor of 1 + 0.1 × the heaviest weight relative to body weight (capped at 1.5×), times the share of planned sets completed (0.3 to 1.2). All three are convention: Zephyr; per-set RPE runs above a session rating [E3], and session RPE already rises with %1RM [E2] [E3].
+- From a log: one session RPE for the whole session when the rider rated it, as the session-RPE method asks [E8]; else the average set RPE (per-set ratings run above a session rating [E3]); else the session's prescribed RPE. Times the share of planned sets completed, 0.3 to 1.2 (convention: Zephyr).
+- No extra for heavy weights: session RPE already rises with %1RM at less total work [E2] [E3], so an uplift would count load twice.
 
 ## Parameters
 
@@ -19,7 +20,8 @@ Status: observed
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
 | RPE to TSS | (RPE/10)² × 100 per hour | convention: Zephyr; session RPE is valid for lifting [E1] [E2] [E3], the squared mapping to TSS is unvalidated |
-| Heavy-load uplift | up to +15% | convention: Zephyr; session RPE already rises with load [E2] [E3], so this may count it twice |
+| Heavy-load uplift | none | [E2] [E3]: session RPE already rises with load |
+| RPE source | session rating, else set average, else prescribed | [E8]: one rating for the whole session; [E3]: set ratings run higher |
 | Default RPE | 7 | convention: Zephyr; the template's prescribed RPE is used first |
 | Completed-sets share | 0.3–1.2 | convention: Zephyr |
 
@@ -28,6 +30,7 @@ Status: observed
 Status: observed
 
 - [Engine] Given a strength log, when it's scored, then load counts completed sets and their RPE. test `LibraryTests.swift#strengthLogLoadCountsCompletedSetsAndRPE`
+- [Engine] Given a session RPE, when the log is scored, then it wins over set ratings, and heavier weights at the same ratings add nothing. test `LibraryTests.swift#sessionRPEWinsAndHeavyWeightsAddNothing`
 - [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`
 
 ## Evidence
@@ -56,8 +59,7 @@ Disagreements and gaps:
 ## Open questions
 
 - Should heavy lower-body strength reduce the next day's riding target? Submaximal riding feels harder for 24–48 h after heavy lifting in riders new to it, while performance holds [E7]. Owner: Douwe.
-- Drop the heavy-load uplift: session RPE already accounts for load [E2] [E3]. Owner: Douwe.
-- Ask for one session RPE about 30 minutes after the session, as the lifting studies did, instead of averaging per-set RPE [E2] [E3] [E8]. Owner: Douwe.
+- The studies took the session rating about 30 minutes after [E2] [E3] [E8]; Zephyr asks at Finish. A reminder 30 minutes later would match the method. Owner: Douwe.
 - Linear or squared RPE-to-TSS: calibrate against the rider's own rides with both RPE and power ([Training load](training-load.md)). Owner: Douwe.
 
 ## Implementations

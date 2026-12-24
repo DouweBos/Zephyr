@@ -15,12 +15,12 @@ final class StrengthSessionModel {
     private(set) var exercises: [ExerciseLog]
     private(set) var startedAt: Date
     var notes = ""
-    @ObservationIgnored private let bodyWeightKg: Double
+    /// One rating for the whole session, the way session RPE is measured.
+    private(set) var sessionRPE: Int?
 
-    init(template: StrengthSessionTemplate, equipment: Equipment, history: [Activity], bodyWeightKg: Double, now: Date = .now) {
+    init(template: StrengthSessionTemplate, equipment: Equipment, history: [Activity], now: Date = .now) {
         self.template = template
         self.equipment = equipment
-        self.bodyWeightKg = bodyWeightKg
         startedAt = now
         let previous = history.compactMap(\.strength).sorted { $0.performedAt > $1.performedAt }
         exercises = template.exercises.map { prescription in
@@ -38,6 +38,10 @@ final class StrengthSessionModel {
 
     func prescription(for log: ExerciseLog) -> StrengthPrescription? {
         template.exercises.first { $0.exerciseID == log.exerciseID }
+    }
+
+    func rateSession(_ rpe: Int?) {
+        sessionRPE = rpe.map { min(max($0, 1), 10) }
     }
 
     func toggleSet(exercise: String, set: UUID) {
@@ -64,7 +68,8 @@ final class StrengthSessionModel {
     func log(now: Date = .now) -> StrengthLog {
         let minutes = max(1, Int(now.timeIntervalSince(startedAt) / 60))
         return StrengthLog(templateID: template.id, performedAt: startedAt,
-                           durationMinutes: min(minutes, template.durationMinutes * 2), exercises: exercises, notes: notes)
+                           durationMinutes: min(minutes, template.durationMinutes * 2), exercises: exercises, notes: notes,
+                           sessionRPE: sessionRPE.map(Double.init))
     }
 
     func estimatedTSS(now: Date = .now) -> Double {
@@ -72,8 +77,8 @@ final class StrengthSessionModel {
         let elapsed = completedSets == 0 ? log : StrengthLog(
             templateID: log.templateID, performedAt: log.performedAt,
             durationMinutes: max(log.durationMinutes, template.durationMinutes * completedSets / max(totalSets, 1)),
-            exercises: log.exercises)
-        return StrengthLoad.estimate(log: elapsed, template: template, bodyWeightKg: bodyWeightKg)
+            exercises: log.exercises, sessionRPE: log.sessionRPE)
+        return StrengthLoad.estimate(log: elapsed, template: template)
     }
 
     private func update(_ exercise: String, _ set: UUID, _ change: (inout SetLog) -> Void) {

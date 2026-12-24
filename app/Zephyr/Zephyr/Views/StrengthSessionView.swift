@@ -13,7 +13,7 @@ struct StrengthSessionView: View {
     init(target: AppSession.StrengthSessionTarget, training: TrainingStore) {
         _model = State(initialValue: StrengthSessionModel(
             template: target.template, equipment: training.profile.equipment,
-            history: training.activities, bodyWeightKg: training.profile.weightKg))
+            history: training.activities))
     }
 
     var body: some View {
@@ -24,6 +24,7 @@ struct StrengthSessionView: View {
                     ForEach(model.exercises) { log in
                         ExerciseCard(model: model, log: log)
                     }
+                    effort
                     TextField("Notes", text: $model.notes, axis: .vertical)
                         .lineLimit(2...5)
                         .textFieldStyle(.plain)
@@ -51,6 +52,39 @@ struct StrengthSessionView: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 640)
         #endif
+    }
+
+    // Session RPE: one rating for the whole session is the validated load measure for lifting.
+    private var effort: some View {
+        LabeledContent {
+            Picker("Session effort", selection: Binding(get: { model.sessionRPE }, set: { model.rateSession($0) })) {
+                Text("Not rated").tag(Int?.none)
+                ForEach(1...10, id: \.self) { rpe in
+                    Text("\(rpe) · \(Self.effortName(rpe))").tag(Int?.some(rpe))
+                }
+            }
+            .labelsHidden()
+            .accessibilityLabel("Session effort")
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("How hard was it?").font(.cardTitle)
+                Text("Rate the whole session when you finish. It sets the load.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .card()
+    }
+
+    static func effortName(_ rpe: Int) -> String {
+        switch rpe {
+        case ...2: "Very easy"
+        case 3...4: "Easy"
+        case 5...6: "Moderate"
+        case 7...8: "Hard"
+        case 9: "Very hard"
+        default: "Maximal"
+        }
     }
 
     private var summary: some View {

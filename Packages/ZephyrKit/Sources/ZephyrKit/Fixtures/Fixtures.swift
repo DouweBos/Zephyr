@@ -85,7 +85,7 @@ public enum Fixtures {
                           durationMinutes: template.durationMinutes, exercises: exercises)
     var activity = Activity(id: "fixture-strength-\(index)", source: .zephyr, name: template.name, sport: .strength,
                             startDate: start, durationSec: template.durationMinutes * 60, strength: log)
-    activity.tss = StrengthLoad.estimate(log: log, template: template, bodyWeightKg: athlete.weightKg)
+    activity.tss = StrengthLoad.estimate(log: log, template: template)
     return activity
   }
 

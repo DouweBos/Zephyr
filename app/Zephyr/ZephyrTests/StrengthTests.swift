@@ -7,7 +7,7 @@ import ZephyrKit
 struct StrengthTests {
     private func model(equipment: Equipment = .gym, history: [Activity] = []) -> StrengthSessionModel {
         let template = StrengthLibrary.sessions.first { $0.phase == .foundation }!
-        return StrengthSessionModel(template: template, equipment: equipment, history: history, bodyWeightKg: 72)
+        return StrengthSessionModel(template: template, equipment: equipment, history: history)
     }
 
     @Test func setsFollowThePrescription() {
@@ -35,7 +35,7 @@ struct StrengthTests {
         let app = AppSession.mock()
         app.startStrength(nil)
         let target = try #require(app.strength)
-        let session = StrengthSessionModel(template: target.template, equipment: .gym, history: [], bodyWeightKg: 72,
+        let session = StrengthSessionModel(template: target.template, equipment: .gym, history: [],
                                            now: .now.addingTimeInterval(-40 * 60))
         for exercise in session.exercises { for set in exercise.sets { session.toggleSet(exercise: exercise.exerciseID, set: set.id) } }
         let before = app.training.activities.count
@@ -43,5 +43,17 @@ struct StrengthTests {
         #expect(app.training.activities.count == before + 1)
         #expect((app.training.activities.last { $0.sport == .strength }?.tss ?? 0) > 10)
         #expect(app.strength == nil)
+    }
+
+    @Test func sessionEffortSetsTheLoad() {
+        let session = model(equipment: .gym)
+        for exercise in session.exercises { for set in exercise.sets { session.toggleSet(exercise: exercise.exerciseID, set: set.id) } }
+        session.rateSession(9)
+        let hard = session.estimatedTSS()
+        session.rateSession(4)
+        #expect(session.log().sessionRPE == 4)
+        #expect(session.estimatedTSS() < hard)
+        session.rateSession(14)
+        #expect(session.sessionRPE == 10)
     }
 }

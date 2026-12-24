@@ -175,11 +175,13 @@ public struct StrengthLog: Codable, Hashable, Sendable, Identifiable {
   public var durationMinutes: Int
   public var exercises: [ExerciseLog]
   public var notes: String
+  /// One effort rating (1–10) for the whole session, the session-RPE method.
+  public var sessionRPE: Double?
   public var updatedAt: Date
 
   public init(
     id: String = UUID().uuidString, templateID: String, performedAt: Date, durationMinutes: Int,
-    exercises: [ExerciseLog], notes: String = "", updatedAt: Date = .now
+    exercises: [ExerciseLog], notes: String = "", sessionRPE: Double? = nil, updatedAt: Date = .now
   ) {
     self.id = id
     self.templateID = templateID
@@ -187,6 +189,7 @@ public struct StrengthLog: Codable, Hashable, Sendable, Identifiable {
     self.durationMinutes = durationMinutes
     self.exercises = exercises
     self.notes = notes
+    self.sessionRPE = sessionRPE
     self.updatedAt = updatedAt
   }
 
@@ -204,18 +207,15 @@ public enum StrengthLoad {
     return Double(minutes) / 60 * intensity * intensity * 100
   }
 
-  /// From a log: its average logged RPE (prescribed when not logged), nudged up for heavy loads relative to body weight.
-  public static func estimate(log: StrengthLog, template: StrengthSessionTemplate?, bodyWeightKg: Double) -> Double {
+  /// From a log: the session RPE, else the average set RPE, else the prescribed one. No extra for heavy weights:
+  /// session RPE already rises with load.
+  public static func estimate(log: StrengthLog, template: StrengthSessionTemplate?) -> Double {
     let sets = log.exercises.flatMap(\.sets).filter(\.completed)
     guard !sets.isEmpty else { return 0 }
-    let prescribed = template?.averageRPE ?? 7
-    let rpe = sets.compactMap(\.rpe).isEmpty
-      ? prescribed
-      : sets.compactMap(\.rpe).reduce(0, +) / Double(sets.compactMap(\.rpe).count)
-    let relativeLoad = sets.map { $0.weightKg / max(bodyWeightKg, 40) }.max() ?? 0
-    let loadFactor = 1 + min(relativeLoad, 1.5) * 0.1
+    let rated = sets.compactMap(\.rpe)
+    let rpe = log.sessionRPE ?? (rated.isEmpty ? template?.averageRPE ?? 7 : rated.reduce(0, +) / Double(rated.count))
     let plannedSets = template?.exercises.reduce(0) { $0 + $1.sets } ?? sets.count
     let completion = min(Double(sets.count) / Double(max(plannedSets, 1)), 1.2)
-    return estimate(minutes: log.durationMinutes, rpe: rpe) * loadFactor * max(completion, 0.3)
+    return estimate(minutes: log.durationMinutes, rpe: rpe) * max(completion, 0.3)
   }
 }

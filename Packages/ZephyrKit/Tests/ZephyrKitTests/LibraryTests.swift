@@ -121,8 +121,20 @@ struct LibraryTests {
     })
     var half = full
     half.exercises = half.exercises.map { ExerciseLog(exerciseID: $0.exerciseID, sets: Array($0.sets.prefix(1))) }
-    let fullLoad = StrengthLoad.estimate(log: full, template: template, bodyWeightKg: 70)
+    let fullLoad = StrengthLoad.estimate(log: full, template: template)
     #expect(fullLoad > 35 && fullLoad < 70)
-    #expect(StrengthLoad.estimate(log: half, template: template, bodyWeightKg: 70) < fullLoad)
+    #expect(StrengthLoad.estimate(log: half, template: template) < fullLoad)
+  }
+
+  @Test func sessionRPEWinsAndHeavyWeightsAddNothing() {
+    let template = StrengthLibrary.session(id: "str-foundation-a")!
+    var log = StrengthLog(templateID: template.id, performedAt: .now, durationMinutes: 60, exercises: template.exercises.map {
+      ExerciseLog(exerciseID: $0.exerciseID, sets: (0..<$0.sets).map { _ in SetLog(reps: 6, weightKg: 40, rpe: 6) })
+    })
+    var heavy = log
+    heavy.exercises = heavy.exercises.map { ExerciseLog(exerciseID: $0.exerciseID, sets: $0.sets.map { _ in SetLog(reps: 6, weightKg: 140, rpe: 6) }) }
+    #expect(StrengthLoad.estimate(log: heavy, template: template) == StrengthLoad.estimate(log: log, template: template))
+    log.sessionRPE = 8
+    #expect(abs(StrengthLoad.estimate(log: log, template: template) - 64) < 0.01)
   }
 }

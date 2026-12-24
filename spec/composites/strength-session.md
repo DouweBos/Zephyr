@@ -12,8 +12,9 @@ Status: observed
 
 1. Summary card: elapsed time, sets done of total, estimated load (TSS), and the phase (Foundation, Maintenance, Mobility).
 2. A card per exercise: movement icon, the variant's name and cue, RPE and rest; then a row per set with reps (or seconds), weight for loaded variants, and a done circle.
-3. Notes.
-4. Toolbar: Cancel, Finish (enabled once a set is done).
+3. "How hard was it?": a session effort picker, Not rated or 1–10 with a name (Easy, Moderate, Hard, Very hard, Maximal).
+4. Notes.
+5. Toolbar: Cancel, Finish (enabled once a set is done).
 
 ## States
 
@@ -33,13 +34,14 @@ Status: observed
 
 - [Mac] [iPhone] Given a template, when the session opens, then every exercise lists its prescribed sets and reps. test `StrengthTests.swift#setsFollowThePrescription`
 - [Mac] [iPhone] Given no equipment, when the session opens, then every exercise is bodyweight with no weights. test `StrengthTests.swift#noEquipmentMeansBodyweight`
-- [Mac] [iPhone] Given done sets, when the user taps Finish, then the session is saved as a strength activity with a load estimate from duration, RPE and weight. test `StrengthTests.swift#loggingAddsALoadedActivity`
+- [Mac] [iPhone] Given done sets, when the user taps Finish, then the session is saved as a strength activity with a load estimate from duration, effort and completed sets. test `StrengthTests.swift#loggingAddsALoadedActivity`
 
 ## Interactions
 
 Status: observed
 
 - [Mac] [iPhone] Given a set, when the user changes its weight, then sets after it that aren't done take the same weight. test `StrengthTests.swift#weightCarriesForwardToSetsNotDone`
+- [Mac] [iPhone] Given the effort picker, when the user rates the session, then that rating sets the load in place of the prescribed RPE. test `StrengthTests.swift#sessionEffortSetsTheLoad`
 - [Mac] [iPhone] Given a set, when the user taps its circle, then it's marked done. preview `Strength session`
 
 ## Platform notes
