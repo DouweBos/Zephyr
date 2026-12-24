@@ -30,4 +30,11 @@ struct DashboardAppTests {
         session.kind = .ride(templateID: "test-ramp", variant: .indoor)
         #expect(app.training.shuffle(session) == nil)
     }
+
+    @Test func fatigueConstantReshapesForm() throws {
+        let app = AppSession.mock()
+        let form = try #require(app.training.today?.form)
+        app.training.updateProfile { $0.fatigueDays = 12 }
+        #expect(try #require(app.training.today?.form) != form)
+    }
 }

@@ -11,7 +11,7 @@ Status: observed
 
 - Four-week cycles. Odd cycles run base, base, build, recovery; even cycles base, build, build, recovery, so the emphasis rolls over.
 - Weekly target TSS starts from current fitness × 7 (or 42 TSS an hour of the rider's weekly hours when fitness is under 5), times a phase multiplier, times a nudge of +2.5% per cycle (up to +15%).
-- The target is capped by about 60 TSS per available hour and, except in recovery weeks, by a ramp of about 7 fitness points a week.
+- The target is capped by about 60 TSS per available hour and, except in recovery weeks, by a ramp of 4 to 8 fitness points a week: fitness ÷ 8, so a low base climbs gently (Friel's 5–8 a week, lower at low fitness; see [Training load](training-load.md)).
 - Quality sessions per week: 1 in base, 2 in build, none in recovery, and never more than the riding days minus one.
 - Strength: up to 2 a week in base, 1 in build and recovery (mobility).
 - Each focus has its own rotation of quality categories per phase. Base weeks bring in torque work for every focus.
@@ -28,7 +28,7 @@ Status: observed
 | Recovery multiplier | 0.62 | unreviewed |
 | Cycle nudge | +2.5% per cycle, max +15% | unreviewed |
 | Load ceiling | 60 TSS per available hour | unreviewed |
-| Ramp cap | +7 fitness/week | unreviewed |
+| Ramp cap | +fitness ÷ 8 a week, 4–8 | convention: Friel, 5–8 a week for most riders, less at low fitness |
 | Starting load | 42 TSS/h of weekly hours | unreviewed |
 | Quality sessions | base 1, build 2, recovery 0 | unreviewed |
 | All-round base rotation | sweet spot, tempo, torque, sweet spot, sprint | unreviewed |
@@ -43,6 +43,7 @@ Status: observed
 
 - [Engine] Given cycles 1 and 2, when phases are laid out, then they roll base, base, build, recovery and base, build, build, recovery. test `PlanningTests.swift#cyclesRollBaseBuildRecovery`
 - [Engine] Given later cycles and recovery weeks, when targets are set, then load nudges up each cycle, drops in recovery and stays under the hours cap. test `PlanningTests.swift#loadNudgesUpEachCycleAndDropsInRecovery`
+- [Engine] Given low and high fitness, when the ramp cap is set, then it's 4 and 8 points a week. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`
 - [Engine] Given base weeks, when quality sessions rotate, then torque comes in. test `PlanningVarietyTests.swift#baseCyclesRotateTorqueIn`
 - [Engine] Given a sprint focus in build, when quality sessions are picked, then they're anaerobic, sprint or VO2max. test `PlanningTests.swift#focusChangesTheQualitySessions`
 

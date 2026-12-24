@@ -52,7 +52,7 @@ public enum FitnessModel {
   /// Daily fitness, fatigue and form from `start` through `end`, seeded with the starting values.
   public static func series(
     activities: [Activity], from start: Date, through end: Date, initialFitness: Double = 0,
-    initialFatigue: Double = 0, calendar: Calendar = .training
+    initialFatigue: Double = 0, fatigueDays: Double = FitnessModel.fatigueDays, calendar: Calendar = .training
   ) -> [FitnessPoint] {
     var daily: [Date: Double] = [:]
     for activity in activities {

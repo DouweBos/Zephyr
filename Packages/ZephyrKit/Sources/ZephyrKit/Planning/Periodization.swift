@@ -42,11 +42,14 @@ public enum Periodization {
     case .build: position.weekInCycle == 3 ? 1.12 : 1.10
     case .recovery: 0.62
     }
-    // Ramp no faster than ~7 fitness points a week.
-    let rampCap = fitness > 5 ? (fitness + 7) * 7 * 1.05 : ceiling
+    let rampCap = fitness > 5 ? (fitness + rampPoints(fitness: fitness)) * 7 * 1.05 : ceiling
     let target = baseline * multiplier * (position.phase == .recovery ? 1 : nudge)
     return min(target, ceiling, position.phase == .recovery ? target : rampCap).rounded()
   }
+
+  /// Fitness points a week the load may climb: 4 for a low base, up to 8 once fitness is around 64, the upper end of
+  /// the usual 5–8 coaching guidance.
+  public static func rampPoints(fitness: Double) -> Double { min(8, max(4, fitness / 8)) }
 
   /// Quality sessions per week, by phase.
   public static func keySessionCount(for phase: TrainingPhase, availableDays: Int) -> Int {

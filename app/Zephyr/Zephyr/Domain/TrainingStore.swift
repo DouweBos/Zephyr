@@ -249,7 +249,8 @@ final class TrainingStore {
         let curve = PowerCurve.curve(for: activities, since: now().addingTimeInterval(-90 * 86_400))
         estimate = CriticalPower.estimate(curve: curve)
         let start = activities.first?.startDate ?? now()
-        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now())
+        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(),
+                                            fatigueDays: profile.fatigueTimeConstant)
     }
 
     func markChanged(_ kind: String, _ id: String) {

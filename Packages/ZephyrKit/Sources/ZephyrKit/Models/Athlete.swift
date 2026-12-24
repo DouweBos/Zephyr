@@ -92,6 +92,10 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var weather: WeatherThresholds
   /// Whether the plan schedules fitness tests; nil (profiles saved before tests existed) means yes.
   public var plansTests: Bool?
+  /// Measured or test-derived lactate threshold heart rate; nil falls back to 90% of max.
+  public var thresholdHeartRateOverride: Int?
+  /// Fatigue time constant in days (4–12); nil means the conventional 7.
+  public var fatigueDays: Double?
   public var updatedAt: Date
 
   public init(
@@ -133,7 +137,9 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var includesTests: Bool { plansTests ?? true }
 
   /// Lactate threshold heart rate, estimated from max HR when there's nothing better.
-  public var thresholdHeartRate: Double { Double(maxHeartRate) * 0.9 }
+  public var thresholdHeartRate: Double { thresholdHeartRateOverride.map(Double.init) ?? Double(maxHeartRate) * 0.9 }
+
+  public var fatigueTimeConstant: Double { min(max(fatigueDays ?? FitnessModel.fatigueDays, 4), 12) }
 }
 
 extension Calendar {

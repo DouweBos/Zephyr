@@ -116,13 +116,31 @@ struct RiderFields: View {
             LabeledContent("Resting heart rate") {
                 Stepper("\(profile.restingHeartRate) bpm", value: $profile.restingHeartRate, in: 30...100)
             }
+            Toggle("Set threshold heart rate", isOn: Binding(
+                get: { profile.thresholdHeartRateOverride != nil },
+                set: { profile.thresholdHeartRateOverride = $0 ? Int(profile.thresholdHeartRate.rounded()) : nil }
+            ))
+            if let threshold = profile.thresholdHeartRateOverride {
+                LabeledContent("Threshold heart rate") {
+                    Stepper("\(threshold) bpm", value: Binding(get: { threshold }, set: { profile.thresholdHeartRateOverride = $0 }),
+                            in: 100...210)
+                }
+            }
+            LabeledContent("Fatigue fades over") {
+                Stepper("\(Int(profile.fatigueTimeConstant)) days", value: Binding(
+                    get: { profile.fatigueTimeConstant },
+                    set: { profile.fatigueDays = $0 == FitnessModel.fatigueDays ? nil : $0 }
+                ), in: 4...12, step: 1)
+            }
         } header: {
             Text("You")
         } footer: {
             Text((profile.ftpOverride == nil
                   ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
                   : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
-                 + " Fitness tests come every other cycle; a test can set your FTP when it's done.")
+                 + " Fitness tests come every other cycle; a test can set your FTP when it's done."
+                 + " Threshold heart rate scores rides without power; measured is better than the 90% of max guess."
+                 + " Fatigue fades over 7 days for most riders; older or slower-recovering riders may want longer.")
         }
     }
 }

@@ -12,7 +12,9 @@ Status: observed
 - Every activity gets a training stress score. Power comes first: normalized power (30 s rolling mean, fourth-power mean, fourth root), intensity factor IF = NP / FTP, TSS = hours × IF² × 100.
 - Without power, heart rate: per second (HR / threshold HR)², capped at 1.15 of threshold, summed per hour × 100. With only an average HR, the average ratio (capped at 1.1) gets a 3% uplift for variability.
 - Without power or heart rate, a flat guess per hour: 50 for rides, 35 for anything else. Strength has its own model ([Strength load](strength-load.md)).
-- Fitness (CTL) and fatigue (ATL) are exponentially weighted daily TSS with 42- and 7-day constants. Form (TSB) is yesterday's fitness minus yesterday's fatigue, so today's ride doesn't change today's form.
+- Fitness (CTL) and fatigue (ATL) are exponentially weighted daily TSS with 42- and 7-day constants; the rider can set the fatigue constant between 4 and 12 days.
+- Threshold HR is the rider's measured value when set, otherwise 90% of max HR as a fallback.
+- A week can mix power- and HR-scored rides without a flag: HR is only used when a ride has no power, so for most riders it's a few rides at most. Form (TSB) is yesterday's fitness minus yesterday's fatigue, so today's ride doesn't change today's form.
 - Form bands: fresh at 5 or more, neutral from −10, productive from −30, very tired below that.
 - Ramp rate is fitness gained per week; above about 8 risks overreaching.
 
@@ -25,8 +27,8 @@ Status: observed
 | NP rolling window | 30 s | convention: Coggan normalized power; no published validation found |
 | TSS at an hour at FTP | 100 | convention: Coggan TSS [E11]; tracks fitness gains about as well as TRIMP [E1] [E7] |
 | Fitness time constant | 42 days | convention: Coggan performance management chart, a nominal default [E11]; fitted constants vary widely [E5] [E6] |
-| Fatigue time constant | 7 days | convention: Coggan performance management chart; 4–12 days fits some riders better [E11]; individual constants unstable [E4] [E5] |
-| Threshold HR estimate | 90% of max HR | convention: Zephyr fallback; fixed %HRmax anchors vary widely [E8], a measured threshold HR is stable [E9] |
+| Fatigue time constant | 7 days, rider-set 4–12 | [E11]: 7 is the nominal default and 4–12 days fits some riders better; a setting rather than per-rider fitting, since fitted constants are unstable [E4] [E5] |
+| Threshold HR | measured, else 90% of max HR | [E9]: a measured threshold HR is stable; convention: Zephyr for the fallback, fixed %HRmax anchors vary widely [E8] |
 | hrTSS cap | 1.15 × threshold HR | convention: Zephyr; HR and power loads correlate but on different scales [E2] [E3] |
 | Average-HR uplift | 3% | convention: Zephyr |
 | Unmeasured ride load | 50 TSS/h | convention: Zephyr |
@@ -40,6 +42,7 @@ Status: observed
 - [Engine] Given a steady hour at FTP, when it's scored, then it's 100 TSS. test `MetricsTests.swift#steadyHourAtFTPIsOneHundredTSS`
 - [Engine] Given variable power with the same average, when it's scored, then NP is above average power. test `MetricsTests.swift#variablePowerHasHigherNormalizedThanAverage`
 - [Engine] Given a ride with heart rate and no power, when it's scored, then TSS comes from heart rate. test `MetricsTests.swift#heartRateFallbackWhenNoPower`
+- [Engine] Given a rider's fatigue constant and threshold HR, when they're read, then the constant is clamped to 4–12 days and a measured threshold HR replaces 90% of max. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`
 - [Engine] Given hard days, when the series runs, then fitness rises and form drops. test `MetricsTests.swift#fitnessRisesWithLoadAndFormDropsAfterHardDays`
 
 ## Evidence
@@ -71,10 +74,8 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should the time constants adapt to the rider (age, training history)? A fatigue-constant setting (4–12 days) is the simplest step [E11], ahead of per-rider fitting [E4] [E5]. Owner: Douwe.
-- Threshold HR: ask for a measured or test-derived value and keep 90% of max only as a labelled fallback [E8] [E9]. Owner: Douwe.
-- Weeks mixing HR- and power-based load: flag them, since the two aren't on one scale [E2] [E3]. Owner: Douwe.
-- Ramp-rate warning: advisory, and lower at low fitness [E12]. Owner: Douwe.
+- Fit the fatigue constant from the rider's own history once there's a year of data [E4] [E5]. Owner: Douwe.
+- Derive threshold HR from a test ride's last 20 minutes [E9]. Owner: Douwe.
 
 ## Implementations
 

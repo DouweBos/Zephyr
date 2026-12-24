@@ -24,6 +24,15 @@ struct DashboardTests {
     #expect(cooked.factors.contains { $0.title == "Days in a row" })
   }
 
+  @Test func fatigueConstantAndThresholdHeartRateAreTheRiders() {
+    var profile = AthleteProfile(maxHeartRate: 190)
+    #expect(profile.thresholdHeartRate == 171 && profile.fatigueTimeConstant == 7)
+    profile.thresholdHeartRateOverride = 165
+    profile.fatigueDays = 20
+    #expect(profile.thresholdHeartRate == 165 && profile.fatigueTimeConstant == 12)
+    #expect(Periodization.rampPoints(fitness: 20) == 4 && Periodization.rampPoints(fitness: 100) == 8)
+  }
+
   @Test func readinessNeedsHistory() {
     #expect(Readiness.assess(series([50, 50, 50])) == nil)
   }
