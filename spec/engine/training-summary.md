@@ -10,11 +10,11 @@ The numbers Progress shows besides fitness and form: totals, time in zones, the 
 Status: observed
 
 - Totals: activities, moving time (or duration), distance, climbing and TSS for activities in the period.
-- Time in zones: each second of a power stream counts in its power zone. A ride without a stream counts by the steps of the workout it was planned as, when it matched one, else its whole moving time in the zone of its normalized (or average) power.
-- Trend: the change in fitness over 28 days. Above +2 improving, below −2 dropping, holding between.
-- Records: for 5 s, 1 min, 5 min, 20 min and 60 min, a best in the last 28 days that beats every earlier ride. No earlier ride, no record.
-- Streak: finished weeks in a row, counting back from last week, at 75% of their planned load or more.
-- Another workout: the same category, one length per workout closest to the day's slot (the quality-session aim for a key day, else the session's length), never longer than the slot plus 5 minutes. Candidates within 15 minutes of the closest cycle in a fixed order, so tapping again moves on. Long-ride workouts only swap for long-ride workouts; tests never swap.
+- Time in zones: each second of a power stream counts in its power zone, as time-in-zone methods do [E1] [E2]. A ride without a stream counts by the steps of the workout it was planned as, when it matched one, else its whole moving time in the zone of its normalized (or average) power, a session-goal-like fallback that shifts time towards the harder zones [E2].
+- Trend: the change in fitness ([Training load](training-load.md)) over 28 days. Above +2 improving, below −2 dropping, holding between (convention: Zephyr; fitness is a load measure, not a measured performance).
+- Records: for 5 s, 1 min, 5 min, 20 min and 60 min, a best in the last 28 days that beats every earlier ride. No earlier ride, no record. The record power profile reflects a rider's capacities across durations [E3]; the five durations and the 28 days are convention: Coggan power profile and Zephyr.
+- Streak: finished weeks in a row, counting back from last week, at 75% of their planned load or more (convention: Zephyr; completing more than 80% of planned training weeks went with a 7-fold chance of reaching a goal [E4]).
+- Another workout: the same category, one length per workout closest to the day's slot (the quality-session aim for a key day, else the session's length), never longer than the slot plus 5 minutes. Candidates within 15 minutes of the closest cycle in a fixed order, so tapping again moves on (convention: Zephyr). Long-ride workouts only swap for long-ride workouts; tests never swap.
 
 ## Parameters
 
@@ -22,11 +22,11 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Trend window and band | 28 days, ±2 fitness | unreviewed |
-| Record durations | 5 s, 1, 5, 20, 60 min | unreviewed |
-| Record window | 28 days | unreviewed |
-| On-plan week | ≥ 75% of planned load | unreviewed |
-| Shuffle tolerance | slot + 5 min; within 15 min of the closest | unreviewed |
+| Trend window and band | 28 days, ±2 fitness | convention: Zephyr; no study defines a meaningful fitness (CTL) change, and TSS relates only weakly to record power ([Training load](training-load.md)) |
+| Record durations | 5 s, 1, 5, 20, 60 min | convention: Coggan power profile; the record power profile separates rider types across durations [E3] |
+| Record window | 28 days | convention: Zephyr |
+| On-plan week | ≥ 75% of planned load | convention: Zephyr; completing > 80% of planned weeks predicted goal success [E4], a different measure (weeks trained, not load share) |
+| Shuffle tolerance | slot + 5 min; within 15 min of the closest | convention: Zephyr |
 
 ## Rules
 
@@ -42,12 +42,19 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Seiler KS, Kjerland GØ (2006). Quantifying training intensity distribution in elite endurance athletes: is there evidence for an "optimal" distribution? Scand J Med Sci Sports. doi:10.1111/j.1600-0838.2004.00418.x. Supports: time in zone from continuous recording; heart-rate time in zone and session RPE gave similar three-zone splits (11 junior skiers, 318 sessions). Heart rate, not power, and another sport. Grade: limited
+- [E2] Sylta O, Tønnessen E, Seiler S (2014). From heart-rate data to training quantification: a comparison of 3 methods of training-intensity analysis. IJSPP. doi:10.1123/ijspp.2013-0298. Supports: time in zone versus session goal diverge; high-intensity share is about 3 times larger by session goal (13.5% of sessions) than by time in zone (4%), so counting a whole ride in one zone inflates the hard zones (29 elite skiers, 570 sessions). Grade: limited
+- [E3] Pinot J, Grappe F (2011). The record power profile to assess performance in elite cyclists. Int J Sports Med. doi:10.1055/s-0031-1279773. Supports: record powers across durations form a hyperbolic profile that tells sprinters, climbers and flat riders apart (17 pro and elite cyclists over a season). Elite only; doesn't pick the five durations. Grade: limited
+- [E4] Raysmith BP, Drew MK (2016). Performance success or failure is influenced by weeks lost to injury and illness in elite Australian track and field athletes: A 5-year prospective study. J Sci Med Sport. doi:10.1016/j.jsams.2015.12.515. Supports: consistency matters; completing > 80% of planned training weeks raised the chance of a performance goal 7-fold, and each modified week lowered it (OR 0.74). Elite track and field, weeks completed rather than load share. Grade: limited
 
-- Whether a share of weekly load completed is a meaningful consistency measure, and what adherence level matters for adaptation.
-- Time in zones from planned steps versus measured power: how far apart they typically are.
+Disagreements and gaps:
+
+- No study found tests adherence as a share of planned weekly load against adaptation in amateur cyclists. The best match counts whole weeks trained in elite athletes and puts the line near 80% [E4]; 75% of load is a Zephyr convention.
+- The planned-steps fallback counts the intended zones, which sits between time in zone and session goal; session goal overstates hard zones about 3-fold [E2], and the whole-ride fallback at normalized power does the same. Nothing compares planned steps with measured power directly.
+- Per-second power counts coasting spikes and surges that heart-rate time in zone smooths out; power and heart-rate distributions aren't interchangeable, and no study opened quantifies the gap in cycling.
+- No study defines a meaningful 28-day fitness (CTL) change; "improving" describes load, not a measured performance change.
 
 ## Open questions
 

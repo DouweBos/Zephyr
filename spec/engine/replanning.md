@@ -10,9 +10,9 @@ How the current week reshuffles after missed sessions, extra rides and tired day
 Status: observed
 
 - Each activity completes at most one planned session on its day: rides match rides, strength matches strength.
-- Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one.
-- An unplanned ride of 40 TSS or more makes the next day's ride an easy spin, and moves a quality session from that day later in the week.
-- Tired: today's quality session becomes an easy spin (30–60 minutes) and the hard one moves later if it can.
+- Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
+- An unplanned ride of 40 TSS or more makes the next day's ride an easy spin, and moves a quality session from that day later in the week (convention: Zephyr for the 40 TSS; recovery depends on intensity more than load [E1]).
+- Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
 
 ## Parameters
 
@@ -20,8 +20,9 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Extra ride that eases tomorrow | 40 TSS | unreviewed |
-| Easy spin length | 30–60 min | unreviewed |
+| Extra ride that eases tomorrow | 40 TSS | convention: Zephyr; recovery time depends on intensity (≤ 24 h easy, 24–48 h threshold, ≥ 48 h high intensity) more than on load [E1] |
+| Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
+| Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 
 ## Rules
 
@@ -36,15 +37,24 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Stanley J, Peake JM, Buchheit M (2013). Cardiac parasympathetic reactivation following exercise: implications for training prescription. Sports Med. doi:10.1007/s40279-013-0083-4. Supports: spacing quality sessions a day apart and an easy day after a hard one; autonomic recovery takes up to 24 h after low-intensity, 24–48 h after threshold and ≥ 48 h after high-intensity sessions, faster in fitter athletes; duration matters less than intensity. Indirect: an autonomic marker, not performance. Grade: moderate
+- [E2] Mujika I, Padilla S (2000). Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus. Sports Med. doi:10.2165/00007256-200030020-00002. Supports: dropping a session costs little; short-term (< 4 weeks) losses are marked in highly trained athletes and more moderate in recently trained ones. Indirect: concerns whole breaks, not single sessions. Grade: practice
+- [E3] Barbieri A et al. (2024). Cardiorespiratory and metabolic consequences of detraining in endurance athletes. Front Physiol. doi:10.3389/fphys.2023.1334766. Supports: measurable VO2max and endurance losses appear after about 10 days to 2 weeks of full cessation, not after a missed day; 41 studies, mostly male, heterogeneous. Grade: limited
+- [E4] Nuuttila OP, Nummela A, Korhonen E, Häkkinen K, Kyröläinen H (2022). Individualized Endurance Training Based on Recovery and Training Status in Recreational Runners. MSSE. doi:10.1249/mss.0000000000002968. Supports: the tired rule; adjusting load twice a week from HRV and perceived recovery improved 10-km time more than a predefined plan (−6.2% vs −2.9%) with fewer low responders (30 recreational runners). The group also raised load when recovered. Grade: limited
+- [E5] Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M (2019). Training Prescription Guided by Heart-Rate Variability in Cycling. IJSPP. doi:10.1123/ijspp.2018-0122. Supports: the tired rule; HRV-guided cyclists improved 40-min time trial and peak power, the fixed-plan group didn't, with no significant between-group difference (17 well-trained cyclists). Grade: limited
 
-- Whether a missed session is better moved or dropped, and how many hard days in a row are acceptable after a move.
+Disagreements and gaps:
+
+- No study compares moving a missed session with dropping it. One session is small against the 10–14 days of cessation it takes to lose measurable fitness [E2] [E3], so dropping is safe; moving is a convention, kept sound by the gap rule [E1].
+- The 40 TSS trigger is load, but recovery is driven by intensity [E1]: an hour of easy riding (about 40–45 TSS) eases tomorrow, while a short hard ride under 40 TSS doesn't.
+- Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
 
-Not applicable yet.
+- Extra ride trigger: ease tomorrow on intensity (for example time above threshold, or an intensity factor of about 0.85 or more) or on TSS relative to fitness rather than a fixed 40 TSS [E1]. Owner: Douwe.
+- Good days: autoregulation that also adds load when the rider checks in fresh, as the studied programmes did [E4] [E5]. Owner: Douwe.
 
 ## Implementations
 

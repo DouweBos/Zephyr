@@ -9,8 +9,8 @@ How a strength session counts toward training load, so it shares one fitness and
 
 Status: observed
 
-- Session RPE scaled to TSS: hours × (RPE / 10)² × 100, so an hour at RPE 10 equals an hour at FTP.
-- From a log: the average logged RPE (the session's prescribed RPE when none was logged), times a load factor of 1 + 0.1 × the heaviest weight relative to body weight (capped at 1.5×), times the share of planned sets completed (0.3 to 1.2).
+- Session RPE scaled to TSS: hours × (RPE / 10)² × 100, so an hour at RPE 10 equals an hour at FTP (convention: Zephyr). Session RPE × minutes [E8] is a valid load measure for cycling [E1] and for lifting [E2] [E3], but no study maps it to TSS, and TSS and session RPE load sit on different slopes ([Training load](training-load.md)).
+- From a log: the average logged RPE (the session's prescribed RPE when none was logged), times a load factor of 1 + 0.1 × the heaviest weight relative to body weight (capped at 1.5×), times the share of planned sets completed (0.3 to 1.2). All three are convention: Zephyr; per-set RPE runs above a session rating [E3], and session RPE already rises with %1RM [E2] [E3].
 
 ## Parameters
 
@@ -18,9 +18,10 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| RPE to TSS | (RPE/10)² × 100 per hour | unreviewed |
-| Heavy-load uplift | up to +15% | unreviewed |
-| Default RPE | 7 | unreviewed |
+| RPE to TSS | (RPE/10)² × 100 per hour | convention: Zephyr; session RPE is valid for lifting [E1] [E2] [E3], the squared mapping to TSS is unvalidated |
+| Heavy-load uplift | up to +15% | convention: Zephyr; session RPE already rises with load [E2] [E3], so this may count it twice |
+| Default RPE | 7 | convention: Zephyr; the template's prescribed RPE is used first |
+| Completed-sets share | 0.3–1.2 | convention: Zephyr |
 
 ## Rules
 
@@ -33,16 +34,31 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Foster C et al. (2001). A new approach to monitoring exercise training. J Strength Cond Res. doi:10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2. Supports: session RPE × minutes tracks an HR-based load consistently in steady and interval cycling, on a higher absolute scale. Grade: moderate
+- [E2] Day ML, McGuigan MR, Brice G, Foster C (2004). Monitoring exercise intensity during resistance training using the session RPE scale. J Strength Cond Res. doi:10.1519/r-13113.1. Supports: session RPE is reliable for lifting (ICC 0.88) and higher for fewer reps at 90% 1RM than more reps at 50–70% (19 adults). Grade: limited
+- [E3] Sweet TW, Foster C, McGuigan MR, Brice G (2004). Quantitation of resistance training using the session rating of perceived exertion method. J Strength Cond Res. doi:10.1519/14153.1. Supports: session RPE rises with %1RM despite less work and is comparable to cycling, but runs below the RPE given after each set (20 adults). Grade: limited
+- [E4] Llanos-Lagos C, Ramirez-Campillo R, Sáez de Villarreal E (2026). Heavy strength training effects on physiological determinants of endurance cyclist performance: a systematic review with meta-analysis. EJAP. doi:10.1007/s00421-025-05883-2. Supports: heavy strength (≥ 80% 1RM) improves cycling efficiency, anaerobic power and performance, not VO2max (17 studies, 262 cyclists, low certainty). Grade: moderate
+- [E5] Vikmoen O et al. (2016). Strength training improves cycling performance, fractional utilization of VO2max and cycling economy in female cyclists. Scand J Med Sci Sports. doi:10.1111/sms.12468. Supports: 11 weeks of added heavy strength raised 40-min power and economy (19 well-trained women). Grade: limited
+- [E6] Sunde A et al. (2010). Maximal strength training improves cycling economy in competitive cyclists. J Strength Cond Res. doi:10.1519/jsc.0b013e3181aeb16a. Supports: 8 weeks of 4 × 4RM half-squats improved economy 4.8% and time to exhaustion 17% (13 competitive cyclists). Grade: limited
+- [E7] Devantier-Thomas B, Deakin GB, Crowther F, Schumann M, Doma K (2024). The repeated bout effect of traditional resistance training on cycling efficiency and performance. EJAP. doi:10.1007/s00421-024-05422-5. Supports: 24–48 h after 6RM lifting, submaximal cycling felt harder and jumps were lower, while time-trial performance held (10 resistance-untrained cyclists). Grade: limited
+- [E8] Haddad M, Stylianides G, Djaoui L, Dellal A, Chamari K (2017). Session-RPE Method for Training Load Monitoring: Validity, Ecological Usefulness, and Influencing Factors. Front Neurosci. doi:10.3389/fnins.2017.00612. Supports: session load is RPE × minutes, rated once after the session; valid across sports. Grade: moderate
 
-- Whether session RPE and power TSS can share one fitness/fatigue model, and how strength fatigue carries into riding.
-- Concurrent training: strength placement relative to hard rides, and its benefit for cyclists.
+Disagreements and gaps:
+
+- No study maps session RPE onto TSS; the squared mapping makes RPE 5 count a quarter of RPE 10, while the session RPE load is linear in RPE [E8].
+- Averaging per-set RPE reads higher than a session rating taken after the session [E3].
+- Session RPE already rises with heavier loads [E2] [E3]; the heavy-load uplift has no support.
+- Strength fatigue carries into riding for a day or two in riders new to lifting, mostly in perceived effort [E7]; nothing tests strength placement relative to hard rides directly.
+- Heavy strength helps cyclists' efficiency and performance, with low certainty [E4] [E5] [E6].
 
 ## Open questions
 
-- Should heavy lower-body strength reduce the next day's riding target? Owner: Douwe.
+- Should heavy lower-body strength reduce the next day's riding target? Submaximal riding feels harder for 24–48 h after heavy lifting in riders new to it, while performance holds [E7]. Owner: Douwe.
+- Drop the heavy-load uplift: session RPE already accounts for load [E2] [E3]. Owner: Douwe.
+- Ask for one session RPE about 30 minutes after the session, as the lifting studies did, instead of averaging per-set RPE [E2] [E3] [E8]. Owner: Douwe.
+- Linear or squared RPE-to-TSS: calibrate against the rider's own rides with both RPE and power ([Training load](training-load.md)). Owner: Douwe.
 
 ## Implementations
 

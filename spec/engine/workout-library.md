@@ -9,12 +9,12 @@ The structured rides the planner chooses from: their categories, intensities, le
 
 Status: observed
 
-- Workouts are data, written in a compact notation: warm-up (45→70% FTP) and cool-down (65→40%) ramps, steady blocks at a target or range with an optional cadence, all-out blocks with the trainer released, and nested repeats.
-- Ten categories: recovery, endurance, tempo, sweet spot, threshold, VO2max, anaerobic, sprint, torque (on-bike low cadence) and tests. Hard blocks become intervals and the easy blocks between them recoveries.
-- Every hard workout also comes in 30 to 240 minutes: the same core set with endurance at 65% around it (up to 20 minutes before, the rest after), or a trimmed warm-up (10 min) and cool-down (5 min) at 45 minutes or less. Recovery, endurance, tests and long-ride workouts keep their written lengths. A length that would make the session too dense (IF ≥ 1.1) is dropped.
-- Long-ride workouts place their efforts for fatigue resistance (late, or fresh and again tired) and are used only as the week's long ride.
-- Indoors, steady endurance blocks of 20 minutes or more are trimmed by a quarter (no coasting). Outdoors, every single-value target gets a ±3% band.
-- Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time.
+- Workouts are data, written in a compact notation: warm-up (45→70% FTP) and cool-down (65→40%) ramps, steady blocks at a target or range with an optional cadence, all-out blocks with the trainer released, and nested repeats. The ramps are convention: Zephyr; an active warm-up helps most performance [E17], and moderate or heavy work 10 minutes before a hard effort raises it [E15] [E16].
+- Ten categories: recovery, endurance, tempo, sweet spot, threshold, VO2max, anaerobic, sprint, torque (on-bike low cadence) and tests. Hard blocks become intervals and the easy blocks between them recoveries. Category targets are fixed fractions of FTP (convention: Coggan zones, [Power zones](power-zones.md)), which land at different places against each rider's thresholds [E18].
+- Every hard workout also comes in 30 to 240 minutes: the same core set with endurance at 65% around it (a quarter of the extra, up to 20 minutes, before, the rest after), or a trimmed warm-up (10 min) and cool-down (5 min) at 45 minutes or less. Recovery, endurance, tests and long-ride workouts keep their written lengths. A length that would make the session too dense (IF ≥ 1.1) is dropped. (convention: Zephyr)
+- Long-ride workouts place their efforts for fatigue resistance (late, or fresh and again tired) and are used only as the week's long ride; the evidence on prior work and durability is in [Fitness tests](fitness-tests.md).
+- Indoors, steady endurance blocks of 20 minutes or more are trimmed by a quarter (no coasting). Outdoors, every single-value target gets a ±3% band. Both are convention: Zephyr; indoor power is far steadier than outdoor at the same mean [E14], and riders choose less power indoors at the same effort [E13].
+- Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time (convention: Coggan normalized power without its 30 s window; see [Training load](training-load.md)).
 
 ## Parameters
 
@@ -22,18 +22,19 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Recovery | 50–60% | unreviewed |
-| Endurance | 62–68%, upper endurance 75–78% | unreviewed |
-| Tempo | 78–85% | unreviewed |
-| Sweet spot | 84–94% | unreviewed |
-| Threshold | 95–102%, over-unders 95/105–110% | unreviewed |
-| VO2max, long reps | 2 min 123–128%, 3 min 118–122%, 4 min 114–118%, 5 min 112–116%, 6 min 110–114% | unreviewed |
-| VO2max, short reps | 30/30 at 125%, 40/20 at 120%, 30/15 at 118% | unreviewed |
-| Anaerobic | 125–150% for 30 s–3 min | unreviewed |
-| Sprint | ~200% for 6–30 s, full recovery | unreviewed |
-| Torque | 85–95% at 60 rpm, max torque all-out at 60 rpm | unreviewed |
-| Indoor endurance trim | 25% of blocks ≥ 20 min | unreviewed |
-| Outdoor band | ±3% | unreviewed |
+| Recovery | 50–60% | convention: Coggan active recovery (< 56%, [Power zones](power-zones.md)); no study found |
+| Endurance | 62–68%, upper endurance 75–78% | convention: Coggan zone 2 (56–75%); fixed fractions miss the first threshold for many riders [E18] |
+| Tempo | 78–85% | convention: Coggan zone 3 (76–90%); no study found |
+| Sweet spot | 84–94% | convention: coaching practice; no controlled study found, and threshold-heavy training did worse than polarized in trained riders [E9] [E10] [E11] |
+| Threshold | 95–102%, over-unders 95/105–110% | convention: Coggan zone 4; long sub-maximal reps work [E3]; no study found for over-unders |
+| VO2max, long reps | 2 min 123–128%, 3 min 118–122%, 4 min 114–118%, 5 min 112–116%, 6 min 110–114% | [E3]: the tolerable intensity falls as reps lengthen, and 4 × 8 min at a lower intensity beat 4 × 4 min; convention: Zephyr for the exact values |
+| VO2max, short reps | 30/30 at 125%, 40/20 at 120%, 30/15 at 118% | [E1] [E2]: 30/15 beat effort-matched 5-min reps in trained cyclists, ridden at maximal sustainable effort, not a fixed %; [E5] for 30/30 (runners); no study found for 40/20 |
+| Hard-start VO2max reps | 30 s at 140% into 110% | [E4]: varied-power reps add time above 90% of VO2max |
+| Anaerobic | 125–150% for 30 s–3 min | convention: Coggan zone 6 (121–150%); no study found |
+| Sprint | ~200% for 6–30 s, full recovery | [E12]: power after a 30 s sprint isn't back even after 6 min; convention: Zephyr for 200% |
+| Torque | 85–95% at 60 rpm, max torque all-out at 60 rpm | [E6] [E7]: low-cadence (60–70 rpm) hard intervals helped; [E8]: 40 rpm at moderate intensity didn't |
+| Indoor endurance trim | 25% of blocks ≥ 20 min | convention: Zephyr; indoor power is steadier [E14] and lower at the same effort [E13] |
+| Outdoor band | ±3% | convention: Zephyr; outdoor within-ride power SD is about twice indoor [E14] |
 
 ## Rules
 
@@ -50,20 +51,45 @@ Status: observed
 
 Status: observed
 
-Last reviewed: never
+Last reviewed: 2026-12-24
 
-Claims for the first review:
+- [E1] Rønnestad BR, Hansen J, Vegge G, Tønnessen E, Slettaløkken G (2015). Short intervals induce superior training adaptations compared with long intervals in cyclists – an effort-matched approach. Scand J Med Sci Sports. doi:10.1111/sms.12165. Supports: 30/15 short reps over effort-matched long reps for VO2max (+8.7% vs +2.6%) and 30 s, 5 and 40 min power over 10 weeks (16 trained cyclists). Grade: moderate
+- [E2] Rønnestad BR, Øfsteng SJ, Zambolin F, Raastad T, Hammarström D (2021). Superior Physiological Adaptations After a Microcycle of Short Intervals Versus Long Intervals in Cyclists. IJSPP. doi:10.1123/ijspp.2020-0647. Supports: a week of 5 × 12 × 30/15 beat 6 × 5 min for VO2max and 4 mmol power (17 well-trained cyclists). Grade: limited
+- [E3] Seiler S, Jøranson K, Olesen BV, Hetlelid KJ (2013). Adaptations to aerobic interval training: interactive effects of exercise intensity and total work duration. Scand J Med Sci Sports. doi:10.1111/j.1600-0838.2011.01351.x. Supports: shorter reps are ridden harder at maximal tolerable effort, and 4 × 8 min beat 4 × 4 and 4 × 16 min over 7 weeks (35 recreational cyclists). Grade: moderate
+- [E4] Bossi AH, Mesquida C, Passfield L, Rønnestad BR, Hopker JG (2020). Optimizing Interval Training Through Power-Output Variation Within the Work Intervals. IJSPP. doi:10.1123/ijspp.2019-0260. Supports: reps with varied power spent more time above 90% VO2max than constant reps at the same mean, with no higher RPE (14 cyclists, acute). Grade: limited
+- [E5] Billat VL et al. (2000). Intermittent runs at the velocity associated with maximal oxygen uptake enables subjects to remain at maximal oxygen uptake for a longer time than intense but submaximal runs. EJAP. doi:10.1007/s004210050029. Supports: 30/30 at 100/50% of vVO2max holds time at VO2max (8 runners, acute; indirect for cycling). Grade: limited
+- [E6] Paton CD, Hopkins WG, Cook C (2009). Effects of low- vs. high-cadence interval training on cycling performance. J Strength Cond Res. doi:10.1519/jsc.0b013e3181b3f1d3. Supports: hard intervals at 60–70 rpm improved peak and 4 mmol power more than at 110–120 rpm (18 road cyclists, 4 weeks, with jumps). Grade: limited
+- [E7] Nimmerichter A, Eston R, Bachl N, Williams C (2012). Effects of low and high cadence interval training on power output in flat and uphill cycling time-trials. EJAP. doi:10.1007/s00421-011-1957-5. Supports: 6 × 5 min at the respiratory compensation point at 60 rpm uphill raised uphill and flat 20-min power (18 cyclists, 4 weeks). Grade: limited
+- [E8] Kristoffersen M, Gundersen H, Leirdal S, Iversen VV (2014). Low cadence interval training at moderate intensity does not improve cycling performance in highly trained veteran cyclists. Front Physiol. doi:10.3389/fphys.2014.00034. Supports: 5 × 6 min at 40 rpm and 73–82% HRmax gave no gain, while freely chosen cadence did (22 veteran cyclists, 12 weeks). Grade: limited
+- [E9] Neal CM et al. (2013). Six weeks of a polarized training-intensity distribution leads to greater physiological and performance adaptations than a threshold model in trained cyclists. J Appl Physiol. doi:10.1152/japplphysiol.00652.2012. Supports: polarized beat threshold-heavy training for peak power and lactate threshold (12 trained cyclists, crossover). Grade: limited
+- [E10] Rosenblat MA, Perrotta AS, Vicenzino B (2019). Polarized vs. Threshold Training Intensity Distribution on Endurance Sport Performance: A Systematic Review and Meta-Analysis of Randomized Controlled Trials. J Strength Cond Res. doi:10.1519/jsc.0000000000002618. Supports: moderate effect for time trials favouring polarized over threshold (3 RCTs, low quality). Grade: moderate
+- [E11] Stöggl T, Sperlich B (2014). Polarized training has greater impact on key endurance variables than threshold, high intensity, or high volume training. Front Physiol. doi:10.3389/fphys.2014.00033. Supports: threshold-focused training gave the smallest gains of four models (48 well-trained endurance athletes, 9 weeks). Grade: limited
+- [E12] Bogdanis GC, Nevill ME, Boobis LH, Lakomy HK, Nevill AM (1995). Recovery of power output and muscle metabolites following 30 s of maximal sprint cycling in man. J Physiol. doi:10.1113/jphysiol.1995.sp020533. Supports: PCr half-time about 57 s, and sprint power not fully back after 6 min (14 men). Grade: limited
+- [E13] Mieras ME, Heesch MW, Slivka DR (2014). Physiological and psychological responses to outdoor vs. laboratory cycling. J Strength Cond Res. doi:10.1519/jsc.0000000000000384. Supports: at the same perceived effort riders held 208 W outdoors vs 163 W indoors over 40 km (12 recreational cyclists). Grade: limited
+- [E14] Jeffries O, Waldron M, Patterson SD, Galna B (2019). An Analysis of Variability in Power Output During Indoor and Outdoor Cycling Time Trials. IJSPP. doi:10.1123/ijspp.2018-0539. Supports: 20-min power the same indoors and out (280 vs 284 W), but within-ride SD 69 W outdoors vs 33 W indoors (20 competitive cyclists). Grade: limited
+- [E15] Burnley M, Doust JH, Jones AM (2005). Effects of prior warm-up regime on severe-intensity cycling performance. MSSE. doi:10.1249/01.mss.0000162617.18250.77. Supports: moderate or heavy work 10 min before raised power in a 7-min trial; sprint priming didn't (12 well-trained cyclists). Grade: limited
+- [E16] Bishop D (2003). Warm up II: performance changes following active warm up and how to structure the warm up. Sports Med. doi:10.2165/00007256-200333070-00002. Supports: active warm-up helps efforts over 10 s if it leaves the rider unfatigued; too hard or too short a recovery hurts. Grade: practice
+- [E17] Fradkin AJ, Zazryn TR, Smoliga JM (2010). Effects of warming-up on physical performance: a systematic review with meta-analysis. J Strength Cond Res. doi:10.1519/jsc.0b013e3181c643a0. Supports: warm-up improved performance in 79% of measures across 32 studies; few RCTs. Grade: moderate
+- [E18] Iannetta D et al. (2020). A Critical Evaluation of Current Methods for Exercise Prescription in Women and Men. MSSE. doi:10.1249/mss.0000000000002147. Supports: fixed percentages of maximum put riders in different intensity domains, as thresholds vary widely between people (100 adults; % of VO2max and HRmax, indirect for % of FTP). Grade: limited
 
-- Short-interval formats (30/15, 40/20, 30/30) versus long intervals for VO2max and time near VO2max.
-- Sweet spot and threshold work for amateurs with limited time.
-- Over-under and lactate-clearance claims.
-- Low-cadence torque intervals: effect on performance and on muscular endurance.
-- Whether target fourth-power IF overstates the load of very short sprints (NP uses a 30 s window).
-- Indoor versus outdoor load equivalence.
+Disagreements and gaps:
+
+- The studies behind short reps prescribe them at maximal sustainable effort, not a fixed % [E1] [E2] [E3]; a fixed % can sit in a different domain for each rider [E18].
+- The 40/20s summary calls them Rønnestad-style, but Rønnestad's studies used 30/15 [E1] [E2]; no study of 40/20 was found.
+- Sweet spot and over-unders have no controlled evidence; threshold-heavy weeks did worse than polarized ones in trained riders [E9] [E10] [E11], though not in time-limited amateurs specifically.
+- Low-cadence work helps at 60–70 rpm and high intensity [E6] [E7] but not at 40 rpm and moderate intensity [E8]; the 70 rpm low-cadence tempo has no direct evidence.
+- Sprints at 200% in ERG cap a real sprint; full recovery after a 30 s sprint takes more than 6 min [E12].
+- No study supports the 25% indoor trim or the ±3% band; mean power matches indoors and out over 20 min [E14] but not at the same effort over 40 km [E13].
+- Nothing tests whether target-based fourth-power IF overstates very short sprints; it remains a modelling question ([Training load](training-load.md)).
 
 ## Open questions
 
 - Should load for sprint-heavy sessions use a 30 s smoothed IF like NP? Owner: Douwe.
+- VO2max short and long reps: ride them at maximal sustainable effort (RPE-led or the trainer released, as in [E1] [E3]) with the % only as a guide, rather than a fixed ERG %. Owner: Douwe.
+- Sprints: release the trainer for every sprint instead of holding 200%, and give 30 s sprints more than 6 min [E12]. Owner: Douwe.
+- Relabel the 40/20s summary; cite 30/15 as the studied format [E1] [E2]. Owner: Douwe.
+- Torque: keep it at 60 rpm and near threshold [E7], and reconsider the 70 rpm, 84% low-cadence tempo, closest to the protocol that showed nothing [E8]. Owner: Douwe.
+- Anaerobic targets in the library run 121–170% (3-min reps at 121–125%, 20 s at 170%), outside the spec's 125–150% for 30 s–3 min: widen the spec or move those workouts. Owner: Douwe.
 
 ## Implementations
 
