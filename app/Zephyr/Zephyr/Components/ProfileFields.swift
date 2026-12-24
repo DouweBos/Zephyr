@@ -106,6 +106,10 @@ struct RiderFields: View {
                     Stepper("\(Int(ftp)) W", value: Binding(get: { ftp }, set: { profile.ftpOverride = $0 }), in: 80...500, step: 5)
                 }
             }
+            Toggle("Plan fitness tests", isOn: Binding(
+                get: { profile.includesTests },
+                set: { profile.plansTests = $0 }
+            ))
             LabeledContent("Max heart rate") {
                 Stepper("\(profile.maxHeartRate) bpm", value: $profile.maxHeartRate, in: 120...230)
             }
@@ -115,9 +119,10 @@ struct RiderFields: View {
         } header: {
             Text("You")
         } footer: {
-            Text(profile.ftpOverride == nil
-                 ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
-                 : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
+            Text((profile.ftpOverride == nil
+                  ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
+                  : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
+                 + " Fitness tests come every other cycle; a test can set your FTP when it's done.")
         }
     }
 }

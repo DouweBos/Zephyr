@@ -14,7 +14,7 @@ Status: observed
 - Ready: workout name, duration, load and FTP, the indoor profile, trainer pairing, Start (or Start without ERG).
 - Riding: name with elapsed and remaining time and a PAUSED / ERG OFF flag; Target and Power in hero numbers, heart rate and cadence; the interval's name, cadence cue and countdown; the next interval; the profile with a playhead; a glass control bar.
 - Control bar: −5%, intensity, +5%, pause/resume, ERG off/on, skip interval, end.
-- Finished: saved (time, load, NP, heart rate) or discarded, and Done.
+- Finished: saved (time, load, NP, heart rate) or discarded, and Done. After a fitness test, a card with its results and, for FTP tests, Set FTP to N W.
 
 ## States
 
@@ -27,7 +27,11 @@ Status: observed
 | Riding | Live numbers updating every second |
 | Paused | PAUSED flag, the clock stops, the trainer is released |
 | ERG off | ERG OFF flag, the trainer is released, the clock runs |
+| All-out step | Target reads "All out"; the trainer is released so the rider sets the power |
+| Ramp test, rider cracks | The ride jumps to the cool-down |
 | Finished, at least a minute | "Nice work" and the ride's numbers |
+| Finished test | Its results (FTP; or 20 s, 1 min, 5 min bests; or fresh, tired and durability) and Set FTP to N W for FTP tests |
+| FTP accepted | The button reads "FTP set to N W" and is disabled |
 | Finished, under a minute / discarded | "Ride discarded" |
 
 ## Rules
@@ -38,6 +42,9 @@ Status: observed
 - [Mac] [iPhone] Given a ride of at least a minute, when it ends with Save, then it's saved as an activity and counts toward load. test `RideTests.swift#finishedRideIsSavedAsAnActivity`
 - [Mac] [iPhone] Given a ride under a minute, when it ends, then nothing is saved. test `RideTests.swift#shortRidesAreNotSaved`
 - [Mac] [iPhone] Given the ride view, when it's riding, then target power is colored by its zone. preview `Indoor ride, riding`
+- [Mac] [iPhone] Given an all-out step, when it starts, then the trainer is released and ERG returns on the next step. test `RideTests.swift#allOutStepsReleaseTheTrainer`
+- [Mac] [iPhone] Given a ramp test, when power stays under 85% of the step for 15 s or cadence under 50 rpm for 10 s, then the ride moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
+- [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 
 ## Interactions
 
@@ -46,6 +53,7 @@ Status: observed
 - [Mac] [iPhone] Given riding, when the user taps skip, then the next interval starts. test `RideTests.swift#skipMovesToTheNextInterval`
 - [Mac] [iPhone] Given riding, when the user taps + or −, then the intensity moves by 5%. test `RideTests.swift#intensityStepsByFivePercent`
 - [Mac] [iPhone] Given riding, when the user taps end, then a dialog offers Save ride or Discard. preview `Indoor ride, riding`
+- [Mac] [iPhone] Given a finished FTP test, when the user taps Set FTP to N W, then FTP is set by hand to N and a toast confirms it. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 - [Mac] [iPhone] Given the ready state, when the user taps Start, then the clock starts and ERG takes over. preview `Indoor ride, ready`
 - [Mac] Given the Edge remote, when the rider presses Skip, Pause ERG or ±5% on the Edge, then the ride does the same. no coverage: needs an Edge
 

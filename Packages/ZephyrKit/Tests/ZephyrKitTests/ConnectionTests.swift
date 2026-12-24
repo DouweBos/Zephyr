@@ -69,6 +69,14 @@ struct ConnectionTests {
     #expect(workout.durationSec == template.durationSec(for: .indoor))
   }
 
+  @Test func allOutStepsGoOutWithAnOpenTarget() throws {
+    let template = try #require(WorkoutLibrary.template(id: "test-ftp20"))
+    let session = PlannedSession(date: .now, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 60, durationMinutes: 58, isKey: true)
+    let workout = PlannedWorkout(session: session, template: template, ftp: 260)
+    #expect(workout.steps.contains { $0.durationSec == 1200 && $0.targetWattsHigh == 0 })
+    #expect(ZwoWriter.xml(for: template, ftp: 260).contains("<FreeRide Duration=\"1200\"/>"))
+  }
+
   @Test func zwoCarriesFtpOverrideAndBlocks() {
     let template = WorkoutLibrary.template(id: "ss-2x20")!
     let xml = ZwoWriter.xml(for: template, ftp: 265)

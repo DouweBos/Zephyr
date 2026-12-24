@@ -9,6 +9,8 @@ public struct ResolvedInterval: Hashable, Sendable, Identifiable {
   public let lowWatts: Double
   public let highWatts: Double
   public let cadence: Int?
+  /// Ridden all out: the trainer is released and the watts are only the expected effort.
+  public let allOut: Bool
 
   public var id: Int { index }
   public var endSec: Int { startSec + durationSec }
@@ -48,8 +50,26 @@ public struct WorkoutPlayer: Sendable {
     intervals = template.steps(for: variant).enumerated().map { index, step in
       defer { start += step.durationSec }
       return ResolvedInterval(index: index, startSec: start, durationSec: step.durationSec, kind: step.kind,
-                              lowWatts: step.powerLow * ftp, highWatts: step.powerHigh * ftp, cadence: step.cadence)
+                              lowWatts: step.powerLow * ftp, highWatts: step.powerHigh * ftp, cadence: step.cadence,
+                              allOut: step.allOut)
     }
+    endsOnFailure = template.test?.endsOnFailure ?? false
+  }
+
+  /// A ramp test ends when the rider can't hold the step: under 85% of target for 15 s, or under 50 rpm for 10 s.
+  public let endsOnFailure: Bool
+  public private(set) var endedOnFailure = false
+  private var lowPowerSec = 0
+  private var lowCadenceSec = 0
+
+  /// Feeds the last second's power and cadence; on a test that ends on failure, jumps to the cool-down once the rider cracks.
+  public mutating func observe(power: Double?, cadence: Double?) {
+    guard endsOnFailure, !endedOnFailure, !isPaused, let current, current.kind == .interval, let target = targetWatts else { return }
+    lowPowerSec = (power ?? 0) < Double(target) * 0.85 ? lowPowerSec + 1 : 0
+    lowCadenceSec = (cadence ?? 0) < 50 ? lowCadenceSec + 1 : 0
+    guard lowPowerSec >= 15 || lowCadenceSec >= 10 else { return }
+    endedOnFailure = true
+    if let cooldown = intervals.last(where: { $0.kind == .cooldown }) { position = max(position, cooldown.startSec) }
   }
 
   public var totalSec: Int { intervals.last?.endSec ?? 0 }
@@ -60,9 +80,9 @@ public struct WorkoutPlayer: Sendable {
   public var timeLeftInInterval: Int { current.map { $0.endSec - position } ?? 0 }
   public var timeLeft: Int { max(0, totalSec - position) }
 
-  /// What the trainer should hold now; nil while ERG is paused (the rider rides free).
+  /// What the trainer should hold now; nil while ERG is paused or on an all-out step (the rider rides free).
   public var targetWatts: Int? {
-    guard !isErgPaused, let current else { return nil }
+    guard !isErgPaused, let current, !current.allOut else { return nil }
     return Int((current.target(at: position - current.startSec) * intensity).rounded())
   }
 

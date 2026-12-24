@@ -134,7 +134,7 @@ export function garminWorkoutBody(w: PlannedWorkout): Record<string, unknown> {
         segmentOrder: 1,
         sport: "CYCLING",
         steps: w.steps.map((s, i) => {
-          const open = s.kind === "rest" && s.targetWattsHigh === 0;
+          const open = s.targetWattsHigh === 0;
           return {
             type: "WorkoutStep",
             stepOrder: i + 1,

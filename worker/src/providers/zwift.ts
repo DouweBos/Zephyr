@@ -46,10 +46,9 @@ export function toZwo(w: PlannedWorkout): string {
       case "cooldown":
         // ZWO ramps from PowerLow to PowerHigh, so a cooldown starts at the high target.
         return `<Cooldown Duration="${d}" PowerLow="${frac(s.targetWattsHigh, w.ftp)}" PowerHigh="${frac(s.targetWattsLow, w.ftp)}"${cadence}/>`;
-      case "rest":
-        if (s.targetWattsHigh === 0) return `<FreeRide Duration="${d}"/>`;
-      // falls through
       default:
+        // No target (all-out efforts, open rest): the rider rides free.
+        if (s.targetWattsHigh === 0) return `<FreeRide Duration="${d}"${cadence}/>`;
         return `<SteadyState Duration="${d}" Power="${frac((s.targetWattsLow + s.targetWattsHigh) / 2, w.ftp)}"${cadence}/>`;
     }
   });

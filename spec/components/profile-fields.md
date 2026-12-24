@@ -12,7 +12,7 @@ Status: observed
 
 - Training: focus, hours per week, strength sessions per week (0–2), strength equipment, smart trainer.
 - Available time: a stepper per weekday in 15-minute steps; 0 reads "Rest".
-- You: weight, Set FTP by hand (then FTP), max and resting heart rate; the footer gives the estimate.
+- You: weight, Set FTP by hand (then FTP), Plan fitness tests, max and resting heart rate; the footer gives the estimate and says tests come every other cycle.
 - Weather swaps: rain chance, wind, colder than, hotter than.
 - Focus picker: a selectable row per focus with its summary.
 
@@ -38,6 +38,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given Set FTP by hand, when the user turns it on, then FTP starts at the estimate. preview `Profile fields`
+- [Mac] [iPhone] Given Plan fitness tests (on by default), when the user turns it off, then the plan schedules no tests from the next re-plan. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`
 
 ## Platform notes
 

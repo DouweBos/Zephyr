@@ -13,7 +13,7 @@ final class MockTrainer: TrainerControlling {
     private(set) var devices: [TrainerDevice] = []
     private(set) var metrics = TrainerMetrics()
     private(set) var connectedHeartRate: String?
-    @ObservationIgnored private var target: Int?
+    @ObservationIgnored private(set) var target: Int?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(connected: Bool = false) {
@@ -56,6 +56,12 @@ final class MockTrainer: TrainerControlling {
     }
 
     func setTargetPower(_ watts: Int?) { target = watts }
+
+    /// Holds the reported numbers still, so tests can ride a known effort.
+    func simulate(power: Double, cadence: Double = 90) {
+        task?.cancel()
+        metrics = TrainerMetrics(power: power, cadence: cadence, heartRate: 150, speedKph: (power / 8.5).rounded())
+    }
 
     private func step() {
         let goal = Double(target ?? 150)

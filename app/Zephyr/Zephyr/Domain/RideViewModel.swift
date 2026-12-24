@@ -21,11 +21,17 @@ final class RideViewModel {
     private(set) var savedActivity: Activity?
     /// Power over the last few seconds, smoothed for display (3 s, as head units show it).
     private(set) var displayPower: Int?
+    /// What a test ride measured, shown on the summary.
+    private(set) var testResults: [TestResult] = []
+    /// The FTP a test points to, offered to the rider rather than applied silently.
+    private(set) var suggestedFTP: Double?
+    private(set) var acceptedFTP = false
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastTarget: Int?
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
 
     @ObservationIgnored private let profile: AthleteProfile
 
@@ -64,6 +70,7 @@ final class RideViewModel {
             recent = (recent + [metrics.power ?? 0]).suffix(3)
             displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
         }
+        player.observe(power: metrics.power, cadence: metrics.cadence)
         player.advance()
         pushTarget()
         if player.isFinished { finish() }
@@ -96,9 +103,19 @@ final class RideViewModel {
         trainer.setTargetPower(nil)
         phase = .finished
         guard recorder.seconds >= 60 else { return }
+        if let test = template.test {
+            testResults = test.results(from: recorder.power)
+            suggestedFTP = test.ftp(from: recorder.power)
+        }
         let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
         savedActivity = activity
         onFinish(activity)
+    }
+
+    func acceptSuggestedFTP() {
+        guard let suggestedFTP, !acceptedFTP else { return }
+        acceptedFTP = true
+        onAcceptFTP(suggestedFTP)
     }
 
     func discard() {

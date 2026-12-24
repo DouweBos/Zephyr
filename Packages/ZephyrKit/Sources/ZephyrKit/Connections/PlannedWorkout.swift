@@ -26,7 +26,12 @@ public struct PlannedWorkout: Codable, Hashable, Sendable, Identifiable {
     description = template.summary
     self.ftp = Int(ftp.rounded())
     steps = template.steps(for: variant).map { step in
-      Step(kind: step.kind.deliveryKind, durationSec: step.durationSec,
+      // 0 W is the Worker's open target: Garmin shows no power target and Zwift rides it free.
+      guard !step.allOut else {
+        return Step(kind: step.kind.deliveryKind, durationSec: step.durationSec, targetWattsLow: 0, targetWattsHigh: 0,
+                    cadence: step.cadence)
+      }
+      return Step(kind: step.kind.deliveryKind, durationSec: step.durationSec,
            targetWattsLow: Int((min(step.powerLow, step.powerHigh) * ftp).rounded()),
            targetWattsHigh: Int((max(step.powerLow, step.powerHigh) * ftp).rounded()), cadence: step.cadence)
     }
@@ -55,6 +60,8 @@ public enum ZwoWriter {
         lines.append("    <Warmup Duration=\"\(step.durationSec)\" PowerLow=\"\(f(step.powerLow))\" PowerHigh=\"\(f(step.powerHigh))\"\(cadence)/>")
       case .cooldown:
         lines.append("    <Cooldown Duration=\"\(step.durationSec)\" PowerLow=\"\(f(step.powerLow))\" PowerHigh=\"\(f(step.powerHigh))\"\(cadence)/>")
+      case _ where step.allOut:
+        lines.append("    <FreeRide Duration=\"\(step.durationSec)\"\(cadence)/>")
       default:
         lines.append("    <SteadyState Duration=\"\(step.durationSec)\" Power=\"\(f(step.target))\"\(cadence)/>")
       }

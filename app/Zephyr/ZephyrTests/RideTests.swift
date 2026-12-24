@@ -56,4 +56,31 @@ struct RideTests {
         ride.finish()
         #expect(ride.savedActivity == nil)
     }
+
+    @Test func allOutStepsReleaseTheTrainer() throws {
+        let trainer = MockTrainer(connected: true)
+        let template = try #require(WorkoutLibrary.template(id: "test-ftp20"))
+        let ride = RideViewModel(session: nil, template: template, ftp: 250, profile: Fixtures.athlete, trainer: trainer)
+        ride.start()
+        #expect(trainer.target != nil)
+        while ride.player.current?.allOut != true { ride.skipInterval() }
+        #expect(trainer.target == nil)
+        ride.discard()
+    }
+
+    @Test func testRideOffersItsFTPAndSetsItWhenAccepted() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startRide(template: try #require(WorkoutLibrary.template(id: "test-ftp20")))
+        let ride = try #require(app.ride)
+        ride.start()
+        trainer.simulate(power: 300)
+        for _ in 0..<1300 { ride.tick() }
+        ride.finish()
+        #expect(ride.suggestedFTP == 285)
+        #expect(ride.testResults.first?.label == "FTP")
+        ride.acceptSuggestedFTP()
+        #expect(app.training.profile.ftpOverride == 285)
+        #expect(ride.acceptedFTP)
+    }
 }

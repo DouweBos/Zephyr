@@ -32,6 +32,11 @@ describe("Zwift ZWO", () => {
     // Round-trip: fraction × ftpOverride gives back the planned watts.
     expect(Math.round(1.167 * 300)).toBe(350);
   });
+
+  it("rides all-out efforts free", () => {
+    const allOut = { kind: "active" as const, durationSec: 1200, targetWattsLow: 0, targetWattsHigh: 0, cadence: null };
+    expect(toZwo({ ...workout, steps: [allOut] })).toContain('<FreeRide Duration="1200"/>');
+  });
 });
 
 describe("Zwift webhook", () => {

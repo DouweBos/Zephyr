@@ -207,6 +207,7 @@ final class AppSession {
     func startRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         self.ride = ride
     }
 
@@ -219,6 +220,12 @@ final class AppSession {
         _ = training.addActivities([activity])
         Haptics.play(.success)
         show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
+    }
+
+    /// From a test result: the rider's FTP becomes a fixed value, which they can hand back to the estimate in Settings.
+    func setFTP(_ watts: Double) {
+        training.updateProfile { $0.ftpOverride = watts.rounded() }
+        show("FTP set to \(Int(watts.rounded())) W.")
     }
 
     func deleteActivity(_ activity: Activity) {

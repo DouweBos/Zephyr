@@ -66,6 +66,7 @@ struct IndoorRideView: View {
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                     MetricTile(label: "Avg HR", value: activity.avgHeartRate.map { "\(Int($0))" } ?? "–")
                 }
+                if !ride.testResults.isEmpty { testResults }
             } else {
                 Text("Rides under a minute aren't saved.").foregroundStyle(Theme.textSecondary)
             }
@@ -74,6 +75,25 @@ struct IndoorRideView: View {
                 .controlSize(.large)
         }
         .padding(Theme.Spacing.xl)
+    }
+}
+
+extension IndoorRideView {
+    var testResults: some View {
+        VStack(spacing: Theme.Spacing.md) {
+            HStack(spacing: Theme.Spacing.xl) {
+                ForEach(ride.testResults, id: \.label) { result in
+                    MetricTile(label: result.label,
+                               value: result.watts.map { "\(Int($0)) W" } ?? result.percent.map { "\(Int($0))%" } ?? "–")
+                }
+            }
+            if let ftp = ride.suggestedFTP {
+                Button(ride.acceptedFTP ? "FTP set to \(Int(ftp)) W" : "Set FTP to \(Int(ftp)) W") { ride.acceptSuggestedFTP() }
+                    .buttonStyle(.bordered)
+                    .disabled(ride.acceptedFTP)
+            }
+        }
+        .card()
     }
 }
 
@@ -127,8 +147,12 @@ private struct RidingView: View {
     }
 
     @ViewBuilder private var powerNumbers: some View {
-        BigNumber(label: "Target", value: player.targetWatts.map(String.init) ?? "–", unit: "W",
-                  color: Theme.zone(Double(player.targetWatts ?? 0) / ride.ftp))
+        if player.current?.allOut == true {
+            BigNumber(label: "Target", value: "All out", unit: "", color: Theme.zone(1.2))
+        } else {
+            BigNumber(label: "Target", value: player.targetWatts.map(String.init) ?? "–", unit: "W",
+                      color: Theme.zone(Double(player.targetWatts ?? 0) / ride.ftp))
+        }
         BigNumber(label: "Power", value: ride.displayPower.map(String.init) ?? "–", unit: "W", color: Theme.textPrimary)
         HStack(spacing: Theme.Spacing.xl) {
             BigNumber(label: "Heart rate", value: ride.metrics.heartRate.map { "\(Int($0))" } ?? "–", unit: "bpm",
