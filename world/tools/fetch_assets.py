@@ -28,6 +28,8 @@ TEXTURES = [
     ("bark_willow", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("pine_bark", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("coast_sand_01", "2k", ["Diffuse", "nor_gl", "Rough"]),
+    ("aerial_rocks_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
+    ("aerial_grass_rock", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("snow_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
     ("white_plaster_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
     ("clay_roof_tiles_02", "2k", ["Diffuse", "nor_gl", "Rough"]),

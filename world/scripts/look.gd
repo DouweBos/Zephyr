@@ -28,7 +28,8 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.tonemap_exposure = 1.0
 	env.ssao_enabled = true
 	env.ssao_radius = 1.2
-	env.ssao_intensity = 2.0
+	env.ssao_intensity = 2.4
+	env.ambient_light_energy = 0.8
 	env.ssil_enabled = true
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
@@ -40,8 +41,8 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.fog_sky_affect = 0.3
 	env.fog_aerial_perspective = 0.6
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
@@ -67,8 +68,8 @@ static func aim(world: WorldEnvironment, light: DirectionalLight3D, turn: float)
 
 static func sun(parent: Node) -> DirectionalLight3D:
 	var light := DirectionalLight3D.new()
-	light.light_energy = 2.6
-	light.light_color = Color(1.0, 0.9, 0.78)
+	light.light_energy = 3.1
+	light.light_color = Color(1.0, 0.87, 0.72)
 	light.light_angular_distance = 0.6
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 220.0
@@ -106,8 +107,10 @@ static func terrain_material() -> ShaderMaterial:
 		"meadow_albedo": "sparse_grass/sparse_grass_diff_2k.jpg",
 		"dirt_albedo": "forrest_ground_01/forrest_ground_01_diff_2k.jpg",
 		"dirt_normal": "forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
-		"rock_albedo": "rock_face_03/rock_face_03_diff_2k.jpg",
-		"rock_normal": "rock_face_03/rock_face_03_nor_gl_2k.jpg",
+		"rock_albedo": "aerial_rocks_02/aerial_rocks_02_diff_2k.jpg",
+		"rock_normal": "aerial_rocks_02/aerial_rocks_02_nor_gl_2k.jpg",
+		"alpine_albedo": "aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
+		"alpine_normal": "aerial_grass_rock/aerial_grass_rock_nor_gl_2k.jpg",
 		"sand_albedo": "coast_sand_01/coast_sand_01_diff_2k.jpg",
 		"sand_normal": "coast_sand_01/coast_sand_01_nor_gl_2k.jpg",
 		"snow_albedo": "snow_02/snow_02_diff_1k.jpg",

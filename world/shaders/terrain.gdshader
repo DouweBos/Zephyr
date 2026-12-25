@@ -12,11 +12,15 @@ uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D alpine_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D alpine_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 meadow : source_color = vec3(0.33, 0.43, 0.15);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
 uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
 uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
+// 1 shows the packed inputs: red metres to road / 100, green polder, blue forest share.
+uniform int debug_view = 0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -71,6 +75,12 @@ void fragment() {
 	base = mix(base, field, polder);
 
 	vec3 color = base * clamp(detail, 0.3, 1.8) * mix(1.0, broad_photo, 0.3) * mix(0.85, 1.1, noise(p * 0.017));
+	// Beyond the drawn grass a meadow is tufts and their shade: mottle it darker at tuft and clump scales.
+	float tufts = noise(p * 0.45) * 0.5 + noise(p * 0.13) * 0.3 + noise(p * 0.04) * 0.2;
+	// A meadow photographed from above (15 m across) gives the far field its clumps, bare spots and stones.
+	vec3 aerial = texture(alpine_albedo, p / 15.0).rgb;
+	color *= mix(0.62, 1.05, tufts) * mix(1.0, luma(aerial) / 0.13, 0.45);
+	color = mix(color, vec3(luma(color)), 0.12);
 	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
 
 	// Woods beyond the drawn trees darken the ground.
@@ -79,16 +89,20 @@ void fragment() {
 
 	// Alpine pasture thins to rock; a ragged, fairly crisp edge where turf gives way to the cliff.
 	float alpine = smoothstep(950.0, 1250.0, world_pos.y + (mid - 0.5) * 160.0);
-	color = mix(color, color * vec3(0.86, 0.92, 0.9), alpine * 0.75);
+	// Alpine pasture: short turf broken by stones, from the aerial photo.
+	vec3 pasture = texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb * 1.1;
+	color = mix(color, pasture, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
+	nmap = mix(nmap, texture(alpine_normal, p / 21.0).rgb, alpine);
 	vec3 an = abs(world_normal);
 	vec2 rock_uv = an.x > an.z ? world_pos.zy : world_pos.xy;
 	rock_uv = world_normal.y > 0.75 ? p : rock_uv;
-	vec3 rock = texture(rock_albedo, rock_uv / 6.0).rgb * mix(1.0, luma(texture(rock_albedo, rock_uv / 23.0 + 0.53).rgb) / 0.18, 0.5);
+	vec2 turned = vec2(rock_uv.x * 0.8 - rock_uv.y * 0.6, rock_uv.x * 0.6 + rock_uv.y * 0.8);
+	vec3 rock = texture(rock_albedo, rock_uv / 24.0).rgb * mix(1.0, luma(texture(rock_albedo, turned / 61.0 + 0.53).rgb) / 0.13, 0.5);
 	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
 		+ alpine * smoothstep(0.15, 0.3, slope), 0.0, 1.0);
 	color = mix(color, rock, rockiness);
-	nmap = mix(nmap, texture(rock_normal, rock_uv / 6.0).rgb, rockiness);
+	nmap = mix(nmap, mix(texture(rock_normal, rock_uv / 24.0).rgb, texture(rock_normal, turned / 7.0).rgb, 0.4), rockiness);
 
 	float snow = smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
 	color = mix(color, texture(snow_albedo, p / 4.0).rgb * 1.05, snow);
@@ -104,6 +118,9 @@ void fragment() {
 	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, bare);
 
 	ALBEDO = color;
+	if (debug_view == 1) {
+		ALBEDO = vec3(mod(UV.x, 100.0) / 100.0, UV.y, floor(UV.x / 100.0) / 9.0);
+	}
 	NORMAL_MAP = nmap;
 	ROUGHNESS = mix(0.95, 0.7, snow);
 	SPECULAR = 0.3;

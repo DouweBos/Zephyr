@@ -50,6 +50,8 @@ func _ready() -> void:
 	add_child(_sea())
 	add_child(grass)
 	_own_models()
+	if OS.get_environment("ZEPHYR_WORLD_DEBUG") == "terrain":
+		terrain_material.set_shader_parameter("debug_view", 1)
 	if replay != "":
 		reader.feed(FileAccess.get_file_as_bytes(replay))
 		_drain()
