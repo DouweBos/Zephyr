@@ -1,6 +1,7 @@
 // A rider's printed kit: designs drawn from where each point stands on the body at rest (COLOR, from make_rider.py),
 // in the app's jersey and accent colours, over a knitted weave laid on the body's UVs. Bibs get side stripes.
 shader_type spatial;
+#include "res://shaders/print.gdshaderinc"
 
 uniform vec3 base : source_color = vec3(0.1, 0.6, 0.55);
 uniform vec3 accent : source_color = vec3(1.0);
@@ -15,6 +16,9 @@ uniform sampler2D weave : hint_normal, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D weave_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float weave_scale = 110.0;
 uniform bool debug_rest = false;
+// Sponsor rows on the lettering sheet: the chest's and the back's.
+uniform int sponsor = 3;
+uniform int sponsor_back = 4;
 
 varying vec3 rest;
 
@@ -33,18 +37,6 @@ float band(float d, float w) {
 float over(float d) {
 	float aa = max(fwidth(d), 0.002);
 	return smoothstep(-aa, aa, d);
-}
-
-// Block letters inside a box of half-size `size` at `q`: strokes of varying width so it reads as a word, not a stripe.
-float wordmark(vec2 q, vec2 size, float freq) {
-	float inside = step(abs(q.x), size.x) * step(abs(q.y), size.y);
-	float cell = floor(q.x * freq);
-	float k = fract(sin(cell * 12.9898) * 43758.5453);
-	float f = fract(q.x * freq);
-	float stem = step(0.15, f) * step(f, 0.45 + 0.4 * k);
-	float bar = step(abs(q.y / size.y - (k - 0.5) * 1.2), 0.28) * step(f, 0.85);
-	float edge = step(0.7, abs(q.y / size.y)) * step(0.5, k) * step(f, 0.85);
-	return inside * max(stem, max(bar, edge));
 }
 
 // Folds where the fabric bunches as the body bends: across the belly and lower back, over the hip crease and
@@ -100,11 +92,12 @@ void fragment() {
 		// Sponsor prints as race kits carry them: a big chest wordmark, a small logo on the other side, words down the
 		// sleeves and flanks, and a name band low on the back. Each picks whichever of accent or third reads on it.
 		vec3 ink = distance(c, accent) > 0.35 ? accent : third;
-		c = mix(c, ink, wordmark(vec2(p.x - 0.0, p.z - 1.29), vec2(0.075, 0.016), 60.0) * step(0.0, front));
-		c = mix(c, ink, wordmark(vec2(p.x - 0.075, p.z - 1.37), vec2(0.03, 0.008), 110.0) * step(0.0, front));
-		c = mix(c, ink, wordmark(vec2(p.z - 1.32, ax - 0.235), vec2(0.035, 0.009), 90.0));
-		c = mix(c, ink, wordmark(vec2(p.z - 1.16, ax - 0.16), vec2(0.06, 0.012), 70.0) * (1.0 - sleeve));
-		c = mix(c, ink, wordmark(vec2(p.x, p.z - 1.1), vec2(0.085, 0.016), 60.0) * step(front, 0.0));
+		bool side_r = p.x < 0.0;
+		c = mix(c, ink, word(vec2(p.x, p.z - 1.29), 0.0135, sponsor, false) * step(0.0, front));
+		c = mix(c, ink, word(vec2(p.x - 0.075, p.z - 1.375), 0.0055, 0, false) * step(0.0, front));
+		c = mix(c, ink, word(vec2(p.z - 1.32, side_r ? ax - 0.236 : 0.236 - ax), 0.0075, 7, false));
+		c = mix(c, ink, word(vec2(p.z - 1.16, side_r ? ax - 0.16 : 0.16 - ax), 0.0095, 5, false) * (1.0 - sleeve));
+		c = mix(c, ink, word(vec2(-p.x, p.z - 1.1), 0.0125, sponsor_back, false) * step(front, 0.0));
 		c = mix(c, shorts, 1.0 - over(p.z - 0.995));
 		// Contrasting sleeve cuffs.
 		vec3 cuff_ink = design == 2 ? accent : third;

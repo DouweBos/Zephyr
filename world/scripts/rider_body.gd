@@ -16,6 +16,7 @@ const JERSEY := 0
 const ACCENT := 1
 const BIBS := 3
 const SKIN := 4
+const WORDS := "res://assets/generated/prints/words.png"
 const DESIGNS := 6
 const HAIR := 5
 ## The app's pieces: body, two wheels and the crank, then thigh, shin and shoe for the right leg and the left.
@@ -135,6 +136,9 @@ static func _kit(base: Color, accent: Color, index: int, bibs: bool) -> ShaderMa
 	var third := Color(0.06, 0.06, 0.07) if (base.get_luminance() + accent.get_luminance()) > 0.9 else Color(0.95, 0.95, 0.93)
 	m.set_shader_parameter("third", third)
 	m.set_shader_parameter("design", (index * 5 + 2) % DESIGNS)
+	m.set_shader_parameter("words", load(WORDS))
+	m.set_shader_parameter("sponsor", 3 + index % 4)
+	m.set_shader_parameter("sponsor_back", 3 + (index + 1) % 4)
 	m.set_shader_parameter("bibs", bibs)
 	m.set_shader_parameter("debug_rest", OS.get_environment("ZEPHYR_WORLD_DEBUG") == "kit")
 	m.set_shader_parameter("roughness", 0.42 if bibs else 0.62)

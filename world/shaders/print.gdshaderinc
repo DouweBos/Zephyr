@@ -11,3 +11,17 @@ float wordmark(vec2 q, vec2 size, float freq) {
 	float edge = step(0.7, abs(q.y / size.y)) * step(0.5, k) * step(f, 0.85);
 	return inside * max(stem, max(bar, edge));
 }
+
+// Lettering from make_prints.py's sheet: eight words, one per row, each set centred in an 8:1 box.
+uniform sampler2D words : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
+
+// Word `row` printed with letters `h` half-high, centred at q = 0 (q.x along the text); `flip` turns it round for
+// the far side of a surface, where q runs backwards and upside down.
+float word(vec2 q, float h, int row, bool flip) {
+	vec2 uv = vec2(q.x / (16.0 * h) + 0.5, 0.5 - q.y / (2.0 * h));
+	if (flip) {
+		uv = 1.0 - uv;
+	}
+	float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+	return inside * texture(words, vec2(uv.x, (float(row) + uv.y) / 8.0)).r;
+}

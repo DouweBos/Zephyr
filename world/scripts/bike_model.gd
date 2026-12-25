@@ -59,12 +59,16 @@ static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, acc
 	frame.set_shader_parameter("metallic_flake", 0.35 if index % 3 == 1 else 0.0)
 	var carbon := ShaderMaterial.new()
 	carbon.shader = load("res://shaders/carbon.gdshader")
+	var words: Texture2D = load("res://assets/generated/prints/words.png")
+	frame.set_shader_parameter("words", words)
 	var rim := ShaderMaterial.new()
 	rim.shader = load("res://shaders/bike_rim.gdshader")
 	rim.set_shader_parameter("ink", Color(0.95, 0.95, 0.94) if index % 2 == 0 else paint)
 	var tyre := ShaderMaterial.new()
 	tyre.shader = load("res://shaders/bike_tyre.gdshader")
 	tyre.set_shader_parameter("tan_wall", index % 3 == 2)
+	rim.set_shader_parameter("words", words)
+	tyre.set_shader_parameter("words", words)
 	return {
 		"bike_paint": frame,
 		"bike_carbon": carbon,
