@@ -209,6 +209,12 @@ final class WorldScene {
         }
     }
 
+    /// The camera and riders as Zephyr World draws them.
+    var linkFrame: WorldLink.Frame {
+        WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: camera.camera.fieldOfViewInDegrees,
+                        riders: ([avatar] + pack.riders.map(\.avatar)).map { $0.root.transformMatrix(relativeTo: nil) })
+    }
+
     func cycleCamera() {
         let all = CameraMode.allCases
         cameraMode = all[(all.firstIndex(of: cameraMode)! + 1) % all.count]

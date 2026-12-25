@@ -1,0 +1,178 @@
+# Zephyr World's look, shared by every scene: the sky and sun, the post stack, and the materials and models.
+class_name Look
+extends RefCounted
+
+const PH := "res://assets/polyhaven/"
+const GEN := "res://assets/generated/"
+const SUN_U := 0.6002
+const SUN_ELEVATION := 19.12
+# Turns the sky (and the sun with it): 0.5 puts the light behind a rider heading north.
+const SKY_TURN := 0.5
+
+
+static func environment(parent: Node) -> WorldEnvironment:
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load("res://shaders/sky.gdshader")
+	sky_material.set_shader_parameter("panorama", load(PH + "hdri/qwantani_late_afternoon_puresky_4k.hdr"))
+	sky_material.set_shader_parameter("exposure", 0.7)
+	sky_material.set_shader_parameter("turn", SKY_TURN)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.0
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 2.0
+	env.ssil_enabled = true
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.05
+	env.fog_enabled = true
+	env.fog_density = 0.00025
+	env.fog_sky_affect = 0.3
+	env.fog_aerial_perspective = 0.6
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.05
+	var world := WorldEnvironment.new()
+	world.environment = env
+	parent.add_child(world)
+	return world
+
+
+static func sun_direction(turn := SKY_TURN) -> Vector3:
+	var a := (SUN_U - 0.5 - turn) * TAU
+	var e := deg_to_rad(SUN_ELEVATION)
+	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+
+
+## The sky's turn that puts the photographed sun toward `direction` (pointing at the sun).
+static func turn_toward(direction: Vector3) -> float:
+	return SUN_U - 0.5 - atan2(direction.x, -direction.z) / TAU
+
+
+## Turns the sky and the sun together.
+static func aim(world: WorldEnvironment, light: DirectionalLight3D, turn: float) -> void:
+	(world.environment.sky.sky_material as ShaderMaterial).set_shader_parameter("turn", turn)
+	light.look_at_from_position(Vector3.ZERO, -sun_direction(turn), Vector3.UP)
+
+
+static func sun(parent: Node) -> DirectionalLight3D:
+	var light := DirectionalLight3D.new()
+	light.light_energy = 2.6
+	light.light_color = Color(1.0, 0.9, 0.78)
+	light.light_angular_distance = 0.6
+	light.shadow_enabled = true
+	light.directional_shadow_max_distance = 220.0
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	parent.add_child(light)
+	light.look_at_from_position(Vector3.ZERO, -sun_direction(), Vector3.UP)
+	return light
+
+
+static func textured(shader_path: String, maps: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(shader_path)
+	for key in maps:
+		m.set_shader_parameter(key, load(PH + "textures/" + maps[key]))
+	return m
+
+
+static func road_material() -> ShaderMaterial:
+	return textured("res://shaders/road.gdshader", {
+		"asphalt_albedo": "asphalt_02/asphalt_02_diff_2k.jpg",
+		"asphalt_normal": "asphalt_02/asphalt_02_nor_gl_2k.jpg",
+		"asphalt_rough": "asphalt_02/asphalt_02_rough_2k.jpg",
+		"pavers_albedo": "red_brick_floor/red_brick_floor_diff_2k.jpg",
+		"pavers_normal": "red_brick_floor/red_brick_floor_nor_gl_2k.jpg",
+		"pavers_rough": "red_brick_floor/red_brick_floor_rough_2k.jpg",
+		"concrete_albedo": "concrete_floor_02/concrete_floor_02_diff_1k.jpg",
+		"concrete_normal": "concrete_floor_02/concrete_floor_02_nor_gl_1k.jpg",
+	})
+
+
+static func terrain_material() -> ShaderMaterial:
+	return textured("res://shaders/terrain.gdshader", {
+		"grass_albedo": "leafy_grass/leafy_grass_diff_2k.jpg",
+		"grass_normal": "leafy_grass/leafy_grass_nor_gl_2k.jpg",
+		"meadow_albedo": "sparse_grass/sparse_grass_diff_2k.jpg",
+		"dirt_albedo": "forrest_ground_01/forrest_ground_01_diff_2k.jpg",
+		"dirt_normal": "forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
+		"rock_albedo": "rock_face_03/rock_face_03_diff_2k.jpg",
+		"rock_normal": "rock_face_03/rock_face_03_nor_gl_2k.jpg",
+		"sand_albedo": "coast_sand_01/coast_sand_01_diff_2k.jpg",
+		"sand_normal": "coast_sand_01/coast_sand_01_nor_gl_2k.jpg",
+		"snow_albedo": "snow_02/snow_02_diff_1k.jpg",
+	})
+
+
+## A photographed surface from Poly Haven: albedo, normal and roughness, laid on by UV or projected from the sides.
+static func pbr(id: String, res: String, scale: float, triplanar: bool, tint := Color.WHITE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var base := PH + "textures/%s/%s_" % [id, id]
+	m.albedo_texture = load(base + "diff_%s.jpg" % res)
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(base + "nor_gl_%s.jpg" % res)
+	m.roughness_texture = load(base + "rough_%s.jpg" % res)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.uv1_scale = Vector3.ONE / scale
+	if triplanar:
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+	return m
+
+
+static func meshes(path: String) -> Array[Mesh]:
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	var out: Array[Mesh] = []
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		out.append((node as MeshInstance3D).mesh)
+	scene.free()
+	return out
+
+
+## Swaps a photoscanned plant's blended materials for the opaque foliage shader, tinted and swaying.
+static func foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float) -> Mesh:
+	for i in mesh.get_surface_count():
+		var source := mesh.surface_get_material(i) as BaseMaterial3D
+		if source == null:
+			continue
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/foliage.gdshader")
+		m.set_shader_parameter("albedo_tex", source.albedo_texture)
+		m.set_shader_parameter("normal_tex", source.normal_texture)
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("sway", sway)
+		m.set_shader_parameter("sway_height", sway_height)
+		mesh.surface_set_material(i, m)
+	return mesh
+
+
+## A generated tree's mesh with bark and leaf materials, by the surfaces' material names.
+static func tree(path: String, bark: String, tint: Color) -> Mesh:
+	var mesh: Mesh = meshes(path)[0]
+	for i in mesh.get_surface_count():
+		var name := mesh.surface_get_material(i).resource_name
+		if name.begins_with("bark"):
+			mesh.surface_set_material(i, pbr(bark, "2k", 1.0, false))
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/foliage.gdshader")
+			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/broadleaf_color.png"))
+			m.set_shader_parameter("normal_tex", load(GEN + "foliage/broadleaf_normal.png"))
+			m.set_shader_parameter("tint", tint)
+			m.set_shader_parameter("alpha_cut", 0.45)
+			m.set_shader_parameter("sway", 0.06)
+			m.set_shader_parameter("sway_height", 12.0)
+			m.set_shader_parameter("translucency", 0.6)
+			mesh.surface_set_material(i, m)
+	return mesh

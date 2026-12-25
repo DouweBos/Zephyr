@@ -8,7 +8,18 @@ import Foundation
 import simd
 import ZephyrKit
 
-/// A tile's scenery, one mesh per material.
+/// What a placed piece of scenery is, so another renderer can draw its own model in its place.
+nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
+    case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall
+}
+
+nonisolated struct SceneryInstance: Sendable {
+    let kind: SceneryKind
+    let variant: UInt8
+    let transform: simd_float4x4
+}
+
+/// A tile's scenery, one mesh per material, and where each model stands.
 nonisolated struct SceneryMeshes: Sendable {
     var foliage = WorldMesh()
     var leaves = WorldMesh()
@@ -20,6 +31,7 @@ nonisolated struct SceneryMeshes: Sendable {
     var iron = WorldMesh()
     var roof = WorldMesh()
     var glass = WorldMesh()
+    var instances: [SceneryInstance] = []
 
     var triangleCount: Int {
         [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass].reduce(0) { $0 + $1.triangleCount }
@@ -36,6 +48,18 @@ nonisolated struct SceneryMeshes: Sendable {
         iron.append(other.iron, transform: transform)
         roof.append(other.roof, transform: transform)
         glass.append(other.glass, transform: transform)
+    }
+
+    /// A model placed in the world: its meshes merged in, and the placement recorded.
+    mutating func place(_ kind: SceneryKind, variant: Int = 0, _ model: SceneryMeshes, transform: simd_float4x4) {
+        append(model, transform: transform)
+        instances.append(SceneryInstance(kind: kind, variant: UInt8(variant), transform: transform))
+    }
+
+    /// The parts by name, for renderers that take them one at a time.
+    var parts: [(name: String, mesh: WorldMesh)] {
+        [("foliage", foliage), ("leaves", leaves), ("needles", needles), ("conifer", conifer), ("trunk", trunk),
+         ("rock", rock), ("wall", wall), ("iron", iron), ("roof", roof), ("glass", glass)]
     }
 }
 
@@ -58,7 +82,8 @@ nonisolated enum Scenery {
                 guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map) else { continue }
                 let h = (ground?.sample(x, y).height ?? map.height(x: x, y: y)) - 0.35
                 let prototype = near ? item.near : item.far
-                out.append(prototype, transform: place(x, y, h, turn: turn, scale: scale * item.scale))
+                let transform = place(x, y, h, turn: turn, scale: scale * item.scale)
+                out.place(item.kind, variant: item.variant, prototype, transform: transform)
             }
         }
         villages(key, map: map, rng: &rng, into: &out)
@@ -68,9 +93,18 @@ nonisolated enum Scenery {
     }
 
     struct Choice {
+        let kind: SceneryKind
+        var variant = 0
         let near: SceneryMeshes
         let far: SceneryMeshes
         var scale: Float = 1
+
+        static func broadleaf(_ v: Int) -> Choice { Choice(kind: .broadleaf, variant: v, near: Scenery.broadleaf[v], far: broadleafFar) }
+        static func conifer(_ v: Int) -> Choice { Choice(kind: .conifer, variant: v, near: conifers[v], far: coniferFar) }
+        static func shrub(_ v: Int) -> Choice { Choice(kind: .shrub, variant: v, near: shrubs[v], far: SceneryMeshes()) }
+        static func rock(_ v: Int, scale: Float = 1) -> Choice {
+            Choice(kind: .rock, variant: v, near: rocks[v], far: rocks[v], scale: scale)
+        }
     }
 
     /// What, if anything, grows at a spot: woods where the forest is, poplars along polder roads, rocks on steep ground.
@@ -83,25 +117,25 @@ nonisolated enum Scenery {
         let polder = IslandTerrain.polder(x: x, y: y)
         if polder > 0.5 {
             // Poplars in rows along the roads, every other cell.
-            if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(near: poplar, far: poplarFar) }
-            return roll < 0.004 ? Choice(near: broadleaf[Int(pick * 3)], far: broadleafFar) : nil
+            if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(kind: .poplar, near: poplar, far: poplarFar) }
+            return roll < 0.004 ? .broadleaf(Int(pick * 3)) : nil
         }
         let slope = slopeAt(x: x, y: y, h: h)
         if slope > 0.5 || h > 1150 {
-            return roll < 0.06 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)], scale: 1.6) : nil
+            return roll < 0.06 ? .rock(Int(pick * 3), scale: 1.6) : nil
         }
         // Clumps and clearings rather than an even spread, and hedges that come and go along the road.
         let clump = Noise.fbm(x * 0.006, y * 0.006, octaves: 3, seed: 19)
         let patch = Noise.fbm(x * 0.02, y * 0.02, octaves: 2, seed: 23)
-        if roadside < 24, patch > 0.56, roll < 0.3 { return Choice(near: shrubs[Int(pick * 997) % shrubs.count], far: SceneryMeshes()) }
+        if roadside < 24, patch > 0.56, roll < 0.3 { return .shrub(Int(pick * 997) % shrubs.count) }
         let forest = IslandTerrain.forest(x: x, y: y, elevationM: h) * (0.35 + 1.1 * smoothstep(0.25, 0.6, clump))
         let hedgerow = roadside > 9 && roadside < 13 && patch > 0.48 ? 0.2 : 0
         guard roll < forest * 0.8 + 0.012 + hedgerow else {
-            return roll > 0.995 && slope > 0.2 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)]) : nil
+            return roll > 0.995 && slope > 0.2 ? .rock(Int(pick * 3)) : nil
         }
         let coniferShare = smoothstep(350, 700, h)
-        if pick < coniferShare { return Choice(near: conifers[Int(pick * 997) % 2], far: coniferFar) }
-        return Choice(near: broadleaf[Int(pick * 997) % 3], far: broadleafFar)
+        if pick < coniferShare { return .conifer(Int(pick * 997) % 2) }
+        return .broadleaf(Int(pick * 997) % 3)
     }
 
     static func slopeAt(x: Double, y: Double, h: Double) -> Double {
@@ -129,8 +163,8 @@ nonisolated enum Scenery {
                       map.junctions.contains(where: { hypot($0.x - x, $0.y - y) < 420 }) else { continue }
                 let h = IslandTerrain.height(x: x, y: y)
                 guard h > 3.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
-                out.append(houses[pick], transform: place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2,
-                                                          scale: 1))
+                let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
+                out.place(.house, variant: pick, houses[pick], transform: transform)
             }
         }
     }
@@ -153,10 +187,10 @@ nonisolated enum Scenery {
                 let turn = heading + side * .pi / 2
                 var post = place(0, 0, 0, turn: turn, scale: 1)
                 post.columns.3 = SIMD4(base + right * (hw + 2.55), 1)
-                out.append(lampPost, transform: post)
+                out.place(.lampPost, lampPost, transform: post)
                 var wall = place(0, 0, 0, turn: heading, scale: 1)
                 wall.columns.3 = SIMD4(base - right * (hw + 3.3), 1)
-                out.append(stoneWall, transform: wall)
+                out.place(.stoneWall, stoneWall, transform: wall)
             }
         }
     }
@@ -165,8 +199,8 @@ nonisolated enum Scenery {
     static func landmarks(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         for mark in landmarkSpots(map: map) where mark.x >= key.minX && mark.x < key.minX + key.size
             && mark.y >= key.minY && mark.y < key.minY + key.size {
-            out.append(mark.isLighthouse ? lighthouse : windmill,
-                       transform: place(mark.x, mark.y, map.height(x: mark.x, y: mark.y) - 0.3, turn: mark.turn, scale: 1))
+            out.place(mark.isLighthouse ? .lighthouse : .windmill, mark.isLighthouse ? lighthouse : windmill,
+                      transform: place(mark.x, mark.y, map.height(x: mark.x, y: mark.y) - 0.3, turn: mark.turn, scale: 1))
         }
     }
 

@@ -1,0 +1,131 @@
+// Ride/World/WorldLink.swift
+// Zephyr
+//
+// The messages Zephyr sends Zephyr World, the Mac's Godot renderer: the scenery's models once, the island's tiles as
+// they stream in and out, and each frame's camera and riders. Binary and little-endian; each message is a type byte
+// and a payload length, so a reader can skip what it doesn't know. world/scripts/link_reader.gd reads them.
+
+import Foundation
+import simd
+import ZephyrKit
+
+nonisolated enum WorldLink {
+    static let version: UInt32 = 1
+
+    enum Message: UInt8 {
+        case hello = 1, model, tile, tileRemove, frame
+    }
+
+    /// What a frame shows: the camera and the riders, in world space.
+    struct Frame: Sendable {
+        var camera: simd_float4x4
+        var fieldOfView: Float
+        var riders: [simd_float4x4]
+    }
+
+    static func hello() -> Data {
+        var out = Writer()
+        out.u32(version)
+        out.f32(Float(IslandTerrain.seaLevel))
+        let sun = WorldMaterials.sunDirection
+        out.floats([sun.x, sun.y, sun.z])
+        return out.message(.hello)
+    }
+
+    /// One scenery model, part by part, for kinds the renderer has no model of its own for.
+    static func model(_ kind: SceneryKind, variant: Int, _ model: SceneryMeshes) -> Data {
+        var out = Writer()
+        out.u8(kind.rawValue)
+        out.u8(UInt8(variant))
+        let parts = model.parts.filter { !$0.mesh.isEmpty }
+        out.u8(UInt8(parts.count))
+        for part in parts {
+            out.string(part.name)
+            out.mesh(part.mesh)
+        }
+        return out.message(.model)
+    }
+
+    /// Every near model, by kind and variant.
+    static var models: [Data] {
+        let sets: [(SceneryKind, [SceneryMeshes])] = [
+            (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
+            (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
+            (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall])
+        ]
+        return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
+    }
+
+    static func tile(_ tile: TileGeometry) -> Data {
+        var out = Writer()
+        out.key(tile.key)
+        out.mesh(tile.terrain)
+        out.mesh(tile.road)
+        out.u32(UInt32(tile.scenery.instances.count))
+        for instance in tile.scenery.instances {
+            out.u8(instance.kind.rawValue)
+            out.u8(instance.variant)
+            out.transform(instance.transform)
+        }
+        return out.message(.tile)
+    }
+
+    static func tileRemove(_ key: TileKey) -> Data {
+        var out = Writer()
+        out.key(key)
+        return out.message(.tileRemove)
+    }
+
+    static func frame(_ frame: Frame) -> Data {
+        var out = Writer()
+        out.transform(frame.camera)
+        out.f32(frame.fieldOfView)
+        out.u8(UInt8(frame.riders.count))
+        frame.riders.forEach { out.transform($0) }
+        return out.message(.frame)
+    }
+
+    struct Writer {
+        var data = Data()
+
+        mutating func u8(_ v: UInt8) { data.append(v) }
+        mutating func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        mutating func i32(_ v: Int32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        mutating func f32(_ v: Float) { u32(v.bitPattern) }
+        /// Bulk arrays go in as they lie in memory: every Apple platform is little-endian.
+        mutating func floats(_ v: [Float]) { v.withUnsafeBytes { data.append(contentsOf: $0) } }
+
+        mutating func string(_ s: String) {
+            let bytes = Array(s.utf8)
+            u8(UInt8(bytes.count))
+            data.append(contentsOf: bytes)
+        }
+
+        mutating func key(_ key: TileKey) {
+            u8(UInt8(key.level))
+            i32(Int32(key.x))
+            i32(Int32(key.y))
+        }
+
+        /// Positions, normals and uvs packed tight (SIMD3 pads to 16 bytes in memory), then the indices.
+        mutating func mesh(_ mesh: WorldMesh) {
+            u32(UInt32(mesh.positions.count))
+            floats(mesh.positions.flatMap { [$0.x, $0.y, $0.z] })
+            floats(mesh.normals.flatMap { [$0.x, $0.y, $0.z] })
+            floats(mesh.uvs.flatMap { [$0.x, $0.y] })
+            u32(UInt32(mesh.indices.count))
+            mesh.indices.withUnsafeBytes { data.append(contentsOf: $0) }
+        }
+
+        /// The basis columns and the origin: a Godot Transform3D's layout.
+        mutating func transform(_ m: simd_float4x4) {
+            for column in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] { floats([column.x, column.y, column.z]) }
+        }
+
+        func message(_ type: Message) -> Data {
+            var out = Data([type.rawValue])
+            withUnsafeBytes(of: UInt32(data.count).littleEndian) { out.append(contentsOf: $0) }
+            return out + data
+        }
+    }
+}

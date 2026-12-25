@@ -1,4 +1,6 @@
-// Meadow ground: photographed grass and rock at two scales so it doesn't tile, bare earth along the road.
+// The island's ground: photographed meadow at unrelated scales, polder parcels, rock on steep ground, snow up high,
+// sand by the sea and bare earth along the road.
+// UV.x packs metres to the road (under 100) with the forest share in ninths above it; UV.y is how much is polder.
 shader_type spatial;
 
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -6,11 +8,18 @@ uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, 
 uniform sampler2D meadow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float road_half = 7.0;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 meadow : source_color = vec3(0.36, 0.48, 0.17);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
+uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
+uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
 
 varying vec3 world_pos;
+varying vec3 world_normal;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -18,31 +27,76 @@ float noise(vec2 p) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
+float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2; }
+float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	// The maps are laid on by world x and z, so their tangent frame follows those axes.
+	TANGENT = normalize(vec3(1, 0, 0) - NORMAL * NORMAL.x);
+	BINORMAL = normalize(vec3(0, 0, 1) - NORMAL * NORMAL.z);
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	// Two photographed grasses at unrelated scales, blended in broad patches, so the meadow neither tiles nor goes flat.
+	float slope = 1.0 - world_normal.y;
+	float broad = fbm(p * 0.0035), mid = fbm(p * 0.035), fine = noise(p * 0.9);
+
+	// Two photographed grasses at unrelated scales, each over its own mean brightness so they blend as detail.
 	float patches = noise(p * 0.03) * 0.6 + noise(p * 0.11) * 0.4;
-	// Each photo over its own mean brightness (linear), so they blend as detail around 1.
 	vec3 g1 = texture(grass_albedo, p / 3.3).rgb / 0.25;
 	vec3 g2 = texture(meadow_albedo, vec2(p.y, -p.x) / 5.1 + 0.37).rgb / 0.055;
-	vec3 broad = texture(grass_albedo, p / 41.0 + 0.71).rgb;
 	vec3 detail = mix(g1, g2, smoothstep(0.35, 0.65, patches));
-	// The photos give the detail; the meadow's colour comes from the palette, so distance doesn't turn it brown.
-	detail = mix(vec3(dot(detail, vec3(0.3, 0.59, 0.11))), detail, 0.35);
+	detail = mix(vec3(luma(detail)), detail, 0.35);
+	float broad_photo = luma(texture(grass_albedo, p / 41.0 + 0.71).rgb) / 0.25;
 	vec3 base = mix(meadow, meadow_dry, smoothstep(0.55, 0.8, noise(p * 0.006) * 0.7 + noise(p * 0.023) * 0.3));
-	vec3 grass = base * clamp(detail, 0.3, 1.8);
-	grass *= mix(1.0, dot(broad, vec3(0.3, 0.59, 0.11)) / 0.25, 0.3);
-	grass *= mix(0.85, 1.1, noise(p * 0.017));
-	vec3 dirt = texture(dirt_albedo, p / 3.0).rgb;
-	float verge = UV2.x; // metres from the road's centre, set per vertex
-	float bare = smoothstep(8.2, 7.0, verge + (noise(p * 0.8) - 0.5) * 0.8);
-	ALBEDO = mix(grass, dirt, bare);
-	NORMAL_MAP = mix(texture(grass_normal, p / 4.0).rgb, texture(dirt_normal, p / 3.0).rgb, bare);
-	ROUGHNESS = 0.95;
+
+	// Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
+	float polder = smoothstep(0.05, 0.6, UV.y);
+	vec2 parcel = vec2(p.x / 70.0, p.y / 210.0);
+	float pick = hash(floor(parcel) + 3.0);
+	vec3 field = pick < 0.35 ? crop : (pick < 0.75 ? meadow * 1.05 : meadow_dry);
+	field *= 0.93 + 0.07 * sin(p.x * 2.4 + pick * 30.0);
+	vec2 edge = abs(fract(parcel) - 0.5) * vec2(70.0, 210.0);
+	field = mix(field, meadow * 0.7, smoothstep(33.5, 34.5, edge.x));
+	base = mix(base, field, polder);
+
+	vec3 color = base * clamp(detail, 0.3, 1.8) * mix(1.0, broad_photo, 0.3) * mix(0.85, 1.1, noise(p * 0.017));
+	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
+
+	// Woods beyond the drawn trees darken the ground.
+	float forest = floor(UV.x / 100.0) / 9.0;
+	color = mix(color, woods * clamp(detail, 0.5, 1.5), forest * 0.85);
+
+	// Alpine pasture thins to rock; a ragged, fairly crisp edge where turf gives way to the cliff.
+	float alpine = smoothstep(950.0, 1250.0, world_pos.y + (mid - 0.5) * 160.0);
+	color = mix(color, color * vec3(0.86, 0.92, 0.9), alpine * 0.75);
+	vec3 an = abs(world_normal);
+	vec2 rock_uv = an.x > an.z ? world_pos.zy : world_pos.xy;
+	rock_uv = world_normal.y > 0.75 ? p : rock_uv;
+	vec3 rock = texture(rock_albedo, rock_uv / 6.0).rgb * mix(1.0, luma(texture(rock_albedo, rock_uv / 23.0 + 0.53).rgb) / 0.18, 0.5);
+	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
+	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
+		+ alpine * smoothstep(0.15, 0.3, slope), 0.0, 1.0);
+	color = mix(color, rock, rockiness);
+	nmap = mix(nmap, texture(rock_normal, rock_uv / 6.0).rgb, rockiness);
+
+	float snow = smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
+	color = mix(color, texture(snow_albedo, p / 4.0).rgb * 1.05, snow);
+
+	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
+	color = mix(color, texture(sand_albedo, p / 4.0).rgb, beach);
+	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, beach);
+
+	// Bare earth against the road's edge, then worn grass.
+	float roadside = mod(UV.x, 100.0);
+	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach);
+	color = mix(color, texture(dirt_albedo, p / 3.0).rgb, bare);
+	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, bare);
+
+	ALBEDO = color;
+	NORMAL_MAP = nmap;
+	ROUGHNESS = mix(0.95, 0.7, snow);
 	SPECULAR = 0.3;
 }

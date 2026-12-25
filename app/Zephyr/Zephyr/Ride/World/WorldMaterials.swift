@@ -32,7 +32,7 @@ final class WorldMaterials {
 
     /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
     /// so shadows run long across the road as in late afternoon.
-    static let sunDirection = simd_normalize(SIMD3<Float>(-0.62, 0.34, 0.7))
+    nonisolated static let sunDirection = simd_normalize(SIMD3<Float>(-0.62, 0.34, 0.7))
 
     init() {
         let make = MaterialMaker(library: MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(), palette: Self.paletteTexture())

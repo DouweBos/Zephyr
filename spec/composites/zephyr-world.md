@@ -12,8 +12,8 @@ The renderer behind [Zephyr Ride](zephyr-ride.md) on the Mac: Aeolia drawn by th
 Status: observed
 
 1. **Zephyr World**, a helper app shipped inside Zephyr.app (built with Godot, MIT licensed). It has no menus or settings of its own and quits when the ride ends or Zephyr quits.
-2. **The island export:** Zephyr writes the island once (its height field, the roads with their cross-section, the scenery's placements and kinds, the junctions and villages) to a file the renderer loads at start, so both draw the same Aeolia.
-3. **The ride link:** each frame Zephyr sends the riders' positions on the road (where, heading, lean, crank angle, wheel turn), the camera mode, the sun and the phase; the renderer sends back the keys pressed in its window. Over localhost only.
+2. **The island stream:** Zephyr keeps generating Aeolia and streams it as it rides: its scenery models once, then each terrain tile with its stretch of road and the placements of the trees, shrubs, rocks, houses, lamp posts, walls and landmarks on it (kind, variant and transform), and drops tiles left behind. The renderer draws the app's terrain and road meshes with its own materials, swaps its own models in for the kinds it has them for (broadleaf trees, poplars, shrubs, rocks), scaled to the app's, and draws the app's models for the rest. Grass and flowers it scatters itself round the rider, off the road and verge.
+3. **The ride link:** each frame Zephyr sends the camera (transform and field of view) and the riders; the renderer sends back the keys pressed in its window. Binary messages (type, length, payload), the same ones a recording holds. Over localhost only.
 4. **What it draws**, aiming at the look of a broadcast race in late afternoon:
    - **Light:** a low sun with soft, long shadows; a photographed sky (Poly Haven HDRI) lighting everything it doesn't; real-time global illumination, screen-space ambient occlusion and indirect light; bloom, filmic tonemapping, a gentle grade and haze in the distance.
    - **Assets:** photoscanned and modelled assets with full physically based materials (colour, normal, roughness, ambient occlusion): trees, shrubs, grass, flowers, rocks and buildings from Poly Haven (CC0), simplified for real time by scripts in Blender. Nothing is recreated from another game.
@@ -35,9 +35,9 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the island, when Zephyr exports it, then the export holds the same heights, roads and scenery the built-in world draws. no coverage: the export lands with the renderer's first version
+- [Mac] Given a tile, when Zephyr streams it, then it carries the same terrain, road and scenery placements the built-in world draws, each placement with its kind and variant. test `WorldLinkTests.swift#sceneryRecordsWhatItPlaces`, test `WorldLinkTests.swift#messagesCarryTheirTypeAndLength`, test `WorldLinkTests.swift#meshesPackTight`
 - [Mac] Given the ride link, when frames cross it, then each is one datagram the renderer reads whole, and a late one never moves a rider backwards. no coverage: the link lands with the renderer's first version
-- [Mac] Given the renderer, when it renders the snapshot scenes headless, then they land in `build/snapshots/world-godot/` for inspection. no coverage: the snapshot scenes land with the renderer's first version
+- [Mac] Given the snapshot views, when the tests run, then each is recorded as link messages to `build/snapshots/world-godot/`, and `world/tools/render-recordings.sh` renders them beside it for inspection. test `WorldLinkTests.swift#recording`
 
 ## Interactions
 
@@ -58,7 +58,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | In progress |
+| Mac      | Leads          | In progress: recordings render; the live link, riders, HUD panel and bundling are to come |
 | iPhone   | Not applicable | The remote |
 | iPad     | Not applicable | The remote |
 

@@ -1,5 +1,5 @@
-// The road's cross-section by uv.x (metres from the centre, signed) and uv.y (metres along): asphalt lanes with
-// lines, red cycle lanes, a concrete kerb and a clay-paver footpath, each from photographed PBR maps.
+// The road's cross-section (the app's TerrainTiles.across) by uv.x (metres from the centre, signed) and uv.y (metres
+// along): asphalt lanes with lines, red cycle lanes, a concrete kerb and a clay-paver footpath, from photographed maps.
 shader_type spatial;
 
 uniform sampler2D asphalt_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -29,7 +29,7 @@ void fragment() {
 	float wear = noise(vec2(UV.x, along) * 0.6);
 
 	// Red cycle lanes: the same asphalt, coloured through.
-	float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.5, 4.46, across);
+	float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);
 	float lum = dot(albedo, vec3(0.3, 0.59, 0.11));
 	albedo = mix(albedo, lane_tint * lum * 2.6, lane);
 
@@ -41,7 +41,7 @@ void fragment() {
 	rough = mix(rough, 0.55, paint);
 
 	// Kerb: precast concrete in 1 m blocks with dark joints.
-	float kerb = step(4.52, across) * step(across, 4.9);
+	float kerb = step(4.54, across) * step(across, 4.84);
 	vec2 k_uv = vec2(along, across) / 1.6;
 	float joint = smoothstep(0.48, 0.495, abs(fract(along) - 0.5));
 	albedo = mix(albedo, texture(concrete_albedo, k_uv).rgb * (1.0 - 0.6 * joint), kerb);
@@ -49,11 +49,16 @@ void fragment() {
 	rough = mix(rough, 0.8, kerb);
 
 	// Footpath: clay pavers.
-	float path = step(4.9, across) * step(across, 6.95);
+	float path = step(4.84, across) * step(across, 6.9);
 	vec2 p_uv = vec2(along, across) / 2.2;
 	albedo = mix(albedo, texture(pavers_albedo, p_uv).rgb, path);
 	nmap = mix(nmap, texture(pavers_normal, p_uv).rgb, path);
 	rough = mix(rough, texture(pavers_rough, p_uv).r, path);
+
+	// The bevel down to the verge: packed earth.
+	float verge = step(6.9, across);
+	albedo = mix(albedo, vec3(0.2, 0.16, 0.11) * (0.8 + 0.4 * wear), verge);
+	rough = mix(rough, 0.95, verge);
 
 	ALBEDO = albedo;
 	NORMAL_MAP = nmap;

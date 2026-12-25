@@ -1,0 +1,226 @@
+# Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
+# Replay a recording:  Godot --path world -- --replay=<file.zwl> [--shot=<png>]
+extends Node3D
+
+const LinkReaderScript := preload("res://scripts/link_reader.gd")
+const Scatter := preload("res://scripts/grass_scatter.gd")
+
+# SceneryKind in the app, by raw value.
+enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL }
+
+var shot_path := ""
+var frames := 0
+var reader := LinkReaderScript.new()
+var camera := Camera3D.new()
+var world_environment: WorldEnvironment
+var sun: DirectionalLight3D
+var sea := MeshInstance3D.new()
+var terrain_material := Look.terrain_material()
+var road_material := Look.road_material()
+## The app's own models, by "kind:variant", for kinds Zephyr World has none of its own for.
+var app_models := {}
+## Zephyr World's models by kind, each scaled to the app model's height when placed.
+var own_models := {}
+var tiles := {}
+var grass := Scatter.new()
+
+
+func _ready() -> void:
+	var replay := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			shot_path = arg.substr(7)
+		elif arg.begins_with("--replay="):
+			replay = arg.substr(9)
+	world_environment = Look.environment(self)
+	sun = Look.sun(self)
+	camera.near = 0.15
+	camera.far = 40000.0
+	add_child(camera)
+	camera.current = true
+	add_child(_sea())
+	add_child(grass)
+	_own_models()
+	if replay != "":
+		reader.feed(FileAccess.get_file_as_bytes(replay))
+		_drain()
+
+
+func _drain() -> void:
+	var message := reader.next()
+	while not message.is_empty():
+		_apply(message[0], LinkReaderScript.Payload.new(message[1]))
+		message = reader.next()
+
+
+func _apply(type: int, p: LinkReaderScript.Payload) -> void:
+	match type:
+		LinkReaderScript.HELLO:
+			p.u32()
+			sea.position.y = p.f32()
+			Look.aim(world_environment, sun, Look.turn_toward(Vector3(p.f32(), p.f32(), p.f32())))
+		LinkReaderScript.MODEL:
+			var key := "%d:%d" % [p.u8(), p.u8()]
+			app_models[key] = _app_model(p)
+		LinkReaderScript.TILE:
+			_add_tile(p)
+		LinkReaderScript.TILE_REMOVE:
+			var key := p.key()
+			if tiles.has(key):
+				tiles[key].queue_free()
+				tiles.erase(key)
+		LinkReaderScript.FRAME:
+			camera.transform = p.transform()
+			camera.fov = p.f32()
+			var riders: Array[Transform3D] = []
+			for i in p.u8():
+				riders.append(p.transform())
+			sea.position.x = camera.position.x
+			sea.position.z = camera.position.z
+			if not riders.is_empty():
+				grass.follow(riders[0].origin)
+
+
+func _own_models() -> void:
+	var gen := Look.GEN + "trees/"
+	var broadleaf: Array[Mesh] = []
+	for v in 3:
+		broadleaf.append(Look.tree(gen + "broadleaf_%d.glb" % v, "jolcham_oak_bark_01", Color(0.62, 0.8, 0.42)))
+	var poplars: Array[Mesh] = []
+	for v in 2:
+		poplars.append(Look.tree(gen + "poplar_%d.glb" % v, "bark_willow", Color(0.6, 0.78, 0.4)))
+	var shrubs: Array[Mesh] = []
+	for v in 2:
+		shrubs.append(Look.tree(gen + "shrub_%d.glb" % v, "jolcham_oak_bark_01", Color(0.55, 0.72, 0.36)))
+	own_models[Kind.BROADLEAF] = broadleaf
+	own_models[Kind.POPLAR] = poplars
+	own_models[Kind.SHRUB] = shrubs
+	own_models[Kind.ROCK] = Look.meshes(Look.PH + "models/rock_moss_set_01/rock_moss_set_01_1k.gltf")
+
+
+func _part_material(part: String) -> Material:
+	match part:
+		"trunk":
+			return Look.pbr("pine_bark", "2k", 1.5, true)
+		"rock":
+			return Look.pbr("rock_face_03", "2k", 4.0, true)
+		"wall":
+			return Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
+		"roof":
+			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
+		"iron", "glass":
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.05, 0.06, 0.07) if part == "glass" else Color(0.12, 0.12, 0.13)
+			m.metallic = 0.0 if part == "glass" else 0.8
+			m.roughness = 0.05 if part == "glass" else 0.4
+			return m
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.1, 0.17, 0.06)
+	green.roughness = 0.9
+	green.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return green
+
+
+func _app_model(p: LinkReaderScript.Payload) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for i in p.u8():
+		var part := p.text()
+		var arrays := p.mesh()
+		if arrays.is_empty():
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _part_material(part))
+	return mesh
+
+
+func _add_tile(p: LinkReaderScript.Payload) -> void:
+	var key := p.key()
+	var tile := Node3D.new()
+	var terrain := p.mesh()
+	var road := p.mesh()
+	if not terrain.is_empty():
+		var mi := MeshInstance3D.new()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, terrain)
+		mi.mesh = mesh
+		mi.material_override = terrain_material
+		if key.x >= 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tile.add_child(mi)
+		if key.x == 0:
+			grass.add_ground(Vector2i(key.y, key.z), terrain)
+	if not road.is_empty():
+		var st := SurfaceTool.new()
+		var raw := ArrayMesh.new()
+		raw.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, road)
+		st.create_from(raw, 0)
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = road_material
+		tile.add_child(mi)
+	var groups := {}
+	for i in p.u32():
+		var kind := p.u8()
+		var variant := p.u8()
+		var at := p.transform()
+		var group := "%d:%d" % [kind, variant]
+		if not groups.has(group):
+			groups[group] = []
+		groups[group].append(at)
+	for group: String in groups:
+		_instances(tile, group, groups[group])
+	if tiles.has(key):
+		tiles[key].queue_free()
+	tiles[key] = tile
+	add_child(tile)
+
+
+## One kind and variant's placements in a tile, as a MultiMesh of Zephyr World's model or the app's.
+func _instances(tile: Node3D, group: String, placements: Array) -> void:
+	var kind := int(group.get_slice(":", 0))
+	var variant := int(group.get_slice(":", 1))
+	var app_model: Mesh = app_models.get(group)
+	var mesh: Mesh = app_model
+	var fit := Basis.IDENTITY
+	if own_models.has(kind):
+		var own: Array = own_models[kind]
+		mesh = own[variant % own.size()]
+		if app_model != null:
+			var a := app_model.get_aabb().size
+			var b := mesh.get_aabb().size
+			# Rocks fit their widest side, trees their height.
+			var s := maxf(a.x, a.z) / maxf(b.x, b.z) if kind == Kind.ROCK else a.y / b.y
+			fit = Basis.from_scale(Vector3.ONE * s)
+	if mesh == null:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = placements.size()
+	for i in placements.size():
+		var t: Transform3D = placements[i]
+		mm.set_instance_transform(i, Transform3D(t.basis * fit, t.origin))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	tile.add_child(mmi)
+
+
+func _sea() -> MeshInstance3D:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(80000, 80000)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.05, 0.16, 0.2)
+	water.roughness = 0.08
+	water.metallic_specular = 0.6
+	plane.material = water
+	sea.mesh = plane
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sea
+
+
+func _process(_delta: float) -> void:
+	frames += 1
+	if shot_path != "" and frames == 150:
+		get_viewport().get_texture().get_image().save_png(shot_path)
+		get_tree().quit()

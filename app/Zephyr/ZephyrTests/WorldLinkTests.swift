@@ -1,0 +1,60 @@
+import Foundation
+import simd
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// The messages to Zephyr World, and recordings of the snapshot views for it to replay: written to
+/// `build/snapshots/world-godot/` and rendered by `world/tools/render-recordings.sh`.
+@MainActor
+@Suite(.serialized)
+struct WorldLinkTests {
+    static let folder = SnapshotWriter.folder.deletingLastPathComponent().appendingPathComponent("world-godot")
+
+    @Test func messagesCarryTheirTypeAndLength() {
+        let hello = WorldLink.hello()
+        #expect(hello.first == WorldLink.Message.hello.rawValue)
+        #expect(hello.count == 1 + 4 + 8 + 12)
+        let remove = WorldLink.tileRemove(TileKey(level: 2, x: -3, y: 4))
+        #expect(remove.count == 1 + 4 + 9)
+        #expect(remove[5] == 2)
+    }
+
+    @Test func meshesPackTight() {
+        var mesh = WorldMesh()
+        let a = mesh.vertex([0, 0, 0], [0, 1, 0]), b = mesh.vertex([1, 0, 0], [0, 1, 0]), c = mesh.vertex([0, 0, 1], [0, 1, 0])
+        mesh.triangle(a, b, c)
+        var writer = WorldLink.Writer()
+        writer.mesh(mesh)
+        #expect(writer.data.count == 4 + 3 * (3 + 3 + 2) * 4 + 4 + 3 * 4)
+    }
+
+    @Test func sceneryRecordsWhatItPlaces() throws {
+        let here = try #require(RouteLibrary.route(id: "beech-hills")).position(at: 6000)
+        let key = TileKey(level: 0, x: Int(floor(here.x / 256)), y: Int(floor(here.y / 256)))
+        let scenery = Scenery.scatter(key, map: .aeolia)
+        #expect(!scenery.instances.isEmpty)
+        for instance in scenery.instances {
+            let p = instance.transform.columns.3
+            #expect(Double(p.x) >= key.minX - 40 && Double(p.x) < key.minX + key.size + 40)
+        }
+    }
+
+    @Test(arguments: WorldRenderSnapshotTests.views.map(\.name))
+    func recording(name: String) throws {
+        let view = try #require(WorldRenderSnapshotTests.views.first { $0.name == name })
+        let route = try #require(RouteLibrary.route(id: view.route))
+        let scene = WorldScene()
+        scene.cameraMode = view.camera
+        scene.update(route: route, distance: view.distance, cadence: 85, speed: 8, dt: 1)
+        let here = route.position(at: view.distance)
+        var data = WorldLink.hello()
+        WorldLink.models.forEach { data += $0 }
+        for key in TileKey.wanted(around: here.x, here.y).sorted(by: { $0.level > $1.level }) {
+            data += WorldLink.tile(TerrainTiles.build(key))
+        }
+        data += WorldLink.frame(scene.linkFrame)
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        try data.write(to: Self.folder.appendingPathComponent("\(name).zwl"))
+    }
+}
