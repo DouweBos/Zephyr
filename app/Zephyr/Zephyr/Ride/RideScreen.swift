@@ -18,7 +18,7 @@ struct RideScreen: View {
         ZStack {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
-                          cameraCycle: cameraCycle, title: ride.title)
+                          cameraCycle: cameraCycle, title: ride.title, isRide: true)
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride) { app.closeZephyrRide() }

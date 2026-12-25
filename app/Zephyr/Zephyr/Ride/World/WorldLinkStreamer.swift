@@ -1,0 +1,60 @@
+// Ride/World/WorldLinkStreamer.swift
+// Zephyr
+//
+// Feeds Zephyr World as the ride goes: the models and riders when it connects, the tiles round the rider as they come
+// into range (built off the main actor), removals for those left behind, and a frame per update.
+
+import Foundation
+import ZephyrKit
+
+@MainActor
+final class WorldLinkStreamer {
+    private let send: (Data) -> Void
+    private var sent: Set<TileKey> = []
+    private var building: Set<TileKey> = []
+    private var introduced = false
+
+    static let maxBuilds = 3
+
+    init(send: @escaping (Data) -> Void) {
+        self.send = send
+    }
+
+    /// Starts over, for a renderer that has just (re)connected.
+    func reset() {
+        sent = []
+        introduced = false
+    }
+
+    func update(_ scene: WorldScene, x: Double, y: Double) {
+        if !introduced {
+            introduced = true
+            send(WorldLink.hello())
+            WorldLink.models.forEach(send)
+            for (k, rider) in scene.riders.enumerated() { send(WorldLink.rider(k, rider)) }
+        }
+        let wanted = TileKey.wanted(around: x, y)
+        let missing = wanted.subtracting(sent).subtracting(building)
+            .sorted { ($0.level, hypot($0.center.x - x, $0.center.y - y)) < ($1.level, hypot($1.center.x - x, $1.center.y - y)) }
+        for key in missing.prefix(max(0, Self.maxBuilds - building.count)) {
+            building.insert(key)
+            Task.detached(priority: key.level == 0 ? .userInitiated : .utility) {
+                let message = WorldLink.tile(TerrainTiles.build(key))
+                await MainActor.run { [weak self] in self?.deliver(key, message) }
+            }
+        }
+        // Old tiles stay until their level's replacements are in, so the ground never opens up.
+        for key in sent where !wanted.contains(key) && !building.contains(where: { $0.level == key.level }) {
+            sent.remove(key)
+            send(WorldLink.tileRemove(key))
+        }
+        send(WorldLink.frame(scene.linkFrame))
+    }
+
+    private func deliver(_ key: TileKey, _ message: Data) {
+        building.remove(key)
+        guard introduced else { return }
+        sent.insert(key)
+        send(message)
+    }
+}

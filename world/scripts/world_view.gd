@@ -1,5 +1,6 @@
 # Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
 # Replay a recording:  Godot --path world -- --replay=<file.zwl> [--shot=<png>]
+# Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
@@ -9,6 +10,7 @@ const Scatter := preload("res://scripts/grass_scatter.gd")
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL }
 
 var shot_path := ""
+var shot_frame := 150
 var frames := 0
 var reader := LinkReaderScript.new()
 var camera := Camera3D.new()
@@ -25,11 +27,16 @@ var tiles := {}
 ## Each rider's pieces, in the order the app sends their transforms.
 var riders: Array[Array] = []
 var grass := Scatter.new()
+var link := StreamPeerTCP.new()
+var linked := false
 
 
 func _ready() -> void:
 	var replay := ""
+	var port := 0
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.substr(7))
 		if arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
 		elif arg.begins_with("--replay="):
@@ -46,6 +53,12 @@ func _ready() -> void:
 	if replay != "":
 		reader.feed(FileAccess.get_file_as_bytes(replay))
 		_drain()
+	if port > 0:
+		link.connect_to_host("127.0.0.1", port)
+		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.
+		shot_path = OS.get_environment("ZEPHYR_WORLD_SHOT")
+		shot_frame = 900
+		get_window().mode = Window.MODE_MAXIMIZED
 
 
 func _drain() -> void:
@@ -263,6 +276,18 @@ func _sea() -> MeshInstance3D:
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if shot_path != "" and frames == 150:
+	if link.get_status() != StreamPeerTCP.STATUS_NONE:
+		link.poll()
+		var status := link.get_status()
+		if status == StreamPeerTCP.STATUS_CONNECTED:
+			linked = true
+			var available := link.get_available_bytes()
+			if available > 0:
+				reader.feed(link.get_data(available)[1])
+				_drain()
+		elif linked or status == StreamPeerTCP.STATUS_ERROR:
+			# Zephyr has gone (the ride ended or the app quit): so does the renderer.
+			get_tree().quit()
+	if shot_path != "" and frames == shot_frame:
 		get_viewport().get_texture().get_image().save_png(shot_path)
 		get_tree().quit()

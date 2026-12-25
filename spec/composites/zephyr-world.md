@@ -36,7 +36,7 @@ Status: observed
 Status: observed
 
 - [Mac] Given a tile, when Zephyr streams it, then it carries the same terrain, road and scenery placements the built-in world draws, each placement with its kind and variant. test `WorldLinkTests.swift#sceneryRecordsWhatItPlaces`, test `WorldLinkTests.swift#messagesCarryTheirTypeAndLength`, test `WorldLinkTests.swift#meshesPackTight`
-- [Mac] Given the ride link, when frames cross it, then each is one datagram the renderer reads whole, and a late one never moves a rider backwards. no coverage: the link lands with the renderer's first version
+- [Mac] Given a ride, when it starts and the renderer is there, then Zephyr listens on a free localhost port, starts the renderer pointed at it, and streams the models, riders, tiles and frames once it connects; when the ride ends the renderer is stopped, and if Zephyr goes the renderer quits. no coverage: needs the renderer running; checked by hand with `-ZephyrWorldProject`
 - [Mac] Given the snapshot views, when the tests run, then each is recorded as link messages to `build/snapshots/world-godot/`, and `world/tools/render-recordings.sh` renders them beside it for inspection. test `WorldLinkTests.swift#recording`
 
 ## Interactions
@@ -58,7 +58,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | In progress: recordings render with the riders; the live link, HUD panel and bundling are to come |
+| Mac      | Leads          | In progress: rides stream live to the renderer run from its project (`-ZephyrWorldProject`), with the built-in world still drawn in Zephyr's window; the HUD panel, key forwarding and bundling are to come |
 | iPhone   | Not applicable | The remote |
 | iPad     | Not applicable | The remote |
 
@@ -69,3 +69,5 @@ Status: observed
 ## Implementations
 
 - Mac: `world/`
+- Mac: `app/Zephyr/Zephyr/Ride/ZephyrWorld/ZephyrWorld.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/WorldLink.swift`

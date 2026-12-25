@@ -15,7 +15,12 @@ struct RideWorldView: View {
     let speed: () -> Double
     var cameraCycle = 0
     var title = "Zephyr Ride"
+    /// The ride itself, rather than a still: on the Mac it also drives Zephyr World when that's available.
+    var isRide = false
     @State private var scene: WorldScene?
+    #if os(macOS)
+    @State private var zephyrWorld: ZephyrWorld?
+    #endif
     @State private var subscription: EventSubscription?
 
     var body: some View {
@@ -29,6 +34,10 @@ struct RideWorldView: View {
                 MainActor.assumeIsolated {
                     scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(),
                                  dt: Float(event.deltaTime))
+                    #if os(macOS)
+                    let here = route().position(at: distance())
+                    zephyrWorld?.feed(scene, x: here.x, y: here.y)
+                    #endif
                 }
             }
             self.scene = scene
@@ -40,6 +49,18 @@ struct RideWorldView: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
+        #if os(macOS)
+        .onAppear {
+            guard isRide, ZephyrWorld.isAvailable else { return }
+            let world = ZephyrWorld()
+            world.start()
+            zephyrWorld = world
+        }
+        .onDisappear {
+            zephyrWorld?.stop()
+            zephyrWorld = nil
+        }
+        #endif
         .accessibilityLabel("The road ahead on \(title)")
     }
 }
