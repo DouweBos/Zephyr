@@ -83,6 +83,13 @@ void fragment() {
 	color = mix(color, vec3(luma(color)), 0.12);
 	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
 
+	// Far off, where no grass is drawn, meadows break into darker swathes, scrub and sunlit patches.
+	float far = smoothstep(90.0, 450.0, length(VERTEX));
+	float swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
+	float macro = mix(0.6, 1.12, smoothstep(0.25, 0.75, swathes)) * pow(luma(texture(alpine_albedo, p / 130.0 + 0.2).rgb) / 0.13, 0.7);
+	color = mix(color, color * macro * vec3(0.96, 0.97, 1.02), far * (1.0 - polder * 0.5));
+	color = mix(color, vec3(luma(color)), far * 0.18);
+
 	// Woods beyond the drawn trees darken the ground.
 	float forest = floor(UV.x / 100.0) / 9.0;
 	color = mix(color, woods * clamp(detail, 0.5, 1.5), forest * 0.85);
