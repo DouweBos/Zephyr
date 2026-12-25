@@ -70,13 +70,19 @@ final class WorldMaterials {
             material.ambientOcclusion.texture = Self.photo("pavers_nor", semantic: .normal)
         }
         water = custom("waterSurface", fallback: Theme.World.paint(.water))
-        foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage))
-        conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer))
+        // The inner canopy masses carry the same leaves, so they read as deeper foliage rather than a smooth shell.
+        let leafImage = LeafTexture.image(), needleImage = LeafTexture.needles()
+        foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage)) {
+            $0.baseColor.texture = Self.texture(leafImage)
+        }
+        conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer)) {
+            $0.baseColor.texture = Self.texture(needleImage)
+        }
         grass = Self.card("grassCardSurface", image: GrassTexture.image(), value: [2, 0.07, 0, 0], library: library,
                           palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)), isMetallic: false)
-        leaves = Self.card("leafCardSurface", image: LeafTexture.image(), value: [3, 0.14, 1, 0], library: library,
+        leaves = Self.card("leafCardSurface", image: leafImage, value: [3, 0.14, 1, 0], library: library,
                            palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.foliage)), isMetallic: false)
-        needles = Self.card("leafCardSurface", image: LeafTexture.needles(), value: [4, 0.08, 1, 0], library: library,
+        needles = Self.card("leafCardSurface", image: needleImage, value: [4, 0.08, 1, 0], library: library,
                             palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.conifer)), isMetallic: false)
         func photoSolid(_ color: Color, roughness: Float, photo: String, meanBrightness: Float) -> any RealityKit.Material {
             let c = color.resolve(in: EnvironmentValues())
@@ -122,6 +128,13 @@ final class WorldMaterials {
         material.custom.texture = .init(palette)
         material.custom.value = value
         return material
+    }
+
+    static func texture(_ image: CGImage?) -> CustomMaterial.Texture? {
+        guard let image,
+              let texture = try? TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
+        else { return nil }
+        return .init(texture)
     }
 
     /// A photo texture from the app bundle (`Ride/World/Textures`).

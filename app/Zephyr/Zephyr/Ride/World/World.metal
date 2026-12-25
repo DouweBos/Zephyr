@@ -248,6 +248,17 @@ void foliageSurface(realitykit::surface_parameters params) {
         light = paint(params, Paint::foliageLight);
     }
     half3 color = mix(dark, light, half(uv.x)) * half(0.55 + 0.45 * uv.y);
+    if (kind < 1.5) {
+        // Leaves (or needles) projected on the mass from three sides; the gaps between them are deep shade.
+        constexpr sampler leafSampler(filter::linear, mip_filter::linear, address::repeat);
+        float3 p = params.geometry().model_position() * 0.45;
+        float3 n = abs(normalize(params.geometry().normal()));
+        n /= (n.x + n.y + n.z);
+        auto texture = params.textures().base_color();
+        half4 leaf = texture.sample(leafSampler, p.zy) * half(n.x) + texture.sample(leafSampler, p.xz) * half(n.y)
+                   + texture.sample(leafSampler, p.xy) * half(n.z);
+        color *= mix(0.4h, 1.15h, leaf.r);
+    }
     params.surface().set_specular(0.08h);
     finish(params, color, 0.9h);
 }

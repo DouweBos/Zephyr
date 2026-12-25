@@ -61,7 +61,7 @@ nonisolated extension Scenery {
         // A darker inner mass gives the canopy body and its shadow; the leaf cards over it give the edge and light.
         for (k, blob) in blobs.enumerated() {
             out.foliage.append(.ellipsoid(blob.center, radii: blob.radii * (0.7 + v * 0.04), rings: 7, segments: 10,
-                                          uv: [0, 0], displace: lumps(seed: Float(k) * 1.9 + v * 3.1, amount: 0.12)))
+                                          uv: [0, 0], displace: lumps(seed: Float(k) * 1.9 + v * 3.1, amount: 0.25)))
         }
         out.foliage.setHeightUV(tint: 0)
         let lobes = blobs.map { Leaves.Lobe(center: $0.center, radii: $0.radii * (1 + v * 0.06), tint: $0.tint) }
