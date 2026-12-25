@@ -78,25 +78,21 @@ final class RiderAvatar {
     }
 
     /// Fabric has sheen, the helmet and shoes a lacquered shell.
-    // swiftlint:disable:next cyclomatic_complexity
     static func materials(_ kit: Kit) -> [RiderCover: any RealityKit.Material] {
-        var out: [RiderCover: any RealityKit.Material] = [:]
-        for cover in RiderCover.allCases {
-            out[cover] = switch cover {
-            case .jersey: pbr(kit.jersey, roughness: 0.68, sheen: true)
-            case .accent: pbr(kit.accent, roughness: 0.62, sheen: true)
-            case .gripper: pbr(kit.accent, roughness: 0.45)
-            case .bibs: pbr(Theme.World.bibs, roughness: 0.48, sheen: true)
-            case .skin: pbr(kit.skin, roughness: 0.55)
-            case .hair: pbr(kit.hair, roughness: 0.75, sheen: true)
-            case .glove, .strap: pbr(Theme.World.bibs, roughness: 0.6)
-            case .sock: pbr(Theme.World.helmet, roughness: 0.85, sheen: true)
-            case .shoe: pbr(Theme.World.helmet, roughness: 0.3, clearcoat: 0.8)
-            case .sole, .vent: pbr(Theme.World.tyre, roughness: 0.7)
-            case .helmet: pbr(Theme.World.helmet, roughness: 0.25, clearcoat: 1)
-            }
-        }
-        return out
+        let strap = pbr(Theme.World.bibs, roughness: 0.6), rubber = pbr(Theme.World.tyre, roughness: 0.7)
+        return [
+            .jersey: pbr(kit.jersey, roughness: 0.68, sheen: true),
+            .accent: pbr(kit.accent, roughness: 0.62, sheen: true),
+            .gripper: pbr(kit.accent, roughness: 0.45),
+            .bibs: pbr(Theme.World.bibs, roughness: 0.48, sheen: true),
+            .skin: pbr(kit.skin, roughness: 0.55),
+            .hair: pbr(kit.hair, roughness: 0.75, sheen: true),
+            .glove: strap, .strap: strap,
+            .sock: pbr(Theme.World.helmet, roughness: 0.85, sheen: true),
+            .shoe: pbr(Theme.World.helmet, roughness: 0.3, clearcoat: 0.8),
+            .sole: rubber, .vent: rubber,
+            .helmet: pbr(Theme.World.helmet, roughness: 0.25, clearcoat: 1)
+        ]
     }
 
     static func covered(_ meshes: [RiderCover: WorldMesh], _ materials: [RiderCover: any RealityKit.Material])
