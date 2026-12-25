@@ -282,6 +282,25 @@ void solidSurface(realitykit::surface_parameters params) {
     finish(params, half3(c.rgb) * half(0.9 + 0.2 * grain), half(c.a));
 }
 
+/// Bark and rock: a photo projected from the side each face looks to, its brightness scaling a paint.
+/// custom_parameter: linear rgb pre-divided by the photo's mean brightness, and roughness.
+[[visible]]
+void photoSolidSurface(realitykit::surface_parameters params) {
+    float4 c = params.uniforms().custom_parameter();
+    float3 wp = params.geometry().world_position();
+    float3 n = abs(normalize(params.geometry().normal()));
+    float3 w = pow(n, 4.0);
+    w /= (w.x + w.y + w.z);
+    texture2d<half> photo = params.textures().base_color();
+    // Trunks stand up, so the bark's grain runs along y.
+    half3 x = photo.sample(photoSampler, float2(wp.z, wp.y) / 1.2).rgb;
+    half3 y = photo.sample(photoSampler, float2(wp.x, wp.z) / 1.2).rgb;
+    half3 z = photo.sample(photoSampler, float2(wp.x, wp.y) / 1.2).rgb;
+    half3 t = x * half(w.x) + y * half(w.y) + z * half(w.z);
+    half lum = clamp(dot(t, half3(0.3h, 0.59h, 0.11h)), 0.0h, 0.4h);
+    finish(params, half3(c.rgb) * lum, half(c.a));
+}
+
 /// Grass cards: a texture of drawn blades, alpha-tested, tinted to the meadow it stands in.
 /// uv0: x across the card, y up it (0 at the root, 1 at the top).
 [[visible]]

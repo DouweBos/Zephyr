@@ -78,8 +78,13 @@ final class WorldMaterials {
                            palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.foliage)), isMetallic: false)
         needles = Self.card("leafCardSurface", image: LeafTexture.needles(), value: [4, 0.08, 1, 0], library: library,
                             palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.conifer)), isMetallic: false)
-        trunk = solid(Theme.World.trunk, roughness: 0.9)
-        rock = solid(Theme.World.paint(.rock), roughness: 0.85)
+        func photoSolid(_ color: Color, roughness: Float, photo: String, meanBrightness: Float) -> any RealityKit.Material {
+            let c = color.resolve(in: EnvironmentValues())
+            return custom("photoSolidSurface", value: SIMD4(SIMD3(c.linearRed, c.linearGreen, c.linearBlue) / meanBrightness, roughness),
+                          fallback: color) { $0.baseColor.texture = Self.photo(photo) }
+        }
+        trunk = photoSolid(Theme.World.trunk, roughness: 0.9, photo: "bark_diff", meanBrightness: 0.1)
+        rock = photoSolid(Theme.World.paint(.rock), roughness: 0.85, photo: "rock_diff", meanBrightness: 0.16)
         wall = solid(Theme.World.wall, roughness: 0.8)
         iron = solid(Theme.World.iron, roughness: 0.45)
         roof = solid(Theme.World.roof, roughness: 0.7)
