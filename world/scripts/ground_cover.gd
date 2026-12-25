@@ -1,12 +1,15 @@
 # Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
 # from the photoscanned atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
-# stones out to BIG_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock.
+# stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock.
 extends Node3D
 
 const CHUNK := 16.0
 const CARD_RADIUS := 104.0
 const CLUMP_RADIUS := 26.0
 const BIG_RADIUS := 260.0
+const FAR_RADIUS := 720.0
+const FAR_CHUNK := 64.0
+const TREE_SHADOW_RADIUS := 260.0
 const SHADOW_RADIUS := 48.0
 const BUILDS_PER_FRAME := 6
 ## Level 0 and level 1 tiles: their size and cells.
@@ -15,10 +18,13 @@ enum Row { MEADOW, TALL, FLOWERS, VERGE }
 
 var ground := [{}, {}]
 var centre := Vector3(INF, 0, INF)
-enum Layer { CARDS, CLUMPS, BIG }
-const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS]
+enum Layer { CARDS, CLUMPS, BIG, FAR }
+const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS]
+const SIZES := [CHUNK, CHUNK, CHUNK, FAR_CHUNK]
 ## Built chunks by layer, and what's queued as [layer, key], nearest first.
-var chunks := [{}, {}, {}]
+var chunks := [{}, {}, {}, {}]
+## The world's broadleaf, conifer and shrub models, for the far layer.
+var trees: Array = []
 var queue: Array = []
 var card_mesh := _card_mesh()
 var card_material := ShaderMaterial.new()
@@ -27,6 +33,7 @@ var shrubs: Array[Mesh] = []
 var stones: Array[Mesh] = []
 var patches := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
+var woods := FastNoiseLite.new()
 
 
 func _ready() -> void:
@@ -47,6 +54,9 @@ func _ready() -> void:
 	patches.fractal_octaves = 3
 	detail.seed = 47
 	detail.frequency = 0.18
+	woods.seed = 83
+	woods.frequency = 0.004
+	woods.fractal_octaves = 3
 
 
 func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
@@ -88,16 +98,19 @@ func follow(at: Vector3) -> void:
 	if Vector2(at.x - centre.x, at.z - centre.z).length() < CHUNK:
 		return
 	centre = at
-	var here := Vector2i(floori(at.x / CHUNK), floori(at.z / CHUNK))
 	queue = []
 	for layer in Layer.values():
+		if layer == Layer.FAR and trees.is_empty():
+			continue
+		var size: float = SIZES[layer]
+		var here := Vector2i(floori(at.x / size), floori(at.z / size))
 		var radius: float = RADII[layer]
-		var reach := int(ceil(radius / CHUNK))
+		var reach := int(ceil(radius / size))
 		var wanted := {}
 		for dz in range(-reach, reach + 1):
 			for dx in range(-reach, reach + 1):
 				var key := here + Vector2i(dx, dz)
-				if _distance(key) <= radius + CHUNK:
+				if _distance(key, size) <= radius + size:
 					wanted[key] = true
 		for key in chunks[layer].keys():
 			if not wanted.has(key):
@@ -106,7 +119,8 @@ func follow(at: Vector3) -> void:
 		for key in wanted:
 			if not chunks[layer].has(key):
 				queue.append([layer, key])
-	queue.sort_custom(func(a: Array, b: Array) -> bool: return _distance(a[1]) < _distance(b[1]))
+	queue.sort_custom(func(a: Array, b: Array) -> bool:
+		return _distance(a[1], SIZES[a[0]]) < _distance(b[1], SIZES[b[0]]))
 
 
 ## Builds everything queued, for a still frame.
@@ -122,8 +136,8 @@ func _process(_delta: float) -> void:
 		_build(next[0], next[1])
 
 
-func _distance(key: Vector2i) -> float:
-	return Vector2((key.x + 0.5) * CHUNK - centre.x, (key.y + 0.5) * CHUNK - centre.z).length()
+func _distance(key: Vector2i, size := CHUNK) -> float:
+	return Vector2((key.x + 0.5) * size - centre.x, (key.y + 0.5) * size - centre.z).length()
 
 
 ## Three quads crossing at 60 degrees, 1 m wide and as tall as the atlas strip's crop; UV.y 0 at the root.
@@ -152,7 +166,8 @@ func _build(layer: int, key: Vector2i) -> void:
 	add_child(node)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([layer, key])
-	var origin := Vector2(key.x * CHUNK, key.y * CHUNK)
+	var size: float = SIZES[layer]
+	var origin := Vector2(key.x * size, key.y * size)
 	match layer:
 		Layer.CARDS:
 			_cards(node, origin, rng, _distance(key))
@@ -160,6 +175,8 @@ func _build(layer: int, key: Vector2i) -> void:
 			_clumps(node, origin, rng)
 		Layer.BIG:
 			_big(node, origin, rng)
+		Layer.FAR:
+			_far(node, origin, rng, _distance(key, size))
 
 
 func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
@@ -251,6 +268,30 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.15 * size, z)))
 	for m in groups:
 		_instances(node, m, groups[m], true, 0.0)
+
+
+## Woods where the noise rises, lone trees and thickets elsewhere; conifers take over with height.
+func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
+	var groups := {}
+	for i in 90:
+		var x := origin.x + rng.randf() * FAR_CHUNK
+		var z := origin.y + rng.randf() * FAR_CHUNK
+		var wood := woods.get_noise_2d(x, z)
+		if wood < 0.12 and rng.randf() > 0.07:
+			continue
+		var s := _ground(x, z, rng)
+		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78:
+			continue
+		var height: float = s[0]
+		var kind := 1 if rng.randf() < clampf((height - 35.0) / 90.0, 0.0, 0.92) else 0
+		if wood < 0.12 and rng.randf() < 0.5:
+			kind = 2
+		var models: Array = trees[kind]
+		var size := rng.randf_range(0.75, 1.3) * (1.6 if kind == 2 else 1.0)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.85, 1.2), size))
+		_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
+	for m in groups:
+		_instances(node, m, groups[m], near < TREE_SHADOW_RADIUS, 0.0)
 
 
 ## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share].
