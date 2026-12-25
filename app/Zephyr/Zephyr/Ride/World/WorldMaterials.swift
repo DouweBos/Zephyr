@@ -28,72 +28,45 @@ final class WorldMaterials {
     let wall: any RealityKit.Material
     let iron: any RealityKit.Material
     let roof: any RealityKit.Material
+    let glass: any RealityKit.Material
 
     /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
     /// so shadows run long across the road as in late afternoon.
     static let sunDirection = simd_normalize(SIMD3<Float>(-0.62, 0.34, 0.7))
 
     init() {
-        let palette = Self.paletteTexture()
-        let library = MTLCreateSystemDefaultDevice()?.makeDefaultLibrary()
-        func custom(_ shader: String, sway: Bool = false, value: SIMD4<Float> = .zero, fallback: Color,
-                    doubleSided: Bool = false, textures: (inout CustomMaterial) -> Void = { _ in }) -> any RealityKit.Material {
-            guard let library, let palette else { return SimpleMaterial(color: .init(fallback), isMetallic: false) }
-            do {
-                let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
-                let modifier = sway ? CustomMaterial.GeometryModifier(named: "windSway", in: library) : nil
-                var material = try CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit)
-                material.custom.texture = .init(palette)
-                material.custom.value = value
-                if doubleSided { material.faceCulling = .none }
-                textures(&material)
-                return material
-            } catch {
-                return SimpleMaterial(color: .init(fallback), isMetallic: false)
-            }
-        }
-        func solid(_ color: Color, roughness: Float) -> any RealityKit.Material {
-            let c = color.resolve(in: EnvironmentValues())
-            return custom("solidSurface", value: SIMD4(c.linearRed, c.linearGreen, c.linearBlue, roughness), fallback: color)
-        }
+        let make = MaterialMaker(library: MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(), palette: Self.paletteTexture())
         // Photoscanned detail (Poly Haven, CC0) under the palette: the shaders sample these slots themselves.
-        terrain = custom("terrainSurface", fallback: Theme.World.paint(.grass)) { material in
+        terrain = make.custom("terrainSurface", fallback: Theme.World.paint(.grass)) { material in
             material.baseColor.texture = Self.photo("ground_diff")
             material.emissiveColor.texture = Self.photo("rock_diff")
             material.ambientOcclusion.texture = Self.photo("sand_diff")
         }
-        road = custom("roadSurface", fallback: Theme.World.paint(.road)) { material in
+        road = make.custom("roadSurface", fallback: Theme.World.paint(.road)) { material in
             material.baseColor.texture = Self.photo("asphalt_diff")
             material.normal.texture = Self.photo("asphalt_nor", semantic: .normal)
             material.roughness.texture = Self.photo("asphalt_rough", semantic: .raw)
             material.emissiveColor.texture = Self.photo("pavers_diff")
             material.ambientOcclusion.texture = Self.photo("pavers_nor", semantic: .normal)
         }
-        water = custom("waterSurface", fallback: Theme.World.paint(.water))
+        water = make.custom("waterSurface", fallback: Theme.World.paint(.water))
         // The inner canopy masses carry the same leaves, so they read as deeper foliage rather than a smooth shell.
         let leafImage = LeafTexture.image(), needleImage = LeafTexture.needles()
-        foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage)) {
+        foliage = make.custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage)) {
             $0.baseColor.texture = Self.texture(leafImage)
         }
-        conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer)) {
+        conifer = make.custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer)) {
             $0.baseColor.texture = Self.texture(needleImage)
         }
-        grass = Self.card("grassCardSurface", image: GrassTexture.image(), value: [2, 0.07, 0, 0], library: library,
-                          palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)), isMetallic: false)
-        leaves = Self.card("leafCardSurface", image: leafImage, value: [3, 0.14, 1, 0], library: library,
-                           palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.foliage)), isMetallic: false)
-        needles = Self.card("leafCardSurface", image: needleImage, value: [4, 0.08, 1, 0], library: library,
-                            palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.conifer)), isMetallic: false)
-        func photoSolid(_ color: Color, roughness: Float, photo: String, meanBrightness: Float) -> any RealityKit.Material {
-            let c = color.resolve(in: EnvironmentValues())
-            return custom("photoSolidSurface", value: SIMD4(SIMD3(c.linearRed, c.linearGreen, c.linearBlue) / meanBrightness, roughness),
-                          fallback: color) { $0.baseColor.texture = Self.photo(photo) }
-        }
-        trunk = photoSolid(Theme.World.trunk, roughness: 0.9, photo: "bark_diff", meanBrightness: 0.1)
-        rock = photoSolid(Theme.World.paint(.rock), roughness: 0.85, photo: "rock_diff", meanBrightness: 0.16)
-        wall = solid(Theme.World.wall, roughness: 0.8)
-        iron = solid(Theme.World.iron, roughness: 0.45)
-        roof = solid(Theme.World.roof, roughness: 0.7)
+        grass = make.card("grassCardSurface", GrassTexture.image(), [2, 0.07, 0, 0], fallback: Theme.World.paint(.grass))
+        leaves = make.card("leafCardSurface", leafImage, [3, 0.14, 1, 0], fallback: Theme.World.paint(.foliage))
+        needles = make.card("leafCardSurface", needleImage, [4, 0.08, 1, 0], fallback: Theme.World.paint(.conifer))
+        trunk = make.photoSolid(Theme.World.trunk, roughness: 0.9, photo: "bark_diff", meanBrightness: 0.1)
+        rock = make.photoSolid(Theme.World.paint(.rock), roughness: 0.85, photo: "rock_diff", meanBrightness: 0.16)
+        wall = make.photoSolid(Theme.World.wall, roughness: 0.85, photo: "plaster_diff", meanBrightness: 0.33, shader: "plasterSurface")
+        iron = make.solid(Theme.World.iron, roughness: 0.45)
+        roof = make.solid(Theme.World.roof, roughness: 0.75, shader: "roofSurface") { $0.baseColor.texture = Self.photo("roof_tiles_diff") }
+        glass = make.solid(Theme.World.glass, roughness: 0.08, shader: "glassSurface")
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -110,6 +83,7 @@ final class WorldMaterials {
         case .wall: wall
         case .iron: iron
         case .roof: roof
+        case .glass: glass
         }
     }
 
@@ -157,6 +131,45 @@ final class WorldMaterials {
         }
         guard let image = rgbaImageNonisolated(bytes, width: paints.count, height: 1) else { return nil }
         return try? TextureResource(image: image, options: .init(semantic: .color))
+    }
+}
+
+/// Builds the world's materials on its shader library and palette.
+private struct MaterialMaker {
+    let library: (any MTLLibrary)?
+    let palette: TextureResource?
+
+    func custom(_ shader: String, sway: Bool = false, value: SIMD4<Float> = .zero, fallback: Color,
+                doubleSided: Bool = false, textures: (inout CustomMaterial) -> Void = { _ in }) -> any RealityKit.Material {
+        guard let library, let palette else { return SimpleMaterial(color: .init(fallback), isMetallic: false) }
+        do {
+            let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
+            let modifier = sway ? CustomMaterial.GeometryModifier(named: "windSway", in: library) : nil
+            var material = try CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit)
+            material.custom.texture = .init(palette)
+            material.custom.value = value
+            if doubleSided { material.faceCulling = .none }
+            textures(&material)
+            return material
+        } catch {
+            return SimpleMaterial(color: .init(fallback), isMetallic: false)
+        }
+    }
+    func solid(_ color: Color, roughness: Float, shader: String = "solidSurface",
+               textures: (inout CustomMaterial) -> Void = { _ in }) -> any RealityKit.Material {
+        let c = color.resolve(in: EnvironmentValues())
+        return custom(shader, value: SIMD4(c.linearRed, c.linearGreen, c.linearBlue, roughness), fallback: color,
+                      textures: textures)
+    }
+    func photoSolid(_ color: Color, roughness: Float, photo: String, meanBrightness: Float,
+                    shader: String = "photoSolidSurface") -> any RealityKit.Material {
+        let c = color.resolve(in: EnvironmentValues())
+        return custom(shader, value: SIMD4(SIMD3(c.linearRed, c.linearGreen, c.linearBlue) / meanBrightness, roughness),
+                      fallback: color) { $0.baseColor.texture = WorldMaterials.photo(photo) }
+    }
+    func card(_ shader: String, _ image: CGImage?, _ value: SIMD4<Float>, fallback: Color) -> any RealityKit.Material {
+        WorldMaterials.card(shader, image: image, value: value, library: library, palette: palette)
+            ?? SimpleMaterial(color: .init(fallback), isMetallic: false)
     }
 }
 

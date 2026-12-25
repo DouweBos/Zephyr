@@ -57,7 +57,7 @@ static float fbm(float2 p) {
 }
 
 /// Aerial perspective: far surfaces fade into the horizon's haze. Haze is emitted so it matches the unlit sky.
-static void finish(realitykit::surface_parameters params, half3 base, half roughness) {
+static void finish(realitykit::surface_parameters params, half3 base, half roughness, half3 glow = half3(0.0h)) {
     float3 wp = params.geometry().world_position();
     float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
     float distance = length(vp.xyz);
@@ -65,7 +65,7 @@ static void finish(realitykit::surface_parameters params, half3 base, half rough
     // Thinner haze high up, so peaks stand out against the sky.
     fog *= clamp(1.15 - wp.y * 0.0004, 0.45, 1.0);
     params.surface().set_base_color(base * half(1.0 - fog));
-    params.surface().set_emissive_color(paint(params, Paint::haze) * half(fog * 0.95));
+    params.surface().set_emissive_color(paint(params, Paint::haze) * half(fog * 0.95) + glow * half(1.0 - fog));
     params.surface().set_roughness(roughness);
 }
 
@@ -293,23 +293,72 @@ void solidSurface(realitykit::surface_parameters params) {
     finish(params, half3(c.rgb) * half(0.9 + 0.2 * grain), half(c.a));
 }
 
-/// Bark and rock: a photo projected from the side each face looks to, its brightness scaling a paint.
-/// custom_parameter: linear rgb pre-divided by the photo's mean brightness, and roughness.
+/// Window glass: dark panes mirroring a sky that brightens to haze at the horizon, more so at grazing angles.
 [[visible]]
-void photoSolidSurface(realitykit::surface_parameters params) {
+void glassSurface(realitykit::surface_parameters params) {
     float4 c = params.uniforms().custom_parameter();
+    float4x4 view = params.uniforms().world_to_view();
+    float3 eye = -(transpose(float3x3(view[0].xyz, view[1].xyz, view[2].xyz)) * view[3].xyz);
+    float3 wp = params.geometry().world_position();
+    float3 n = normalize(params.geometry().normal());
+    float3 v = normalize(wp - eye);
+    float3 r = reflect(v, n);
+    half3 haze = paint(params, Paint::haze);
+    half3 sky = mix(haze * 0.8h, haze * half3(0.35h, 0.5h, 0.85h), half(smoothstep(0.0, 0.4, r.y)));
+    // Level reflections catch the trees and houses across the road, darker than the sky over them.
+    half3 seen = mix(paint(params, Paint::foliage) * 0.35h, sky, half(smoothstep(0.08, 0.45, r.y)));
+    float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(-v, n)), 5.0);
+    // The room behind is darker low down, where curtains and sills hide it.
+    float room = 0.6 + 0.4 * fract(wp.y * 0.77);
+    // The sky's reflection is drawn here, so the light's own stays faint.
+    params.surface().set_specular(0.12h);
+    finish(params, half3(c.rgb) * half(room), half(c.a), seen * half(0.12 + 0.55 * fresnel));
+}
+
+/// A photo sampled from three sides by world position, `scale` metres to a repeat; the grain runs along y.
+static half3 triplanarPhoto(realitykit::surface_parameters params, float scale) {
     float3 wp = params.geometry().world_position();
     float3 n = abs(normalize(params.geometry().normal()));
     float3 w = pow(n, 4.0);
     w /= (w.x + w.y + w.z);
     texture2d<half> photo = params.textures().base_color();
-    // Trunks stand up, so the bark's grain runs along y.
-    half3 x = photo.sample(photoSampler, float2(wp.z, wp.y) / 1.2).rgb;
-    half3 y = photo.sample(photoSampler, float2(wp.x, wp.z) / 1.2).rgb;
-    half3 z = photo.sample(photoSampler, float2(wp.x, wp.y) / 1.2).rgb;
-    half3 t = x * half(w.x) + y * half(w.y) + z * half(w.z);
-    half lum = clamp(dot(t, half3(0.3h, 0.59h, 0.11h)), 0.0h, 0.4h);
+    half3 x = photo.sample(photoSampler, float2(wp.z, wp.y) / scale).rgb;
+    half3 y = photo.sample(photoSampler, float2(wp.x, wp.z) / scale).rgb;
+    half3 z = photo.sample(photoSampler, float2(wp.x, wp.y) / scale).rgb;
+    return x * half(w.x) + y * half(w.y) + z * half(w.z);
+}
+
+/// Bark and rock: a photo projected from the side each face looks to, its brightness scaling a paint.
+/// custom_parameter: linear rgb pre-divided by the photo's mean brightness, and roughness.
+[[visible]]
+void photoSolidSurface(realitykit::surface_parameters params) {
+    float4 c = params.uniforms().custom_parameter();
+    half lum = clamp(dot(triplanarPhoto(params, 1.2), half3(0.3h, 0.59h, 0.11h)), 0.0h, 0.4h);
     finish(params, half3(c.rgb) * lum, half(c.a));
+}
+
+/// Weathered plaster: a photo's light and shade over the wall paint.
+[[visible]]
+void plasterSurface(realitykit::surface_parameters params) {
+    float4 c = params.uniforms().custom_parameter();
+    half lum = clamp(dot(triplanarPhoto(params, 2.6), half3(0.3h, 0.59h, 0.11h)), 0.2h, 0.45h);
+    finish(params, half3(c.rgb) * lum, half(c.a));
+}
+
+/// Clay tiles down the roof's slopes (uv in metres: u along the ridge, v down the slope); trim without uv is plain.
+[[visible]]
+void roofSurface(realitykit::surface_parameters params) {
+    float4 c = params.uniforms().custom_parameter();
+    float2 uv = params.geometry().uv0();
+    half3 color = half3(c.rgb);
+    if (dot(uv, uv) > 1e-6) {
+        color *= detail(params.textures().base_color(), uv / 2.8, half3(0.311h, 0.086h, 0.027h));
+        // Moss and soot gather towards the eaves.
+        color *= half(mix(1.0, 0.8, smoothstep(0.5, 3.5, uv.y) * 0.6));
+    } else {
+        color *= 0.7h;
+    }
+    finish(params, color, half(c.a));
 }
 
 /// Grass cards: a texture of drawn blades, alpha-tested, tinted to the meadow it stands in.

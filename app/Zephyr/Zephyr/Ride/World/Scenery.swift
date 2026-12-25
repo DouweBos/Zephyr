@@ -19,9 +19,10 @@ nonisolated struct SceneryMeshes: Sendable {
     var wall = WorldMesh()
     var iron = WorldMesh()
     var roof = WorldMesh()
+    var glass = WorldMesh()
 
     var triangleCount: Int {
-        [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof].reduce(0) { $0 + $1.triangleCount }
+        [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass].reduce(0) { $0 + $1.triangleCount }
     }
 
     mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
@@ -34,6 +35,7 @@ nonisolated struct SceneryMeshes: Sendable {
         wall.append(other.wall, transform: transform)
         iron.append(other.iron, transform: transform)
         roof.append(other.roof, transform: transform)
+        glass.append(other.glass, transform: transform)
     }
 }
 
@@ -122,7 +124,7 @@ nonisolated enum Scenery {
         for j in 0..<count {
             for i in 0..<count {
                 let x = key.minX + (Double(i) + 0.5) * cell, y = key.minY + (Double(j) + 0.5) * cell
-                let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<2, using: &rng)
+                let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<houses.count, using: &rng)
                 guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.distanceM > 14, road.distanceM < 24,
                       map.junctions.contains(where: { hypot($0.x - x, $0.y - y) < 420 }) else { continue }
                 let h = IslandTerrain.height(x: x, y: y)

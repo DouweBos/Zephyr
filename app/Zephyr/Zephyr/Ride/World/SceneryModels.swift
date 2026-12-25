@@ -17,7 +17,12 @@ nonisolated extension Scenery {
     static let poplar = poplarTree(detailed: true)
     static let poplarFar = poplarTree(detailed: false)
     static let rocks: [SceneryMeshes] = (0..<3).map(rock)
-    static let houses: [SceneryMeshes] = [house(width: 7, length: 10, height: 5.2), house(width: 8, length: 7, height: 6)]
+    static let houses: [SceneryMeshes] = [
+        house(.init(width: 7, length: 10, height: 5.2)),
+        house(.init(width: 8, length: 7, height: 6, pitch: 0.5, shutters: true)),
+        house(.init(width: 6.5, length: 12, height: 3.4, pitch: 0.6)),
+        house(.init(width: 7.5, length: 9, height: 5.8, pitch: 0.4, shutters: true))
+    ]
     static let windmill = makeWindmill()
     static let lighthouse = makeLighthouse()
 
@@ -170,14 +175,6 @@ nonisolated extension Scenery {
         }
         return out
     }()
-
-    static func house(width: Float, length: Float, height: Float) -> SceneryMeshes {
-        var out = SceneryMeshes()
-        out.wall.append(.box([0, height / 2 - 0.5, 0], size: [width, height + 1, length]))
-        out.roof.append(.roof([0, height, 0], width: width, length: length, rise: width * 0.45))
-        out.wall.append(.box([width * 0.22, height + width * 0.4, length * 0.25], size: [0.7, 1.6, 0.7]))
-        return out
-    }
 
     static func makeWindmill() -> SceneryMeshes {
         var out = SceneryMeshes()

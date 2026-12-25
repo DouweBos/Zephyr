@@ -26,6 +26,8 @@ extension Theme {
         static let roof = Color(.worldRoof)
         static let wall = Color(.worldWall)
         static let iron = Color(.worldIron)
+        /// Window panes: dark, so they mirror the sky.
+        static let glass = Color(.worldGlass)
         /// Darkens the frame's edges, like a lens, to hold the eye on the road.
         static let vignette = Color(.worldVignette)
         /// Jerseys, skin tones and frames for the riders round you.
