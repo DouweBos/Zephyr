@@ -11,6 +11,7 @@ import ZephyrKit
 nonisolated extension Scenery {
     static let broadleaf: [SceneryMeshes] = (0..<3).map { broadleafTree(variant: $0, detailed: true) }
     static let broadleafFar = broadleafTree(variant: 0, detailed: false)
+    static let shrubs: [SceneryMeshes] = (0..<3).map(shrub)
     static let conifers: [SceneryMeshes] = (0..<2).map { coniferTree(variant: $0, detailed: true) }
     static let coniferFar = coniferTree(variant: 0, detailed: false)
     static let poplar = poplarTree(detailed: true)
@@ -57,11 +58,31 @@ nonisolated extension Scenery {
             Blob([0.4, trunkTop + 4.3, -0.4], [2.0, 1.7, 2.0], 0.9),
             Blob([-0.6, trunkTop + 1.6, 1.6], [1.8, 1.5, 1.8], 0.25)
         ]
+        // A darker inner mass gives the canopy body and its shadow; the leaf cards over it give the edge and light.
         for (k, blob) in blobs.enumerated() {
-            out.foliage.append(.ellipsoid(blob.center, radii: blob.radii * (1 + v * 0.06), rings: 10, segments: 14,
-                                          uv: [blob.tint, 0], displace: lumps(seed: Float(k) * 1.9 + v * 3.1, amount: 0.1)))
+            out.foliage.append(.ellipsoid(blob.center, radii: blob.radii * (0.8 + v * 0.05), rings: 7, segments: 10,
+                                          uv: [0, 0], displace: lumps(seed: Float(k) * 1.9 + v * 3.1, amount: 0.12)))
         }
-        out.foliage.setHeightUV(tint: nil)
+        out.foliage.setHeightUV(tint: 0)
+        let lobes = blobs.map { Leaves.Lobe(center: $0.center, radii: $0.radii * (1 + v * 0.06), tint: $0.tint) }
+        out.leaves = Leaves.canopy(lobes, middle: [0, trunkTop + 2.4, 0], size: 1.5...2.4, seed: 11 + UInt64(variant))
+        return out
+    }
+
+    /// Undergrowth: a low, leafy mound with no trunk.
+    static func shrub(_ variant: Int) -> SceneryMeshes {
+        var out = SceneryMeshes()
+        let v = Float(variant)
+        let lobes: [Leaves.Lobe] = [
+            .init(center: [0, 0.6, 0], radii: [1.5 + v * 0.3, 1.0, 1.3], tint: 0.4),
+            .init(center: [1.0 + v * 0.2, 0.5, 0.5], radii: [1.0, 0.8, 1.0], tint: 0.6),
+            .init(center: [-0.9, 0.7 + v * 0.2, -0.4], radii: [1.1, 0.9, 1.0], tint: 0.25)
+        ]
+        for lobe in lobes {
+            out.foliage.append(.ellipsoid(lobe.center, radii: lobe.radii * 0.75, rings: 5, segments: 7, uv: [0, 0]))
+        }
+        out.foliage.setHeightUV(tint: 0)
+        out.leaves = Leaves.canopy(lobes, middle: [0, 0.3, 0], cardsPerSquareMetre: 1.6, size: 0.8...1.3, seed: 31 + UInt64(variant))
         return out
     }
 
@@ -93,9 +114,16 @@ nonisolated extension Scenery {
     static func poplarTree(detailed: Bool) -> SceneryMeshes {
         var out = SceneryMeshes()
         out.trunk.append(.tube([0, -0.6, 0], [0, 3, 0], radius: 0.22, sides: detailed ? 6 : 4))
-        out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.6, 7.5, 1.6], rings: detailed ? 10 : 4, segments: detailed ? 9 : 5,
-                                      uv: [0.75, 0], displace: detailed ? lumps(seed: 4.2, amount: 0.1) : nil))
-        out.foliage.setHeightUV(tint: 0.7)
+        guard detailed else {
+            out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.6, 7.5, 1.6], rings: 4, segments: 5, uv: [0.75, 0]))
+            out.foliage.setHeightUV(tint: 0.7)
+            return out
+        }
+        out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.25, 6.8, 1.25], rings: 8, segments: 8, uv: [0, 0],
+                                      displace: lumps(seed: 4.2, amount: 0.12)))
+        out.foliage.setHeightUV(tint: 0)
+        out.leaves = Leaves.canopy([.init(center: [0, 9, 0], radii: [1.7, 7.6, 1.7], tint: 0.7)], middle: [0, 9, 0],
+                                   cardsPerSquareMetre: 1.6, size: 1.1...1.7, seed: 5)
         return out
     }
 

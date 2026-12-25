@@ -45,10 +45,21 @@ nonisolated enum Grass {
                 let sample = ground.sample(x, y)
                 guard sample.height > 3.5, sample.height < 900, sample.normalY > 0.82 else { continue }
                 let base = SIMD3(Float(x), Float(sample.height - 0.02), Float(-y))
-                let tall = Float(0.55 + 0.6 * Noise.value(x / 5, y / 5, seed: 3))
+                // Verges and rough patches grow long and go to seed; the rest is grazed short.
+                let roadside = map.nearestRoad(x: x, y: y)?.distanceM ?? 99
+                let rough = max(smoothstep(0.45, 0.7, Noise.value(x / 14, y / 14, seed: 5)),
+                                smoothstep(14, 7, roadside) * smoothstep(5.2, 6.5, roadside))
+                let tall = Float(0.6 + 0.5 * Noise.value(x / 4, y / 4, seed: 3)) * Float(1 + 1.6 * rough)
                 let angle = Float.random(in: 0..<Float.pi, using: &rng)
-                mesh.grassCard(at: base, angle: angle, width: Float.random(in: 0.6...0.95, using: &rng),
-                               height: Float.random(in: 0.22...0.36, using: &rng) * tall)
+                let height = Float.random(in: 0.22...0.36, using: &rng) * tall
+                let flowers = Double.random(in: 0..<1, using: &rng) < 0.05 + 0.3 * rough
+                mesh.grassCard(at: base, angle: angle, width: Float.random(in: 0.6...0.95, using: &rng), height: height,
+                               flowers: flowers)
+                // Long grass gets a crossing card, so it has body from every side.
+                if rough > 0.4 {
+                    mesh.grassCard(at: base, angle: angle + .pi / 2, width: Float.random(in: 0.5...0.8, using: &rng),
+                                   height: height * 0.9, flowers: false)
+                }
             }
         }
         return mesh
@@ -104,12 +115,14 @@ nonisolated struct DrawnGround {
 nonisolated extension WorldMesh {
     /// An upright quad wound both ways, each side lit with an upward normal like the lawn round it (a double-sided
     /// material would flip the back's normal and darken it). uv runs across (x) and up (y).
-    mutating func grassCard(at base: SIMD3<Float>, angle: Float, width: Float, height: Float) {
+    /// `flowers` picks the texture's right half: stalks with seed heads and blossom.
+    mutating func grassCard(at base: SIMD3<Float>, angle: Float, width: Float, height: Float, flowers: Bool) {
         let side = SIMD3(cos(angle), 0, sin(angle)) * width / 2
         let up = SIMD3<Float>(0, height, 0)
         let normal = SIMD3<Float>(0, 1, 0)
-        let a = vertex(base - side, normal, [0, 0]), b = vertex(base + side, normal, [1, 0])
-        let c = vertex(base + side + up, normal, [1, 1]), d = vertex(base - side + up, normal, [0, 1])
+        let u0: Float = flowers ? 0.5 : 0, u1: Float = flowers ? 1 : 0.5
+        let a = vertex(base - side, normal, [u0, 0]), b = vertex(base + side, normal, [u1, 0])
+        let c = vertex(base + side + up, normal, [u1, 1]), d = vertex(base - side + up, normal, [u0, 1])
         triangle(a, b, c)
         triangle(a, c, d)
         triangle(a, c, b)
@@ -119,25 +132,54 @@ nonisolated extension WorldMesh {
 
 /// The blade texture: a few dozen tapered, curving blades in greys the shader tints, on a clear background.
 nonisolated enum GrassTexture {
-    static func image(width: Int = 512, height: Int = 256) -> CGImage? {
+    /// Left half: tapered, curving blades. Right half: stems with seed heads and white blossom, drawn at full white so
+    /// the shader can tell blossom from leaf.
+    static func image(width: Int = 1024, height: Int = 512) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         var rng = SeededRandom(seed: 42)
-        let w = Double(width), h = Double(height)
-        for _ in 0..<70 {
-            let x = Double.random(in: 0.04...0.96, using: &rng) * w
-            let top = Double.random(in: 0.45...0.98, using: &rng) * h
-            let bend = Double.random(in: -0.12...0.12, using: &rng) * w
-            let half = Double.random(in: 0.006...0.012, using: &rng) * w
-            let grey = Double.random(in: 0.65...1, using: &rng)
+        let half = Double(width) / 2, h = Double(height)
+        func blade(_ x: Double, top: Double, bend: Double, base: Double, grey: Double) {
             context.setFillColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1))
             context.beginPath()
-            context.move(to: CGPoint(x: x - half, y: 0))
-            context.addQuadCurve(to: CGPoint(x: x + bend, y: top), control: CGPoint(x: x - half * 0.6, y: top * 0.6))
-            context.addQuadCurve(to: CGPoint(x: x + half, y: 0), control: CGPoint(x: x + half * 0.6 + bend * 0.4, y: top * 0.55))
+            context.move(to: CGPoint(x: x - base, y: 0))
+            context.addQuadCurve(to: CGPoint(x: x + bend, y: top), control: CGPoint(x: x - base * 0.6, y: top * 0.6))
+            context.addQuadCurve(to: CGPoint(x: x + base, y: 0), control: CGPoint(x: x + base * 0.6 + bend * 0.4, y: top * 0.55))
             context.closePath()
             context.fillPath()
+        }
+        for _ in 0..<130 {
+            blade(Double.random(in: 0.03...0.97, using: &rng) * half, top: Double.random(in: 0.35...0.98, using: &rng) * h,
+                  bend: Double.random(in: -0.16...0.16, using: &rng) * half, base: Double.random(in: 0.004...0.009, using: &rng) * half,
+                  grey: Double.random(in: 0.55...0.92, using: &rng))
+        }
+        // A few blades under the stalks, so flower cards stand in grass too.
+        for _ in 0..<40 {
+            blade(half + Double.random(in: 0.03...0.97, using: &rng) * half, top: Double.random(in: 0.2...0.55, using: &rng) * h,
+                  bend: Double.random(in: -0.1...0.1, using: &rng) * half, base: Double.random(in: 0.004...0.008, using: &rng) * half,
+                  grey: Double.random(in: 0.55...0.85, using: &rng))
+        }
+        for k in 0..<9 {
+            let x = half + (Double(k) + Double.random(in: 0.2...0.8, using: &rng)) / 9 * half
+            let top = Double.random(in: 0.6...0.97, using: &rng) * h, lean = Double.random(in: -0.05...0.05, using: &rng) * half
+            context.setStrokeColor(CGColor(srgbRed: 0.6, green: 0.6, blue: 0.6, alpha: 1))
+            context.setLineWidth(2)
+            context.move(to: CGPoint(x: x, y: 0))
+            context.addQuadCurve(to: CGPoint(x: x + lean, y: top), control: CGPoint(x: x, y: top * 0.6))
+            context.strokePath()
+            if k % 3 == 0 {
+                // A seed head: a narrow spike the shader tints like the grass.
+                context.setFillColor(CGColor(srgbRed: 0.85, green: 0.85, blue: 0.85, alpha: 1))
+                context.fillEllipse(in: CGRect(x: x + lean - 4, y: top - 6, width: 8, height: 34))
+            } else {
+                // An umbel of small white flowers.
+                context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+                for _ in 0..<16 {
+                    let a = Double.random(in: 0..<(2 * .pi), using: &rng), r = Double.random(in: 0...22, using: &rng)
+                    context.fillEllipse(in: CGRect(x: x + lean + cos(a) * r - 6, y: top + sin(a) * r * 0.6 - 6, width: 12, height: 12))
+                }
+            }
         }
         return context.makeImage()
     }

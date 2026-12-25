@@ -20,6 +20,7 @@ final class WorldMaterials {
     let foliage: any RealityKit.Material
     let conifer: any RealityKit.Material
     let grass: any RealityKit.Material
+    let leaves: any RealityKit.Material
     let trunk: any RealityKit.Material
     let rock: any RealityKit.Material
     let wall: any RealityKit.Material
@@ -56,26 +57,30 @@ final class WorldMaterials {
         water = custom("waterSurface", fallback: Theme.World.paint(.water))
         foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage))
         conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer))
-        grass = Self.grassMaterial(library: library, palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)),
-                                                                                         isMetallic: false)
+        grass = Self.card("grassCardSurface", image: GrassTexture.image(), value: [2, 0.07, 0, 0], library: library,
+                          palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)), isMetallic: false)
+        leaves = Self.card("leafCardSurface", image: LeafTexture.image(), value: [3, 0.14, 1, 0], library: library,
+                           palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.foliage)), isMetallic: false)
         trunk = solid(Theme.World.trunk, roughness: 0.9)
         rock = solid(Theme.World.paint(.rock), roughness: 0.85)
         wall = solid(Theme.World.wall, roughness: 0.8)
         roof = solid(Theme.World.roof, roughness: 0.7)
     }
 
-    static func grassMaterial(library: (any MTLLibrary)?, palette: TextureResource?) -> CustomMaterial? {
-        guard let library, let palette, let image = GrassTexture.image(),
+    /// Alpha-tested cards (grass, leaves): a drawn grey texture the shader tints, swaying in the wind.
+    static func card(_ shader: String, image: CGImage?, value: SIMD4<Float>, library: (any MTLLibrary)?,
+                     palette: TextureResource?) -> CustomMaterial? {
+        guard let library, let palette, let image,
               let blades = try? TextureResource(image: image, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
         else { return nil }
-        let surface = CustomMaterial.SurfaceShader(named: "grassCardSurface", in: library)
+        let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
         let modifier = CustomMaterial.GeometryModifier(named: "windSway", in: library)
         guard var material = try? CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit) else {
             return nil
         }
         material.baseColor.texture = .init(blades)
         material.custom.texture = .init(palette)
-        material.custom.value = [2, 0.07, 0, 0]
+        material.custom.value = value
         return material
     }
 

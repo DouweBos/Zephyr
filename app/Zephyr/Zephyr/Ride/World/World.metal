@@ -190,11 +190,20 @@ void foliageSurface(realitykit::surface_parameters params) {
 void windSway(realitykit::geometry_parameters params) {
     float3 wp = params.geometry().world_position();
     float t = params.uniforms().time();
-    float height = params.geometry().uv0().y;
+    // Leaf cards pack a height level above their texture coordinate (custom_parameter z set).
+    float height = params.uniforms().custom_parameter().z > 0.5 ? floor(params.geometry().uv0().y / 2.0) / 7.0
+                                                                 : params.geometry().uv0().y;
     float strength = params.uniforms().custom_parameter().y;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + wp.x * 0.05 + wp.z * 0.03);
     float sway = sin(t * 2.1 + wp.x * 0.35 + wp.z * 0.27) * gust * strength * height * height;
-    params.geometry().set_world_position_offset(float3(sway, 0.0, sway * 0.6));
+    float sink = 0.0;
+    // Grass (kind 2) sinks into the ground towards the edge of the patches round the rider, so there's no line where it ends.
+    if (params.uniforms().custom_parameter().x > 1.5 && params.uniforms().custom_parameter().x < 2.5) {
+        float4 vp = params.uniforms().model_to_view() * float4(params.geometry().model_position(), 1.0);
+        float fade = smoothstep(45.0, 68.0, length(vp.xyz));
+        sink = -fade * height * 1.2;
+    }
+    params.geometry().set_world_position_offset(float3(sway, sink, sway * 0.6));
 }
 
 /// Houses, rocks and trunks: a flat paint with a little grain. custom_parameter: linear rgb and roughness.
@@ -218,6 +227,27 @@ void grassCardSurface(realitykit::surface_parameters params) {
     // The texture is premultiplied: undo it so blade edges don't darken.
     half grey = blades.r / max(blades.a, 0.01h);
     half3 color = ground * grey * half(0.95 + 0.5 * uv.y);
+    // Pure white on the flower half is blossom: cream petals, not tinted grass.
+    half blossom = half(smoothstep(0.95, 0.99, float(grey)) * step(0.5, uv.x));
+    color = mix(color, paint(params, Paint::snow) * half3(1.0h, 0.97h, 0.88h), blossom);
     params.surface().set_specular(0.0h);
     finish(params, color, 1.0h);
+}
+
+/// Leaf-cluster cards. uv0 packs the card coordinate (fractional part over 2) with a tint level in x and a height
+/// level in y (each 0 to 7, times 2). Lit from behind, leaves let some sun through.
+[[visible]]
+void leafCardSurface(realitykit::surface_parameters params) {
+    constexpr sampler leafSampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    float2 packed = params.geometry().uv0();
+    float2 level = floor(packed / 2.0);
+    float2 uv = packed - level * 2.0;
+    half4 leaf = params.textures().base_color().sample(leafSampler, float2(uv.x, 1.0 - uv.y));
+    if (leaf.a < 0.5h) { discard_fragment(); }
+    half grey = leaf.r / max(leaf.a, 0.01h);
+    float tint = level.x / 7.0, height = level.y / 7.0;
+    half3 color = mix(paint(params, Paint::foliage), paint(params, Paint::foliageLight), half(tint));
+    color *= grey * half(0.6 + 0.5 * height);
+    params.surface().set_specular(0.12h);
+    finish(params, color, 0.75h);
 }

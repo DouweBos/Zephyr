@@ -11,6 +11,7 @@ import ZephyrKit
 /// A tile's scenery, one mesh per material.
 nonisolated struct SceneryMeshes: Sendable {
     var foliage = WorldMesh()
+    var leaves = WorldMesh()
     var conifer = WorldMesh()
     var trunk = WorldMesh()
     var rock = WorldMesh()
@@ -18,11 +19,12 @@ nonisolated struct SceneryMeshes: Sendable {
     var roof = WorldMesh()
 
     var triangleCount: Int {
-        [foliage, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
+        [foliage, leaves, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
     }
 
     mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
         foliage.append(other.foliage, transform: transform)
+        leaves.append(other.leaves, transform: transform)
         conifer.append(other.conifer, transform: transform)
         trunk.append(other.trunk, transform: transform)
         rock.append(other.rock, transform: transform)
@@ -46,7 +48,7 @@ nonisolated enum Scenery {
                 let x = key.minX + (Double(i) + Double.random(in: 0.1...0.9, using: &rng)) * cell
                 let y = key.minY + (Double(j) + Double.random(in: 0.1...0.9, using: &rng)) * cell
                 let roll = Double.random(in: 0..<1, using: &rng), pick = Double.random(in: 0..<1, using: &rng)
-                let scale = Float.random(in: 0.75...1.3, using: &rng), turn = Float.random(in: 0..<(2 * .pi), using: &rng)
+                let scale = Float.random(in: 0.6...1.45, using: &rng), turn = Float.random(in: 0..<(2 * .pi), using: &rng)
                 guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map) else { continue }
                 let h = (ground?.sample(x, y).height ?? map.height(x: x, y: y)) - 0.35
                 let prototype = near ? item.near : item.far
@@ -81,9 +83,13 @@ nonisolated enum Scenery {
         if slope > 0.5 || h > 1150 {
             return roll < 0.06 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)], scale: 1.6) : nil
         }
-        let forest = IslandTerrain.forest(x: x, y: y, elevationM: h)
-        let hedgerow = roadside > 9 && roadside < 12 ? 0.12 : 0
-        guard roll < forest * 0.8 + 0.025 + hedgerow else {
+        // Clumps and clearings rather than an even spread, and hedges that come and go along the road.
+        let clump = Noise.fbm(x * 0.006, y * 0.006, octaves: 3, seed: 19)
+        let patch = Noise.fbm(x * 0.02, y * 0.02, octaves: 2, seed: 23)
+        if roadside < 24, patch > 0.56, roll < 0.3 { return Choice(near: shrubs[Int(pick * 997) % shrubs.count], far: SceneryMeshes()) }
+        let forest = IslandTerrain.forest(x: x, y: y, elevationM: h) * (0.35 + 1.1 * smoothstep(0.25, 0.6, clump))
+        let hedgerow = roadside > 9 && roadside < 13 && patch > 0.48 ? 0.2 : 0
+        guard roll < forest * 0.8 + 0.012 + hedgerow else {
             return roll > 0.995 && slope > 0.2 ? Choice(near: rocks[Int(pick * 3)], far: rocks[Int(pick * 3)]) : nil
         }
         let coniferShare = smoothstep(350, 700, h)
