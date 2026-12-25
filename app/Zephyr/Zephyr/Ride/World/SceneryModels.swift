@@ -150,10 +150,10 @@ nonisolated extension Scenery {
     static let lampPost: SceneryMeshes = {
         var out = SceneryMeshes()
         out.iron.append(.loft([[0, -0.3, 0], [0, 0.5, 0], [0, 4.6, 0]], radii: [[0.11, 0.11], [0.07, 0.07], [0.05, 0.05]], sides: 8))
-        out.iron.append(.loft([[0, 4.5, 0], [0.35, 4.75, 0], [0.8, 4.8, 0]], radii: [[0.035, 0.035], [0.035, 0.035], [0.03, 0.03]],
+        out.iron.append(.loft([[0, 4.5, 0], [0.5, 4.8, 0], [1.5, 4.85, 0]], radii: [[0.035, 0.035], [0.035, 0.035], [0.03, 0.03]],
                               sides: 6))
-        out.iron.append(.loft([[0.8, 4.85, 0], [0.8, 4.55, 0]], radii: [[0.06, 0.06], [0.17, 0.17]], sides: 8))
-        out.wall.append(.ellipsoid([0.8, 4.55, 0], radii: [0.15, 0.06, 0.15], rings: 4, segments: 8))
+        out.iron.append(.loft([[1.5, 4.9, 0], [1.5, 4.6, 0]], radii: [[0.06, 0.06], [0.17, 0.17]], sides: 8))
+        out.wall.append(.ellipsoid([1.5, 4.6, 0], radii: [0.15, 0.06, 0.15], rings: 4, segments: 8))
         return out
     }()
 

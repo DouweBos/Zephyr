@@ -32,12 +32,12 @@ Status: observed
 
 The world is Zephyr's own, built in code, aiming at a semi-realistic look:
 
-- **Light:** a low golden afternoon sun with long soft shadows near the rider; a painted sky that fills the shade at about a third of its strength; distance haze.
+- **Light:** a low golden afternoon sun with long, crisp shadows near the rider; a painted sky that fills the shade at about a third of its strength; distance haze; a soft vignette at the frame's edges.
 - **Ground:** the island's height field with the roads cut into it, terrain tiles that get finer near the rider, cooler stony pastures up high.
-- **Road:** two lanes with red cycle lanes (the rider rides in the right-hand one), raised concrete kerbs, weathered asphalt with aggregate, tyre tracks, patches, cracks and worn paint.
+- **Road:** two lanes with red cycle lanes (the rider rides in the right-hand one), raised concrete kerbs, a clay-paver footpath beyond each kerb, weathered asphalt with aggregate, tyre tracks, patches, cracks and worn paint.
 - **Plants:** broadleaf trees with leafy canopies, conifers clad in needles up the pass, poplars along polder roads, undergrowth along the woods, tall wind-blown verge grass with white wildflowers, all swaying in the wind.
 - **Places:** villages round the junctions with lamp posts and low dry-stone walls along their roads, polder windmills, a lighthouse and the sea.
-- **Riders:** the rider is sculpted from smooth shapes (torso, shoulders, arms, head under a helmet) on a road bike with spoked wheels and drop bars, legs turning the cranks. A group of seven riders in other kits rides around them.
+- **Riders:** the rider is sculpted from smooth shapes (torso, shoulders, arms, head under a vented helmet) on a road bike with spoked wheels and drop bars, legs turning the cranks. A group of seven riders in other kits rides around them.
 - **Camera:** close behind and a little above, looking down the road past the rider's shoulder; C cycles to high and side views.
 
 Surfaces are Metal shaders colored from Theme's world palette. There are no art assets, and nothing is recreated from another game.

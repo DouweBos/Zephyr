@@ -9,7 +9,7 @@ import SwiftUI
 /// The world's paints, in the order the shaders index them (`World.metal`'s `Paint`).
 enum WorldPaint: Int, CaseIterable, Sendable {
     case grass, grassDry, field, dirt, sand, rock, snow, road, roadLine, lane, water, waterShallow, haze, foliage,
-         foliageLight, conifer
+         foliageLight, conifer, brick
 }
 
 extension Theme {
@@ -26,6 +26,8 @@ extension Theme {
         static let roof = Color(.worldRoof)
         static let wall = Color(.worldWall)
         static let iron = Color(.worldIron)
+        /// Darkens the frame's edges, like a lens, to hold the eye on the road.
+        static let vignette = Color(.worldVignette)
         /// Jerseys, skin tones and frames for the riders round you.
         static let kits = [Color(.worldKitSalmon), Color(.worldKitLilac), Color(.worldKitMint), Color(.worldKitSky),
                            Color(.worldKitSand), Color(.worldKitNavy)]
@@ -51,6 +53,7 @@ extension Theme {
             case .foliage: Color(.worldFoliage)
             case .foliageLight: Color(.worldFoliageLight)
             case .conifer: Color(.worldConifer)
+            case .brick: Color(.worldBrick)
             }
         }
     }

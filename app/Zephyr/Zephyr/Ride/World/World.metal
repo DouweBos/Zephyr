@@ -11,13 +11,13 @@ using namespace metal;
 
 namespace Paint {
 constant int grass = 0, grassDry = 1, field = 2, dirt = 3, sand = 4, rock = 5, snow = 6, road = 7, roadLine = 8,
-             lane = 9, water = 10, waterShallow = 11, haze = 12, foliage = 13, foliageLight = 14, conifer = 15;
+             lane = 9, water = 10, waterShallow = 11, haze = 12, foliage = 13, foliageLight = 14, conifer = 15, brick = 16, count = 17;
 }
 
 constexpr sampler paletteSampler(filter::nearest, address::clamp_to_edge);
 
 static half3 paint(realitykit::surface_parameters params, int index) {
-    return params.textures().custom().sample(paletteSampler, float2((float(index) + 0.5) / 16.0, 0.5)).rgb;
+    return params.textures().custom().sample(paletteSampler, float2((float(index) + 0.5) / float(Paint::count), 0.5)).rgb;
 }
 
 static float hash21(float2 p) {
@@ -110,8 +110,8 @@ void terrainSurface(realitykit::surface_parameters params) {
     // Distant woods: the forest share packed above the road distance darkens the ground where trees aren't drawn.
     float forest = floor(uv.x / 100.0) / 9.0;
     color = mix(color, paint(params, Paint::foliage) * 0.75h, half(forest * 0.85));
-    color = mix(color, paint(params, Paint::dirt) * half(0.85 + 0.3 * grain), half(smoothstep(6.0, 5.0, roadside)));
-    color *= half(mix(0.86, 1.0, smoothstep(5.0, 9.0, roadside)));
+    color = mix(color, paint(params, Paint::dirt) * half(0.85 + 0.3 * grain), half(smoothstep(7.8, 6.9, roadside)));
+    color *= half(mix(0.86, 1.0, smoothstep(6.9, 10.0, roadside)));
 
     color *= half(0.92 + 0.16 * grain);
     finish(params, color, 0.95h);
@@ -160,12 +160,24 @@ void roadSurface(realitykit::surface_parameters params) {
     color = mix(color, line, half(lines));
     roughness = mix(roughness, 0.6h, half(lines));
 
-    // Kerb: precast concrete in 1 m blocks, then the verge's dirt where the bevel meets the ground.
+    // Kerb: precast concrete in 1 m blocks.
     float kerb = smoothstep(4.52, 4.54, across) * smoothstep(4.86, 4.84, across);
     float joint = smoothstep(0.015, 0.0, abs(fract(along) - 0.5) - 0.48);
     half3 concrete = paint(params, Paint::roadLine) * half(0.74 + 0.08 * grain) * half(1.0 - 0.35 * joint);
     color = mix(color, concrete, half(kerb));
-    color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(4.86, 4.9, across)));
+    // Footpath: clay pavers in stretcher bond, each brick its own shade, dark sand in the joints, moss toward the verge.
+    float path = smoothstep(4.86, 4.88, across) * smoothstep(6.9, 6.86, across);
+    float2 brick = float2(along / 0.21, (across - 4.88) / 0.105);
+    brick.x += 0.5 * fmod(floor(brick.y), 2.0);
+    float2 inBrick = fract(brick);
+    float mortar = max(smoothstep(0.06, 0.0, min(inBrick.x, 1.0 - inBrick.x)), smoothstep(0.1, 0.0, min(inBrick.y, 1.0 - inBrick.y)));
+    half3 clay = paint(params, Paint::brick) * half(0.78 + 0.34 * hash21(floor(brick))) * half(0.9 + 0.2 * patches);
+    clay = mix(clay, paint(params, Paint::dirt) * 0.6h, half(mortar * near * 0.85));
+    float moss = smoothstep(6.2, 6.9, across) * smoothstep(0.45, 0.7, fbm(wp.xz * 0.7));
+    clay = mix(clay, paint(params, Paint::grass) * 0.7h, half(moss * 0.6));
+    color = mix(color, clay, half(path));
+    roughness = mix(roughness, 0.9h, half(path));
+    color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(6.9, 6.95, across)));
 
     // The aggregate's relief, so the low sun picks out the surface near the wheel.
     float2 bump = float2(vnoise(wp.xz * 41.0 + 0.37) - vnoise(wp.xz * 41.0 - 0.37), vnoise(wp.xz * 41.0 + float2(0, 0.37)) -

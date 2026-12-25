@@ -150,10 +150,10 @@ nonisolated enum Scenery {
                 let base = SIMD3(Float(a.x), Float(a.elevationM), Float(-a.y))
                 let turn = heading + side * .pi / 2
                 var post = place(0, 0, 0, turn: turn, scale: 1)
-                post.columns.3 = SIMD4(base + right * (hw + 0.85), 1)
+                post.columns.3 = SIMD4(base + right * (hw + 2.55), 1)
                 out.append(lampPost, transform: post)
                 var wall = place(0, 0, 0, turn: heading, scale: 1)
-                wall.columns.3 = SIMD4(base - right * (hw + 2.4), 1)
+                wall.columns.3 = SIMD4(base - right * (hw + 3.3), 1)
                 out.append(stoneWall, transform: wall)
             }
         }

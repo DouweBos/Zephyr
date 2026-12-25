@@ -51,7 +51,7 @@ final class RiderAvatar {
         // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
         let body = RiderBody.meshes.map { cover, mesh in (mesh, cover == .jersey ? jersey : cover == .bibs ? bibs : skin) }
         root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark)] + body
-                                 + [(Self.helmetMesh(), white), (Self.glassesMesh(), bibs)]))
+                                 + [(Self.helmetMesh(), white), (Self.helmetVents(), bibs), (Self.glassesMesh(), bibs)]))
         let wheelModel = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal)])
         for axle in [Self.rearAxle, Self.frontAxle] {
             let wheel = wheelModel.clone(recursive: false)
@@ -247,6 +247,20 @@ extension RiderAvatar {
             // Flattened underneath and ridged on top, like vents.
             (u.y < -0.1 ? -0.35 * (-u.y - 0.1) : 0) + 0.03 * max(0, u.y) * sin(u.x * 28)
         }
+    }
+
+    /// Three dark vent channels running front to back over the shell.
+    static func helmetVents() -> WorldMesh {
+        let centre = headCenter + SIMD3(0, 0.045, 0.02), radii = SIMD3<Float>(0.105, 0.085, 0.15)
+        var out = WorldMesh()
+        for x: Float in [-0.05, 0, 0.05] {
+            let points = stride(from: Float(-0.1), through: 0.09, by: 0.038).map { z -> SIMD3<Float> in
+                let lift = sqrt(max(0, 1 - pow(x / radii.x, 2) - pow(z / radii.z, 2))) * radii.y
+                return centre + SIMD3(x, lift + 0.002, z)
+            }
+            out.append(.loft(points, radii: points.map { _ in [0.011, 0.006] }, sides: 6))
+        }
+        return out
     }
 
     static func glassesMesh() -> WorldMesh {

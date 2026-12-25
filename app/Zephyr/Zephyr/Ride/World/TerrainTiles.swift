@@ -149,8 +149,8 @@ nonisolated enum TerrainTiles {
     /// lane (drop below zero is raised), the lanes' edges and the centre line.
     static let across: [(offset: Double, drop: Double)] = {
         let hw = WorldMap.roadHalfWidth
-        let right: [(offset: Double, drop: Double)] = [(3, 0), (hw - 0.07, 0), (hw - 0.05, -0.08), (hw + 0.22, -0.08),
-                                                       (hw + 0.25, 0), (hw + 0.5, 0.3)]
+        let right: [(offset: Double, drop: Double)] = [(3, 0), (hw - 0.07, 0), (hw - 0.05, -0.1), (hw + 0.22, -0.1),
+                                                       (hw + 0.25, -0.07), (hw + 2.28, -0.07), (hw + 2.32, 0.05), (hw + 2.7, 0.3)]
         return right.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right
     }()
 
@@ -208,7 +208,7 @@ nonisolated enum TerrainTiles {
             let row = across.map { column -> UInt32 in
                 let x = here.x + rx * column.offset, y = here.y + ry * column.offset
                 return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
-                                   SIMD2(Float(max(-5.2, min(5.2, column.offset))), Float(along)))
+                                   SIMD2(Float(max(-7.2, min(7.2, column.offset))), Float(along)))
             }
             if !previousRow.isEmpty {
                 for c in 0..<(row.count - 1) {

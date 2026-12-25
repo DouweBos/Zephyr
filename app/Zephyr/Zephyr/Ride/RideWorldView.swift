@@ -33,6 +33,12 @@ struct RideWorldView: View {
             }
             self.scene = scene
         }
+        .overlay {
+            EllipticalGradient(colors: [.clear, Theme.World.vignette.opacity(0.6)], center: .center,
+                               startRadiusFraction: 0.42, endRadiusFraction: 0.9)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
         .accessibilityLabel("The road ahead on \(title)")
     }
