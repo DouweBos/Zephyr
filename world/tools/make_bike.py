@@ -1,8 +1,8 @@
 # A modern carbon road bike for Zephyr World, on the app's geometry (RiderAvatar): an aero frame fused from tube
 # sections into one moulded shell, an integrated bar and stem with taped drops and hoods, a saddle and aero post,
 # deep carbon wheels with bladed spokes and discs, and the drivetrain. Writes glbs to assets/generated/bike/:
-# frame (static on the bike), wheel_front, wheel_rear (about their axles), crank (about the bottom bracket) and
-# pedal (under each shoe).
+# frame (static on the bike), wheel_front, wheel_rear (about their axles), crank (about the bottom bracket), and
+# pedal and shoe (on each of the app's shoes).
 #
 #   blender -b -P tools/make_bike.py
 import math
@@ -244,7 +244,7 @@ def cockpit():
     stem = [B(HEAD_TOP + head_axis * 0.012), B(CLAMP + Vector((0, -0.004, 0.04))), B(CLAMP)]
     tops = [B(CLAMP + Vector((x, 0, 0.002 * abs(x) / 0.19))) for x in (-0.19, -0.1, 0.0, 0.1, 0.19)]
     bar = fuse([sweep("stem", stem, lambda t: (0.017, 0.019), "bike_carbon", ref=Vector((1, 0, 0))),
-                sweep("tops", tops, lambda t: (0.009, 0.021), "bike_carbon", ref=Vector((0, 0, 1)))],
+                sweep("tops", tops, lambda t: (0.0115, 0.024), "bike_carbon", ref=Vector((0, 0, 1)))],
                "bar", voxel=0.0012, keep=0.25)
     objs.append(bar)
     for side in (-1, 1):
@@ -409,6 +409,68 @@ def pedal():
     return join([body, plate], "pedal")
 
 
+def shoe():
+    """A road shoe in the app's shoe space (RiderLimbs.shoe: sole at -0.039, toe at -0.21, heel at 0.075): a stiff
+    carbon sole with bumpers, an upper shaped heel to toe and open at the ankle, a dial over the instep and a strap
+    across the forefoot."""
+    sole_top = -0.031
+
+    def width(t):
+        return [0.031, 0.037, 0.04, 0.043, 0.047, 0.045, 0.037, 0.02][min(int(t * 7), 6)] * (1 - (t * 7 % 1)) + \
+            [0.031, 0.037, 0.04, 0.043, 0.047, 0.045, 0.037, 0.02][min(int(t * 7) + 1, 7)] * (t * 7 % 1)
+
+    def height(t):
+        keys = [0.088, 0.09, 0.083, 0.068, 0.054, 0.042, 0.032, 0.016]
+        i = min(int(t * 7), 6)
+        f = t * 7 - i
+        return keys[i] * (1 - f) + keys[i + 1] * f
+
+    zs = lambda t: 0.072 - 0.28 * t
+    ts = [i / 20 for i in range(21)]
+    upper = sweep("upper", [A(0, sole_top + height(t) / 2 - 0.004, zs(t)) for t in ts],
+                  lambda t: (width(t), height(t) / 2 + 0.004), "shoe_upper", samples=2, sides=28, power=2.6)
+    # The ankle opening over the heel.
+    import bmesh as _bm
+    bm = _bm.new()
+    bm.from_mesh(upper.data)
+    cut = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        z_app, y_app = -c.y, c.z
+        t = (0.072 - z_app) / 0.28
+        if 0.0 < t < 0.4 and y_app > sole_top + height(t) * (0.62 + 0.3 * t):
+            cut.append(f)
+    _bm.ops.delete(bm, geom=cut, context="FACES")
+    bm.to_mesh(upper.data)
+    bm.free()
+    sub = upper.modifiers.new("sub", "SUBSURF")
+    sub.levels = 2
+    solid = upper.modifiers.new("solid", "SOLIDIFY")
+    solid.thickness = 0.003
+    apply_all(upper)
+    objs = [upper]
+    sole = sweep("sole", [A(0, sole_top - 0.004, zs(t)) for t in ts], lambda t: (width(t) * 0.98, 0.0045), "shoe_sole",
+                 samples=2, sides=20, power=4.0)
+    objs.append(sole)
+    objs.append(box("heel", A(0, sole_top - 0.01, 0.055), (0.03, 0.008, 0.022), "bike_rubber", 0.003))
+    objs.append(box("toe", A(0, sole_top - 0.01, -0.19), (0.026, 0.006, 0.014), "bike_rubber", 0.003))
+    # Dial on the instep, and the strap across the forefoot.
+    dial_at = A(0.012, sole_top + height(0.36) + 0.002, zs(0.36))
+    dial = disc("dial", 0, 0.0, 0.016, 0.009, "shoe_dial", segments=24, teeth=18, depth=0.0012)
+    dial.rotation_euler = (0, math.pi / 2, 0)
+    dial.location = dial_at
+    apply_transform(dial)
+    objs.append(dial)
+    strap_t = 0.6
+    strap = sweep("strap", [A(-width(strap_t) - 0.002, sole_top + 0.01, zs(strap_t)),
+                            A(0, sole_top + height(strap_t) + 0.004, zs(strap_t) + 0.004),
+                            A(width(strap_t) + 0.002, sole_top + 0.01, zs(strap_t))],
+                  lambda t: (0.019, 0.0018), "shoe_accent", ref=Vector((0, 1, 0)), samples=8, sides=8)
+    objs.append(strap)
+    objs.append(box("tab", A(0, sole_top + height(0.0) - 0.008, 0.074), (0.024, 0.03, 0.006), "shoe_accent", 0.003))
+    return objs
+
+
 def export(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -430,6 +492,8 @@ def main():
     export([crank()], "crank")
     clear()
     export([pedal()], "pedal")
+    clear()
+    export(shoe(), "shoe")
 
 
 main()

@@ -261,6 +261,7 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	var bike := dressed and BikeModel.available()
 	var paint := Color(0.7, 0.1, 0.1)
 	var bottle := Color.WHITE
+	var shoe := Color.WHITE
 	var kit := {}
 	for k in p.u8():
 		var mesh := ArrayMesh.new()
@@ -280,6 +281,10 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 			# The generated body wears the kit itself, with a helmet and glasses grown to its own head.
 			if dressed and cover in RiderBody.DRESSED:
 				kit[cover] = m
+				continue
+			if bike and cover in BikeModel.SHOE_COVERS:
+				if cover == 8:
+					shoe = m.albedo_color
 				continue
 			if dressed and k == 0 and (cover in RiderBody.HEADGEAR or finish == Finish.LENS):
 				continue
@@ -305,7 +310,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	if dressed:
 		bodies[index] = RiderBody.new(index, pieces[0], kit)
 	if bike:
-		bikes[index] = BikeModel.new(index, pieces, paint, bottle)
+		var accent: Color = kit[1].albedo_color if kit.has(1) else Color.WHITE
+		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent)
 
 
 # The app's RiderAvatar.Finish, by raw value.

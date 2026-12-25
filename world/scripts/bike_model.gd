@@ -5,9 +5,11 @@ extends RefCounted
 
 const DIR := "res://assets/generated/bike/"
 # The rider's pieces (RiderAvatar.pieces): body, rear wheel, front wheel, crank, then thigh, shin and shoe per leg.
-const PARTS := {0: "frame", 1: "wheel_rear", 2: "wheel_front", 3: "crank", 6: "pedal", 9: "pedal"}
-# Where the pedal sits under the shoe's origin (the app puts shoes 3 cm over the pedal).
-const PEDAL := Vector3(0, -0.027, 0)
+const PARTS := {0: ["frame"], 1: ["wheel_rear"], 2: ["wheel_front"], 3: ["crank"], 6: ["shoe", "pedal"], 9: ["shoe", "pedal"]}
+# The pedal sits under the cleat, below the ball of the foot.
+const PEDAL := Vector3(0, -0.053, -0.08)
+# The app's shoe parts, which the generated shoe replaces (RiderCover shoe, sole, strap).
+const SHOE_COVERS := [8, 9, 12]
 # Second colours the paint fades into toward the back, by rider.
 const FADES := [Color(0.02, 0.02, 0.025), Color(0.95, 0.95, 0.94), Color(0.06, 0.08, 0.14)]
 
@@ -18,20 +20,21 @@ static func available() -> bool:
 	return ResourceLoader.exists(DIR + "frame.glb")
 
 
-func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Color) -> void:
-	var materials := _materials(index, paint, bottle)
+func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Color, shoe: Color, accent: Color) -> void:
+	var materials := _materials(index, paint, bottle, shoe, accent)
 	for piece in PARTS:
 		if piece >= pieces.size():
 			continue
-		var node: Node3D = _scene(PARTS[piece]).instantiate()
-		if PARTS[piece] == "pedal":
-			node.position = PEDAL
-		pieces[piece].add_child(node)
-		for mi in node.find_children("*", "MeshInstance3D", true, false):
-			for i in mi.mesh.get_surface_count():
-				var name: String = mi.mesh.surface_get_material(i).resource_name
-				if materials.has(name):
-					mi.set_surface_override_material(i, materials[name])
+		for part in PARTS[piece]:
+			var node: Node3D = _scene(part).instantiate()
+			if part == "pedal":
+				node.position = PEDAL
+			pieces[piece].add_child(node)
+			for mi in node.find_children("*", "MeshInstance3D", true, false):
+				for i in mi.mesh.get_surface_count():
+					var name: String = mi.mesh.surface_get_material(i).resource_name
+					if materials.has(name):
+						mi.set_surface_override_material(i, materials[name])
 
 
 static func _scene(name: String) -> PackedScene:
@@ -40,7 +43,10 @@ static func _scene(name: String) -> PackedScene:
 	return scenes[name]
 
 
-static func _materials(index: int, paint: Color, bottle: Color) -> Dictionary:
+static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, accent: Color) -> Dictionary:
+	var upper := ShaderMaterial.new()
+	upper.shader = load("res://shaders/shoe.gdshader")
+	upper.set_shader_parameter("colour", shoe)
 	var frame := ShaderMaterial.new()
 	frame.shader = load("res://shaders/bike_paint.gdshader")
 	var fade: Color = FADES[index % FADES.size()]
@@ -72,6 +78,10 @@ static func _materials(index: int, paint: Color, bottle: Color) -> Dictionary:
 		"bike_ring": _plain(Color(0.06, 0.06, 0.065), 0.35, 0.8),
 		"bike_rotor": _plain(Color(0.7, 0.7, 0.72), 0.25, 1.0),
 		"bike_bottle": _plain(bottle, 0.35, 0.0),
+		"shoe_upper": upper,
+		"shoe_sole": carbon,
+		"shoe_dial": _plain(Color(0.05, 0.05, 0.055), 0.3, 0.9),
+		"shoe_accent": _plain(accent, 0.45, 0.0),
 	}
 
 
