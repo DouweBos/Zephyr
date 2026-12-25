@@ -24,6 +24,13 @@ TEXTURES = [
     ("asphalt_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("red_brick_floor", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("concrete_floor_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
+    ("jolcham_oak_bark_01", "2k", ["Diffuse", "nor_gl", "Rough"]),
+    ("bark_willow", "2k", ["Diffuse", "nor_gl", "Rough"]),
+    ("pine_bark", "2k", ["Diffuse", "nor_gl", "Rough"]),
+    # Leaf and needle atlases from Poly Haven's trees, cut into cluster cards by make_foliage_cards.py.
+    ("tree_small_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
+    ("island_tree_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
+    ("fir_sapling", "2k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
 ]
 MODELS = [
     ("island_tree_02", "1k"),

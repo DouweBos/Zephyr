@@ -221,6 +221,32 @@ func _foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float, only_nam
 	return mesh
 
 
+## A generated tree's mesh with Zephyr World's bark and leaf materials, by the surfaces' material names.
+func _tree(path: String, bark: String, tint: Color) -> Mesh:
+	var mesh: Mesh = _meshes(path)[0]
+	for i in mesh.get_surface_count():
+		var name := mesh.surface_get_material(i).resource_name
+		if name.begins_with("bark"):
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load(PH + "textures/%s/%s_diff_2k.jpg" % [bark, bark])
+			m.normal_enabled = true
+			m.normal_texture = load(PH + "textures/%s/%s_nor_gl_2k.jpg" % [bark, bark])
+			m.roughness_texture = load(PH + "textures/%s/%s_rough_2k.jpg" % [bark, bark])
+			mesh.surface_set_material(i, m)
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/foliage.gdshader")
+			m.set_shader_parameter("albedo_tex", load("res://assets/generated/foliage/broadleaf_color.png"))
+			m.set_shader_parameter("normal_tex", load("res://assets/generated/foliage/broadleaf_normal.png"))
+			m.set_shader_parameter("tint", tint)
+			m.set_shader_parameter("alpha_cut", 0.45)
+			m.set_shader_parameter("sway", 0.06)
+			m.set_shader_parameter("sway_height", 12.0)
+			m.set_shader_parameter("translucency", 0.6)
+			mesh.surface_set_material(i, m)
+	return mesh
+
+
 func _place(mesh: Mesh, at: Vector3, scale: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -231,21 +257,33 @@ func _place(mesh: Mesh, at: Vector3, scale: float) -> void:
 
 
 func _trees() -> void:
-	var tree: Mesh = _foliage(_meshes(PH + "models/island_tree_02/island_tree_02_1k.gltf")[0], Color(0.95, 1.0, 0.85), 0.04,
-		4.0, "leaves")
-	var shrubs := _meshes(PH + "models/shrub_02/shrub_02_1k.gltf")
+	var gen := "res://assets/generated/trees/"
+	var broadleaf: Array[Mesh] = []
+	for v in 3:
+		broadleaf.append(_tree(gen + "broadleaf_%d.glb" % v, "jolcham_oak_bark_01", Color(0.62, 0.8, 0.42)))
+	var poplars: Array[Mesh] = []
+	for v in 2:
+		poplars.append(_tree(gen + "poplar_%d.glb" % v, "bark_willow", Color(0.6, 0.78, 0.4)))
+	var shrubs: Array[Mesh] = []
+	for v in 2:
+		shrubs.append(_tree(gen + "shrub_%d.glb" % v, "jolcham_oak_bark_01", Color(0.55, 0.72, 0.36)))
 	var rocks := _meshes(PH + "models/rock_moss_set_01/rock_moss_set_01_1k.gltf")
 	var z := -300.0
 	while z < 40.0:
+		var row_of_poplars := z < -150.0
 		for side: float in [-1.0, 1.0]:
-			var d := rng.randf_range(11.0, 15.0)
+			var d := rng.randf_range(11.0, 15.0) if not row_of_poplars else 10.5
 			var x := centre_x(z) + side * d
-			_place(tree, Vector3(x, terrain_height(x, z) - 0.1, z + rng.randf_range(-4, 4)), rng.randf_range(2.4, 3.0))
-			if rng.randf() < 0.6:
-				var sx := centre_x(z) + side * (d + rng.randf_range(2, 6))
-				var sz := z + rng.randf_range(4, 10)
-				_place(shrubs[rng.randi() % shrubs.size()], Vector3(sx, terrain_height(sx, sz), sz), rng.randf_range(1.0, 1.6))
-		z += rng.randf_range(18, 28)
+			var at := Vector3(x, terrain_height(x, z) - 0.1, z + rng.randf_range(-3, 3))
+			if row_of_poplars:
+				_place(poplars[rng.randi() % 2], at, rng.randf_range(0.9, 1.1))
+			else:
+				_place(broadleaf[rng.randi() % 3], at, rng.randf_range(0.85, 1.15))
+			for k in rng.randi_range(0, 3):
+				var sx := centre_x(z) + side * (d + rng.randf_range(-2, 7))
+				var sz := z + rng.randf_range(-6, 10)
+				_place(shrubs[rng.randi() % 2], Vector3(sx, terrain_height(sx, sz), sz), rng.randf_range(0.8, 1.4))
+		z += rng.randf_range(9, 13) if row_of_poplars else rng.randf_range(16, 26)
 	for k in 14:
 		var rz := rng.randf_range(-250, 20)
 		var rx := centre_x(rz) + (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(16, 40)
