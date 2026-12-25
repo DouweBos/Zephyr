@@ -1,11 +1,12 @@
 // Ride/World/Grass.swift
 // Zephyr
 //
-// Grass round the rider in 48 m patches, rebuilt as they ride: crossed cards of drawn blades, each standing on the drawn
+// Grass round the rider in 48 m patches, rebuilt as they ride: crossed cards of photographed grass, each standing on the drawn
 // ground (the 4 m terrain triangles, not the smooth height field), so none float or sink.
 
 import CoreGraphics
 import Foundation
+import ImageIO
 import simd
 import ZephyrKit
 
@@ -54,11 +55,11 @@ nonisolated enum Grass {
                 let height = Float.random(in: 0.22...0.36, using: &rng) * tall
                 let flowers = Double.random(in: 0..<1, using: &rng) < 0.05 + 0.3 * rough
                 mesh.grassCard(at: base, angle: angle, width: Float.random(in: 0.6...0.95, using: &rng), height: height,
-                               flowers: flowers)
+                               column: flowers ? GrassTexture.flowerColumn : Int.random(in: 0..<GrassTexture.flowerColumn, using: &rng))
                 // Long grass gets a crossing card, so it has body from every side.
                 if rough > 0.4 {
                     mesh.grassCard(at: base, angle: angle + .pi / 2, width: Float.random(in: 0.5...0.8, using: &rng),
-                                   height: height * 0.9, flowers: false)
+                                   height: height * 0.9, column: Int.random(in: 0..<GrassTexture.flowerColumn, using: &rng))
                 }
             }
         }
@@ -115,12 +116,13 @@ nonisolated struct DrawnGround {
 nonisolated extension WorldMesh {
     /// An upright quad wound both ways, each side lit with an upward normal like the lawn round it (a double-sided
     /// material would flip the back's normal and darken it). uv runs across (x) and up (y).
-    /// `flowers` picks the texture's right half: stalks with seed heads and blossom.
-    mutating func grassCard(at base: SIMD3<Float>, angle: Float, width: Float, height: Float, flowers: Bool) {
+    /// `column` picks one of the texture's four columns: three photographed clumps, then the flower stalks.
+    mutating func grassCard(at base: SIMD3<Float>, angle: Float, width: Float, height: Float, column: Int) {
         let side = SIMD3(cos(angle), 0, sin(angle)) * width / 2
         let up = SIMD3<Float>(0, height, 0)
         let normal = SIMD3<Float>(0, 1, 0)
-        let u0: Float = flowers ? 0.5 : 0, u1: Float = flowers ? 1 : 0.5
+        // Inset a little so mipmaps don't bleed the next column in.
+        let u0 = (Float(column) + 0.01) / Float(GrassTexture.columns), u1 = (Float(column) + 0.99) / Float(GrassTexture.columns)
         let a = vertex(base - side, normal, [u0, 0]), b = vertex(base + side, normal, [u1, 0])
         let c = vertex(base + side + up, normal, [u1, 1]), d = vertex(base - side + up, normal, [u0, 1])
         triangle(a, b, c)
@@ -130,16 +132,19 @@ nonisolated extension WorldMesh {
     }
 }
 
-/// The blade texture: a few dozen tapered, curving blades in greys the shader tints, on a clear background.
+/// The blade texture, four 512 px columns on a clear background: three clumps of photographed grass
+/// (`grass_clumps.png`, cut by `scripts/cut-foliage.py`), then stems with seed heads and white blossom, drawn at full
+/// white so the shader can tell blossom from leaf. Drawn blades stand in if the photo is missing.
 nonisolated enum GrassTexture {
-    /// Left half: tapered, curving blades. Right half: stems with seed heads and white blossom, drawn at full white so
-    /// the shader can tell blossom from leaf.
-    static func image(width: Int = 1024, height: Int = 512) -> CGImage? {
+    static let columns = 4, flowerColumn = 3
+
+    static func image(column: Int = 512, height: Int = 512) -> CGImage? {
+        let width = column * columns
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         var rng = SeededRandom(seed: 42)
-        let half = Double(width) / 2, h = Double(height)
+        let col = Double(column), h = Double(height), flowers = Double(column * flowerColumn)
         func blade(_ x: Double, top: Double, bend: Double, base: Double, grey: Double) {
             context.setFillColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1))
             context.beginPath()
@@ -149,20 +154,45 @@ nonisolated enum GrassTexture {
             context.closePath()
             context.fillPath()
         }
-        for _ in 0..<130 {
-            blade(Double.random(in: 0.03...0.97, using: &rng) * half, top: Double.random(in: 0.35...0.98, using: &rng) * h,
-                  bend: Double.random(in: -0.16...0.16, using: &rng) * half, base: Double.random(in: 0.004...0.009, using: &rng) * half,
-                  grey: Double.random(in: 0.55...0.92, using: &rng))
+        let photo = Bundle.main.url(forResource: "grass_clumps", withExtension: "png")
+            .flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
+            .flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+        if let photo {
+            context.draw(photo, in: CGRect(x: 0, y: 0, width: flowers, height: h))
+        } else {
+            for _ in 0..<390 {
+                blade(Double.random(in: 0.01...0.99, using: &rng) * flowers, top: Double.random(in: 0.35...0.98, using: &rng) * h,
+                      bend: Double.random(in: -0.16...0.16, using: &rng) * col, base: Double.random(in: 0.004...0.009, using: &rng) * col,
+                      grey: Double.random(in: 0.55...0.92, using: &rng))
+            }
         }
-        // A few blades under the stalks, so flower cards stand in grass too.
-        for _ in 0..<40 {
-            blade(half + Double.random(in: 0.03...0.97, using: &rng) * half, top: Double.random(in: 0.2...0.55, using: &rng) * h,
-                  bend: Double.random(in: -0.1...0.1, using: &rng) * half, base: Double.random(in: 0.004...0.008, using: &rng) * half,
-                  grey: Double.random(in: 0.55...0.85, using: &rng))
+        // Grass under the stalks, so flower cards stand in it too.
+        if let clump = photo?.cropping(to: CGRect(x: column, y: 0, width: column, height: height)) {
+            let under = CGRect(x: flowers, y: 0, width: col, height: h * 0.5)
+            context.draw(clump, in: under)
+            // Darkened below blossom white, so the shader doesn't take a bright blade for a flower.
+            context.saveGState()
+            context.setBlendMode(.sourceAtop)
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.18))
+            context.fill(under)
+            context.restoreGState()
+        } else {
+            for _ in 0..<40 {
+                blade(flowers + Double.random(in: 0.03...0.97, using: &rng) * col, top: Double.random(in: 0.2...0.55, using: &rng) * h,
+                      bend: Double.random(in: -0.1...0.1, using: &rng) * col, base: Double.random(in: 0.004...0.008, using: &rng) * col,
+                      grey: Double.random(in: 0.55...0.85, using: &rng))
+            }
         }
+        stalks(in: context, from: flowers, column: col, height: h, rng: &rng)
+        return context.makeImage()
+    }
+
+    /// Stems with seed heads and umbels of blossom across one column.
+    private static func stalks(in context: CGContext, from flowers: Double, column col: Double, height h: Double,
+                               rng: inout SeededRandom) {
         for k in 0..<9 {
-            let x = half + (Double(k) + Double.random(in: 0.2...0.8, using: &rng)) / 9 * half
-            let top = Double.random(in: 0.6...0.97, using: &rng) * h, lean = Double.random(in: -0.05...0.05, using: &rng) * half
+            let x = flowers + (Double(k) + Double.random(in: 0.2...0.8, using: &rng)) / 9 * col
+            let top = Double.random(in: 0.6...0.97, using: &rng) * h, lean = Double.random(in: -0.05...0.05, using: &rng) * col
             context.setStrokeColor(CGColor(srgbRed: 0.6, green: 0.6, blue: 0.6, alpha: 1))
             context.setLineWidth(2)
             context.move(to: CGPoint(x: x, y: 0))
@@ -181,6 +211,5 @@ nonisolated enum GrassTexture {
                 }
             }
         }
-        return context.makeImage()
     }
 }

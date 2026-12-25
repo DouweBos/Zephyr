@@ -6,6 +6,7 @@
 
 import CoreGraphics
 import Foundation
+import ImageIO
 import simd
 import ZephyrKit
 
@@ -89,12 +90,14 @@ nonisolated enum LeafTexture {
         return context.makeImage()
     }
 
+    /// A cluster of photographed leaves (`leaf_sprites.png`, cut by `scripts/cut-foliage.py`), drawn ones if it's missing.
     static func image(size: Int = 512, leaves: Int = 110, seed: UInt64 = 7) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         var rng = SeededRandom(seed: seed)
         let s = Double(size), middle = CGPoint(x: s / 2, y: s / 2)
+        let sprites = photoLeaves()
         for _ in 0..<leaves {
             // Denser towards the middle, so the card's edge breaks up instead of ending in a line.
             let r = pow(Double.random(in: 0...1, using: &rng), 0.7) * s * 0.42
@@ -104,6 +107,19 @@ nonisolated enum LeafTexture {
             context.saveGState()
             context.translateBy(x: middle.x + cos(a) * r, y: middle.y + sin(a) * r)
             context.rotate(by: a + Double.random(in: -0.9...0.9, using: &rng))
+            if !sprites.isEmpty {
+                let sprite = sprites[Int.random(in: 0..<sprites.count, using: &rng)]
+                let rect = CGRect(x: -length * 0.05, y: -length * 0.27, width: length * 1.1, height: length * 0.55)
+                // Shaded in its own layer, so darkening it leaves the leaves under it alone.
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                context.draw(sprite, in: rect)
+                context.setBlendMode(.sourceAtop)
+                context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1 - grey))
+                context.fill(rect)
+                context.endTransparencyLayer()
+                context.restoreGState()
+                continue
+            }
             let leaf = CGMutablePath()
             leaf.move(to: CGPoint(x: 0, y: 0))
             leaf.addQuadCurve(to: CGPoint(x: length, y: 0), control: CGPoint(x: length * 0.45, y: width))
@@ -120,5 +136,13 @@ nonisolated enum LeafTexture {
             context.restoreGState()
         }
         return context.makeImage()
+    }
+
+    private static func photoLeaves() -> [CGImage] {
+        guard let url = Bundle.main.url(forResource: "leaf_sprites", withExtension: "png"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [] }
+        let cell = sheet.height * 2
+        return (0..<sheet.width / cell).compactMap { sheet.cropping(to: CGRect(x: $0 * cell, y: 0, width: cell, height: sheet.height)) }
     }
 }

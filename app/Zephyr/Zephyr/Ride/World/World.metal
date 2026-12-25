@@ -313,8 +313,8 @@ void grassCardSurface(realitykit::surface_parameters params) {
     // The texture is premultiplied: undo it so blade edges don't darken.
     half grey = blades.r / max(blades.a, 0.01h);
     half3 color = ground * grey * half(0.95 + 0.5 * uv.y);
-    // Pure white on the flower half is blossom: cream petals, not tinted grass.
-    half blossom = half(smoothstep(0.95, 0.99, float(grey)) * step(0.5, uv.x));
+    // Pure white in the flower column is blossom: cream petals, not tinted grass.
+    half blossom = half(smoothstep(0.95, 0.99, float(grey)) * step(0.75, uv.x));
     color = mix(color, paint(params, Paint::snow) * half3(1.0h, 0.97h, 0.88h), blossom);
     params.surface().set_specular(0.0h);
     finish(params, color, 1.0h);
