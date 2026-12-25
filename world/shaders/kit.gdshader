@@ -47,6 +47,20 @@ float wordmark(vec2 q, vec2 size, float freq) {
 	return inside * max(stem, max(bar, edge));
 }
 
+// Folds where the fabric bunches as the body bends: across the belly and lower back, over the hip crease and
+// behind the knee. Returns a height in metres.
+float folds(vec3 p) {
+	float wobble = sin(p.x * 61.0) * 0.6 + sin(p.x * 23.0 + p.y * 40.0) * 0.8;
+	float belly = smoothstep(1.0, 1.06, p.z) * (1.0 - smoothstep(1.16, 1.24, p.z));
+	float crease = smoothstep(0.84, 0.88, p.z) * (1.0 - smoothstep(0.93, 0.98, p.z)) * step(p.y, 0.0);
+	float knee = (1.0 - smoothstep(0.55, 0.6, p.z)) * smoothstep(0.48, 0.52, p.z) * step(0.0, p.y);
+	// Sharp creases with flat fabric between, coming and going across the body.
+	float patch = smoothstep(0.1, 0.9, 0.5 + 0.5 * sin(p.x * 37.0 + p.z * 90.0 + p.y * 50.0));
+	float h = pow(1.0 - abs(sin(p.z * 130.0 + wobble)), 4.0) * belly + pow(1.0 - abs(sin(p.z * 170.0 + wobble * 1.4)), 4.0) * crease
+		+ pow(1.0 - abs(sin(p.z * 200.0 + wobble)), 4.0) * knee;
+	return h * patch * 0.0009;
+}
+
 void fragment() {
 	vec3 p = rest;
 	float ax = abs(p.x);
@@ -102,6 +116,13 @@ void fragment() {
 	if (debug_rest) {
 		ALBEDO = vec3(step(0.5, fract(p.z * 10.0)), step(0.5, fract(p.x * 10.0)), step(0.0, -p.y));
 	}
+	// Bump the folds from their screen-space slope.
+	float h = folds(p);
+	vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+	vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+	float det = dot(dpdx, r1);
+	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+	NORMAL = normalize(abs(det) * NORMAL - grad);
 	NORMAL_MAP = texture(weave, uv).rgb;
 	NORMAL_MAP_DEPTH = 0.7;
 	ROUGHNESS = roughness * (0.75 + 0.5 * texture(weave_rough, uv).r);

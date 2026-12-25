@@ -203,16 +203,16 @@ def frame():
     head_axis = (HEAD_TOP - HEAD_BOTTOM).normalized()
     # Tapered head tube with an aero fairing behind it.
     parts.append(sweep("head", [B(HEAD_BOTTOM - head_axis * 0.025), B(HEAD_TOP + head_axis * 0.012)],
-                       lambda t: (0.024 - 0.005 * t, 0.034 - 0.006 * t), "bike_paint"))
+                       lambda t: (0.027 - 0.005 * t, 0.04 - 0.007 * t), "bike_paint"))
     # Down tube: deep and flat-sided, flaring into the head tube and the bottom bracket.
     parts.append(sweep("down", [B(BB + Vector((0, 0.025, -0.035))), B(BB.lerp(HEAD_BOTTOM, 0.5)), B(HEAD_BOTTOM + Vector((0, 0.01, 0.012)))],
-                       lambda t: (0.026 - 0.004 * t, 0.034 - 0.006 * t), "bike_paint"))
+                       lambda t: (0.03 - 0.004 * t, 0.042 - 0.007 * t), "bike_paint"))
     # Top tube, sloping, slimming toward the seat.
     parts.append(sweep("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(SEAT, 0.5) + Vector((0, -0.004, 0))), B(SEAT + Vector((0, 0.005, 0.004)))],
-                       lambda t: (0.019 - 0.004 * t, 0.024 - 0.006 * t), "bike_paint"))
+                       lambda t: (0.022 - 0.004 * t, 0.03 - 0.007 * t), "bike_paint"))
     # Aero seat tube curving round the rear wheel.
     parts.append(sweep("seat", [B(BB), B(Vector((0, 0.52, 0.132))), B(SEAT + Vector((0, 0.05, 0.014)))],
-                       lambda t: (0.022 - 0.004 * t, 0.032 - 0.008 * t), "bike_paint"))
+                       lambda t: (0.024 - 0.004 * t, 0.037 - 0.009 * t), "bike_paint"))
     # Bottom bracket shell.
     parts.append(sweep("bb", [A(-0.044, BB.y, BB.z), A(0.044, BB.y, BB.z)], lambda t: (0.024, 0.024), "bike_paint",
                        ref=Vector((0, 0, 1))))
@@ -220,16 +220,16 @@ def frame():
         dropout = Vector((side * 0.064, REAR.y, REAR.z))
         # Dropped seat stays, meeting the seat tube well below the top tube.
         parts.append(sweep("stay", [B(SEAT + Vector((side * 0.014, -0.065, 0.006))), B(SEAT.lerp(dropout, 0.5) + Vector((side * 0.012, 0, 0))), B(dropout + Vector((0, 0.012, -0.004)))],
-                           lambda t: (0.0085 - 0.002 * t, 0.014 - 0.004 * t), "bike_paint"))
+                           lambda t: (0.0105 - 0.002 * t, 0.017 - 0.004 * t), "bike_paint"))
         # Chain stays, deep at the bottom bracket.
         parts.append(sweep("chainstay", [B(BB + Vector((side * 0.032, 0.004, 0.012))), B(BB.lerp(dropout, 0.5) + Vector((side * 0.012, 0.0, 0))), B(dropout + Vector((0, -0.004, -0.01)))],
-                           lambda t: (0.011 - 0.003 * t, 0.021 - 0.009 * t), "bike_paint"))
+                           lambda t: (0.013 - 0.003 * t, 0.025 - 0.01 * t), "bike_paint"))
         parts.append(box("dropout", B(dropout), (0.008, 0.03, 0.03), "bike_paint", 0.004))
         # Fork blades, deep and bladed, bowing forward to the axle.
         crown = HEAD_BOTTOM + Vector((side * 0.043, -0.03, -0.006))
         tip = Vector((side * 0.05, FRONT.y, FRONT.z))
         parts.append(sweep("fork", [B(crown), B(crown.lerp(tip, 0.5) + Vector((0, 0, -0.012))), B(tip)],
-                           lambda t: (0.012 - 0.004 * t, 0.025 - 0.01 * t), "bike_paint"))
+                           lambda t: (0.014 - 0.004 * t, 0.03 - 0.012 * t), "bike_paint"))
     parts.append(box("crown", B(HEAD_BOTTOM + Vector((0, -0.024, -0.004))), (0.105, 0.05, 0.03), "bike_paint", 0.012))
     shell = fuse(parts, "frame")
     return [shell]
