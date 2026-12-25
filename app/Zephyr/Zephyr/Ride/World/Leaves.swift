@@ -25,14 +25,17 @@ nonisolated enum Leaves {
         let high = lobes.map { $0.center.y + $0.radii.y }.max() ?? 1
         for lobe in lobes {
             let r = lobe.radii
-            let area = 4 * Float.pi * pow((r.x * r.y + r.y * r.z + r.x * r.z) / 3, 0.5)
+            // An ellipsoid's surface area (Thomsen's approximation).
+            let p: Float = 1.6
+            let area = 4 * Float.pi * pow((pow(r.x * r.y, p) + pow(r.y * r.z, p) + pow(r.x * r.z, p)) / 3, 1 / p)
             for _ in 0..<Int(area * cardsPerSquareMetre) {
                 // A uniform direction, pushed in or out a little so the surface isn't a shell.
                 let z = Float.random(in: -1...1, using: &rng), a = Float.random(in: 0..<(2 * .pi), using: &rng)
                 let s = (1 - z * z).squareRoot()
                 let dir = SIMD3(s * cos(a), z, s * sin(a))
                 let at = lobe.center + dir * r * Float.random(in: 0.78...1.04, using: &rng)
-                let normal = simd_normalize(simd_normalize(at - middle) * 0.7 + dir * 0.3)
+                // Mostly the lobe's own surface normal, so tall, slim crowns light from the side, not from below.
+                let normal = simd_normalize(simd_normalize(at - middle) * 0.4 + simd_normalize(dir / r) * 0.6)
                 let tint = min(1, max(0, lobe.tint + Float.random(in: -0.25...0.25, using: &rng)))
                 let height = (at.y - low) / max(high - low, 0.01)
                 card(&mesh, at: at, facing: dir, size: Float.random(in: size, using: &rng),

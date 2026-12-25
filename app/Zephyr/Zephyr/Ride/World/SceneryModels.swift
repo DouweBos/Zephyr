@@ -70,7 +70,7 @@ nonisolated extension Scenery {
         }
         out.foliage.setHeightUV(tint: 0)
         let lobes = blobs.map { Leaves.Lobe(center: $0.center, radii: $0.radii * (1 + v * 0.06), tint: $0.tint) }
-        out.leaves = Leaves.canopy(lobes, middle: [0, trunkTop + 2.4, 0], cardsPerSquareMetre: 1.5, size: 1.4...2.2, seed: 11 + UInt64(variant))
+        out.leaves = Leaves.canopy(lobes, middle: [0, trunkTop + 2.4, 0], cardsPerSquareMetre: 0.69, size: 1.4...2.2, seed: 11 + UInt64(variant))
         return out
     }
 
@@ -87,7 +87,7 @@ nonisolated extension Scenery {
             out.foliage.append(.ellipsoid(lobe.center, radii: lobe.radii * 0.75, rings: 5, segments: 7, uv: [0, 0]))
         }
         out.foliage.setHeightUV(tint: 0)
-        out.leaves = Leaves.canopy(lobes, middle: [0, 0.3, 0], cardsPerSquareMetre: 1.6, size: 0.8...1.3, seed: 31 + UInt64(variant))
+        out.leaves = Leaves.canopy(lobes, middle: [0, 0.3, 0], cardsPerSquareMetre: 1.47, size: 0.8...1.3, seed: 31 + UInt64(variant))
         return out
     }
 
@@ -122,24 +122,26 @@ nonisolated extension Scenery {
             let f = Float(t) / Float(tiers), r = 2.9 * (1 - f * 0.85)
             return .init(center: [0, 2.2 + f * (height - 3), 0], radii: [r, 1.1 - f * 0.4, r], tint: 0.3 + f * 0.5)
         }
-        out.needles = Leaves.canopy(lobes, middle: [0, height * 0.45, 0], cardsPerSquareMetre: 1.3, size: 1.2...1.9,
+        out.needles = Leaves.canopy(lobes, middle: [0, height * 0.45, 0], cardsPerSquareMetre: 0.74, size: 1.2...1.9,
                                     seed: 41 + UInt64(variant))
         return out
     }
 
     static func poplarTree(detailed: Bool) -> SceneryMeshes {
         var out = SceneryMeshes()
-        out.trunk.append(.tube([0, -0.6, 0], [0, 3, 0], radius: 0.22, sides: detailed ? 6 : 4))
+        out.trunk.append(.tube([0, -0.6, 0], [0, detailed ? 5 : 3, 0], radius: 0.22, sides: detailed ? 6 : 4))
         guard detailed else {
             out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.6, 7.5, 1.6], rings: 4, segments: 5, uv: [0.75, 0]))
             out.foliage.setHeightUV(tint: 0.7)
             return out
         }
-        out.foliage.append(.ellipsoid([0, 9, 0], radii: [1.25, 6.8, 1.25], rings: 8, segments: 8, uv: [0, 0],
-                                      displace: lumps(seed: 4.2, amount: 0.12)))
+        out.foliage.append(.ellipsoid([0, 10, 0], radii: [1.1, 5.8, 1.1], rings: 10, segments: 8, uv: [0, 0],
+                                      displace: lumps(seed: 4.2, amount: 0.22)))
         out.foliage.setHeightUV(tint: 0)
-        out.leaves = Leaves.canopy([.init(center: [0, 9, 0], radii: [1.7, 7.6, 1.7], tint: 0.7)], middle: [0, 9, 0],
-                                   cardsPerSquareMetre: 1.6, size: 1.1...1.7, seed: 5)
+        // A second, squatter lobe clothes the crown's narrow foot.
+        out.leaves = Leaves.canopy([.init(center: [0, 9, 0], radii: [1.7, 7.6, 1.7], tint: 0.7),
+                                    .init(center: [0, 5.6, 0], radii: [1.5, 2.4, 1.5], tint: 0.45)], middle: [0, 9, 0],
+                                   cardsPerSquareMetre: 1.1, size: 1.2...1.9, seed: 5)
         return out
     }
 
