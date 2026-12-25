@@ -19,6 +19,7 @@ struct ZephyrApp: App {
     init() {
         let app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
         _app = State(initialValue: app)
+        RiderAvatar.prewarm()
         #if os(macOS)
         _remote = State(initialValue: EdgeRemote(app: app))
         #endif

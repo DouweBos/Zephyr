@@ -35,7 +35,10 @@ final class RiderAvatar {
     /// What a rider wears and rides.
     struct Kit {
         var jersey = Theme.World.jersey
+        /// Side panels, the back band, collar, grippers and sock stripes.
+        var accent = Theme.World.helmet
         var skin = Theme.World.skin
+        var hair = Theme.World.trunk
         var frame = Theme.World.frame
     }
 
@@ -43,15 +46,12 @@ final class RiderAvatar {
         let frame = Self.pbr(kit.frame, roughness: 0.35, clearcoat: 1)
         let dark = Self.pbr(Theme.World.tyre, roughness: 0.85)
         let metal = Self.pbr(Theme.World.tyre, roughness: 0.3, metallic: 1)
-        let jersey = Self.pbr(kit.jersey, roughness: 0.7, sheen: true)
-        let bibs = Self.pbr(Theme.World.bibs, roughness: 0.55, sheen: true)
-        let skin = Self.pbr(kit.skin, roughness: 0.6)
-        let white = Self.pbr(Theme.World.helmet, roughness: 0.4, clearcoat: 0.6)
+        let lens = Self.pbr(Theme.World.tyre, roughness: 0.12, metallic: 1)
+        let materials = Self.materials(kit)
 
         // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
-        let body = RiderBody.meshes.map { cover, mesh in (mesh, cover == .jersey ? jersey : cover == .bibs ? bibs : skin) }
-        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark)] + body
-                                 + [(Self.helmetMesh(), white), (Self.helmetVents(), bibs), (Self.glassesMesh(), bibs)]))
+        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens)]
+                                 + Self.covered(RiderBody.meshes, materials)))
         let wheelModel = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal)])
         for axle in [Self.rearAxle, Self.frontAxle] {
             let wheel = wheelModel.clone(recursive: false)
@@ -63,19 +63,9 @@ final class RiderAvatar {
         crankArm.addChild(Self.model([(Self.crankMesh(), metal)]))
         root.addChild(crankArm)
 
-        // Muscle profiles along each segment (side, depth): the quads swell above the knee, the calf below it.
-        let thigh: [SIMD2<Float>] = [[0.08, 0.075], [0.083, 0.083], [0.075, 0.078], [0.062, 0.066], [0.05, 0.052]]
-        // The shorts' leg ends a hand above the knee; skin below.
-        let thighModel = Self.model([
-            (Self.limb(length: Self.thighLength * 0.72, profile: Array(thigh.prefix(4)), capEnd: false), bibs),
-            (Self.limb(length: Self.thighLength * 0.28, profile: Array(thigh.suffix(2)) .map { $0 * 0.97 }, capStart: false)
-                .transformed(matrix_identity_float4x4, offset: [0, 0, -Self.thighLength * 0.72]), skin)
-        ])
-        let shinModel = Self.model([
-            (Self.limb(length: Self.shinLength, profile: [[0.048, 0.05], [0.05, 0.06], [0.048, 0.056], [0.036, 0.038], [0.03, 0.03]]), skin),
-            (Self.sock(), white)
-        ])
-        let shoeModel = Self.model([(.ellipsoid([0, 0.0, -0.06], radii: [0.045, 0.04, 0.13], rings: 6, segments: 10), dark)])
+        let thighModel = Self.model(Self.covered(RiderLimbs.thigh, materials))
+        let shinModel = Self.model(Self.covered(RiderLimbs.shin, materials))
+        let shoeModel = Self.model(Self.covered(RiderLimbs.shoe, materials))
         for _ in 0..<2 {
             let thigh = thighModel.clone(recursive: false), shin = shinModel.clone(recursive: false)
             let shoe = shoeModel.clone(recursive: false)
@@ -85,6 +75,33 @@ final class RiderAvatar {
             shoes.append(shoe)
         }
         pedal(crank: 0, speed: 0, dt: 0)
+    }
+
+    /// Fabric has sheen, the helmet and shoes a lacquered shell.
+    // swiftlint:disable:next cyclomatic_complexity
+    static func materials(_ kit: Kit) -> [RiderCover: any RealityKit.Material] {
+        var out: [RiderCover: any RealityKit.Material] = [:]
+        for cover in RiderCover.allCases {
+            out[cover] = switch cover {
+            case .jersey: pbr(kit.jersey, roughness: 0.68, sheen: true)
+            case .accent: pbr(kit.accent, roughness: 0.62, sheen: true)
+            case .gripper: pbr(kit.accent, roughness: 0.45)
+            case .bibs: pbr(Theme.World.bibs, roughness: 0.48, sheen: true)
+            case .skin: pbr(kit.skin, roughness: 0.55)
+            case .hair: pbr(kit.hair, roughness: 0.75, sheen: true)
+            case .glove, .strap: pbr(Theme.World.bibs, roughness: 0.6)
+            case .sock: pbr(Theme.World.helmet, roughness: 0.85, sheen: true)
+            case .shoe: pbr(Theme.World.helmet, roughness: 0.3, clearcoat: 0.8)
+            case .sole, .vent: pbr(Theme.World.tyre, roughness: 0.7)
+            case .helmet: pbr(Theme.World.helmet, roughness: 0.25, clearcoat: 1)
+            }
+        }
+        return out
+    }
+
+    static func covered(_ meshes: [RiderCover: WorldMesh], _ materials: [RiderCover: any RealityKit.Material])
+        -> [(WorldMesh, any RealityKit.Material)] {
+        RiderCover.allCases.compactMap { cover in meshes[cover].flatMap { mesh in materials[cover].map { (mesh, $0) } } }
     }
 
     /// One entity, one mesh part per material.
@@ -225,46 +242,20 @@ extension RiderAvatar {
     nonisolated static let shoulder = SIMD3<Float>(0, 1.33, -0.19)
     nonisolated static let headCenter = SIMD3<Float>(0, 1.48, -0.36)
 
-    /// A limb along -z from its joint with radii (side, depth) at evenly spaced stations, closed with round caps.
-    static func limb(length: Float, profile: [SIMD2<Float>], capStart: Bool = true, capEnd: Bool = true) -> WorldMesh {
-        let stations = profile.indices.map { SIMD3<Float>(0, 0, -length * Float($0) / Float(profile.count - 1)) }
-        var mesh = WorldMesh.loft(stations, radii: profile, sides: 16)
-        if capStart, let first = profile.first {
-            mesh.append(.ellipsoid(.zero, radii: [first.x, first.y, first.y], rings: 6, segments: 16))
-        }
-        if capEnd, let last = profile.last {
-            mesh.append(.ellipsoid([0, 0, -length], radii: [last.x, last.y, last.y] * 1.05, rings: 6, segments: 16))
-        }
-        return mesh
-    }
-
-    static func sock() -> WorldMesh {
-        .loft([[0, 0, -shinLength + 0.13], [0, 0, -shinLength + 0.005]], radii: [[0.04, 0.04], [0.039, 0.039]], sides: 10)
-    }
-
-    static func helmetMesh() -> WorldMesh {
-        WorldMesh.ellipsoid(headCenter + SIMD3(0, 0.045, 0.02), radii: [0.105, 0.085, 0.15], rings: 10, segments: 16) { u in
-            // Flattened underneath and ridged on top, like vents.
-            (u.y < -0.1 ? -0.35 * (-u.y - 0.1) : 0) + 0.03 * max(0, u.y) * sin(u.x * 28)
-        }
-    }
-
-    /// Three dark vent channels running front to back over the shell.
-    static func helmetVents() -> WorldMesh {
-        let centre = headCenter + SIMD3(0, 0.045, 0.02), radii = SIMD3<Float>(0.105, 0.085, 0.15)
-        var out = WorldMesh()
-        for x: Float in [-0.05, 0, 0.05] {
-            let points = stride(from: Float(-0.1), through: 0.09, by: 0.038).map { z -> SIMD3<Float> in
-                let lift = sqrt(max(0, 1 - pow(x / radii.x, 2) - pow(z / radii.z, 2))) * radii.y
-                return centre + SIMD3(x, lift + 0.002, z)
-            }
-            out.append(.loft(points, radii: points.map { _ in [0.011, 0.006] }, sides: 6))
-        }
-        return out
-    }
-
+    /// Wraparound sunglasses across the eyes, from temple to temple.
     static func glassesMesh() -> WorldMesh {
-        .loft([headCenter + SIMD3(-0.08, 0.02, -0.05), headCenter + SIMD3(0, 0.025, -0.1),
-               headCenter + SIMD3(0.08, 0.02, -0.05)], radii: [[0.012, 0.022], [0.012, 0.025], [0.012, 0.022]], sides: 8)
+        let path = [RiderBody.onHead(0.045, 0.012, -0.079), RiderBody.onHead(0.092, 0.01, -0.045), RiderBody.onHead(0.108, 0.01, 0),
+                    RiderBody.onHead(0.092, 0.01, 0.045), RiderBody.onHead(0.045, 0.012, 0.079)]
+        return .loft(path, radii: [[0.006, 0.014], [0.006, 0.02], [0.006, 0.021], [0.006, 0.02], [0.006, 0.014]], sides: 8)
+    }
+
+    /// Sculpting the rider takes a moment, so it starts in the background at launch rather than when a ride opens.
+    nonisolated static func prewarm() {
+        Task.detached(priority: .utility) {
+            _ = RiderBody.meshes
+            _ = RiderLimbs.thigh
+            _ = RiderLimbs.shin
+            _ = RiderLimbs.shoe
+        }
     }
 }
