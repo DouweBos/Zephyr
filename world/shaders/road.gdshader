@@ -23,9 +23,21 @@ float noise(vec2 p) {
 void fragment() {
 	float across = abs(UV.x), along = UV.y;
 	vec2 a_uv = vec2(UV.x, along) / 3.5;
-	vec3 albedo = texture(asphalt_albedo, a_uv).rgb;
-	vec3 nmap = texture(asphalt_normal, a_uv).rgb;
-	float rough = texture(asphalt_rough, a_uv).r;
+	// The asphalt never repeats: each stretch samples the photo at its own offset, blended along a noise.
+	float k = noise(a_uv * 0.21) * 8.0;
+	vec2 off_a = sin(vec2(3.0, 7.0) * floor(k)), off_b = sin(vec2(3.0, 7.0) * (floor(k) + 1.0));
+	vec2 dx = dFdx(a_uv), dy = dFdy(a_uv);
+	vec3 col_a = textureGrad(asphalt_albedo, a_uv + off_a, dx, dy).rgb;
+	vec3 col_b = textureGrad(asphalt_albedo, a_uv + off_b, dx, dy).rgb;
+	float blend = smoothstep(0.2, 0.8, fract(k) - 0.1 * dot(col_a - col_b, vec3(1.0)));
+	vec3 albedo = mix(col_a, col_b, blend);
+	vec3 nmap = mix(textureGrad(asphalt_normal, a_uv + off_a, dx, dy).rgb, textureGrad(asphalt_normal, a_uv + off_b, dx, dy).rgb, blend);
+	float rough = mix(textureGrad(asphalt_rough, a_uv + off_a, dx, dy).r, textureGrad(asphalt_rough, a_uv + off_b, dx, dy).r, blend);
+	// Resurfaced patches and polished wheel tracks.
+	albedo *= mix(0.86, 1.08, noise(vec2(UV.x * 0.4, along * 0.03)));
+	float tracks = smoothstep(0.5, 0.0, abs(across - 1.5)) * (0.6 + 0.4 * noise(vec2(along * 0.1, UV.x)));
+	albedo *= 1.0 - 0.07 * tracks;
+	rough -= 0.08 * tracks;
 	float wear = noise(vec2(UV.x, along) * 0.6);
 
 	// Red cycle lanes: the same asphalt, coloured through.
