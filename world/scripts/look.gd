@@ -150,6 +150,11 @@ static func foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float) ->
 		m.shader = load("res://shaders/foliage.gdshader")
 		m.set_shader_parameter("albedo_tex", source.albedo_texture)
 		m.set_shader_parameter("normal_tex", source.normal_texture)
+		# Poly Haven ships a plant's cut-out mask beside its colour, not in the glTF (see fetch_assets.py).
+		var mask := source.albedo_texture.resource_path.replace("_diff_", "_alpha_") if source.albedo_texture else ""
+		if mask != "" and ResourceLoader.exists(mask):
+			m.set_shader_parameter("alpha_tex", load(mask))
+			m.set_shader_parameter("use_alpha_tex", true)
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("sway", sway)
 		m.set_shader_parameter("sway_height", sway_height)

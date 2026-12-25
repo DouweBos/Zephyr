@@ -4,7 +4,7 @@
 extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
-const Scatter := preload("res://scripts/grass_scatter.gd")
+const Scatter := preload("res://scripts/ground_cover.gd")
 
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL }
@@ -53,6 +53,7 @@ func _ready() -> void:
 	if replay != "":
 		reader.feed(FileAccess.get_file_as_bytes(replay))
 		_drain()
+		grass.finish()
 	if port > 0:
 		link.connect_to_host("127.0.0.1", port)
 		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.
@@ -166,8 +167,7 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		if key.x >= 2:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile.add_child(mi)
-		if key.x == 0:
-			grass.add_ground(Vector2i(key.y, key.z), terrain)
+		grass.add_ground(key.x, Vector2i(key.y, key.z), terrain)
 	if not road.is_empty():
 		var st := SurfaceTool.new()
 		var raw := ArrayMesh.new()
@@ -236,15 +236,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 			m.roughness = p.f32()
 			m.metallic = p.f32()
 			var coat := p.f32()
-			if p.u8() == 1:
-				# Fabric: a soft rim of light at grazing angles.
-				m.rim_enabled = true
-				m.rim = 0.4
-				m.rim_tint = 0.6
-			if coat > 0.0:
-				m.clearcoat_enabled = true
-				m.clearcoat = coat
-				m.clearcoat_roughness = 0.1
+			var sheen := p.u8() == 1
+			_finish(m, p.u8(), sheen, coat)
 			var arrays := p.mesh()
 			if arrays.is_empty():
 				continue
@@ -259,6 +252,45 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	for old in riders[index]:
 		old.queue_free()
 	riders[index] = pieces
+
+
+# The app's RiderAvatar.Finish, by raw value.
+enum Finish { PLAIN, JERSEY, LYCRA, SKIN, RUBBER, PAINT, METAL, LENS }
+
+
+## A rider part's material from what it's made of: woven fabric, skin that light passes into, rubber, lacquer.
+func _finish(m: StandardMaterial3D, finish: int, sheen: bool, coat: float) -> void:
+	if sheen:
+		m.rim_enabled = true
+		m.rim = 0.25
+		m.rim_tint = 0.7
+	if coat > 0.0:
+		m.clearcoat_enabled = true
+		m.clearcoat = coat
+		m.clearcoat_roughness = 0.12
+	match finish:
+		Finish.JERSEY, Finish.LYCRA:
+			var weave := "cotton_jersey" if finish == Finish.JERSEY else "bi_stretch"
+			m.normal_enabled = true
+			m.normal_texture = load(Look.PH + "textures/%s/%s_nor_gl_1k.jpg" % [weave, weave])
+			m.normal_scale = 0.8
+			m.roughness_texture = load(Look.PH + "textures/%s/%s_rough_1k.jpg" % [weave, weave])
+			m.roughness = 1.0 if finish == Finish.JERSEY else 0.75
+			# The weave is laid on from the sides of each piece, a few centimetres a repeat.
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3.ONE * 9.0
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		Finish.SKIN:
+			m.subsurf_scatter_enabled = true
+			m.subsurf_scatter_strength = 0.35
+			m.subsurf_scatter_skin_mode = true
+			m.roughness = 0.5
+		Finish.RUBBER:
+			m.roughness = 0.88
+		Finish.PAINT:
+			m.metallic_specular = 0.6
+		Finish.LENS:
+			m.roughness = 0.05
 
 
 func _sea() -> MeshInstance3D:

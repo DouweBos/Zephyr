@@ -13,7 +13,7 @@ uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 meadow : source_color = vec3(0.36, 0.48, 0.17);
+uniform vec3 meadow : source_color = vec3(0.33, 0.43, 0.15);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
 uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
 uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
@@ -29,6 +29,14 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2; }
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+// A parcel's crop pick from its integer cell; ground_cover.gd computes the same, so cards and ground agree.
+float parcel_pick(vec2 cell) {
+	uint h = uint(int(cell.x)) * 73856093u ^ uint(int(cell.y)) * 19349663u;
+	h ^= h >> 13u;
+	h *= 1274126177u;
+	h ^= h >> 16u;
+	return float(h & 65535u) / 65535.0;
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -55,7 +63,7 @@ void fragment() {
 	// Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
 	float polder = smoothstep(0.05, 0.6, UV.y);
 	vec2 parcel = vec2(p.x / 70.0, p.y / 210.0);
-	float pick = hash(floor(parcel) + 3.0);
+	float pick = parcel_pick(floor(parcel));
 	vec3 field = pick < 0.35 ? crop : (pick < 0.75 ? meadow * 1.05 : meadow_dry);
 	field *= 0.93 + 0.07 * sin(p.x * 2.4 + pick * 30.0);
 	vec2 edge = abs(fract(parcel) - 0.5) * vec2(70.0, 210.0);

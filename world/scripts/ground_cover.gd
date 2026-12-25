@@ -1,102 +1,308 @@
-# Photoscanned grass clumps and flowers round the rider, on the ground of the nearest tiles: off the road and its
-# verge, out of the woods' shade, thinning on steep ground. Rebuilt when the rider has moved on.
+# Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
+# from the photoscanned atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
+# stones out to BIG_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock.
 extends Node3D
 
-const TILE := 256.0
-const CELLS := 64
-const RADIUS := 70.0
-const PER_SQUARE_METRE := 2.2
-# Placements are bucketed into cells this wide, so the renderer can cull what's off screen.
 const CHUNK := 16.0
+const CARD_RADIUS := 104.0
+const CLUMP_RADIUS := 26.0
+const BIG_RADIUS := 260.0
+const SHADOW_RADIUS := 48.0
+const BUILDS_PER_FRAME := 6
+## Level 0 and level 1 tiles: their size and cells.
+const LEVELS := [[256.0, 64], [256.0, 16]]
+enum Row { MEADOW, TALL, FLOWERS, VERGE }
 
-## Level 0 ground by tile: the grid's positions, normals and uvs (the skirt vertices follow and are ignored).
-var ground := {}
+var ground := [{}, {}]
 var centre := Vector3(INF, 0, INF)
+enum Layer { CARDS, CLUMPS, BIG }
+const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS]
+## Built chunks by layer, and what's queued as [layer, key], nearest first.
+var chunks := [{}, {}, {}]
+var queue: Array = []
+var card_mesh := _card_mesh()
+var card_material := ShaderMaterial.new()
 var clumps: Array[Mesh] = []
-var flowers: Array[Mesh] = []
-var rng := RandomNumberGenerator.new()
+var shrubs: Array[Mesh] = []
+var stones: Array[Mesh] = []
+var patches := FastNoiseLite.new()
+var detail := FastNoiseLite.new()
 
 
 func _ready() -> void:
-	for m in Look.meshes(Look.PH + "models/grass_medium_02/grass_medium_02_1k.gltf").slice(2):
-		clumps.append(Look.foliage(m, Color(0.62, 0.78, 0.4), 0.06, 0.4))
-	for m in Look.meshes(Look.PH + "models/celandine_01/celandine_01_1k.gltf"):
-		flowers.append(Look.foliage(m, Color(1, 1, 1), 0.04, 0.25))
+	card_material.shader = load("res://shaders/grass_card.gdshader")
+	card_material.set_shader_parameter("atlas", load(Look.GEN + "foliage/grass_atlas.png"))
+	card_mesh.surface_set_material(0, card_material)
+	var green := Color(0.7, 0.85, 0.5)
+	for m in Look.meshes(Look.PH + "models/grass_medium_01/grass_medium_01_1k.gltf"):
+		if m.get_faces().size() / 3 < 2600:
+			clumps.append(Look.foliage(m, green, 0.05, 0.4))
+	for m in Look.meshes(Look.PH + "models/grass_medium_02/grass_medium_02_1k.gltf"):
+		clumps.append(Look.foliage(m, green, 0.05, 0.4))
+	for m in Look.meshes(Look.PH + "models/shrub_02/shrub_02_1k.gltf"):
+		shrubs.append(Look.foliage(m, Color(0.75, 0.85, 0.6), 0.04, 2.0))
+	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
+	patches.seed = 31
+	patches.frequency = 0.035
+	patches.fractal_octaves = 3
+	detail.seed = 47
+	detail.frequency = 0.18
 
 
-func add_ground(tile: Vector2i, arrays: Array) -> void:
-	ground[tile] = arrays
+func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
+	if level < LEVELS.size():
+		ground[level][tile] = arrays
 
 
-## The ground's height, normal and packed uv under a point (island y = -z), or [] off the loaded tiles.
+## Height, normal and packed uv under a point (island y = -z), from the finest tile loaded there; [] off them.
 func sample(x: float, z: float) -> Array:
-	var y := -z
-	var tile := Vector2i(floori(x / TILE), floori(y / TILE))
-	if not ground.has(tile):
-		return []
-	var arrays: Array = ground[tile]
-	var fx := (x - tile.x * TILE) / (TILE / CELLS)
-	var fy := (y - tile.y * TILE) / (TILE / CELLS)
-	var i := mini(int(fx), CELLS - 1)
-	var j := mini(int(fy), CELLS - 1)
-	fx -= i
-	fy -= j
-	var n := CELLS + 1
-	var a := j * n + i
-	var b := a + 1
-	var c := a + n + 1
-	var d := a + n
-	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	# The same split as the app's triangles: a-b-c and a-c-d.
-	var corner := b if fx >= fy else d
-	var wa := 1.0 - maxf(fx, fy)
-	var wc := minf(fx, fy)
-	var wk := absf(fx - fy)
-	var h := p[a].y * wa + p[c].y * wc + p[corner].y * wk
-	var u := uv[a] * wa + uv[c] * wc + uv[corner] * wk
-	return [h, normals[a], u]
+	for level in LEVELS.size():
+		var size: float = LEVELS[level][0]
+		var cells: int = LEVELS[level][1]
+		var tile := Vector2i(floori(x / size), floori(-z / size))
+		if not ground[level].has(tile):
+			continue
+		var arrays: Array = ground[level][tile]
+		var fx := (x - tile.x * size) / (size / cells)
+		var fy := (-z - tile.y * size) / (size / cells)
+		var i := mini(int(fx), cells - 1)
+		var j := mini(int(fy), cells - 1)
+		fx -= i
+		fy -= j
+		var n := cells + 1
+		var a := j * n + i
+		var c := a + n + 1
+		# The app's triangles: a-b-c and a-c-d.
+		var corner := a + 1 if fx >= fy else a + n
+		var wa := 1.0 - maxf(fx, fy)
+		var wc := minf(fx, fy)
+		var wk := absf(fx - fy)
+		var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		return [p[a].y * wa + p[c].y * wc + p[corner].y * wk, normals[a], uv[a] * wa + uv[c] * wc + uv[corner] * wk]
+	return []
 
 
 func follow(at: Vector3) -> void:
-	if Vector2(at.x - centre.x, at.z - centre.z).length() < 25.0:
+	if Vector2(at.x - centre.x, at.z - centre.z).length() < CHUNK:
 		return
 	centre = at
-	for child in get_children():
-		child.queue_free()
-	rng.seed = hash(Vector2i(int(at.x / 25.0), int(at.z / 25.0)))
-	var count := int(PI * RADIUS * RADIUS * PER_SQUARE_METRE)
-	for set in [[clumps, count, 2.0, 3.2], [flowers, count / 14, 1.4, 2.0]]:
-		var meshes: Array = set[0]
-		for m in meshes:
-			var chunks := {}
-			for k in int(set[1]) / meshes.size():
-				var r := RADIUS * sqrt(rng.randf())
-				var a := rng.randf() * TAU
-				var x := at.x + cos(a) * r
-				var z := at.z + sin(a) * r
-				var s := sample(x, z)
-				if s.is_empty():
-					continue
-				var uv: Vector2 = s[2]
-				var roadside := fmod(uv.x, 100.0)
-				var normal: Vector3 = s[1]
-				if roadside < 7.4 + rng.randf() * 1.2 or normal.y < 0.8 or s[0] < 3.0:
-					continue
-				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(set[2], set[3]))
-				var chunk := Vector2i(floori(x / CHUNK), floori(z / CHUNK))
-				if not chunks.has(chunk):
-					chunks[chunk] = []
-				chunks[chunk].append(Transform3D(basis, Vector3(x, s[0] - 0.03, z)))
-			for chunk in chunks:
-				var placed: Array = chunks[chunk]
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = m
-				mm.instance_count = placed.size()
-				for k in placed.size():
-					mm.set_instance_transform(k, placed[k])
-				var mmi := MultiMeshInstance3D.new()
-				mmi.multimesh = mm
-				add_child(mmi)
+	var here := Vector2i(floori(at.x / CHUNK), floori(at.z / CHUNK))
+	queue = []
+	for layer in Layer.values():
+		var radius: float = RADII[layer]
+		var reach := int(ceil(radius / CHUNK))
+		var wanted := {}
+		for dz in range(-reach, reach + 1):
+			for dx in range(-reach, reach + 1):
+				var key := here + Vector2i(dx, dz)
+				if _distance(key) <= radius + CHUNK:
+					wanted[key] = true
+		for key in chunks[layer].keys():
+			if not wanted.has(key):
+				chunks[layer][key].queue_free()
+				chunks[layer].erase(key)
+		for key in wanted:
+			if not chunks[layer].has(key):
+				queue.append([layer, key])
+	queue.sort_custom(func(a: Array, b: Array) -> bool: return _distance(a[1]) < _distance(b[1]))
+
+
+## Builds everything queued, for a still frame.
+func finish() -> void:
+	while not queue.is_empty():
+		var next: Array = queue.pop_front()
+		_build(next[0], next[1])
+
+
+func _process(_delta: float) -> void:
+	for k in mini(BUILDS_PER_FRAME, queue.size()):
+		var next: Array = queue.pop_front()
+		_build(next[0], next[1])
+
+
+func _distance(key: Vector2i) -> float:
+	return Vector2((key.x + 0.5) * CHUNK - centre.x, (key.y + 0.5) * CHUNK - centre.z).length()
+
+
+## Three quads crossing at 60 degrees, 1 m wide and as tall as the atlas strip's crop; UV.y 0 at the root.
+func _card_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := 0.5 * 0.72
+	for k in 3:
+		var a := k * PI / 3.0
+		var d := Vector3(cos(a), 0, sin(a)) * 0.5
+		var n := Vector3(-sin(a), 0, cos(a))
+		var corners := [[-d, Vector2(0, 0)], [d, Vector2(1, 0)], [d + Vector3(0, h, 0), Vector2(1, 1)],
+			[-d + Vector3(0, h, 0), Vector2(0, 1)]]
+		for i in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.set_uv(corners[i][1])
+			st.add_vertex(corners[i][0])
+	return st.commit()
+
+
+func _build(layer: int, key: Vector2i) -> void:
+	if chunks[layer].has(key):
+		return
+	var node := Node3D.new()
+	chunks[layer][key] = node
+	add_child(node)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([layer, key])
+	var origin := Vector2(key.x * CHUNK, key.y * CHUNK)
+	match layer:
+		Layer.CARDS:
+			_cards(node, origin, rng, _distance(key))
+		Layer.CLUMPS:
+			_clumps(node, origin, rng)
+		Layer.BIG:
+			_big(node, origin, rng)
+
+
+func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
+	var cards: Array = []
+	for i in int(CHUNK * CHUNK * 3.2):
+		var x := origin.x + rng.randf() * CHUNK
+		var z := origin.y + rng.randf() * CHUNK
+		var s := _ground(x, z, rng)
+		if s.is_empty():
+			continue
+		var roadside: float = s[3]
+		var patch := patches.get_noise_2d(x, z)
+		var row := Row.MEADOW
+		var size := rng.randf_range(0.9, 1.5)
+		if roadside < 10.5 and detail.get_noise_2d(x, z) > -0.2:
+			row = Row.VERGE if rng.randf() < 0.55 else Row.TALL
+			size = rng.randf_range(1.1, 1.8)
+		elif patch > 0.28:
+			row = Row.TALL
+			size = rng.randf_range(1.3, 2.1)
+		elif patch < -0.32:
+			row = Row.FLOWERS
+		var dryness := clampf(0.5 + patch + rng.randf_range(-0.3, 0.3), 0.0, 1.0)
+		if s[4] > 0.5:
+			var crop := _parcel(x, z)
+			row = crop[0]
+			size = rng.randf_range(crop[1], crop[2])
+			dryness = crop[3]
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
+		cards.append([Transform3D(basis, Vector3(x, s[0] - 0.04, z)),
+			Color(row, dryness, rng.randf(), 0)])
+	if not cards.is_empty():
+		_card_instances(node, cards, near)
+
+
+## A polder parcel's crop by its cell (the terrain shader's parcel_pick): [row, size range, dryness].
+func _parcel(x: float, z: float) -> Array:
+	var cx := floori(x / 70.0)
+	var cz := floori(z / 210.0)
+	var edge := absf(fposmod(x / 70.0, 1.0) - 0.5) * 70.0
+	if edge > 33.0:
+		return [Row.VERGE, 1.0, 1.5, 0.3]
+	var h := ((cx & 0xffffffff) * 73856093 ^ (cz & 0xffffffff) * 19349663) & 0xffffffff
+	h ^= h >> 13
+	h = (h * 1274126177) & 0xffffffff
+	h ^= h >> 16
+	var pick := float(h & 65535) / 65535.0
+	if pick < 0.35:
+		return [Row.TALL, 1.4, 1.8, 1.0]
+	if pick < 0.75:
+		return [Row.MEADOW, 0.8, 1.1, 0.2]
+	return [Row.MEADOW, 0.6, 0.9, 0.9]
+
+
+func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
+	var groups := {}
+	for i in int(CHUNK * CHUNK * 1.6):
+		var x := origin.x + rng.randf() * CHUNK
+		var z := origin.y + rng.randf() * CHUNK
+		var s := _ground(x, z, rng)
+		if s.is_empty():
+			continue
+		var size := rng.randf_range(1.0, 1.7)
+		_add(groups, clumps[rng.randi() % clumps.size()],
+			Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.03, z)))
+	for m in groups:
+		_instances(node, m, groups[m], true, CLUMP_RADIUS + CHUNK)
+
+
+## Shrubs in clumps along the field edges and the road, and the odd mossy stone.
+func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
+	var groups := {}
+	for i in 10:
+		var x := origin.x + rng.randf() * CHUNK
+		var z := origin.y + rng.randf() * CHUNK
+		var s := _ground(x, z, rng)
+		if s.is_empty():
+			continue
+		var roadside: float = s[3]
+		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
+		var by_road := roadside > 9.0 and roadside < 16.0 and hedge > 0.05
+		if by_road or (patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
+			var size := rng.randf_range(0.8, 1.5)
+			_add(groups, shrubs[rng.randi() % shrubs.size()],
+				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.1, z)))
+		elif rng.randf() < 0.06:
+			var size := rng.randf_range(0.3, 0.8)
+			_add(groups, stones[rng.randi() % stones.size()],
+				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.15 * size, z)))
+	for m in groups:
+		_instances(node, m, groups[m], true, 0.0)
+
+
+## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share].
+func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
+	var s := sample(x, z)
+	if s.is_empty():
+		return []
+	var uv: Vector2 = s[2]
+	var normal: Vector3 = s[1]
+	var roadside := fmod(uv.x, 100.0)
+	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < 3.0:
+		return []
+	return [s[0], normal, uv, roadside, uv.y]
+
+
+func _add(groups: Dictionary, mesh: Mesh, at: Transform3D) -> void:
+	if not groups.has(mesh):
+		groups[mesh] = []
+	groups[mesh].append(at)
+
+
+func _card_instances(node: Node3D, cards: Array, near: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = card_mesh
+	mm.instance_count = cards.size()
+	for i in cards.size():
+		mm.set_instance_transform(i, cards[i][0])
+		mm.set_instance_custom_data(i, cards[i][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near < SHADOW_RADIUS \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = CARD_RADIUS + CHUNK
+	mmi.visibility_range_end_margin = 12.0
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	node.add_child(mmi)
+
+
+func _instances(node: Node3D, mesh: Mesh, placed: Array, shadows: bool, range_end: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = placed.size()
+	for i in placed.size():
+		mm.set_instance_transform(i, placed[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if range_end > 0.0:
+		mmi.visibility_range_end = range_end
+		mmi.visibility_range_end_margin = 6.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	node.add_child(mmi)

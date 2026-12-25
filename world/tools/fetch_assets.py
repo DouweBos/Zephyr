@@ -32,6 +32,9 @@ TEXTURES = [
     ("white_plaster_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
     ("clay_roof_tiles_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("castle_brick_07", "1k", ["Diffuse", "nor_gl", "Rough"]),
+    # Kit fabrics: their weave as normal and roughness under the kit's own colours.
+    ("bi_stretch", "1k", ["nor_gl", "Rough"]),
+    ("cotton_jersey", "1k", ["nor_gl", "Rough"]),
     # Leaf and needle atlases from Poly Haven's trees, cut into cluster cards by make_foliage_cards.py.
     ("tree_small_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
     ("island_tree_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
@@ -43,6 +46,21 @@ MODELS = [
     ("grass_medium_02", "1k"),
     ("celandine_01", "1k"),
     ("rock_moss_set_01", "1k"),
+    ("rock_moss_set_02", "1k"),
+    ("shrub_01", "1k"),
+    ("shrub_03", "1k"),
+    ("shrub_04", "1k"),
+    ("dandelion_01", "1k"),
+    ("nettle_plant", "1k"),
+    ("fern_02", "1k"),
+    ("grass_bermuda_01", "1k"),
+    ("grass_medium_01", "1k"),
+    ("weed_plant_02", "1k"),
+    ("periwinkle_plant", "1k"),
+    ("boulder_01", "1k"),
+    ("stone_01", "1k"),
+    ("tree_stump_01", "1k"),
+    ("fir_sapling_medium", "1k"),
 ]
 
 
@@ -77,11 +95,17 @@ def main():
             f = files[m][res]["jpg"]
             fetch(f["url"], f["md5"], ROOT / "textures" / asset / pathlib.Path(f["url"]).name)
     for asset, res in MODELS:
-        g = get_json(API + asset)["gltf"][res]["gltf"]
+        files = get_json(API + asset)
+        g = files["gltf"][res]["gltf"]
         folder = ROOT / "models" / asset
         fetch(g["url"], g["md5"], folder / pathlib.Path(g["url"]).name)
         for path, f in g.get("include", {}).items():
             fetch(f["url"], f["md5"], folder / path)
+        # The glTF leaves out a plant's cut-out mask; it comes as its own map.
+        if "Alpha" in files:
+            alpha = files["Alpha"].get(res) or next(iter(files["Alpha"].values()))
+            f = alpha["jpg"]
+            fetch(f["url"], f["md5"], folder / "textures" / f"{asset}_alpha_{res}.jpg")
 
 
 if __name__ == "__main__":

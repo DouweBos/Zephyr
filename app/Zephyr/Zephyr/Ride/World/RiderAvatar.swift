@@ -42,6 +42,11 @@ final class RiderAvatar {
         var frame = Theme.World.frame
     }
 
+    /// What a part is made of, for renderers with materials of their own (Zephyr World).
+    enum Finish: UInt8 {
+        case plain, jersey, lycra, skin, rubber, paint, metal, lens
+    }
+
     /// How a part is painted: kept as data so Zephyr World can paint it too.
     struct Surface {
         var color: Color
@@ -50,6 +55,7 @@ final class RiderAvatar {
         var clearcoat: Float = 0
         /// Fabric's soft rim of light.
         var sheen = false
+        var finish = Finish.plain
     }
 
     /// A rigid piece of the rider or bike: the entity that moves and the meshes it carries.
@@ -62,10 +68,10 @@ final class RiderAvatar {
     private(set) var pieces: [Piece] = []
 
     init(kit: Kit = Kit()) {
-        let frame = Surface(color: kit.frame, roughness: 0.35, clearcoat: 1)
-        let dark = Surface(color: Theme.World.tyre, roughness: 0.85)
-        let metal = Surface(color: Theme.World.tyre, roughness: 0.3, metallic: 1)
-        let lens = Surface(color: Theme.World.tyre, roughness: 0.12, metallic: 1)
+        let frame = Surface(color: kit.frame, roughness: 0.35, clearcoat: 1, finish: .paint)
+        let dark = Surface(color: Theme.World.tyre, roughness: 0.85, finish: .rubber)
+        let metal = Surface(color: Theme.World.tyre, roughness: 0.3, metallic: 1, finish: .metal)
+        let lens = Surface(color: Theme.World.tyre, roughness: 0.12, metallic: 1, finish: .lens)
         let bottle = Surface(color: kit.accent, roughness: 0.35)
         let covers = Self.surfaces(kit)
 
@@ -103,19 +109,20 @@ final class RiderAvatar {
 
     /// Fabric has sheen, the helmet and shoes a lacquered shell.
     static func surfaces(_ kit: Kit) -> [RiderCover: Surface] {
-        let strap = Surface(color: Theme.World.bibs, roughness: 0.6), rubber = Surface(color: Theme.World.tyre, roughness: 0.7)
+        let strap = Surface(color: Theme.World.bibs, roughness: 0.6, finish: .lycra)
+        let rubber = Surface(color: Theme.World.tyre, roughness: 0.7, finish: .rubber)
         return [
-            .jersey: Surface(color: kit.jersey, roughness: 0.68, sheen: true),
-            .accent: Surface(color: kit.accent, roughness: 0.62, sheen: true),
+            .jersey: Surface(color: kit.jersey, roughness: 0.68, sheen: true, finish: .jersey),
+            .accent: Surface(color: kit.accent, roughness: 0.62, sheen: true, finish: .jersey),
             .gripper: Surface(color: kit.accent, roughness: 0.45),
-            .bibs: Surface(color: Theme.World.bibs, roughness: 0.48, sheen: true),
-            .skin: Surface(color: kit.skin, roughness: 0.55),
+            .bibs: Surface(color: Theme.World.bibs, roughness: 0.48, sheen: true, finish: .lycra),
+            .skin: Surface(color: kit.skin, roughness: 0.55, finish: .skin),
             .hair: Surface(color: kit.hair, roughness: 0.75, sheen: true),
             .glove: strap, .strap: strap,
-            .sock: Surface(color: Theme.World.helmet, roughness: 0.85, sheen: true),
-            .shoe: Surface(color: Theme.World.helmet, roughness: 0.3, clearcoat: 0.8),
+            .sock: Surface(color: Theme.World.helmet, roughness: 0.85, sheen: true, finish: .jersey),
+            .shoe: Surface(color: Theme.World.helmet, roughness: 0.3, clearcoat: 0.8, finish: .paint),
             .sole: rubber, .vent: rubber,
-            .helmet: Surface(color: Theme.World.helmet, roughness: 0.25, clearcoat: 1)
+            .helmet: Surface(color: Theme.World.helmet, roughness: 0.25, clearcoat: 1, finish: .paint)
         ]
     }
 

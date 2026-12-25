@@ -90,6 +90,7 @@ nonisolated enum WorldLink {
                 let color = surface.color.resolve(in: EnvironmentValues())
                 out.floats([color.red, color.green, color.blue, surface.roughness, surface.metallic, surface.clearcoat])
                 out.u8(surface.sheen ? 1 : 0)
+                out.u8(surface.finish.rawValue)
                 out.mesh(mesh)
             }
         }
