@@ -37,9 +37,9 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.05
 	env.fog_enabled = true
-	env.fog_density = 0.00025
+	env.fog_density = 0.00018
 	env.fog_sky_affect = 0.3
-	env.fog_aerial_perspective = 0.6
+	env.fog_aerial_perspective = 0.35
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.0

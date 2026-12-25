@@ -117,11 +117,21 @@ void fragment() {
 	color = mix(color, texture(dirt_albedo, p / 3.0).rgb, bare);
 	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, bare);
 
+	// The ditches between parcels hold still water that mirrors the sky, behind a muddy bank.
+	float wet = polder * step(0.5, polder) * smoothstep(9.0, 12.0, roadside);
+	float ditch = max(edge.x, edge.y - 70.0) + (noise(p * 0.7) - 0.5) * 0.3;
+	float bank = smoothstep(31.8, 32.8, ditch) * wet;
+	float water = smoothstep(32.9, 33.1, ditch) * wet;
+	color = mix(color, color * 0.55 + vec3(0.03, 0.025, 0.01), bank);
+	color = mix(color, vec3(0.02, 0.03, 0.025), water);
+	float ripple = noise(vec2(p.x * 3.0, p.y * 0.8 + TIME * 0.4));
+	nmap = mix(nmap, vec3(0.5 + (ripple - 0.5) * 0.04, 0.5, 1.0), water);
+
 	ALBEDO = color;
 	if (debug_view == 1) {
 		ALBEDO = vec3(mod(UV.x, 100.0) / 100.0, UV.y, floor(UV.x / 100.0) / 9.0);
 	}
 	NORMAL_MAP = nmap;
-	ROUGHNESS = mix(0.95, 0.7, snow);
-	SPECULAR = 0.3;
+	ROUGHNESS = mix(mix(0.95, 0.7, snow), 0.04, water);
+	SPECULAR = mix(0.3, 0.5, water);
 }

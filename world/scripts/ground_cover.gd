@@ -202,6 +202,8 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		var dryness := clampf(0.5 + patch + rng.randf_range(-0.3, 0.3), 0.0, 1.0)
 		if s[4] > 0.5:
 			var crop := _parcel(x, z)
+			if crop.is_empty():
+				continue
 			row = crop[0]
 			size = rng.randf_range(crop[1], crop[2])
 			dryness = crop[3]
@@ -212,13 +214,22 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		_card_instances(node, cards, near)
 
 
-## A polder parcel's crop by its cell (the terrain shader's parcel_pick): [row, size range, dryness].
+## The ditches round each parcel, as the terrain shader draws them (with a little margin).
+func _in_ditch(x: float, z: float) -> bool:
+	var ex := absf(fposmod(x / 70.0, 1.0) - 0.5) * 70.0
+	var ez := absf(fposmod(z / 210.0, 1.0) - 0.5) * 210.0
+	return maxf(ex, ez - 70.0) > 32.7
+
+
+## A polder parcel's crop by its cell (the terrain shader's parcel_pick): [row, size range, dryness]; [] in a ditch.
 func _parcel(x: float, z: float) -> Array:
 	var cx := floori(x / 70.0)
 	var cz := floori(z / 210.0)
 	var edge := absf(fposmod(x / 70.0, 1.0) - 0.5) * 70.0
-	if edge > 33.0:
-		return [Row.VERGE, 1.0, 1.5, 0.3]
+	if _in_ditch(x, z):
+		return []
+	if edge > 32.0:
+		return [Row.VERGE, 1.0, 1.6, 0.3]
 	var h := ((cx & 0xffffffff) * 73856093 ^ (cz & 0xffffffff) * 19349663) & 0xffffffff
 	h ^= h >> 13
 	h = (h * 1274126177) & 0xffffffff
@@ -256,6 +267,8 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 		if s.is_empty():
 			continue
 		var roadside: float = s[3]
+		if s[4] > 0.5 and _in_ditch(x, z):
+			continue
 		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
 		var by_road := roadside > 9.0 and roadside < 16.0 and hedge > 0.05
 		if by_road or (patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
