@@ -8,6 +8,8 @@ uniform vec3 third : source_color = vec3(0.05);
 // 0 side panels, 1 sash, 2 chest hoop, 3 halftone fade, 4 chevron, 5 yoke.
 uniform int design = 0;
 uniform bool bibs = false;
+// The bibs' colour, drawn below the jersey's hem so the hem is a clean line rather than the mesh's faces.
+uniform vec3 shorts : source_color = vec3(0.05);
 uniform float roughness = 0.6;
 uniform sampler2D weave : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D weave_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,10 +19,9 @@ uniform bool debug_rest = false;
 varying vec3 rest;
 
 void vertex() {
-	// Godot's importer turned glTF's linear vertex colours into sRGB: undo it to get the stored numbers back.
+	// make_rider.py stores x, height and front-back in r, g, b; here they become x, front-back (front < 0) and height.
 	vec3 c = COLOR.rgb;
-	c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-	rest = vec3((c.r - 0.5) * 1.2, c.g * 2.0, (c.b - 0.5) * 0.8);
+	rest = vec3((c.r - 0.5) * 1.2, (c.b - 0.5) * 0.8, c.g * 2.0);
 }
 
 // 1 within `w` of a line at signed distance `d`, softened over a few millimetres.
@@ -34,19 +35,25 @@ float over(float d) {
 	return smoothstep(-aa, aa, d);
 }
 
+// Block letters inside a box of half-size `size` at `q`: strokes of varying width so it reads as a word, not a stripe.
+float wordmark(vec2 q, vec2 size, float freq) {
+	float inside = step(abs(q.x), size.x) * step(abs(q.y), size.y);
+	float cell = floor(q.x * freq);
+	float k = fract(sin(cell * 12.9898) * 43758.5453);
+	float f = fract(q.x * freq);
+	float stem = step(0.15, f) * step(f, 0.45 + 0.4 * k);
+	float bar = step(abs(q.y / size.y - (k - 0.5) * 1.2), 0.28) * step(f, 0.85);
+	float edge = step(0.7, abs(q.y / size.y)) * step(0.5, k) * step(f, 0.85);
+	return inside * max(stem, max(bar, edge));
+}
+
 void fragment() {
 	vec3 p = rest;
 	float ax = abs(p.x);
 	float front = p.y < 0.0 ? 1.0 : -1.0;
 	vec3 c = base;
 	if (bibs) {
-		// A stripe down the outside of each thigh, and a contrasting band round the waist at the back.
-		float t = clamp((0.96 - p.z) / 0.44, 0.0, 1.0);
-		float centre = 0.11 + t * 0.04;
-		float radius = mix(0.085, 0.058, t);
-		float stripe = over(ax - centre - radius * 0.62) * (1.0 - over(ax - centre - radius * 0.9)) * step(0.5, p.z);
-		c = mix(c, accent, stripe);
-		c = mix(c, third, band(ax - centre - radius * 0.6, 0.003) * step(0.5, p.z));
+		// Plain bibs: the leg grippers carry the accent.
 	} else {
 		float sleeve = over(ax - 0.205);
 		float side = over(ax - 0.135) * (1.0 - sleeve);
@@ -76,12 +83,19 @@ void fragment() {
 			c = mix(c, accent, max(yoke, sleeve));
 			c = mix(c, third, band(p.z - 1.39 + ax * 0.18, 0.006) * (1.0 - sleeve));
 		}
-		// A wordmark across the chest and a name band low on the back, as printed blocks.
-		float chest = step(abs(p.x + 0.07), 0.045) * step(abs(p.z - 1.31), 0.012) * step(0.0, front);
-		float letters = step(0.35, fract(p.x * 95.0)) * step(abs(p.z - 1.31), 0.009);
-		c = mix(c, third, chest * letters);
-		float back = step(abs(p.x), 0.09) * step(abs(p.z - 1.09), 0.014) * step(front, 0.0);
-		c = mix(c, third, back * step(0.3, fract(p.x * 80.0)));
+		// Sponsor prints as race kits carry them: a big chest wordmark, a small logo on the other side, words down the
+		// sleeves and flanks, and a name band low on the back. Each picks whichever of accent or third reads on it.
+		vec3 ink = distance(c, accent) > 0.35 ? accent : third;
+		c = mix(c, ink, wordmark(vec2(p.x - 0.0, p.z - 1.29), vec2(0.075, 0.016), 60.0) * step(0.0, front));
+		c = mix(c, ink, wordmark(vec2(p.x - 0.075, p.z - 1.37), vec2(0.03, 0.008), 110.0) * step(0.0, front));
+		c = mix(c, ink, wordmark(vec2(p.z - 1.32, ax - 0.235), vec2(0.035, 0.009), 90.0));
+		c = mix(c, ink, wordmark(vec2(p.z - 1.16, ax - 0.16), vec2(0.06, 0.012), 70.0) * (1.0 - sleeve));
+		c = mix(c, ink, wordmark(vec2(p.x, p.z - 1.1), vec2(0.085, 0.016), 60.0) * step(front, 0.0));
+		c = mix(c, shorts, 1.0 - over(p.z - 0.995));
+		// Contrasting sleeve cuffs.
+		vec3 cuff_ink = design == 2 ? accent : third;
+		float cuff = over(ax - 0.262) * sleeve;
+		c = mix(c, cuff_ink, cuff);
 	}
 	vec2 uv = UV * weave_scale;
 	ALBEDO = c;

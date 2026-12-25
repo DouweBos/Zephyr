@@ -70,6 +70,8 @@ func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
 		elif _near(accent, tone):
 			accent = Color(0.08, 0.1, 0.16)
 		materials[JERSEY] = _kit(jersey, accent, index, false)
+		if materials.has(BIBS):
+			materials[JERSEY].set_shader_parameter("shorts", materials[BIBS].albedo_color)
 		var shell := StandardMaterial3D.new()
 		shell.albedo_color = helmet_colour(index, jersey, accent)
 		shell.roughness = 0.3
@@ -81,8 +83,9 @@ func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
 			materials[BIBS] = _kit(materials[BIBS].albedo_color, jersey, index, true)
 	var hair: Color = materials[HAIR].albedo_color if materials.has(HAIR) else Color(0.2, 0.15, 0.1)
 	extras["vent"] = _plain(Color(0.03, 0.03, 0.035), 0.7, 0.0)
-	# Mirrored lenses: they show the sky rather than reading as a black band.
-	extras["lens"] = _plain(Color(0.35, 0.3, 0.5), 0.04, 1.0)
+	# Mirrored lenses in the peloton's colours: blue, fire orange, gold, violet, red.
+	var mirrors := [Color(0.15, 0.45, 0.95), Color(1.0, 0.45, 0.1), Color(0.95, 0.8, 0.2), Color(0.55, 0.35, 0.9), Color(0.9, 0.2, 0.25)]
+	extras["lens"] = _plain(mirrors[(index * 3 + 1) % mirrors.size()], 0.06, 1.0)
 	extras["lens"].clearcoat_enabled = true
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = mi.mesh

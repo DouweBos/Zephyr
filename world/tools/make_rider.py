@@ -100,12 +100,12 @@ def length(rig, name):
 
 
 def pose(rig):
-    # Hinge forward at the hips and round the back: 64 degrees in all from upright, then lift the head to the road.
-    rotate(rig, "pelvis", Vector((1, 0, 0)), 31)
-    for name, deg in [("spine_01", 10), ("spine_02", 11), ("spine_03", 12)]:
+    # Hinge forward at the hips and round the back (74 degrees from upright, as race photos show), then lift the head to the road.
+    rotate(rig, "pelvis", Vector((1, 0, 0)), 35)
+    for name, deg in [("spine_01", 11), ("spine_02", 13), ("spine_03", 15)]:
         rotate(rig, name, Vector((1, 0, 0)), deg)
-    rotate(rig, "neck_01", Vector((1, 0, 0)), -26)
-    rotate(rig, "head", Vector((1, 0, 0)), -30)
+    rotate(rig, "neck_01", Vector((1, 0, 0)), -30)
+    rotate(rig, "head", Vector((1, 0, 0)), -36)
 
     hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
     offset = hips - app_to_rest(APP_HIP)
@@ -160,23 +160,26 @@ def kit_region(dominant, t, rest):
             return "accent"
         return "jersey"
     if side_free in ("pelvis", "spine_01", "spine_02"):
-        if rest.z < 0.995:
+        # The jersey runs a little long: its shader draws the hem as a clean line at 0.995.
+        if rest.z < 0.965:
             return "bibs"
-        if rest.y > 0.04 and 1.15 < rest.z < 1.18:
-            return "accent"
         return "jersey"
     if side_free == "upperarm":
-        return "jersey" if t < 0.5 else ("gripper" if t < 0.57 else "skin")
+        # The sleeve's cuff is printed by the kit shader.
+        return "jersey" if t < 0.57 else "skin"
     if side_free == "lowerarm":
         return "skin"
     if side_free == "hand":
         return "glove"
     if side_free in ("index_01", "middle_01", "ring_01", "pinky_01", "thumb_01"):
         return "glove"
+    if side_free == "thigh" and rest.z > 0.965:
+        return "jersey"
     if side_free == "thigh":
         return "bibs" if t < 0.7 else ("gripper" if t < 0.76 else "skin")
     if side_free == "calf":
-        return "skin" if t < 0.62 else ("accent" if t < 0.65 else "sock")
+        # Tall socks to mid-calf, as the peloton wears them.
+        return "skin" if t < 0.42 else ("accent" if t < 0.45 else "sock")
     if side_free == "ball" or (side_free == "foot" and t > 0.25):
         return "toes"
     if side_free == "foot":
@@ -267,10 +270,12 @@ def shell(body, keep, offset, smooth, thickness, name, rim=None, cut=None):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.normal_update()
     for v in bm.verts:
-        v.co += v.normal * offset
+        v.co += v.normal * offset if not callable(offset) else offset(v.co, v.normal)
     for _ in range(smooth):
         bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     if cut is not None:
+        # Finer faces first, so the holes have clean edges.
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True, smooth=1.0)
         bm.faces.ensure_lookup_table()
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if cut(f.calc_center_median())], context="FACES")
     mesh = bpy.data.meshes.new(name)
@@ -321,10 +326,16 @@ def headgear(body):
 
     def vents(c):
         x, y, z = abs(c.x), c.y - eye.y, c.z - eye.z
-        slot = 0.012 < x < 0.026 or 0.045 < x < 0.058
-        return z > 0.075 and slot and (0.03 < y < 0.09 or 0.11 < y < 0.16)
+        # Three long ports a side, front to back, as on a modern road helmet.
+        slot = 0.008 < x < 0.022 or 0.034 < x < 0.048 or (0.06 < x < 0.072 and z > 0.05)
+        return z > 0.04 and slot and (0.0 < y < 0.07 or 0.09 < y < 0.15)
 
-    shell(body, helmet_part, 0.03, 6, 0.012, "helmet", rim="vent", cut=vents)
+    def helmet_offset(co, normal):
+        # Deeper over the crown and drawn back into a short tail over the occiput.
+        back = min(max((co.y - eye.y - 0.05) / 0.12, 0.0), 1.0)
+        return normal * (0.032 + 0.01 * back) + Vector((0, 0.022 * back * back, 0))
+
+    shell(body, helmet_part, helmet_offset, 6, 0.012, "helmet", rim="vent", cut=vents)
 
     def glasses_part(v):
         y, z = v.co.y - eye.y, v.co.z - eye.z
