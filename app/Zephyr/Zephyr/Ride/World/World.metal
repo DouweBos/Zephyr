@@ -59,6 +59,9 @@ static void finish(realitykit::surface_parameters params, half3 base, half rough
 static half3 meadow(realitykit::surface_parameters params, float2 p) {
     float broad = fbm(p * 0.0035), mid = fbm(p * 0.035);
     half3 color = mix(paint(params, Paint::grass), paint(params, Paint::grassDry), half(smoothstep(0.5, 0.78, broad)));
+    // High up the grass is grazed and cooler, matching the alpine pasture under it.
+    float alpine = smoothstep(950.0, 1250.0, params.geometry().world_position().y);
+    color = mix(color, paint(params, Paint::grass) * half3(0.86h, 0.92h, 0.9h), half(alpine * 0.8));
     return color * half(0.84 + 0.3 * mid);
 }
 
@@ -89,7 +92,9 @@ void terrainSurface(realitykit::surface_parameters params) {
 
     // High meadows thin out to scree and rock, and snow lies where it can.
     float alpine = smoothstep(950.0, 1250.0, wp.y + (mid - 0.5) * 160.0);
-    color = mix(color, mix(dry, paint(params, Paint::rock), 0.5h), half(alpine * 0.7));
+    // Alpine pasture: shorter, cooler green with stony patches, not hay.
+    half3 pasture = mix(lush * half3(0.86h, 0.92h, 0.9h), paint(params, Paint::rock), half(0.25 + 0.25 * fine));
+    color = mix(color, pasture, half(alpine * 0.75));
     float rockiness = smoothstep(0.30, 0.48, slope + (mid - 0.5) * 0.18) + alpine * smoothstep(0.15, 0.3, slope);
     half3 rock = paint(params, Paint::rock) * half(0.8 + 0.35 * fine);
     color = mix(color, rock, half(saturate(rockiness)));
@@ -274,8 +279,11 @@ void leafCardSurface(realitykit::surface_parameters params) {
     if (leaf.a < 0.5h) { discard_fragment(); }
     half grey = leaf.r / max(leaf.a, 0.01h);
     float tint = level.x / 7.0, height = level.y / 7.0;
-    half3 color = mix(paint(params, Paint::foliage), paint(params, Paint::foliageLight), half(tint));
-    color *= grey * half(0.6 + 0.5 * height);
+    // custom_parameter x: 3 broadleaf, 4 conifer needles.
+    bool needles = params.uniforms().custom_parameter().x > 3.5;
+    half3 dark = needles ? paint(params, Paint::conifer) * 0.75h : paint(params, Paint::foliage);
+    half3 light = needles ? paint(params, Paint::conifer) * 1.3h : paint(params, Paint::foliageLight);
+    half3 color = mix(dark, light, half(tint)) * grey * half(0.6 + 0.5 * height);
     params.surface().set_specular(0.12h);
     finish(params, color, 0.75h);
 }

@@ -43,7 +43,7 @@ nonisolated enum Grass {
                 guard keep < patchiness else { continue }
                 if let road = map.nearestRoad(x: x, y: y), road.distanceM < WorldMap.roadHalfWidth + 0.9 { continue }
                 let sample = ground.sample(x, y)
-                guard sample.height > 3.5, sample.height < 900, sample.normalY > 0.82 else { continue }
+                guard sample.height > 3.5, sample.height < 1250, sample.normalY > 0.82 else { continue }
                 let base = SIMD3(Float(x), Float(sample.height - 0.02), Float(-y))
                 // Verges and rough patches grow long and go to seed; the rest is grazed short.
                 let roadside = map.nearestRoad(x: x, y: y)?.distanceM ?? 99

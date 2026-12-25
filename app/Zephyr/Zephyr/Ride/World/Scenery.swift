@@ -12,6 +12,7 @@ import ZephyrKit
 nonisolated struct SceneryMeshes: Sendable {
     var foliage = WorldMesh()
     var leaves = WorldMesh()
+    var needles = WorldMesh()
     var conifer = WorldMesh()
     var trunk = WorldMesh()
     var rock = WorldMesh()
@@ -19,12 +20,13 @@ nonisolated struct SceneryMeshes: Sendable {
     var roof = WorldMesh()
 
     var triangleCount: Int {
-        [foliage, leaves, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
+        [foliage, leaves, needles, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
     }
 
     mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
         foliage.append(other.foliage, transform: transform)
         leaves.append(other.leaves, transform: transform)
+        needles.append(other.needles, transform: transform)
         conifer.append(other.conifer, transform: transform)
         trunk.append(other.trunk, transform: transform)
         rock.append(other.rock, transform: transform)

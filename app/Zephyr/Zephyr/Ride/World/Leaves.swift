@@ -62,6 +62,33 @@ nonisolated enum Leaves {
 
 /// A cluster of leaves on a twig, drawn once: grey for the shader to tint, alpha where there's leaf.
 nonisolated enum LeafTexture {
+    /// Needles: a few sprigs of thin strokes radiating from their twigs, for conifers.
+    static func needles(size: Int = 512, seed: UInt64 = 9) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        var rng = SeededRandom(seed: seed)
+        let s = Double(size)
+        context.setLineCap(.round)
+        for _ in 0..<14 {
+            let start = CGPoint(x: Double.random(in: 0.15...0.85, using: &rng) * s, y: Double.random(in: 0.15...0.85, using: &rng) * s)
+            let a = Double.random(in: 0..<(2 * .pi), using: &rng), length = Double.random(in: 0.25...0.4, using: &rng) * s
+            for k in 0..<26 {
+                let t = Double(k) / 26, twig = CGPoint(x: start.x + cos(a) * length * t, y: start.y + sin(a) * length * t)
+                let grey = Double.random(in: 0.5...0.95, using: &rng)
+                context.setStrokeColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1))
+                context.setLineWidth(3)
+                for side: Double in [-1, 1] {
+                    let b = a + side * Double.random(in: 0.6...1.1, using: &rng), n = (1 - t * 0.6) * s * 0.07
+                    context.move(to: twig)
+                    context.addLine(to: CGPoint(x: twig.x + cos(b) * n, y: twig.y + sin(b) * n))
+                    context.strokePath()
+                }
+            }
+        }
+        return context.makeImage()
+    }
+
     static func image(size: Int = 512, leaves: Int = 110, seed: UInt64 = 7) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,

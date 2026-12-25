@@ -188,7 +188,7 @@ final class WorldScene {
         let parts: [Part] = [
             Part(geometry.terrain, materials.terrain, false), Part(geometry.road, materials.road, false),
             Part(geometry.scenery.foliage, materials.foliage, casts), Part(geometry.scenery.leaves, materials.leaves, casts),
-            Part(geometry.scenery.conifer, materials.conifer, casts),
+            Part(geometry.scenery.needles, materials.needles, casts), Part(geometry.scenery.conifer, materials.conifer, casts),
             Part(geometry.scenery.trunk, materials.trunk, casts), Part(geometry.scenery.rock, materials.rock, casts),
             Part(geometry.scenery.wall, materials.wall, casts), Part(geometry.scenery.roof, materials.roof, casts)
         ]

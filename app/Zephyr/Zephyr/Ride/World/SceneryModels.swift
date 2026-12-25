@@ -107,7 +107,18 @@ nonisolated extension Scenery {
         radii.append([0.02, 0.02])
         var crown = WorldMesh.loft(path, radii: radii, sides: detailed ? 10 : 5, up: [0, 0, 1])
         crown.setHeightUV(tint: 0.35 + Float(variant) * 0.3)
-        out.conifer.append(crown)
+        guard detailed else {
+            out.conifer.append(crown)
+            return out
+        }
+        // A slimmer solid core, with drooping sprigs of needles round each tier.
+        out.conifer.append(crown.transformed(simd_float4x4(diagonal: [0.8, 1, 0.8, 1]), offset: .zero))
+        let lobes = (0..<tiers).map { t -> Leaves.Lobe in
+            let f = Float(t) / Float(tiers), r = 2.9 * (1 - f * 0.85)
+            return .init(center: [0, 2.2 + f * (height - 3), 0], radii: [r, 1.1 - f * 0.4, r], tint: 0.3 + f * 0.5)
+        }
+        out.needles = Leaves.canopy(lobes, middle: [0, height * 0.45, 0], cardsPerSquareMetre: 1.3, size: 1.2...1.9,
+                                    seed: 41 + UInt64(variant))
         return out
     }
 

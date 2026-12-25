@@ -21,6 +21,7 @@ final class WorldMaterials {
     let conifer: any RealityKit.Material
     let grass: any RealityKit.Material
     let leaves: any RealityKit.Material
+    let needles: any RealityKit.Material
     let trunk: any RealityKit.Material
     let rock: any RealityKit.Material
     let wall: any RealityKit.Material
@@ -61,6 +62,8 @@ final class WorldMaterials {
                           palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.grass)), isMetallic: false)
         leaves = Self.card("leafCardSurface", image: LeafTexture.image(), value: [3, 0.14, 1, 0], library: library,
                            palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.foliage)), isMetallic: false)
+        needles = Self.card("leafCardSurface", image: LeafTexture.needles(), value: [4, 0.08, 1, 0], library: library,
+                            palette: palette) ?? SimpleMaterial(color: .init(Theme.World.paint(.conifer)), isMetallic: false)
         trunk = solid(Theme.World.trunk, roughness: 0.9)
         rock = solid(Theme.World.paint(.rock), roughness: 0.85)
         wall = solid(Theme.World.wall, roughness: 0.8)
