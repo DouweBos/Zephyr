@@ -39,9 +39,9 @@ final class WorldScene {
         camera.camera.fieldOfViewInDegrees = 60
         camera.camera.near = 0.15
         camera.camera.far = 40_000
-        sun.light.intensity = 5500
+        sun.light.intensity = 9000
         sun.light.color = .init(Theme.World.sun)
-        sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 70, depthBias: 1.5)
+        sun.shadow = DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: 60), depthBias: 1.2)
         sun.look(at: .zero, from: WorldMaterials.sunDirection * 100, relativeTo: nil)
         if let dome = WorldMesh.skyDome(radius: 30_000).resource(named: "sky") {
             sky.model = ModelComponent(mesh: dome, materials: [UnlitMaterial(color: .init(Theme.World.sky))])
@@ -84,10 +84,13 @@ final class WorldScene {
             sky.model?.materials = [material]
         }
         environment = try? EnvironmentResource(equirectangular: image)
-        onEnvironment?(environment)
+        guard let environment else { return }
+        // The sky fills the shade at about a third of its full strength, so the low sun's shadows read as in late light.
+        root.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: Self.skyLight))
+        root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
     }
 
-    var onEnvironment: ((EnvironmentResource?) -> Void)?
+    static let skyLight: Float = -1.1
 
     /// Moves everything to the rider's place on the road; `dt` smooths the camera.
     func update(route: Route, distance: Double, cadence: Double, speed: Double, dt: Float) {

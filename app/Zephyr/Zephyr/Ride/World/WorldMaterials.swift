@@ -25,8 +25,9 @@ final class WorldMaterials {
     let wall: any RealityKit.Material
     let roof: any RealityKit.Material
 
-    /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows.
-    static let sunDirection = simd_normalize(SIMD3<Float>(-0.45, 0.5, 0.74))
+    /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
+    /// so shadows run long across the road as in late afternoon.
+    static let sunDirection = simd_normalize(SIMD3<Float>(-0.62, 0.34, 0.7))
 
     init() {
         let palette = Self.paletteTexture()

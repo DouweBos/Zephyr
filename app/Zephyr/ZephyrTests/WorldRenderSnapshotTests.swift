@@ -105,7 +105,6 @@ struct WorldRenderSnapshotTests {
         renderer.entities.append(scene.root)
         renderer.activeCamera = scene.camera
         renderer.cameraSettings.colorBackground = .color(CGColor(srgbRed: 0.6, green: 0.75, blue: 0.9, alpha: 1))
-        renderer.lighting.resource = scene.environment
         renderer.cameraSettings.isToneMappingEnabled = true
         let device = try #require(MTLCreateSystemDefaultDevice())
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: width, height: height,

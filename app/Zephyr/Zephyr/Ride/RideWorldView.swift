@@ -17,14 +17,13 @@ struct RideWorldView: View {
     var title = "Zephyr Ride"
     @State private var scene: WorldScene?
     @State private var subscription: EventSubscription?
-    @State private var environment: EnvironmentResource?
 
     var body: some View {
         RealityView { content in
             let scene = WorldScene()
             content.add(scene.root)
             content.camera = .virtual
-            scene.onEnvironment = { environment = $0 }
+            content.renderingEffects.antialiasing = .multisample4X
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), dt: 1)
             subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 MainActor.assumeIsolated {
@@ -33,9 +32,6 @@ struct RideWorldView: View {
                 }
             }
             self.scene = scene
-        } update: { content in
-            // The painted sky lights the scene once it's ready.
-            if let environment { content.environment = .skybox(environment) }
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
         .accessibilityLabel("The road ahead on \(title)")
