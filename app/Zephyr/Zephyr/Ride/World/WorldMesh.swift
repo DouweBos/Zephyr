@@ -60,12 +60,23 @@ nonisolated struct WorldMesh: Sendable {
     @MainActor
     func resource(named name: String) -> MeshResource? {
         guard !isEmpty else { return nil }
+        return try? MeshResource.generate(from: [descriptor(named: name)])
+    }
+
+    /// Built off the main actor, so streaming tiles in doesn't hold up a frame.
+    func makeResource(named name: String) async -> MeshResource? {
+        guard !isEmpty else { return nil }
+        return try? await MeshResource(from: [descriptor(named: name)])
+    }
+
+    func descriptor(named name: String, material: UInt32 = 0) -> MeshDescriptor {
         var descriptor = MeshDescriptor(name: name)
+        descriptor.materials = .allFaces(material)
         descriptor.positions = MeshBuffers.Positions(positions)
         descriptor.normals = MeshBuffers.Normals(normals)
         descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(uvs)
         descriptor.primitives = .triangles(indices)
-        return try? MeshResource.generate(from: [descriptor])
+        return descriptor
     }
 }
 

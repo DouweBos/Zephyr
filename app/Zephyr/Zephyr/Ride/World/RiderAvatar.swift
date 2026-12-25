@@ -48,44 +48,37 @@ final class RiderAvatar {
         let skin = Self.pbr(kit.skin, roughness: 0.6)
         let white = Self.pbr(Theme.World.helmet, roughness: 0.4, clearcoat: 0.6)
 
-        add(Self.frameMesh(), frame)
-        add(Self.cockpitMesh(), dark)
+        // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
+        let body = RiderBody.meshes.map { cover, mesh in (mesh, cover == .jersey ? jersey : cover == .bibs ? bibs : skin) }
+        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark)] + body
+                                 + [(Self.helmetMesh(), white), (Self.glassesMesh(), bibs)]))
+        let wheelModel = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal)])
         for axle in [Self.rearAxle, Self.frontAxle] {
-            let wheel = Entity()
+            let wheel = wheelModel.clone(recursive: false)
             wheel.position = axle
-            wheel.addChild(ModelEntity(mesh: Self.resource(Self.tyreMesh(), "tyre"), materials: [dark]))
-            wheel.addChild(ModelEntity(mesh: Self.resource(Self.rimAndSpokes(), "rim"), materials: [metal]))
             root.addChild(wheel)
             wheels.append(wheel)
         }
         crankArm.position = Self.bottomBracket
-        crankArm.addChild(ModelEntity(mesh: Self.resource(Self.crankMesh(), "crank"), materials: [metal]))
+        crankArm.addChild(Self.model([(Self.crankMesh(), metal)]))
         root.addChild(crankArm)
-
-        for (cover, mesh) in RiderBody.meshes {
-            add(mesh, cover == .jersey ? jersey : cover == .bibs ? bibs : skin)
-        }
-        add(Self.helmetMesh(), white)
-        add(Self.glassesMesh(), bibs)
 
         // Muscle profiles along each segment (side, depth): the quads swell above the knee, the calf below it.
         let thigh: [SIMD2<Float>] = [[0.08, 0.075], [0.083, 0.083], [0.075, 0.078], [0.062, 0.066], [0.05, 0.052]]
         // The shorts' leg ends a hand above the knee; skin below.
-        let thighMesh = Self.resource(Self.limb(length: Self.thighLength * 0.72, profile: Array(thigh.prefix(4)), capEnd: false), "thigh")
-        let kneeMesh = Self.resource(Self.limb(length: Self.thighLength * 0.28, profile: Array(thigh.suffix(2)) .map { $0 * 0.97 },
-                                               capStart: false)
-            .transformed(matrix_identity_float4x4, offset: [0, 0, -Self.thighLength * 0.72]), "knee")
-        let shinMesh = Self.resource(Self.limb(length: Self.shinLength,
-                                               profile: [[0.048, 0.05], [0.05, 0.06], [0.048, 0.056], [0.036, 0.038], [0.03, 0.03]]), "shin")
-        let sockMesh = Self.resource(Self.sock(), "sock")
-        let shoeMesh = Self.resource(.ellipsoid([0, 0.0, -0.06], radii: [0.045, 0.04, 0.13], rings: 6, segments: 10), "shoe")
+        let thighModel = Self.model([
+            (Self.limb(length: Self.thighLength * 0.72, profile: Array(thigh.prefix(4)), capEnd: false), bibs),
+            (Self.limb(length: Self.thighLength * 0.28, profile: Array(thigh.suffix(2)) .map { $0 * 0.97 }, capStart: false)
+                .transformed(matrix_identity_float4x4, offset: [0, 0, -Self.thighLength * 0.72]), skin)
+        ])
+        let shinModel = Self.model([
+            (Self.limb(length: Self.shinLength, profile: [[0.048, 0.05], [0.05, 0.06], [0.048, 0.056], [0.036, 0.038], [0.03, 0.03]]), skin),
+            (Self.sock(), white)
+        ])
+        let shoeModel = Self.model([(.ellipsoid([0, 0.0, -0.06], radii: [0.045, 0.04, 0.13], rings: 6, segments: 10), dark)])
         for _ in 0..<2 {
-            let thigh = Entity(), shin = Entity(), shoe = Entity()
-            thigh.addChild(ModelEntity(mesh: thighMesh, materials: [bibs]))
-            thigh.addChild(ModelEntity(mesh: kneeMesh, materials: [skin]))
-            shin.addChild(ModelEntity(mesh: shinMesh, materials: [skin]))
-            shin.addChild(ModelEntity(mesh: sockMesh, materials: [white]))
-            shoe.addChild(ModelEntity(mesh: shoeMesh, materials: [dark]))
+            let thigh = thighModel.clone(recursive: false), shin = shinModel.clone(recursive: false)
+            let shoe = shoeModel.clone(recursive: false)
             [thigh, shin, shoe].forEach { root.addChild($0) }
             thighs.append(thigh)
             shins.append(shin)
@@ -94,12 +87,12 @@ final class RiderAvatar {
         pedal(crank: 0, speed: 0, dt: 0)
     }
 
-    private func add(_ mesh: WorldMesh, _ material: any RealityKit.Material) {
-        root.addChild(ModelEntity(mesh: Self.resource(mesh, "part"), materials: [material]))
-    }
-
-    static func resource(_ mesh: WorldMesh, _ name: String) -> MeshResource {
-        mesh.resource(named: name) ?? .generateBox(size: 0.01)
+    /// One entity, one mesh part per material.
+    static func model(_ parts: [(WorldMesh, any RealityKit.Material)]) -> ModelEntity {
+        let parts = parts.filter { !$0.0.isEmpty }
+        let descriptors = parts.enumerated().map { i, part in part.0.descriptor(named: "part", material: UInt32(i)) }
+        let mesh = (try? MeshResource.generate(from: descriptors)) ?? .generateBox(size: 0.01)
+        return ModelEntity(mesh: mesh, materials: parts.map(\.1))
     }
 
     /// `sheen` gives fabric its soft rim of light.

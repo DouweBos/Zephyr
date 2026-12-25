@@ -70,6 +70,21 @@ final class WorldMaterials {
         roof = solid(Theme.World.roof, roughness: 0.7)
     }
 
+    func material(for part: TilePart) -> any RealityKit.Material {
+        switch part {
+        case .terrain: terrain
+        case .road: road
+        case .foliage: foliage
+        case .leaves: leaves
+        case .needles: needles
+        case .conifer: conifer
+        case .trunk: trunk
+        case .rock: rock
+        case .wall: wall
+        case .roof: roof
+        }
+    }
+
     /// Alpha-tested cards (grass, leaves): a drawn grey texture the shader tints, swaying in the wind.
     static func card(_ shader: String, image: CGImage?, value: SIMD4<Float>, library: (any MTLLibrary)?,
                      palette: TextureResource?) -> CustomMaterial? {

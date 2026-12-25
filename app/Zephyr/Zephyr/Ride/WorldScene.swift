@@ -143,24 +143,22 @@ final class WorldScene {
         for key in missing.prefix(max(0, Self.maxBuilds - building.count)) {
             building.insert(key)
             Task.detached(priority: key.level == 0 ? .userInitiated : .utility) {
-                let geometry = TerrainTiles.build(key)
-                await MainActor.run { [weak self] in self?.install(geometry) }
+                let built = await BuiltTile.make(TerrainTiles.build(key))
+                await MainActor.run { [weak self] in self?.install(built) }
             }
         }
-        // Old tiles stay until their replacements are in, so the ground never opens up.
-        if building.isEmpty {
-            for key in tiles.keys where !wanted.contains(key) {
-                tiles[key]?.removeFromParent()
-                tiles[key] = nil
-            }
+        // Old tiles stay until their level's replacements are in, so the ground never opens up.
+        for key in tiles.keys where !wanted.contains(key) && !building.contains(where: { $0.level == key.level }) {
+            tiles[key]?.removeFromParent()
+            tiles[key] = nil
         }
 
         let wantedGrass = GrassKey.wanted(around: x, y)
         for key in wantedGrass.subtracting(grass.keys).subtracting(buildingGrass) where buildingGrass.count < 2 {
             buildingGrass.insert(key)
             Task.detached(priority: .utility) {
-                let mesh = Grass.build(key)
-                await MainActor.run { [weak self] in self?.installGrass(key, mesh) }
+                let resource = await Grass.build(key).makeResource(named: "grass")
+                await MainActor.run { [weak self] in self?.installGrass(key, resource) }
             }
         }
         for key in grass.keys where !wantedGrass.contains(key) {
@@ -174,38 +172,26 @@ final class WorldScene {
     }
 
     func install(_ geometry: TileGeometry) {
-        building.remove(geometry.key)
+        install(BuiltTile(geometry))
+    }
+
+    func install(_ built: BuiltTile) {
+        building.remove(built.key)
         let entity = Entity()
-        let casts = geometry.key.level == 0
-        struct Part {
-            let mesh: WorldMesh, material: any RealityKit.Material, castsShadow: Bool
-            init(_ mesh: WorldMesh, _ material: any RealityKit.Material, _ castsShadow: Bool) {
-                self.mesh = mesh
-                self.material = material
-                self.castsShadow = castsShadow
-            }
-        }
-        let parts: [Part] = [
-            Part(geometry.terrain, materials.terrain, false), Part(geometry.road, materials.road, false),
-            Part(geometry.scenery.foliage, materials.foliage, casts), Part(geometry.scenery.leaves, materials.leaves, casts),
-            Part(geometry.scenery.needles, materials.needles, casts), Part(geometry.scenery.conifer, materials.conifer, casts),
-            Part(geometry.scenery.trunk, materials.trunk, casts), Part(geometry.scenery.rock, materials.rock, casts),
-            Part(geometry.scenery.wall, materials.wall, casts), Part(geometry.scenery.roof, materials.roof, casts)
-        ]
-        for part in parts {
-            guard let resource = part.mesh.resource(named: "tile") else { continue }
-            let model = ModelEntity(mesh: resource, materials: [part.material])
-            if !part.castsShadow { model.components.set(DynamicLightShadowComponent(castsShadow: false)) }
+        for (mesh, casts) in [(built.ground, false), (built.scenery, built.key.level == 0)] {
+            guard let mesh else { continue }
+            let model = ModelEntity(mesh: mesh.resource, materials: mesh.parts.map(materials.material(for:)))
+            if !casts { model.components.set(DynamicLightShadowComponent(castsShadow: false)) }
             entity.addChild(model)
         }
         root.addChild(entity)
-        tiles[geometry.key]?.removeFromParent()
-        tiles[geometry.key] = entity
+        tiles[built.key]?.removeFromParent()
+        tiles[built.key] = entity
     }
 
-    func installGrass(_ key: GrassKey, _ mesh: WorldMesh) {
+    func installGrass(_ key: GrassKey, _ resource: MeshResource?) {
         buildingGrass.remove(key)
-        guard let resource = mesh.resource(named: "grass") else { return }
+        guard let resource else { return }
         let model = ModelEntity(mesh: resource, materials: [materials.grass])
         model.components.set(DynamicLightShadowComponent(castsShadow: false))
         root.addChild(model)
@@ -218,7 +204,9 @@ final class WorldScene {
         for key in TileKey.wanted(around: x, y) where levels.contains(key.level) && tiles[key] == nil {
             install(TerrainTiles.build(key))
         }
-        for key in GrassKey.wanted(around: x, y) where grass[key] == nil { installGrass(key, Grass.build(key)) }
+        for key in GrassKey.wanted(around: x, y) where grass[key] == nil {
+            installGrass(key, Grass.build(key).resource(named: "grass"))
+        }
     }
 
     func cycleCamera() {

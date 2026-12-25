@@ -22,11 +22,12 @@ final class ZephyrRideSession {
     let ftp: Double
     private(set) var phase: Phase = .ready
     private(set) var isPaused = false
+    // The world reads these every frame; views refresh with the once-a-second readout, so the HUD doesn't re-render at 20 Hz.
     /// Metres ridden since the start, laps included.
-    private(set) var distance: Double
+    @ObservationIgnored private(set) var distance: Double
     /// m/s.
-    private(set) var speed = 0.0
-    private(set) var climbed = 0.0
+    @ObservationIgnored private(set) var speed = 0.0
+    @ObservationIgnored private(set) var climbed = 0.0
     private(set) var player: WorkoutPlayer?
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
