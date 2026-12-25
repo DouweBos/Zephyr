@@ -117,6 +117,10 @@ func _own_models() -> void:
 	own_models[Kind.BROADLEAF] = broadleaf
 	own_models[Kind.POPLAR] = poplars
 	own_models[Kind.SHRUB] = shrubs
+	var conifers: Array[Mesh] = []
+	for v in 2:
+		conifers.append(Look.tree(gen + "conifer_%d.glb" % v, "pine_bark", Color(0.5, 0.66, 0.42), "conifer"))
+	own_models[Kind.CONIFER] = conifers
 	own_models[Kind.ROCK] = Look.meshes(Look.PH + "models/rock_moss_set_01/rock_moss_set_01_1k.gltf")
 
 

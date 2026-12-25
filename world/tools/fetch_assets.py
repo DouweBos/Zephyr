@@ -41,6 +41,7 @@ TEXTURES = [
     ("tree_small_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
     ("island_tree_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
     ("fir_sapling", "2k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
+    ("fir_sapling_medium", "2k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
 ]
 MODELS = [
     ("island_tree_02", "1k"),

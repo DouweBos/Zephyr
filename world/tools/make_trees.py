@@ -28,15 +28,19 @@ SPECIES = {
     # A broad lime or oak by the road: a clear trunk, then a rounded crown of spreading limbs.
     "broadleaf": Species(height=4.2, trunk_radius=0.32, levels=3, children=(9, 7, 6), angle=(52, 45, 40),
                          length=(5.6, 2.6, 1.1), start=(0.45, 0.2, 0.15), droop=(0.0, 0.04, 0.12, 0.2), up=(0.3, 0.25, 0.1, 0.0),
-                         leaf_size=(0.75, 1.05), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 7.5, 0)),
+                         leaf_size=(0.75, 1.05), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 7.5)),
     # A Lombardy poplar: one tall leader with short, steep branches all the way up.
     "poplar": Species(height=19.0, trunk_radius=0.3, levels=2, children=(46, 5), angle=(22, 30),
                       length=(2.6, 0.9), start=(0.12, 0.1), droop=(0.0, 0.0, 0.05), up=(0.6, 0.5, 0.2),
-                      leaf_size=(0.65, 0.9), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 11, 0), taper_children=True),
+                      leaf_size=(0.65, 0.9), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 0, 11), taper_children=True),
+    # A spruce or fir up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
+    "conifer": Species(height=13.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
+                       length=(4.0, 1.0), start=(0.1, 0.2), droop=(0.0, 0.16, 0.22), up=(0.7, -0.02, 0.0),
+                       leaf_size=(1.0, 1.4), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 7), cone=True, face_up=0.9),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
                      length=(1.8, 0.8), start=(0.0, 0.2), droop=(0.0, 0.08, 0.15), up=(0.3, 0.3, 0.1),
-                     leaf_size=(0.55, 0.8), leaf_every=0.17, leaf_levels=(1, 2), crown=(0, 1.0, 0)),
+                     leaf_size=(0.55, 0.8), leaf_every=0.17, leaf_levels=(1, 2), crown=(0, 0, 1.0)),
 }
 
 
@@ -116,6 +120,8 @@ def tree(sp, seed):
                 a = math.radians(sp.angle[level - 1] + rng.uniform(-10, 10))
                 cd = (d * math.cos(a) + side * math.sin(a)).normalized()
                 scale = 1.0 - 0.55 * t if getattr(sp, "taper_children", False) or level > 1 else 1.0 - 0.3 * t
+                if getattr(sp, "cone", False) and level == 1:
+                    scale = max(0.06, 1.05 - t)
                 length = sp.length[level - 1] * scale * rng.uniform(0.8, 1.2)
                 child = grow(p, cd, length, max(r * 0.55, 0.012), level, sp, rng, step=0.25 if level > 1 else 0.35)
                 nxt.append(child)
@@ -169,6 +175,8 @@ def leaf_cards(branches, sp, rng):
             # The card's up runs out along the twig; it faces roughly away from the crown, turned at random.
             up = (d + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.4)))).normalized()
             facing = (out + Vector((rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(-0.3, 0.6)))).normalized()
+            # Conifer sprays lie flat-ish, needles to the sky.
+            facing = (facing + Vector((0, 0, getattr(sp, "face_up", 0.0)))).normalized()
             right = up.cross(facing).normalized()
             if right.length < 0.1:
                 continue
@@ -229,7 +237,7 @@ def build(name, sp, seed):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    plan = [("broadleaf", 3), ("poplar", 2), ("shrub", 2)]
+    plan = [("broadleaf", 3), ("poplar", 2), ("shrub", 2), ("conifer", 2)]
     for species, variants in plan:
         for v in range(variants):
             bpy.ops.wm.read_factory_settings(use_empty=True)

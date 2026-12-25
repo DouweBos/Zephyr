@@ -166,7 +166,7 @@ static func foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float) ->
 
 
 ## A generated tree's mesh with bark and leaf materials, by the surfaces' material names.
-static func tree(path: String, bark: String, tint: Color) -> Mesh:
+static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf") -> Mesh:
 	var mesh: Mesh = meshes(path)[0]
 	for i in mesh.get_surface_count():
 		var name := mesh.surface_get_material(i).resource_name
@@ -175,8 +175,8 @@ static func tree(path: String, bark: String, tint: Color) -> Mesh:
 		else:
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/foliage.gdshader")
-			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/broadleaf_color.png"))
-			m.set_shader_parameter("normal_tex", load(GEN + "foliage/broadleaf_normal.png"))
+			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.png" % foliage))
+			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.png" % foliage))
 			m.set_shader_parameter("tint", tint)
 			m.set_shader_parameter("alpha_cut", 0.45)
 			m.set_shader_parameter("sway", 0.06)
