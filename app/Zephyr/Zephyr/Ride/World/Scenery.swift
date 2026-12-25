@@ -118,7 +118,10 @@ nonisolated enum Scenery {
         if polder > 0.5 {
             // Poplars in rows along the roads, every other cell.
             if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(kind: .poplar, near: poplar, far: poplarFar) }
-            return roll < 0.004 ? .broadleaf(Int(pick * 3)) : nil
+            // Tree lines along every fourth ditch between the parcels, and the odd tree out in the fields.
+            let ditch = (x / 70).rounded()
+            if abs(x - ditch * 70) < 5, Int(ditch) % 4 == 0, roll < 0.6 { return .broadleaf(Int(pick * 997) % 3) }
+            return roll < 0.01 ? .broadleaf(Int(pick * 3)) : nil
         }
         let slope = slopeAt(x: x, y: y, h: h)
         if slope > 0.5 || h > 1150 {
@@ -130,7 +133,7 @@ nonisolated enum Scenery {
         if roadside < 24, patch > 0.56, roll < 0.3 { return .shrub(Int(pick * 997) % shrubs.count) }
         let forest = IslandTerrain.forest(x: x, y: y, elevationM: h) * (0.35 + 1.1 * smoothstep(0.25, 0.6, clump))
         let hedgerow = roadside > 9 && roadside < 13 && patch > 0.48 ? 0.2 : 0
-        guard roll < forest * 0.8 + 0.012 + hedgerow else {
+        guard roll < forest * 0.8 + 0.022 + hedgerow else {
             return roll > 0.995 && slope > 0.2 ? .rock(Int(pick * 3)) : nil
         }
         let coniferShare = smoothstep(350, 700, h)

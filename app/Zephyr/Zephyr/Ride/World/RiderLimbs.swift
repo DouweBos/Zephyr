@@ -27,7 +27,7 @@ nonisolated enum RiderLimbs {
         for side: Float in [-1, 1] {
             s.add(ellipsoid([side * 0.045, 0.008, -0.23], [0.04, 0.045, 0.16]), blend: 0.035, cover)
             s.add(ellipsoid([side * 0.034, 0.024, -0.38], [0.034, 0.03, 0.05]), blend: 0.025, cover)
-            s.add(ellipsoid([side * 0.034, 0, -length], [0.025, 0.03, 0.03]), blend: 0.02, .skin)
+            s.add(ellipsoid([side * 0.03, 0, -length], [0.02, 0.025, 0.026]), blend: 0.02, .skin)
         }
         s.add(ellipsoid([0, 0.04, -length], [0.026, 0.016, 0.026]), blend: 0.02, .skin)
         return s.mesh(min: [-0.12, -0.11, -length - 0.06], max: [0.12, 0.11, 0.1], cell: 0.005)
@@ -42,7 +42,7 @@ nonisolated enum RiderLimbs {
             return p.z > cuff ? .skin : p.z > cuff - 0.012 ? .accent : .sock
         }
         s.add(.capsule([0, 0, 0], [0, 0, -length], 0.045, 0.029), blend: 0.03, cover)
-        s.add(ellipsoid([0, -0.01, 0.0], [0.045, 0.045, 0.04]), blend: 0.03, cover)
+        s.add(ellipsoid([0, -0.008, 0.0], [0.038, 0.038, 0.034]), blend: 0.03, cover)
         s.add(ellipsoid([0, 0.02, -0.22], [0.04, 0.03, 0.1]), blend: 0.03, cover)
         s.add(.capsule([0, -0.034, -0.03], [0, -0.03, -0.36], 0.015, 0.013), blend: 0.03, cover)
         s.add(.capsule([0, 0.03, -0.3], [0, 0.03, -length + 0.01], 0.014, 0.013), blend: 0.025, cover)

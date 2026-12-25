@@ -42,13 +42,12 @@ nonisolated enum RiderBody {
         pelvis + spine * spineLength * f + SIMD3(x, 0, 0) + back * out
     }
 
-    /// Jersey panels by position: darker sides, a band across the back, the pockets' hem, a collar and the zip.
+    /// Jersey panels by position: a band across the back, the pockets' hem, a collar and the zip.
     static func torsoCover(_ p: SIMD3<Float>) -> RiderCover {
         if p.y < RiderAvatar.hip.y + 0.06 { return .bibs }
         let f = simd_dot(p - pelvis, spine) / spineLength, out = simd_dot(p - pelvis, back)
         if f > 1.03 { return .accent }
         if abs(p.x) < 0.006, out < -0.04 { return .strap }
-        if abs(p.x) > 0.174, (0.3...0.88).contains(f) { return .accent }
         if out > 0.02, (0.55...0.61).contains(f) || (0.255...0.272).contains(f) { return .accent }
         return .jersey
     }
