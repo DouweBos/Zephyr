@@ -75,7 +75,7 @@ nonisolated enum RiderBody {
         return s.mesh(min: [-0.36, 0.82, -0.62], max: [0.36, 1.44, 0.46], cell: 0.006)
     }
 
-    static let hoods = RiderAvatar.headTop + SIMD3(0, 0.06, -0.19)
+    static let hoods = RiderAvatar.headTop + SIMD3(0, 0.03, -0.17)
 
     static func arm(_ s: inout Sculpt<RiderCover>, side: Float) {
         let shoulder = RiderAvatar.shoulder + SIMD3(side * 0.19, -0.02, 0.02)
@@ -102,22 +102,24 @@ nonisolated enum RiderBody {
     /// Gloved hands on the hoods, fingers wrapped round the lever, short fingers bare.
     static func hands() -> [RiderCover: WorldMesh] {
         var s = Sculpt<RiderCover>()
+        // The palm rests on top of the hood.
+        let p = hoods + SIMD3<Float>(0, 0.025, 0.012)
         for side: Float in [-1, 1] {
             let x = side * 0.205
-            let palm = SIMD3<Float>(x, 0.955, -0.548)
+            let palm = SIMD3<Float>(x, p.y, p.z)
             s.add(ellipsoid(palm, [0.038, 0.02, 0.048]), blend: 0.012, .glove)
             s.add(.capsule(palm + SIMD3(0, 0.006, 0.05), palm + SIMD3(0, 0.002, 0.01), 0.026, 0.03), blend: 0.015, .glove)
             for i in 0..<4 {
-                let z = -0.566 - Float(i) * 0.0155, r: Float = i == 3 ? 0.0075 : 0.0088
-                let knuckle = SIMD3<Float>(x - side * 0.022, 0.958, z), middle = SIMD3<Float>(x - side * 0.04, 0.935, z - 0.003)
-                let tip = SIMD3<Float>(x - side * 0.03, 0.91, z - 0.004)
-                s.add(.capsule(knuckle, middle, r, r * 0.95), blend: 0.006) { $0.y > 0.94 ? .glove : .skin }
+                let z = p.z - 0.018 - Float(i) * 0.0155, r: Float = i == 3 ? 0.0075 : 0.0088
+                let knuckle = SIMD3<Float>(x - side * 0.022, p.y + 0.003, z), middle = SIMD3<Float>(x - side * 0.04, p.y - 0.02, z - 0.003)
+                let tip = SIMD3<Float>(x - side * 0.03, p.y - 0.045, z - 0.004)
+                s.add(.capsule(knuckle, middle, r, r * 0.95), blend: 0.006) { $0.y > p.y - 0.015 ? .glove : .skin }
                 s.add(.capsule(middle, tip, r * 0.95, r * 0.85), blend: 0.005, .skin)
             }
-            s.add(.capsule(palm + SIMD3(side * 0.03, -0.004, 0.02), SIMD3(x + side * 0.032, 0.925, -0.57), 0.011, 0.009),
+            s.add(.capsule(palm + SIMD3(side * 0.03, -0.004, 0.02), SIMD3(x + side * 0.032, p.y - 0.03, p.z - 0.022), 0.011, 0.009),
                   blend: 0.01, .skin)
         }
-        return s.mesh(min: [-0.27, 0.88, -0.64], max: [0.27, 0.99, -0.48], cell: 0.0035)
+        return s.mesh(min: [-0.27, p.y - 0.075, p.z - 0.092], max: [0.27, p.y + 0.035, p.z + 0.068], cell: 0.0035)
     }
 
     static let face: SIMD3<Float> = simd_normalize([0, -0.25, -1])

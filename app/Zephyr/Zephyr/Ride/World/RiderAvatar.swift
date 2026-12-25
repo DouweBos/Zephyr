@@ -25,8 +25,9 @@ final class RiderAvatar {
     nonisolated static let frontAxle = SIMD3<Float>(0, 0.34, -0.5)
     nonisolated static let bottomBracket = SIMD3<Float>(0, 0.27, 0.09)
     nonisolated static let seatCluster = SIMD3<Float>(0, 0.76, 0.225)
-    nonisolated static let headTop = SIMD3<Float>(0, 0.87, -0.37)
-    nonisolated static let headBottom = SIMD3<Float>(0, 0.71, -0.41)
+    // A 56 cm road frame: 39 cm reach, 57 cm stack, 73 degree head tube.
+    nonisolated static let headTop = SIMD3<Float>(0, 0.84, -0.30)
+    nonisolated static let headBottom = SIMD3<Float>(0, 0.687, -0.347)
     nonisolated static let crankLength: Float = 0.17
     nonisolated static let thighLength: Float = 0.45
     nonisolated static let shinLength: Float = 0.44
@@ -210,11 +211,12 @@ extension RiderAvatar {
         }
         mesh.append(.tube(seat, saddle - SIMD3(0, 0.03, 0), radius: 0.014))
         // Stem.
-        mesh.append(.tube(headTop + SIMD3(0, 0.02, 0), headTop + SIMD3(0, 0.035, -0.1), radius: 0.016))
+        mesh.append(.tube(headTop + SIMD3(0, 0.02, 0), headTop + SIMD3(0, 0.035, -0.09), radius: 0.016))
         return mesh
     }
 
-    nonisolated static let saddle = SIMD3<Float>(0, 0.99, 0.3)
+    // The sit bones rest on it, about 8 cm below the hip joint.
+    nonisolated static let saddle = SIMD3<Float>(0, 0.92, 0.3)
 
     /// Bars with drops and hoods, taped dark, and the saddle: wide where the rider sits, a long narrow nose.
     static func cockpitMesh() -> WorldMesh {
@@ -222,7 +224,7 @@ extension RiderAvatar {
         mesh.append(.loft([saddle + SIMD3(0, 0.004, 0.09), saddle + SIMD3(0, -0.004, 0.04), saddle + SIMD3(0, -0.006, -0.05),
                            saddle + SIMD3(0, 0.002, -0.15)],
                           radii: [[0.068, 0.016], [0.06, 0.018], [0.03, 0.016], [0.016, 0.013]], up: [0, 1, 0]))
-        let clamp = headTop + SIMD3(0, 0.035, -0.1)
+        let clamp = headTop + SIMD3(0, 0.035, -0.09)
         mesh.append(.tube(clamp + SIMD3(-0.21, 0, 0), clamp + SIMD3(0.21, 0, 0), radius: 0.013))
         for side: Float in [-1, 1] {
             let x = side * 0.21

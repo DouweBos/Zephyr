@@ -18,15 +18,15 @@ OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
 # Bodies for a varied bunch: MakeHuman's macro sliders.
 VARIANTS = [
     dict(gender=1.0, age=0.45, muscle=0.78, weight=0.3, height=0.55, proportions=0.7),
-    dict(gender=1.0, age=0.6, muscle=0.62, weight=0.45, height=0.72, proportions=0.6),
-    dict(gender=0.0, age=0.42, muscle=0.7, weight=0.35, height=0.5, proportions=0.75),
-    dict(gender=1.0, age=0.5, muscle=0.85, weight=0.42, height=0.38, proportions=0.65),
+    dict(gender=1.0, age=0.6, muscle=0.62, weight=0.45, height=0.61, proportions=0.6),
+    dict(gender=0.0, age=0.42, muscle=0.7, weight=0.35, height=0.76, proportions=0.75),
+    dict(gender=1.0, age=0.5, muscle=0.85, weight=0.42, height=0.48, proportions=0.65),
 ]
 
 # The app's bike and rider (RiderAvatar, metres; -z forward, +y up, x right).
 APP_HIP = Vector((0, 1.0, 0.27))
 APP_BB = Vector((0, 0.27, 0.09))
-APP_PALM = Vector((0.205, 0.955, -0.548))
+APP_PALM = Vector((0.205, 0.895, -0.458))
 CRANK = 0.17
 
 
@@ -99,13 +99,37 @@ def length(rig, name):
     return (pb.tail - pb.head).length
 
 
+def lean(rig, total):
+    """Hinges the rest pose forward by `total` degrees, a third at the pelvis and the rest rounding the back (a
+    pelvis tipped further pushes the glutes up into a hump), the head lifted
+    to look up the road with the eyes 10 degrees down."""
+    for pb in rig.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    update()
+    rotate(rig, "pelvis", Vector((1, 0, 0)), total * 0.3)
+    for name, share in [("spine_01", 0.24), ("spine_02", 0.24), ("spine_03", 0.22)]:
+        rotate(rig, name, Vector((1, 0, 0)), total * share)
+    lift = total - 10
+    # The neck stays near the line of the back; the head tips up at the top of the neck to see the road.
+    rotate(rig, "neck_01", Vector((1, 0, 0)), -lift * 0.3)
+    rotate(rig, "head", Vector((1, 0, 0)), -lift * 0.7)
+
+
+def reach(rig):
+    """How far the left shoulder is from its wrist on the hood, against the arm's length."""
+    hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
+    palm = app_to_rest(Vector((-APP_PALM.x, APP_PALM.y, APP_PALM.z))) + hips - app_to_rest(APP_HIP)
+    wrist = palm + Vector((0.008, 0.07, 0.02))
+    arm = length(rig, "upperarm_l") + length(rig, "lowerarm_l")
+    return (wrist - rig.pose.bones["upperarm_l"].head).length / arm
+
+
 def pose(rig):
-    # Hinge forward at the hips and round the back (74 degrees from upright, as race photos show), then lift the head to the road.
-    rotate(rig, "pelvis", Vector((1, 0, 0)), 35)
-    for name, deg in [("spine_01", 11), ("spine_02", 13), ("spine_03", 15)]:
-        rotate(rig, name, Vector((1, 0, 0)), deg)
-    rotate(rig, "neck_01", Vector((1, 0, 0)), -30)
-    rotate(rig, "head", Vector((1, 0, 0)), -36)
+    # The torso leans until the arms reach the hoods with bent elbows (88% of their length), so each body finds its
+    # own position on the same bike, as a fitted rider would; short riders stop at 66 degrees and straighten their arms.
+    best = min(range(20, 67), key=lambda deg: (lean(rig, deg), abs(reach(rig) - 0.88))[1])
+    lean(rig, best)
+    print("LEAN", best, round(reach(rig), 3))
 
     hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
     offset = hips - app_to_rest(APP_HIP)
@@ -359,11 +383,21 @@ def bake(body, rig):
             bpy.context.view_layer.objects.active = body
             bpy.ops.object.modifier_apply(modifier=m.name)
     bpy.context.view_layer.objects.active = body
+    # Skinning alone pinches the waist and balloons the glutes at the hip's deep flex on the bike: a corrective
+    # smooth, bound to the rest shape, evens out what the bones squash and stretch.
+    cs = body.modifiers.new("corrective", "CORRECTIVE_SMOOTH")
+    cs.rest_source = "BIND"
+    cs.smooth_type = "LENGTH_WEIGHTED"
+    cs.iterations = 14
+    cs.factor = 0.6
+    bpy.ops.object.modifier_move_to_index(modifier=cs.name, index=0)
+    bpy.ops.object.correctivesmooth_bind(modifier=cs.name)
     arm_mod = next(m for m in body.modifiers if m.type == "ARMATURE")
     bpy.ops.object.modifier_copy(modifier=arm_mod.name)
     copy = body.modifiers[-1]
     bpy.ops.object.modifier_move_to_index(modifier=copy.name, index=0)
     bpy.ops.object.modifier_apply(modifier=copy.name)
+    bpy.ops.object.modifier_apply(modifier=cs.name)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="POSE")
     bpy.ops.pose.select_all(action="SELECT")

@@ -48,7 +48,7 @@ func _ready() -> void:
 			replay = arg.substr(9)
 		elif arg.begins_with("--closeup"):
 			var spec := arg.trim_prefix("--closeup").trim_prefix("=").split(":")
-			closeup = "front" if spec[0] == "front" else "side"
+			closeup = spec[0] if spec[0] in ["front", "profile"] else "side"
 			closeup_rider = int(spec[1]) if spec.size() > 1 else 0
 	world_environment = Look.environment(self)
 	sun = Look.sun(self)
@@ -117,6 +117,8 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 					var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
 					if closeup == "front":
 						eye = body.origin + body.basis.x * 0.9 - body.basis.z * 2.3 + Vector3(0, 1.35, 0)
+					elif closeup == "profile":
+						eye = body.origin - body.basis.x * 3.2 + Vector3(0, 0.95, 0)
 					camera.look_at_from_position(eye, body.origin + Vector3(0, 0.95, 0))
 					camera.fov = 40.0
 
