@@ -186,8 +186,9 @@ void roadSurface(realitykit::surface_parameters params) {
 
     // Kerb: precast concrete in 1 m blocks.
     float kerb = smoothstep(4.52, 4.54, across) * smoothstep(4.86, 4.84, across);
-    float joint = smoothstep(0.015, 0.0, abs(fract(along) - 0.5) - 0.48);
-    half3 concrete = paint(params, Paint::roadLine) * half(0.74 + 0.08 * grain) * half(1.0 - 0.35 * joint);
+    float joint = smoothstep(0.485, 0.495, abs(fract(along) - 0.5)) * (0.4 + 0.6 * near);
+    float weather = fbm(wp.xz * 1.3 + 3.1);
+    half3 concrete = paint(params, Paint::roadLine) * half(0.6 + 0.08 * grain + 0.08 * weather) * half(1.0 - 0.55 * joint);
     color = mix(color, concrete, half(kerb));
     // Footpath: clay pavers in stretcher bond, each brick its own shade, dark sand in the joints, moss toward the verge.
     float path = smoothstep(4.86, 4.88, across) * smoothstep(6.9, 6.86, across);
