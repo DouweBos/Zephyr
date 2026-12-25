@@ -87,6 +87,9 @@ func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
 	var mirrors := [Color(0.15, 0.45, 0.95), Color(1.0, 0.45, 0.1), Color(0.95, 0.8, 0.2), Color(0.55, 0.35, 0.9), Color(0.9, 0.2, 0.25)]
 	extras["lens"] = _plain(mirrors[(index * 3 + 1) % mirrors.size()], 0.06, 1.0)
 	extras["lens"].clearcoat_enabled = true
+	extras["strap"] = _plain(Color(0.04, 0.04, 0.045), 0.8, 0.0)
+	# Frames in white or black, against the helmet.
+	extras["frame"] = _plain(Color(0.92, 0.92, 0.9) if index % 2 == 0 else Color(0.03, 0.03, 0.035), 0.3, 0.0)
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = mi.mesh
 		for i in mesh.get_surface_count():
