@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 1
+    static let version: UInt32 = 2
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider
@@ -91,6 +91,7 @@ nonisolated enum WorldLink {
                 out.floats([color.red, color.green, color.blue, surface.roughness, surface.metallic, surface.clearcoat])
                 out.u8(surface.sheen ? 1 : 0)
                 out.u8(surface.finish.rawValue)
+                out.u8(UInt8(surface.cover?.rawValue ?? 255))
                 out.mesh(mesh)
             }
         }

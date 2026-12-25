@@ -56,6 +56,8 @@ final class RiderAvatar {
         /// Fabric's soft rim of light.
         var sheen = false
         var finish = Finish.plain
+        /// What part of the kit or body it is, for renderers that dress a rider of their own.
+        var cover: RiderCover?
     }
 
     /// A rigid piece of the rider or bike: the entity that moves and the meshes it carries.
@@ -127,7 +129,15 @@ final class RiderAvatar {
     }
 
     static func covered(_ meshes: [RiderCover: WorldMesh], _ surfaces: [RiderCover: Surface]) -> [(WorldMesh, Surface)] {
-        RiderCover.allCases.compactMap { cover in meshes[cover].flatMap { mesh in surfaces[cover].map { (mesh, $0) } } }
+        RiderCover.allCases.compactMap { cover in
+            meshes[cover].flatMap { mesh in
+                surfaces[cover].map { surface in
+                    var surface = surface
+                    surface.cover = cover
+                    return (mesh, surface)
+                }
+            }
+        }
     }
 
     /// One entity, one mesh part per material.

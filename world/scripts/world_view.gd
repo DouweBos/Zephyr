@@ -26,11 +26,13 @@ var own_models := {}
 var tiles := {}
 ## Each rider's pieces, in the order the app sends their transforms.
 var riders: Array[Array] = []
+## Each rider's MakeHuman body, when the generated one is there.
+var bodies := {}
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
 ## A replay framed on the lead rider from the side, to look at the riders up close.
-var closeup := false
+var closeup := ""
 
 
 func _ready() -> void:
@@ -43,8 +45,8 @@ func _ready() -> void:
 			shot_path = arg.substr(7)
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
-		elif arg == "--closeup":
-			closeup = true
+		elif arg.begins_with("--closeup"):
+			closeup = "front" if arg == "--closeup=front" else "side"
 	world_environment = Look.environment(self)
 	sun = Look.sun(self)
 	camera.near = 0.15
@@ -101,13 +103,17 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 					var at := p.transform()
 					if r < riders.size() and k < riders[r].size():
 						riders[r][k].transform = at
+				if bodies.has(r):
+					bodies[r].pose(riders[r])
 			sea.position.x = camera.position.x
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():
 				grass.follow(riders[0][0].position)
-				if closeup:
+				if closeup != "":
 					var body: Transform3D = riders[0][0].transform
 					var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
+					if closeup == "front":
+						eye = body.origin + body.basis.x * 0.9 - body.basis.z * 2.3 + Vector3(0, 1.35, 0)
 					camera.look_at_from_position(eye, body.origin + Vector3(0, 0.95, 0))
 					camera.fov = 40.0
 
@@ -244,6 +250,9 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 func _add_rider(p: LinkReaderScript.Payload) -> void:
 	var index := p.u8()
 	var pieces: Array[MeshInstance3D] = []
+	var dressed := RiderBody.available()
+	var kit := {}
+	var headgear := ArrayMesh.new()
 	for k in p.u8():
 		var mesh := ArrayMesh.new()
 		for i in p.u8():
@@ -253,12 +262,24 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 			m.metallic = p.f32()
 			var coat := p.f32()
 			var sheen := p.u8() == 1
-			_finish(m, p.u8(), sheen, coat)
+			var finish := p.u8()
+			var cover := p.u8()
+			_finish(m, finish, sheen, coat)
 			var arrays := p.mesh()
 			if arrays.is_empty():
 				continue
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+			# The generated body wears the kit itself, and the helmet and glasses go on its head.
+			if dressed and cover in RiderBody.DRESSED:
+				kit[cover] = m
+				continue
+			var target := mesh
+			if dressed and k == 0 and (cover in RiderBody.HEADGEAR or finish == Finish.LENS):
+				target = headgear
+				if cover == RiderBody.STRAP:
+					kit[cover] = m
+					arrays = RiderBody.near(arrays, RiderBody.APP_HEAD, 0.15)
+			target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			target.surface_set_material(target.get_surface_count() - 1, m)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		add_child(mi)
@@ -268,6 +289,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	for old in riders[index]:
 		old.queue_free()
 	riders[index] = pieces
+	if dressed:
+		bodies[index] = RiderBody.new(pieces[0], kit, headgear)
 
 
 # The app's RiderAvatar.Finish, by raw value.
