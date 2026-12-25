@@ -96,7 +96,13 @@ void terrainSurface(realitykit::surface_parameters params) {
     // Rock is projected from the side it faces, so cliffs don't smear.
     float2 rockUV = abs(n.x) > abs(n.z) ? float2(wp.z, wp.y) : float2(wp.x, wp.y);
     rockUV = n.y > 0.75 ? p : rockUV;
-    half3 rockDetail = detail(params.textures().emissive_color(), rockUV / 6.0, half3(0.229h, 0.143h, 0.082h));
+    // Two scales, the larger turned, plus bedding that runs level across the face, so a cliff doesn't tile.
+    half3 rockMean = half3(0.229h, 0.143h, 0.082h);
+    float2 turned = float2(rockUV.x * 0.8 - rockUV.y * 0.6, rockUV.x * 0.6 + rockUV.y * 0.8);
+    half3 rockDetail = detail(params.textures().emissive_color(), rockUV / 6.0, rockMean) *
+                       mix(1.0h, detail(params.textures().emissive_color(), turned / 19.0 + 0.53, rockMean), 0.6h);
+    float bedding = fbm(float2(wp.y * 0.35, (wp.x + wp.z) * 0.02));
+    rockDetail *= half(0.75 + 0.45 * bedding);
     half3 sandDetail = detail(params.textures().ambient_occlusion(), p / 4.0, half3(0.223h, 0.170h, 0.107h));
     half3 color = meadow(params, p) * ground;
 
@@ -117,7 +123,8 @@ void terrainSurface(realitykit::surface_parameters params) {
     // Alpine pasture: shorter, cooler green with stony patches, not hay.
     half3 pasture = mix(lush * half3(0.86h, 0.92h, 0.9h), paint(params, Paint::rock), half(0.25 + 0.25 * fine));
     color = mix(color, pasture, half(alpine * 0.75));
-    float rockiness = smoothstep(0.30, 0.48, slope + (mid - 0.5) * 0.18) + alpine * smoothstep(0.15, 0.3, slope);
+    // A ragged, fairly crisp edge where turf gives way to rock.
+    float rockiness = smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1) + alpine * smoothstep(0.15, 0.3, slope);
     half3 rock = paint(params, Paint::rock) * rockDetail;
     color = mix(color, rock, half(saturate(rockiness)));
     float snow = smoothstep(1280.0, 1380.0, wp.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
