@@ -145,11 +145,14 @@ nonisolated enum TerrainTiles {
         return mesh
     }
 
-    /// Road surface across: kerb bevel, the road's edge, and its centre line, metres from the centre.
-    static let across: [(offset: Double, drop: Double)] = [
-        (-WorldMap.roadHalfWidth - 0.5, 0.3), (-WorldMap.roadHalfWidth, 0), (-3, 0), (0, 0), (3, 0),
-        (WorldMap.roadHalfWidth, 0), (WorldMap.roadHalfWidth + 0.5, 0.3)
-    ]
+    /// Road surface across, metres from the centre: the bevel down to the verge, a low concrete kerb outside each cycle
+    /// lane (drop below zero is raised), the lanes' edges and the centre line.
+    static let across: [(offset: Double, drop: Double)] = {
+        let hw = WorldMap.roadHalfWidth
+        let right: [(offset: Double, drop: Double)] = [(3, 0), (hw - 0.07, 0), (hw - 0.05, -0.08), (hw + 0.22, -0.08),
+                                                       (hw + 0.25, 0), (hw + 0.5, 0.3)]
+        return right.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right
+    }()
 
     /// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
     static func roads(_ key: TileKey, map: WorldMap) -> WorldMesh {
@@ -205,7 +208,7 @@ nonisolated enum TerrainTiles {
             let row = across.map { column -> UInt32 in
                 let x = here.x + rx * column.offset, y = here.y + ry * column.offset
                 return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
-                                   SIMD2(Float(max(-4.75, min(4.75, column.offset))), Float(along)))
+                                   SIMD2(Float(max(-5.2, min(5.2, column.offset))), Float(along)))
             }
             if !previousRow.isEmpty {
                 for c in 0..<(row.count - 1) {

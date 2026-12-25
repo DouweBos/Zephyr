@@ -37,7 +37,7 @@ final class WorldScene {
     static let maxBuilds = 4
 
     init() {
-        camera.camera.fieldOfViewInDegrees = 60
+        camera.camera.fieldOfViewInDegrees = 56
         camera.camera.near = 0.15
         camera.camera.far = 40_000
         sun.light.intensity = 9000
@@ -114,8 +114,9 @@ final class WorldScene {
         let goal: SIMD3<Float>, look: SIMD3<Float>
         switch cameraMode {
         case .chase:
-            goal = position - forward * 4.6 + up * 1.75 - right * 0.4
-            look = position + forward * 6 + up * 0.95
+            // Close behind and a little above, looking down the road past the rider's shoulder.
+            goal = position - forward * 3.9 + up * 2.0 - right * 0.8
+            look = position + forward * 7 + up * 0.55
         case .high:
             goal = position - forward * 16 + up * 10
             look = position + forward * 12

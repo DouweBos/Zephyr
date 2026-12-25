@@ -113,31 +113,59 @@ void terrainSurface(realitykit::surface_parameters params) {
 }
 
 /// uv0: x is metres across the road from its centre (right positive), y metres along it.
+/// Asphalt with aggregate that glints in low sun, cracks, repair patches and worn paint; a concrete kerb beyond each lane.
 [[visible]]
 void roadSurface(realitykit::surface_parameters params) {
     float2 uv = params.geometry().uv0();
     float3 wp = params.geometry().world_position();
     float across = abs(uv.x), along = uv.y;
+    float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
+    // Fine detail fades out with distance before it shimmers.
+    float near = exp(-length(vp.xyz) / 35.0);
     float grain = vnoise(wp.xz * 5.0), patches = fbm(wp.xz * 0.08);
+    float speck = vnoise(wp.xz * 41.0) * 0.6 + vnoise(wp.xz * 97.0) * 0.4;
 
     half3 tarmac = paint(params, Paint::road) * half(0.88 + 0.16 * grain) * half(0.92 + 0.14 * patches);
+    tarmac *= half(1.0 + 0.22 * (speck - 0.5) * near);
     // Tyres polish two darker tracks in each lane.
     float track = exp(-pow((fmod(across, 3.0) - 1.6) / 0.35, 2.0));
     tarmac *= half(1.0 - 0.07 * track * step(across, 3.0));
+    // Repairs: darker, smoother rectangles here and there.
+    float2 cell = float2(floor(along / 17.0), floor((uv.x + 6.0) / 2.6));
+    float2 inCell = float2(fract(along / 17.0), fract((uv.x + 6.0) / 2.6));
+    float repair = step(0.9, hash21(cell)) * step(0.12, inCell.x) * step(inCell.x, 0.7) * step(0.1, inCell.y) * step(inCell.y, 0.9);
+    tarmac = mix(tarmac, paint(params, Paint::road) * 0.78h, half(repair * step(across, 3.0)));
+    // Hairline cracks where the surface is old.
+    float crackLine = abs(fbm(wp.xz * 0.45 + 3.1) - 0.5);
+    float cracks = smoothstep(0.01, 0.0, crackLine) * smoothstep(0.62, 0.78, fbm(wp.xz * 0.04 + 9.0)) * near;
+    tarmac *= half(1.0 - 0.3 * cracks);
     half3 color = tarmac;
-    half roughness = 0.82h;
+    half roughness = 0.8h;
 
-    half3 lane = paint(params, Paint::lane) * half(0.9 + 0.14 * grain);
+    float wear = smoothstep(0.25, 0.75, fbm(wp.xz * 0.9 + 1.7));
+    half3 lane = paint(params, Paint::lane) * half(0.88 + 0.14 * grain) * half(0.92 + 0.1 * fbm(wp.xz * 0.5));
+    lane *= half(1.0 + 0.12 * (speck - 0.5) * near);
     float inLane = smoothstep(3.02, 3.07, across) * smoothstep(4.45, 4.4, across);
-    color = mix(color, lane, half(inLane));
+    color = mix(color, lane, half(inLane * (0.85 + 0.15 * wear)));
 
     half3 line = paint(params, Paint::roadLine) * half(0.93 + 0.1 * grain);
     float edgeLine = smoothstep(2.83, 2.86, across) * smoothstep(3.0, 2.97, across);
     float centreLine = smoothstep(0.08, 0.06, across) * step(fract(along / 9.0), 0.42);
-    float lines = max(edgeLine, centreLine);
+    float lines = max(edgeLine, centreLine) * (0.55 + 0.45 * wear);
     color = mix(color, line, half(lines));
     roughness = mix(roughness, 0.6h, half(lines));
 
+    // Kerb: precast concrete in 1 m blocks, then the verge's dirt where the bevel meets the ground.
+    float kerb = smoothstep(4.52, 4.54, across) * smoothstep(4.86, 4.84, across);
+    float joint = smoothstep(0.015, 0.0, abs(fract(along) - 0.5) - 0.48);
+    half3 concrete = paint(params, Paint::roadLine) * half(0.74 + 0.08 * grain) * half(1.0 - 0.35 * joint);
+    color = mix(color, concrete, half(kerb));
+    color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(4.86, 4.9, across)));
+
+    // The aggregate's relief, so the low sun picks out the surface near the wheel.
+    float2 bump = float2(vnoise(wp.xz * 41.0 + 0.37) - vnoise(wp.xz * 41.0 - 0.37), vnoise(wp.xz * 41.0 + float2(0, 0.37)) -
+                         vnoise(wp.xz * 41.0 - float2(0, 0.37))) * 0.35 * near;
+    params.surface().set_normal(normalize(float3(bump.x, bump.y, 1.0)));
     finish(params, color, roughness);
 }
 
