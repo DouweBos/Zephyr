@@ -24,7 +24,7 @@ final class RiderAvatar {
     nonisolated static let rearAxle = SIMD3<Float>(0, 0.34, 0.5)
     nonisolated static let frontAxle = SIMD3<Float>(0, 0.34, -0.5)
     nonisolated static let bottomBracket = SIMD3<Float>(0, 0.27, 0.09)
-    nonisolated static let seatCluster = SIMD3<Float>(0, 0.82, 0.25)
+    nonisolated static let seatCluster = SIMD3<Float>(0, 0.76, 0.225)
     nonisolated static let headTop = SIMD3<Float>(0, 0.87, -0.37)
     nonisolated static let headBottom = SIMD3<Float>(0, 0.71, -0.41)
     nonisolated static let crankLength: Float = 0.17
@@ -183,33 +183,35 @@ extension RiderAvatar {
     static func frameMesh() -> WorldMesh {
         var mesh = WorldMesh()
         let bb = bottomBracket, seat = seatCluster
-        mesh.append(.loft([bb, headBottom], radii: [[0.026, 0.03], [0.022, 0.024]]))
-        mesh.append(.loft([seat, headTop], radii: [[0.017, 0.019], [0.02, 0.022]]))
-        mesh.append(.loft([bb, seat + SIMD3(0, 0.02, 0.006)], radii: [[0.024, 0.024], [0.016, 0.016]]))
+        // A modern road frame: sloping top tube, oversized down tube flaring into a tapered head tube.
+        mesh.append(.loft([bb + SIMD3(0, 0.01, -0.02), headBottom + SIMD3(0, 0.02, 0)], radii: [[0.03, 0.036], [0.024, 0.032]]))
+        mesh.append(.loft([seat + SIMD3(0, 0.01, -0.004), headTop + SIMD3(0, -0.02, 0)], radii: [[0.019, 0.022], [0.022, 0.027]]))
+        mesh.append(.loft([bb, seat + SIMD3(0, 0.03, 0.009)], radii: [[0.03, 0.026], [0.02, 0.022]]))
         mesh.append(.loft([headBottom + SIMD3(0, -0.02, -0.005), headTop + SIMD3(0, 0.02, 0.005)],
-                          radii: [[0.026, 0.026], [0.022, 0.022]]))
+                          radii: [[0.03, 0.03], [0.023, 0.023]]))
         for side: Float in [-1, 1] {
             let dropout = rearAxle + SIMD3(side * 0.06, 0, 0)
-            mesh.append(.loft([bb + SIMD3(side * 0.035, 0, 0), dropout], radii: [[0.012, 0.016], [0.009, 0.01]], sides: 8))
+            mesh.append(.loft([bb + SIMD3(side * 0.035, 0, 0), dropout], radii: [[0.013, 0.02], [0.009, 0.011]], sides: 8))
             mesh.append(.loft([seat + SIMD3(side * 0.02, -0.03, 0.01), dropout], radii: [[0.01, 0.01], [0.008, 0.008]], sides: 8))
             let fork = frontAxle + SIMD3(side * 0.05, 0, 0)
             let crown = headBottom + SIMD3(side * 0.035, -0.02, 0)
             mesh.append(.loft([crown, crown + (fork - crown) * 0.55 + SIMD3(0, 0, -0.015), fork],
                               radii: [[0.016, 0.02], [0.012, 0.015], [0.008, 0.009]], sides: 8))
         }
-        // Seatpost and saddle.
-        let saddle = SIMD3<Float>(0, 0.99, 0.3)
         mesh.append(.tube(seat, saddle - SIMD3(0, 0.03, 0), radius: 0.014))
-        mesh.append(.loft([saddle + SIMD3(0, 0, 0.1), saddle, saddle + SIMD3(0, -0.005, -0.15)],
-                          radii: [[0.07, 0.025], [0.05, 0.022], [0.018, 0.015]], up: [0, 1, 0]))
         // Stem.
         mesh.append(.tube(headTop + SIMD3(0, 0.02, 0), headTop + SIMD3(0, 0.035, -0.1), radius: 0.016))
         return mesh
     }
 
-    /// Bars with drops and hoods, taped dark.
+    nonisolated static let saddle = SIMD3<Float>(0, 0.99, 0.3)
+
+    /// Bars with drops and hoods, taped dark, and the saddle: wide where the rider sits, a long narrow nose.
     static func cockpitMesh() -> WorldMesh {
         var mesh = WorldMesh()
+        mesh.append(.loft([saddle + SIMD3(0, 0.004, 0.09), saddle + SIMD3(0, -0.004, 0.04), saddle + SIMD3(0, -0.006, -0.05),
+                           saddle + SIMD3(0, 0.002, -0.15)],
+                          radii: [[0.068, 0.016], [0.06, 0.018], [0.03, 0.016], [0.016, 0.013]], up: [0, 1, 0]))
         let clamp = headTop + SIMD3(0, 0.035, -0.1)
         mesh.append(.tube(clamp + SIMD3(-0.21, 0, 0), clamp + SIMD3(0.21, 0, 0), radius: 0.013))
         for side: Float in [-1, 1] {
@@ -235,12 +237,14 @@ extension RiderAvatar {
     static func rimAndSpokes() -> WorldMesh {
         var mesh = WorldMesh()
         let turn = simd_float4x4(simd_quatf(angle: .pi / 2, axis: [0, 1, 0]))
-        mesh.append(WorldMesh.torus(major: wheelRadius - 0.045, minor: 0.02, segments: 40, sides: 6), transform: turn)
+        // A 45 mm carbon rim: two sections stacked into a deep profile.
+        mesh.append(WorldMesh.torus(major: wheelRadius - 0.04, minor: 0.016, segments: 48, sides: 8), transform: turn)
+        mesh.append(WorldMesh.torus(major: wheelRadius - 0.06, minor: 0.013, segments: 48, sides: 8), transform: turn)
         mesh.append(.tube([-0.05, 0, 0], [0.05, 0, 0], radius: 0.02, sides: 8))
         for k in 0..<20 {
             let a = Float(k) / 20 * 2 * .pi
             let side: Float = k % 2 == 0 ? -0.035 : 0.035
-            mesh.append(.tube([side, 0, 0], [0, sin(a) * (wheelRadius - 0.06), cos(a) * (wheelRadius - 0.06)],
+            mesh.append(.tube([side, 0, 0], [0, sin(a) * (wheelRadius - 0.07), cos(a) * (wheelRadius - 0.07)],
                               radius: 0.0022, sides: 3))
         }
         return mesh

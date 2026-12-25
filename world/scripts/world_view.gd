@@ -29,6 +29,8 @@ var riders: Array[Array] = []
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
+## A replay framed on the lead rider from the side, to look at the riders up close.
+var closeup := false
 
 
 func _ready() -> void:
@@ -41,6 +43,8 @@ func _ready() -> void:
 			shot_path = arg.substr(7)
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
+		elif arg == "--closeup":
+			closeup = true
 	world_environment = Look.environment(self)
 	sun = Look.sun(self)
 	camera.near = 0.15
@@ -101,6 +105,11 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():
 				grass.follow(riders[0][0].position)
+				if closeup:
+					var body: Transform3D = riders[0][0].transform
+					var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
+					camera.look_at_from_position(eye, body.origin + Vector3(0, 0.95, 0))
+					camera.fov = 40.0
 
 
 func _own_models() -> void:
@@ -269,7 +278,7 @@ enum Finish { PLAIN, JERSEY, LYCRA, SKIN, RUBBER, PAINT, METAL, LENS }
 func _finish(m: StandardMaterial3D, finish: int, sheen: bool, coat: float) -> void:
 	if sheen:
 		m.rim_enabled = true
-		m.rim = 0.25
+		m.rim = 0.1
 		m.rim_tint = 0.7
 	if coat > 0.0:
 		m.clearcoat_enabled = true

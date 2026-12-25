@@ -60,7 +60,7 @@ nonisolated enum RiderBody {
         s.add(ellipsoid(onSpine(0.7, 0, -0.01), [0.185, 0.112, 0.17], along: along), blend: 0.05, torsoCover)
         s.add(ellipsoid(RiderAvatar.shoulder + SIMD3(0, 0, 0.02), [0.2, 0.072, 0.08], along: along), blend: 0.05, torsoCover)
         // Rear pockets, loaded a little, below the band.
-        s.add(ellipsoid(onSpine(0.16, 0, 0.1), [0.155, 0.028, 0.075], along: along), blend: 0.03, torsoCover)
+        s.add(ellipsoid(onSpine(0.15, 0, 0.082), [0.14, 0.018, 0.07], along: along), blend: 0.05, torsoCover)
         for side: Float in [-1, 1] {
             s.add(ellipsoid(onSpine(-0.02, side * 0.075, 0.03), [0.09, 0.085, 0.1], along: along), blend: 0.04, .bibs)
             s.add(ellipsoid(onSpine(0.55, side * 0.105), [0.075, 0.07, 0.17], along: along), blend: 0.04, torsoCover)
