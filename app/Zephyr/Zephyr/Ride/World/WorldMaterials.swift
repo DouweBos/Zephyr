@@ -25,6 +25,7 @@ final class WorldMaterials {
     let trunk: any RealityKit.Material
     let rock: any RealityKit.Material
     let wall: any RealityKit.Material
+    let iron: any RealityKit.Material
     let roof: any RealityKit.Material
 
     /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
@@ -67,9 +68,11 @@ final class WorldMaterials {
         trunk = solid(Theme.World.trunk, roughness: 0.9)
         rock = solid(Theme.World.paint(.rock), roughness: 0.85)
         wall = solid(Theme.World.wall, roughness: 0.8)
+        iron = solid(Theme.World.iron, roughness: 0.45)
         roof = solid(Theme.World.roof, roughness: 0.7)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func material(for part: TilePart) -> any RealityKit.Material {
         switch part {
         case .terrain: terrain
@@ -81,6 +84,7 @@ final class WorldMaterials {
         case .trunk: trunk
         case .rock: rock
         case .wall: wall
+        case .iron: iron
         case .roof: roof
         }
     }

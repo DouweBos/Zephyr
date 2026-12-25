@@ -25,6 +25,7 @@ extension Theme {
         static let trunk = Color(.worldTrunk)
         static let roof = Color(.worldRoof)
         static let wall = Color(.worldWall)
+        static let iron = Color(.worldIron)
         /// Jerseys, skin tones and frames for the riders round you.
         static let kits = [Color(.worldKitSalmon), Color(.worldKitLilac), Color(.worldKitMint), Color(.worldKitSky),
                            Color(.worldKitSand), Color(.worldKitNavy)]
@@ -59,7 +60,7 @@ extension Theme {
     let kit: [(String, Color)] = [
         ("sky", Theme.World.sky), ("sun", Theme.World.sun), ("jersey", Theme.World.jersey), ("skin", Theme.World.skin),
         ("bibs", Theme.World.bibs), ("helmet", Theme.World.helmet), ("frame", Theme.World.frame),
-        ("tyre", Theme.World.tyre), ("trunk", Theme.World.trunk), ("roof", Theme.World.roof), ("wall", Theme.World.wall)
+        ("tyre", Theme.World.tyre), ("trunk", Theme.World.trunk), ("roof", Theme.World.roof), ("wall", Theme.World.wall), ("iron", Theme.World.iron)
     ]
     let swatches = WorldPaint.allCases.map { (String(describing: $0), Theme.World.paint($0)) } + kit
     ScrollView {

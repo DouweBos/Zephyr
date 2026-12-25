@@ -146,6 +146,31 @@ nonisolated extension Scenery {
         return out
     }
 
+    /// A slim iron post with an arm reaching over the kerb and a lantern; built facing +x, toward the road.
+    static let lampPost: SceneryMeshes = {
+        var out = SceneryMeshes()
+        out.iron.append(.loft([[0, -0.3, 0], [0, 0.5, 0], [0, 4.6, 0]], radii: [[0.11, 0.11], [0.07, 0.07], [0.05, 0.05]], sides: 8))
+        out.iron.append(.loft([[0, 4.5, 0], [0.35, 4.75, 0], [0.8, 4.8, 0]], radii: [[0.035, 0.035], [0.035, 0.035], [0.03, 0.03]],
+                              sides: 6))
+        out.iron.append(.loft([[0.8, 4.85, 0], [0.8, 4.55, 0]], radii: [[0.06, 0.06], [0.17, 0.17]], sides: 8))
+        out.wall.append(.ellipsoid([0.8, 4.55, 0], radii: [0.15, 0.06, 0.15], rings: 4, segments: 8))
+        return out
+    }()
+
+    /// A low dry-stone wall along the road, 9 m of it in two rough courses.
+    static let stoneWall: SceneryMeshes = {
+        var out = SceneryMeshes()
+        for course in 0..<2 {
+            let y = Float(course) * 0.32 + 0.12, shift = Float(course) * 0.3
+            for k in 0..<12 {
+                let x = Float(k) * 0.75 - 4.2 + shift, seed = Float(k * 7 + course * 31)
+                out.rock.append(.ellipsoid([x, y, 0], radii: [0.42 - Float(course) * 0.05, 0.2, 0.28 - Float(course) * 0.04],
+                                           rings: 4, segments: 6, displace: lumps(seed: seed * 0.37 + 1, amount: 0.1)))
+            }
+        }
+        return out
+    }()
+
     static func house(width: Float, length: Float, height: Float) -> SceneryMeshes {
         var out = SceneryMeshes()
         out.wall.append(.box([0, height / 2 - 0.5, 0], size: [width, height + 1, length]))

@@ -6,11 +6,12 @@
 import RealityKit
 
 nonisolated enum TilePart: CaseIterable, Sendable {
-    case terrain, road, foliage, leaves, needles, conifer, trunk, rock, wall, roof
+    case terrain, road, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof
 
     /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider.
     var isGround: Bool { self == .terrain || self == .road }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func mesh(in geometry: TileGeometry) -> WorldMesh {
         switch self {
         case .terrain: geometry.terrain
@@ -22,6 +23,7 @@ nonisolated enum TilePart: CaseIterable, Sendable {
         case .trunk: geometry.scenery.trunk
         case .rock: geometry.scenery.rock
         case .wall: geometry.scenery.wall
+        case .iron: geometry.scenery.iron
         case .roof: geometry.scenery.roof
         }
     }

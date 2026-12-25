@@ -17,10 +17,11 @@ nonisolated struct SceneryMeshes: Sendable {
     var trunk = WorldMesh()
     var rock = WorldMesh()
     var wall = WorldMesh()
+    var iron = WorldMesh()
     var roof = WorldMesh()
 
     var triangleCount: Int {
-        [foliage, leaves, needles, conifer, trunk, rock, wall, roof].reduce(0) { $0 + $1.triangleCount }
+        [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof].reduce(0) { $0 + $1.triangleCount }
     }
 
     mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
@@ -31,6 +32,7 @@ nonisolated struct SceneryMeshes: Sendable {
         trunk.append(other.trunk, transform: transform)
         rock.append(other.rock, transform: transform)
         wall.append(other.wall, transform: transform)
+        iron.append(other.iron, transform: transform)
         roof.append(other.roof, transform: transform)
     }
 }
@@ -58,6 +60,7 @@ nonisolated enum Scenery {
             }
         }
         villages(key, map: map, rng: &rng, into: &out)
+        if key.level <= 1 { streetFurniture(key, map: map, into: &out) }
         landmarks(key, map: map, into: &out)
         return out
     }
@@ -126,6 +129,32 @@ nonisolated enum Scenery {
                 guard h > 3.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
                 out.append(houses[pick], transform: place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2,
                                                           scale: 1))
+            }
+        }
+    }
+
+    /// Lamp posts and low stone walls along the village roads, on alternate sides, so the streets read as streets.
+    static func streetFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let hw = Float(WorldMap.roadHalfWidth)
+        for road in map.roads {
+            let s = road.samples
+            for i in stride(from: 1, to: s.count - 1, by: 3) {
+                let a = s[i], b = s[i + 1]
+                guard a.x >= key.minX, a.x < key.minX + key.size, a.y >= key.minY, a.y < key.minY + key.size, a.elevationM > 3.5,
+                      map.junctions.contains(where: { hypot($0.x - a.x, $0.y - a.y) < 380 && hypot($0.x - a.x, $0.y - a.y) > 30 })
+                else { continue }
+                let heading = Float(atan2(b.y - a.y, b.x - a.x))
+                let side: Float = (i / 3) % 2 == 0 ? 1 : -1
+                // Right of the heading, in world x/-z.
+                let right = SIMD3(sin(heading), 0, cos(heading)) * side
+                let base = SIMD3(Float(a.x), Float(a.elevationM), Float(-a.y))
+                let turn = heading + side * .pi / 2
+                var post = place(0, 0, 0, turn: turn, scale: 1)
+                post.columns.3 = SIMD4(base + right * (hw + 0.85), 1)
+                out.append(lampPost, transform: post)
+                var wall = place(0, 0, 0, turn: heading, scale: 1)
+                wall.columns.3 = SIMD4(base - right * (hw + 2.4), 1)
+                out.append(stoneWall, transform: wall)
             }
         }
     }

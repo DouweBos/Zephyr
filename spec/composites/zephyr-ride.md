@@ -36,7 +36,7 @@ The world is Zephyr's own, built in code, aiming at a semi-realistic look:
 - **Ground:** the island's height field with the roads cut into it, terrain tiles that get finer near the rider, cooler stony pastures up high.
 - **Road:** two lanes with red cycle lanes (the rider rides in the right-hand one), raised concrete kerbs, weathered asphalt with aggregate, tyre tracks, patches, cracks and worn paint.
 - **Plants:** broadleaf trees with leafy canopies, conifers clad in needles up the pass, poplars along polder roads, undergrowth along the woods, tall wind-blown verge grass with white wildflowers, all swaying in the wind.
-- **Places:** villages round the junctions, polder windmills, a lighthouse and the sea.
+- **Places:** villages round the junctions with lamp posts and low dry-stone walls along their roads, polder windmills, a lighthouse and the sea.
 - **Riders:** the rider is sculpted from smooth shapes (torso, shoulders, arms, head under a helmet) on a road bike with spoked wheels and drop bars, legs turning the cranks. A group of seven riders in other kits rides around them.
 - **Camera:** close behind and a little above, looking down the road past the rider's shoulder; C cycles to high and side views.
 
