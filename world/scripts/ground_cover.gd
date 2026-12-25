@@ -9,6 +9,7 @@ const CLUMP_RADIUS := 26.0
 const BIG_RADIUS := 260.0
 const FAR_RADIUS := 720.0
 const FAR_CHUNK := 64.0
+const FARM_RADIUS := 420.0
 const TREE_SHADOW_RADIUS := 260.0
 const SHADOW_RADIUS := 48.0
 const BUILDS_PER_FRAME := 6
@@ -18,11 +19,12 @@ enum Row { MEADOW, TALL, FLOWERS, VERGE }
 
 var ground := [{}, {}]
 var centre := Vector3(INF, 0, INF)
-enum Layer { CARDS, CLUMPS, BIG, FAR }
-const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS]
-const SIZES := [CHUNK, CHUNK, CHUNK, FAR_CHUNK]
+enum Layer { CARDS, CLUMPS, BIG, FAR, FARM }
+const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
+const SIZES := [CHUNK, CHUNK, CHUNK, FAR_CHUNK, FAR_CHUNK]
 ## Built chunks by layer, and what's queued as [layer, key], nearest first.
-var chunks := [{}, {}, {}, {}]
+var chunks := [{}, {}, {}, {}, {}]
+var farm := Farm.new()
 ## The world's broadleaf, conifer and shrub models, for the far layer.
 var trees: Array = []
 var queue: Array = []
@@ -177,6 +179,8 @@ func _build(layer: int, key: Vector2i) -> void:
 			_big(node, origin, rng)
 		Layer.FAR:
 			_far(node, origin, rng, _distance(key, size))
+		Layer.FARM:
+			farm.build(node, origin, FAR_CHUNK, self, _distance(key, size) < TREE_SHADOW_RADIUS)
 
 
 func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
@@ -221,6 +225,15 @@ func _in_ditch(x: float, z: float) -> bool:
 	return maxf(ex, ez - 70.0) > 32.7
 
 
+## The terrain shader's parcel_pick for a parcel cell: under 0.35 crop, under 0.75 pasture, else hay.
+static func parcel_pick(cx: int, cz: int) -> float:
+	var h := ((cx & 0xffffffff) * 73856093 ^ (cz & 0xffffffff) * 19349663) & 0xffffffff
+	h ^= h >> 13
+	h = (h * 1274126177) & 0xffffffff
+	h ^= h >> 16
+	return float(h & 65535) / 65535.0
+
+
 ## A polder parcel's crop by its cell (the terrain shader's parcel_pick): [row, size range, dryness]; [] in a ditch.
 func _parcel(x: float, z: float) -> Array:
 	var cx := floori(x / 70.0)
@@ -230,11 +243,7 @@ func _parcel(x: float, z: float) -> Array:
 		return []
 	if edge > 32.0:
 		return [Row.VERGE, 1.0, 1.6, 0.3]
-	var h := ((cx & 0xffffffff) * 73856093 ^ (cz & 0xffffffff) * 19349663) & 0xffffffff
-	h ^= h >> 13
-	h = (h * 1274126177) & 0xffffffff
-	h ^= h >> 16
-	var pick := float(h & 65535) / 65535.0
+	var pick := parcel_pick(cx, cz)
 	if pick < 0.35:
 		return [Row.TALL, 1.4, 1.8, 1.0]
 	if pick < 0.75:
