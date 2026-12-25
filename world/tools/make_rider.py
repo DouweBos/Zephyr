@@ -184,8 +184,8 @@ def kit_region(dominant, t, rest):
             return "accent"
         return "jersey"
     if side_free in ("pelvis", "spine_01", "spine_02"):
-        # The jersey runs a little long: its shader draws the hem as a clean line at 0.995.
-        if rest.z < 0.965:
+        # The jersey runs long, a triangle clear of its hem: its shader draws the hem as a clean line at 0.995.
+        if rest.z < 0.93:
             return "bibs"
         return "jersey"
     if side_free == "upperarm":
@@ -197,7 +197,7 @@ def kit_region(dominant, t, rest):
         return "glove"
     if side_free in ("index_01", "middle_01", "ring_01", "pinky_01", "thumb_01"):
         return "glove"
-    if side_free == "thigh" and rest.z > 0.965:
+    if side_free == "thigh" and rest.z > 0.93:
         return "jersey"
     if side_free == "thigh":
         return "bibs" if t < 0.7 else ("gripper" if t < 0.76 else "skin")

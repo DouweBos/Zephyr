@@ -39,18 +39,21 @@ float over(float d) {
 	return smoothstep(-aa, aa, d);
 }
 
-// Folds where the fabric bunches as the body bends: across the belly and lower back, over the hip crease and
-// behind the knee. Returns a height in metres.
+// Folds where the fabric bunches as the body bends: across the belly, over the hip crease and behind the knee (a
+// bent-over back is stretched smooth). Returns a height in metres.
+float ridges(float u) {
+	return pow(0.5 + 0.5 * cos(u), 6.0);
+}
+
 float folds(vec3 p) {
-	float wobble = sin(p.x * 61.0) * 0.6 + sin(p.x * 23.0 + p.y * 40.0) * 0.8;
-	float belly = smoothstep(1.0, 1.06, p.z) * (1.0 - smoothstep(1.16, 1.24, p.z));
+	float wobble = sin(p.x * 41.0) * 0.5 + sin(p.x * 19.0 + p.y * 30.0) * 0.7;
+	float belly = smoothstep(1.0, 1.06, p.z) * (1.0 - smoothstep(1.14, 1.22, p.z)) * smoothstep(0.02, -0.04, p.y);
 	float crease = smoothstep(0.84, 0.88, p.z) * (1.0 - smoothstep(0.93, 0.98, p.z)) * step(p.y, 0.0);
 	float knee = (1.0 - smoothstep(0.55, 0.6, p.z)) * smoothstep(0.48, 0.52, p.z) * step(0.0, p.y);
-	// Sharp creases with flat fabric between, coming and going across the body.
-	float patch = smoothstep(0.1, 0.9, 0.5 + 0.5 * sin(p.x * 37.0 + p.z * 90.0 + p.y * 50.0));
-	float h = pow(1.0 - abs(sin(p.z * 130.0 + wobble)), 4.0) * belly + pow(1.0 - abs(sin(p.z * 170.0 + wobble * 1.4)), 4.0) * crease
-		+ pow(1.0 - abs(sin(p.z * 200.0 + wobble)), 4.0) * knee;
-	return h * patch * 0.0009;
+	float patch = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(p.x * 29.0 + p.z * 50.0));
+	float h = ridges(p.z * 110.0 + wobble) * belly + ridges(p.z * 150.0 + wobble * 1.4) * crease
+		+ ridges(p.z * 170.0 + wobble) * knee;
+	return h * patch * 0.0007;
 }
 
 void fragment() {
