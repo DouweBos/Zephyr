@@ -17,6 +17,7 @@ final class WorldScene {
     let root = Entity()
     let camera = PerspectiveCamera()
     let avatar = RiderAvatar()
+    let pack = Pack()
     let materials = WorldMaterials()
     var cameraMode: CameraMode = .chase
     private(set) var environment: EnvironmentResource?
@@ -51,6 +52,7 @@ final class WorldScene {
         root.addChild(sun)
         root.addChild(camera)
         root.addChild(avatar.root)
+        root.addChild(pack.root)
         root.addChild(sea())
         paintSky()
     }
@@ -106,6 +108,7 @@ final class WorldScene {
         avatar.root.look(at: target, from: position, relativeTo: nil)
         crank += Float(cadence / 60 * 2 * .pi) * dt
         avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
+        pack.update(route: route, distance: distance, cadence: cadence, speed: speed, dt: dt)
 
         let up = SIMD3<Float>(0, 1, 0)
         let goal: SIMD3<Float>, look: SIMD3<Float>

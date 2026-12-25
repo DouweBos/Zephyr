@@ -42,7 +42,7 @@ nonisolated enum Leaves {
     }
 
     /// A square card roughly facing `facing`, wound both ways so it shows from behind without flipping its light.
-    static func card(_ mesh: inout WorldMesh, at center: SIMD3<Float>, facing: SIMD3<Float>, size: Float, roll: Float,
+    static func card(_ mesh: inout WorldMesh, at center: SIMD3<Float>, facing: SIMD3<Float>, size: Float, roll: Float, // swiftlint:disable:this function_parameter_count line_length
                      normal: SIMD3<Float>, tint: Float, height: Float) {
         let helper: SIMD3<Float> = abs(facing.y) > 0.9 ? [1, 0, 0] : [0, 1, 0]
         var u = simd_normalize(simd_cross(helper, facing)), v = simd_cross(facing, u)

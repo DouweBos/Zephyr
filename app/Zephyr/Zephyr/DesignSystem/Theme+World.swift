@@ -25,6 +25,11 @@ extension Theme {
         static let trunk = Color(.worldTrunk)
         static let roof = Color(.worldRoof)
         static let wall = Color(.worldWall)
+        /// Jerseys, skin tones and frames for the riders round you.
+        static let kits = [Color(.worldKitSalmon), Color(.worldKitLilac), Color(.worldKitMint), Color(.worldKitSky),
+                           Color(.worldKitSand), Color(.worldKitNavy)]
+        static let skins = [Color(.worldSkin), Color(.worldSkinTan), Color(.worldSkinDeep)]
+        static let frames = [Color(.worldFrame), Color(.worldFrameBlue), Color(.worldFrameWhite), Color(.worldTyre)]
 
         // swiftlint:disable:next cyclomatic_complexity
         static func paint(_ paint: WorldPaint) -> Color {

@@ -20,25 +20,32 @@ final class RiderAvatar {
     private var wheelAngle: Float = 0
 
     // The bike's geometry, metres.
-    static let wheelRadius: Float = 0.34
-    static let rearAxle = SIMD3<Float>(0, 0.34, 0.5)
-    static let frontAxle = SIMD3<Float>(0, 0.34, -0.5)
-    static let bottomBracket = SIMD3<Float>(0, 0.27, 0.09)
-    static let seatCluster = SIMD3<Float>(0, 0.82, 0.25)
-    static let headTop = SIMD3<Float>(0, 0.87, -0.37)
-    static let headBottom = SIMD3<Float>(0, 0.71, -0.41)
-    static let crankLength: Float = 0.17
-    static let thighLength: Float = 0.45
-    static let shinLength: Float = 0.44
-    static let hip = SIMD3<Float>(0, 1.0, 0.27)
+    nonisolated static let wheelRadius: Float = 0.34
+    nonisolated static let rearAxle = SIMD3<Float>(0, 0.34, 0.5)
+    nonisolated static let frontAxle = SIMD3<Float>(0, 0.34, -0.5)
+    nonisolated static let bottomBracket = SIMD3<Float>(0, 0.27, 0.09)
+    nonisolated static let seatCluster = SIMD3<Float>(0, 0.82, 0.25)
+    nonisolated static let headTop = SIMD3<Float>(0, 0.87, -0.37)
+    nonisolated static let headBottom = SIMD3<Float>(0, 0.71, -0.41)
+    nonisolated static let crankLength: Float = 0.17
+    nonisolated static let thighLength: Float = 0.45
+    nonisolated static let shinLength: Float = 0.44
+    nonisolated static let hip = SIMD3<Float>(0, 1.0, 0.27)
 
-    init() {
-        let frame = Self.pbr(Theme.World.frame, roughness: 0.35, clearcoat: 1)
+    /// What a rider wears and rides.
+    struct Kit {
+        var jersey = Theme.World.jersey
+        var skin = Theme.World.skin
+        var frame = Theme.World.frame
+    }
+
+    init(kit: Kit = Kit()) {
+        let frame = Self.pbr(kit.frame, roughness: 0.35, clearcoat: 1)
         let dark = Self.pbr(Theme.World.tyre, roughness: 0.85)
         let metal = Self.pbr(Theme.World.tyre, roughness: 0.3, metallic: 1)
-        let jersey = Self.pbr(Theme.World.jersey, roughness: 0.65)
-        let bibs = Self.pbr(Theme.World.bibs, roughness: 0.5)
-        let skin = Self.pbr(Theme.World.skin, roughness: 0.55)
+        let jersey = Self.pbr(kit.jersey, roughness: 0.7, sheen: true)
+        let bibs = Self.pbr(Theme.World.bibs, roughness: 0.55, sheen: true)
+        let skin = Self.pbr(kit.skin, roughness: 0.6)
         let white = Self.pbr(Theme.World.helmet, roughness: 0.4, clearcoat: 0.6)
 
         add(Self.frameMesh(), frame)
@@ -55,21 +62,27 @@ final class RiderAvatar {
         crankArm.addChild(ModelEntity(mesh: Self.resource(Self.crankMesh(), "crank"), materials: [metal]))
         root.addChild(crankArm)
 
-        add(Self.torsoMesh(), jersey)
-        add(Self.bibShortsMesh(), bibs)
-        add(Self.armsMesh(skinPart: false), jersey)
-        add(Self.armsMesh(skinPart: true), skin)
-        add(Self.headMesh(), skin)
+        for (cover, mesh) in RiderBody.meshes {
+            add(mesh, cover == .jersey ? jersey : cover == .bibs ? bibs : skin)
+        }
         add(Self.helmetMesh(), white)
         add(Self.glassesMesh(), bibs)
 
-        let thighMesh = Self.resource(Self.limb(length: Self.thighLength, from: [0.085, 0.08], to: [0.062, 0.058]), "thigh")
-        let shinMesh = Self.resource(Self.limb(length: Self.shinLength, from: [0.055, 0.055], to: [0.036, 0.036]), "shin")
+        // Muscle profiles along each segment (side, depth): the quads swell above the knee, the calf below it.
+        let thigh: [SIMD2<Float>] = [[0.08, 0.075], [0.083, 0.083], [0.075, 0.078], [0.062, 0.066], [0.05, 0.052]]
+        // The shorts' leg ends a hand above the knee; skin below.
+        let thighMesh = Self.resource(Self.limb(length: Self.thighLength * 0.72, profile: Array(thigh.prefix(4)), capEnd: false), "thigh")
+        let kneeMesh = Self.resource(Self.limb(length: Self.thighLength * 0.28, profile: Array(thigh.suffix(2)) .map { $0 * 0.97 },
+                                               capStart: false)
+            .transformed(matrix_identity_float4x4, offset: [0, 0, -Self.thighLength * 0.72]), "knee")
+        let shinMesh = Self.resource(Self.limb(length: Self.shinLength,
+                                               profile: [[0.048, 0.05], [0.05, 0.06], [0.048, 0.056], [0.036, 0.038], [0.03, 0.03]]), "shin")
         let sockMesh = Self.resource(Self.sock(), "sock")
         let shoeMesh = Self.resource(.ellipsoid([0, 0.0, -0.06], radii: [0.045, 0.04, 0.13], rings: 6, segments: 10), "shoe")
         for _ in 0..<2 {
             let thigh = Entity(), shin = Entity(), shoe = Entity()
             thigh.addChild(ModelEntity(mesh: thighMesh, materials: [bibs]))
+            thigh.addChild(ModelEntity(mesh: kneeMesh, materials: [skin]))
             shin.addChild(ModelEntity(mesh: shinMesh, materials: [skin]))
             shin.addChild(ModelEntity(mesh: sockMesh, materials: [white]))
             shoe.addChild(ModelEntity(mesh: shoeMesh, materials: [dark]))
@@ -89,8 +102,11 @@ final class RiderAvatar {
         mesh.resource(named: name) ?? .generateBox(size: 0.01)
     }
 
-    static func pbr(_ color: Color, roughness: Float, metallic: Float = 0, clearcoat: Float = 0) -> PhysicallyBasedMaterial {
+    /// `sheen` gives fabric its soft rim of light.
+    static func pbr(_ color: Color, roughness: Float, metallic: Float = 0, clearcoat: Float = 0,
+                    sheen: Bool = false) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
+        if sheen { material.sheen = .init(tint: .init(color.mix(with: Theme.World.helmet, by: 0.5))) }
         material.baseColor = .init(tint: .init(color))
         material.roughness = .init(floatLiteral: roughness)
         material.metallic = .init(floatLiteral: metallic)
@@ -213,59 +229,24 @@ extension RiderAvatar {
 // MARK: - Rider
 
 extension RiderAvatar {
-    static let shoulder = SIMD3<Float>(0, 1.37, -0.15)
-    static let headCenter = SIMD3<Float>(0, 1.53, -0.3)
+    nonisolated static let shoulder = SIMD3<Float>(0, 1.33, -0.19)
+    nonisolated static let headCenter = SIMD3<Float>(0, 1.48, -0.36)
 
-    /// A limb along -z from its joint, tapering from `from` to `to` (side, depth radii), rounded at both ends.
-    static func limb(length: Float, from: SIMD2<Float>, to: SIMD2<Float>) -> WorldMesh {
-        let path: [SIMD3<Float>] = [[0, 0, from.y * 0.3], [0, 0, -length * 0.25], [0, 0, -length * 0.75],
-                                    [0, 0, -length - to.y * 0.3]]
-        let mid = (from + to) / 2
-        return .loft(path, radii: [from * 0.7, from, mid * 0.95, to * 0.8], sides: 10)
-    }
-
-    static func sock() -> WorldMesh {
-        .loft([[0, 0, -shinLength + 0.13], [0, 0, -shinLength + 0.005]], radii: [[0.04, 0.04], [0.039, 0.039]], sides: 10)
-    }
-
-    static func torsoMesh() -> WorldMesh {
-        let pelvis = hip + SIMD3(0, 0.03, 0.0)
-        let path: [SIMD3<Float>] = [pelvis, pelvis + (shoulder - pelvis) * 0.35 + SIMD3(0, 0.035, 0),
-                                    pelvis + (shoulder - pelvis) * 0.75 + SIMD3(0, 0.04, 0), shoulder,
-                                    shoulder + SIMD3(0, 0.07, -0.08)]
-        return .loft(path, radii: [[0.16, 0.11], [0.165, 0.12], [0.19, 0.125], [0.17, 0.1], [0.06, 0.06]], sides: 14,
-                     up: [0, 0.6, 0.8])
-    }
-
-    static func bibShortsMesh() -> WorldMesh {
-        .loft([hip + SIMD3(0, -0.04, 0.03), hip + SIMD3(0, 0.07, -0.02)], radii: [[0.17, 0.12], [0.165, 0.115]], sides: 14,
-              up: [0, 0.6, 0.8])
-    }
-
-    /// Arms from the shoulders to the hoods: short sleeves, then bare forearms and hands.
-    static func armsMesh(skinPart: Bool) -> WorldMesh {
-        var mesh = WorldMesh()
-        let hoods = headTop + SIMD3(0, 0.06, -0.19)
-        for side: Float in [-1, 1] {
-            let s = shoulder + SIMD3(side * 0.18, -0.03, 0.02)
-            let hand = hoods + SIMD3(side * 0.205, 0, 0)
-            let elbow = s + (hand - s) * 0.5 + SIMD3(side * 0.03, -0.02, 0.06)
-            let sleeveEnd = s + (elbow - s) * 0.55
-            if skinPart {
-                mesh.append(.loft([sleeveEnd, elbow, hand], radii: [[0.042, 0.042], [0.037, 0.037], [0.03, 0.026]]))
-                mesh.append(.ellipsoid(hand + SIMD3(0, 0.01, -0.01), radii: [0.035, 0.03, 0.05], rings: 5, segments: 8))
-            } else {
-                mesh.append(.loft([s, sleeveEnd], radii: [[0.06, 0.06], [0.05, 0.05]]))
-            }
+    /// A limb along -z from its joint with radii (side, depth) at evenly spaced stations, closed with round caps.
+    static func limb(length: Float, profile: [SIMD2<Float>], capStart: Bool = true, capEnd: Bool = true) -> WorldMesh {
+        let stations = profile.indices.map { SIMD3<Float>(0, 0, -length * Float($0) / Float(profile.count - 1)) }
+        var mesh = WorldMesh.loft(stations, radii: profile, sides: 16)
+        if capStart, let first = profile.first {
+            mesh.append(.ellipsoid(.zero, radii: [first.x, first.y, first.y], rings: 6, segments: 16))
+        }
+        if capEnd, let last = profile.last {
+            mesh.append(.ellipsoid([0, 0, -length], radii: [last.x, last.y, last.y] * 1.05, rings: 6, segments: 16))
         }
         return mesh
     }
 
-    static func headMesh() -> WorldMesh {
-        var mesh = WorldMesh.ellipsoid(headCenter, radii: [0.078, 0.1, 0.095], rings: 10, segments: 14)
-        mesh.append(.loft([shoulder + SIMD3(0, 0.05, -0.06), headCenter + SIMD3(0, -0.07, 0.02)],
-                          radii: [[0.05, 0.05], [0.045, 0.045]], sides: 10))
-        return mesh
+    static func sock() -> WorldMesh {
+        .loft([[0, 0, -shinLength + 0.13], [0, 0, -shinLength + 0.005]], radii: [[0.04, 0.04], [0.039, 0.039]], sides: 10)
     }
 
     static func helmetMesh() -> WorldMesh {
