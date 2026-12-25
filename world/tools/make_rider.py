@@ -1,6 +1,8 @@
-# Builds Zephyr World's rider: a MakeHuman body (CC0, through the MPFB extension) posed on the app's bike in a racing
-# position, its kit painted by region, baked as the rest pose and exported skinned to assets/generated/rider/rider.glb.
+# Builds Zephyr World's riders: MakeHuman bodies (CC0, through the MPFB extension) posed on the app's bike in a racing
+# position, their kit painted by region, baked as the rest pose and exported skinned to assets/generated/rider/, with
+# each one's head (bodies.json) for fitting the app's helmet.
 # Run: BLENDER_USER_RESOURCES=world/.cache/blender blender -b -P world/tools/make_rider.py  (MPFB installed there).
+import json
 import math
 import os
 import sys
@@ -12,7 +14,14 @@ from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "assets", "generated", "rider", "rider.glb")
+OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
+# Bodies for a varied bunch: MakeHuman's macro sliders.
+VARIANTS = [
+    dict(gender=1.0, age=0.45, muscle=0.78, weight=0.3, height=0.55, proportions=0.7),
+    dict(gender=1.0, age=0.6, muscle=0.62, weight=0.45, height=0.72, proportions=0.6),
+    dict(gender=0.0, age=0.42, muscle=0.7, weight=0.35, height=0.5, proportions=0.75),
+    dict(gender=1.0, age=0.5, muscle=0.85, weight=0.42, height=0.38, proportions=0.65),
+]
 
 # The app's bike and rider (RiderAvatar, metres; -z forward, +y up, x right).
 APP_HIP = Vector((0, 1.0, 0.27))
@@ -27,14 +36,17 @@ def app_to_rest(p):
 
 
 def clear():
+    """Empties the file, materials too, so each body's kit materials keep their plain names."""
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.armatures, bpy.data.images):
+        for block in list(coll):
+            coll.remove(block)
 
 
-def human():
+def human(variant):
     macro = TargetService.get_default_macro_info_dict()
-    # A lean, muscled amateur racer.
-    macro.update(gender=1.0, age=0.45, muscle=0.78, weight=0.3, height=0.55, proportions=0.7)
+    macro.update(variant)
     body = HumanService.create_human(macro_detail_dict=macro)
     rig = HumanService.add_builtin_rig(body, "game_engine")
     return body, rig
@@ -141,7 +153,7 @@ def kit_region(dominant, t, rest):
     side_free = dominant[:-2] if dominant.endswith(("_l", "_r")) else dominant
     # A clean collar: a plane round the base of the neck, lower at the front.
     if side_free in ("head", "neck_01", "spine_03", "clavicle"):
-        collar = 1.485 + 0.3 * rest.y
+        collar = 1.462 + 0.3 * rest.y
         if rest.z > collar + 0.012:
             return "skin"
         if rest.z > collar:
@@ -176,6 +188,11 @@ def paint(body, rig):
     """One material per kit region, each face by the region most of its corners are in."""
     groups = {g.index: g.name for g in body.vertex_groups}
     bones = {b.name: b for b in rig.data.bones}
+    # Kit lines are drawn on MakeHuman's default body; each variant's heights map onto it by pelvis and neck.
+    pelvis, neck = bones["pelvis"].head_local.z, bones["neck_01"].head_local.z
+
+    def standard(co):
+        return Vector((co.x, co.y, 0.874 + (co.z - pelvis) * (1.414 - 0.874) / (neck - pelvis)))
     mats = []
     for name in KIT:
         m = bpy.data.materials.new("kit_" + name)
@@ -192,10 +209,16 @@ def paint(body, rig):
         bone = bones[best]
         axis = bone.tail_local - bone.head_local
         t = (v.co - bone.head_local).dot(axis) / axis.length_squared
-        r = kit_region(best, t, v.co)
+        r = kit_region(best, t, standard(v.co))
         if "scalp" in [groups[g.group] for g in v.groups] and r == "skin":
             r = "hair"
         region.append(-1 if r == "toes" else KIT.index(r))
+    # The standing position of each corner, for Zephyr World's kit designs: x and height and front-back, in 0..1.
+    colors = body.data.color_attributes.new("rest", "FLOAT_COLOR", "POINT")
+    for i, v in enumerate(body.data.vertices):
+        co = standard(v.co)
+        colors.data[i].color = (co.x / 1.2 + 0.5, co.z / 2.0, co.y / 0.8 + 0.5, 1.0)
+    body.data.color_attributes.active_color = colors
     toes = []
     for f in body.data.polygons:
         votes = [region[i] for i in f.vertices]
@@ -230,6 +253,89 @@ def brows(body):
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
+
+
+def shell(body, keep, offset, smooth, thickness, name, rim=None, cut=None):
+    """A shell grown off the body's surface: the faces `keep` accepts, pushed out along their normals, smoothed,
+    holed where `cut` says, given thickness, rigged wholly to the head and joined into the body."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.faces.ensure_lookup_table()
+    drop = [f for f in bm.faces if not all(keep(v) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=drop, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.normal_update()
+    for v in bm.verts:
+        v.co += v.normal * offset
+    for _ in range(smooth):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if cut is not None:
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if cut(f.calc_center_median())], context="FACES")
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.material_index = 0
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(bpy.data.materials.new("kit_" + name))
+    if rim:
+        mesh.materials.append(bpy.data.materials.new("kit_" + rim))
+    solid = obj.modifiers.new("solid", "SOLIDIFY")
+    solid.thickness = thickness
+    solid.offset = 1.0
+    solid.use_rim = True
+    solid.material_offset_rim = 1 if rim else 0
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier="solid")
+    every = range(len(obj.data.vertices))
+    for group in ("head", "body"):
+        obj.vertex_groups.new(name=group).add(every, 1.0, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+
+
+def headgear(body):
+    """A road helmet and wraparound glasses fitted to this head, from its eyes and skull."""
+    groups = {g.name: g.index for g in body.vertex_groups}
+
+    def centre(name):
+        pts = [v.co for v in body.data.vertices if any(g.group == groups[name] for g in v.groups)]
+        return sum(pts, Vector()) / len(pts)
+
+    eye = (centre("joint-l-eye") + centre("joint-r-eye")) / 2
+    head, ears, skin = groups["head"], groups["ears"], groups["body"]
+
+    def on_head(v):
+        w = {g.group: g.weight for g in body.data.vertices[v.index].groups}
+        return w.get(head, 0) > 0.5 and ears not in w and skin in w
+
+    def helmet_part(v):
+        back = min(max((v.co.y - eye.y - 0.02) / 0.15, 0.0), 1.0)
+        return on_head(v) and v.co.z > eye.z + 0.036 - 0.08 * back
+
+    def vents(c):
+        x, y, z = abs(c.x), c.y - eye.y, c.z - eye.z
+        slot = 0.012 < x < 0.026 or 0.045 < x < 0.058
+        return z > 0.075 and slot and (0.03 < y < 0.09 or 0.11 < y < 0.16)
+
+    shell(body, helmet_part, 0.03, 6, 0.012, "helmet", rim="vent", cut=vents)
+
+    def glasses_part(v):
+        y, z = v.co.y - eye.y, v.co.z - eye.z
+        x = abs(v.co.x - eye.x)
+        # Lenses taper toward the temples and part over the nose.
+        lens = y < 0.045 and -0.026 + 0.25 * max(y, 0) < z < 0.022 - 0.12 * max(y, 0)
+        lens = lens and not (x < 0.011 and z < 0.004)
+        arm = 0.045 <= y < 0.1 and 0.006 < z < 0.016
+        return on_head(v) and (lens or arm)
+
+    shell(body, glasses_part, 0.013, 4, 0.003, "lens")
 
 
 def bake(body, rig):
@@ -285,32 +391,47 @@ def measure_head(body, rig):
     lo = Vector([min(r[i] for r in rel) for i in range(3)])
     hi = Vector([max(r[i] for r in rel) for i in range(3)])
     mid = (lo + hi) / 2
-    c = b.head_local + side * mid.x + up * mid.y + fwd * mid.z
-    print("HEAD centre (%.3f, %.3f, %.3f) size %.3f %.3f %.3f up (%.3f, %.3f, %.3f)" % (
-        c.x, c.z, -c.y, *(hi - lo), up.x, up.z, -up.y))
+    # The skull's centre sits a little above the middle of head and jaw.
+    c = b.head_local + side * mid.x + up * (mid.y - 0.008) + fwd * mid.z
+    size = hi - lo
+    print("HEAD centre (%.3f, %.3f, %.3f) size %.3f %.3f %.3f" % (c.x, c.z, -c.y, *size))
+    return {"head": [round(c.x, 4), round(c.z, 4), round(-c.y, 4)], "up": [round(up.x, 4), round(up.z, 4), round(-up.y, 4)],
+            "width": round(size.x, 4)}
 
 
-def main():
+def build(i, variant):
     clear()
-    body, rig = human()
+    body, rig = human(variant)
+    # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
     paint(body, rig)
     brows(body)
+    headgear(body)
     offset = pose(rig)
     bake(body, rig)
     place(body, rig, offset)
     for poly in body.data.polygons:
         poly.use_smooth = True
     report(rig)
-    measure_head(body, rig)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    info = measure_head(body, rig)
+    info["female"] = variant["gender"] < 0.5
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     rig.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, export_skins=True, export_animations=False,
-                              export_morph=False, export_yup=True)
-    print("WROTE", OUT, len(body.data.vertices), "vertices")
-    if "--blend" in sys.argv:
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "..", ".cache", "rider.blend"))
+    path = os.path.join(OUT, "rider_%d.glb" % i)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_skins=True, export_animations=False,
+                              export_morph=False, export_yup=True, export_vertex_color="ACTIVE",
+                              export_all_vertex_colors=False)
+    print("WROTE", path, len(body.data.vertices), "vertices")
+    return info
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    bodies = [build(i, v) for i, v in enumerate(VARIANTS)]
+    with open(os.path.join(OUT, "bodies.json"), "w") as f:
+        json.dump(bodies, f, indent=1)
 
 
 main()

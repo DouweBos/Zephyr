@@ -1,31 +1,30 @@
-# A rider's body in Zephyr World: the MakeHuman racer from tools/make_rider.py, dressed in the app's kit colours, the
-# app's helmet and glasses fitted to its head, its legs bent each frame to follow the app's thighs, shins and shoes.
+# A rider's body in Zephyr World: one of the MakeHuman racers from tools/make_rider.py, in a printed kit of the app's
+# colours over the photographed skin nearest its skin tone, with the helmet and glasses grown to its head, its legs bent
+# each frame to follow the app's thighs, shins and shoes.
 class_name RiderBody
 extends RefCounted
 
-const SCENE := "res://assets/generated/rider/rider.glb"
+const DIR := "res://assets/generated/rider/"
 ## The app's RiderCover, by raw value.
 const COVERS := ["jersey", "accent", "gripper", "bibs", "skin", "hair", "glove", "sock", "shoe", "sole", "helmet", "vent",
 	"strap"]
-## Covers the body wears itself, in place of the app's sculpt; and what goes on its head.
+## Covers the body wears itself, in place of the app's sculpt; and the app's headgear, which it replaces with its own.
 const DRESSED := [0, 1, 2, 3, 4, 5, 6, 7]
 const HEADGEAR := [10, 11, 12]
-const STRAP := 12
 const SHIN_LENGTH := 0.44
+const JERSEY := 0
+const ACCENT := 1
+const BIBS := 3
 const SKIN := 4
+const DESIGNS := 6
 const HAIR := 5
-## The skin photo's mean colour, divided out so each rider keeps the app's skin tone.
-const SKIN_MEAN := Color(0.875, 0.668, 0.549)
-## The app's head (RiderAvatar.headCenter, RiderBody.face) and the racer's skull, measured by make_rider.py.
-const APP_HEAD := Vector3(0, 1.48, -0.36)
-const APP_FACE := Vector3(0, -0.25, -1)
-const HEAD := Vector3(0, 1.362, -0.278)
-const HEAD_UP := Vector3(0, 0.995, -0.103)
-const HEAD_SCALE := 1.06
 ## The app's pieces: body, two wheels and the crank, then thigh, shin and shoe for the right leg and the left.
 const FIRST_LEG := 4
 
-static var scene: PackedScene
+## The bodies (bodies.json: head, its up, its width, female) and skins (skins.json: mean colour, female).
+static var bodies: Array = []
+static var scenes: Array[PackedScene] = []
+static var skins := {}
 
 var skeleton: Skeleton3D
 var bones := {}
@@ -33,27 +32,23 @@ var rest := {}
 var lengths := {}
 
 
-## Only the triangles of a part within `radius` of `centre`: the helmet's straps without the jersey's zip.
-static func near(arrays: Array, centre: Vector3, radius: float) -> Array:
-	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var kept := PackedInt32Array()
-	for t in range(0, index.size(), 3):
-		if p[index[t]].distance_to(centre) < radius:
-			kept.append_array([index[t], index[t + 1], index[t + 2]])
-	var out := arrays.duplicate()
-	out[Mesh.ARRAY_INDEX] = kept
-	return out
-
-
 static func available() -> bool:
-	return ResourceLoader.exists(SCENE)
+	return FileAccess.file_exists(DIR + "bodies.json")
 
 
-func _init(parent: Node3D, materials: Dictionary, headgear: ArrayMesh) -> void:
-	if scene == null:
-		scene = load(SCENE)
-	var body: Node3D = scene.instantiate()
+static func _load() -> void:
+	bodies = JSON.parse_string(FileAccess.get_file_as_string(DIR + "bodies.json"))
+	skins = JSON.parse_string(FileAccess.get_file_as_string(DIR + "skins.json"))
+	for i in bodies.size():
+		scenes.append(load(DIR + "rider_%d.glb" % i))
+
+
+func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
+	if bodies.is_empty():
+		_load()
+	var variant: Dictionary = bodies[index % bodies.size()]
+	var extras := {}
+	var body: Node3D = scenes[index % bodies.size()].instantiate()
 	parent.add_child(body)
 	skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	for name in ["thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r", "head"]:
@@ -62,9 +57,33 @@ func _init(parent: Node3D, materials: Dictionary, headgear: ArrayMesh) -> void:
 	for side in ["l", "r"]:
 		lengths["thigh_" + side] = rest["thigh_" + side].origin.distance_to(rest["calf_" + side].origin)
 		lengths["calf_" + side] = rest["calf_" + side].origin.distance_to(rest["foot_" + side].origin)
+	var tone: Color = materials[SKIN].albedo_color if materials.has(SKIN) else Color.BLACK
 	if materials.has(SKIN):
-		materials[SKIN] = _skin(materials[SKIN])
+		materials[SKIN] = _skin(materials[SKIN], variant.female)
+	if materials.has(JERSEY) and materials.has(ACCENT):
+		var jersey: Color = materials[JERSEY].albedo_color
+		var accent: Color = materials[ACCENT].albedo_color
+		# A kit colour near the rider's skin tone reads as bare skin: the accent leads, trimmed in navy.
+		if _near(jersey, tone):
+			jersey = accent
+			accent = Color(0.08, 0.1, 0.16)
+		elif _near(accent, tone):
+			accent = Color(0.08, 0.1, 0.16)
+		materials[JERSEY] = _kit(jersey, accent, index, false)
+		var shell := StandardMaterial3D.new()
+		shell.albedo_color = helmet_colour(index, jersey, accent)
+		shell.roughness = 0.3
+		shell.clearcoat_enabled = true
+		shell.clearcoat = 1.0
+		shell.clearcoat_roughness = 0.1
+		extras["helmet"] = shell
+		if materials.has(BIBS):
+			materials[BIBS] = _kit(materials[BIBS].albedo_color, jersey, index, true)
 	var hair: Color = materials[HAIR].albedo_color if materials.has(HAIR) else Color(0.2, 0.15, 0.1)
+	extras["vent"] = _plain(Color(0.03, 0.03, 0.035), 0.7, 0.0)
+	# Mirrored lenses: they show the sky rather than reading as a black band.
+	extras["lens"] = _plain(Color(0.35, 0.3, 0.5), 0.04, 1.0)
+	extras["lens"].clearcoat_enabled = true
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = mi.mesh
 		for i in mesh.get_surface_count():
@@ -74,32 +93,59 @@ func _init(parent: Node3D, materials: Dictionary, headgear: ArrayMesh) -> void:
 				mi.set_surface_override_material(i, materials[cover])
 			elif name == "brows":
 				mi.set_surface_override_material(i, _brows(hair))
+			elif extras.has(name):
+				mi.set_surface_override_material(i, extras[name])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var attachment := BoneAttachment3D.new()
-	attachment.bone_name = "head"
-	skeleton.add_child(attachment)
-	var gear := MeshInstance3D.new()
-	gear.mesh = headgear
-	gear.transform = rest["head"].affine_inverse() * _head_fit()
-	attachment.add_child(gear)
 
 
-## The app's skin colour over MakeHuman's photographed skin, with its pores.
-static func _skin(app: StandardMaterial3D) -> StandardMaterial3D:
-	var m: StandardMaterial3D = app.duplicate()
+## The app's skin colour over the photographed skin closest to it, with its pores: its mean divided out.
+static func _skin(app: StandardMaterial3D, female: bool) -> StandardMaterial3D:
 	var c := app.albedo_color
-	m.albedo_color = Color(c.r / SKIN_MEAN.r, c.g / SKIN_MEAN.g, c.b / SKIN_MEAN.b)
-	m.albedo_texture = load("res://assets/generated/rider/skin_color.jpg")
+	var pick := ""
+	var mean := Color.WHITE
+	for name in skins:
+		var skin: Dictionary = skins[name]
+		var m := Color(skin.mean[0], skin.mean[1], skin.mean[2])
+		if skin.female == female and (pick == "" or absf(m.get_luminance() - c.get_luminance())
+				< absf(mean.get_luminance() - c.get_luminance())):
+			pick = name
+			mean = m
+	var m: StandardMaterial3D = app.duplicate()
+	m.albedo_color = Color(c.r / mean.r, c.g / mean.g, c.b / mean.b)
+	m.albedo_texture = load(DIR + "skin_%s.jpg" % pick)
 	m.normal_enabled = true
-	m.normal_texture = load("res://assets/generated/rider/skin_normal.png")
+	m.normal_texture = load(DIR + "skin_%s_normal.jpg" % pick)
 	m.normal_scale = 0.6
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
 
+## A printed kit in the app's colours: the design by rider, a third colour that stands out from both.
+static func _kit(base: Color, accent: Color, index: int, bibs: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/kit.gdshader")
+	m.set_shader_parameter("base", base)
+	m.set_shader_parameter("accent", accent)
+	var third := Color(0.06, 0.06, 0.07) if (base.get_luminance() + accent.get_luminance()) > 0.9 else Color(0.95, 0.95, 0.93)
+	m.set_shader_parameter("third", third)
+	m.set_shader_parameter("design", (index * 5 + 2) % DESIGNS)
+	m.set_shader_parameter("bibs", bibs)
+	m.set_shader_parameter("debug_rest", OS.get_environment("ZEPHYR_WORLD_DEBUG") == "kit")
+	m.set_shader_parameter("roughness", 0.42 if bibs else 0.62)
+	var weave := "bi_stretch" if bibs else "cotton_jersey"
+	m.set_shader_parameter("weave", load(Look.PH + "textures/%s/%s_nor_gl_1k.jpg" % [weave, weave]))
+	m.set_shader_parameter("weave_rough", load(Look.PH + "textures/%s/%s_rough_1k.jpg" % [weave, weave]))
+	return m
+
+
+## Helmets in a bunch vary: white, the kit's colours, black.
+static func helmet_colour(index: int, jersey: Color, accent: Color) -> Color:
+	return [Color(0.92, 0.92, 0.9), jersey, Color(0.06, 0.06, 0.07), accent][index % 4]
+
+
 static func _brows(hair: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/generated/rider/brows.png")
+	m.albedo_texture = load(DIR + "brows.png")
 	m.albedo_color = hair.darkened(0.2)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.4
@@ -108,16 +154,16 @@ static func _brows(hair: Color) -> StandardMaterial3D:
 	return m
 
 
-## Maps the app's head (where its helmet and glasses are modelled) onto the racer's.
-static func _head_fit() -> Transform3D:
-	var app_up := (Vector3.UP - APP_FACE.normalized() * APP_FACE.normalized().y).normalized()
-	var app := Basis(app_up.cross(APP_FACE.normalized()), app_up, APP_FACE.normalized())
-	var up := HEAD_UP.normalized()
-	var face := (Vector3.FORWARD - up * up.dot(Vector3.FORWARD)).normalized()
-	var own := Basis(up.cross(face), up, face)
-	var turn := own * app.inverse()
-	return Transform3D(Basis.IDENTITY, HEAD) * Transform3D(turn.scaled(Vector3.ONE * HEAD_SCALE), Vector3.ZERO) \
-		* Transform3D(Basis.IDENTITY, -APP_HEAD)
+static func _near(a: Color, b: Color) -> bool:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.35
+
+
+static func _plain(colour: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = roughness
+	m.metallic = metallic
+	return m
 
 
 ## Bends the legs to the app's: each knee solved for the racer's own bones, from its hip to the app's ankle.
