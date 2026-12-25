@@ -21,6 +21,8 @@ struct RideWorldView: View {
     #if os(macOS)
     @State private var zephyrWorld: ZephyrWorld?
     #endif
+    /// Zephyr World is drawing the ride, so this view stops drawing it too and only keeps the island streaming.
+    @State private var handedOff = false
     @State private var subscription: EventSubscription?
 
     var body: some View {
@@ -37,10 +39,18 @@ struct RideWorldView: View {
                     #if os(macOS)
                     let here = route().position(at: distance())
                     zephyrWorld?.feed(scene, x: here.x, y: here.y)
+                    let connected = zephyrWorld?.isConnected == true
+                    if connected != handedOff {
+                        handedOff = connected
+                        scene.root.isEnabled = !connected
+                    }
                     #endif
                 }
             }
             self.scene = scene
+        }
+        .overlay {
+            if handedOff { RideHandedOffCard() }
         }
         .overlay {
             EllipticalGradient(colors: [.clear, Theme.World.vignette.opacity(0.6)], center: .center,
@@ -70,6 +80,34 @@ extension RideWorldView {
     init(route: Route, at distance: Double) {
         self.init(route: { route }, distance: { distance }, cadence: { 85 }, speed: { 0 }, title: route.name)
     }
+}
+
+/// What Zephyr's window shows while Zephyr World draws the ride.
+struct RideHandedOffCard: View {
+    var body: some View {
+        ZStack {
+            Theme.background
+            VStack(spacing: 12) {
+                Image(systemName: "mountain.2.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.accent)
+                Text("Riding in Zephyr World")
+                    .font(.title3.weight(.semibold))
+                Text("The world is in its own window.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .card()
+            .padding()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Handed off to Zephyr World") {
+    RideHandedOffCard()
+        .frame(width: 960, height: 540)
 }
 
 #Preview("World, hills") {

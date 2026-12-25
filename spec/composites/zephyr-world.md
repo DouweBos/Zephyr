@@ -27,7 +27,7 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | Starting | Zephyr's ride screen with a loading state until the renderer's first frame, then the renderer full screen |
-| Riding | The world full screen, the HUD over it |
+| Riding | The world full screen, the HUD over it. Until the HUD floats over the renderer, Zephyr's ride screen keeps the HUD over a card saying the ride is in Zephyr World, and stops drawing its own world |
 | Renderer missing or crashed | Zephyr Ride falls back to its built-in RealityKit world in Zephyr's window |
 | Ride ended | The renderer quits; Zephyr shows the summary |
 
@@ -37,6 +37,7 @@ Status: observed
 
 - [Mac] Given a tile, when Zephyr streams it, then it carries the same terrain, road and scenery placements the built-in world draws, each placement with its kind and variant. test `WorldLinkTests.swift#sceneryRecordsWhatItPlaces`, test `WorldLinkTests.swift#messagesCarryTheirTypeAndLength`, test `WorldLinkTests.swift#meshesPackTight`
 - [Mac] Given a ride, when it starts and the renderer is there, then Zephyr listens on a free localhost port, starts the renderer pointed at it, and streams the models, riders, tiles and frames once it connects; when the ride ends the renderer is stopped, and if Zephyr goes the renderer quits. no coverage: needs the renderer running; checked by hand with `-ZephyrWorldProject`
+- [Mac] Given a ride the renderer is connected to, when Zephyr's ride screen shows, then it stops drawing its built-in world (still building the island to stream) and shows a card saying the ride is in Zephyr World; if the renderer goes, the built-in world comes back. preview `Handed off to Zephyr World`
 - [Mac] Given the snapshot views, when the tests run, then each is recorded as link messages to `build/snapshots/world-godot/`, and `world/tools/render-recordings.sh` renders them beside it for inspection. test `WorldLinkTests.swift#recording`
 
 ## Interactions
