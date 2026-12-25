@@ -50,11 +50,13 @@ final class RiderAvatar {
         let materials = Self.materials(kit)
 
         // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
-        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens)]
+        let bottle = Self.pbr(kit.accent, roughness: 0.35)
+        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens),
+                                  (Self.drivetrain(), metal), (Self.bottle(), bottle)]
                                  + Self.covered(RiderBody.meshes, materials)))
-        let wheelModel = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal)])
-        for axle in [Self.rearAxle, Self.frontAxle] {
-            let wheel = wheelModel.clone(recursive: false)
+        let front = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)])
+        let rear = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal), (Self.cassette(), metal)])
+        for (axle, wheel) in [(Self.rearAxle, rear), (Self.frontAxle, front)] {
             wheel.position = axle
             root.addChild(wheel)
             wheels.append(wheel)

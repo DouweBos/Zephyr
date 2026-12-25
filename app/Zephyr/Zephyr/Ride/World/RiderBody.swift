@@ -48,7 +48,7 @@ nonisolated enum RiderBody {
         let f = simd_dot(p - pelvis, spine) / spineLength, out = simd_dot(p - pelvis, back)
         if f > 1.03 { return .accent }
         if abs(p.x) < 0.006, out < -0.04 { return .strap }
-        if abs(p.x) > 0.162, (0.25...0.95).contains(f) { return .accent }
+        if abs(p.x) > 0.174, (0.3...0.88).contains(f) { return .accent }
         if out > 0.02, (0.55...0.61).contains(f) || (0.255...0.272).contains(f) { return .accent }
         return .jersey
     }
