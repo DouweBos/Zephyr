@@ -7,20 +7,21 @@
 
 import Foundation
 import simd
+import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
     static let version: UInt32 = 1
 
     enum Message: UInt8 {
-        case hello = 1, model, tile, tileRemove, frame
+        case hello = 1, model, tile, tileRemove, frame, rider
     }
 
-    /// What a frame shows: the camera and the riders, in world space.
+    /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them), in world space.
     struct Frame: Sendable {
         var camera: simd_float4x4
         var fieldOfView: Float
-        var riders: [simd_float4x4]
+        var riders: [[simd_float4x4]]
     }
 
     static func hello() -> Data {
@@ -76,12 +77,34 @@ nonisolated enum WorldLink {
         return out.message(.tileRemove)
     }
 
+    /// A rider and their bike, piece by piece, each with its painted parts; sent once per rider.
+    @MainActor
+    static func rider(_ index: Int, _ avatar: RiderAvatar) -> Data {
+        var out = Writer()
+        out.u8(UInt8(index))
+        out.u8(UInt8(avatar.pieces.count))
+        for piece in avatar.pieces {
+            let parts = piece.parts.filter { !$0.0.isEmpty }
+            out.u8(UInt8(parts.count))
+            for (mesh, surface) in parts {
+                let color = surface.color.resolve(in: EnvironmentValues())
+                out.floats([color.red, color.green, color.blue, surface.roughness, surface.metallic, surface.clearcoat])
+                out.u8(surface.sheen ? 1 : 0)
+                out.mesh(mesh)
+            }
+        }
+        return out.message(.rider)
+    }
+
     static func frame(_ frame: Frame) -> Data {
         var out = Writer()
         out.transform(frame.camera)
         out.f32(frame.fieldOfView)
         out.u8(UInt8(frame.riders.count))
-        frame.riders.forEach { out.transform($0) }
+        for pieces in frame.riders {
+            out.u8(UInt8(pieces.count))
+            pieces.forEach { out.transform($0) }
+        }
         return out.message(.frame)
     }
 

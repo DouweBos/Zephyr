@@ -50,6 +50,7 @@ struct WorldLinkTests {
         let here = route.position(at: view.distance)
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
+        for (k, rider) in scene.riders.enumerated() { data += WorldLink.rider(k, rider) }
         for key in TileKey.wanted(around: here.x, here.y).sorted(by: { $0.level > $1.level }) {
             data += WorldLink.tile(TerrainTiles.build(key))
         }

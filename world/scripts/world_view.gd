@@ -22,6 +22,8 @@ var app_models := {}
 ## Zephyr World's models by kind, each scaled to the app model's height when placed.
 var own_models := {}
 var tiles := {}
+## Each rider's pieces, in the order the app sends their transforms.
+var riders: Array[Array] = []
 var grass := Scatter.new()
 
 
@@ -62,6 +64,8 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.MODEL:
 			var key := "%d:%d" % [p.u8(), p.u8()]
 			app_models[key] = _app_model(p)
+		LinkReaderScript.RIDER:
+			_add_rider(p)
 		LinkReaderScript.TILE:
 			_add_tile(p)
 		LinkReaderScript.TILE_REMOVE:
@@ -72,13 +76,15 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.FRAME:
 			camera.transform = p.transform()
 			camera.fov = p.f32()
-			var riders: Array[Transform3D] = []
-			for i in p.u8():
-				riders.append(p.transform())
+			for r in p.u8():
+				for k in p.u8():
+					var at := p.transform()
+					if r < riders.size() and k < riders[r].size():
+						riders[r][k].transform = at
 			sea.position.x = camera.position.x
 			sea.position.z = camera.position.z
-			if not riders.is_empty():
-				grass.follow(riders[0].origin)
+			if not riders.is_empty() and not riders[0].is_empty():
+				grass.follow(riders[0][0].position)
 
 
 func _own_models() -> void:
@@ -204,6 +210,42 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	tile.add_child(mmi)
+
+
+func _add_rider(p: LinkReaderScript.Payload) -> void:
+	var index := p.u8()
+	var pieces: Array[MeshInstance3D] = []
+	for k in p.u8():
+		var mesh := ArrayMesh.new()
+		for i in p.u8():
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(p.f32(), p.f32(), p.f32())
+			m.roughness = p.f32()
+			m.metallic = p.f32()
+			var coat := p.f32()
+			if p.u8() == 1:
+				# Fabric: a soft rim of light at grazing angles.
+				m.rim_enabled = true
+				m.rim = 0.4
+				m.rim_tint = 0.6
+			if coat > 0.0:
+				m.clearcoat_enabled = true
+				m.clearcoat = coat
+				m.clearcoat_roughness = 0.1
+			var arrays := p.mesh()
+			if arrays.is_empty():
+				continue
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		add_child(mi)
+		pieces.append(mi)
+	while riders.size() <= index:
+		riders.append([])
+	for old in riders[index]:
+		old.queue_free()
+	riders[index] = pieces
 
 
 func _sea() -> MeshInstance3D:

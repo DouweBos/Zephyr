@@ -209,10 +209,13 @@ final class WorldScene {
         }
     }
 
+    /// You first, then the pack.
+    var riders: [RiderAvatar] { [avatar] + pack.riders.map(\.avatar) }
+
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
         WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: camera.camera.fieldOfViewInDegrees,
-                        riders: ([avatar] + pack.riders.map(\.avatar)).map { $0.root.transformMatrix(relativeTo: nil) })
+                        riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } })
     }
 
     func cycleCamera() {

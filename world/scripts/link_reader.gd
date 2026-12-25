@@ -3,7 +3,7 @@
 class_name LinkReader
 extends RefCounted
 
-enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME }
+enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER }
 
 var _buffer := PackedByteArray()
 

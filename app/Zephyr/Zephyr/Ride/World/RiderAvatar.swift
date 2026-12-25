@@ -42,83 +42,102 @@ final class RiderAvatar {
         var frame = Theme.World.frame
     }
 
+    /// How a part is painted: kept as data so Zephyr World can paint it too.
+    struct Surface {
+        var color: Color
+        var roughness: Float
+        var metallic: Float = 0
+        var clearcoat: Float = 0
+        /// Fabric's soft rim of light.
+        var sheen = false
+    }
+
+    /// A rigid piece of the rider or bike: the entity that moves and the meshes it carries.
+    struct Piece {
+        let entity: Entity
+        let parts: [(WorldMesh, Surface)]
+    }
+
+    /// Body and frame, the wheels, the cranks, then thigh, shin and shoe for each leg.
+    private(set) var pieces: [Piece] = []
+
     init(kit: Kit = Kit()) {
-        let frame = Self.pbr(kit.frame, roughness: 0.35, clearcoat: 1)
-        let dark = Self.pbr(Theme.World.tyre, roughness: 0.85)
-        let metal = Self.pbr(Theme.World.tyre, roughness: 0.3, metallic: 1)
-        let lens = Self.pbr(Theme.World.tyre, roughness: 0.12, metallic: 1)
-        let materials = Self.materials(kit)
+        let frame = Surface(color: kit.frame, roughness: 0.35, clearcoat: 1)
+        let dark = Surface(color: Theme.World.tyre, roughness: 0.85)
+        let metal = Surface(color: Theme.World.tyre, roughness: 0.3, metallic: 1)
+        let lens = Surface(color: Theme.World.tyre, roughness: 0.12, metallic: 1)
+        let bottle = Surface(color: kit.accent, roughness: 0.35)
+        let covers = Self.surfaces(kit)
 
         // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
-        let bottle = Self.pbr(kit.accent, roughness: 0.35)
-        root.addChild(Self.model([(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens),
-                                  (Self.drivetrain(), metal), (Self.bottle(), bottle)]
-                                 + Self.covered(RiderBody.meshes, materials)))
-        let front = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)])
-        let rear = Self.model([(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal), (Self.cassette(), metal)])
-        for (axle, wheel) in [(Self.rearAxle, rear), (Self.frontAxle, front)] {
-            wheel.position = axle
-            root.addChild(wheel)
-            wheels.append(wheel)
+        let body = [(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens), (Self.drivetrain(), metal),
+                    (Self.bottle(), bottle)] + Self.covered(RiderBody.meshes, covers)
+        add(body, Self.model(body))
+        let wheel = [(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)]
+        for (axle, parts) in [(Self.rearAxle, wheel + [(Self.cassette(), metal)]), (Self.frontAxle, wheel)] {
+            let entity = add(parts, Self.model(parts))
+            entity.position = axle
+            wheels.append(entity)
         }
+        let crank = [(Self.crankMesh(), metal)]
+        crankArm.addChild(Self.model(crank))
         crankArm.position = Self.bottomBracket
-        crankArm.addChild(Self.model([(Self.crankMesh(), metal)]))
-        root.addChild(crankArm)
-
-        let thighModel = Self.model(Self.covered(RiderLimbs.thigh, materials))
-        let shinModel = Self.model(Self.covered(RiderLimbs.shin, materials))
-        let shoeModel = Self.model(Self.covered(RiderLimbs.shoe, materials))
+        add(crank, crankArm)
+        let thigh = Self.covered(RiderLimbs.thigh, covers), shin = Self.covered(RiderLimbs.shin, covers)
+        let shoe = Self.covered(RiderLimbs.shoe, covers)
+        let models = [thigh, shin, shoe].map(Self.model)
         for _ in 0..<2 {
-            let thigh = thighModel.clone(recursive: false), shin = shinModel.clone(recursive: false)
-            let shoe = shoeModel.clone(recursive: false)
-            [thigh, shin, shoe].forEach { root.addChild($0) }
-            thighs.append(thigh)
-            shins.append(shin)
-            shoes.append(shoe)
+            thighs.append(add(thigh, models[0].clone(recursive: false)))
+            shins.append(add(shin, models[1].clone(recursive: false)))
+            shoes.append(add(shoe, models[2].clone(recursive: false)))
         }
         pedal(crank: 0, speed: 0, dt: 0)
     }
 
+    @discardableResult
+    private func add(_ parts: [(WorldMesh, Surface)], _ entity: Entity) -> Entity {
+        root.addChild(entity)
+        pieces.append(Piece(entity: entity, parts: parts))
+        return entity
+    }
+
     /// Fabric has sheen, the helmet and shoes a lacquered shell.
-    static func materials(_ kit: Kit) -> [RiderCover: any RealityKit.Material] {
-        let strap = pbr(Theme.World.bibs, roughness: 0.6), rubber = pbr(Theme.World.tyre, roughness: 0.7)
+    static func surfaces(_ kit: Kit) -> [RiderCover: Surface] {
+        let strap = Surface(color: Theme.World.bibs, roughness: 0.6), rubber = Surface(color: Theme.World.tyre, roughness: 0.7)
         return [
-            .jersey: pbr(kit.jersey, roughness: 0.68, sheen: true),
-            .accent: pbr(kit.accent, roughness: 0.62, sheen: true),
-            .gripper: pbr(kit.accent, roughness: 0.45),
-            .bibs: pbr(Theme.World.bibs, roughness: 0.48, sheen: true),
-            .skin: pbr(kit.skin, roughness: 0.55),
-            .hair: pbr(kit.hair, roughness: 0.75, sheen: true),
+            .jersey: Surface(color: kit.jersey, roughness: 0.68, sheen: true),
+            .accent: Surface(color: kit.accent, roughness: 0.62, sheen: true),
+            .gripper: Surface(color: kit.accent, roughness: 0.45),
+            .bibs: Surface(color: Theme.World.bibs, roughness: 0.48, sheen: true),
+            .skin: Surface(color: kit.skin, roughness: 0.55),
+            .hair: Surface(color: kit.hair, roughness: 0.75, sheen: true),
             .glove: strap, .strap: strap,
-            .sock: pbr(Theme.World.helmet, roughness: 0.85, sheen: true),
-            .shoe: pbr(Theme.World.helmet, roughness: 0.3, clearcoat: 0.8),
+            .sock: Surface(color: Theme.World.helmet, roughness: 0.85, sheen: true),
+            .shoe: Surface(color: Theme.World.helmet, roughness: 0.3, clearcoat: 0.8),
             .sole: rubber, .vent: rubber,
-            .helmet: pbr(Theme.World.helmet, roughness: 0.25, clearcoat: 1)
+            .helmet: Surface(color: Theme.World.helmet, roughness: 0.25, clearcoat: 1)
         ]
     }
 
-    static func covered(_ meshes: [RiderCover: WorldMesh], _ materials: [RiderCover: any RealityKit.Material])
-        -> [(WorldMesh, any RealityKit.Material)] {
-        RiderCover.allCases.compactMap { cover in meshes[cover].flatMap { mesh in materials[cover].map { (mesh, $0) } } }
+    static func covered(_ meshes: [RiderCover: WorldMesh], _ surfaces: [RiderCover: Surface]) -> [(WorldMesh, Surface)] {
+        RiderCover.allCases.compactMap { cover in meshes[cover].flatMap { mesh in surfaces[cover].map { (mesh, $0) } } }
     }
 
     /// One entity, one mesh part per material.
-    static func model(_ parts: [(WorldMesh, any RealityKit.Material)]) -> ModelEntity {
+    static func model(_ parts: [(WorldMesh, Surface)]) -> ModelEntity {
         let parts = parts.filter { !$0.0.isEmpty }
         let descriptors = parts.enumerated().map { i, part in part.0.descriptor(named: "part", material: UInt32(i)) }
         let mesh = (try? MeshResource.generate(from: descriptors)) ?? .generateBox(size: 0.01)
-        return ModelEntity(mesh: mesh, materials: parts.map(\.1))
+        return ModelEntity(mesh: mesh, materials: parts.map { material($0.1) })
     }
 
-    /// `sheen` gives fabric its soft rim of light.
-    static func pbr(_ color: Color, roughness: Float, metallic: Float = 0, clearcoat: Float = 0,
-                    sheen: Bool = false) -> PhysicallyBasedMaterial {
+    static func material(_ surface: Surface) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
-        if sheen { material.sheen = .init(tint: .init(color.mix(with: Theme.World.helmet, by: 0.5))) }
-        material.baseColor = .init(tint: .init(color))
-        material.roughness = .init(floatLiteral: roughness)
-        material.metallic = .init(floatLiteral: metallic)
-        material.clearcoat = .init(floatLiteral: clearcoat)
+        if surface.sheen { material.sheen = .init(tint: .init(surface.color.mix(with: Theme.World.helmet, by: 0.5))) }
+        material.baseColor = .init(tint: .init(surface.color))
+        material.roughness = .init(floatLiteral: surface.roughness)
+        material.metallic = .init(floatLiteral: surface.metallic)
+        material.clearcoat = .init(floatLiteral: surface.clearcoat)
         return material
     }
 

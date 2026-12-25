@@ -13,7 +13,7 @@ Status: observed
 
 1. **Zephyr World**, a helper app shipped inside Zephyr.app (built with Godot, MIT licensed). It has no menus or settings of its own and quits when the ride ends or Zephyr quits.
 2. **The island stream:** Zephyr keeps generating Aeolia and streams it as it rides: its scenery models once, then each terrain tile with its stretch of road and the placements of the trees, shrubs, rocks, houses, lamp posts, walls and landmarks on it (kind, variant and transform), and drops tiles left behind. The renderer draws the app's terrain and road meshes with its own materials, swaps its own models in for the kinds it has them for (broadleaf trees, poplars, shrubs, rocks), scaled to the app's, and draws the app's models for the rest. Grass and flowers it scatters itself round the rider, off the road and verge.
-3. **The ride link:** each frame Zephyr sends the camera (transform and field of view) and the riders; the renderer sends back the keys pressed in its window. Binary messages (type, length, payload), the same ones a recording holds. Over localhost only.
+3. **The ride link:** Zephyr sends each rider and bike once, piece by piece (body and frame, wheels, cranks, thighs, shins, shoes) with how each part is painted; then each frame the camera (transform and field of view) and every piece's transform, so the renderer poses the riders exactly as the built-in world does; the renderer sends back the keys pressed in its window. Binary messages (type, length, payload), the same ones a recording holds. Over localhost only.
 4. **What it draws**, aiming at the look of a broadcast race in late afternoon:
    - **Light:** a low sun with soft, long shadows; a photographed sky (Poly Haven HDRI) lighting everything it doesn't; real-time global illumination, screen-space ambient occlusion and indirect light; bloom, filmic tonemapping, a gentle grade and haze in the distance.
    - **Assets:** photoscanned and modelled assets with full physically based materials (colour, normal, roughness, ambient occlusion): trees, shrubs, grass, flowers, rocks and buildings from Poly Haven (CC0), simplified for real time by scripts in Blender. Nothing is recreated from another game.
@@ -58,7 +58,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | In progress: recordings render; the live link, riders, HUD panel and bundling are to come |
+| Mac      | Leads          | In progress: recordings render with the riders; the live link, HUD panel and bundling are to come |
 | iPhone   | Not applicable | The remote |
 | iPad     | Not applicable | The remote |
 
