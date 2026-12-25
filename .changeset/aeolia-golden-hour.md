@@ -5,5 +5,5 @@
 Zephyr Ride looks a lot more real:
 - Low golden afternoon light with long shadows and smoother edges.
 - Leafy trees, needle-clad conifers, undergrowth, and tall verge grass with wildflowers.
-- Kerbs, brick footpaths, weathered asphalt, lamp posts and stone walls through the villages, and a closer chase camera.
+- Photographic asphalt, brick footpaths, rock and sand, kerbs, lamp posts and stone walls through the villages, and a closer chase camera.
 - A sculpted rider, with a group riding alongside you.

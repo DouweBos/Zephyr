@@ -7,6 +7,7 @@
 import CoreGraphics
 import Foundation
 import Metal
+import ImageIO
 import RealityKit
 import simd
 import SwiftUI
@@ -36,7 +37,7 @@ final class WorldMaterials {
         let palette = Self.paletteTexture()
         let library = MTLCreateSystemDefaultDevice()?.makeDefaultLibrary()
         func custom(_ shader: String, sway: Bool = false, value: SIMD4<Float> = .zero, fallback: Color,
-                    doubleSided: Bool = false) -> any RealityKit.Material {
+                    doubleSided: Bool = false, textures: (inout CustomMaterial) -> Void = { _ in }) -> any RealityKit.Material {
             guard let library, let palette else { return SimpleMaterial(color: .init(fallback), isMetallic: false) }
             do {
                 let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
@@ -45,6 +46,7 @@ final class WorldMaterials {
                 material.custom.texture = .init(palette)
                 material.custom.value = value
                 if doubleSided { material.faceCulling = .none }
+                textures(&material)
                 return material
             } catch {
                 return SimpleMaterial(color: .init(fallback), isMetallic: false)
@@ -54,8 +56,19 @@ final class WorldMaterials {
             let c = color.resolve(in: EnvironmentValues())
             return custom("solidSurface", value: SIMD4(c.linearRed, c.linearGreen, c.linearBlue, roughness), fallback: color)
         }
-        terrain = custom("terrainSurface", fallback: Theme.World.paint(.grass))
-        road = custom("roadSurface", fallback: Theme.World.paint(.road))
+        // Photoscanned detail (Poly Haven, CC0) under the palette: the shaders sample these slots themselves.
+        terrain = custom("terrainSurface", fallback: Theme.World.paint(.grass)) { material in
+            material.baseColor.texture = Self.photo("ground_diff")
+            material.emissiveColor.texture = Self.photo("rock_diff")
+            material.ambientOcclusion.texture = Self.photo("sand_diff")
+        }
+        road = custom("roadSurface", fallback: Theme.World.paint(.road)) { material in
+            material.baseColor.texture = Self.photo("asphalt_diff")
+            material.normal.texture = Self.photo("asphalt_nor", semantic: .normal)
+            material.roughness.texture = Self.photo("asphalt_rough", semantic: .raw)
+            material.emissiveColor.texture = Self.photo("pavers_diff")
+            material.ambientOcclusion.texture = Self.photo("pavers_nor", semantic: .normal)
+        }
         water = custom("waterSurface", fallback: Theme.World.paint(.water))
         foliage = custom("foliageSurface", sway: true, value: [0, 0.12, 0, 0], fallback: Theme.World.paint(.foliage))
         conifer = custom("foliageSurface", sway: true, value: [1, 0.08, 0, 0], fallback: Theme.World.paint(.conifer))
@@ -104,6 +117,16 @@ final class WorldMaterials {
         material.custom.texture = .init(palette)
         material.custom.value = value
         return material
+    }
+
+    /// A photo texture from the app bundle (`Ride/World/Textures`).
+    static func photo(_ name: String, semantic: TextureResource.Semantic = .color) -> CustomMaterial.Texture? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let texture = try? TextureResource(image: image, options: .init(semantic: semantic, mipmapsMode: .allocateAndGenerateAll))
+        else { return nil }
+        return .init(texture)
     }
 
     /// One texel per paint, in WorldPaint order.

@@ -15,6 +15,20 @@ constant int grass = 0, grassDry = 1, field = 2, dirt = 3, sand = 4, rock = 5, s
 }
 
 constexpr sampler paletteSampler(filter::nearest, address::clamp_to_edge);
+constexpr sampler photoSampler(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
+
+/// A photo's detail around 1, so it textures a palette color without changing its hue much. `mean` is the photo's
+/// average linear color.
+static half3 detail(texture2d<half> photo, float2 uv, half3 mean) {
+    half3 c = photo.sample(photoSampler, uv).rgb;
+    half lum = dot(c, half3(0.3h, 0.59h, 0.11h)) / dot(mean, half3(0.3h, 0.59h, 0.11h));
+    return clamp(mix(half3(lum), c / mean, 0.35h), 0.35h, 1.9h);
+}
+
+/// A tangent-space normal from a normal map.
+static float3 unpackNormal(texture2d<half> map, float2 uv) {
+    return normalize(float3(map.sample(photoSampler, uv).rgb) * 2.0 - 1.0);
+}
 
 static half3 paint(realitykit::surface_parameters params, int index) {
     return params.textures().custom().sample(paletteSampler, float2((float(index) + 0.5) / float(Paint::count), 0.5)).rgb;
@@ -76,7 +90,15 @@ void terrainSurface(realitykit::surface_parameters params) {
     float broad = fbm(p * 0.0035), mid = fbm(p * 0.035), fine = vnoise(p * 0.9), grain = vnoise(p * 6.0);
 
     half3 lush = paint(params, Paint::grass), dry = paint(params, Paint::grassDry);
-    half3 color = meadow(params, p);
+    // Photographed ground at two scales, so it neither tiles nor goes flat in the distance.
+    half3 ground = detail(params.textures().base_color(), p / 3.0, half3(0.284h, 0.243h, 0.112h)) *
+                   mix(1.0h, detail(params.textures().base_color(), p / 23.0 + 0.37, half3(0.284h, 0.243h, 0.112h)), 0.5h);
+    // Rock is projected from the side it faces, so cliffs don't smear.
+    float2 rockUV = abs(n.x) > abs(n.z) ? float2(wp.z, wp.y) : float2(wp.x, wp.y);
+    rockUV = n.y > 0.75 ? p : rockUV;
+    half3 rockDetail = detail(params.textures().emissive_color(), rockUV / 6.0, half3(0.229h, 0.143h, 0.082h));
+    half3 sandDetail = detail(params.textures().ambient_occlusion(), p / 4.0, half3(0.223h, 0.170h, 0.107h));
+    half3 color = meadow(params, p) * ground;
 
     // Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
     if (uv.y > 0.05) {
@@ -96,24 +118,23 @@ void terrainSurface(realitykit::surface_parameters params) {
     half3 pasture = mix(lush * half3(0.86h, 0.92h, 0.9h), paint(params, Paint::rock), half(0.25 + 0.25 * fine));
     color = mix(color, pasture, half(alpine * 0.75));
     float rockiness = smoothstep(0.30, 0.48, slope + (mid - 0.5) * 0.18) + alpine * smoothstep(0.15, 0.3, slope);
-    half3 rock = paint(params, Paint::rock) * half(0.8 + 0.35 * fine);
+    half3 rock = paint(params, Paint::rock) * rockDetail;
     color = mix(color, rock, half(saturate(rockiness)));
     float snow = smoothstep(1280.0, 1380.0, wp.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
     color = mix(color, paint(params, Paint::snow), half(snow));
 
     // Beaches where the land meets the sea.
     float beach = smoothstep(4.0, 1.5, wp.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
-    color = mix(color, paint(params, Paint::sand) * half(0.92 + 0.12 * fine), half(beach));
+    color = mix(color, paint(params, Paint::sand) * sandDetail, half(beach));
 
     // A gravel shoulder against the tarmac, then worn grass.
     float roadside = fmod(uv.x, 100.0);
     // Distant woods: the forest share packed above the road distance darkens the ground where trees aren't drawn.
     float forest = floor(uv.x / 100.0) / 9.0;
     color = mix(color, paint(params, Paint::foliage) * 0.75h, half(forest * 0.85));
-    color = mix(color, paint(params, Paint::dirt) * half(0.85 + 0.3 * grain), half(smoothstep(7.8, 6.9, roadside)));
+    color = mix(color, paint(params, Paint::dirt) * ground, half(smoothstep(7.8, 6.9, roadside)));
     color *= half(mix(0.86, 1.0, smoothstep(6.9, 10.0, roadside)));
 
-    color *= half(0.92 + 0.16 * grain);
     finish(params, color, 0.95h);
 }
 
@@ -128,10 +149,18 @@ void roadSurface(realitykit::surface_parameters params) {
     // Fine detail fades out with distance before it shimmers.
     float near = exp(-length(vp.xyz) / 35.0);
     float grain = vnoise(wp.xz * 5.0), patches = fbm(wp.xz * 0.08);
-    float speck = vnoise(wp.xz * 41.0) * 0.6 + vnoise(wp.xz * 97.0) * 0.4;
 
-    half3 tarmac = paint(params, Paint::road) * half(0.88 + 0.16 * grain) * half(0.92 + 0.14 * patches);
-    tarmac *= half(1.0 + 0.22 * (speck - 0.5) * near);
+    // Photographed asphalt for the grain, the palette for its tone.
+    // Two samples, turned and offset, blended by broad noise so the photo's cracks don't repeat down the road.
+    float2 asphaltUV = float2(uv.x, along) / 4.1;
+    float2 otherUV = float2(along * 0.8 - uv.x * 0.6, uv.x * 0.8 + along * 0.6) / 3.3 + 0.41;
+    float pick = smoothstep(0.4, 0.6, fbm(float2(uv.x, along) * 0.11 + 5.0));
+    half3 photo = mix(params.textures().base_color().sample(photoSampler, asphaltUV).rgb,
+                      params.textures().base_color().sample(photoSampler, otherUV).rgb, half(pick));
+    asphaltUV = pick > 0.5 ? otherUV : asphaltUV;
+    half asphalt = dot(photo, half3(0.3h, 0.59h, 0.11h)) / 0.101h;
+    asphalt = clamp(asphalt, 0.4h, 1.8h);
+    half3 tarmac = paint(params, Paint::road) * asphalt * half(0.92 + 0.14 * patches);
     // Tyres polish two darker tracks in each lane.
     float track = exp(-pow((fmod(across, 3.0) - 1.6) / 0.35, 2.0));
     tarmac *= half(1.0 - 0.07 * track * step(across, 3.0));
@@ -140,16 +169,11 @@ void roadSurface(realitykit::surface_parameters params) {
     float2 inCell = float2(fract(along / 17.0), fract((uv.x + 6.0) / 2.6));
     float repair = step(0.9, hash21(cell)) * step(0.12, inCell.x) * step(inCell.x, 0.7) * step(0.1, inCell.y) * step(inCell.y, 0.9);
     tarmac = mix(tarmac, paint(params, Paint::road) * 0.78h, half(repair * step(across, 3.0)));
-    // Hairline cracks where the surface is old.
-    float crackLine = abs(fbm(wp.xz * 0.45 + 3.1) - 0.5);
-    float cracks = smoothstep(0.01, 0.0, crackLine) * smoothstep(0.62, 0.78, fbm(wp.xz * 0.04 + 9.0)) * near;
-    tarmac *= half(1.0 - 0.3 * cracks);
     half3 color = tarmac;
-    half roughness = 0.8h;
+    half roughness = half(0.55 + 0.4 * params.textures().roughness().sample(photoSampler, asphaltUV).r);
 
     float wear = smoothstep(0.25, 0.75, fbm(wp.xz * 0.9 + 1.7));
-    half3 lane = paint(params, Paint::lane) * half(0.88 + 0.14 * grain) * half(0.92 + 0.1 * fbm(wp.xz * 0.5));
-    lane *= half(1.0 + 0.12 * (speck - 0.5) * near);
+    half3 lane = paint(params, Paint::lane) * asphalt * half(0.92 + 0.1 * fbm(wp.xz * 0.5));
     float inLane = smoothstep(3.02, 3.07, across) * smoothstep(4.45, 4.4, across);
     color = mix(color, lane, half(inLane * (0.85 + 0.15 * wear)));
 
@@ -167,22 +191,20 @@ void roadSurface(realitykit::surface_parameters params) {
     color = mix(color, concrete, half(kerb));
     // Footpath: clay pavers in stretcher bond, each brick its own shade, dark sand in the joints, moss toward the verge.
     float path = smoothstep(4.86, 4.88, across) * smoothstep(6.9, 6.86, across);
-    float2 brick = float2(along / 0.21, (across - 4.88) / 0.105);
-    brick.x += 0.5 * fmod(floor(brick.y), 2.0);
-    float2 inBrick = fract(brick);
-    float mortar = max(smoothstep(0.06, 0.0, min(inBrick.x, 1.0 - inBrick.x)), smoothstep(0.1, 0.0, min(inBrick.y, 1.0 - inBrick.y)));
-    half3 clay = paint(params, Paint::brick) * half(0.78 + 0.34 * hash21(floor(brick))) * half(0.9 + 0.2 * patches);
-    clay = mix(clay, paint(params, Paint::dirt) * 0.6h, half(mortar * near * 0.85));
+    float2 paverUV = float2(along, across - 4.88) / 2.4;
+    half3 clay = params.textures().emissive_color().sample(photoSampler, paverUV).rgb * paint(params, Paint::brick) /
+                 half3(0.151h, 0.058h, 0.034h) * 0.55h + params.textures().emissive_color().sample(photoSampler, paverUV).rgb * 0.45h;
     float moss = smoothstep(6.2, 6.9, across) * smoothstep(0.45, 0.7, fbm(wp.xz * 0.7));
     clay = mix(clay, paint(params, Paint::grass) * 0.7h, half(moss * 0.6));
     color = mix(color, clay, half(path));
     roughness = mix(roughness, 0.9h, half(path));
     color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(6.9, 6.95, across)));
 
-    // The aggregate's relief, so the low sun picks out the surface near the wheel.
-    float2 bump = float2(vnoise(wp.xz * 41.0 + 0.37) - vnoise(wp.xz * 41.0 - 0.37), vnoise(wp.xz * 41.0 + float2(0, 0.37)) -
-                         vnoise(wp.xz * 41.0 - float2(0, 0.37))) * 0.35 * near;
-    params.surface().set_normal(normalize(float3(bump.x, bump.y, 1.0)));
+    // Relief from the photos' normal maps: the asphalt's aggregate and the pavers' joints catch the low sun.
+    float3 relief = unpackNormal(params.textures().normal(), asphaltUV);
+    relief = mix(relief, unpackNormal(params.textures().ambient_occlusion(), paverUV), path);
+    relief = normalize(mix(float3(0, 0, 1), relief, kerb > 0.5 ? 0.0 : 0.6 + 0.4 * near));
+    params.surface().set_normal(relief);
     finish(params, color, roughness);
 }
 

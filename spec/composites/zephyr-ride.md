@@ -40,7 +40,7 @@ The world is Zephyr's own, built in code, aiming at a semi-realistic look:
 - **Riders:** the rider is sculpted from smooth shapes (torso, shoulders, arms, head under a vented helmet) on a road bike with spoked wheels and drop bars, legs turning the cranks. A group of seven riders in other kits rides around them.
 - **Camera:** close behind and a little above, looking down the road past the rider's shoulder; C cycles to high and side views.
 
-Surfaces are Metal shaders colored from Theme's world palette. There are no art assets, and nothing is recreated from another game.
+Surfaces are Metal shaders colored from Theme's world palette, with photoscanned detail under it: asphalt, clay pavers, ground, rock and sand from Poly Haven (CC0), bundled in `app/Zephyr/Zephyr/Ride/World/Textures`. Models are built in code, and nothing is recreated from another game.
 
 ## States
 
