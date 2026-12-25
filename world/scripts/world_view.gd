@@ -28,6 +28,7 @@ var tiles := {}
 var riders: Array[Array] = []
 ## Each rider's MakeHuman body, when the generated one is there.
 var bodies := {}
+var bikes := {}
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
@@ -256,6 +257,10 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	var index := p.u8()
 	var pieces: Array[MeshInstance3D] = []
 	var dressed := RiderBody.available()
+	# With the generated bike too, the app's frame, wheels and cranks give way to it; their colours carry over.
+	var bike := dressed and BikeModel.available()
+	var paint := Color(0.7, 0.1, 0.1)
+	var bottle := Color.WHITE
 	var kit := {}
 	for k in p.u8():
 		var mesh := ArrayMesh.new()
@@ -278,6 +283,14 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 				continue
 			if dressed and k == 0 and (cover in RiderBody.HEADGEAR or finish == Finish.LENS):
 				continue
+			if bike and k == 0 and cover == 255:
+				if finish == Finish.PAINT:
+					paint = m.albedo_color
+				elif finish == Finish.PLAIN:
+					bottle = m.albedo_color
+				continue
+			if bike and k in [1, 2, 3]:
+				continue
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 		var mi := MeshInstance3D.new()
@@ -291,6 +304,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	riders[index] = pieces
 	if dressed:
 		bodies[index] = RiderBody.new(index, pieces[0], kit)
+	if bike:
+		bikes[index] = BikeModel.new(index, pieces, paint, bottle)
 
 
 # The app's RiderAvatar.Finish, by raw value.

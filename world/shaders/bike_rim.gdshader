@@ -1,0 +1,22 @@
+// A deep carbon rim with its maker's wordmark round both sidewalls; the wheel's own space has the axle along x.
+shader_type spatial;
+#include "res://shaders/print.gdshaderinc"
+
+uniform vec3 ink : source_color = vec3(1.0);
+varying vec3 obj;
+
+void vertex() {
+	obj = VERTEX;
+}
+
+void fragment() {
+	float r = length(obj.yz);
+	float a = atan(obj.z, obj.y);
+	// Twice round the wheel, on each side.
+	float s = mod(a + 3.14159, 3.14159) * r;
+	float mark = wordmark(vec2(s - 0.48, r - 0.287), vec2(0.15, 0.0095), 26.0) * step(0.0105, abs(obj.x));
+	ALBEDO = mix(vec3(0.02), ink, mark);
+	ROUGHNESS = mix(0.35, 0.5, mark);
+	CLEARCOAT = 0.8;
+	CLEARCOAT_ROUGHNESS = 0.12;
+}

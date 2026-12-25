@@ -1,0 +1,435 @@
+# A modern carbon road bike for Zephyr World, on the app's geometry (RiderAvatar): an aero frame fused from tube
+# sections into one moulded shell, an integrated bar and stem with taped drops and hoods, a saddle and aero post,
+# deep carbon wheels with bladed spokes and discs, and the drivetrain. Writes glbs to assets/generated/bike/:
+# frame (static on the bike), wheel_front, wheel_rear (about their axles), crank (about the bottom bracket) and
+# pedal (under each shoe).
+#
+#   blender -b -P tools/make_bike.py
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "assets", "generated", "bike")
+
+# The app's bike (RiderAvatar, metres; -z forward, +y up, x right).
+BB = Vector((0, 0.27, 0.09))
+REAR = Vector((0, 0.34, 0.5))
+FRONT = Vector((0, 0.34, -0.5))
+SEAT = Vector((0, 0.76, 0.225))
+HEAD_TOP = Vector((0, 0.84, -0.30))
+HEAD_BOTTOM = Vector((0, 0.687, -0.347))
+SADDLE = Vector((0, 0.92, 0.3))
+CLAMP = HEAD_TOP + Vector((0, 0.035, -0.09))
+WHEEL = 0.34
+CRANK = 0.17
+
+
+def B(p):
+    """App space to Blender's (glTF's Y-up export turns it back)."""
+    return Vector((p.x, -p.z, p.y))
+
+
+def A(x, y, z):
+    return B(Vector((x, y, z)))
+
+
+def clear():
+    for collection in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.curves):
+        for item in list(collection):
+            collection.remove(item)
+
+
+def material(name):
+    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
+
+
+def catmull(points, samples):
+    """A smooth path through `points`, `samples` points per span."""
+    if len(points) == 2:
+        return [points[0].lerp(points[1], i / samples) for i in range(samples + 1)]
+    pts = [points[0] * 2 - points[1]] + list(points) + [points[-1] * 2 - points[-2]]
+    out = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        for k in range(samples):
+            t = k / samples
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+    out.append(points[-1])
+    return out
+
+
+def sweep(name, points, size, mat, ref=Vector((1, 0, 0)), samples=12, sides=20, power=2.4, caps=True):
+    """A tube along a smooth path through `points` (Blender space): its section a superellipse of half-sizes
+    size(t) = (along ref, across), so carbon tubes read as rounded-square rather than round."""
+    path = catmull(points, samples)
+    bm = bmesh.new()
+    rings = []
+    n = len(path)
+    for i, p in enumerate(path):
+        t = i / (n - 1)
+        tangent = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized()
+        lateral = ref - tangent * ref.dot(tangent)
+        if lateral.length < 1e-4:
+            lateral = Vector((0, 0, 1)) - tangent * tangent.z
+        lateral.normalize()
+        depth = tangent.cross(lateral).normalized()
+        hw, hd = size(t)
+        ring = []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            c, s = math.cos(a), math.sin(a)
+            x = math.copysign(abs(c) ** (2 / power), c) * hw
+            y = math.copysign(abs(s) ** (2 / power), s) * hd
+            ring.append(bm.verts.new(p + lateral * x + depth * y))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    if caps:
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+    return finish(name, bm, mat)
+
+
+def revolve(name, profile, mat, segments=96, closed=True):
+    """A ring turned about the X axis from a (x, radius) profile."""
+    bm = bmesh.new()
+    rings = []
+    for k in range(segments):
+        a = 2 * math.pi * k / segments
+        rings.append([bm.verts.new((x, r * math.cos(a), r * math.sin(a))) for x, r in profile])
+    m = len(profile)
+    for k in range(segments):
+        a, b = rings[k], rings[(k + 1) % segments]
+        for i in range(m if closed else m - 1):
+            j = (i + 1) % m
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    return finish(name, bm, mat)
+
+
+def disc(name, x, inner, outer, thickness, mat, segments=72, teeth=0, depth=0.0):
+    """A flat ring about the X axis, its outer edge toothed when `teeth` is set."""
+    profile = []
+    count = max(segments, teeth * 2)
+    bm = bmesh.new()
+    top, bottom = [], []
+    for k in range(count):
+        a = 2 * math.pi * k / count
+        r = outer - (depth if teeth and k % 2 else 0.0)
+        for side, ring in ((-1, top), (1, bottom)):
+            ring.append((bm.verts.new((x + side * thickness / 2, inner * math.cos(a), inner * math.sin(a))),
+                         bm.verts.new((x + side * thickness / 2, r * math.cos(a), r * math.sin(a)))))
+    for k in range(count):
+        j = (k + 1) % count
+        (ti, to), (tj_i, tj_o) = top[k], top[j]
+        (bi, bo), (bj_i, bj_o) = bottom[k], bottom[j]
+        bm.faces.new((ti, to, tj_o, tj_i))
+        bm.faces.new((bi, bj_i, bj_o, bo))
+        bm.faces.new((to, bo, bj_o, tj_o))
+        bm.faces.new((ti, tj_i, bj_i, bi))
+    del profile
+    return finish(name, bm, mat)
+
+
+def box(name, centre, size, mat, bevel=0.003):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + centre
+    obj = finish(name, bm, mat)
+    mod = obj.modifiers.new("bevel", "BEVEL")
+    mod.width = bevel
+    mod.segments = 3
+    apply_all(obj)
+    return obj
+
+
+def finish(name, bm, mat):
+    bm.normal_update()
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(material(mat))
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def apply_all(obj):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    for m in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=m.name)
+
+
+def join(objs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    objs[0].name = name
+    return objs[0]
+
+
+def fuse(objs, name, voxel=0.0018, keep=0.12):
+    """Tube sections welded into one moulded shell: remeshed as a single volume, smoothed and thinned out again."""
+    obj = join(objs, name)
+    mod = obj.modifiers.new("remesh", "REMESH")
+    mod.mode = "VOXEL"
+    mod.voxel_size = voxel
+    mod.adaptivity = 0.0
+    smooth = obj.modifiers.new("smooth", "SMOOTH")
+    smooth.factor = 0.6
+    smooth.iterations = 4
+    dec = obj.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = keep
+    apply_all(obj)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def frame():
+    parts = []
+    head_axis = (HEAD_TOP - HEAD_BOTTOM).normalized()
+    # Tapered head tube with an aero fairing behind it.
+    parts.append(sweep("head", [B(HEAD_BOTTOM - head_axis * 0.025), B(HEAD_TOP + head_axis * 0.012)],
+                       lambda t: (0.024 - 0.005 * t, 0.034 - 0.006 * t), "bike_paint"))
+    # Down tube: deep and flat-sided, flaring into the head tube and the bottom bracket.
+    parts.append(sweep("down", [B(BB + Vector((0, 0.025, -0.035))), B(BB.lerp(HEAD_BOTTOM, 0.5)), B(HEAD_BOTTOM + Vector((0, 0.01, 0.012)))],
+                       lambda t: (0.026 - 0.004 * t, 0.034 - 0.006 * t), "bike_paint"))
+    # Top tube, sloping, slimming toward the seat.
+    parts.append(sweep("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(SEAT, 0.5) + Vector((0, -0.004, 0))), B(SEAT + Vector((0, 0.005, 0.004)))],
+                       lambda t: (0.019 - 0.004 * t, 0.024 - 0.006 * t), "bike_paint"))
+    # Aero seat tube curving round the rear wheel.
+    parts.append(sweep("seat", [B(BB), B(Vector((0, 0.52, 0.132))), B(SEAT + Vector((0, 0.05, 0.014)))],
+                       lambda t: (0.022 - 0.004 * t, 0.032 - 0.008 * t), "bike_paint"))
+    # Bottom bracket shell.
+    parts.append(sweep("bb", [A(-0.044, BB.y, BB.z), A(0.044, BB.y, BB.z)], lambda t: (0.024, 0.024), "bike_paint",
+                       ref=Vector((0, 0, 1))))
+    for side in (-1, 1):
+        dropout = Vector((side * 0.064, REAR.y, REAR.z))
+        # Dropped seat stays, meeting the seat tube well below the top tube.
+        parts.append(sweep("stay", [B(SEAT + Vector((side * 0.014, -0.065, 0.006))), B(SEAT.lerp(dropout, 0.5) + Vector((side * 0.012, 0, 0))), B(dropout + Vector((0, 0.012, -0.004)))],
+                           lambda t: (0.0085 - 0.002 * t, 0.014 - 0.004 * t), "bike_paint"))
+        # Chain stays, deep at the bottom bracket.
+        parts.append(sweep("chainstay", [B(BB + Vector((side * 0.032, 0.004, 0.012))), B(BB.lerp(dropout, 0.5) + Vector((side * 0.012, 0.0, 0))), B(dropout + Vector((0, -0.004, -0.01)))],
+                           lambda t: (0.011 - 0.003 * t, 0.021 - 0.009 * t), "bike_paint"))
+        parts.append(box("dropout", B(dropout), (0.008, 0.03, 0.03), "bike_paint", 0.004))
+        # Fork blades, deep and bladed, bowing forward to the axle.
+        crown = HEAD_BOTTOM + Vector((side * 0.043, -0.03, -0.006))
+        tip = Vector((side * 0.05, FRONT.y, FRONT.z))
+        parts.append(sweep("fork", [B(crown), B(crown.lerp(tip, 0.5) + Vector((0, 0, -0.012))), B(tip)],
+                           lambda t: (0.012 - 0.004 * t, 0.025 - 0.01 * t), "bike_paint"))
+    parts.append(box("crown", B(HEAD_BOTTOM + Vector((0, -0.024, -0.004))), (0.105, 0.05, 0.03), "bike_paint", 0.012))
+    shell = fuse(parts, "frame")
+    return [shell]
+
+
+def cockpit():
+    objs = []
+    head_axis = (HEAD_TOP - HEAD_BOTTOM).normalized()
+    # Spacers under a one-piece bar and stem.
+    objs.append(sweep("spacers", [B(HEAD_TOP), B(HEAD_TOP + head_axis * 0.018)], lambda t: (0.019, 0.026), "bike_carbon",
+                      ref=Vector((1, 0, 0))))
+    stem = [B(HEAD_TOP + head_axis * 0.012), B(CLAMP + Vector((0, -0.004, 0.04))), B(CLAMP)]
+    tops = [B(CLAMP + Vector((x, 0, 0.002 * abs(x) / 0.19))) for x in (-0.19, -0.1, 0.0, 0.1, 0.19)]
+    bar = fuse([sweep("stem", stem, lambda t: (0.017, 0.019), "bike_carbon", ref=Vector((1, 0, 0))),
+                sweep("tops", tops, lambda t: (0.009, 0.021), "bike_carbon", ref=Vector((0, 0, 1)))],
+               "bar", voxel=0.0012, keep=0.25)
+    objs.append(bar)
+    for side in (-1, 1):
+        x = side * 0.21
+        # Taped from the tops' corner round the drops.
+        drop = [CLAMP + Vector((side * 0.17, 0, 0.0)), CLAMP + Vector((side * 0.205, 0, -0.02)), CLAMP + Vector((x, -0.005, -0.06)),
+                CLAMP + Vector((x, -0.04, -0.09)), CLAMP + Vector((x, -0.1, -0.08)), CLAMP + Vector((x, -0.13, -0.04)),
+                CLAMP + Vector((x, -0.135, 0.03))]
+        objs.append(sweep("tape", [B(p) for p in drop], lambda t: (0.0125, 0.0125), "bike_tape", samples=10, sides=16, power=2.0))
+        # Hood over the lever body, rising into a horn at the front.
+        hood = [CLAMP + Vector((x, -0.004, -0.045)), CLAMP + Vector((x, 0.01, -0.072)), CLAMP + Vector((x, 0.027, -0.097)),
+                CLAMP + Vector((x, 0.042, -0.106))]
+        objs.append(sweep("hood", [B(p) for p in hood], lambda t: (0.0145 - 0.004 * t * t, 0.017 + 0.004 * math.sin(t * math.pi) - 0.008 * t ** 3),
+                          "bike_rubber", samples=10))
+        lever = [CLAMP + Vector((x, 0.03, -0.106)), CLAMP + Vector((x, -0.03, -0.112)), CLAMP + Vector((x, -0.085, -0.098)),
+                 CLAMP + Vector((x - side * 0.004, -0.11, -0.085))]
+        objs.append(sweep("lever", [B(p) for p in lever], lambda t: (0.005, 0.011 - 0.003 * t), "bike_carbon", samples=8))
+    return objs
+
+
+def saddle_and_post():
+    objs = []
+    seat_axis = (SEAT - BB).normalized()
+    top = SEAT + seat_axis * 0.135
+    objs.append(sweep("post", [B(SEAT + seat_axis * 0.03), B(top)], lambda t: (0.012, 0.022), "bike_carbon", ref=Vector((1, 0, 0))))
+    objs.append(box("clamp", B(top + Vector((0, 0.008, 0.0))), (0.03, 0.045, 0.016), "bike_carbon", 0.004))
+    # Saddle: wide at the back for the sit bones, a long narrow nose, a channel down the middle.
+    def width(t):
+        return 0.068 * (1 - t) ** 0.35 * (1 - 0.72 * t ** 1.6) + 0.006
+
+    def size(t):
+        return (width(t), 0.016 - 0.005 * t)
+
+    path = [Vector((0, SADDLE.y - 0.014 + 0.006, 0.395)), Vector((0, SADDLE.y - 0.014, 0.32)), Vector((0, SADDLE.y - 0.015, 0.22)),
+            Vector((0, SADDLE.y - 0.016, 0.155))]
+    saddle = sweep("saddle", [B(p) for p in path], size, "bike_saddle", samples=12, sides=24, power=3.0)
+    objs.append(saddle)
+    for side in (-1, 1):
+        rail = [Vector((side * 0.022, SADDLE.y - 0.028, 0.37)), Vector((side * 0.02, top.y + 0.004, 0.29)),
+                Vector((side * 0.012, SADDLE.y - 0.026, 0.19))]
+        objs.append(sweep("rail", [B(p) for p in rail], lambda t: (0.0035, 0.0035), "bike_metal", samples=6, sides=8, power=2.0))
+    return objs
+
+
+def bottle():
+    objs = []
+    axis = (HEAD_BOTTOM - BB).normalized()
+    up = Vector((0, axis.z, -axis.y)) * -1
+    if up.y < 0:
+        up = -up
+    base = BB + axis * 0.16 + up * 0.068
+    tip = base + axis * 0.2
+    objs.append(sweep("bottle", [B(base), B(base + axis * 0.012), B(tip - axis * 0.03), B(tip)],
+                      lambda t: (0.036 if 0.04 < t < 0.85 else 0.03, 0.036 if 0.04 < t < 0.85 else 0.03), "bike_bottle",
+                      samples=6, sides=24, power=2.0))
+    objs.append(sweep("cap", [B(tip - axis * 0.004), B(tip + axis * 0.03)], lambda t: (0.016 - 0.008 * t, 0.016 - 0.008 * t),
+                      "bike_carbon", samples=4, sides=16, power=2.0))
+    for k in (0.03, 0.17):
+        objs.append(sweep("cage", [B(BB + axis * (0.16 + k) + up * 0.03), B(BB + axis * (0.16 + k) + up * 0.065)],
+                          lambda t: (0.004, 0.038), "bike_carbon", samples=2, sides=8))
+    return objs
+
+
+def drivetrain():
+    objs = []
+    chain_x = 0.045
+    # Chain: the upper run from the big ring's top to the cassette, the lower round the derailleur.
+    upper = [Vector((chain_x, BB.y + 0.105, BB.z)), Vector((chain_x, REAR.y + 0.045, REAR.z))]
+    lower = [Vector((chain_x, BB.y - 0.105, BB.z)), Vector((chain_x + 0.02, REAR.y - 0.165, REAR.z - 0.02))]
+    for run in (upper, lower):
+        objs.append(sweep("chain", [B(p) for p in run], lambda t: (0.0045, 0.0042), "bike_chain", samples=2, sides=8))
+    # Rear derailleur hanging off the right dropout, its cage and two jockey wheels.
+    body = Vector((0.074, REAR.y - 0.04, REAR.z + 0.02))
+    objs.append(box("mech", B(body), (0.022, 0.045, 0.04), "bike_carbon", 0.006))
+    cage_top, cage_bottom = Vector((chain_x + 0.012, REAR.y - 0.085, REAR.z + 0.005)), Vector((chain_x + 0.02, REAR.y - 0.165, REAR.z - 0.02))
+    objs.append(sweep("cage", [B(cage_top), B(cage_bottom)], lambda t: (0.003, 0.013), "bike_carbon", samples=2, sides=8))
+    for p in (cage_top, cage_bottom):
+        w = disc("jockey", 0, 0.004, 0.017, 0.006, "bike_metal", segments=24, teeth=12, depth=0.003)
+        w.location = B(p)
+        apply_transform(w)
+        objs.append(w)
+    # Front derailleur on the seat tube over the big ring.
+    fd = Vector((0.04, BB.y + 0.118, BB.z + 0.03))
+    objs.append(box("fd", B(fd), (0.012, 0.055, 0.018), "bike_carbon", 0.004))
+    # Disc calipers: on the left chain stay and behind the left fork leg.
+    objs.append(box("caliper_r", B(Vector((-0.058, REAR.y + 0.035, REAR.z - 0.06))), (0.022, 0.05, 0.03), "bike_carbon", 0.007))
+    objs.append(box("caliper_f", B(Vector((-0.058, FRONT.y + 0.06, FRONT.z + 0.04))), (0.022, 0.05, 0.03), "bike_carbon", 0.007))
+    return objs
+
+
+def apply_transform(obj):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+
+def wheel(rear):
+    objs = []
+    tyre_r = WHEEL - 0.0145
+    # 50 mm deep carbon rim, wide at the tyre and rounded at the spoke bed.
+    rim = [(0.0128, 0.3135), (0.0138, 0.303), (0.0135, 0.29), (0.0124, 0.278), (0.0098, 0.268), (0.0052, 0.2625),
+           (0.0, 0.2612), (-0.0052, 0.2625), (-0.0098, 0.268), (-0.0124, 0.278), (-0.0135, 0.29), (-0.0138, 0.303),
+           (-0.0128, 0.3135), (-0.009, 0.3155), (0.009, 0.3155)]
+    objs.append(revolve("rim", rim, "bike_rim", segments=128))
+    # 28 mm tyre.
+    tyre = [(0.0138 * math.cos(a), tyre_r + 0.0145 * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(20)]]
+    objs.append(revolve("tyre", tyre, "bike_tyre", segments=128))
+    # Hub, flanges and 24 bladed spokes, alternating sides.
+    objs.append(sweep("hub", [A(-0.05, 0, 0), A(0.05, 0, 0)], lambda t: (0.016 + 0.004 * math.sin(t * math.pi),) * 2, "bike_carbon",
+                      ref=Vector((0, 0, 1)), samples=8, sides=20, power=2.0))
+    for x in (-0.03, 0.03):
+        objs.append(disc("flange", x, 0.012, 0.029, 0.004, "bike_carbon", segments=40))
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        side = -1 if k % 2 else 1
+        out = Vector((0, math.cos(a), math.sin(a)))
+        tangent = Vector((0, -math.sin(a), math.cos(a)))
+        hub = Vector((side * 0.03, 0, 0)) + out * 0.026
+        rim_end = out * 0.264
+        objs.append(sweep("spoke", [hub, rim_end], lambda t: (0.0011, 0.0024), "bike_metal", ref=tangent, samples=1, sides=6))
+    # Disc rotor on the left with a six-arm spider.
+    objs.append(disc("rotor", -0.046, 0.066, 0.08, 0.0018, "bike_rotor", segments=72))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        out = Vector((0, math.cos(a), math.sin(a)))
+        objs.append(sweep("spider", [Vector((-0.046, 0, 0)) + out * 0.018, Vector((-0.046, 0, 0)) + out * 0.07],
+                          lambda t: (0.0012, 0.006), "bike_metal", ref=Vector((1, 0, 0)), samples=1, sides=6))
+    if rear:
+        for i in range(11):
+            r = 0.058 - i * 0.0034
+            objs.append(disc("cog", 0.024 + i * 0.0036, 0.016, r, 0.0018, "bike_metal", teeth=int(r * 600), depth=0.0022))
+    return join(objs, "wheel_rear" if rear else "wheel_front")
+
+
+def crank():
+    objs = [sweep("spindle", [A(-0.07, 0, 0), A(0.07, 0, 0)], lambda t: (0.012, 0.012), "bike_metal", ref=Vector((0, 0, 1)),
+                  samples=1, power=2.0)]
+    # 52/36 rings on a four-arm spider.
+    objs.append(disc("big", 0.046, 0.088, 0.106, 0.0035, "bike_ring", teeth=52, depth=0.0035))
+    objs.append(disc("small", 0.039, 0.058, 0.074, 0.0035, "bike_ring", teeth=36, depth=0.0035))
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + 0.3
+        out = Vector((0, math.cos(a), math.sin(a)))
+        objs.append(sweep("arm", [Vector((0.05, 0, 0)) + out * 0.015, Vector((0.044, 0, 0)) + out * 0.092],
+                          lambda t: (0.004, 0.009 - 0.003 * t), "bike_carbon", ref=Vector((1, 0, 0)), samples=1, sides=8))
+    for side in (-1, 1):
+        start = Vector((side * 0.058, 0, 0))
+        end = Vector((side * 0.075, 0, -side * CRANK))
+        objs.append(sweep("crankarm", [start, start.lerp(end, 0.5) + Vector((side * 0.004, 0, 0)), end],
+                          lambda t: (0.0085, 0.021 - 0.007 * t), "bike_carbon", ref=Vector((1, 0, 0)), samples=6))
+        objs.append(sweep("axle", [end, end + Vector((side * 0.035, 0, 0))], lambda t: (0.006, 0.006), "bike_metal",
+                          ref=Vector((0, 0, 1)), samples=1, power=2.0))
+    return join(objs, "crank")
+
+
+def pedal():
+    # A road pedal body: a low wedge under the cleat, its steel wear plate on top.
+    body = sweep("pedal", [A(-0.032, -0.006, 0.0), A(0.032, -0.006, 0.0)], lambda t: (0.007, 0.034), "bike_carbon",
+                 ref=Vector((0, 0, 1)), samples=1, sides=16, power=3.0)
+    plate = box("plate", A(0, 0.002, 0), (0.05, 0.03, 0.002), "bike_metal", 0.0008)
+    return join([body, plate], "pedal")
+
+
+def export(objs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    path = os.path.join(OUT, name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_yup=True, export_apply=True)
+    print("WROTE", path, sum(len(o.data.polygons) for o in objs), "faces")
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    clear()
+    export(frame() + cockpit() + saddle_and_post() + bottle() + drivetrain(), "frame")
+    clear()
+    export([wheel(False)], "wheel_front")
+    clear()
+    export([wheel(True)], "wheel_rear")
+    clear()
+    export([crank()], "crank")
+    clear()
+    export([pedal()], "pedal")
+
+
+main()

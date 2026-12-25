@@ -1,0 +1,83 @@
+# A rider's bike drawn from make_bike.py's models in place of the app's: the frame on the rider's body piece, the
+# wheels on their axles, the chainset on the bottom bracket and a pedal under each shoe, so they move as the app's do.
+class_name BikeModel
+extends RefCounted
+
+const DIR := "res://assets/generated/bike/"
+# The rider's pieces (RiderAvatar.pieces): body, rear wheel, front wheel, crank, then thigh, shin and shoe per leg.
+const PARTS := {0: "frame", 1: "wheel_rear", 2: "wheel_front", 3: "crank", 6: "pedal", 9: "pedal"}
+# Where the pedal sits under the shoe's origin (the app puts shoes 3 cm over the pedal).
+const PEDAL := Vector3(0, -0.027, 0)
+# Second colours the paint fades into toward the back, by rider.
+const FADES := [Color(0.02, 0.02, 0.025), Color(0.95, 0.95, 0.94), Color(0.06, 0.08, 0.14)]
+
+static var scenes := {}
+
+
+static func available() -> bool:
+	return ResourceLoader.exists(DIR + "frame.glb")
+
+
+func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Color) -> void:
+	var materials := _materials(index, paint, bottle)
+	for piece in PARTS:
+		if piece >= pieces.size():
+			continue
+		var node: Node3D = _scene(PARTS[piece]).instantiate()
+		if PARTS[piece] == "pedal":
+			node.position = PEDAL
+		pieces[piece].add_child(node)
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var name: String = mi.mesh.surface_get_material(i).resource_name
+				if materials.has(name):
+					mi.set_surface_override_material(i, materials[name])
+
+
+static func _scene(name: String) -> PackedScene:
+	if not scenes.has(name):
+		scenes[name] = load(DIR + name + ".glb")
+	return scenes[name]
+
+
+static func _materials(index: int, paint: Color, bottle: Color) -> Dictionary:
+	var frame := ShaderMaterial.new()
+	frame.shader = load("res://shaders/bike_paint.gdshader")
+	var fade: Color = FADES[index % FADES.size()]
+	# A fade too close to the paint gives no second tone: black instead.
+	if Vector3(fade.r - paint.r, fade.g - paint.g, fade.b - paint.b).length() < 0.4:
+		fade = Color(0.02, 0.02, 0.025)
+	frame.set_shader_parameter("paint", paint)
+	frame.set_shader_parameter("fade", fade)
+	frame.set_shader_parameter("ink", Color(0.95, 0.95, 0.94) if paint.get_luminance() < 0.6 else Color(0.03, 0.03, 0.035))
+	frame.set_shader_parameter("metallic_flake", 0.35 if index % 3 == 1 else 0.0)
+	var carbon := ShaderMaterial.new()
+	carbon.shader = load("res://shaders/carbon.gdshader")
+	var rim := ShaderMaterial.new()
+	rim.shader = load("res://shaders/bike_rim.gdshader")
+	rim.set_shader_parameter("ink", Color(0.95, 0.95, 0.94) if index % 2 == 0 else paint)
+	var tyre := ShaderMaterial.new()
+	tyre.shader = load("res://shaders/bike_tyre.gdshader")
+	tyre.set_shader_parameter("tan_wall", index % 3 == 2)
+	return {
+		"bike_paint": frame,
+		"bike_carbon": carbon,
+		"bike_rim": rim,
+		"bike_tyre": tyre,
+		"bike_tape": _plain(Color(0.03, 0.03, 0.032), 0.85, 0.0),
+		"bike_rubber": _plain(Color(0.035, 0.035, 0.038), 0.7, 0.0),
+		"bike_saddle": _plain(Color(0.03, 0.03, 0.033), 0.5, 0.0),
+		"bike_metal": _plain(Color(0.6, 0.6, 0.62), 0.3, 1.0),
+		"bike_chain": _plain(Color(0.35, 0.35, 0.36), 0.45, 1.0),
+		"bike_ring": _plain(Color(0.06, 0.06, 0.065), 0.35, 0.8),
+		"bike_rotor": _plain(Color(0.7, 0.7, 0.72), 0.25, 1.0),
+		"bike_bottle": _plain(bottle, 0.35, 0.0),
+	}
+
+
+static func _plain(colour: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = roughness
+	m.metallic = metallic
+	return m
