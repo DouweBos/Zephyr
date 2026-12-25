@@ -40,6 +40,13 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.fog_density = 0.00018
 	env.fog_sky_affect = 0.3
 	env.fog_aerial_perspective = 0.35
+	# A thin layer of air catching the low sun: light shafts through the trees and a glow toward the sun.
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0016
+	env.volumetric_fog_albedo = Color(1.0, 0.93, 0.82)
+	env.volumetric_fog_anisotropy = 0.45
+	env.volumetric_fog_length = 160.0
+	env.volumetric_fog_sky_affect = 0.0
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.0
