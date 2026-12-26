@@ -26,7 +26,8 @@ VARIANTS = [
 # The app's bike and rider (RiderAvatar, metres; -z forward, +y up, x right).
 APP_HIP = Vector((0, 1.0, 0.27))
 APP_BB = Vector((0, 0.27, 0.09))
-APP_PALM = Vector((0.205, 0.895, -0.458))
+# The top of the right hood, where the palm rests (make_bike.py's hood, 21 cm out from the stem).
+HOOD_TOP = Vector((0.21, 0.905, -0.462))
 CRANK = 0.17
 # How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounds evenly above it.
 PELVIS = 0.5
@@ -83,14 +84,12 @@ def aim(rig, name, target):
     update()
 
 
-def curl_down(rig, name, axis, degrees):
-    """Bends a finger joint about `axis` whichever way takes its tip down."""
+def flexion(rig, name, axis, palm):
+    """Which way about `axis` bends finger bone `name` toward the palm (1 or -1); the same for every joint of a hand."""
     pb = rig.pose.bones[name]
-    tip = pb.tail.copy()
-    pivot = pb.head.copy()
-    down = Matrix.Rotation(math.radians(degrees), 4, axis)
-    sign = 1 if (down @ (tip - pivot)).z < (tip - pivot).z else -1
-    rotate(rig, name, axis, sign * degrees)
+    tip = pb.tail - pb.head
+    bent = Matrix.Rotation(math.radians(10), 4, axis) @ tip
+    return 1 if (bent - tip).dot(palm) > 0 else -1
 
 
 def two_bone(start, end, a, b, bend):
@@ -123,13 +122,42 @@ def lean(rig, total):
         rotate(rig, "clavicle_" + side, Vector((0, 1, 0)), sign * SHRUG)
 
 
+def grip(sign):
+    """The hand on a hood in the app's space, for the right (sign 1) or left (-1): where the wrist goes, which way the
+    hand points (forward along the hood, a little down and out) and the line from little finger to index (inboard,
+    tilted up 35 degrees, so the palm faces down and in onto the hood)."""
+    top = Vector((sign * HOOD_TOP.x, HOOD_TOP.y, HOOD_TOP.z))
+    along = Vector((sign * 0.12, -0.22, -1)).normalized()
+    across = Vector((-sign * math.cos(math.radians(35)), math.sin(math.radians(35)), 0))
+    across = (across - along * across.dot(along)).normalized()
+    palm_down = along.cross(across).normalized() * sign
+    if palm_down.y > 0:
+        palm_down = -palm_down
+    # The palm's middle sits 5 cm along the hand from the wrist and 2 cm below the bones.
+    wrist = top - palm_down * 0.02 - along * 0.05
+    return wrist, along, across
+
+
 def reach(rig):
     """How far the left shoulder is from its wrist on the hood, against the arm's length."""
     hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
-    palm = app_to_rest(Vector((-APP_PALM.x, APP_PALM.y, APP_PALM.z))) + hips - app_to_rest(APP_HIP)
-    wrist = palm + Vector((0.008, 0.07, 0.02))
+    wrist = app_to_rest(grip(-1)[0]) + hips - app_to_rest(APP_HIP)
     arm = length(rig, "upperarm_l") + length(rig, "lowerarm_l")
     return (wrist - rig.pose.bones["upperarm_l"].head).length / arm
+
+
+def orient(rig, name, along, across, first, second):
+    """Turns a bone about its head to point `along`, then rolls it so the line from bone `first`'s head to `second`'s
+    runs `across` (all armature space)."""
+    aim(rig, name, rig.pose.bones[name].head + along)
+    pb = rig.pose.bones[name]
+    now = rig.pose.bones[second].head - rig.pose.bones[first].head
+    now = (now - along * now.dot(along)).normalized()
+    want = (across - along * across.dot(along)).normalized()
+    angle = math.atan2(now.cross(want).dot(along), now.dot(want))
+    turn = Matrix.Translation(pb.head) @ Matrix.Rotation(angle, 4, along) @ Matrix.Translation(-pb.head)
+    pb.matrix = turn @ pb.matrix
+    update()
 
 
 def pose(rig):
@@ -156,24 +184,29 @@ def pose(rig):
         aim(rig, "calf_" + side, ankle)
         aim(rig, "foot_" + side, ankle + Vector((0, -0.13, -0.035)))
 
-    # Arms to the hoods, elbows soft and a little out.
+    # Arms to the hoods, elbows soft and a little out; the forearm turns with the hand so the wrist doesn't twist.
     for side in ["l", "r"]:
-        sign = -1 if side == "r" else 1
-        palm = at(Vector((-sign * APP_PALM.x, APP_PALM.y, APP_PALM.z)))
-        wrist = palm + Vector((sign * 0.008, 0.07, 0.02))
+        sign = -1 if side == "l" else 1
+        wrist_app, along_app, across_app = grip(sign)
+        wrist = at(wrist_app)
+        along, across = app_to_rest(along_app), app_to_rest(across_app)
         shoulder = rig.pose.bones["upperarm_" + side].head.copy()
         elbow = two_bone(shoulder, wrist, length(rig, "upperarm_" + side), length(rig, "lowerarm_" + side),
-                         Vector((sign * 0.6, 0.3, -1)))
+                         Vector((-sign * 0.6, 0.3, -1)))
         aim(rig, "upperarm_" + side, elbow)
         aim(rig, "lowerarm_" + side, wrist)
-        aim(rig, "hand_" + side, palm + Vector((-sign * 0.01, -0.06, -0.015)))
-        # Fingers wrapped down round the hood, thumb along its inside.
-        across = (rig.pose.bones["index_01_" + side].head - rig.pose.bones["pinky_01_" + side].head).normalized()
-        for finger, curl in [("index", 50), ("middle", 56), ("ring", 60), ("pinky", 64)]:
-            for k in ["01", "02", "03"]:
-                curl_down(rig, "%s_%s_%s" % (finger, k, side), across, curl * (0.55 if k == "01" else 1.0))
-        for k, deg in [("01", 10), ("02", 20), ("03", 20)]:
-            curl_down(rig, "thumb_%s_%s" % (k, side), across, deg)
+        forearm = (wrist - elbow).normalized()
+        orient(rig, "lowerarm_" + side, forearm, across, "pinky_01_" + side, "index_01_" + side)
+        orient(rig, "hand_" + side, along, across, "pinky_01_" + side, "index_01_" + side)
+        # Fingers wrapped down round the hood's front and the lever, the little ones furthest; the thumb round its inside.
+        palm = app_to_rest(grip(sign)[1].cross(grip(sign)[2]))
+        palm = palm if palm.z < 0 else -palm
+        way = flexion(rig, "middle_01_" + side, across, palm)
+        for finger, curls in [("index", (45, 65, 35)), ("middle", (52, 70, 38)), ("ring", (60, 74, 40)), ("pinky", (66, 76, 40))]:
+            for k, curl in zip(["01", "02", "03"], curls):
+                rotate(rig, "%s_%s_%s" % (finger, k, side), across, way * curl)
+        for k, deg in [("01", 15), ("02", 25), ("03", 25)]:
+            rotate(rig, "thumb_%s_%s" % (k, side), across, way * deg)
     return offset
 
 

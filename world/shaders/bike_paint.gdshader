@@ -25,13 +25,13 @@ void fragment() {
 	vec3 off = p - bb - axis * u;
 	float across = dot(off, normalize(cross(axis, vec3(1.0, 0.0, 0.0))));
 	float side = step(0.014, abs(p.x));
-	c = mix(c, ink, word(vec2(u - 0.33, across), 0.019, 0, p.x < 0.0) * side);
+	c = mix(c, ink, word(vec2(u - 0.33, p.x < 0.0 ? across : -across), 0.019, 0, p.x < 0.0) * side);
 	// Top tube, near the head.
 	vec3 ht = vec3(0.0, 0.812, -0.288), st = vec3(0.0, 0.765, 0.229);
 	vec3 ta = normalize(st - ht);
 	float tu = dot(p - ht, ta);
 	float ty = dot(p - ht - ta * tu, normalize(cross(ta, vec3(1.0, 0.0, 0.0))));
-	c = mix(c, ink, word(vec2(tu - 0.1, ty), 0.0075, 7, p.x < 0.0) * side);
+	c = mix(c, ink, word(vec2(tu - 0.1, p.x < 0.0 ? ty : -ty), 0.0075, 7, p.x < 0.0) * side);
 	ALBEDO = c;
 	METALLIC = metallic_flake;
 	ROUGHNESS = 0.32;
