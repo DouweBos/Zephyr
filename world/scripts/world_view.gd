@@ -43,6 +43,10 @@ var linked := false
 ## A replay framed on the lead rider from the side, to look at the riders up close.
 var closeup := ""
 var closeup_rider := 0
+## Covers a ride's view until its first frame and the tiles round it are in, so it opens on the road, not the void.
+var veil: ColorRect
+var framed := false
+var last_tile := 0
 
 
 func _ready() -> void:
@@ -83,6 +87,7 @@ func _ready() -> void:
 		shot_path = OS.get_environment("ZEPHYR_WORLD_SHOT")
 		shot_frame = 900
 		get_window().mode = Window.MODE_MAXIMIZED
+		_add_veil()
 
 
 func _drain() -> void:
@@ -105,12 +110,14 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			_add_rider(p)
 		LinkReaderScript.TILE:
 			_add_tile(p)
+			last_tile = frames
 		LinkReaderScript.TILE_REMOVE:
 			var key := p.key()
 			if tiles.has(key):
 				tiles[key].queue_free()
 				tiles.erase(key)
 		LinkReaderScript.FRAME:
+			framed = true
 			camera.transform = p.transform()
 			camera.fov = p.f32()
 			for r in p.u8():
@@ -385,8 +392,21 @@ func _sea() -> MeshInstance3D:
 	return sea
 
 
+func _add_veil() -> void:
+	var layer := CanvasLayer.new()
+	veil = ColorRect.new()
+	veil.color = Color(0.03, 0.035, 0.04)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(veil)
+	add_child(layer)
+
+
 func _process(_delta: float) -> void:
 	frames += 1
+	# Lifted once the stream has gone quiet for half a second: the first burst of tiles round the rider is in.
+	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
+		create_tween().tween_property(veil, "color:a", 0.0, 0.6).finished.connect(veil.get_parent().queue_free)
+		veil = null
 	if link.get_status() != StreamPeerTCP.STATUS_NONE:
 		link.poll()
 		var status := link.get_status()

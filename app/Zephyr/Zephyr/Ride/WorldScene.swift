@@ -29,7 +29,7 @@ final class WorldScene {
     private var grass: [GrassKey: Entity] = [:]
     private var building: Set<TileKey> = []
     private var buildingGrass: Set<GrassKey> = []
-    private var cameraPosition: SIMD3<Float>?
+    private var cameraOffset: SIMD3<Float>?
     private var crank: Float = 0
     private var posture = SaddlePosture()
 
@@ -116,9 +116,9 @@ final class WorldScene {
         let goal: SIMD3<Float>, look: SIMD3<Float>
         switch cameraMode {
         case .chase:
-            // Close behind and a little above, looking down the road past the rider's shoulder.
-            goal = position - forward * 3.9 + up * 2.0 - right * 0.8
-            look = position + forward * 7 + up * 0.55
+            // Close behind, just over the helmet, looking down the road past the rider's shoulder.
+            goal = position - forward * 3.0 + up * 1.75 - right * 0.45
+            look = position + forward * 6 + up * 0.3
         case .high:
             goal = position - forward * 16 + up * 10
             look = position + forward * 12
@@ -126,11 +126,14 @@ final class WorldScene {
             goal = position + right * 3.6 + up * 1.2 + forward * 0.8
             look = position + up * 0.85
         }
+        // Eased relative to the rider, so it swings through bends without trailing further back the faster they ride.
         let smoothing = 1 - exp(-dt * 4)
-        var current = cameraPosition.map { $0 + (goal - $0) * smoothing } ?? goal
+        let offset = goal - position
+        let eased = cameraOffset.map { $0 + (offset - $0) * smoothing } ?? offset
+        cameraOffset = eased
+        var current = position + eased
         // Never under the hillside beside a climb.
         current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
-        cameraPosition = current
         camera.look(at: look, from: current, relativeTo: nil)
         sky.position = current
         sun.position = position
