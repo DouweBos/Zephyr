@@ -28,6 +28,14 @@ APP_HIP = Vector((0, 1.0, 0.27))
 APP_BB = Vector((0, 0.27, 0.09))
 APP_PALM = Vector((0.205, 0.895, -0.458))
 CRANK = 0.17
+# How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounds evenly above it.
+PELVIS = 0.5
+# The head: eyes 30 degrees below level, looking up the road from under the helmet, most of the lift at the skull so
+# the neck stays short; the shoulders shrug up toward the ears, as riders' do on the hoods.
+DOWN = 30
+NECK = 0.3
+SHRUG = 20
+SPINE = [0.1, 0.18, 0.22]
 
 
 def app_to_rest(p):
@@ -100,19 +108,19 @@ def length(rig, name):
 
 
 def lean(rig, total):
-    """Hinges the rest pose forward by `total` degrees, a third at the pelvis and the rest rounding the back (a
-    pelvis tipped further pushes the glutes up into a hump), the head lifted
-    to look up the road with the eyes 10 degrees down."""
+    """Hinges the rest pose forward by `total` degrees, shared by the pelvis and the back, the head lifted
+    to look up the road."""
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     update()
-    rotate(rig, "pelvis", Vector((1, 0, 0)), total * 0.3)
-    for name, share in [("spine_01", 0.24), ("spine_02", 0.24), ("spine_03", 0.22)]:
+    rotate(rig, "pelvis", Vector((1, 0, 0)), total * PELVIS)
+    for name, share in zip(["spine_01", "spine_02", "spine_03"], SPINE):
         rotate(rig, name, Vector((1, 0, 0)), total * share)
-    lift = total - 10
-    # The neck stays near the line of the back; the head tips up at the top of the neck to see the road.
-    rotate(rig, "neck_01", Vector((1, 0, 0)), -lift * 0.3)
-    rotate(rig, "head", Vector((1, 0, 0)), -lift * 0.7)
+    lift = total - DOWN
+    rotate(rig, "neck_01", Vector((1, 0, 0)), -lift * NECK)
+    rotate(rig, "head", Vector((1, 0, 0)), -lift * (1 - NECK))
+    for side, sign in (("l", 1), ("r", -1)):
+        rotate(rig, "clavicle_" + side, Vector((0, 1, 0)), sign * SHRUG)
 
 
 def reach(rig):
@@ -125,9 +133,9 @@ def reach(rig):
 
 
 def pose(rig):
-    # The torso leans until the arms reach the hoods with bent elbows (88% of their length), so each body finds its
-    # own position on the same bike, as a fitted rider would; short riders stop at 66 degrees and straighten their arms.
-    best = min(range(20, 67), key=lambda deg: (lean(rig, deg), abs(reach(rig) - 0.88))[1])
+    # The torso leans until the arms reach the hoods with elbows bent near a right angle (78% of their length), as race
+    # photos show riders on the hoods, so each body finds its own position on the same bike.
+    best = min(range(20, 86), key=lambda deg: (lean(rig, deg), abs(reach(rig) - 0.78))[1])
     lean(rig, best)
     print("LEAN", best, round(reach(rig), 3))
 
@@ -546,6 +554,32 @@ def headgear(body):
         rigid(body, arm, ["kit_frame"])
 
 
+def smooth01(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def glutes_to_pelvis(body, rig):
+    """Hands the glutes' thigh weight to the pelvis: weighted to the thigh, they swing up behind the hip into a wall
+    of flesh when the thigh flexes on the bike, where a rider's tilted pelvis carries them and the back runs on from
+    the saddle in one line."""
+    pelvis = body.vertex_groups["pelvis"]
+    for side in "lr":
+        thigh = body.vertex_groups["thigh_" + side]
+        hip = rig.data.bones["thigh_" + side].head_local
+        for v in body.data.vertices:
+            w = next((g.weight for g in v.groups if g.group == thigh.index), 0.0)
+            if w <= 0.0:
+                continue
+            c = v.co
+            # Behind the hip joint and above the gluteal fold; the fold itself stays with the thigh.
+            f = smooth01(hip.y - 0.01, hip.y + 0.05, c.y) * smooth01(hip.z - 0.13, hip.z - 0.04, c.z)
+            if f <= 0.0:
+                continue
+            thigh.add([v.index], w * (1 - f), "REPLACE")
+            pelvis.add([v.index], w * f, "ADD")
+
+
 def bake(body, rig):
     """Applies the pose to the mesh and makes it the rest pose, keeping the skin."""
     bpy.context.view_layer.objects.active = body
@@ -626,6 +660,7 @@ def build(i, variant):
     paint(body, rig)
     brows(body)
     headgear(body)
+    glutes_to_pelvis(body, rig)
     offset = pose(rig)
     bake(body, rig)
     place(body, rig, offset)
@@ -647,6 +682,10 @@ def build(i, variant):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    only = os.environ.get("RIDER")
+    if only is not None:
+        build(int(only), VARIANTS[int(only)])
+        return
     bodies = [build(i, v) for i, v in enumerate(VARIANTS)]
     with open(os.path.join(OUT, "bodies.json"), "w") as f:
         json.dump(bodies, f, indent=1)
