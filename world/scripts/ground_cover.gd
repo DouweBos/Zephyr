@@ -21,12 +21,15 @@ var ground := [{}, {}]
 var centre := Vector3(INF, 0, INF)
 enum Layer { CARDS, CLUMPS, BIG, FAR, FARM }
 const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
-const SIZES := [CHUNK, CHUNK, CHUNK, FAR_CHUNK, FAR_CHUNK]
+const BIG_CHUNK := 32.0
+const SIZES := [CHUNK, CHUNK, BIG_CHUNK, FAR_CHUNK, FAR_CHUNK]
 ## Built chunks by layer, and what's queued as [layer, key], nearest first.
 var chunks := [{}, {}, {}, {}, {}]
 var farm := Farm.new()
 ## The world's broadleaf, conifer and shrub models, for the far layer.
 var trees: Array = []
+## Each tree model's impostor, drawn in its place far off.
+var far_models := {}
 var queue: Array = []
 var card_mesh := _card_mesh()
 var card_material := ShaderMaterial.new()
@@ -269,9 +272,9 @@ func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 ## Shrubs in clumps along the field edges and the road, and the odd mossy stone.
 func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	var groups := {}
-	for i in 10:
-		var x := origin.x + rng.randf() * CHUNK
-		var z := origin.y + rng.randf() * CHUNK
+	for i in 40:
+		var x := origin.x + rng.randf() * BIG_CHUNK
+		var z := origin.y + rng.randf() * BIG_CHUNK
 		var s := _ground(x, z, rng)
 		if s.is_empty():
 			continue
@@ -313,7 +316,7 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.85, 1.2), size))
 		_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
 	for m in groups:
-		_instances(node, m, groups[m], near < TREE_SHADOW_RADIUS, 0.0)
+		Look.lod_instances(node, m, far_models.get(m), groups[m], near < TREE_SHADOW_RADIUS)
 
 
 ## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share].

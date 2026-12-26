@@ -13,7 +13,7 @@ const SHOE_COVERS := [8, 9, 12]
 # Second colours the paint fades into toward the back, by rider.
 const FADES := [Color(0.02, 0.02, 0.025), Color(0.95, 0.95, 0.94), Color(0.06, 0.08, 0.14)]
 
-static var scenes := {}
+static var meshes := {}
 
 
 static func available() -> bool:
@@ -26,21 +26,46 @@ func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Colo
 		if piece >= pieces.size():
 			continue
 		for part in PARTS[piece]:
-			var node: Node3D = _scene(part).instantiate()
+			var mi := MeshInstance3D.new()
+			mi.mesh = _merged(part)
 			if part == "pedal":
-				node.position = PEDAL
-			pieces[piece].add_child(node)
-			for mi in node.find_children("*", "MeshInstance3D", true, false):
-				for i in mi.mesh.get_surface_count():
-					var name: String = mi.mesh.surface_get_material(i).resource_name
-					if materials.has(name):
-						mi.set_surface_override_material(i, materials[name])
+				mi.position = PEDAL
+			pieces[piece].add_child(mi)
+			for i in mi.mesh.get_surface_count():
+				var name: String = mi.mesh.surface_get_material(i).resource_name
+				if materials.has(name):
+					mi.set_surface_override_material(i, materials[name])
 
 
-static func _scene(name: String) -> PackedScene:
-	if not scenes.has(name):
-		scenes[name] = load(DIR + name + ".glb")
-	return scenes[name]
+## A part's meshes merged into one, a surface per material: a frame's dozens of meshes are a draw each otherwise,
+## and in every shadow split too.
+static func _merged(name: String) -> Mesh:
+	if meshes.has(name):
+		return meshes[name]
+	var root: Node3D = load(DIR + name + ".glb").instantiate()
+	var tools := {}
+	var materials := {}
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var to_root := mi.transform
+		var n: Node = mi.get_parent()
+		while n != null:
+			to_root = (n as Node3D).transform * to_root
+			n = n.get_parent()
+		for i in mi.mesh.get_surface_count():
+			var material := mi.mesh.surface_get_material(i)
+			var key: String = material.resource_name if material else ""
+			if not tools.has(key):
+				tools[key] = SurfaceTool.new()
+				materials[key] = material
+			tools[key].append_from(mi.mesh, i, to_root)
+	var mesh := ArrayMesh.new()
+	for key in tools:
+		var st: SurfaceTool = tools[key]
+		st.set_material(materials[key])
+		st.commit(mesh)
+	root.free()
+	meshes[name] = mesh
+	return mesh
 
 
 static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, accent: Color) -> Dictionary:

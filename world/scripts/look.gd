@@ -4,6 +4,10 @@ extends RefCounted
 
 const PH := "res://assets/polyhaven/"
 const GEN := "res://assets/generated/"
+## Trees give way to their impostors this far out, fading across LOD_MARGIN, in cells of LOD_CELL metres.
+const LOD_DISTANCE := 100.0
+const LOD_MARGIN := 20.0
+const LOD_CELL := 64.0
 const SUN_U := 0.6002
 const SUN_ELEVATION := 19.12
 # Turns the sky (and the sun with it): 0.5 puts the light behind a rider heading north.
@@ -79,7 +83,7 @@ static func sun(parent: Node) -> DirectionalLight3D:
 	light.light_color = Color(1.0, 0.87, 0.72)
 	light.light_angular_distance = 0.6
 	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 220.0
+	light.directional_shadow_max_distance = 150.0
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	parent.add_child(light)
 	light.look_at_from_position(Vector3.ZERO, -sun_direction(), Vector3.UP)
@@ -191,3 +195,40 @@ static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf"
 			m.set_shader_parameter("translucency", 0.6)
 			mesh.surface_set_material(i, m)
 	return mesh
+
+
+## Instances `mesh` at `placed`, cell by cell so each cell's trees go over to `far` (if any) past LOD_DISTANCE; far
+## trees cast no shadow, beyond the sun's shadow distance as they mostly are.
+static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool) -> void:
+	var cells := {}
+	for t: Transform3D in placed:
+		var key := Vector2i(floori(t.origin.x / LOD_CELL), floori(t.origin.z / LOD_CELL))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(t)
+	for key in cells:
+		var near := _multimesh(mesh, cells[key], shadows)
+		parent.add_child(near)
+		if far == null:
+			continue
+		near.visibility_range_end = LOD_DISTANCE
+		near.visibility_range_end_margin = LOD_MARGIN
+		near.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		var distant := _multimesh(far, cells[key], false)
+		distant.visibility_range_begin = LOD_DISTANCE
+		distant.visibility_range_begin_margin = LOD_MARGIN
+		distant.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		parent.add_child(distant)
+
+
+static func _multimesh(mesh: Mesh, placed: Array, shadows: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = placed.size()
+	for i in placed.size():
+		mm.set_instance_transform(i, placed[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
