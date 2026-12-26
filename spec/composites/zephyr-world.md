@@ -38,6 +38,8 @@ Status: observed
 - [Mac] Given a tile, when Zephyr streams it, then it carries the same terrain, road and scenery placements the built-in world draws, each placement with its kind and variant. test `WorldLinkTests.swift#sceneryRecordsWhatItPlaces`, test `WorldLinkTests.swift#messagesCarryTheirTypeAndLength`, test `WorldLinkTests.swift#meshesPackTight`
 - [Mac] Given a ride, when it starts and the renderer is there, then Zephyr listens on a free localhost port, starts the renderer pointed at it, and streams the models, riders, tiles and frames once it connects; when the ride ends the renderer is stopped, and if Zephyr goes the renderer quits. no coverage: needs the renderer running; checked by hand with `-ZephyrWorldProject`
 - [Mac] Given a ride the renderer is connected to, when Zephyr's ride screen shows, then it stops drawing its built-in world (still building the island to stream) and shows a card saying the ride is in Zephyr World; if the renderer goes, the built-in world comes back. preview `Handed off to Zephyr World`
+- [Mac] Given a ride, when a rider climbs steeper than 5%, then they get out of the saddle in bouts (6 to 20 s, every 40 s on a gentle climb down to every 22 s at 12%), each rider on their own rhythm, rising and sitting over 0.7 s, and never on the flat or coasting; each frame carries how far each rider is out of the saddle. test `SaddlePostureTests.swift#standsMoreTheSteeperTheClimb`, test `SaddlePostureTests.swift#staysSeatedOnTheFlatAndGentleRises`, test `SaddlePostureTests.swift#risesAndSitsSmoothly`, test `WorldLinkTests.swift#framesCarryEachRidersStanding`
+- [Mac] Given a rider out of the saddle, when the renderer draws them, then their hips come up and forward over the cranks with the back kept low, the bike swings up to 8° each side away from the pedal being pushed while the body follows a quarter of it, the hands stay on the hoods and the head stays level; seated, the hips rock slightly with the stroke. no coverage: motion; checked by hand with `--standing=1` stills and the alpine-climb recording
 - [Mac] Given the snapshot views, when the tests run, then each is recorded as link messages to `build/snapshots/world-godot/`, and `world/tools/render-recordings.sh` renders them beside it for inspection. test `WorldLinkTests.swift#recording`
 
 ## Interactions
@@ -51,7 +53,7 @@ Status: observed
 Status: observed
 
 - **Mac:** the only platform with the renderer; it needs a GPU with Metal 3.
-- **iPhone, iPad:** not applicable; they're the remote, and an iPad that rides keeps the built-in world.
+- **iPhone, iPad:** not applicable; they're the remote, and an iPad that rides keeps the built-in world, whose riders stay seated.
 
 ## Conformance
 

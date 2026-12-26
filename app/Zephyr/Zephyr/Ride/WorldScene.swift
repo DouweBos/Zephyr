@@ -31,6 +31,7 @@ final class WorldScene {
     private var buildingGrass: Set<GrassKey> = []
     private var cameraPosition: SIMD3<Float>?
     private var crank: Float = 0
+    private var posture = SaddlePosture()
 
     /// Metres right of the road's centre line: the middle of the cycle lane.
     static let laneOffset = 3.75
@@ -108,6 +109,7 @@ final class WorldScene {
         avatar.root.look(at: target, from: position, relativeTo: nil)
         crank += Float(cadence / 60 * 2 * .pi) * dt
         avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
+        posture.update(grade: route.smoothedGrade(at: distance, ahead: 30), cadence: cadence, dt: Double(dt))
         pack.update(route: route, distance: distance, cadence: cadence, speed: speed, dt: dt)
 
         let up = SIMD3<Float>(0, 1, 0)
@@ -215,7 +217,8 @@ final class WorldScene {
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
         WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: camera.camera.fieldOfViewInDegrees,
-                        riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } })
+                        riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } },
+                        standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) })
     }
 
     func cycleCamera() {

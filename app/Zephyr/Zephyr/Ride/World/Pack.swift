@@ -21,6 +21,7 @@ final class Pack {
         let phase: Double
         let cadence: Double
         var crank: Float
+        var posture: SaddlePosture
     }
 
     let root = Entity()
@@ -37,7 +38,8 @@ final class Pack {
                                       skin: skins[(k * 2 + 1) % skins.count], hair: k % 2 == 0 ? Theme.World.trunk : Theme.World.tyre,
                                       frame: frames[(k * 3 + 1) % frames.count])
             let rider = Rider(avatar: RiderAvatar(kit: kit), gap: gaps[k], lane: lanes[k], drift: 2 + Double(k % 3) * 1.5,
-                              phase: Double(k) * 1.7, cadence: 0.94 + Double((k * 7) % 5) * 0.03, crank: Float(k) * 0.9)
+                              phase: Double(k) * 1.7, cadence: 0.94 + Double((k * 7) % 5) * 0.03, crank: Float(k) * 0.9,
+                              posture: SaddlePosture(seed: Double(k) * 7.3))
             root.addChild(rider.avatar.root)
             riders.append(rider)
         }
@@ -57,6 +59,7 @@ final class Pack {
             rider.avatar.root.look(at: target, from: position, relativeTo: nil)
             riders[k].crank += Float(cadence * rider.cadence / 60 * 2 * .pi) * dt
             rider.avatar.pedal(crank: riders[k].crank, speed: Float(speed), dt: dt)
+            riders[k].posture.update(grade: route.smoothedGrade(at: at, ahead: 30), cadence: cadence, dt: Double(dt))
         }
     }
 }

@@ -11,7 +11,6 @@ const COVERS := ["jersey", "accent", "gripper", "bibs", "skin", "hair", "glove",
 ## Covers the body wears itself, in place of the app's sculpt; and the app's headgear, which it replaces with its own.
 const DRESSED := [0, 1, 2, 3, 4, 5, 6, 7]
 const HEADGEAR := [10, 11, 12]
-const SHIN_LENGTH := 0.44
 const JERSEY := 0
 const ACCENT := 1
 const BIBS := 3
@@ -20,7 +19,6 @@ const WORDS := "res://assets/generated/prints/words.png"
 const DESIGNS := 6
 const HAIR := 5
 ## The app's pieces: body, two wheels and the crank, then thigh, shin and shoe for the right leg and the left.
-const FIRST_LEG := 4
 
 ## The bodies (bodies.json: head, its up, its width, female) and skins (skins.json: mean colour, female).
 static var bodies: Array = []
@@ -28,9 +26,7 @@ static var scenes: Array[PackedScene] = []
 static var skins := {}
 
 var skeleton: Skeleton3D
-var bones := {}
-var rest := {}
-var lengths := {}
+var motion: RiderPose
 
 
 static func available() -> bool:
@@ -52,12 +48,7 @@ func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
 	var body: Node3D = scenes[index % bodies.size()].instantiate()
 	parent.add_child(body)
 	skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
-	for name in ["thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r", "head"]:
-		bones[name] = skeleton.find_bone(name)
-		rest[name] = skeleton.get_bone_global_rest(bones[name])
-	for side in ["l", "r"]:
-		lengths["thigh_" + side] = rest["thigh_" + side].origin.distance_to(rest["calf_" + side].origin)
-		lengths["calf_" + side] = rest["calf_" + side].origin.distance_to(rest["foot_" + side].origin)
+	motion = RiderPose.new(skeleton)
 	var tone: Color = materials[SKIN].albedo_color if materials.has(SKIN) else Color.BLACK
 	if materials.has(SKIN):
 		materials[SKIN] = _skin(materials[SKIN], variant.female)
@@ -176,35 +167,6 @@ static func _plain(colour: Color, roughness: float, metallic: float) -> Standard
 	return m
 
 
-## Bends the legs to the app's: each knee solved for the racer's own bones, from its hip to the app's ankle.
-func pose(pieces: Array) -> void:
-	var to_body := skeleton.global_transform.affine_inverse()
-	for leg in 2:
-		var side := "r" if leg == 0 else "l"
-		var thigh: Node3D = pieces[FIRST_LEG + leg * 3]
-		var shin: Node3D = pieces[FIRST_LEG + leg * 3 + 1]
-		var shoe: Node3D = pieces[FIRST_LEG + leg * 3 + 2]
-		var app_hip := to_body * thigh.global_position
-		var app_knee := to_body * shin.global_position
-		var ankle := to_body * (shin.global_transform * Vector3(0, 0, -SHIN_LENGTH))
-		var hip: Vector3 = rest["thigh_" + side].origin
-		var knee := _two_bone(hip, ankle, lengths["thigh_" + side], lengths["calf_" + side], app_knee - app_hip)
-		_aim("thigh_" + side, "calf_" + side, hip, knee)
-		_aim("calf_" + side, "foot_" + side, knee, ankle)
-		var toe := (to_body.basis * shoe.global_transform.basis * Vector3(0, -0.26, -0.966)).normalized()
-		_aim("foot_" + side, "ball_" + side, ankle, ankle + toe)
-
-
-func _aim(bone: String, child: String, from: Vector3, to: Vector3) -> void:
-	var r: Transform3D = rest[bone]
-	var was: Vector3 = (rest[child].origin - r.origin).normalized()
-	var turn := Quaternion(was, (to - from).normalized())
-	skeleton.set_bone_global_pose(bones[bone], Transform3D(Basis(turn) * r.basis, from))
-
-
-static func _two_bone(start: Vector3, end: Vector3, a: float, b: float, bend: Vector3) -> Vector3:
-	var d := minf(start.distance_to(end), a + b - 0.002)
-	var along := (end - start).normalized()
-	var side := (bend - along * bend.dot(along)).normalized()
-	var x := (a * a - b * b + d * d) / (2.0 * d)
-	return start + along * x + side * sqrt(maxf(0.0, a * a - x * x))
+## Moves the body for this frame: legs to the app's pedals, and out of the saddle by `standing` (0 to 1).
+func pose(pieces: Array, standing := 0.0) -> void:
+	motion.pose(pieces, standing)

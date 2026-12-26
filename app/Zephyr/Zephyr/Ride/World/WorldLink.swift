@@ -11,17 +11,19 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 2
+    static let version: UInt32 = 3
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider
     }
 
-    /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them), in world space.
+    /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
+    /// out of the saddle they are (0 seated, 1 standing).
     struct Frame: Sendable {
         var camera: simd_float4x4
         var fieldOfView: Float
         var riders: [[simd_float4x4]]
+        var standing: [Float]
     }
 
     static func hello() -> Data {
@@ -103,9 +105,10 @@ nonisolated enum WorldLink {
         out.transform(frame.camera)
         out.f32(frame.fieldOfView)
         out.u8(UInt8(frame.riders.count))
-        for pieces in frame.riders {
+        for (k, pieces) in frame.riders.enumerated() {
             out.u8(UInt8(pieces.count))
             pieces.forEach { out.transform($0) }
+            out.f32(k < frame.standing.count ? frame.standing[k] : 0)
         }
         return out.message(.frame)
     }

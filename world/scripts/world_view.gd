@@ -28,6 +28,9 @@ var tiles := {}
 var riders: Array[Array] = []
 ## Each rider's MakeHuman body, when the generated one is there.
 var bodies := {}
+var link_version := 0
+## --standing=<0..1> holds every rider at that much out of the saddle, to look at the pose in a still frame.
+var standing_override := -1.0
 var bikes := {}
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
@@ -45,6 +48,8 @@ func _ready() -> void:
 			port = int(arg.substr(7))
 		if arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
+		elif arg.begins_with("--standing="):
+			standing_override = float(arg.substr(11))
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
 		elif arg.begins_with("--closeup"):
@@ -84,7 +89,7 @@ func _drain() -> void:
 func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 	match type:
 		LinkReaderScript.HELLO:
-			p.u32()
+			link_version = p.u32()
 			sea.position.y = p.f32()
 			Look.aim(world_environment, sun, Look.turn_toward(Vector3(p.f32(), p.f32(), p.f32())))
 		LinkReaderScript.MODEL:
@@ -107,8 +112,11 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 					var at := p.transform()
 					if r < riders.size() and k < riders[r].size():
 						riders[r][k].transform = at
+				var standing := p.f32() if link_version >= 3 else 0.0
+				if standing_override >= 0.0:
+					standing = standing_override
 				if bodies.has(r):
-					bodies[r].pose(riders[r])
+					bodies[r].pose(riders[r], standing)
 			sea.position.x = camera.position.x
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():

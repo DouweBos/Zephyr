@@ -20,6 +20,17 @@ struct WorldLinkTests {
         #expect(remove[5] == 2)
     }
 
+    @Test func framesCarryEachRidersStanding() {
+        let frame = WorldLink.Frame(camera: matrix_identity_float4x4, fieldOfView: 50,
+                                    riders: [[matrix_identity_float4x4], []], standing: [0.75, 0])
+        let data = WorldLink.frame(frame)
+        // Type, length, camera, field of view, rider count; then pieces, transforms and standing per rider.
+        let first = 1 + 4 + 48 + 4 + 1
+        #expect(data.count == first + (1 + 48 + 4) + (1 + 4))
+        let standing = data.subdata(in: (first + 49)..<(first + 53)).withUnsafeBytes { $0.loadUnaligned(as: Float.self) }
+        #expect(standing == 0.75)
+    }
+
     @Test func meshesPackTight() {
         var mesh = WorldMesh()
         let a = mesh.vertex([0, 0, 0], [0, 1, 0]), b = mesh.vertex([1, 0, 0], [0, 1, 0]), c = mesh.vertex([0, 0, 1], [0, 1, 0])
