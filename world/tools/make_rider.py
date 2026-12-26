@@ -15,12 +15,13 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
-# Bodies for a varied bunch: MakeHuman's macro sliders.
+# Bodies for a varied bunch, athletic adults as the peloton is: a lean climber, a tall rouleur, a woman and a compact
+# sprinter (MakeHuman's macro sliders).
 VARIANTS = [
-    dict(gender=1.0, age=0.45, muscle=0.78, weight=0.3, height=0.55, proportions=0.7),
-    dict(gender=1.0, age=0.6, muscle=0.62, weight=0.45, height=0.61, proportions=0.6),
-    dict(gender=0.0, age=0.42, muscle=0.7, weight=0.35, height=0.76, proportions=0.75),
-    dict(gender=1.0, age=0.5, muscle=0.85, weight=0.42, height=0.48, proportions=0.65),
+    dict(gender=1.0, age=0.55, muscle=1.0, weight=0.42, height=0.55, proportions=0.8),
+    dict(gender=1.0, age=0.6, muscle=0.95, weight=0.52, height=0.61, proportions=0.75),
+    dict(gender=0.0, age=0.5, muscle=0.95, weight=0.48, height=0.62, proportions=0.8),
+    dict(gender=1.0, age=0.5, muscle=1.0, weight=0.6, height=0.48, proportions=0.75),
 ]
 
 # The app's bike and rider (RiderAvatar, metres; -z forward, +y up, x right).
