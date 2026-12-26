@@ -5,7 +5,7 @@ extends RefCounted
 const PH := "res://assets/polyhaven/"
 const GEN := "res://assets/generated/"
 ## Trees give way to their impostors this far out, fading across LOD_MARGIN, in cells of LOD_CELL metres.
-const LOD_DISTANCE := 100.0
+const LOD_DISTANCE := 70.0
 const LOD_MARGIN := 20.0
 const LOD_CELL := 64.0
 const SUN_U := 0.6002
@@ -207,10 +207,15 @@ static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, 
 			cells[key] = []
 		cells[key].append(t)
 	for key in cells:
-		var near := _multimesh(mesh, cells[key], shadows)
+		var near := _multimesh(mesh, cells[key], shadows and far == null)
 		parent.add_child(near)
 		if far == null:
 			continue
+		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
+		if shadows:
+			var shade := _multimesh(far, cells[key], true)
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			parent.add_child(shade)
 		near.visibility_range_end = LOD_DISTANCE
 		near.visibility_range_end_margin = LOD_MARGIN
 		near.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
