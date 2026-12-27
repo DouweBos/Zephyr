@@ -1,0 +1,164 @@
+# Aeolia world design
+
+The design of Aeolia, Zephyr Ride's island: its regions, landmarks, signature climbs, roads and routes, and the climb islands reached by bridges off its coast. Zwift's Watopia sets the bar: distinct regions you can recognise, climbs with their own character, routes of every length and style, and places you remember. This spec is where the world is planned. [Ride simulation](../engine/ride-simulation.md) holds the generation rules and their numbers, and the two renderers draw what it describes.
+
+**Level:** composite<br>
+**Leads:** Mac<br>
+**Uses:** [Ride simulation](../engine/ride-simulation.md)<br>
+**Used by:** [Zephyr Ride](zephyr-ride.md), [Zephyr World](zephyr-world.md)
+
+## Anatomy
+
+Status: observed
+
+### Size
+
+- Aeolia keeps its size: about 25 by 21 km, with its 137 km of road already beyond Watopia's (about 100 km). The island grows in density and character, not area: about 180 km of road through 18 junctions, with winding lanes, short loops and spurs, and towns where roads meet. Climb islands off the coast add more (see Climb islands and bridges).
+
+### Regions
+
+West to east, each with its own ground cover, roads, buildings and landmark:
+
+1. **The Polders** (west, 5.5 m behind the dykes): wheat, tulip and pasture parcels between ditches, poplar avenues, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke along the sea. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills, a row of windmills along Long Dyke, and the sea lock at North Dyke.
+2. **The Saltpans** (south-west, at sea level): tidal salt flats, reed beds and the Marsh Boardwalk, a narrow raised deck on posts over marsh water. The causeway to the Koppenberg island leaves from here.
+3. **Havenmouth and the South Coast** (south): a harbour town at sea level in its own inlet, with a quay, fishing boats, a seafront promenade (the Havenmouth Sprint, under banners) and a fort on the cliff above town. Cobbled streets climb out of the harbour. Beaches and coves give way to cliffs east and west.
+4. **Lighthouse Cliffs** (south-east): a cliff road high over the sea to Lighthouse Point, sea stacks offshore.
+5. **The Vineyards** (south-east slopes): terraced vine rows on south-facing hills, dry-stone walls, a winery village at Vintner's Cross, and the Chapel Wall up a steep knoll to a hilltop chapel.
+6. **Market Square and the Downs** (centre): the island's old town, a cobbled square with a belfry and market stalls, then rolling farmland with hedgerows and winding lanes.
+7. **Pinewood** (east-centre): deep conifer forest with narrow gravel tracks, clearings and log piles.
+8. **The Ridgeway and Beacon Hill** (north-centre): an open chalk ridge with grassland and a stone beacon tower on its summit, the island's punchy hill KOM.
+9. **North Bay** (north coast): a fishing village at sea level in a north-facing inlet, dunes along the North Coast Road. The bridge to the Stelvio island leaves its harbour.
+10. **The Vent Massif** (north-east, past 1,000 m): alpine meadows, then rock and snow, crossed by the Col du Vent's three sides with their hairpins, a refuge at the col.
+
+### Signature climbs
+
+| Climb | Character | Where |
+| ----- | --------- | ----- |
+| Cobbler's Wall | short cobbled wall out of the canal, 5–6% | Canal Road, the Polders |
+| Chapel Wall | short, steep and cobbled, about 700 m at 9%, up to 14% | Market Square to Chapel Hill |
+| Fort Street | cobbled ramp out of the harbour, about 1.3 km at 8% | Havenmouth Quay to Fort Hill |
+| Beacon Hill | punchy KOM, about 2.5 km at 6% | Ridgeway to the beacon |
+| Col du Vent, south side | alpine pass, about 9 km at 8% through 17 hairpins | Ridge Foot to the col |
+| Col du Vent, north side | long steady climb from sea level, about 12 km at 7% | North Bay to the col |
+| Havenmouth Sprint | flat 500 m straight on the promenade under banners | The Promenade |
+
+### Road character
+
+- **Polders:** straight, on dykes and beside canals, turning at square corners with tight radii.
+- **Downs, Vineyards and lanes:** winding, bends of 60–150 m radius, hedges and stone walls close in.
+- **Coast:** following the cliff line in long sweeping bends.
+- **Pinewood:** narrow gravel tracks, 3–4 m wide, pale crushed stone with loose edges, winding through the trees.
+- **Massif:** hairpins stacked up the steep faces; the north side climbs steadily round the mountain.
+- **Towns:** paved centres (cobbles or bricks), lamp posts and walls, houses facing the street.
+- **Structures** (planned): bridges over the canals and inlets, a viaduct across a valley on the Ridgeway, a short tunnel under the col's summit ridge.
+
+### Climb islands and bridges
+
+Classic climbs are built as islands of their own in the sea off Aeolia, one continuous world: ride off a coastal junction, across a bridge that's a landmark in its own right, and onto the climb's island. Each island needs sea room for a terrain corridor of about 4–10 km. Four bridgeheads are reserved round the coast. Their ids and positions don't move, though the terrain round them may change their height, so read heights from the map:
+
+| Bridgehead | Direction | Bridge | Island |
+| ---------- | --------- | ------ | ------ |
+| East Bay (on the cliffs, about 560 m) | north-east | a high stone viaduct off the cliffs | a long, steady giant's climb |
+| East Cross (about 130 m) | east | a long cable-stayed bridge | an alpine climb with stacked hairpins |
+| North Bay (harbour, sea level) | north | a long bridge from the harbour mouth | a high pass with switchbacks |
+| Saltpans (tidal flats, sea level) | south-west | a causeway across the tidal flats | a short cobbled Flemish-style hill |
+
+The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast. The streamed tiles and the snapshot map's extent grow to take in the islands.
+
+### Routes
+
+About 22 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+
+## States
+
+Status: observed
+
+### Route portfolio
+
+| Route | Style | Length | Why ride it |
+| ----- | ----- | ------ | ----------- |
+| Polder Loop | Flats | about 15 km | a quick flat spin past the mills |
+| Dyke and Saltpans | Flats | about 22 km | dykes, the canal and the salt flats |
+| Windmill Run | Flats | about 34 km | the long flat tempo route |
+| Harbour Crit | Coast | about 4 km | a short crit round Havenmouth: the promenade sprint and Fort Street each lap |
+| Harbour Loop | Coast | about 19 km | out of the harbour, over the cliffs and back |
+| Lighthouse Loop | Coast | about 28 km | the cliff road to the lighthouse |
+| North Coast | Coast | about 18 km | dunes and the North Bay harbour |
+| Two Bays | Coast | about 35 km | Havenmouth to North Bay along both coasts |
+| Polder Classic | Coast | about 27 km | cobbles, bricks and the boardwalk |
+| Beech Hills | Hills | about 22 km | rolling hills and a long drag |
+| Ridgeway | Hills | about 24 km | along the open ridge |
+| Valley Circuit | Hills | about 33 km | the island's middle, up and down |
+| Pinewood Gravel | Hills | about 22 km | gravel through the pines |
+| Beacon Loop | Hills | about 14 km | Beacon Hill, the KOM, every lap |
+| Chapel Circuit | Hills | about 15 km | the Chapel Wall and the vineyards |
+| Vineyard Lanes | Hills | about 30 km | winding lanes through the vines to the coast |
+| Three Walls | Hills | about 45 km | the Cobbler's Wall, the Chapel Wall and Fort Street |
+| Col du Vent | Alpine | about 31 km | the south side's hairpins |
+| High Passes | Alpine | about 27 km | two sides of the col |
+| The Long Road | Alpine | about 40 km | from sea level at North Bay to the col |
+| Island Tour | Alpine | about 63 km | most of the island in one ride |
+| Tour of Aeolia | Alpine | about 100 km | every region, the epic |
+
+### Build status
+
+| Part | Status |
+| ---- | ------ |
+| Regions as height and ground cover: Polders, Downs, Massif, coast | built |
+| Havenmouth, North Bay and the Saltpans at sea level | planned |
+| Chapel Hill and Beacon Hill knolls | planned |
+| Winding lanes and square polder corners | planned |
+| New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | planned |
+| The 22-route portfolio | 14 of 22 built |
+| Narrow gravel tracks and a raised boardwalk over the marsh | planned |
+| Town variety: house types, church, market square, harbour | planned |
+| Landmarks: Seven Mills, lighthouse | built (four mills, the lighthouse) |
+| Landmarks: belfry, chapel, beacon, fort, sprint banners, refuge | planned |
+| Vineyards ground cover | planned |
+| Climb islands and bridges | planned (classic climbs) |
+| Bridges, viaduct, tunnel on Aeolia | planned |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given the island, when it's generated, then it's the same ground, roads and routes every time. test `WorldTests.swift#theIslandIsTheSameEveryTime`
+- [Mac] [iPhone] Given the island, when it's sampled, then it has polders, hills, a massif past 700 m and the sea round it. test `WorldTests.swift#theIslandHasPoldersHillsMountainsAndSea`
+- [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
+- [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
+- [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
+
+## Interactions
+
+Status: observed
+
+Not applicable: the world's design has no controls of its own; riders reach it through [Zephyr Ride](zephyr-ride.md)'s route picker and free ride.
+
+## Platform notes
+
+Status: observed
+
+- **iPhone and iPad:** RealityKit draws the same island and routes with simpler models; every scenery kind the Mac's renderer draws has a fallback model there.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status | Notes |
+| -------- | ------ | ----- |
+| Mac | Leads | Build status above says what's still planned |
+| iPhone | Leads | same island, simpler models |
+| iPad | Matches | |
+
+## Open questions
+
+- Should the island grow past 25 by 21 km once the climb islands are in, or stay as the hub they hang off? Owner: Douwe.
+- Walls up to 14% feel right at the default 50% trainer difficulty; should walls be steeper still (Zwift's reach 17%)? Owner: Douwe.
+- A lake district needs inland water at its own level in both renderers; worth it next to the climb islands? Owner: Douwe.
+- Should routes get timed segments (sprints and KOMs with banners and a leaderboard), as Zwift has? Owner: Douwe.
+
+## Implementations
+
+- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
+- Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
+- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`
