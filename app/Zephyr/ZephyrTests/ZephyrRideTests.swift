@@ -136,6 +136,30 @@ struct ZephyrRideTests {
         #expect(app.zephyrRide == nil)
     }
 
+    @Test func aWorkoutOnAClassicClimbHoldsItsTargetAndCountsLikeAnyRide() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
+        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+        let matched = try #require(RouteWorkout.best(for: template, ftp: app.training.ftp, physics: app.ridePhysics,
+                                                     routes: [alpe]))
+        let before = app.training.activities.count
+        app.openZephyrRide(template: template)
+        app.startZephyrRide(route: alpe, workout: matched)
+        let ride = try #require(app.zephyrRide)
+        trainer.simulate(power: 230)
+        ride.start()
+        let start = Date.now
+        for k in 1...1800 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        // On the Alpe's ramps the trainer still hears only the workout's target.
+        #expect(alpe.climb(near: ride.distance, within: 0) != nil)
+        #expect(trainer.target == ride.player?.targetWatts && trainer.simulationWrites == 0)
+        ride.finish()
+        let activity = try #require(ride.savedActivity)
+        #expect((activity.tss ?? 0) > 0 && (activity.elevationM ?? 0) > 10)
+        #expect(app.training.activities.count == before + 1)
+    }
+
     @Test func aFreeRideGrowsTheRoadTheWayTheRiderTurns() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

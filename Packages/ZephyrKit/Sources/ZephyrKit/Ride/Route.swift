@@ -66,6 +66,8 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   public let isLoop: Bool
   public let points: [RoutePoint]
   public let climbs: [Climb]
+  /// Stretches of the climbs steady enough to hold one power on (`steadySections(in:climbs:isLoop:)`).
+  public let steadySections: [Climb]
   /// The roads ridden, in order, when the route was built from the island's network.
   public var traversals: [Traversal] = []
   /// What the road is made of, end to end in route metres; empty means asphalt all the way.
@@ -133,6 +135,7 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
                         grade: ((next ?? a).elevationM - a.elevationM) / Self.spacing, heading: heading)
     }
     climbs = Self.climbs(in: points, isLoop: isLoop)
+    steadySections = Self.steadySections(in: points, climbs: climbs, isLoop: isLoop)
   }
 
   static func resample(_ samples: [RoadSample]) -> [RoadSample] {

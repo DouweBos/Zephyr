@@ -32,8 +32,8 @@ extension RouteWorkout {
     steps.filter { $0.allOut || $0.target >= hardTarget }.reduce(0) { $0 + $1.durationSec }
   }
 
-  /// The routes that fit a workout best, best first: for hard workouts the most hard time on climbs (then one that fits
-  /// in a lap); for easy ones the least climbing per kilometre, ridden or round the whole loop, so the power and the group stay even.
+  /// The routes that fit a workout best, best first: for hard workouts the most hard time on climbs (then on their
+  /// steady stretches, then one that fits in a lap); for easy ones the least climbing per kilometre, ridden or round the whole loop, so the power and the group stay even.
   public static func suggestions(for template: WorkoutTemplate, ftp: Double, physics: RidePhysics,
                                  routes: [Route] = RouteLibrary.all, limit: Int = 3) -> [RouteSuggestion] {
     let steps = template.steps(for: .indoor)
@@ -52,23 +52,20 @@ extension RouteWorkout {
     }
     return ranked.sorted { a, b in
       switch (a.fit, b.fit) {
-      case (.climbs(let x), .climbs(let y)) where abs(x - y) > 0.01: x > y
+      case (.climbs, .climbs): a.workout.isBetter(than: b.workout)
       case (.flat(let x), .flat(let y)) where abs(x - y) > 0.5: x < y
       default: a.workout.fitsOneLap && !b.workout.fitsOneLap
       }
     }.prefix(limit).map { $0 }
   }
 
-  /// The start on one route that puts the most hard time on climbs; ties go to one that fits in a lap.
+  /// The start on one route that puts the most hard time on climbs; ties go to the steadier, then to one that fits a lap.
   static func bestStart(steps: [WorkoutStep], ftp: Double, physics: RidePhysics, route: Route) -> RouteWorkout? {
     var best: RouteWorkout?
     for start in stride(from: 0, to: route.lengthM, by: startStepM) {
       let candidate = RouteWorkout(steps: steps, ftp: ftp, physics: physics, route: route, startM: start)
       guard let current = best else { best = candidate; continue }
-      if candidate.hardOnClimbs > current.hardOnClimbs + 0.01
-        || (abs(candidate.hardOnClimbs - current.hardOnClimbs) <= 0.01 && candidate.fitsOneLap && !current.fitsOneLap) {
-        best = candidate
-      }
+      if candidate.isBetter(than: current) { best = candidate }
     }
     return best
   }

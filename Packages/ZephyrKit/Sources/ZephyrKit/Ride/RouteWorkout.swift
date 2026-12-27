@@ -14,6 +14,8 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
   public let placements: [Placement]
   /// Share of the hard-interval seconds ridden on climbs.
   public let hardOnClimbs: Double
+  /// Share of the hard-interval seconds ridden on a climb's steady stretches, where the power can stay put.
+  public let hardOnSteady: Double
 
   /// Climbs average this grade or more.
   public static let climbGrade = 0.03
@@ -27,7 +29,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     self.route = route
     self.startM = startM
     var distance = startM, speed = physics.steadySpeed(power: ftp * 0.6, grade: 0)
-    var hard = 0.0, hardOnClimb = 0.0
+    var hard = 0.0, hardOnClimb = 0.0, hardOnSteadyStretch = 0.0
     var placements: [Placement] = []
     for step in steps {
       let begin = distance
@@ -42,6 +44,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
         if isHard {
           hard += Double(dt)
           if route.climb(near: distance, within: 0) != nil { hardOnClimb += Double(dt) }
+          if route.steadySection(at: distance) != nil { hardOnSteadyStretch += Double(dt) }
         }
         distance += speed * Double(dt)
         t += dt
@@ -50,6 +53,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     }
     self.placements = placements
     hardOnClimbs = hard > 0 ? hardOnClimb / hard : 0
+    hardOnSteady = hard > 0 ? hardOnSteadyStretch / hard : 0
   }
 
   /// The route and start that fit the workout best (see `suggestions`).
@@ -60,4 +64,11 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
 
   public var distanceM: Double { (placements.last?.endM ?? startM) - startM }
   public var fitsOneLap: Bool { distanceM <= route.lengthM }
+
+  /// More hard time on climbs wins; then more of it on steady stretches; then fitting in a lap.
+  func isBetter(than other: RouteWorkout) -> Bool {
+    if abs(hardOnClimbs - other.hardOnClimbs) > 0.01 { return hardOnClimbs > other.hardOnClimbs }
+    if abs(hardOnSteady - other.hardOnSteady) > 0.01 { return hardOnSteady > other.hardOnSteady }
+    return fitsOneLap && !other.fitsOneLap
+  }
 }

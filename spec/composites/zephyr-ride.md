@@ -46,6 +46,15 @@ The world is Zephyr's own, built in code, aiming at a semi-realistic look:
 
 Surfaces are Metal shaders colored from Theme's world palette, with photoscanned detail under it: asphalt, clay pavers, ground, rock, sand, bark, plaster and roof tiles from Poly Haven (CC0), bundled in `app/Zephyr/Zephyr/Ride/World/Textures`. Grass clumps and single leaves are cut from Poly Haven's plant atlases by `scripts/cut-foliage.py`; the leaf cards scatter those leaves into clusters. Models are built in code, and nothing is recreated from another game.
 
+**Training on the classic climbs.** Each classic climb is a route like any other for a planned workout: matched to a threshold or sweet-spot session it puts the intervals on the climb's steady stretches ([Ride simulation](../engine/ride-simulation.md), Route workouts); in ERG the trainer holds the workout's power, never the real gradient, which only sets the speed; the ride saves as a normal activity whose load the plan counts. (observed)
+
+| Climb | Steady stretches on the way up | What it suits |
+| ----- | ------------------------------ | ------------- |
+| Mont Ventoux from Bédoin | eight of 1.4–2.4 km: 4–7% on the lower slopes, 9–10.5% through the forest, 7–8.5% past Chalet Reynard | 2×20 and 3×15 threshold in the forest; long sweet-spot blocks on the lower slopes |
+| Alpe d'Huez | 3.6 km at 8.4% on the first ramps, then 1.5 km at 8.9% and 1 km at 5.7% | 2×8 to 2×12 threshold on the first ramps; sweet spot spans the hairpins |
+| Stelvio from Prato | five, the longest 7.2 km at 8.9% up the hairpins below the top | the longest steady block: 2×20 threshold, 3×15 sweet spot |
+| Koppenberg | none: about 500 m at 12.6% on cobbles, steepest 18.6% | all-out efforts and VO2max repeats on the 15 km loop; threshold work is matched elsewhere |
+
 ## States
 
 Status: observed
@@ -83,6 +92,7 @@ Status: observed
 - [Mac] Given a bend, when a rider rides through it, then rider and bike lean into it together by the angle that balances the turn, atan(v²/(g·r)) with r from the road's heading 6 m either side, never past 35° (a dry road's grip runs out near 38°), rolling in and out with a 0.35 s time constant; each rider of the group leans for their own stretch of road, and both worlds draw it from the same transforms. test `CorneringLeanTests.swift#leansByTheAngleThatBalancesTheTurn`, test `CorneringLeanTests.swift#neverLeansPastTheTyresGrip`, test `CorneringLeanTests.swift#rollsIntoTheBendSmoothly`, test `CorneringLeanTests.swift#readsTheRoadsCurvature`
 - [Mac] Given a workout, when it's matched to a route, then its hard intervals fall on climbs where the route has them. test `RideTests.swift#hardIntervalsLandOnClimbs`
 - [Mac] Given a workout, when its route detail opens, then the three best routes for it are offered with why the chosen one fits: climbs for hard sessions, flat roads without walls for easy ones. test `RouteSuggestionTests.swift#easyRidesGetFlatRoutes`, test `RouteSuggestionTests.swift#hardWorkoutsGetClimbsUnderTheirIntervals`, test `ZephyrRideTests.swift#theRouteSaysWhyItFitsTheWorkout`, preview `Route detail, workout`, preview `Route detail, recovery` (observed)
+- [Mac] Given a threshold workout matched to the Alpe d'Huez, when it's ridden in ERG up the climb, then the trainer gets only the target, never the gradient, and the saved ride carries its load and climbing into the plan. test `ZephyrRideTests.swift#aWorkoutOnAClassicClimbHoldsItsTargetAndCountsLikeAnyRide` (observed)
 - [Mac] Given the ride, when it's saved, then it's a normal activity (load, NP, power curve) with its distance and climbing, which the plan counts. test `ZephyrRideTests.swift#aSavedRideKeepsItsDistanceAndClimbing`
 - [Mac] Given no network or no account, when the rider opens Zephyr Ride, then every route and every feature works. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
 - [iPhone] Given the Mac's ride, when the phone reads it, then it sees the ride's phase, numbers, interval, the group round the rider and next junction as the Mac shows them, and the Mac says when no ride is open. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, test `RideRemoteHostTests.swift#theMacSaysIdleWithoutARide`
