@@ -66,7 +66,11 @@ nonisolated enum TerrainTiles {
         var tile = TileGeometry(key: key)
         tile.terrain = terrain(key, map: map)
         if key.level <= 1 { tile.road = roads(key, map: map) }
-        if key.level == 0 || (key.level == 1 && key.isNear) { tile.scenery = Scenery.scatter(key, map: map) }
+        if key.level == 0 || (key.level == 1 && key.isNear) {
+            tile.scenery = Scenery.scatter(key, map: map)
+        } else {
+            Scenery.summitStations(key, map: map, into: &tile.scenery)
+        }
         return tile
     }
 

@@ -37,7 +37,6 @@ nonisolated extension Scenery {
 
     /// Kilometre stones up each climb, hairpin signs at each bend and a mark on top.
     static func climbFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        let hw = WorldMap.roadHalfWidth
         func inTile(_ s: RoadSample) -> Bool {
             s.x >= key.minX && s.x < key.minX + key.size && s.y >= key.minY && s.y < key.minY + key.size
         }
@@ -46,7 +45,7 @@ nonisolated extension Scenery {
                   key.minY + key.size > island.minY,
                   let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction })
             else { continue }
-            let s = road.samples
+            let s = road.samples, hw = road.halfWidth
             for km in stride(from: 100, to: s.count - 1, by: 100) where inTile(s[km]) {
                 out.place(.kmMarker, kmMarker, transform: roadside(s, km, offset: hw + 1.4))
             }
@@ -54,11 +53,21 @@ nonisolated extension Scenery {
                 // On the outside of the bend, facing riders on their way up.
                 out.place(.hairpinSign, hairpinSign, transform: roadside(s, bend.index, offset: bend.turn * (hw + 2.2)))
             }
-            if let top = s.last, inTile(top) {
-                var m = roadside(s, s.count - 1, offset: hw + 34)
-                m.columns.3.y = Float(map.height(x: Double(m.columns.3.x), y: -Double(m.columns.3.z)) - 0.5)
-                out.place(.summitTower, summitTower, transform: m)
-            }
+        }
+        summitStations(key, map: map, into: &out)
+    }
+
+    /// A station just past each top, straight ahead as riders crest; far tiles carry it too, so it's seen from below.
+    static func summitStations(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        for island in map.islands {
+            guard let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction })
+            else { continue }
+            let s = road.samples, top = s[s.count - 1], before = s[max(0, s.count - 6)]
+            let heading = atan2(top.y - before.y, top.x - before.x)
+            let x = top.x + cos(heading) * 45, y = top.y + sin(heading) * 45
+            guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size else { continue }
+            out.place(.summitTower, summitTower,
+                      transform: place(x, y, map.height(x: x, y: y) - 0.5, turn: Float(heading) + .pi, scale: 1))
         }
     }
 

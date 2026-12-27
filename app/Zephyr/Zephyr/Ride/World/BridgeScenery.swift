@@ -11,11 +11,10 @@ import ZephyrKit
 
 nonisolated extension Scenery {
     static func bridges(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        let hw = WorldMap.roadHalfWidth
         for road in map.roads {
             guard let island = map.islands.first(where: { $0.footJunction == road.to && $0.bridgehead == road.from })
             else { continue }
-            let s = road.samples
+            let s = road.samples, hw = road.halfWidth
             func inTile(_ i: Int) -> Bool {
                 s[i].x >= key.minX && s[i].x < key.minX + key.size && s[i].y >= key.minY && s[i].y < key.minY + key.size
             }
@@ -43,6 +42,7 @@ nonisolated extension Scenery {
                               transform: beam(point(i, lift: -0.05), point(i + 1, lift: -0.05), width: Float(hw * 2 + 1.4),
                                               depth: thickness))
                 }
+                parapets(road, stone: stone, key: key, map: map, into: &out)
                 for i in stride(from: spacing, to: s.count - spacing, by: spacing) where inTile(i) {
                     let foot = max(ground(i), -40)
                     guard foot < s[i].elevationM - 4 else { continue }
@@ -58,9 +58,26 @@ nonisolated extension Scenery {
         }
     }
 
+    /// A parapet each side of a deck, a metre high, in 30 m lengths.
+    static func parapets(_ road: Road, stone: Bool, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let s = road.samples, offset = road.halfWidth + 0.5
+        func edge(_ i: Int, _ side: Double) -> SIMD3<Float> {
+            let a = s[max(0, i - 1)], b = s[min(s.count - 1, i + 1)], heading = atan2(b.y - a.y, b.x - a.x)
+            return SIMD3(Float(s[i].x + sin(heading) * side * offset), Float(s[i].elevationM + 1),
+                         Float(-(s[i].y - cos(heading) * side * offset)))
+        }
+        for i in stride(from: 0, to: s.count - 3, by: 3) where inTile(edge(i, 0), key)
+            && map.terrain(x: s[i].x, y: s[i].y) < s[i].elevationM - 2 {
+            for side in [-1.0, 1.0] {
+                out.place(.deck, variant: stone ? 1 : 0, stone ? stoneBlock : concreteBlock,
+                          transform: beam(edge(i, side), edge(i + 3, side), width: 0.4, depth: 1.05))
+            }
+        }
+    }
+
     /// Two pylons over the deepest water, each with a fan of stays to the deck either side.
     static func cableStays(_ s: [RoadSample], key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        let hw = Float(WorldMap.roadHalfWidth)
+        let hw = Float(Road.climbHalfWidth)
         let over = s.indices.filter { map.terrain(x: s[$0].x, y: s[$0].y) < -5 }
         guard let first = over.first, let last = over.last, last - first > 80 else { return }
         let towers = [first + (last - first) / 3, first + 2 * (last - first) / 3]
