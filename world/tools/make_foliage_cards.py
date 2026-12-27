@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Composes leaf-spray card textures for Zephyr World's trees from Poly Haven's photographed single leaves.
 
-Leaves are cut from island_tree_02's 4k leaf atlas by their alpha, then laid along drawn twigs, alternating sides, each
+Leaves are cut from tree_small_02's 4k leaf atlas (a temperate, beech-like leaf) by their alpha, then laid along drawn twigs, alternating sides, each
 turned, scaled and shaded a little differently, casting a soft shadow on the leaves under it and darker toward the twig,
 so single leaves and needle sprays still read apart at chase-camera distance. Writes colour (RGBA, alpha = coverage) and
 a tangent-space normal map with each leaf's normals turned with it, into world/assets/generated/foliage. Needs Pillow
@@ -17,15 +17,55 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 WORLD = pathlib.Path(__file__).resolve().parent.parent
-SRC = WORLD / "assets/polyhaven/textures/island_tree_02"
+SRC = WORLD / "assets/polyhaven/textures/tree_small_02"
 OUT = WORLD / "assets/generated/foliage"
 SIZE = 2048
 
 
 def load_leaves():
-    """Each leaf in the atlas as (rgba, normal) crops, pointing up (stem at the bottom)."""
-    return cut(SRC / "island_tree_02_leaves_diff_4k.jpg", SRC / "island_tree_02_leaves_alpha_4k.jpg",
-               SRC / "island_tree_02_leaves_nor_gl_4k.jpg")
+    """Each leaf blade in the atlas as (rgba, normal) crops, pointing up. The atlas lays its leaves sideways, and its
+    alpha keeps the padding the model's UVs hid: opening the mask wider than those stubs, narrower than a blade, leaves
+    just the blades."""
+    diff = Image.open(SRC / "tree_small_02_leaves_diff_4k.jpg").convert("RGB")
+    alpha = Image.open(SRC / "tree_small_02_leaves_alpha_4k.jpg").convert("L")
+    normal = Image.open(SRC / "tree_small_02_leaves_nor_gl_4k.jpg").convert("RGB")
+    small = alpha.resize((1024, 1024), Image.BILINEAR).point(lambda a: 255 if a > 128 else 0)
+    # A round opening (blurred and thresholded), as a square one cuts the blades' tips off flat.
+    eroded = small.filter(ImageFilter.GaussianBlur(12)).point(lambda a: 255 if a > 240 else 0)
+    blades = eroded.filter(ImageFilter.GaussianBlur(12)).point(lambda a: 255 if a > 50 else 0)
+    # A little wider again so the tips come back, but never the stubs.
+    near = blades.filter(ImageFilter.GaussianBlur(3)).point(lambda a: 255 if a > 128 else 0).resize(alpha.size, Image.BILINEAR)
+    mask = ImageChops.multiply(alpha, near.point(lambda a: 255 if a > 128 else 0))
+    labels = blades.resize((256, 256), Image.NEAREST)
+    px = labels.load()
+    leaves, label = [], 1
+    for y in range(256):
+        for x in range(256):
+            if px[x, y] != 255:
+                continue
+            ImageDraw.floodfill(labels, (x, y), label)
+            ys, xs = np.nonzero(np.asarray(labels) == label)
+            label += 1
+            w, h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+            # Single blades only: not the bark strip, not a fragment.
+            if not (20 <= w <= 70 and 10 <= h <= 45 and len(xs) < 2000):
+                continue
+            box = (int(xs.min() * 16) - 200, int(ys.min() * 16) - 200, int((xs.max() + 1) * 16) + 200, int((ys.max() + 1) * 16) + 200)
+            own = labels.resize(alpha.size, Image.NEAREST).crop(box).point(lambda v, l=label - 1: 255 if v == l else 0)
+            own = own.filter(ImageFilter.MaxFilter(129))
+            rgba = diff.crop(box).convert("RGBA")
+            rgba.putalpha(ImageChops.multiply(mask.crop(box), own))
+            rgba = rgba.crop(rgba.getchannel("A").getbbox())
+            # Leave out the rust-spotted ones.
+            arr = np.asarray(rgba, dtype=np.float32)
+            rust = (arr[..., 0] > arr[..., 1] * 1.15) & (arr[..., 3] > 128)
+            if rust.sum() > 0.01 * (arr[..., 3] > 128).sum():
+                continue
+            nmap = normal.crop(box).crop(ImageChops.multiply(mask.crop(box), own).getbbox())
+            leaves.append((rgba.rotate(-90, expand=True), turn_normal(nmap, -90)))
+            if label == 255:
+                return leaves
+    return leaves
 
 
 def load_sprigs():
@@ -174,22 +214,42 @@ def conifer_spray(sprigs, seed, count, sprig_px):
     return colour, normal
 
 
+def bleed(rgba):
+    """Spreads the leaves' colour into the empty card round them, so lossy compression and mipmaps don't pull a dark
+    fringe into their edges."""
+    arr = np.asarray(rgba, dtype=np.float32)
+    a = arr[..., 3:] / 255.0
+    rgb = arr[..., :3]
+    for radius in (4, 16, 64):
+        weight = Image.fromarray((a[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(radius))
+        w = np.asarray(weight, dtype=np.float32)[..., None] / 255.0
+        spread = np.dstack([np.asarray(Image.fromarray((rgb[..., c] * a[..., 0]).clip(0, 255).astype(np.uint8))
+                                       .filter(ImageFilter.BoxBlur(radius)), dtype=np.float32) for c in range(3)])
+        fill = spread / np.maximum(w, 1e-3)
+        empty = a < 0.5
+        rgb = np.where(empty & (w > 0.002), fill, rgb)
+        a = np.maximum(a, (w > 0.002) * 0.5)
+    arr[..., :3] = rgb
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def atlas(name, sprays):
-    """Two sprays side by side; tree cards pick a half by their uv."""
+    """Two sprays side by side; tree cards pick a half by their uv. Saved as WebP (alpha lossless): the GPU gets them
+    block-compressed anyway, and they stay small in git."""
     colour_atlas = Image.new("RGBA", (SIZE * 2, SIZE), (0, 0, 0, 0))
     normal_atlas = Image.new("RGB", (SIZE * 2, SIZE), (128, 128, 255))
     for k, (colour, normal) in enumerate(sprays):
         colour_atlas.paste(colour, (k * SIZE, 0))
         normal_atlas.paste(normal, (k * SIZE, 0))
-    colour_atlas.save(OUT / f"{name}_color.png")
-    normal_atlas.save(OUT / f"{name}_normal.png")
+    bleed(colour_atlas).save(OUT / f"{name}_color.webp", quality=92, method=6, alpha_quality=100)
+    normal_atlas.save(OUT / f"{name}_normal.webp", quality=92, method=6)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     leaves = load_leaves()
     print(f"{len(leaves)} leaves")
-    atlas("broadleaf", [spray(leaves, 11, 46, 500, 1.25), spray(leaves, 23, 36, 540, 1.0)])
+    atlas("broadleaf", [spray(leaves, 11, 62, 380, 1.25), spray(leaves, 23, 50, 400, 1.0)])
     sprigs = load_sprigs()
     print(f"{len(sprigs)} sprigs")
     atlas("conifer", [conifer_spray(sprigs, 5, 21, 860), conifer_spray(sprigs, 9, 18, 900)])

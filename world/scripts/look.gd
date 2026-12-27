@@ -215,8 +215,8 @@ static func _tree_model(path: String, bark: String, tint: Color, foliage: String
 		else:
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/foliage.gdshader")
-			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.png" % foliage))
-			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.png" % foliage))
+			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.webp" % foliage))
+			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.webp" % foliage))
 			m.set_shader_parameter("tint", tint)
 			m.set_shader_parameter("alpha_cut", 0.45)
 			m.set_shader_parameter("sway", 0.06)

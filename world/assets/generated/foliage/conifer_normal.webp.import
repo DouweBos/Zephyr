@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b813wpiyjjgpe"
-path.bptc="res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.bptc.ctex"
-path.astc="res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.astc.ctex"
+uid="uid://brtks81k8ay1w"
+path.bptc="res://.godot/imported/conifer_normal.webp-3f05afe944ec6922c2e94275c5c7311f.bptc.ctex"
+path.astc="res://.godot/imported/conifer_normal.webp-3f05afe944ec6922c2e94275c5c7311f.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/generated/foliage/conifer_color.png"
-dest_files=["res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.bptc.ctex", "res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.astc.ctex"]
+source_file="res://assets/generated/foliage/conifer_normal.webp"
+dest_files=["res://.godot/imported/conifer_normal.webp-3f05afe944ec6922c2e94275c5c7311f.bptc.ctex", "res://.godot/imported/conifer_normal.webp-3f05afe944ec6922c2e94275c5c7311f.astc.ctex"]
 
 [params]
 
@@ -28,7 +28,7 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=true
+mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""

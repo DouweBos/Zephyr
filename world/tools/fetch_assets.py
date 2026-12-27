@@ -46,8 +46,7 @@ TEXTURES = [
     ("cotton_jersey", "1k", ["nor_gl", "Rough"]),
     # Leaf and needle atlases from Poly Haven's trees, cut into cluster cards by make_foliage_cards.py (4k, so single
     # leaves stay sharp).
-    ("tree_small_02", "2k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
-    ("island_tree_02", "4k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
+    ("tree_small_02", "4k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
     ("fir_sapling", "2k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
     ("fir_sapling_medium", "4k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
 ]
