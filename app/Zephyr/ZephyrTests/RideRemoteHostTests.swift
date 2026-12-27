@@ -64,12 +64,18 @@ struct RideRemoteSnapshotTests {
         let views: [(String, AnyView)] = [
             ("remote-riding", AnyView(RideRemoteView(status: .preview, send: { _ in }, close: {}))),
             ("remote-ready", AnyView(RideRemoteView(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), send: { _ in }, close: {}))),
-            ("remote-banner", AnyView(RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background)))
+            ("remote-banner", AnyView(RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background))),
+            ("ride-rider-list", AnyView(RiderListCard(standings: GroupStanding.preview, draft: 0.34).padding().background(Theme.World.sky)))
         ]
         for (name, view) in views {
             // A hosting view, not ImageRenderer: that leaves navigation stacks and scroll views blank.
             let host = NSHostingView(rootView: view.environment(\.colorScheme, .light))
-            host.frame = CGRect(x: 0, y: 0, width: 390, height: name == "remote-banner" ? 120 : 844)
+            let height: CGFloat = switch name {
+            case "remote-banner": 120
+            case "ride-rider-list": 300
+            default: 1100
+            }
+            host.frame = CGRect(x: 0, y: 0, width: name == "ride-rider-list" ? 280 : 390, height: height)
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: .now.addingTimeInterval(0.3))
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

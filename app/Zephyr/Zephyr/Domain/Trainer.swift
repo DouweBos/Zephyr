@@ -46,6 +46,8 @@ protocol TrainerControlling: AnyObject {
     var supportsRoadFeel: Bool { get }
     /// The surface's vibration; trainers without road feel ignore it.
     func setRoadFeel(_ feel: RoadFeel)
+    /// The share of air drag another rider's slipstream takes off, so a simulated road gets easier on a wheel.
+    func setDraft(_ share: Double)
 }
 
 enum TrainerError: LocalizedError {
@@ -77,6 +79,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     @ObservationIgnored private var roadFeel = RoadFeel.off
     private static let roadFeelProtocol = TacxNeoRoadFeel()
     var supportsRoadFeel: Bool { roadFeelWrite != nil }
+    @ObservationIgnored private var draft = 0.0
     @ObservationIgnored private var wantsScan = false
 
     private static let services = [FTMS.service, FTMS.heartRateService, FTMS.cyclingPowerService].map { CBUUID(string: $0) }
@@ -162,7 +165,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         // Crr of the surface and Cw as RidePhysics uses them (Cw = ½ρCdA), so the trainer and the world agree on the road.
         let physics = RidePhysics(riderKg: 75)
         let command = FTMS.Command.simulation(windSpeed: 0, grade: grade, crr: crr,
-                                              windResistance: 0.5 * physics.airDensity * physics.cda)
+                                              windResistance: 0.5 * physics.airDensity * physics.cda * (1 - draft))
         trainer.writeValue(command.data, for: controlPoint, type: .withResponse)
     }
 
@@ -171,6 +174,11 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         roadFeel = feel
         let type: CBCharacteristicWriteType = roadFeelWrite.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
         trainer.writeValue(Self.roadFeelProtocol.command(feel), for: roadFeelWrite, type: type)
+    }
+
+    func setDraft(_ share: Double) {
+        draft = min(max(share, 0), 1)
+        if let pendingGrade { setSimulation(grade: pendingGrade.grade, crr: pendingGrade.crr) }
     }
 
     fileprivate func discovered(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {

@@ -18,7 +18,7 @@ struct RideScreen: View {
         ZStack {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
-                          power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp,
+                          power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
                           cameraCycle: cameraCycle, title: ride.title, isRide: true)
                 .ignoresSafeArea()
             if ride.phase == .finished {
@@ -77,6 +77,8 @@ struct RideScreen: View {
                     .init(label: "Speed", value: String(format: "%.1f", ride.speed * 3.6), unit: "km/h")
                 ])
                 Spacer()
+                // The group beside the numbers, so the road ahead stays clear.
+                if !ride.standings.isEmpty { RiderListCard(standings: ride.standings, draft: ride.draft) }
                 RideNumbers(items: [
                     .init(label: "Distance", value: String(format: "%.1f", ride.ridden / 1000), unit: "km"),
                     .init(label: "Climbed", value: "\(Int(ride.climbed))", unit: "m"),

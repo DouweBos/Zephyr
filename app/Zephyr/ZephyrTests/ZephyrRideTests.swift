@@ -37,6 +37,24 @@ struct ZephyrRideTests {
         #expect(ride.recorder.seconds >= 59)
     }
 
+    @Test func theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt() throws {
+        let setup = try ride(on: "col-du-vent")
+        let ride = setup.ride, trainer = setup.trainer
+        trainer.simulate(power: 200)
+        ride.start()
+        let start = Date.now
+        var drafted = 0.0
+        for k in 1...3000 {
+            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
+            drafted = max(drafted, ride.draft)
+        }
+        #expect(ride.group.bots.filter { abs($0.distance - ride.distance) < 40 }.count >= 4)
+        #expect(drafted > 0.2)
+        #expect(ride.standings.count == 8)
+        #expect(ride.standings.contains { $0.isYou })
+        #expect(trainer.draft == (ride.draft * 20).rounded() / 20)
+    }
+
     @Test func freeRideSimulatesTheGradeAndAWorkoutHoldsItsTarget() throws {
         let setupFree = try ride(on: "col-du-vent")
         let free = setupFree.ride, freeTrainer = setupFree.trainer
@@ -118,5 +136,15 @@ struct ZephyrRideTests {
         #expect(app.selectedTab == .zephyrRide)
         #expect(app.zephyrRideWorkout?.template == template)
         #expect(!app.showsSignIn)
+    }
+}
+
+@MainActor
+struct RiderListTests {
+    @Test func gapsReadAheadPlusBehindMinus() {
+        #expect(RiderListCard.gap(3.6) == "+4s")
+        #expect(RiderListCard.gap(-12.2) == "−12s")
+        #expect(RiderListCard.gap(0.3) == "0s")
+        #expect(RiderListCard.gap(-73) == "−1:13")
     }
 }

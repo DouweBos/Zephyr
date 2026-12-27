@@ -18,6 +18,9 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var interval: Interval?
   public var junction: Junction?
   public var isErg: Bool
+  /// The riders nearest you, front to back, and your share of drag saved in their draft.
+  public var riders: [GroupStanding]?
+  public var draft: Double?
 
   public struct Interval: Codable, Hashable, Sendable {
     public var label: String
@@ -47,7 +50,7 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
 
   public init(title: String, phase: Phase, power: Int? = nil, heartRate: Int? = nil, cadence: Int? = nil, speed: Double = 0,
               distance: Double = 0, elapsedSec: Int = 0, grade: Double = 0, interval: Interval? = nil,
-              junction: Junction? = nil, isErg: Bool = false) {
+              junction: Junction? = nil, isErg: Bool = false, riders: [GroupStanding]? = nil, draft: Double? = nil) {
     self.title = title
     self.phase = phase
     self.power = power
@@ -60,6 +63,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     self.interval = interval
     self.junction = junction
     self.isErg = isErg
+    self.riders = riders
+    self.draft = draft
   }
 }
 

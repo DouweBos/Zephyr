@@ -46,6 +46,9 @@ struct RideRemoteView: View {
             VStack(spacing: Theme.Spacing.lg) {
                 power(status)
                 numbers(status)
+                if let riders = status.riders, !riders.isEmpty {
+                    RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false)
+                }
                 if let interval = status.interval { intervalCard(interval, isErg: status.isErg) }
                 if let junction = status.junction {
                     JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
@@ -217,7 +220,8 @@ extension RideRemoteStatus {
         title: "Over-unders", phase: .riding, power: 262, heartRate: 154, cadence: 91, speed: 33.4, distance: 12_450,
         elapsedSec: 1_520, grade: 0.031,
         interval: .init(label: "Over 105%", targetWatts: 273, secondsLeft: 74, next: "Under 90%"),
-        junction: .init(name: "Market Square", metres: 640, turn: .left), isErg: true)
+        junction: .init(name: "Market Square", metres: 640, turn: .left), isErg: true,
+        riders: Array(GroupStanding.preview.prefix(6).dropFirst()), draft: 0.34)
 }
 
 #Preview("Ride remote") {

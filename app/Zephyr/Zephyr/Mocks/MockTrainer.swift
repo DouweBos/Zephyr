@@ -20,6 +20,7 @@ final class MockTrainer: TrainerControlling {
     /// The last road feel asked for, so tests can read it; the mock KICKR can't shake, like the real one.
     @ObservationIgnored private(set) var roadFeel = RoadFeel.off
     var supportsRoadFeel: Bool { false }
+    @ObservationIgnored private(set) var draft = 0.0
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(connected: Bool = false) {
@@ -75,6 +76,10 @@ final class MockTrainer: TrainerControlling {
 
     func setRoadFeel(_ feel: RoadFeel) {
         roadFeel = feel
+    }
+
+    func setDraft(_ share: Double) {
+        draft = share
     }
 
     /// Holds the reported numbers still, so tests can ride a known effort.

@@ -1,8 +1,8 @@
 // Ride/World/Pack.swift
 // Zephyr
 //
-// The riders round you: a small group on the road ahead, each in their own kit, drifting forward and back through
-// the bunch at the rider's pace so the road never feels empty.
+// The riders round you, drawn where the group ride puts them: each in their own kit, at their own place on the road,
+// pedalling at their own cadence, leaning into bends and out of the saddle as their own effort takes them.
 
 import Foundation
 import RealityKit
@@ -13,66 +13,55 @@ import ZephyrKit
 final class Pack {
     struct Rider {
         let avatar: RiderAvatar
-        /// Metres ahead of you, before the drift.
-        let gap: Double
-        /// Metres right of the road's centre line.
-        let lane: Double
-        let drift: Double
-        let phase: Double
-        let cadence: Double
         var crank: Float
         var posture: SaddlePosture
-        /// Seconds before they answer your surge, so the group doesn't jump as one.
-        let reaction: Double
         var lean = CorneringLean()
     }
 
     let root = Entity()
     private(set) var riders: [Rider] = []
-    private var time = 0.0
-    /// Your power over the last couple of seconds, for each rider to answer a surge after their reaction.
-    private var recentPower: [(time: Double, watts: Double)] = []
+    /// A group standing round the view for stills, which have no ride to move them.
+    private var still: (anchor: Double, group: GroupRide)?
 
     init(count: Int = 7) {
         let kits = Theme.World.kits, skins = Theme.World.skins, frames = Theme.World.frames
-        let gaps: [Double] = [7, 11, 15.5, 19, 24, 30, 37, 45]
-        let lanes: [Double] = [3.6, 2.5, 3.9, 2.8, 3.5, 2.3, 3.8, 3.0]
-        for k in 0..<min(count, gaps.count) {
+        for k in 0..<count {
             let accents = [Theme.World.helmet, Theme.World.bibs, kits[(k + 3) % kits.count]]
             let kit = RiderAvatar.Kit(jersey: kits[k % kits.count], accent: accents[k % accents.count],
                                       skin: skins[(k * 2 + 1) % skins.count], hair: k % 2 == 0 ? Theme.World.trunk : Theme.World.tyre,
                                       frame: frames[(k * 3 + 1) % frames.count],
                                       build: RiderAvatar.Build.allCases[(k + 1) % RiderAvatar.Build.allCases.count])
-            let rider = Rider(avatar: RiderAvatar(kit: kit), gap: gaps[k], lane: lanes[k], drift: 2 + Double(k % 3) * 1.5,
-                              phase: Double(k) * 1.7, cadence: 0.94 + Double((k * 7) % 5) * 0.03, crank: Float(k) * 0.9,
-                              posture: SaddlePosture(seed: Double(k) * 7.3), reaction: 0.2 + Double((k * 5) % 7) * 0.15)
+            let rider = Rider(avatar: RiderAvatar(kit: kit), crank: Float(k) * 0.9, posture: SaddlePosture(seed: Double(k) * 7.3))
             root.addChild(rider.avatar.root)
             riders.append(rider)
         }
     }
 
-    /// Places the group around `distance` on the route; they pedal at about your cadence and sprint when you do.
-    func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, ftp: Double? = nil,
-                dt: Float) {
-        time += Double(dt)
-        if let power { recentPower.append((time, power)) }
-        recentPower.removeAll { $0.time < time - 2 }
-        for k in riders.indices {
+    /// The group for a still at `distance`: the riders at their starting places, mostly on the road ahead where the
+    /// camera sees them.
+    func stillGroup(route: Route, distance: Double) -> GroupRide {
+        if let still, abs(still.anchor - distance) < 1 { return still.group }
+        let group = GroupRide(yourKg: 72, yourFTP: 250, at: distance + 12, isLoop: route.isLoop)
+        still = (distance, group)
+        return group
+    }
+
+    /// Places each bot where the group ride has them.
+    func update(route: Route, group: GroupRide, dt: Float) {
+        for (k, bot) in group.bots.enumerated() where k < riders.count {
             let rider = riders[k]
-            let at = distance + rider.gap + rider.drift * sin(time * 0.05 + rider.phase)
-            let here = route.position(at: at), ahead = route.position(at: at + 2.5)
+            let here = route.position(at: bot.distance), ahead = route.position(at: bot.distance + 2.5)
             let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
-            let lane = right * Float(rider.lane)
-            let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + lane
-            let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + lane
+            let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
+            let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * Float(bot.lane)
+            let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * Float(bot.lane)
             rider.avatar.root.look(at: target, from: position, relativeTo: nil)
-            riders[k].lean.update(speed: speed, curvature: route.curvature(at: at), dt: Double(dt))
+            riders[k].lean.update(speed: bot.speed, curvature: route.curvature(at: bot.distance), dt: Double(dt))
             rider.avatar.lean(riders[k].lean.angle)
-            riders[k].crank += Float(cadence * rider.cadence / 60 * 2 * .pi) * dt
-            rider.avatar.pedal(crank: riders[k].crank, speed: Float(speed), dt: dt)
-            let answering = recentPower.last { $0.time <= time - rider.reaction }?.watts ?? recentPower.first?.watts
-            riders[k].posture.update(grade: route.smoothedGrade(at: at, ahead: 30), cadence: cadence,
-                                     power: power == nil ? nil : answering, ftp: ftp, dt: Double(dt))
+            riders[k].crank += Float(bot.cadence / 60 * 2 * .pi) * dt
+            rider.avatar.pedal(crank: riders[k].crank, speed: Float(bot.speed), dt: dt)
+            riders[k].posture.update(grade: route.smoothedGrade(at: bot.distance, ahead: 30), cadence: bot.cadence,
+                                     power: bot.power, ftp: bot.ftp, dt: Double(dt))
         }
     }
 }

@@ -22,7 +22,15 @@ extension ZephyrRideSession {
         let junction = junctionAhead.map { RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight) }
         return RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
                                 cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
-                                elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg)
+                                elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,
+                                riders: nearbyStandings, draft: draft)
+    }
+
+    /// Two riders either side of you, for the phone's narrower list.
+    var nearbyStandings: [GroupStanding] {
+        guard let you = standings.firstIndex(where: \.isYou) else { return standings }
+        let from = max(0, min(you - 2, standings.count - 5))
+        return Array(standings[from..<min(standings.count, from + 5)])
     }
 
     func perform(_ command: RideRemoteCommand) {

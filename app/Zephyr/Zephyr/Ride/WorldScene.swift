@@ -36,8 +36,6 @@ final class WorldScene {
     private var posture = SaddlePosture()
     private var lean = CorneringLean()
 
-    /// Metres right of the road's centre line: the middle of the cycle lane.
-    static let laneOffset = 3.75
     static let maxBuilds = 4
 
     init() {
@@ -98,17 +96,21 @@ final class WorldScene {
 
     static let skyLight: Float = -1.6
 
-    /// Moves everything to the rider's place on the road; `dt` smooths the camera.
-    func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, dt: Float) {
+    /// Moves everything to the rider's place on the road and the group round them; `dt` smooths the camera. Without a
+    /// group (a still) the riders stand at their starting places.
+    func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, group: GroupRide? = nil,
+                dt: Float) {
+        let group = group ?? pack.stillGroup(route: route, distance: distance)
         let here = route.position(at: distance)
         stream(around: here.x, here.y)
 
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
         let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
         let ahead = route.position(at: distance + 2.5)
-        let lane = right * Float(Self.laneOffset)
-        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + lane
-        let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + lane
+        let lane = Float(group.you.lane)
+        let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
+        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
+        let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane
         avatar.root.look(at: target, from: position, relativeTo: nil)
         lean.update(speed: speed, curvature: route.curvature(at: distance), dt: Double(dt))
         avatar.lean(lean.angle)
@@ -116,7 +118,7 @@ final class WorldScene {
         avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
         let grade = route.smoothedGrade(at: distance, ahead: 30)
         posture.update(grade: grade, cadence: cadence, power: power, ftp: ftp, dt: Double(dt))
-        pack.update(route: route, distance: distance, cadence: cadence, speed: speed, power: power, ftp: ftp, dt: dt)
+        pack.update(route: route, group: group, dt: dt)
 
         let up = SIMD3<Float>(0, 1, 0)
         let goal: SIMD3<Float>, look: SIMD3<Float>

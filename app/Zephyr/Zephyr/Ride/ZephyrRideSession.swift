@@ -29,6 +29,11 @@ final class ZephyrRideSession {
     /// m/s.
     @ObservationIgnored private(set) var speed = 0.0
     @ObservationIgnored private(set) var climbed = 0.0
+    /// The riders round you, moved every tick; the world reads them every frame.
+    @ObservationIgnored private(set) var group: GroupRide
+    /// The rider list and your draft (its average over the last second), for the HUD once a second.
+    private(set) var standings: [GroupStanding] = []
+    private(set) var draft = 0.0
     private(set) var player: WorkoutPlayer?
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
@@ -45,6 +50,9 @@ final class ZephyrRideSession {
     @ObservationIgnored private var lastCrr: Double?
     @ObservationIgnored private var lastTarget: Int?
     @ObservationIgnored private var recent: [Double] = []
+    @ObservationIgnored private var draftSum = 0.0
+    @ObservationIgnored private var draftTicks = 0
+    @ObservationIgnored private var lastDraft: Double?
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
 
     static let tickRate = 20.0
@@ -62,6 +70,9 @@ final class ZephyrRideSession {
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = workout?.startM ?? 0
         distance = startDistance
+        let road = freeRide?.route ?? route
+        group = GroupRide(seed: Self.seed(for: road.id), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance, isLoop: road.isLoop)
+        standings = group.standings()
         player = template.map { WorkoutPlayer(template: $0, ftp: ftp, variant: .indoor) }
     }
 
@@ -103,11 +114,14 @@ final class ZephyrRideSession {
     /// Physics every tick; the workout, recording and trainer once a second.
     func tick(dt: Double, now: Date = .now) {
         guard phase == .riding, !isPaused else { return }
-        let before = route.elevation(at: distance)
+        let before = route.elevation(at: distance), power = metrics.power ?? 0
         // The surface under the wheels sets the rolling resistance.
         var physics = physics
         physics.crr = surface.crr
-        speed = physics.advance(speed: speed, power: metrics.power ?? 0, grade: grade, dt: dt)
+        group.step(route: route, distance: distance, speed: speed, power: power, dt: dt)
+        speed = physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt)
+        draftSum += group.you.draft
+        draftTicks += 1
         distance += speed * dt
         growRoad()
         climbed += max(0, route.elevation(at: distance) - before)
@@ -120,6 +134,10 @@ final class ZephyrRideSession {
         recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
         recent = (recent + [metrics.power ?? 0]).suffix(3)
         displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
+        draft = draftTicks > 0 ? draftSum / Double(draftTicks) : group.you.draft
+        draftSum = 0
+        draftTicks = 0
+        standings = group.standings()
         if var player {
             player.observe(power: metrics.power, cadence: metrics.cadence)
             player.advance()
@@ -151,6 +169,7 @@ final class ZephyrRideSession {
         if isPaused { speed = 0 }
         lastTarget = nil
         lastGrade = nil
+        lastDraft = nil
         if isPaused {
             trainer.setTargetPower(nil)
             trainer.setRoadFeel(.off)
@@ -212,11 +231,25 @@ final class ZephyrRideSession {
         } else {
             let simulated = (grade * difficulty * 1000).rounded() / 1000
             let crr = surface.crr
+            pushDraft()
             guard lastGrade.map({ abs($0 - simulated) >= 0.002 }) ?? true || lastCrr != crr else { return }
             lastGrade = simulated
             lastCrr = crr
             lastTarget = nil
             trainer.setSimulation(grade: simulated, crr: crr)
         }
+    }
+
+    /// The wind resistance the trainer simulates, cut by the draft in steps of 5% so it isn't rewritten every tick.
+    private func pushDraft() {
+        let share = (draft * 20).rounded() / 20
+        guard share != lastDraft else { return }
+        lastDraft = share
+        trainer.setDraft(share)
+    }
+
+    /// A route's group is the same every time it's ridden (FNV-1a of its id; Swift's own hashes change per launch).
+    static func seed(for id: String) -> UInt64 {
+        id.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
     }
 }
