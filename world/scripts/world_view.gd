@@ -1,5 +1,6 @@
 # Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
-# Replay a recording:  Godot --path world -- --replay=<file.zwl> [--shot=<png>]
+# Replay a recording:  Godot --path world -- --replay=<file.zwl> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
+#                      [--frames=<n>]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
 
@@ -57,6 +58,8 @@ var linked := false
 ## A replay framed on the lead rider from the side, to look at the riders up close.
 var closeup := ""
 var closeup_rider := 0
+## --tilt=<pitch>[:<yaw>] turns a replay's camera by that many degrees, to look at the sky or along the woods.
+var tilt := Vector2.ZERO
 ## Covers a ride's view until its first frame and the tiles round it are in, so it opens on the road, not the void.
 var veil: ColorRect
 var framed := false
@@ -85,6 +88,12 @@ func _ready() -> void:
 			atmosphere_file = arg.substr(13)
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
+		elif arg.begins_with("--frames="):
+			# A replay held this long before its shot, for ZEPHYR_WORLD_FILM's frame times.
+			shot_frame = int(arg.substr(9))
+		elif arg.begins_with("--tilt="):
+			var turn := arg.substr(7).split(":")
+			tilt = Vector2(float(turn[0]), float(turn[1]) if turn.size() > 1 else 0.0)
 		elif arg.begins_with("--closeup"):
 			var spec := arg.trim_prefix("--closeup").trim_prefix("=").split(":")
 			closeup = spec[0] if spec[0] in ["front", "profile", "portrait", "rear", "hands", "nape"] else "side"
@@ -111,6 +120,8 @@ func _ready() -> void:
 			reader.feed(FileAccess.get_file_as_bytes(atmosphere_file))
 			_drain()
 		grass.finish()
+		camera.global_rotate(Vector3.UP, deg_to_rad(tilt.y))
+		camera.rotate_object_local(Vector3.RIGHT, deg_to_rad(tilt.x))
 	if port > 0:
 		link.connect_to_host("127.0.0.1", port)
 		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.

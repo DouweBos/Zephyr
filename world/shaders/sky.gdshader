@@ -1,6 +1,10 @@
-// The sky at any hour and in any weather: air scattering the sun (blue overhead, warm and dim toward a low sun, red
-// through twilight), a layer of drifting cloud, and stars and a full moon at night. Directions are x east, y up, z south.
+// The sky at any hour and in any weather: sunlight scattered by air, haze and ozone along each view (deep blue
+// overhead, gold and rose toward a low sun, the blue hour after it sets), cumulus marched through as a lit volume, and
+// stars and a full moon at night. Directions are x east, y up, z south; distances in metres.
 shader_type sky;
+render_mode use_half_res_pass;
+
+#include "res://shaders/atmosphere.gdshaderinc"
 
 uniform vec3 sun_dir = vec3(-0.55, 0.33, 0.77);
 uniform vec3 moon_dir = vec3(0.55, -0.33, -0.77);
@@ -8,39 +12,21 @@ uniform float clouds = 0.12;
 uniform float fog = 0.0;
 uniform float night = 0.0;
 uniform float exposure = 1.0;
+// From atmosphere.gd (sky_light.gd), the same air on the CPU: the sky overhead and the sun's and moon's light at the
+// clouds, and how far the eye has opened as the light goes after sunset.
+uniform vec3 zenith = vec3(0.13, 0.26, 0.54);
+uniform vec3 sun_light = vec3(20.0, 18.0, 15.0);
+uniform vec3 moon_light = vec3(0.0);
+uniform float adapt = 1.0;
 uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
+uniform sampler3D cloud_detail : filter_linear_mipmap, repeat_enable;
 // Cloud drift in sky units, moved by the wind every frame; a global, so moving it doesn't rebuild the sky's lighting.
 global uniform vec2 cloud_drift;
 
-const vec3 BETA_R = vec3(5.8e-6, 13.5e-6, 33.1e-6);
-const float BETA_M = 2.1e-5;
-const float SUN_E = 22.0;
-
-// Air mass along a direction `mu` (cosine from the zenith) from the ground, Kasten and Young's fit, in scale heights.
-float air_mass(float mu) {
-	float z = degrees(acos(clamp(mu, 0.0, 1.0)));
-	return 1.0 / (max(mu, 0.0) + 0.50572 * pow(max(96.07995 - z, 0.01), -1.6364));
-}
-
-// Sunlight left after crossing the air toward a sun at `mu`.
-vec3 transmittance(float mu) {
-	float m = air_mass(mu);
-	return exp(-(BETA_R * 8000.0 + BETA_M * 1200.0) * m);
-}
-
-vec3 scatter(vec3 v, vec3 s, float strength) {
-	float mu = max(v.y, 0.0);
-	float c = dot(v, s);
-	float phase_r = 0.0596831 * (1.0 + c * c);
-	float g = 0.76;
-	float phase_m = 0.0795775 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
-	vec3 tau_v = (BETA_R * 8000.0 + BETA_M * 1200.0) * air_mass(mu);
-	// Below the horizon the sun still lights the upper air for a while: twilight fades over about 8 degrees.
-	float below = smoothstep(-0.14, 0.0, s.y);
-	vec3 sun_light = transmittance(max(s.y, 0.0) + 0.02) * below * below;
-	vec3 inscatter = (BETA_R * phase_r + BETA_M * phase_m) / (BETA_R + BETA_M) * (1.0 - exp(-tau_v));
-	return inscatter * sun_light * strength;
-}
+const float CLOUD_BASE = 1200.0;
+const float CLOUD_TOP = 3200.0;
+// The moon's light against the sun's.
+const float MOON = 0.0025;
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -48,66 +34,168 @@ float hash13(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
-float cloud_density(vec3 v) {
-	vec2 uv = v.xz / (v.y + 0.06) * 0.22 + cloud_drift;
-	float n = texture(cloud_noise, uv).r * 0.55 + texture(cloud_noise, uv * 2.7 + 0.31).r * 0.3
-		+ texture(cloud_noise, uv * 7.1 + 0.73).r * 0.15;
-	float cover = clamp(clouds, 0.0, 1.0);
-	float d = smoothstep(1.0 - cover * 1.05, 1.15 - cover * 0.85, n);
-	// Overcast closes the gaps entirely.
-	d = mix(d, 1.0, smoothstep(0.82, 1.0, cover));
-	return d * smoothstep(0.0, 0.1, v.y);
+float fog_amount(vec3 v) {
+	return fog * (1.0 - smoothstep(0.0, 0.6, v.y) * 0.6);
+}
+
+// Cloud density at `p` (metres, y up from the ground): a drifting weather map decides where cumulus stand and how
+// tall, each tower has a flat base and a rounded top, and billowy detail erodes its edges.
+float density(vec3 p, float c, bool detail) {
+	float h = (p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE);
+	if (h < 0.0 || h > 1.0) {
+		return 0.0;
+	}
+	vec2 uv = p.xz / 16000.0 + cloud_drift;
+	float weather = texture(cloud_noise, uv).r * 0.7 + texture(cloud_noise, uv * 3.7 + 0.37).r * 0.3;
+	float edge = 0.62 - c * 0.45;
+	float cover = smoothstep(edge, edge + 0.25, weather);
+	if (cover <= 0.0) {
+		return 0.0;
+	}
+	float top = 0.25 + 0.75 * cover;
+	float profile = smoothstep(0.0, 0.06, h) * smoothstep(top, top * 0.45, h);
+	vec3 q = p / 2400.0 + vec3(cloud_drift.x, 0.0, cloud_drift.y) * 6.7;
+	float shape = texture(cloud_detail, q).r;
+	float d = clamp((shape * profile - (1.0 - cover)) / max(cover, 0.05), 0.0, 1.0);
+	if (detail && d > 0.0) {
+		float billow = texture(cloud_detail, q * 3.7 + 0.5).r;
+		// Wispy at the base, cauliflower at the top.
+		d = clamp((d - (1.0 - billow) * mix(0.4, 0.25, h)) / 0.7, 0.0, 1.0);
+	}
+	return d;
+}
+
+float hg(float c, float g) {
+	return 0.0795775 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+}
+
+// Marches the cloud layer along `v`: the light the clouds send toward the eye (rgb) and how much sky shows through (a).
+vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, float jitter) {
+	if (v.y <= 0.004) {
+		return vec4(0.0, 0.0, 0.0, 1.0);
+	}
+	vec3 o = vec3(0.0, EARTH + EYE_HEIGHT, 0.0);
+	float t0 = sphere_far(o, v, EARTH + CLOUD_BASE);
+	float t1 = min(sphere_far(o, v, EARTH + CLOUD_TOP), t0 + 6000.0);
+	float c = clamp(clouds, 0.0, 1.0);
+	float dt = (t1 - t0) / float(steps);
+	float cosang = dot(v, key);
+	// Bright toward the sun, a silver edge round it, and a little back-scatter away from it.
+	float phase = mix(hg(cosang, -0.2), hg(cosang, 0.8), 0.5) * 4.0 + 0.3;
+	// Cumulus are near opaque a few tens of metres in; light inside them, scattered on and on, carries much further.
+	float sigma = 0.04;
+	float sigma_light = 0.005;
+	float trans = 1.0;
+	vec3 light = vec3(0.0);
+	float t = t0 + dt * jitter;
+	for (int i = 0; i < steps; i++) {
+		vec3 p = vec3(v.x * t, length(o + v * t) - EARTH, v.z * t);
+		float d = density(p, c, true);
+		if (d > 0.003) {
+			// Light reaching here through the cloud: four steps toward the sun or moon, longer each time.
+			float od = 0.0;
+			float reach = 80.0;
+			vec3 q = p;
+			for (int j = 0; j < 4; j++) {
+				q += key * reach;
+				od += density(q, c, false) * reach;
+				reach *= 2.0;
+			}
+			float beer = max(exp(-od * sigma_light), 0.25 * exp(-od * sigma_light * 0.25));
+			float powder = 1.0 - exp(-d * 2.0);
+			float hgt = (p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE);
+			vec3 lum = key_light * beer * phase * mix(0.5, 1.0, powder) + ambient * mix(0.3, 1.0, hgt);
+			float step_t = exp(-d * sigma * dt);
+			light += trans * lum * (1.0 - step_t);
+			trans *= step_t;
+			if (trans < 0.02) {
+				break;
+			}
+		}
+		t += dt;
+	}
+	// Far clouds sink into the air in front of them.
+	float haze = exp(-t0 / 70000.0);
+	return vec4(light * haze, mix(1.0, trans, haze));
+}
+
+// The sky and its clouds along `v` (y >= 0), without the sun's disc, the moon or stars.
+vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
+	float moon_up = smoothstep(-0.05, 0.1, m.y);
+	vec3 col = sky_radiance(v, s) * SUN_E * adapt;
+	if (moon_up > 0.0) {
+		col += sky_radiance(v, m) * SUN_E * MOON * moon_up;
+	}
+	// The blue hour: around sunset the sky overhead deepens to blue, the pinks and golds staying low by the horizon
+	// (the single-scattering model leaves it too purple).
+	float twilight = smoothstep(0.1, -0.02, s.y) * smoothstep(-0.2, -0.06, s.y);
+	col *= mix(vec3(1.0), vec3(0.45, 0.72, 1.15), twilight * smoothstep(0.02, 0.45, v.y));
+	col += vec3(0.002, 0.004, 0.011) * night;
+	// The clouds are lit by the sun or, once it's down, the moon, through the air's colour at their height.
+	vec3 sun_l = sun_light * adapt;
+	vec3 moon_l = moon_light * MOON * moon_up;
+	bool by_moon = dot(moon_l, vec3(1.0)) > dot(sun_l, vec3(1.0));
+	vec3 key = by_moon ? m : s;
+	vec3 key_light = (by_moon ? moon_l : sun_l) * 0.16;
+	vec3 sky_top = zenith * adapt + vec3(0.003, 0.0035, 0.005) * night;
+	vec3 ambient = sky_top * 1.1 + sun_l * max(s.y, 0.0) * 0.012;
+	vec4 cl = march_clouds(v, key, key_light, ambient, steps, jitter);
+	// By night the cloud's underside glows faintly with the towns' light.
+	cl.rgb += vec3(0.006, 0.005, 0.004) * night * (1.0 - cl.a);
+	vec3 sky = col * cl.a + cl.rgb;
+	// Overcast closes the gaps into one grey deck, lit from above.
+	float deck = smoothstep(0.8, 1.0, clouds);
+	float lum = dot(sun_l, vec3(0.3, 0.5, 0.2)) * max(s.y, 0.0) * 0.05 + dot(sky_top, vec3(0.3, 0.5, 0.2)) * 0.9;
+	vec2 uv = v.xz / (v.y + 0.08) * 0.35 + cloud_drift * 3.0;
+	float rough = 0.85 + 0.3 * texture(cloud_noise, uv).r;
+	vec3 grey = mix(vec3(0.92, 0.95, 1.0), vec3(0.85, 0.87, 0.9), fog) * lum * rough + vec3(0.016, 0.013, 0.01) * night;
+	sky = mix(sky, grey, deck);
+	// Fog hides the sky toward the horizon in its own grey.
+	vec3 fog_col = mix(vec3(0.55, 0.58, 0.62) * (sky_top.b * 2.5 + 0.004), sky, 0.25);
+	sky = mix(sky, fog_col, fog_amount(v));
+	return vec4(sky, mix(cl.a, 0.0, deck));
 }
 
 void sky() {
 	vec3 v = normalize(EYEDIR);
 	vec3 s = normalize(sun_dir);
-	vec3 up = vec3(v.x, abs(v.y), v.z);
-	vec3 col = scatter(up, s, SUN_E);
-	// Night's own dark blue, and the moon's faint scattered light.
 	vec3 m = normalize(moon_dir);
-	col += vec3(0.008, 0.013, 0.03) * night + scatter(up, m, SUN_E * 0.004) * smoothstep(-0.05, 0.1, m.y);
-	// Twilight: with the sun just under the horizon the upper air still glows, blue overhead and warm toward the sun.
-	float twilight = smoothstep(-0.2, -0.01, s.y) * (1.0 - smoothstep(-0.01, 0.08, s.y));
-	float toward = pow(max(dot(normalize(vec3(up.x, 0.0, up.z) + 1e-4), normalize(vec3(s.x, 0.0, s.z) + 1e-4)), 0.0), 3.0);
-	float low = 1.0 - smoothstep(0.0, 0.35, up.y);
-	col += twilight * (vec3(0.05, 0.07, 0.14) * (1.0 - low * 0.5) + vec3(0.5, 0.2, 0.08) * toward * low);
-	float sky_open = 1.0;
-	if (v.y > 0.0) {
-		float d = cloud_density(v);
-		float c = dot(v, s);
-		vec3 sun_at = transmittance(max(s.y, 0.0) + 0.04) * smoothstep(-0.1, 0.02, s.y) * SUN_E * 0.06;
-		vec3 base = scatter(vec3(0.0, 1.0, 0.0), s, SUN_E) * 1.4 + vec3(0.01, 0.012, 0.016) * night;
-		float silver = pow(max(c, 0.0), 12.0) * (1.0 - d) * 2.0;
-		vec3 lit = sun_at * (0.55 + silver) * mix(1.0, 0.35, d * clouds) + base;
-		vec3 grey = mix(vec3(0.62, 0.65, 0.7), vec3(0.5, 0.52, 0.56), fog) * (sun_at.g * 0.9 + 0.12 * twilight + 0.004);
-		vec3 cloud = mix(lit, grey, smoothstep(0.75, 1.0, clouds));
-		// By night the cloud's underside glows faintly with the towns' light.
-		cloud += vec3(0.035, 0.028, 0.022) * night;
-		col = mix(col, cloud, d);
-		sky_open = 1.0 - d;
+	// Below the horizon (past the sea's edge) the sky is seen mirrored, darkening downward.
+	vec3 up = vec3(v.x, abs(v.y), v.z);
+	vec4 c;
+	if (AT_CUBEMAP_PASS) {
+		c = sky_and_clouds(up, s, m, 14, 0.5);
+	} else if (AT_HALF_RES_PASS) {
+		// A different start in each pixel trades the march's bands for a fine grain the upscale smooths.
+		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		c = sky_and_clouds(up, s, m, 48, jitter);
+	} else {
+		c = HALF_RES_COLOR;
+	}
+	vec3 col = c.rgb;
+	if (!AT_HALF_RES_PASS) {
+		float open = v.y > 0.0 ? c.a * c.a * c.a * (1.0 - fog_amount(v) * 0.8) : 0.0;
 		// Stars where the sky is clear and dark, and the moon.
-		if (night > 0.01) {
+		if (night > 0.01 && open > 0.0) {
 			vec3 p = v * 420.0;
-			vec3 cell = floor(p);
-			float h = hash13(cell);
+			float h = hash13(floor(p));
 			float star = step(0.9965, h) * smoothstep(0.42, 0.0, length(fract(p) - 0.5));
-			col += vec3(0.8, 0.85, 1.0) * star * (h - 0.9965) * 900.0 * night * sky_open * smoothstep(0.0, 0.25, v.y);
+			col += vec3(0.8, 0.85, 1.0) * star * (h - 0.9965) * 900.0 * night * open * smoothstep(0.0, 0.25, v.y);
 		}
 		float mc = dot(v, m);
 		float disc = smoothstep(0.99994, 0.99996, mc);
 		float maria = 0.75 + 0.25 * texture(cloud_noise, (v.xz - m.xz) * 30.0).r;
-		col += vec3(0.95, 0.96, 1.0) * disc * maria * 1.6 * sky_open * smoothstep(-0.02, 0.02, m.y);
-		col += vec3(0.5, 0.55, 0.7) * pow(max(mc, 0.0), 600.0) * 0.08 * night * sky_open;
-		// The sun's disc, dimmed by the air and hidden by cloud.
-		float sun_disc = smoothstep(0.99996, 0.99998, c);
-		col += transmittance(max(s.y, 0.0)) * sun_disc * SUN_E * 4.0 * sky_open * smoothstep(-0.01, 0.01, s.y);
-	} else {
-		// Under the horizon (seen past the sea's edge): the haze at the horizon, darkening downward.
-		col *= mix(0.6, 0.25, smoothstep(0.0, -0.4, v.y));
+		col += vec3(0.95, 0.96, 1.0) * disc * maria * 1.6 * open * smoothstep(-0.02, 0.02, m.y);
+		col += vec3(0.5, 0.55, 0.7) * pow(max(mc, 0.0), 600.0) * 0.08 * night * open;
+		// The sun's disc, reddened by the air and hidden by cloud.
+		float sun_disc = smoothstep(0.99996, 0.99998, dot(v, s));
+		col += sun_light * 4.0 * sun_disc * open * smoothstep(-0.01, 0.01, s.y);
+		if (v.y < 0.0) {
+			col *= mix(0.6, 0.25, smoothstep(0.0, -0.4, v.y));
+		}
 	}
-	// Fog hides the sky toward the horizon in its own grey.
-	vec3 fog_col = mix(vec3(0.55, 0.58, 0.62) * (scatter(vec3(0.0, 1.0, 0.0), s, SUN_E).b * 2.5 + 0.1 * twilight + 0.004), col, 0.25);
-	col = mix(col, fog_col, fog * (1.0 - smoothstep(0.0, 0.6, v.y) * 0.6));
 	COLOR = col * exposure;
+	if (AT_HALF_RES_PASS) {
+		ALPHA = c.a;
+	}
 }

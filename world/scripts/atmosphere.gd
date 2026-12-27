@@ -9,6 +9,10 @@ const LAMP_LIGHTS := 18
 const LAMP_HEAD := Vector3(1.5, 4.45, 0.0)
 const DAY_EXPOSURE := 1.0
 const NIGHT_EXPOSURE := 2.6
+## The furthest the sky is brightened for the eye's adapting as twilight deepens.
+const ADAPT_MAX := 16.0
+## The height the clouds take their sunlight at, near their tops: they keep glowing a while after the sun has set.
+const CLOUD_LIGHT := 2600.0
 
 var world: WorldEnvironment
 var sun: DirectionalLight3D
@@ -24,6 +28,8 @@ var drift := Vector2.ZERO
 var since_sky := 1.0
 var since_lamps := 1.0
 var sky_sent := {}
+## The sky's colour round the horizon, from the last sky update.
+var horizon := Color(0.9, 1.1, 1.3)
 
 
 func _init(environment: WorldEnvironment, light: DirectionalLight3D) -> void:
@@ -45,9 +51,25 @@ func _init(environment: WorldEnvironment, light: DirectionalLight3D) -> void:
 	texture.generate_mipmaps = true
 	texture.noise = noise
 	sky.set_shader_parameter("cloud_noise", texture)
+	# The cumulus' billows: inverted cellular noise, puffy where the cells' centres are.
+	var billow := FastNoiseLite.new()
+	billow.noise_type = FastNoiseLite.TYPE_CELLULAR
+	billow.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	billow.fractal_octaves = 3
+	billow.frequency = 0.06
+	var detail := NoiseTexture3D.new()
+	detail.width = 64
+	detail.height = 64
+	detail.depth = 64
+	detail.seamless = true
+	detail.invert = true
+	detail.normalize = true
+	detail.noise = billow
+	sky.set_shader_parameter("cloud_detail", detail)
 	# The world's long-standing look until Zephyr says otherwise: a clear late afternoon.
 	target = Atmos.preset(Look.sun_direction(), 1.0, false, 1.0, 0.0, 0.12, 0.0, 0.0, 0.0, 2.5, 4.36)
 	now = target.duplicate()
+	_sky_light(now.sun, now.moon)
 	_rain()
 	for i in LAMP_LIGHTS:
 		var lamp := OmniLight3D.new()
@@ -128,7 +150,11 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	# The sky's light is faint by night: it fills the shade harder so the road and verges still read in moonlight.
 	env.ambient_light_energy = lerpf(2.6, 0.8, daylight)
 	env.fog_density = lerpf(0.00018, 0.0042, now.fog) + 0.0009 * now.rain
-	env.fog_light_color = Atmos.fog_colour(now.sun.y, now.clouds) * lerpf(0.04, 1.0, daylight)
+	# Distant land fades into the sky's own colour at the horizon; the sky does its own haze, so fog only greys it in
+	# fog and rain.
+	var grey := Color(0.82, 0.84, 0.88) * (horizon.get_luminance() * 0.75 + 0.002)
+	env.fog_light_color = horizon.lerp(grey, clampf(now.clouds * 1.2 - 0.1, 0.0, 1.0)) + Color(0.004, 0.006, 0.012) * night
+	env.fog_sky_affect = 0.3 * maxf(now.fog, now.rain)
 	env.fog_sun_scatter = 0.25 * (1.0 - now.clouds)
 	env.volumetric_fog_density = lerpf(0.0016, 0.01, now.fog) + 0.002 * now.rain
 	env.volumetric_fog_albedo = Atmos.sun_colour(rad_to_deg(asin(clampf(now.sun.y, -1, 1)))).lerp(Color(0.8, 0.82, 0.86), now.clouds)
@@ -147,6 +173,7 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 		sky.set_shader_parameter("clouds", sky_now.clouds)
 		sky.set_shader_parameter("fog", sky_now.fog)
 		sky.set_shader_parameter("night", sky_now.night)
+		_sky_light(now.sun, now.moon)
 	# The wind: clouds drift downwind, plants lean and sway harder.
 	var blowing := Vector2(-sin(now.wind_from), cos(now.wind_from))
 	drift += blowing * now.wind * delta * 0.0012
@@ -169,22 +196,29 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	_rider_lights(riders, delta)
 
 
-## The sun's colour by its height: deep orange at the horizon, the late afternoon's gold at 19°, near white overhead.
+## The sun's colour by its height, through the sky shader's own air: gold low down, deep orange as it sets.
 static func sun_colour(elevation: float) -> Color:
-	var stops := [[-2.0, Color(1.0, 0.32, 0.12)], [2.0, Color(1.0, 0.58, 0.36)], [8.0, Color(1.0, 0.72, 0.52)],
-		[19.0, Color(1.0, 0.87, 0.72)], [45.0, Color(1.0, 0.95, 0.88)]]
-	if elevation <= stops[0][0]:
-		return stops[0][1]
-	for i in range(1, stops.size()):
-		if elevation <= stops[i][0]:
-			var t: float = (elevation - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])
-			return (stops[i - 1][1] as Color).lerp(stops[i][1], t)
-	return stops[-1][1]
+	var e := deg_to_rad(elevation)
+	return SkyLight.sun_colour(Vector3(cos(e), sin(e), 0.0))
 
 
-static func fog_colour(sun_y: float, clouds: float) -> Color:
-	var clear := Color(0.72, 0.8, 0.9).lerp(Color(0.95, 0.72, 0.52), 1.0 - smoothstep(0.05, 0.3, sun_y))
-	return clear.lerp(Color(0.66, 0.68, 0.72), clouds)
+## The sky's light the shader takes from the CPU: the zenith, the sun and moon at the clouds, and, as the light goes
+## after sunset, the eye opening up to it (a sky 30 times dimmer is drawn about 3 times dimmer).
+func _sky_light(s: Vector3, m: Vector3) -> void:
+	var zenith := SkyLight.radiance(Vector3.UP, s)
+	sky.set_shader_parameter("zenith", zenith)
+	sky.set_shader_parameter("sun_light", SkyLight.transmittance(CLOUD_LIGHT, s) * SkyLight.SUN_E)
+	sky.set_shader_parameter("moon_light", SkyLight.transmittance(CLOUD_LIGHT, m) * SkyLight.SUN_E)
+	var adapt := clampf(pow(0.15 / maxf(zenith.y, 1e-6), 0.65), 1.0, ADAPT_MAX)
+	sky.set_shader_parameter("adapt", adapt)
+	# The horizon all round, for the haze over distant land.
+	var flat := Vector3(s.x, 0.0, s.z).normalized() if absf(s.y) < 0.999 else Vector3.FORWARD
+	var sum := Vector3.ZERO
+	for turn in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var d := flat.rotated(Vector3.UP, turn)
+		sum += SkyLight.radiance((d + Vector3(0, 0.06, 0)).normalized(), s)
+	sum *= adapt / 4.0
+	horizon = Color(sum.x, sum.y, sum.z)
 
 
 func _rain() -> void:
