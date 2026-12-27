@@ -88,3 +88,4 @@ Status: observed
 - Mac: `world/tools/build-host.sh`
 - Mac: `world/tools/export.sh`
 - Mac: `world/export_presets.cfg`
+- Mac: `world/tools/install-godot.sh`
