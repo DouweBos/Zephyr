@@ -22,6 +22,9 @@ final class Pack {
     private(set) var riders: [Rider] = []
     /// A group standing round the view for stills, which have no ride to move them.
     private var still: (anchor: Double, group: GroupRide)?
+    /// Avatars re-dressed as a pace partner, by index, and a count bumped at each re-dress so Zephyr World is sent it.
+    private var partnerKits: [Int: PacePartner.Pace] = [:]
+    private(set) var revision = 0
 
     /// One avatar for each bot a ride can carry; those not on the road are hidden.
     init(count: Int = GroupRide.maxBots) {
@@ -50,6 +53,7 @@ final class Pack {
     /// Places each bot where the group ride has them; riders not on the road (yet to join, or gone) are hidden, and sunk
     /// well under the ground for Zephyr World, which draws every rider it's sent.
     func update(route: Route, group: GroupRide, dt: Float) {
+        dressPartner(group.pacePartner)
         let bots = Array(group.bots)
         for k in riders.indices {
             let rider = riders[k]
@@ -77,6 +81,20 @@ final class Pack {
     }
 
     static let hidden = SIMD3<Float>(0, -2000, 0)
+
+    /// The pace partner rides in their pace's kit on a white bike (`RiderLook.pacePartner`), re-dressed when they change.
+    private func dressPartner(_ partner: GroupRider?) {
+        guard let partner, let pace = partner.partnerPace, partner.id >= 1, partner.id <= riders.count,
+              partnerKits[partner.id - 1] != pace else { return }
+        let k = partner.id - 1
+        let old = riders[k]
+        old.avatar.root.removeFromParent()
+        let avatar = RiderAvatar(kit: RiderAvatar.Kit(look: .pacePartner(pace)))
+        root.addChild(avatar.root)
+        riders[k] = Rider(avatar: avatar, crank: old.crank, posture: old.posture, lean: old.lean)
+        partnerKits = [k: pace]
+        revision += 1
+    }
 
     /// Within these metres of the camera a rider fades out, as in Zephyr World (rider_fade.gdshaderinc), measured to the
     /// middle of their body, so one passing between the chase camera and you never fills the screen.

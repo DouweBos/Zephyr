@@ -68,4 +68,47 @@ struct PacePartnerRideTests {
             #expect((rider.avatar.root.position(relativeTo: nil).y < -1000) == !onRoad)
         }
     }
+
+    @Test func thePartnerChangesMidRideAndWearsTheirPacesKitInBothWorlds() throws {
+        let app = AppSession.mock()
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        app.choosePacePartner(app.pacePartners(for: nil)[1])
+        app.startZephyrRide(route: route)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        let scene = WorldScene()
+        scene.update(route: route, distance: ride.distance, cadence: 85, speed: 8, group: ride.group, dt: 0.1)
+        let slot = try #require(ride.group.pacePartner).id - 1
+        #expect(scene.pack.riders[slot].avatar.look == .pacePartner(.endurance))
+        let dressed = scene.pack.revision
+        #expect(ride.canChangePartner)
+        ride.changePartner(to: .tempo)
+        #expect(ride.partner?.name == ride.partnersOnOffer.first { $0.pace == .tempo }?.name)
+        #expect(ride.remoteStatus.partner?.name == ride.partner?.name)
+        scene.update(route: route, distance: ride.distance, cadence: 85, speed: 8, group: ride.group, dt: 0.1)
+        #expect(scene.pack.riders[slot].avatar.look == .pacePartner(.tempo))
+        // Zephyr World is sent the re-dressed riders.
+        #expect(scene.pack.revision == dressed + 1)
+        // Riding a steady session on its target partner, the partner stays.
+        let template = try steadySession(app)
+        app.choosePacePartner(try #require(app.pacePartners(for: template).first))
+        app.openZephyrRide(template: template)
+        app.startZephyrRide(route: route, workout: RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp,
+                                                                  physics: app.ridePhysics, route: route, startM: 0))
+        #expect(app.zephyrRide?.canChangePartner == false)
+    }
+
+    @Test func theGroupAloneTakesOnAPartnerMidRide() throws {
+        let app = AppSession.mock()
+        app.choosePacePartner(nil)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        #expect(ride.partner == nil)
+        ride.changePartner(to: .recovery)
+        #expect(ride.group.pacePartner?.partnerPace == .recovery)
+        #expect(ride.standings.contains { $0.isPacePartner })
+    }
 }

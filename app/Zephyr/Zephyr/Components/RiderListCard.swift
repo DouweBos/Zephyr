@@ -95,11 +95,19 @@ struct PartnerHint: View {
     let status: PacePartnerStatus
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.xs) {
-            Image(systemName: status.isWith ? "person.3.fill" : "figure.outdoor.cycle").accessibilityHidden(true)
-            Text(Self.text(status)).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: Theme.Spacing.xs)
-            Text(String(format: "%.1f W/kg", status.wattsPerKg)).font(.monoCaption)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Theme.Spacing.xs) {
+                Image(systemName: status.isWith ? "person.3.fill" : "figure.outdoor.cycle").accessibilityHidden(true)
+                Text(Self.text(status)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: Theme.Spacing.xs)
+                Text(String(format: "%.1f W/kg", status.wattsPerKg)).font(.monoCaption)
+            }
+            // Dropped: they ease up so you can get back on; the power to close the gap is still yours.
+            if status.isWaiting, !status.isWith {
+                Label("Easing up so you can get back on", systemImage: "arrow.uturn.backward")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.warning)
+            }
         }
         .font(.caption.weight(.medium))
         .foregroundStyle(status.isWith ? Theme.accent : Theme.textPrimary)
@@ -115,7 +123,8 @@ struct PartnerHint: View {
         let pace = String(format: "%.1f watts per kilo", status.wattsPerKg)
         guard !status.isWith else { return "In pace partner \(status.name)'s group, \(pace)" }
         let seconds = Int(abs(status.gapSeconds).rounded())
-        return "Pace partner \(status.name), \(pace), \(seconds) seconds \(status.gapSeconds >= 0 ? "ahead" : "behind")"
+        let waiting = status.isWaiting ? ", easing up so you can get back on" : ""
+        return "Pace partner \(status.name), \(pace), \(seconds) seconds \(status.gapSeconds >= 0 ? "ahead" : "behind")\(waiting)"
     }
 }
 
@@ -162,7 +171,7 @@ extension GroupStanding {
         RiderListCard(standings: GroupStanding.partnerPreview, draft: 0.31,
                       partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 0.4))
         RiderListCard(standings: GroupStanding.partnerPreview, draft: 0.0,
-                      partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 12))
+                      partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 12, isWaiting: true))
     }
     .padding()
     .background(Theme.World.sky)

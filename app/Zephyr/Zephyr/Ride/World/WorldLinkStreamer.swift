@@ -16,7 +16,8 @@ final class WorldLinkStreamer {
     private var introduced = false
     /// Whether the renderer dresses the riders itself, once it has said; the riders wait for it.
     private var dressing: Bool?
-    private var ridersSent = false
+    /// The pack's dressing last sent (`Pack.revision`); nil until the riders have gone.
+    private var ridersSent: Int?
     /// When the names over the riders last went, and whether they showed: they go once a second, or at once on a toggle.
     private var tagsSent = Date.distantPast
     private var tagsShown: Bool?
@@ -39,7 +40,7 @@ final class WorldLinkStreamer {
         introduced = false
         atmosphereSent = nil
         dressing = nil
-        ridersSent = false
+        ridersSent = nil
         tagsShown = nil
     }
 
@@ -54,8 +55,9 @@ final class WorldLinkStreamer {
             send(WorldLink.hello())
             WorldLink.models.forEach(send)
         }
-        if !ridersSent, let dressing {
-            ridersSent = true
+        // Again whenever the pack re-dresses a rider (a pace partner in their kit), which the renderer swaps in place.
+        if ridersSent != scene.pack.revision, let dressing {
+            ridersSent = scene.pack.revision
             for (k, rider) in scene.riders.enumerated() {
                 if let look = rider.look { send(WorldLink.look(k, look)) }
                 send(WorldLink.rider(k, rider, meshes: !dressing))
@@ -84,7 +86,7 @@ final class WorldLinkStreamer {
             send(WorldLink.atmosphere(atmosphere))
         }
         send(WorldLink.frame(scene.linkFrame))
-        if ridersSent, tagsShown != scene.showsNameTags || Date.now.timeIntervalSince(tagsSent) >= 1 {
+        if ridersSent != nil, tagsShown != scene.showsNameTags || Date.now.timeIntervalSince(tagsSent) >= 1 {
             tagsSent = .now
             tagsShown = scene.showsNameTags
             send(WorldLink.tags(scene.linkTags, shown: scene.showsNameTags))

@@ -59,6 +59,7 @@ nonisolated extension GroupRide {
       bots.append(GroupRider(id: next(), name: partner.name, kg: PacePartner.kg, ftp: ftp.rounded(), distance: distance + rowM,
                              lane: yourLane, role: .pacePartner, pace: 0.72, rank: 0, reaction: 0.8, phase: 1.3,
                              holdWattsPerKg: partner.wattsPerKg))
+      bots[bots.count - 1].partnerPace = partner.pace
     }
     for k in 0..<solos {
       let (name, kg) = person()

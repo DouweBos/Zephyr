@@ -51,6 +51,9 @@ struct RideControls: View {
                                 label: ride.isRidingWorkout ? "Workout or free ride" : "Start a workout", isOn: showsWorkouts) {
                     showsWorkouts.toggle()
                 }
+                if ride.canChangePartner {
+                    RidePartnerMenu(partners: ride.partnersOnOffer, current: ride.partner) { ride.changePartner(to: $0) }
+                }
                 if ride.player != nil {
                     GlassIconButton(symbol: "minus", label: "Lower the target 5%") { ride.adjustIntensity(up: false) }
                     GlassIconButton(symbol: "plus", label: "Raise the target 5%") { ride.adjustIntensity(up: true) }

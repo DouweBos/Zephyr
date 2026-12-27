@@ -89,11 +89,27 @@ nonisolated public struct PacePartnerStatus: Hashable, Sendable, Codable {
   public let name: String
   public let wattsPerKg: Double
   public let gapSeconds: Double
+  /// Easing up to bring you back after you were dropped.
+  public let isWaiting: Bool
+  public let pace: PacePartner.Pace?
 
-  public init(name: String, wattsPerKg: Double, gapSeconds: Double) {
+  public init(name: String, wattsPerKg: Double, gapSeconds: Double, isWaiting: Bool = false, pace: PacePartner.Pace? = nil) {
     self.name = name
     self.wattsPerKg = wattsPerKg
     self.gapSeconds = gapSeconds
+    self.isWaiting = isWaiting
+    self.pace = pace
+  }
+
+  private enum CodingKeys: String, CodingKey { case name, wattsPerKg, gapSeconds, isWaiting, pace }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    name = try c.decode(String.self, forKey: .name)
+    wattsPerKg = try c.decode(Double.self, forKey: .wattsPerKg)
+    gapSeconds = try c.decode(Double.self, forKey: .gapSeconds)
+    isWaiting = try c.decodeIfPresent(Bool.self, forKey: .isWaiting) ?? false
+    pace = try c.decodeIfPresent(PacePartner.Pace.self, forKey: .pace)
   }
 
   /// Within a couple of seconds of the partner: riding in their group.

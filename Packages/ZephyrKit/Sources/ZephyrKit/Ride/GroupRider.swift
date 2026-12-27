@@ -38,8 +38,9 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   public internal(set) var draft = 0.0
   /// Joules left above FTP (W′): spent in surges, won back riding below FTP; empty, they can only hold FTP.
   public internal(set) var reserve: Double
-  /// The pace partner's W/kg, held whatever the group does.
+  /// The pace partner's W/kg, held whatever the group does, and the pace they're named for (their kit's colour).
   public let holdWattsPerKg: Double?
+  public internal(set) var partnerPace: PacePartner.Pace?
 
   /// Share of FTP they ride alone on the flat.
   let pace: Double

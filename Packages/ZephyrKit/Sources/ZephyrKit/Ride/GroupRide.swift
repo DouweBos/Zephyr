@@ -13,7 +13,9 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   let isLoop: Bool
   let seed: UInt64
   /// The pace partner's place in `riders`, when riding with one: the group then rides round them, not you.
-  let partnerIndex: Int?
+  var partnerIndex: Int?
+  /// The pace partner is easing up to bring you back into their group after you were dropped.
+  public internal(set) var partnerWaits = false
   /// In a workout the group rides your workout with you: riders in touch match your efforts without spending their
   /// reserve, so intervals never shed them and recoveries never leave you behind; out of touch they ride their own pace.
   public var ridesYourWorkout = false
@@ -92,6 +94,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     if everySecond {
       comeAndGo(route: route)
       reRank(route: route)
+      watchForYou()
     }
     if everySecond, !ridesYourWorkout, partnerIndex == nil { makeMoves(route: route) }
     for k in riders.indices.dropFirst() where riders[k].isOnRoad { ride(k, route: route, dt: dt) }
@@ -128,6 +131,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     }
     if let hold = bot.holdWattsPerKg {
       want = hold * bot.kg * PacePartner.shape(grade: grade) * (1 + 0.02 * sin(time * 0.05 + bot.phase))
+        * (partnerWaits ? Self.catchUpShare : 1)
       floor = 0
       ceiling = .infinity
     } else if inTouch, !bot.isAway {
@@ -215,6 +219,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   /// The pace partner's gap to you in seconds at your speed, for the HUD.
   public var partnerStatus: PacePartnerStatus? {
     guard let partner = pacePartner, let hold = partner.holdWattsPerKg else { return nil }
-    return PacePartnerStatus(name: partner.name, wattsPerKg: hold, gapSeconds: (partner.distance - you.distance) / max(you.speed, 4))
+    return PacePartnerStatus(name: partner.name, wattsPerKg: hold, gapSeconds: (partner.distance - you.distance) / max(you.speed, 4),
+                             isWaiting: partnerWaits, pace: partner.partnerPace)
   }
 }

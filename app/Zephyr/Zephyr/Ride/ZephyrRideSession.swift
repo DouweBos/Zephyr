@@ -47,10 +47,12 @@ final class ZephyrRideSession {
     /// The riders round you, moved every tick; the world reads them every frame.
     @ObservationIgnored var group: GroupRide
     /// The rider list and your draft (its average over the last second), for the HUD once a second.
-    private(set) var standings: [GroupStanding] = []
+    var standings: [GroupStanding] = []
     private(set) var draft = 0.0
     /// Riding with a pace partner: who, at what W/kg, and how far off they are, once a second.
-    private(set) var partner: PacePartnerStatus?
+    var partner: PacePartnerStatus?
+    /// Riding a steady session on a partner at its target (not a zone partner), who stays for the ride.
+    @ObservationIgnored let partnerIsSessionTarget: Bool
     var player: WorkoutPlayer?
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
@@ -104,6 +106,7 @@ final class ZephyrRideSession {
         self.history = history
         self.world = world
         self.conditions = conditions ?? RideConditions()
+        partnerIsSessionTarget = partner?.isWorkoutTarget == true
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance

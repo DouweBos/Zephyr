@@ -27,7 +27,7 @@ extension ZephyrRideSession {
         return RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
                                 cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
                                 elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,
-                                riders: nearbyStandings, draft: draft)
+                                riders: nearbyStandings, draft: draft, partner: partner)
     }
 
     /// Two riders either side of you, for the phone's narrower list.

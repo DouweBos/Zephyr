@@ -33,7 +33,8 @@ struct PacePartnerTests {
       let grade = route.smoothedGrade(at: held.distance, ahead: 30)
       if abs(grade) < 0.01 { flat.append(held.wattsPerKg) }
       if grade > 0.05 { climbing.append(held.wattsPerKg) }
-    }) { _ in 165 }
+      // Riding a touch harder than them, so they never ease up to wait for you.
+    }) { grade in 2.2 * 72 * PacePartner.shape(grade: grade) * 1.05 }
     let flatMean = flat.reduce(0, +) / Double(max(1, flat.count))
     #expect(abs(flatMean - 2.2) < 0.1)
     #expect(climbing.allSatisfy { $0 > 2.1 && $0 < 2.2 * 1.08 + 0.1 })

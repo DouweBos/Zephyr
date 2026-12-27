@@ -47,7 +47,7 @@ struct RideRemoteView: View {
                 power(status)
                 numbers(status)
                 if let riders = status.riders, !riders.isEmpty {
-                    RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false)
+                    RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
                 }
                 if let interval = status.interval { intervalCard(interval, isErg: status.isErg) }
                 if let junction = status.junction {
@@ -231,6 +231,18 @@ extension RideRemoteStatus {
 
 #Preview("Ride remote") {
     RideRemoteView(status: .preview, send: { _ in }, close: {})
+}
+
+extension RideRemoteStatus {
+    /// Off the back of a pace partner's group, who's easing up to bring the rider back.
+    static let partnerPreview = RideRemoteStatus(
+        title: "Polder Loop", phase: .riding, power: 168, heartRate: 138, cadence: 88, speed: 31.2, distance: 8_200,
+        elapsedSec: 940, grade: 0.004, riders: GroupStanding.partnerPreview, draft: 0,
+        partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 7, isWaiting: true, pace: .endurance))
+}
+
+#Preview("Ride remote, pace partner") {
+    RideRemoteView(status: .partnerPreview, send: { _ in }, close: {})
 }
 
 #Preview("Ride remote, ready") {
