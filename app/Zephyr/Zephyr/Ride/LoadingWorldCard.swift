@@ -20,8 +20,9 @@ struct LoadingWorldCard: View {
         }
     }
 
-    private var fraction: Double? {
-        if case let .building(value) = load { return value }
+    /// The whole percent the label reads; the bar fills to exactly this, so the two never disagree.
+    var percent: Int? {
+        if case let .building(value) = load { return Int((min(max(value, 0), 1) * 100).rounded(.down)) }
         return nil
     }
 
@@ -32,19 +33,19 @@ struct LoadingWorldCard: View {
                 Text(title).font(.rowTitle).foregroundStyle(Theme.textSecondary)
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                if let fraction {
-                    ProgressView(value: fraction).tint(Theme.accent)
+                if let percent {
+                    LoadBar(fraction: Double(percent) / 100)
                 } else {
                     ProgressView().progressViewStyle(.linear).tint(Theme.accent)
                 }
                 HStack {
                     Text(stage).font(.caption).foregroundStyle(Theme.textSecondary)
                     Spacer()
-                    if let fraction { Text("\(Int(fraction * 100))%").font(.monoCaption).foregroundStyle(Theme.textSecondary) }
+                    if let percent { Text("\(percent)%").font(.monoCaption).foregroundStyle(Theme.textSecondary) }
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(stage), \(Int((fraction ?? 0) * 100)) percent")
+            .accessibilityLabel("\(stage), \(percent ?? 0) percent")
             Text(startsWhenReady ? "Your ride starts as soon as the road is in."
                  : "The clock starts when you do: press Start or start pedalling once the road is in.")
                 .font(.caption)
@@ -67,8 +68,24 @@ struct LoadingWorldCard: View {
     }
 }
 
+/// The card's determinate bar, drawn rather than AppKit's, whose animated fill lags the value it's given.
+struct LoadBar: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.textSecondary.opacity(0.25))
+                Capsule().fill(Theme.accent).frame(width: proxy.size.width * min(max(fraction, 0), 1))
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
+    }
+}
+
 #Preview("Loading Aeolia, building") {
-    LoadingWorldCard(load: .building(0.42), title: "Col du Vent", startsWhenReady: false, start: {}, close: {})
+    LoadingWorldCard(load: .building(0.72), title: "Col du Vent", startsWhenReady: false, start: {}, close: {})
         .padding(40)
         .background(Theme.World.cover)
 }
