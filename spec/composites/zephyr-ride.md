@@ -55,6 +55,46 @@ Surfaces are Metal shaders colored from Theme's world palette, with photoscanned
 | Stelvio from Prato | five, the longest 7.2 km at 8.9% up the hairpins below the top | the longest steady block: 2×20 threshold, 3×15 sweet spot |
 | Koppenberg | none: about 500 m at 12.6% on cobbles, steepest 18.6% | all-out efforts and VO2max repeats on the 15 km loop; threshold work is matched elsewhere |
 
+### Training in the world
+
+Zephyr Ride is where the plan is ridden, so every world feature declares how it behaves in the three ways of riding: an **ERG workout** (the trainer holds the workout's target), a **SIM workout** (the rider switched ERG off, or the workout let go of the target: an all-out step, the cadence guard, or the workout done; the target still shows and the rider sets the effort) and a **free ride** (no workout). One rule runs through it: **in ERG the workout sets the resistance and the world sets the speed.** The trainer then hears only the target; gradient, surface and draft move the avatar at the speed the rider's power gives there, so the world stays honest and the group, the climbs and the road all still read true. A new world feature (segments, weather, wind, mechanicals, power-ups) doesn't ship without its row here. (observed)
+
+| World feature | ERG workout | SIM workout | Free ride |
+| ------------- | ----------- | ----------- | --------- |
+| Gradient | Speed only; the trainer never hears it | Trainer simulates it (at the trainer difficulty) | Trainer simulates it |
+| Surface rolling resistance | Speed only; never sent | Sent with the grade | Sent with the grade |
+| Road feel (Tacx NEO vibration) | Plays: a vibration, not a load (unverified on a NEO, see Open questions) | Plays | Plays |
+| Bike and camera shake | Plays | Plays | Plays |
+| Drafting | Speed only; the trainer's wind resistance isn't touched | Cuts the simulated wind resistance (5% steps) | Cuts the simulated wind resistance |
+| The group | Rides your workout with you: riders in touch match your efforts without tiring, so intervals don't shed them | Same as ERG | Rides its own race: surges drop the weaker riders, easy riding lets the stronger go |
+| Standing and sprinting | Follows your power and the grade (stand on steep pitches, sprint on a surge) | Same | Same |
+| All-out steps | Hand the trainer the road (SIM), so a sprint up a climb feels like the climb | — | — |
+| Cadence guard | Under 45 rpm for 3 s ERG eases and the road takes over until 65 rpm for 2 s | — | — |
+| Climbs and classic climbs | Matched under the hard intervals, on their steady stretches; speed only | Ridden as the road | Ridden as the road |
+| Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls; three offered with why | Same | Any route, or roam |
+| Junctions | Routes ride their loop | Same | The rider turns |
+| End of the workout | Rides on along the road (SIM) until the rider ends | Same | — |
+| Segments (later) | Must declare: timed but no resistance change, as for climbs | Timed | Timed |
+
+**From plan to ride and back (audit, 2026-12-27).** What each path did before this work and what it does now:
+
+| Path | Was | Now |
+| ---- | --- | --- |
+| Today's planned ride → the world | Today and the session opened the plain ERG ride; the world was two tabs away | "Ride in Zephyr Ride" on Today and the session (and Ride indoors, Training › Start Today's Ride) opens Zephyr Ride on the matched route, carrying the session; "Ride without the world" stays |
+| Route for a workout | Most hard time on climbs, else whichever route came first, even an alpine pass for a recovery spin; unexplained | Climbs for hard sessions, flat roads without walls for easy ones; three offered, "why this route" said |
+| ERG in the world | Target only while ERG held (correct, spread through the ride's own bookkeeping); the HUD read "All out" with ERG off | `TrainerDirector` decides every write: ERG never hears grade, Crr or draft (tested); the target shows with ERG off |
+| SIM workouts and all-out steps | ERG off rode the road; all-out steps released the trainer to its default | All-out steps, ERG off and the cadence guard ride the road |
+| ERG spiral | Nothing: a stall at a high target stayed stalled | Cadence guard in both rides |
+| Pack in a workout | Bots raced you: hard intervals shed them, recoveries left you alone | The group rides your workout |
+| Workout HUD | Name, target, countdown, next | Zone colours, interval average vs target, n of N, ERG badge, the whole workout with a playhead, why ERG let go |
+| End of the workout | Ended and saved the ride the second the last interval ended | Rides on until the rider ends |
+| Finished ride → plan | Saved with the session id, but the week matched by day only; no compliance; no word of the plan | Completes the session it was ridden for on any day; compliance (intervals hit, load vs plan); an overdone ride eases tomorrow, a quality session cut short comes back; the summary says so |
+| iPhone remote | Easier, harder, skip, ERG, target | Also the target's zone, the interval average and why ERG let go |
+| Garmin Edge | Drove only the plain ERG ride | Drives Zephyr Ride's workout and free ride; Start opens today's workout on its route |
+| Weather swap indoors | Opened the plain ERG ride | Ride indoors opens the world |
+| Intensity bias and skip | Worked (keys, buttons, phone, Edge) | Unchanged |
+| Switching free ride → workout mid-ride | Not possible | Still not possible (Open questions) |
+
 ## States
 
 Status: observed
@@ -137,6 +177,9 @@ Status: observed
 | iPad     | Unverified | Remote, as the iPhone |
 
 ## Open questions
+
+- Start a workout part-way through a free ride (Zwift's workout picker mid-ride), or turn a workout into a free ride without ending it? Proposed: a Workouts button in the controls that lays the chosen workout ahead from where you are. Owner: Douwe.
+- The group in a workout rides your workout (proposed above). Zwift instead lets ERG riders fall out of a group; keep it, or offer a pace partner at the workout's endurance pace? Owner: Douwe.
 
 - How many routes at launch? 23 loops through the island, at least four per style, 4 to 90 km (the portfolio in [Aeolia world design](aeolia-world-design.md)). Owner: Douwe.
 - Should routes get a Gravel or Cobbles filter chip beside the styles, as Zwift tags them? Owner: Douwe.
