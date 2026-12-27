@@ -80,10 +80,16 @@ nonisolated enum RoadProfile {
         Float(max(-7.2, min(7.2, offset)) + 20 * Double(Int(surface.rawValue) + (lane ? 8 : 0)))
     }
 
+    struct Packed {
+        let offset: Float
+        let surface: RoadSurface
+        let lane: Bool
+    }
+
     /// The inverse of `packedU`, as the shaders do it.
-    // swiftlint:disable:next large_tuple
-    static func unpack(_ u: Float) -> (offset: Float, surface: RoadSurface, lane: Bool) {
+    static func unpack(_ u: Float) -> Packed {
         let index = Int(((u + 10) / 20).rounded(.down))
-        return (u - 20 * Float(index), RoadSurface(rawValue: UInt8(max(0, index % 8))) ?? .asphalt, index >= 8)
+        return Packed(offset: u - 20 * Float(index), surface: RoadSurface(rawValue: UInt8(max(0, index % 8))) ?? .asphalt,
+                      lane: index >= 8)
     }
 }
