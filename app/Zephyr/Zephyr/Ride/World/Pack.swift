@@ -41,7 +41,8 @@ final class Pack {
             let accents = [Theme.World.helmet, Theme.World.bibs, kits[(k + 3) % kits.count]]
             let kit = RiderAvatar.Kit(jersey: kits[k % kits.count], accent: accents[k % accents.count],
                                       skin: skins[(k * 2 + 1) % skins.count], hair: k % 2 == 0 ? Theme.World.trunk : Theme.World.tyre,
-                                      frame: frames[(k * 3 + 1) % frames.count])
+                                      frame: frames[(k * 3 + 1) % frames.count],
+                                      build: RiderAvatar.Build.allCases[(k + 1) % RiderAvatar.Build.allCases.count])
             let rider = Rider(avatar: RiderAvatar(kit: kit), gap: gaps[k], lane: lanes[k], drift: 2 + Double(k % 3) * 1.5,
                               phase: Double(k) * 1.7, cadence: 0.94 + Double((k * 7) % 5) * 0.03, crank: Float(k) * 0.9,
                               posture: SaddlePosture(seed: Double(k) * 7.3), reaction: 0.2 + Double((k * 5) % 7) * 0.15)

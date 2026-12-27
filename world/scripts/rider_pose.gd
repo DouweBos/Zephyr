@@ -8,6 +8,8 @@ extends RefCounted
 const FIRST_LEG := 4
 const SHIN_LENGTH := 0.44
 const BOTTOM_BRACKET := Vector3(0, 0.27, 0.09)
+## Frames scale about the axles' height over the wheelbase's middle (the app's RiderAvatar.sizePivot).
+const SIZE_PIVOT := Vector3(0, 0.34, 0)
 ## Out of the saddle the hips come up off the saddle and forward toward the cranks, the back staying low.
 const STAND_SHIFT := Vector3(0, 0.09, -0.2)
 const STAND_PITCH := deg_to_rad(-4.0)
@@ -31,10 +33,22 @@ var skeleton: Skeleton3D
 var bones := {}
 var rest := {}
 var lengths := {}
+var bottom_bracket := BOTTOM_BRACKET
+var ankle := Vector3(0, 0.07, 0.04)
+## From the body piece back to the rider's own space, whose origin is where the tyres meet the road.
+var unsize := Transform3D.IDENTITY
 
 
-func _init(of: Skeleton3D) -> void:
+## The app's frame sizing: a scale about the pivot.
+static func sizing(size: float) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * size), SIZE_PIVOT * (1.0 - size))
+
+
+func _init(of: Skeleton3D, size := 1.0) -> void:
 	skeleton = of
+	bottom_bracket = sizing(size) * BOTTOM_BRACKET
+	ankle *= size
+	unsize = sizing(size).affine_inverse()
 	for name in LEGS + ARMS + ["pelvis", "head"]:
 		bones[name] = skeleton.find_bone(name)
 		rest[name] = skeleton.get_bone_global_rest(bones[name])
@@ -50,8 +64,8 @@ func _init(of: Skeleton3D) -> void:
 func crank(pieces: Array) -> float:
 	var to_body := skeleton.global_transform.affine_inverse()
 	var shin: Node3D = pieces[FIRST_LEG + 1]
-	var pedal := to_body * (shin.global_transform * Vector3(0, 0, -SHIN_LENGTH)) - Vector3(0, 0.07, 0.04)
-	var d := pedal - BOTTOM_BRACKET
+	var pedal := to_body * (shin.global_transform * Vector3(0, 0, -SHIN_LENGTH)) - ankle
+	var d := pedal - bottom_bracket
 	return atan2(d.z, -d.y)
 
 
@@ -84,7 +98,7 @@ func _rock(pieces: Array, roll: float) -> void:
 	if is_zero_approx(roll):
 		return
 	var frame: Node3D = pieces[0]
-	var pivot := frame.global_position
+	var pivot := (frame.global_transform * unsize).origin
 	var turn := Transform3D(Basis(frame.global_basis.z.normalized(), roll), Vector3.ZERO)
 	var about := Transform3D(Basis.IDENTITY, pivot) * turn * Transform3D(Basis.IDENTITY, -pivot)
 	for piece: Node3D in pieces:

@@ -1,4 +1,5 @@
 import Foundation
+import RealityKit
 import simd
 import Testing
 import ZephyrKit
@@ -30,6 +31,22 @@ struct WorldLinkTests {
         let float = { (at: Int) in data.subdata(in: at..<(at + 4)).withUnsafeBytes { $0.loadUnaligned(as: Float.self) } }
         #expect(float(first + 49) == 0.75)
         #expect(float(first + 53) == 0.5)
+    }
+
+    @Test func ridersCarryTheirBuildAndFrameSize() {
+        let avatar = RiderAvatar(kit: RiderAvatar.Kit(build: .rouleur))
+        let data = WorldLink.rider(3, avatar)
+        // Type, length, then index, build and frame scale.
+        #expect(data[5] == 3)
+        #expect(data[6] == UInt8(RiderAvatar.Build.rouleur.rawValue))
+        #expect(data.subdata(in: 7..<11).withUnsafeBytes { $0.loadUnaligned(as: Float.self) } == 1.05)
+        // The frame, cranks and legs grow with the rider; the wheels stay 700c on the road, further apart.
+        let pieces = avatar.pieces.map(\.entity)
+        #expect(pieces[0].scale.x == 1.05)
+        #expect(pieces[3].scale.x == 1.05)
+        #expect(pieces[1].scale == SIMD3(repeating: 1))
+        #expect(abs(pieces[1].position.y - RiderAvatar.wheelRadius) < 1e-6)
+        #expect(abs(pieces[1].position.z - RiderAvatar.rearAxle.z * 1.05) < 1e-6)
     }
 
     @Test func meshesPackTight() {

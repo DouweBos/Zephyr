@@ -289,6 +289,9 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 
 func _add_rider(p: LinkReaderScript.Payload) -> void:
 	var index := p.u8()
+	# Which body rides, and their frame size (already in the pieces' transforms); before version 5, by index.
+	var build := p.u8() if link_version >= 5 else index
+	var size := p.f32() if link_version >= 5 else 1.0
 	var pieces: Array[MeshInstance3D] = []
 	var dressed := RiderBody.available()
 	# With the generated bike too, the app's frame, wheels and cranks give way to it; their colours carry over.
@@ -342,7 +345,7 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 		old.queue_free()
 	riders[index] = pieces
 	if dressed:
-		bodies[index] = RiderBody.new(index, pieces[0], kit)
+		bodies[index] = RiderBody.new(index, build, size, pieces[0], kit)
 	if bike:
 		var accent: Color = kit[1].albedo_color if kit.has(1) else Color.WHITE
 		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent)

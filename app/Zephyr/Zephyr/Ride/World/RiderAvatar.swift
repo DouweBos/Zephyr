@@ -41,6 +41,37 @@ final class RiderAvatar {
         var skin = Theme.World.skin
         var hair = Theme.World.trunk
         var frame = Theme.World.frame
+        /// Which of the riders' builds this is (`Build`), and so the size of their bike.
+        var build = Build.climber
+    }
+
+    /// The bunch's builds, as Zephyr World's bodies are made (world/tools/make_rider.py's VARIANTS, in order); each
+    /// rides a bike scaled to their legs from the 56 cm frame the climber fits.
+    enum Build: Int, CaseIterable {
+        case climber, rouleur, woman, sprinter
+
+        /// Matches make_rider.py's SIZES: inseam over the climber's (89 cm hip to ankle) puts the woman and sprinter on
+        /// 54s and the rouleur on a 59.
+        var frameScale: Float {
+            switch self {
+            case .climber: 1
+            case .rouleur: 1.05
+            case .woman: 0.96
+            case .sprinter: 0.965
+            }
+        }
+    }
+
+    /// Frame sizes scale about this point, the axles' height over the middle of the wheelbase, so the wheels stay
+    /// 700c on the road and only the frame, cockpit, cranks and rider grow or shrink.
+    nonisolated static let sizePivot = SIMD3<Float>(0, wheelRadius, 0)
+
+    let build: Build
+    var frameScale: Float { build.frameScale }
+
+    /// A point on the 56 cm bike moved to where it is on this rider's.
+    func sized(_ point: SIMD3<Float>) -> SIMD3<Float> {
+        Self.sizePivot + (point - Self.sizePivot) * frameScale
     }
 
     /// What a part is made of, for renderers with materials of their own (Zephyr World).
@@ -71,6 +102,7 @@ final class RiderAvatar {
     private(set) var pieces: [Piece] = []
 
     init(kit: Kit = Kit()) {
+        build = kit.build
         let frame = Surface(color: kit.frame, roughness: 0.35, clearcoat: 1, finish: .paint)
         let dark = Surface(color: Theme.World.tyre, roughness: 0.85, finish: .rubber)
         let metal = Surface(color: Theme.World.tyre, roughness: 0.3, metallic: 1, finish: .metal)
@@ -81,16 +113,19 @@ final class RiderAvatar {
         // Everything that doesn't move on its own is one entity: RealityKit's per-frame cost grows with entities.
         let body = [(Self.frameMesh(), frame), (Self.cockpitMesh(), dark), (Self.glassesMesh(), lens), (Self.drivetrain(), metal),
                     (Self.bottle(), bottle)] + Self.covered(RiderBody.meshes, covers)
-        add(body, Self.model(body))
+        let bodyPiece = add(body, Self.model(body))
+        bodyPiece.position = Self.sizePivot * (1 - frameScale)
+        bodyPiece.scale = SIMD3(repeating: frameScale)
         let wheel = [(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)]
         for (axle, parts) in [(Self.rearAxle, wheel + [(Self.cassette(), metal)]), (Self.frontAxle, wheel)] {
             let entity = add(parts, Self.model(parts))
-            entity.position = axle
+            entity.position = sized(axle)
             wheels.append(entity)
         }
         let crank = [(Self.crankMesh(), metal)]
         crankArm.addChild(Self.model(crank))
-        crankArm.position = Self.bottomBracket
+        crankArm.position = sized(Self.bottomBracket)
+        crankArm.scale = SIMD3(repeating: frameScale)
         add(crank, crankArm)
         let thigh = Self.covered(RiderLimbs.thigh, covers), shin = Self.covered(RiderLimbs.shin, covers)
         let shoe = Self.covered(RiderLimbs.shoe, covers)
@@ -185,10 +220,11 @@ final class RiderAvatar {
             let a = Self.thighLength, b = Self.shinLength
             let alongKnee = (a * a - b * b + distance * distance) / (2 * distance)
             let knee = hip + along * alongKnee + bend * sqrt(max(0, a * a - alongKnee * alongKnee))
-            thighs[leg].look(at: knee, from: hip, relativeTo: root)
-            shins[leg].look(at: ankle, from: knee, relativeTo: root)
-            shoes[leg].position = pedalPoint + SIMD3(0, 0.03, 0)
+            thighs[leg].look(at: sized(knee), from: sized(hip), relativeTo: root)
+            shins[leg].look(at: sized(ankle), from: sized(knee), relativeTo: root)
+            shoes[leg].position = sized(pedalPoint + SIMD3(0, 0.03, 0))
             shoes[leg].orientation = simd_quatf(angle: 0.25 - 0.2 * sin(angle), axis: [1, 0, 0])
+            for piece in [thighs[leg], shins[leg], shoes[leg]] { piece.scale = SIMD3(repeating: frameScale) }
         }
     }
 }

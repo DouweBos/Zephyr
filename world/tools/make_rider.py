@@ -24,7 +24,12 @@ VARIANTS = [
     dict(gender=1.0, age=0.5, muscle=1.0, weight=0.6, height=0.48, proportions=0.75),
 ]
 
-# The app's bike and rider (RiderAvatar, metres; -z forward, +y up, x right).
+# Each body's frame size (the app's RiderAvatar.Build.frameScale, in step): its inseam over the climber's.
+SIZES = [1.0, 1.05, 0.96, 0.965]
+# Frames scale about the axles' height over the wheelbase's middle, so the wheels stay the same.
+PIVOT = Vector((0, 0.34, 0))
+
+# The app's bike and rider on the 56 cm frame (RiderAvatar, metres; -z forward, +y up, x right).
 APP_HIP = Vector((0, 1.0, 0.27))
 APP_BB = Vector((0, 0.27, 0.09))
 # The top of the right hood, where the palm rests (make_bike.py's hood, 21 cm out from the stem).
@@ -38,6 +43,14 @@ DOWN = 30
 NECK = 0.3
 SHRUG = 20
 SPINE = [0.1, 0.18, 0.22]
+
+
+def sized(p):
+    """A point on the 56 cm bike where it is on the body's own size."""
+    return PIVOT + (p - PIVOT) * SIZE[0]
+
+
+SIZE = [1.0]
 
 
 def app_to_rest(p):
@@ -127,7 +140,7 @@ def grip(sign):
     """The hand on a hood in the app's space, for the right (sign 1) or left (-1): where the wrist goes, which way the
     hand points (forward along the hood, a little down and out) and the line from little finger to index (inboard,
     tilted up 35 degrees, so the palm faces down and in onto the hood)."""
-    top = Vector((sign * HOOD_TOP.x, HOOD_TOP.y, HOOD_TOP.z))
+    top = sized(Vector((sign * HOOD_TOP.x, HOOD_TOP.y, HOOD_TOP.z)))
     along = Vector((sign * 0.12, -0.22, -1)).normalized()
     across = Vector((-sign * math.cos(math.radians(35)), math.sin(math.radians(35)), 0))
     across = (across - along * across.dot(along)).normalized()
@@ -142,7 +155,7 @@ def grip(sign):
 def reach(rig):
     """How far the left shoulder is from its wrist on the hood, against the arm's length."""
     hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
-    wrist = app_to_rest(grip(-1)[0]) + hips - app_to_rest(APP_HIP)
+    wrist = app_to_rest(grip(-1)[0]) + hips - app_to_rest(sized(APP_HIP))
     arm = length(rig, "upperarm_l") + length(rig, "lowerarm_l")
     return (wrist - rig.pose.bones["upperarm_l"].head).length / arm
 
@@ -169,7 +182,7 @@ def pose(rig):
     print("LEAN", best, round(reach(rig), 3))
 
     hips = (rig.pose.bones["thigh_l"].head + rig.pose.bones["thigh_r"].head) / 2
-    offset = hips - app_to_rest(APP_HIP)
+    offset = hips - app_to_rest(sized(APP_HIP))
 
     def at(p):
         return app_to_rest(p) + offset
@@ -178,7 +191,7 @@ def pose(rig):
     for side, angle in [("l", math.pi / 2), ("r", -math.pi / 2)]:
         x = 0.1 if side == "r" else -0.1
         pedal = APP_BB + Vector((x * 1.05, -math.cos(angle) * CRANK, math.sin(angle) * CRANK))
-        ankle = at(pedal + Vector((0, 0.07, 0.04)))
+        ankle = at(sized(pedal + Vector((0, 0.07, 0.04))))
         hip = rig.pose.bones["thigh_" + side].head.copy()
         knee = two_bone(hip, ankle, length(rig, "thigh_" + side), length(rig, "calf_" + side), Vector((0, -1, 0.2)))
         aim(rig, "thigh_" + side, knee)
@@ -686,6 +699,7 @@ def measure_head(body, rig):
 
 
 def build(i, variant):
+    SIZE[0] = SIZES[i]
     clear()
     body, rig = human(variant)
     # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.
@@ -703,6 +717,7 @@ def build(i, variant):
     report(rig)
     info = measure_head(body, rig)
     info["female"] = variant["gender"] < 0.5
+    info["size"] = SIZES[i]
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     rig.select_set(True)

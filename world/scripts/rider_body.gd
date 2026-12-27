@@ -40,15 +40,20 @@ static func _load() -> void:
 		scenes.append(load(DIR + "rider_%d.glb" % i))
 
 
-func _init(index: int, parent: Node3D, materials: Dictionary) -> void:
+## `build` picks the body; `size` is the frame scale the app sized its bike by, which the body piece's transform carries.
+func _init(index: int, build: int, size: float, parent: Node3D, materials: Dictionary) -> void:
 	if bodies.is_empty():
 		_load()
-	var variant: Dictionary = bodies[index % bodies.size()]
+	var variant: Dictionary = bodies[build % bodies.size()]
+	if not is_equal_approx(variant.get("size", 1.0), size):
+		push_warning("Rider %d's body was baked on a %.3f frame, the app sized it %.3f" % [index, variant.get("size", 1.0), size])
 	var extras := {}
-	var body: Node3D = scenes[index % bodies.size()].instantiate()
+	var body: Node3D = scenes[build % bodies.size()].instantiate()
 	parent.add_child(body)
+	# Baked in the rider's own space on their sized bike: the body piece's scale is undone so the body keeps its height.
+	body.transform = RiderPose.sizing(size).affine_inverse()
 	skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
-	motion = RiderPose.new(skeleton)
+	motion = RiderPose.new(skeleton, size)
 	var tone: Color = materials[SKIN].albedo_color if materials.has(SKIN) else Color.BLACK
 	if materials.has(SKIN):
 		materials[SKIN] = _skin(materials[SKIN], variant.female)

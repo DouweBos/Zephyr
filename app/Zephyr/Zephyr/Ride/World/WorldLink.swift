@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 4
+    static let version: UInt32 = 5
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider
@@ -80,11 +80,14 @@ nonisolated enum WorldLink {
         return out.message(.tileRemove)
     }
 
-    /// A rider and their bike, piece by piece, each with its painted parts; sent once per rider.
+    /// A rider and their bike, piece by piece, each with its painted parts, after their build and frame size (its pieces'
+    /// transforms already carry that scale); sent once per rider.
     @MainActor
     static func rider(_ index: Int, _ avatar: RiderAvatar) -> Data {
         var out = Writer()
         out.u8(UInt8(index))
+        out.u8(UInt8(avatar.build.rawValue))
+        out.f32(avatar.frameScale)
         out.u8(UInt8(avatar.pieces.count))
         for piece in avatar.pieces {
             let parts = piece.parts.filter { !$0.0.isEmpty }
