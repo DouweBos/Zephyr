@@ -85,6 +85,43 @@ struct RideRemoteSnapshotTests {
         }
     }
 
+    @Test func aFinishedWorkoutSummaryRenders() async throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide })
+        await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
+        let ride = try #require(app.zephyrRide)
+        trainer.simulate(power: 230)
+        ride.start()
+        let start = Date.now
+        // On target through the workout, fading on the last intervals; a few skips to keep it short.
+        for k in 1...30_000 {
+            if k % 10 == 0, let player = ride.player {
+                let fade = (player.currentIndex ?? 0) >= player.intervals.count - 4 ? 0.85 : 1.01
+                trainer.simulate(power: (player.askedWatts ?? 150) * fade)
+            }
+            if k % 3000 == 0 { ride.skipInterval() }
+            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+        }
+        let card = RideWorkoutCard(player: try #require(ride.player), steps: try #require(ride.template).steps(for: .indoor),
+                                   ftp: ride.ftp, intervalAverage: 231)
+        ride.finish()
+        let views: [(String, AnyView, CGSize)] = [
+            ("ride-workout-card", AnyView(card.padding().background(Theme.World.sky)), CGSize(width: 820, height: 200)),
+            ("ride-summary-workout", AnyView(RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) {}
+                .padding().background(Theme.World.sky)), CGSize(width: 760, height: 420))
+        ]
+        for (name, view, size) in views {
+            let host = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+            host.frame = CGRect(origin: .zero, size: size)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
+        }
+    }
+
     @Test func theRemoteRenders() throws {
         let views: [(String, AnyView)] = [
             ("remote-riding", AnyView(RideRemoteView(status: .preview, send: { _ in }, close: {}))),
