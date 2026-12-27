@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -43,6 +45,27 @@ struct ZephyrRideSegmentTests {
         let second = try #require(again.segments.efforts.first { $0.segmentID == "havenmouth-sprint" })
         #expect(second.seconds < result.seconds)
         #expect(again.previousBest(on: "havenmouth-sprint", before: second) == result.seconds)
+        let live = SegmentTimer.Live(segment: try #require(WorldMap.aeolia.segments.first { $0.id == "havenmouth-sprint" }),
+                                                  elapsed: second.splits[6], metresToGo: 208, fraction: 0.6, field: second.field)
+        let banner = SegmentResultBanner(effort: second, previousBest: result.seconds)
+        again.finish()
+        let history = SegmentHistory(activities: app.training.activities)
+        let crit = try #require(RouteLibrary.route(id: "three-walls"))
+        try render("ride-segment-live", SegmentLiveCard(live: live, ghost: again.ghostDelta(live) ?? -2.4), CGSize(width: 300, height: 150))
+        try render("ride-segment-result", banner, CGSize(width: 340, height: 230))
+        try render("ride-summary-segments", RideSummaryCard(ride: again) {}, CGSize(width: 760, height: 420))
+        try render("route-segments", RouteSegmentsCard(segments: crit.segments, history: history), CGSize(width: 760, height: 360))
+    }
+
+    /// Into build/snapshots/world/ for a look, dark as the ride is.
+    private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
+        let host = NSHostingView(rootView: view.padding().background(Theme.World.sky).environment(\.colorScheme, .dark))
+        host.frame = CGRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
     }
 
     @Test func aWorkoutInErgStillTimesSegmentsAndMarksThem() throws {

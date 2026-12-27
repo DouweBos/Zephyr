@@ -102,7 +102,7 @@ struct SegmentResultBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(spacing: Theme.Spacing.sm) {
-                Image(systemName: effort.kind.symbol).foregroundStyle(effort.kind.color).accessibilityHidden(true)
+                Image(systemName: effort.kind.symbol).foregroundStyle(effort.kind.color).frame(width: 24).accessibilityHidden(true)
                 Text(effort.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                 Text(SegmentFormat.time(effort.seconds)).font(compact ? .monoCaption : .metric).foregroundStyle(Theme.textPrimary)
                 if effort.erg { Text("ERG").font(.sectionLabel).foregroundStyle(Theme.textSecondary) }
@@ -153,7 +153,7 @@ struct SegmentEffortsCard: View {
             Text("Segments").font(.headline).foregroundStyle(Theme.textPrimary)
             ForEach(efforts) { effort in
                 HStack(spacing: Theme.Spacing.sm) {
-                    Image(systemName: effort.kind.symbol).foregroundStyle(effort.kind.color).accessibilityHidden(true)
+                    Image(systemName: effort.kind.symbol).foregroundStyle(effort.kind.color).frame(width: 24).accessibilityHidden(true)
                     Text(effort.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                     if isRecord(effort) {
                         Label("PR", systemImage: "trophy.fill").font(.sectionLabel).foregroundStyle(Theme.success)
@@ -188,7 +188,8 @@ struct RouteSegmentsCard: View {
             Text("Segments").font(.headline).foregroundStyle(Theme.textPrimary)
             ForEach(segments, id: \.startM) { placed in
                 HStack(spacing: Theme.Spacing.sm) {
-                    Image(systemName: placed.segment.kind.symbol).foregroundStyle(placed.segment.kind.color).accessibilityHidden(true)
+                    Image(systemName: placed.segment.kind.symbol).foregroundStyle(placed.segment.kind.color).frame(width: 24)
+                        .accessibilityHidden(true)
                     Text(placed.segment.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                     Text("at \(Format.km(placed.startM))").font(.caption).foregroundStyle(Theme.textSecondary)
                     Spacer()
