@@ -78,6 +78,7 @@ struct RideWorldView: View {
         .onAppear {
             #if os(macOS)
             if isRide, ZephyrWorld.isAvailable {
+                WorldWarmUp.shared.cancel()
                 let world = ZephyrWorld()
                 world.start()
                 zephyrWorld = world

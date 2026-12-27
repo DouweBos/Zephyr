@@ -23,6 +23,8 @@ final class ZephyrWorld {
     }
 
     private(set) var phase = Phase.starting
+    /// A warm-up run nobody watches: the renderer runs at utility priority.
+    private let isBackground: Bool
     /// Tiles the renderer has built, and whether it has said the road round the rider is in.
     private var tilesBuilt = 0
     private var isReady = false
@@ -33,6 +35,10 @@ final class ZephyrWorld {
     private var viewSize: (size: CGSize, scale: Double)?
     private(set) var streamer: WorldLinkStreamer?
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrWorld")
+
+    init(background: Bool = false) {
+        isBackground = background
+    }
 
     static let godot = URL(fileURLWithPath: "/Applications/Godot.app/Contents/MacOS/Godot")
     /// The renderer connects once its models are loaded, about a second; a cold first launch gets a minute before the
@@ -129,6 +135,7 @@ final class ZephyrWorld {
     private func accept(_ new: NWConnection) {
         connection?.cancel()
         connection = new
+        log.info("Zephyr World connected")
         received = Data()
         tilesBuilt = 0
         isReady = false
@@ -166,6 +173,8 @@ final class ZephyrWorld {
             if let count = word { tilesBuilt = Int(count) }
         case .ready:
             isReady = true
+            log.info("Zephyr World ready")
+            if !isBackground { WorldWarmUp.shared.rideWasReady() }
         }
     }
 
@@ -176,6 +185,7 @@ final class ZephyrWorld {
         var environment = ProcessInfo.processInfo.environment
         environment["ZEPHYR_WORLD_EMBED"] = "1"
         process.environment = environment
+        if isBackground { process.qualityOfService = .utility }
         process.terminationHandler = { [weak self] ended in
             let status = ended.terminationStatus
             let id = ObjectIdentifier(ended)

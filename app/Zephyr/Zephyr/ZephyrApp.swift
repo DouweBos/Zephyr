@@ -22,6 +22,7 @@ struct ZephyrApp: App {
         RiderAvatar.prewarm()
         #if os(macOS)
         _remote = State(initialValue: EdgeRemote(app: app))
+        WorldWarmUp.shared.startIfNeeded()
         #endif
     }
 
