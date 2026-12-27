@@ -23,7 +23,8 @@ final class Pack {
     /// A group standing round the view for stills, which have no ride to move them.
     private var still: (anchor: Double, group: GroupRide)?
 
-    init(count: Int = 7) {
+    /// One avatar for each bot a ride can carry; those not on the road are hidden.
+    init(count: Int = GroupRide.maxBots) {
         let kits = Theme.World.kits, skins = Theme.World.skins, frames = Theme.World.frames
         for k in 0..<count {
             let accents = [Theme.World.helmet, Theme.World.bibs, kits[(k + 3) % kits.count]]
@@ -46,10 +47,19 @@ final class Pack {
         return group
     }
 
-    /// Places each bot where the group ride has them.
+    /// Places each bot where the group ride has them; riders not on the road (yet to join, or gone) are hidden, and sunk
+    /// well under the ground for Zephyr World, which draws every rider it's sent.
     func update(route: Route, group: GroupRide, dt: Float) {
-        for (k, bot) in group.bots.enumerated() where k < riders.count {
+        let bots = Array(group.bots)
+        for k in riders.indices {
             let rider = riders[k]
+            guard k < bots.count, bots[k].isOnRoad else {
+                rider.avatar.root.isEnabled = false
+                rider.avatar.root.position = Self.hidden
+                continue
+            }
+            let bot = bots[k]
+            rider.avatar.root.isEnabled = true
             let here = route.position(at: bot.distance), ahead = route.position(at: bot.distance + 2.5)
             let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
             let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
@@ -65,6 +75,8 @@ final class Pack {
                                      power: bot.power, ftp: bot.ftp, dt: Double(dt))
         }
     }
+
+    static let hidden = SIMD3<Float>(0, -2000, 0)
 
     /// Within these metres of the camera a rider fades out, as in Zephyr World (rider_fade.gdshaderinc), measured to the
     /// middle of their body, so one passing between the chase camera and you never fills the screen.

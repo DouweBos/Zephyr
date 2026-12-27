@@ -2,7 +2,7 @@
 // Zephyr
 //
 // A route before riding it: its profile and climbs, or a workout laid along it with the hard parts on the climbs;
-// the trainer; Start.
+// who to ride with; the trainer; Start.
 
 import SwiftUI
 import ZephyrKit
@@ -37,6 +37,12 @@ struct RouteDetailView: View {
                 } else if let route {
                     if let fit, workout != nil { whyThisRoute(fit) }
                     overview(route)
+                    let partners = app.pacePartners(for: workout)
+                    if !partners.isEmpty {
+                        PacePartnerPicker(partners: partners, selected: app.zephyrRidePartner, isWorkout: workout != nil) {
+                            app.choosePacePartner($0)
+                        }
+                    }
                     if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
                     climbs(route)
                     if !route.segments.isEmpty {

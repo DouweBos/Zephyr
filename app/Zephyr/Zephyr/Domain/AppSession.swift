@@ -27,6 +27,9 @@ final class AppSession {
     var zephyrRide: ZephyrRideSession?
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
     var opensZephyrRideWorkout = false
+    /// The pace partner picked for the next ride: one of your zones' partners for a route or free ride, or the steady
+    /// session's target instead of ERG.
+    var zephyrRidePartner: PacePartner?
     /// What the plan changed because of the last ride saved, for its summary.
     private(set) var lastRideChanges: [ReplanChange] = []
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.

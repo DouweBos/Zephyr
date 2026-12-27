@@ -33,6 +33,9 @@ struct RoutePickerView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 workoutCard
                 freeRideCard
+                PacePartnerPicker(partners: app.pacePartners(for: nil), selected: app.zephyrRidePartner, isWorkout: false) {
+                    app.choosePacePartner($0)
+                }
                 garageCard
                 HStack(spacing: Theme.Spacing.sm) {
                     chip(nil, title: "All")

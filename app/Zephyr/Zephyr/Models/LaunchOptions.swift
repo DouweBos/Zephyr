@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftUI
+import ZephyrKit
 
 enum LaunchOptions {
     private static var defaults: UserDefaults { .standard }
@@ -22,6 +23,8 @@ enum LaunchOptions {
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
     /// `-ZephyrRouteKm <km>` starts that ride part-way along, say up a climb.
     static var routeKm: Double? { defaults.object(forKey: "ZephyrRouteKm") == nil ? nil : defaults.double(forKey: "ZephyrRouteKm") }
+    /// `-ZephyrPacePartner recovery|endurance|tempo|sweetSpot` rides `-ZephyrRoute` with that pace partner.
+    static var pacePartner: PacePartner.Pace? { defaults.string(forKey: "ZephyrPacePartner").flatMap(PacePartner.Pace.init(rawValue:)) }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.

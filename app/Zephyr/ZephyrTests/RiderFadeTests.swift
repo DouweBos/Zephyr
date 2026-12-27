@@ -15,7 +15,7 @@ struct RiderFadeTests {
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         let distance = 3000.0
         let probe = GroupRide(yourKg: 72, yourFTP: 250, at: 0)
-        let wheel = try #require(probe.bots.min { abs($0.lane - GroupRide.yourLane) < abs($1.lane - GroupRide.yourLane) })
+        let wheel = try #require(probe.bots.filter { $0.role == .group && $0.isOnRoad }.min { abs($0.lane - GroupRide.yourLane) < abs($1.lane - GroupRide.yourLane) })
         let index = try #require(probe.bots.firstIndex(of: wheel)) - probe.bots.startIndex
         let group = GroupRide(yourKg: 72, yourFTP: 250, at: distance - 1.4 - wheel.distance)
         let scene = WorldScene()

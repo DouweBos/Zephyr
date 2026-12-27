@@ -46,6 +46,8 @@ final class ZephyrRideSession {
     /// The rider list and your draft (its average over the last second), for the HUD once a second.
     private(set) var standings: [GroupStanding] = []
     private(set) var draft = 0.0
+    /// Riding with a pace partner: who, at what W/kg, and how far off they are, once a second.
+    private(set) var partner: PacePartnerStatus?
     private(set) var player: WorkoutPlayer?
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
@@ -83,7 +85,7 @@ final class ZephyrRideSession {
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
-         world: WorldLoad = .ready, conditions: RideConditions? = nil) {
+         world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -99,10 +101,14 @@ final class ZephyrRideSession {
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
         let road = freeRide?.route ?? route
-        group = GroupRide(seed: Self.seed(for: road.id), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance, isLoop: road.isLoop)
-        group.ridesYourWorkout = template != nil
+        group = GroupRide(seed: Self.seed(for: road.id, on: day), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance,
+                          isLoop: road.isLoop, partner: partner)
+        // On a pace partner the workout is ridden on their wheel over the road (SIM), not held in ERG.
+        group.ridesYourWorkout = template != nil && partner == nil
         standings = group.standings()
+        self.partner = group.partnerStatus
         player = template.map { WorkoutPlayer(template: $0, ftp: ftp, variant: .indoor) }
+        if partner != nil { player?.toggleErg() }
     }
 
     var metrics: TrainerMetrics { trainer.metrics }
@@ -200,6 +206,7 @@ final class ZephyrRideSession {
         draftSum = 0
         draftTicks = 0
         standings = group.standings()
+        partner = group.partnerStatus
         refreshSegments()
         // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
         if var player, !player.isFinished {
@@ -301,8 +308,10 @@ final class ZephyrRideSession {
         }
     }
 
-    /// A route's group is the same every time it's ridden (FNV-1a of its id; Swift's own hashes change per launch).
-    static func seed(for id: String) -> UInt64 {
-        id.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
+    /// A route's group is the same all day and changes from one day to the next (FNV-1a of its id and the day; Swift's
+    /// own hashes change per launch).
+    static func seed(for id: String, on day: Date) -> UInt64 {
+        let days = Int(day.timeIntervalSinceReferenceDate / 86400)
+        return "\(id)|\(days)".utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
     }
 }

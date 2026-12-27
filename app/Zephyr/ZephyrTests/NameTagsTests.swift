@@ -35,7 +35,7 @@ struct NameTagsTests {
         let scene = WorldScene()
         scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
         #expect(scene.nameTags.root.isEnabled)
-        #expect(scene.nameTags.root.children.count == scene.pack.riders.count)
+        #expect((1...scene.pack.riders.count).contains(scene.nameTags.root.children.count))
         scene.showsNameTags = false
         scene.update(route: route, distance: 3001, cadence: 85, speed: 8, dt: 1 / 60)
         #expect(!scene.nameTags.root.isEnabled)

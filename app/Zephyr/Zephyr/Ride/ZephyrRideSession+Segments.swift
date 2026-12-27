@@ -16,7 +16,8 @@ extension ZephyrRideSession {
     var isInWorkout: Bool { player.map { !$0.isFinished } ?? false }
 
     func timeSegments(power: Double, dt: Double) {
-        let riders = group.riders.map { rider in
+        // Riders off the road (yet to join, or gone) aren't timed.
+        let riders = group.riders.filter(\.isOnRoad).map { rider in
             SegmentTimer.Rider(id: rider.id, name: rider.name, distance: rider.isYou ? distance : rider.distance,
                                power: rider.isYou ? power : rider.power)
         }

@@ -22,6 +22,16 @@ extension AppSession {
 
     func clearZephyrRideWorkout() { zephyrRideWorkout = nil }
 
+    /// Ride with this pace partner, or with the group alone (nil).
+    func choosePacePartner(_ partner: PacePartner?) { zephyrRidePartner = partner }
+
+    /// The partners on offer: one for each of your zones on a route, or a steady session's target instead of ERG.
+    func pacePartners(for template: WorkoutTemplate?) -> [PacePartner] {
+        let kg = training.profile.weightKg
+        guard let template else { return PacePartner.partners(ftp: training.ftp, kg: kg) }
+        return PacePartner.forWorkout(template, ftp: training.ftp, kg: kg).map { [$0] } ?? []
+    }
+
     /// A planned ride: in the world where the world renders (on its best route), otherwise the indoor ride.
     func rideSession(_ session: PlannedSession?) {
         guard AppTab.ridesInTheWorld, let template = session?.rideTemplate else { return startRide(session) }
@@ -45,12 +55,15 @@ extension AppSession {
                          startM: Double? = nil) {
         if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
+        // A workout target partner only rides a workout, a zone partner only a ride without one.
+        let partner = zephyrRidePartner.flatMap { $0.isWorkoutTarget == (workout != nil) ? $0 : nil }
         let ride = ZephyrRideSession(route: route, freeRide: route.id == FreeRide.routeID ? Self.freeRideStart : nil,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
                                      session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
-                                     conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)))
+                                     conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
+                                     partner: partner)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         zephyrRide = ride
     }
@@ -66,6 +79,7 @@ extension AppSession {
     func launchRide(on route: Route?) async {
         if let route {
             select(.zephyrRide)
+            if let pace = LaunchOptions.pacePartner { choosePacePartner(pacePartners(for: nil).first { $0.pace == pace }) }
             startZephyrRide(route: route, startM: LaunchOptions.routeKm.map { $0 * 1000 })
         } else {
             let session = training.todaysSessions.first { $0.kind.isRide }
