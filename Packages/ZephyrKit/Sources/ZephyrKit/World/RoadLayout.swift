@@ -74,6 +74,8 @@ nonisolated enum RoadLayout {
     Plan(name: "Saltmarsh Lane", from: "saltpans", to: "polder-cross", via: [(-6.9, -6.0), (-6.9, -3.4), (-7.5, -3.4)],
          character: polder),
     Plan(name: "Long Dyke", from: "polder-cross", to: "north-dyke", via: [(-8.4, -0.4), (-8.3, 1.6), (-7.6, 3.0)]),
+    // Inland of the Long Dyke, so the polders have a loop with no climb at all.
+    Plan(name: "Sluice Road", from: "polder-cross", to: "north-dyke", via: [(-7.15, -1.5), (-7.15, 2.4), (-6.5, 2.4)], character: polder),
     Plan(name: "Mill Road", from: "north-dyke", to: "windmill-corner", via: [(-5.3, 4.0), (-5.3, 1.9), (-3.9, 1.9)],
          character: polder),
     Plan(name: "Canal Road", from: "polder-cross", to: "windmill-corner", via: [(-6.0, -2.0), (-6.0, -0.3), (-5.0, -0.3)],

@@ -10,6 +10,10 @@ nonisolated public enum RouteLibrary {
   }
 
   static let plans: [Plan] = [
+    // Dead flat, for recovery and endurance: no climb anywhere.
+    Plan(id: "polder-ring", name: "Polder Ring", style: .flats, stops: ["polder-cross", "north-dyke", "polder-cross"]),
+    Plan(id: "saltpans-and-sluices", name: "Saltpans and Sluices", style: .flats,
+         stops: ["saltpans", "polder-cross", "north-dyke", "polder-cross", "saltpans"]),
     Plan(id: "polder-loop", name: "Polder Loop", style: .flats,
          stops: ["windmill-corner", "polder-cross", "north-dyke", "windmill-corner"]),
     Plan(id: "dyke-and-saltpans", name: "Dyke and Saltpans", style: .flats,

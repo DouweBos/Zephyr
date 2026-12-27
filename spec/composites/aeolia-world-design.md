@@ -70,7 +70,7 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 ### Routes
 
-23 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+25 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
 ### Training in the world
 
@@ -78,7 +78,7 @@ Every part of the world serves the training plan as well as the ride. The world 
 
 | Terrain | Where on Aeolia | Serves |
 | ------- | --------------- | ------ |
-| Flat and steady, no stops | Polders, Long Dyke, Windmill Run, Mills and Marsh, the coast roads | recovery, endurance, tempo and sweet spot held at an even power |
+| Flat and steady, no stops | Polders: the Polder Ring and Saltpans and Sluices (no climb at all), the Polder Loop, the Long Dyke | recovery, endurance, tempo and sweet spot held at an even power |
 | Rolling | Downs, Beech Hills, Valley Circuit, Vineyard Lanes | endurance with variety, unstructured over-unders |
 | Short steep walls, 0.5–1.5 km | Cobbler's Wall, Chapel Wall, Fort Street, the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
 | Sustained climbs, 2.5–12 km | Beacon Hill (2.5 km), Col du Vent south (9 km) and north (12 km), the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
@@ -96,6 +96,8 @@ Status: observed
 
 | Route | Style | Length | Why ride it |
 | ----- | ----- | ------ | ----------- |
+| Polder Ring | Flats | about 13 km | dead flat: out on the Long Dyke, home by Sluice Road, for recovery spins |
+| Saltpans and Sluices | Flats | about 26 km | dead flat over the boardwalk and round the polders, for long endurance rides |
 | Polder Loop | Flats | about 18 km | a quick flat spin past the mills |
 | Mills and Marsh | Flats | about 31 km | the dyke, then out over the boardwalk to the salt flats and back |
 | Dyke and Saltpans | Flats | about 25 km | dykes, the canal and the salt flats |
@@ -129,7 +131,7 @@ Status: observed
 | Chapel Hill and Beacon Hill knolls | built |
 | Winding lanes and square polder corners | built |
 | New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | built |
-| The 23-route portfolio | built |
+| The 25-route portfolio | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Town variety: harbour, market, village and hamlet characters; terraced streets, town houses, warehouses, cottages; painted fronts in Zephyr World | built |
 | Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
@@ -146,6 +148,7 @@ Status: observed
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
+- [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three dead-flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
 - [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`

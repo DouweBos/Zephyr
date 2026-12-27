@@ -77,6 +77,14 @@ struct AeoliaDesignTests {
     }
   }
 
+  @Test func easyRidesHaveThreeFlatLoops() throws {
+    // Recovery and endurance rides are offered three routes without a wall.
+    #expect(RouteLibrary.aeolia.filter { !RouteWorkout.hasWall($0) }.count >= 3)
+    // Out along the Long Dyke, home along Sluice Road: the route takes the road it hasn't ridden yet.
+    let ring = try #require(RouteLibrary.route(id: "polder-ring"))
+    #expect(ring.traversals.map { world.roads[$0.road].name } == ["Long Dyke", "Sluice Road"])
+  }
+
   static func steepest(_ road: Road) -> Double {
     zip(road.samples, road.samples.dropFirst()).map { abs($1.elevationM - $0.elevationM) / Route.spacing }.max() ?? 0
   }

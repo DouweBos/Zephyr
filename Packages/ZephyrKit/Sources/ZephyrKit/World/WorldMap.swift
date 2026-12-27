@@ -210,7 +210,10 @@ nonisolated public final class WorldMap: Sendable {
   public func traversals(through stops: [String]) -> [Traversal]? {
     var out: [Traversal] = []
     for (a, b) in zip(stops, stops.dropFirst()) {
-      guard let road = roads.first(where: { ($0.from == a && $0.to == b) || ($0.from == b && $0.to == a) }) else { return nil }
+      // Where two roads join the same junctions, a route takes the one it hasn't ridden yet: out one way, back the other.
+      let joins = { (road: Road) in (road.from == a && road.to == b) || (road.from == b && road.to == a) }
+      let used = Set(out.map(\.road))
+      guard let road = roads.first(where: { joins($0) && !used.contains($0.id) }) ?? roads.first(where: joins) else { return nil }
       out.append(Traversal(road: road.id, forward: road.from == a))
     }
     return out
