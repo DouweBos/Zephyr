@@ -2,10 +2,24 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+#include "res://shaders/tree_lod.gdshaderinc"
+
 uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_disable;
 uniform float gain = 2.0;
 
+varying float full;
+
+void vertex() {
+	full = lod_distance > 0.0 ? lod_full(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD) : 0.0;
+	if (full >= 1.0) {
+		VERTEX = vec3(0.0);
+	}
+}
+
 void fragment() {
+	if (lod_dither(FRAGCOORD.xy, TIME) < full) {
+		discard;
+	}
 	vec4 c = texture(picture, UV);
 	ALBEDO = c.rgb * gain;
 	ALPHA = c.a;

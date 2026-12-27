@@ -4,9 +4,10 @@ extends RefCounted
 
 const PH := "res://assets/polyhaven/"
 const GEN := "res://assets/generated/"
-## Trees give way to their impostors this far out, fading across LOD_MARGIN, in cells of LOD_CELL metres.
+## Each tree gives way to its impostor this far out, crossing over in a dithered band LOD_MARGIN deep; trees are grouped
+## in cells of LOD_CELL metres, whose full models are only drawn while the cell could hold a tree that close.
 const LOD_DISTANCE := 70.0
-const LOD_MARGIN := 20.0
+const LOD_MARGIN := 15.0
 const LOD_CELL := 64.0
 const SUN_U := 0.6002
 const SUN_ELEVATION := 19.12
@@ -182,10 +183,18 @@ static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf"
 	for i in mesh.get_surface_count():
 		var name := mesh.surface_get_material(i).resource_name
 		if name.begins_with("bark"):
-			mesh.surface_set_material(i, pbr(bark, "2k", 1.0, false))
+			var base := PH + "textures/%s/%s_" % [bark, bark]
+			var b := ShaderMaterial.new()
+			b.shader = load("res://shaders/bark.gdshader")
+			b.set_shader_parameter("albedo_tex", load(base + "diff_2k.jpg"))
+			b.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
+			b.set_shader_parameter("roughness_tex", load(base + "rough_2k.jpg"))
+			tree_lod(b)
+			mesh.surface_set_material(i, b)
 		else:
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/foliage.gdshader")
+			tree_lod(m)
 			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.png" % foliage))
 			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.png" % foliage))
 			m.set_shader_parameter("tint", tint)
@@ -197,8 +206,14 @@ static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf"
 	return mesh
 
 
-## Instances `mesh` at `placed`, cell by cell so each cell's trees go over to `far` (if any) past LOD_DISTANCE; far
-## trees cast no shadow, beyond the sun's shadow distance as they mostly are.
+## A tree material's crossover to its impostor (tree_lod.gdshaderinc).
+static func tree_lod(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("lod_distance", LOD_DISTANCE)
+	m.set_shader_parameter("lod_band", LOD_MARGIN)
+
+
+## Instances `mesh` at `placed`, cell by cell, each tree going over to `far` (if any) past LOD_DISTANCE; far trees cast
+## no shadow, beyond the sun's shadow distance as they mostly are.
 static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool) -> void:
 	var cells := {}
 	for t: Transform3D in placed:
@@ -213,26 +228,25 @@ static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, 
 			continue
 		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
 		if shadows:
-			var shade := _multimesh(far, cells[key], true)
+			var shade := _multimesh(far.get_meta("shade", far), cells[key], true)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			parent.add_child(shade)
-		near.visibility_range_end = LOD_DISTANCE
-		near.visibility_range_end_margin = LOD_MARGIN
-		near.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		var distant := _multimesh(far, cells[key], false)
-		distant.visibility_range_begin = LOD_DISTANCE
-		distant.visibility_range_begin_margin = LOD_MARGIN
-		distant.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		parent.add_child(distant)
+		# Ranges go by the cell's centre, so the full models stay while any corner is within the crossover.
+		near.visibility_range_end = LOD_DISTANCE + LOD_MARGIN + near.multimesh.get_aabb().size.length() / 2.0
+		parent.add_child(_multimesh(far, cells[key], false))
 
 
 static func _multimesh(mesh: Mesh, placed: Array, shadows: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# Each tree's position, by which its shaders cross over to the impostor.
+	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = placed.size()
 	for i in placed.size():
-		mm.set_instance_transform(i, placed[i])
+		var t: Transform3D = placed[i]
+		mm.set_instance_transform(i, t)
+		mm.set_instance_custom_data(i, Color(t.origin.x, t.origin.y, t.origin.z))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
