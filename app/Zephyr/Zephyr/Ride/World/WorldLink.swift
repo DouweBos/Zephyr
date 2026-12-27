@@ -84,7 +84,8 @@ nonisolated enum WorldLink {
             (.sprintBanner, Scenery.sprintBanners), (.climbBanner, Scenery.climbBanners), (.boat, [Scenery.boat]),
             (.farHouse, Scenery.farHouses),
             (.segmentBoard, Scenery.segmentBoards), (.startLine, Scenery.startLines), (.finishLine, Scenery.finishLines),
-            (.quay, Scenery.quays), (.parapet, Scenery.parapets), (.snowPole, [Scenery.snowPole])
+            (.quay, Scenery.quays), (.parapet, Scenery.parapets), (.snowPole, [Scenery.snowPole]),
+            (.vineBlock, [Scenery.vineBlock]), (.tussock, Scenery.tussocks), (.pool, Scenery.pools)
         ]
         return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }

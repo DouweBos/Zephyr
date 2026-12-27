@@ -13,7 +13,7 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
-    case segmentBoard, startLine, finishLine, quay, parapet, snowPole
+    case segmentBoard, startLine, finishLine, quay, parapet, snowPole, vineBlock, tussock, pool
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -104,6 +104,7 @@ nonisolated enum Scenery {
             boardwalkRails(key, map: map, into: &out)
             quays(key, map: map, into: &out)
             roadEdges(key, map: map, into: &out)
+            regions(key, map: map, into: &out)
         }
         landmarks(key, map: map, into: &out)
         climbFurniture(key, map: map, into: &out)
@@ -132,7 +133,8 @@ nonisolated enum Scenery {
         let roadside = road?.roadsideM ?? 999
         guard roadside > 7.5, !inGlade(x: x, y: y) else { return nil }
         let h = map.terrain(x: x, y: y)
-        guard h > 3.5 else { return nil }
+        // Dunes, marsh, heath, vines and hedged fields are placed in their own patterns (RegionScenery).
+        guard h > 3.5, !regionClaims(x: x, y: y, h: h) else { return nil }
         if let island = map.island(x: x, y: y) {
             return chooseOnIsland(island, x: x, y: y, h: h, roll: roll, pick: pick, slope: slopeAt(x: x, y: y, h: h, map: map),
                                   roadside: roadside)

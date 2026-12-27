@@ -45,6 +45,8 @@ West to east:
 9. **Pinewood** (east): a wooded plateau at 150–250 m with gravel tracks; East Cross; the East Coast Road up to the Vent Shoulder (330 m), where the Vent Viaduct leaves for the Ventoux.
 10. **The Vent Massif** (north-east, Mont Vent at 1,390 m): alpine meadow, then rock and snow, crossed by the Col du Vent (916 m) from three sides, the refuge at the col, cliffs to the sea.
 
+Each region grows its own scenery in its own pattern, near the road (the 256 m tiles): marram tussocks across the dunes; in the saltmarsh, pools of still water fringed with reed, reed beds in patches and marsh grass between; heather mats, gorse and the odd birch on the Ridgeway's heath; vine rows 2.5 m apart across the Vineyards in blocks of 160 by 120 m, each planted across its slope with headlands between and one in eight lying fallow; fields of about 85 by 65 m hedged round on the Downs, a tree in the hedge here and there and a gap for the gate; and above 820 m scree fans of small stones on the steep ground with the odd boulder on the alpine meadow. Woods still grow where the region is wooded.
+
 ### Signature climbs and sprints
 
 | Segment | Character | Where |
@@ -161,7 +163,7 @@ Status: observed
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built |
 | Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers) |
-| Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | planned |
+| Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | placed: vine rows, hedged fields, reed beds, pools and marsh grass, marram, heather and gorse, scree; the ground's own paint by region is planned |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards and ladders in the harbours |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
@@ -186,6 +188,7 @@ Status: observed
 - [Mac] [iPhone] Given a lane or a gravel track, when the group rides it, then the road is narrower and the riders stay on it. test `AeoliaDesignTests.swift#lanesAndTracksAreNarrowAndTheGroupStaysOnThem`
 - [Mac] [iPhone] Given the boardwalk, when it's drawn, then it's a narrow deck with posts and rails over marsh water below it. test `AeoliaDesignTests.swift#theMarshLiesBelowTheBoardwalk`
 - [Mac] [iPhone] Given the landmarks, when they're placed, then every region's stands clear of the roads, the boats float in the harbours and arches span the sprint and the climbs. test `LandmarkTests.swift#buildingsStandClearOfTheRoadsOnDryGround`, test `LandmarkTests.swift#boatsFloatInTheHarbours`, test `LandmarkTests.swift#bannersSpanTheirRoad`
+- [Mac] [iPhone] Given each region, when its scenery is built, then the Vineyards carry vine rows, the dunes marram, the heath mostly heather and gorse with few trees, the saltmarsh round the boardwalk reed beds, marsh grass and pools, and the Downs hedges along their field edges. test `RegionSceneryTests.swift#eachRegionGrowsItsOwn`, test `RegionSceneryTests.swift#theSaltmarshHasReedsPoolsAndMarshGrass`, test `RegionSceneryTests.swift#theDownsAreHedgedInFields`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ## Interactions
