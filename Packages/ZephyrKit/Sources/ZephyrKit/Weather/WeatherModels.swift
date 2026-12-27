@@ -16,7 +16,7 @@ public struct WeatherThresholds: Codable, Hashable, Sendable {
   }
 }
 
-public struct HourlyForecast: Codable, Hashable, Sendable, Identifiable {
+nonisolated public struct HourlyForecast: Codable, Hashable, Sendable, Identifiable {
   public var date: Date
   public var temperatureC: Double
   /// 0–1.
