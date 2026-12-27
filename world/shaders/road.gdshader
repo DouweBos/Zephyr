@@ -20,6 +20,8 @@ uniform sampler2D cobble_height : hint_default_white, filter_linear_mipmap, repe
 uniform sampler2D gravel_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_height : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stones_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stones_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plank_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plank_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D plank_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -151,31 +153,39 @@ void fragment() {
 	}
 
 	if (kind == 3) {
-		// Gravel: a pale crushed-stone track 4.2 m wide, two packed wheel tracks, a grass strip up the crown and loose
-		// stones spilling into the verge.
-		vec2 g_uv = vec2(x, along) / 2.0;
+		// Gravel: a compacted track 4.2 m wide, never repeating, two smoother wheel tracks pressed into it, loose stones
+		// thrown up along the crown and the edges, fraying into grass past them.
+		vec2 g_uv = vec2(x, along) / 2.6;
 		vec2 gdx = dFdx(g_uv), gdy = dFdy(g_uv);
-		if (near) g_uv = parallax(gravel_height, g_uv, view_m / 2.0, 0.03, steps, gdx, gdy);
-		vec3 g = textureGrad(gravel_albedo, g_uv, gdx, gdy).rgb;
-		vec3 g2 = textureGrad(gravel_albedo, vec2(along, -x) / 3.1 + 0.37, gdx * 1.5, gdy * 1.5).rgb;
-		albedo = mix(g, g2, smoothstep(0.35, 0.65, noise(vec2(x, along) * 0.15))) * mix(0.82, 1.0, noise(vec2(x, along) * 0.4));
-		// Pale limestone dust over the trail's brown photo.
-		float lum = dot(albedo, vec3(0.3, 0.59, 0.11));
-		albedo = mix(albedo, vec3(lum) * vec3(1.1, 1.05, 0.95) * 1.45, 0.7);
-		nmap = textureGrad(gravel_normal, g_uv, gdx, gdy).rgb;
-		float ruts = smoothstep(0.35, 0.0, abs(across - 0.85));
-		albedo = mix(albedo, albedo * 0.88 + 0.04, ruts * 0.6);
-		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), ruts * 0.45);
-		rough = 0.93 - 0.08 * ruts;
-		vec3 grass = vec3(0.16, 0.2, 0.07) * (0.6 + 0.8 * noise(vec2(x, along) * 2.3)) * (0.7 + 0.6 * g.g / max(0.05, dot(g, vec3(0.33))));
-		float tufts = smoothstep(0.45, 0.75, noise(vec2(x * 3.0, along * 0.5)) + noise(vec2(x, along) * 7.0) * 0.3);
-		float crown = smoothstep(0.32, 0.12, across + (noise(vec2(along * 0.8, 5.0)) - 0.5) * 0.2) * tufts
-			* step(0.35, noise(vec2(along * 0.04, 3.0)));
-		float edge = across + (noise(vec2(along * 0.3, x)) - 0.5) * 0.7;
-		float shoulder = smoothstep(2.1, 2.6, edge) * (0.6 + 0.4 * tufts);
-		// Loose stones: darker and coarser where the track frays.
-		albedo *= 1.0 - 0.25 * smoothstep(1.7, 2.2, edge) * (1.0 - shoulder) * noise(vec2(x, along) * 9.0);
-		albedo = mix(albedo, grass, max(crown * 0.45, shoulder));
+		if (near) g_uv = parallax(gravel_height, g_uv, view_m / 2.6, 0.025, steps, gdx, gdy);
+		vec3 ga = textureGrad(gravel_albedo, g_uv + off_a, gdx, gdy).rgb;
+		vec3 gb = textureGrad(gravel_albedo, g_uv + off_b, gdx, gdy).rgb;
+		float gblend = smoothstep(0.2, 0.8, fract(k) - 0.1 * dot(ga - gb, vec3(1.0)));
+		albedo = mix(ga, gb, gblend) * mix(0.78, 0.96, noise(vec2(x, along) * 0.35));
+		nmap = mix(textureGrad(gravel_normal, g_uv + off_a, gdx, gdy).rgb, textureGrad(gravel_normal, g_uv + off_b, gdx, gdy).rgb, gblend);
+		// Wheel tracks: packed smooth and a shade darker, streaked along by tyres.
+		float wobble = (noise(vec2(along * 0.15, 2.0)) - 0.5) * 0.25;
+		float ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
+		float streaks = 0.92 + 0.08 * noise(vec2(x * 18.0, along * 0.4));
+		albedo = mix(albedo, albedo * 0.84 * streaks, ruts * 0.8);
+		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), ruts * 0.6);
+		rough = 0.92 - 0.1 * ruts;
+		// Loose stones where wheels don't run: the crown and the edges, in drifts.
+		float edge = across + (noise(vec2(along * 0.3, x)) - 0.5) * 0.6;
+		float drift = smoothstep(0.35, 0.7, noise(vec2(x * 1.5, along * 0.35)) + noise(vec2(x, along) * 6.0) * 0.35);
+		float loose = max(smoothstep(0.4, 0.15, across) * 0.7, smoothstep(1.35, 1.9, edge)) * (1.0 - ruts) * mix(0.55, 1.0, drift);
+		vec2 s_uv = vec2(x, along) / 1.4;
+		vec3 stones = textureGrad(stones_albedo, s_uv, dFdx(s_uv), dFdy(s_uv)).rgb * vec3(0.6, 0.56, 0.49);
+		albedo = mix(albedo, stones, loose);
+		nmap = mix(nmap, textureGrad(stones_normal, s_uv, dFdx(s_uv), dFdy(s_uv)).rgb, loose);
+		rough = mix(rough, 0.96, loose);
+		// The verge: dusty earth with tufts of grass, as the ground beside the track.
+		vec3 grass = mix(vec3(0.05, 0.065, 0.025), vec3(0.085, 0.1, 0.04), noise(vec2(x, along) * 2.3));
+		float tufts = smoothstep(0.45, 0.75, noise(vec2(x, along) * 1.7) * 0.7 + noise(vec2(x, along) * 9.0) * 0.3);
+		vec3 verge = mix(mix(ga, gb, gblend) * vec3(0.72, 0.66, 0.56), grass, tufts * 0.75);
+		float shoulder = smoothstep(2.15, 2.7, edge);
+		albedo = mix(albedo, verge, shoulder);
+		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), shoulder * tufts * 0.6);
 		rough = mix(rough, 0.97, shoulder);
 	}
 

@@ -34,10 +34,11 @@ TEXTURES = [
     ("white_plaster_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
     ("clay_roof_tiles_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("castle_brick_07", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    # Road surfaces: setts for the cobbled sectors, a dusty trail for gravel, weathered deck planks, clay klinkers;
-    # each with its height map for parallax.
+    # Road surfaces: setts for the cobbled sectors, compacted gravel with loose stones for gravel tracks, weathered
+    # deck planks, clay klinkers; each with its height map for parallax.
     ("cobblestone_floor_001", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
-    ("rocky_trail_02", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
+    ("gravel_ground_01", "2k", ["Diffuse", "nor_gl", "Displacement"]),
+    ("gravel_floor_02", "2k", ["Diffuse", "nor_gl"]),
     ("weathered_planks", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
     ("brick_pavement", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
     # Kit fabrics: their weave as normal and roughness under the kit's own colours.
