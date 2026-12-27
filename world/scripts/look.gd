@@ -4,11 +4,14 @@ extends RefCounted
 
 const PH := "res://assets/polyhaven/"
 const GEN := "res://assets/generated/"
-## Each tree gives way to its impostor this far out, crossing over in a dithered band LOD_MARGIN deep; trees are grouped
-## in cells of LOD_CELL metres, whose full models are only drawn while the cell could hold a tree that close.
-const LOD_DISTANCE := 70.0
-const LOD_MARGIN := 15.0
+## Each tree gives way to its lighter mid model LOD_NEAR out and to its impostor LOD_DISTANCE out, crossing over in
+## dithered bands LOD_MARGIN deep; impostors and their shadow cards are grouped in cells of LOD_CELL metres, the full and
+## mid models in cells of NEAR_CELL, each only drawn while it could hold a tree within its reach.
+const LOD_NEAR := 30.0
+const LOD_DISTANCE := 75.0
+const LOD_MARGIN := 12.0
 const LOD_CELL := 64.0
+const NEAR_CELL := 24.0
 ## The light until Zephyr sends the hour (atmosphere.gd): a late afternoon sun in the south-west, behind a rider
 ## heading north-east.
 const SUN_AZIMUTH := 216.0
@@ -183,8 +186,19 @@ static func foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float) ->
 	return mesh
 
 
-## A generated tree's mesh with bark and leaf materials, by the surfaces' material names.
+## A generated tree's mesh with bark and leaf materials, by the surfaces' material names, drawn out to LOD_NEAR; its
+## lighter middle-distance model (`<path>_mid.glb`, as meta "mid") carries on to LOD_DISTANCE.
 static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf") -> Mesh:
+	var mesh := _tree_model(path, bark, tint, foliage, 0.0, LOD_NEAR)
+	var mid_path := path.replace(".glb", "_mid.glb")
+	if ResourceLoader.exists(mid_path):
+		mesh.set_meta("mid", _tree_model(mid_path, bark, tint, foliage, LOD_NEAR, LOD_DISTANCE))
+	else:
+		tree_lod(mesh, 0.0, LOD_DISTANCE)
+	return mesh
+
+
+static func _tree_model(path: String, bark: String, tint: Color, foliage: String, from: float, to: float) -> Mesh:
 	var mesh: Mesh = meshes(path)[0]
 	for i in mesh.get_surface_count():
 		var name := mesh.surface_get_material(i).resource_name
@@ -195,12 +209,10 @@ static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf"
 			b.set_shader_parameter("albedo_tex", load(base + "diff_2k.jpg"))
 			b.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
 			b.set_shader_parameter("roughness_tex", load(base + "rough_2k.jpg"))
-			tree_lod(b)
 			mesh.surface_set_material(i, b)
 		else:
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/foliage.gdshader")
-			tree_lod(m)
 			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.png" % foliage))
 			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.png" % foliage))
 			m.set_shader_parameter("tint", tint)
@@ -209,37 +221,56 @@ static func tree(path: String, bark: String, tint: Color, foliage := "broadleaf"
 			m.set_shader_parameter("sway_height", 12.0)
 			m.set_shader_parameter("translucency", 0.6)
 			mesh.surface_set_material(i, m)
+	tree_lod(mesh, from, to)
 	return mesh
 
 
-## A tree material's crossover to its impostor (tree_lod.gdshaderinc).
-static func tree_lod(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("lod_distance", LOD_DISTANCE)
-	m.set_shader_parameter("lod_band", LOD_MARGIN)
+## Sets the distances a tree model is drawn between (tree_lod.gdshaderinc) on all its materials.
+static func tree_lod(mesh: Mesh, from: float, to: float) -> void:
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as ShaderMaterial
+		m.set_shader_parameter("lod_from", from)
+		m.set_shader_parameter("lod_to", to)
+		m.set_shader_parameter("lod_band", LOD_MARGIN)
 
 
 ## Instances `mesh` at `placed`, cell by cell, each tree going over to `far` (if any) past LOD_DISTANCE; far trees cast
 ## no shadow, beyond the sun's shadow distance as they mostly are.
 static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool, painted := false) -> void:
+	if far == null:
+		for cell in _cells(placed, LOD_CELL).values():
+			parent.add_child(_multimesh(mesh, cell, shadows, painted))
+		return
+	for cell in _cells(placed, LOD_CELL).values():
+		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
+		if shadows:
+			var shade := _multimesh(far.get_meta("shade", far), cell, true)
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			parent.add_child(shade)
+		parent.add_child(_multimesh(far, cell, false))
+	# Full and mid models in small cells, so few trees past their crossover still run their vertices; ranges go by
+	# the cell's centre, so the models stay while any corner is within the crossover.
+	var mid: Mesh = mesh.get_meta("mid", null)
+	for cell in _cells(placed, NEAR_CELL).values():
+		var near := _multimesh(mesh, cell, false, painted)
+		var reach := near.multimesh.get_aabb().size.length() / 2.0
+		near.visibility_range_end = (LOD_NEAR if mid else LOD_DISTANCE) + LOD_MARGIN + reach
+		parent.add_child(near)
+		if mid:
+			var middle := _multimesh(mid, cell, false, painted)
+			middle.visibility_range_begin = maxf(LOD_NEAR - reach, 0.0)
+			middle.visibility_range_end = LOD_DISTANCE + LOD_MARGIN + reach
+			parent.add_child(middle)
+
+
+static func _cells(placed: Array, size: float) -> Dictionary:
 	var cells := {}
 	for t: Transform3D in placed:
-		var key := Vector2i(floori(t.origin.x / LOD_CELL), floori(t.origin.z / LOD_CELL))
+		var key := Vector2i(floori(t.origin.x / size), floori(t.origin.z / size))
 		if not cells.has(key):
 			cells[key] = []
 		cells[key].append(t)
-	for key in cells:
-		var near := _multimesh(mesh, cells[key], shadows and far == null, painted)
-		parent.add_child(near)
-		if far == null:
-			continue
-		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
-		if shadows:
-			var shade := _multimesh(far.get_meta("shade", far), cells[key], true)
-			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			parent.add_child(shade)
-		# Ranges go by the cell's centre, so the full models stay while any corner is within the crossover.
-		near.visibility_range_end = LOD_DISTANCE + LOD_MARGIN + near.multimesh.get_aabb().size.length() / 2.0
-		parent.add_child(_multimesh(far, cells[key], false))
+	return cells
 
 
 ## Limewash colours for house fronts, picked by where each house stands.

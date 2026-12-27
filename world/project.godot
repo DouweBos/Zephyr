@@ -62,10 +62,6 @@ night_lights={
 "type": "float",
 "value": 0.0
 }
-far_light={
-"type": "vec3",
-"value": Vector3(1, 1, 1)
-}
 
 [importer_defaults]
 

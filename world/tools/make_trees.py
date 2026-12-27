@@ -130,18 +130,23 @@ def tree(sp, seed):
     return branches
 
 
-def tube_mesh(branches, bm, uv_layer, sides_for):
+def tube_mesh(branches, bm, uv_layer, sides_for, max_level):
     for b in branches:
+        if b.level > max_level:
+            continue
         sides = sides_for(b.level)
         rings = []
         frame = perpendicular((b.points[1] - b.points[0]).normalized())
         along = 0.0
-        for i, p in enumerate(b.points):
+        # Thin limbs keep every other ring: they wander too little for it to show.
+        keep = [i for i in range(len(b.points)) if b.level == 0 or i % 2 == 0 or i == len(b.points) - 1]
+        for i in keep:
+            p = b.points[i]
             d = ((b.points[min(i + 1, len(b.points) - 1)] - b.points[max(i - 1, 0)])).normalized()
             frame = (frame - d * frame.dot(d)).normalized()
             other = d.cross(frame)
-            if i > 0:
-                along += (p - b.points[i - 1]).length
+            if rings:
+                along += (p - b.points[keep[keep.index(i) - 1]]).length
             ring = []
             for s in range(sides + 1):
                 a = math.tau * s / sides
@@ -192,15 +197,28 @@ def leaf_cards(branches, sp, rng):
     return cards
 
 
-def build(name, sp, seed):
+def grow_card(card, scale):
+    """A leaf card scaled about its centre."""
+    corners, uvs, normal = card
+    centre = sum(corners, Vector((0, 0, 0))) / 4
+    return [centre + (c - centre) * scale for c in corners], uvs, normal
+
+
+def build(name, sp, seed, mid=False):
+    """The full tree, or with `mid` the same tree for the middle distance: only trunk and limbs, and fewer, bigger
+    leaf cards in the same places."""
     rng = random.Random(seed * 31 + 7)
     branches = tree(sp, seed)
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    tube_mesh(branches, bm, uv, lambda level: (12, 7, 5, 3)[min(level, 3)])
+    # The finest twigs hide inside the leaf sprays, whose pictures carry their own twigs.
+    tube_mesh(branches, bm, uv, lambda level: (10, 6, 4, 3)[min(level, 3)], 1 if mid else sp.levels - 1)
     bark_faces = len(bm.faces)
     cards = leaf_cards(branches, sp, rng)
+    if mid:
+        thin = random.Random(seed * 53 + 11)
+        cards = [grow_card(c, 1.6) for c in cards if thin.random() < 0.38]
     card_normals = []
     for corners, uvs, normal in cards:
         verts = [bm.verts.new(c) for c in corners]
@@ -240,12 +258,14 @@ def main():
     plan = [("broadleaf", 3), ("poplar", 2), ("shrub", 2), ("conifer", 2)]
     for species, variants in plan:
         for v in range(variants):
-            bpy.ops.wm.read_factory_settings(use_empty=True)
-            obj = build(f"{species}_{v}", SPECIES[species], seed=v + 1)
-            bpy.ops.object.select_all(action="DESELECT")
-            obj.select_set(True)
-            bpy.ops.export_scene.gltf(filepath=str(OUT / f"{species}_{v}.glb"), export_format="GLB", use_selection=True,
-                                      export_normals=True, export_materials="PLACEHOLDER")
+            for mid in (False, True):
+                name = f"{species}_{v}" + ("_mid" if mid else "")
+                bpy.ops.wm.read_factory_settings(use_empty=True)
+                obj = build(name, SPECIES[species], seed=v + 1, mid=mid)
+                bpy.ops.object.select_all(action="DESELECT")
+                obj.select_set(True)
+                bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=True,
+                                          export_normals=True, export_materials="PLACEHOLDER")
 
 
 main()

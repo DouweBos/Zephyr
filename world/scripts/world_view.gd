@@ -204,7 +204,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 
 
 func _own_models() -> void:
-	impostors = Impostor.new(sun, world_environment.environment.sky)
+	impostors = Impostor.new()
 	add_child(impostors)
 	var species := {Kind.BROADLEAF: ["broadleaf", 3, "jolcham_oak_bark_01", Color(0.62, 0.8, 0.42), "broadleaf"],
 		Kind.POPLAR: ["poplar", 2, "bark_willow", Color(0.6, 0.78, 0.4), "broadleaf"],
