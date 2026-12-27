@@ -6,16 +6,17 @@
 import RealityKit
 
 nonisolated enum TilePart: CaseIterable, Sendable {
-    case terrain, road, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint
+    case terrain, road, water, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint
 
     /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider.
-    var isGround: Bool { self == .terrain || self == .road }
+    var isGround: Bool { self == .terrain || self == .road || self == .water }
 
     // swiftlint:disable:next cyclomatic_complexity
     func mesh(in geometry: TileGeometry) -> WorldMesh {
         switch self {
         case .terrain: geometry.terrain
         case .road: geometry.road
+        case .water: geometry.water
         case .foliage: geometry.scenery.foliage
         case .leaves: geometry.scenery.leaves
         case .needles: geometry.scenery.needles

@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 6
+    static let version: UInt32 = 7
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
@@ -91,6 +91,7 @@ nonisolated enum WorldLink {
         out.key(tile.key)
         out.mesh(tile.terrain)
         out.mesh(tile.road)
+        out.mesh(tile.water)
         out.u32(UInt32(tile.scenery.instances.count))
         for instance in tile.scenery.instances {
             out.u8(instance.kind.rawValue)

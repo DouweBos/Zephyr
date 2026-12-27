@@ -148,6 +148,20 @@ struct WorldLinkTests {
         }
     }
 
+    @Test func riversAndTheLakeComeWithTheirTiles() throws {
+        // The River Aeol below Market Square, and the middle of the Stillmere.
+        for (x, y) in [(100.0, -3600.0), (2500.0, 1400.0)] {
+            let level = try #require(IslandTerrain.waterLevel(x: x, y: y))
+            let tile = TerrainTiles.build(TileKey(level: 0, x: Int(floor(x / 256)), y: Int(floor(y / 256))))
+            func distance(_ p: SIMD3<Float>) -> Double { hypot(Double(p.x) - x, Double(-p.z) - y) }
+            let surface = try #require(tile.water.positions.min { distance($0) < distance($1) })
+            #expect(abs(Double(surface.y) - level) < 0.5)
+            #expect(WorldMap.aeolia.height(x: x, y: y) < level - 0.3, "the bed lies under the water")
+        }
+        let dry = try #require(WorldMap.aeolia.junction("col"))
+        #expect(TerrainTiles.build(TileKey(level: 0, x: Int(floor(dry.x / 256)), y: Int(floor(dry.y / 256)))).water.isEmpty)
+    }
+
     @Test(arguments: WorldRenderSnapshotTests.views.filter { view in
         !WorldRenderSnapshotTests.climbViews.contains { $0.name == view.name }
     }.map(\.name))

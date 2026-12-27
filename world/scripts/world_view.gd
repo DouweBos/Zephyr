@@ -274,6 +274,7 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 	var tile := Node3D.new()
 	var terrain := p.mesh()
 	var road := p.mesh()
+	var water := p.mesh() if link_version >= 7 else []
 	if not terrain.is_empty():
 		var mi := MeshInstance3D.new()
 		var mesh := ArrayMesh.new()
@@ -294,6 +295,14 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = road_material
+		tile.add_child(mi)
+	if not water.is_empty():
+		var mi := MeshInstance3D.new()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, water)
+		mi.mesh = mesh
+		mi.material_override = sea.mesh.material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile.add_child(mi)
 	var groups := {}
 	for i in p.u32():

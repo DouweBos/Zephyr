@@ -80,6 +80,7 @@ final class WorldMaterials {
         switch part {
         case .terrain: terrain
         case .road: road
+        case .water: water
         case .foliage: foliage
         case .leaves: leaves
         case .needles: needles

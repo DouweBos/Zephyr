@@ -153,7 +153,7 @@ Status: observed
 | The 26-route portfolio with four sprints and seven climbs re-keyed to the new roads | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built |
-| Water in the renderers: rivers, canals and the lake at their own levels | planned |
+| Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers) |
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | planned |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | planned |

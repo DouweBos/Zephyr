@@ -57,6 +57,8 @@ nonisolated struct TileGeometry: Sendable {
     var terrain = WorldMesh()
     var road = WorldMesh()
     var scenery = SceneryMeshes()
+    /// Rivers, canals and the lake, flat at their own levels; the ground hides what lies under its banks.
+    var water = WorldMesh()
 }
 
 nonisolated enum TerrainTiles {
@@ -66,6 +68,7 @@ nonisolated enum TerrainTiles {
         var tile = TileGeometry(key: key)
         tile.terrain = terrain(key, map: map)
         if key.level <= 1 { tile.road = roads(key, map: map) }
+        if key.level <= 2 { tile.water = water(key) }
         if key.level == 0 || (key.level == 1 && key.isNear) {
             tile.scenery = Scenery.scatter(key, map: map)
         } else {
