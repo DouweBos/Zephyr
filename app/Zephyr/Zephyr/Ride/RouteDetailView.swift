@@ -84,7 +84,7 @@ struct RouteDetailView: View {
                 MetricTile(label: "Distance", value: Format.km(matched?.distanceM ?? route.lengthM))
                 MetricTile(label: "Climbing", value: "\(Int(route.gainM)) m")
                 MetricTile(label: "Style", value: route.style.title)
-                if let matched {
+                if let matched, case .climbs = fit {
                     MetricTile(label: "Hard on climbs", value: "\(Int((matched.hardOnClimbs * 100).rounded()))%")
                 }
             }
@@ -172,6 +172,7 @@ struct RouteDetailView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
