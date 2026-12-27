@@ -11,7 +11,8 @@ struct LandmarkTests {
     let kinds = Set(Landmark.aeolia.map(\.kind))
     #expect(kinds == Set(Landmark.Kind.allCases))
     #expect(Landmark.aeolia.filter { $0.kind == .windmill }.count == 7, "the Seven Mills")
-    #expect(Landmark.aeolia.count == LandmarkLayout.plan.count, "every planned landmark found its road")
+    let segmentMarks = world.segments.reduce(0) { $0 + LandmarkLayout.marks(for: $1, on: world).count }
+    #expect(Landmark.aeolia.count == LandmarkLayout.plan.count + segmentMarks, "every planned landmark found its road")
   }
 
   @Test func buildingsStandClearOfTheRoadsOnDryGround() {
@@ -36,15 +37,39 @@ struct LandmarkTests {
     for banner in Landmark.aeolia where banner.kind.spansRoad {
       let hit = try #require(world.nearestRoad(x: banner.x, y: banner.y))
       #expect(hit.distanceM < 0.5, "\(banner.name)")
-      #expect(abs(banner.spanM - hit.halfWidth) < 0.5, "\(banner.name)")
+      // A sector's lines span the sector's own width where the road narrows to it, just past the line.
+      let isLine = banner.kind == .startLine || banner.kind == .finishLine
+      let road = world.roads[hit.road], near = road.samples.indices.min {
+        hypot(road.samples[$0].x - banner.x, road.samples[$0].y - banner.y) < hypot(road.samples[$1].x - banner.x, road.samples[$1].y - banner.y)
+      } ?? 0
+      let widths = isLine ? [-5.0, 0, 5].map { road.halfWidth(at: Double(near) * Route.spacing + $0) } : [hit.halfWidth]
+      #expect(widths.contains { abs(banner.spanM - $0) < 0.5 }, "\(banner.name) \(banner.spanM) vs \(widths)")
     }
   }
 
   @Test func climbBannersMarkTheFootAndTop() throws {
-    for name in ["Chapel Wall", "Fort Street", "Beacon Hill"] {
-      let foot = try #require(Landmark.aeolia.first { $0.name == name })
-      let top = try #require(Landmark.aeolia.first { $0.name == "\(name) top" })
+    for name in ["Chapel Wall", "Fort Street", "Beacon Hill", "Col du Vent, north side", "Mont Ventoux"] {
+      let foot = try #require(Landmark.aeolia.first { $0.name == name && $0.kind == .climbBanner })
+      let top = try #require(Landmark.aeolia.first { $0.name == "\(name) finish" && $0.kind == .climbBanner })
       #expect(world.height(x: top.x, y: top.y) - world.height(x: foot.x, y: foot.y) > 40, "\(name)")
+    }
+    #expect(Landmark.aeolia.filter { $0.kind == .sprintBanner }.count == 2 * world.segments.filter {
+      $0.kind == .sprint && !$0.id.hasSuffix("-reverse")
+    }.count, "an arch at both ends of every sprint")
+  }
+
+  @Test func boardsCountDownToEachFinishBesideTheRoad() throws {
+    for segment in world.segments {
+      let boards = LandmarkLayout.marks(for: segment, on: world).filter { $0.kind == .segmentBoard }
+      #expect(!boards.isEmpty || segment.lengthM < 250, "\(segment.name)")
+      for board in boards {
+        let finish = LandmarkLayout.mark(.finishLine, "", road: world.roads[segment.road], metres: segment.endM,
+                                         forward: segment.forward, side: 0)
+        // Its distance from the finish line along the road (closer as the crow flies round hairpins), in the verge.
+        #expect(hypot(board.x - finish.x, board.y - finish.y) < Double(board.metresToGo) + 10, "\(board.name)")
+        let hit = try #require(world.nearestRoad(x: board.x, y: board.y))
+        #expect(hit.distanceM > hit.halfWidth && hit.distanceM < hit.halfWidth + 3, "\(board.name)")
+      }
     }
   }
 }

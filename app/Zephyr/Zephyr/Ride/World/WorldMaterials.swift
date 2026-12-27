@@ -29,6 +29,9 @@ final class WorldMaterials {
     let iron: any RealityKit.Material
     let roof: any RealityKit.Material
     let glass: any RealityKit.Material
+    let paint: any RealityKit.Material
+    let sprintPaint: any RealityKit.Material
+    let climbPaint: any RealityKit.Material
 
     /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
     /// so shadows run long across the road as in late afternoon.
@@ -67,6 +70,9 @@ final class WorldMaterials {
         iron = make.solid(Theme.World.iron, roughness: 0.45)
         roof = make.solid(Theme.World.roof, roughness: 0.75, shader: "roofSurface") { $0.baseColor.texture = Self.photo("roof_tiles_diff") }
         glass = make.solid(Theme.World.glass, roughness: 0.08, shader: "glassSurface")
+        paint = make.solid(Theme.World.signWhite, roughness: 0.6)
+        sprintPaint = make.solid(Theme.World.sprint, roughness: 0.6)
+        climbPaint = make.solid(Theme.World.climb, roughness: 0.6)
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -84,6 +90,9 @@ final class WorldMaterials {
         case .iron: iron
         case .roof: roof
         case .glass: glass
+        case .paint: paint
+        case .sprintPaint: sprintPaint
+        case .climbPaint: climbPaint
         }
     }
 

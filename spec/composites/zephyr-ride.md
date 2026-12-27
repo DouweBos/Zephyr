@@ -77,7 +77,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls (no climb of 4% or more, no cobbled climb); up to three offered with why | Same | Any route, or roam |
 | Junctions | Routes ride their loop | Same | The rider turns |
 | End of the workout | Rides on along the road (SIM) until the rider ends | Same | — |
-| Landmarks and arches | Scenery only, no load; arches at the foot and top of each signature climb and both ends of the sprint mark where an interval can start and end | Same | Same |
+| Landmarks and arches | Scenery only, no load; arches, start and finish lines and distance boards at every sprint and climb segment mark where an interval can start and end | Same | Same |
 | Segments | Timed, never a resistance change; efforts marked ERG and still count toward your PR; the HUD keeps the live card and result to one line and the result to 4 s, so it never covers the interval | Timed and shown in full | Timed and shown in full |
 | Sprint segments in a sprint session | An easy workout with all-out sprints starts where the most sprints land under a sprint banner ("Sprints on the sprints") | Same | — |
 

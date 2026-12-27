@@ -13,6 +13,7 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
+    case segmentBoard, startLine, finishLine
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -33,10 +34,15 @@ nonisolated struct SceneryMeshes: Sendable {
     var iron = WorldMesh()
     var roof = WorldMesh()
     var glass = WorldMesh()
+    /// Painted signs and road markings: white, sprint green and climb red.
+    var paint = WorldMesh()
+    var sprintPaint = WorldMesh()
+    var climbPaint = WorldMesh()
     var instances: [SceneryInstance] = []
 
     var triangleCount: Int {
-        [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass].reduce(0) { $0 + $1.triangleCount }
+        [foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint]
+            .reduce(0) { $0 + $1.triangleCount }
     }
 
     mutating func append(_ other: SceneryMeshes, transform: simd_float4x4) {
@@ -50,6 +56,9 @@ nonisolated struct SceneryMeshes: Sendable {
         iron.append(other.iron, transform: transform)
         roof.append(other.roof, transform: transform)
         glass.append(other.glass, transform: transform)
+        paint.append(other.paint, transform: transform)
+        sprintPaint.append(other.sprintPaint, transform: transform)
+        climbPaint.append(other.climbPaint, transform: transform)
     }
 
     /// A model placed in the world: its meshes merged in, and the placement recorded.
@@ -61,7 +70,8 @@ nonisolated struct SceneryMeshes: Sendable {
     /// The parts by name, for renderers that take them one at a time.
     var parts: [(name: String, mesh: WorldMesh)] {
         [("foliage", foliage), ("leaves", leaves), ("needles", needles), ("conifer", conifer), ("trunk", trunk),
-         ("rock", rock), ("wall", wall), ("iron", iron), ("roof", roof), ("glass", glass)]
+         ("rock", rock), ("wall", wall), ("iron", iron), ("roof", roof), ("glass", glass), ("paint", paint),
+         ("sprintPaint", sprintPaint), ("climbPaint", climbPaint)]
     }
 }
 
@@ -253,7 +263,7 @@ nonisolated enum Scenery {
         for mark in Landmark.aeolia where mark.x >= key.minX && mark.x < key.minX + key.size
             && mark.y >= key.minY && mark.y < key.minY + key.size {
             guard let model = landmarkModels[mark.kind] else { continue }
-            let variant = min(model.variants.count - 1, mark.spanM > 0 && mark.spanM < 4 ? 1 : 0)
+            let variant = min(model.variants.count - 1, landmarkVariant(mark))
             let h = mark.kind == .boat ? IslandTerrain.seaLevel : map.height(x: mark.x, y: mark.y) - (mark.kind.spansRoad ? 0 : 0.3)
             out.place(model.kind, variant: variant, model.variants[variant], transform: place(mark.x, mark.y, h, turn: Float(mark.heading), scale: 1))
         }
@@ -263,6 +273,16 @@ nonisolated enum Scenery {
         .windmill: (.windmill, [windmill]), .lighthouse: (.lighthouse, [lighthouse]), .belfry: (.belfry, [belfry]),
         .chapel: (.chapel, [chapel]), .beacon: (.beacon, [beacon]), .fort: (.fort, [fort]), .refuge: (.refuge, [refuge]),
         .marketHall: (.marketHall, [marketHall]), .sprintBanner: (.sprintBanner, sprintBanners),
-        .climbBanner: (.climbBanner, climbBanners), .boat: (.boat, [boat])
+        .climbBanner: (.climbBanner, climbBanners), .boat: (.boat, [boat]),
+        .segmentBoard: (.segmentBoard, segmentBoards), .startLine: (.startLine, startLines), .finishLine: (.finishLine, finishLines)
     ]
+
+    /// Banners and lines by the road's width (main road, lane, track); boards by the distance they read.
+    static func landmarkVariant(_ mark: Landmark) -> Int {
+        switch mark.kind {
+        case .segmentBoard: Landmark.boardMetres.firstIndex(of: mark.metresToGo) ?? 0
+        case .startLine, .finishLine: lineSpans.indices.min { abs(lineSpans[$0] - Float(mark.spanM)) < abs(lineSpans[$1] - Float(mark.spanM)) } ?? 0
+        default: mark.spanM > 0 && mark.spanM < 4 ? 1 : 0
+        }
+    }
 }

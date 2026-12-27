@@ -51,7 +51,11 @@ struct WorldRenderSnapshotTests {
         View("sprint", "harbour-crit", 120, .chase),
         View("seven-mills", "mills-and-marsh", 10_300, .chase),
         View("windmill-corner", "polder-loop", 150, .chase),
-        View("north-bay-street", "the-long-road", 120, .side)
+        View("north-bay-street", "the-long-road", 120, .side),
+        View("sprint-board", "harbour-crit", 470, .chase),
+        View("mills-sprint", "polder-loop", 8670, .chase),
+        View("climb-arch", "beacon-loop", 2040, .chase),
+        View("climb-finish", "beacon-loop", 3600, .chase)
     ] + climbViews
 
     /// The classic climbs: their bridges, feet, hairpins and tops, by kilometres up the climb (negative: on the bridge).

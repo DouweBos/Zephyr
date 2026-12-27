@@ -10,7 +10,8 @@ const FilmScript := preload("res://scripts/film.gd")
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING,
 	KM_MARKER, HAIRPIN_SIGN, SUMMIT_TOWER, PIER, DECK, PYLON, CABLE,
-	BELFRY, CHAPEL, BEACON, FORT, REFUGE, MARKET_HALL, SPRINT_BANNER, CLIMB_BANNER, BOAT, FAR_HOUSE }
+	BELFRY, CHAPEL, BEACON, FORT, REFUGE, MARKET_HALL, SPRINT_BANNER, CLIMB_BANNER, BOAT, FAR_HOUSE,
+	SEGMENT_BOARD, START_LINE, FINISH_LINE }
 
 var shot_path := ""
 ## ZEPHYR_WORLD_FILM=<folder>: a live ride saves a small still there every sixth frame, to look back over the motion.
@@ -226,6 +227,13 @@ func _part_material(part: String) -> Material:
 			return plaster
 		"roof":
 			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
+		"paint", "sprintPaint", "climbPaint":
+			# Segment signs and road markings, Theme.World's sign white, sprint green and climb red.
+			var p := StandardMaterial3D.new()
+			p.albedo_color = {"paint": Color(0.95, 0.94, 0.9), "sprintPaint": Color(0.18, 0.62, 0.31),
+				"climbPaint": Color(0.81, 0.18, 0.16)}[part]
+			p.roughness = 0.6
+			return p
 		"iron", "glass":
 			var m := StandardMaterial3D.new()
 			m.albedo_color = Color(0.05, 0.06, 0.07) if part == "glass" else Color(0.12, 0.12, 0.13)

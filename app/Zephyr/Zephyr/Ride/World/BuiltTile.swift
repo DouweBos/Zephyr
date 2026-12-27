@@ -6,7 +6,7 @@
 import RealityKit
 
 nonisolated enum TilePart: CaseIterable, Sendable {
-    case terrain, road, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass
+    case terrain, road, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint
 
     /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider.
     var isGround: Bool { self == .terrain || self == .road }
@@ -26,6 +26,9 @@ nonisolated enum TilePart: CaseIterable, Sendable {
         case .iron: geometry.scenery.iron
         case .roof: geometry.scenery.roof
         case .glass: geometry.scenery.glass
+        case .paint: geometry.scenery.paint
+        case .sprintPaint: geometry.scenery.sprintPaint
+        case .climbPaint: geometry.scenery.climbPaint
         }
     }
 }

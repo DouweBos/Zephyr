@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 5
+    static let version: UInt32 = 6
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
@@ -76,7 +76,8 @@ nonisolated enum WorldLink {
             (.belfry, [Scenery.belfry]), (.chapel, [Scenery.chapel]), (.beacon, [Scenery.beacon]),
             (.fort, [Scenery.fort]), (.refuge, [Scenery.refuge]), (.marketHall, [Scenery.marketHall]),
             (.sprintBanner, Scenery.sprintBanners), (.climbBanner, Scenery.climbBanners), (.boat, [Scenery.boat]),
-            (.farHouse, Scenery.farHouses)
+            (.farHouse, Scenery.farHouses),
+            (.segmentBoard, Scenery.segmentBoards), (.startLine, Scenery.startLines), (.finishLine, Scenery.finishLines)
         ]
         return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }

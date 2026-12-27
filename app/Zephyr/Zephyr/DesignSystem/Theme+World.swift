@@ -28,6 +28,10 @@ extension Theme {
         static let iron = Color(.worldIron)
         /// Window panes: dark, so they mirror the sky.
         static let glass = Color(.worldGlass)
+        /// Segment signs and road markings: white, and the sprints' green and the climbs' red, as their arches.
+        static let signWhite = Color(.worldSignWhite)
+        static let sprint = Color(.worldSprintGreen)
+        static let climb = Color(.worldClimbRed)
         /// Darkens the frame's edges, like a lens, to hold the eye on the road.
         static let vignette = Color(.worldVignette)
         /// Covers the ride while Zephyr World starts: the renderer's own cover's colour, so one fades into the other.

@@ -85,7 +85,7 @@ Every part of the world serves the training plan as well as the ride. The world 
 | Flat sprint, 500 m | the Havenmouth Sprint on the Promenade | neuromuscular sprints |
 
 - **Routes carry their terrain:** each route's style, length, climbs (`Route.climbs`) and surfaces are data in ZephyrKit, so a workout can be matched to a route by terrain character and duration. New routes keep a clear character rather than mixing everything.
-- **Banners mark the efforts:** arches stand at the foot and top of each signature climb and at both ends of the sprint, so a rider can line an interval up with the terrain.
+- **Banners mark the efforts:** every timed segment ([Segments](../engine/segments.md)) is marked in the world: arches at the start and finish of each sprint (green) and climb (white with red dots), classic climbs included, a white start line and a chequered finish line across the road, and 1000, 500 and 200 m boards before the finish, so a rider can line an interval up with the terrain. (observed)
 - **ERG wins:** in a workout held in ERG the resistance comes from the workout's target, never from the gradient or the surface. Gradient and rolling resistance then only set the speed the world moves at; the road feel's vibration still plays on rough surfaces, as it adds no load. In SIM (free ride, or a workout with ERG off) the gradient and surface set the resistance.
 
 ## States

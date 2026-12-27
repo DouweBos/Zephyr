@@ -1,10 +1,12 @@
 import Foundation
 
 /// A building or banner you steer by: the Seven Mills, the lighthouse, the belfry, the fort, the beacon, the arches
-/// over the sprint and the climbs, the boats in the harbours.
+/// over the sprints and the climbs with their lines on the road and distance boards, the boats in the harbours.
 nonisolated public struct Landmark: Hashable, Sendable {
   public enum Kind: String, Sendable, CaseIterable {
     case windmill, lighthouse, belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat
+    /// A segment's distance-to-go board in the verge, and the lines painted across the road at its start and finish.
+    case segmentBoard, startLine, finishLine
 
     /// Ground it covers, as a radius in metres: roads keep this far plus their verge from its middle.
     public var footprintM: Double {
@@ -17,12 +19,12 @@ nonisolated public struct Landmark: Hashable, Sendable {
       case .fort: 30
       case .refuge: 7
       case .marketHall: 11
-      case .sprintBanner, .climbBanner, .boat: 0
+      case .sprintBanner, .climbBanner, .boat, .segmentBoard, .startLine, .finishLine: 0
       }
     }
 
     /// Spans the road, posts in its verges.
-    public var spansRoad: Bool { self == .sprintBanner || self == .climbBanner }
+    public var spansRoad: Bool { [.sprintBanner, .climbBanner, .startLine, .finishLine].contains(self) }
   }
 
   public let kind: Kind
@@ -31,13 +33,17 @@ nonisolated public struct Landmark: Hashable, Sendable {
   public let y: Double
   /// Radians counter-clockwise from east, along the road it stands by: its front, toward the road, is on the left.
   public let heading: Double
-  /// For banners, the road's half-width there, metres.
+  /// For banners and lines, the road's half-width there, metres.
   public var spanM = 0.0
+  /// For a segment board, the metres to the finish it reads.
+  public var metresToGo = 0
 }
 
 extension Landmark {
   /// Every landmark on Aeolia.
   public static let aeolia = LandmarkLayout.place(on: .aeolia)
+  /// Segment boards stand this far before a finish, where the segment is long enough to read them.
+  public static let boardMetres = [1000, 500, 200]
 }
 
 /// Where the landmarks go: by a road, a share of the way along it and to one side, pushed clear of every road.
@@ -67,19 +73,6 @@ enum LandmarkLayout {
     (.beacon, "Beacon Hill beacon", .road("Ridgeway", 0.99, side: 14)),
     (.fort, "Fort Havenmouth", .road("Ramparts", 0.18, side: -40)),
     (.refuge, "Col du Vent refuge", .road("Col du Vent, south side", 0.995, side: 16)),
-    (.sprintBanner, "Havenmouth Sprint", .road("The Promenade", 0.2, side: 0)),
-    (.sprintBanner, "Havenmouth Sprint finish", .road("The Promenade", 0.72, side: 0)),
-    (.climbBanner, "Cobbler's Wall", .road("Canal Road", 0.53, side: 0)),
-    (.climbBanner, "Cobbler's Wall top", .road("Canal Road", 0.83, side: 0)),
-    (.climbBanner, "Chapel Wall", .road("Chapel Wall", 0.7, side: 0)),
-    (.climbBanner, "Chapel Wall top", .road("Chapel Wall", 0.96, side: 0)),
-    (.climbBanner, "Fort Street", .road("Fort Street", 0.08, side: 0)),
-    (.climbBanner, "Fort Street top", .road("Fort Street", 0.96, side: 0)),
-    (.climbBanner, "Beacon Hill", .road("Ridgeway", 0.55, side: 0)),
-    (.climbBanner, "Beacon Hill top", .road("Ridgeway", 0.975, side: 0)),
-    (.climbBanner, "Col du Vent", .road("Col du Vent, south side", 0.01, side: 0)),
-    (.climbBanner, "Col du Vent summit", .road("Col du Vent, south side", 0.99, side: 0)),
-    (.climbBanner, "Col du Vent, north side summit", .road("Col du Vent, north side", 0.01, side: 0)),
     // Fishing boats in the harbours.
     (.boat, "Havenmouth boat", .moored(0.22, -9.0, heading: 1.2)),
     (.boat, "Havenmouth boat", .moored(0.3, -9.12, heading: 1.9)),
@@ -92,6 +85,51 @@ enum LandmarkLayout {
   static let clearanceM = 3.0
 
   static func place(on map: WorldMap) -> [Landmark] {
+    planned(on: map) + map.segments.flatMap { marks(for: $0, on: map) }
+  }
+
+  static var boardMetres: [Int] { Landmark.boardMetres }
+  /// A board stands this far past the road's edge.
+  static let boardVergeM = 1.6
+
+  /// A segment's arches (sprints and climbs) and lines at its start and finish, and its distance boards. A reverse
+  /// shares its arches and lines with the forward way.
+  static func marks(for segment: Segment, on map: WorldMap) -> [Landmark] {
+    let road = map.roads[segment.road]
+    let toward = { (metres: Double) in segment.forward ? segment.endM - metres : segment.endM + metres }
+    var out = boardMetres.filter { Double($0) < segment.lengthM * 0.8 }.map { metres -> Landmark in
+      let at = toward(Double(metres))
+      var board = mark(.segmentBoard, "\(segment.name), \(metres) m to go", road: road, metres: at, forward: segment.forward,
+                       side: road.halfWidth(at: at) + boardVergeM)
+      board.metresToGo = metres
+      return board
+    }
+    guard !segment.id.hasSuffix("-reverse") else { return out }
+    let arch: Landmark.Kind? = segment.kind == .sprint ? .sprintBanner : segment.kind == .climb ? .climbBanner : nil
+    for (metres, name, line) in [(segment.startM, segment.name, Landmark.Kind.startLine),
+                                 (segment.endM, "\(segment.name) finish", Landmark.Kind.finishLine)] {
+      if let arch { out.append(mark(arch, name, road: road, metres: metres, forward: segment.forward, side: 0)) }
+      var paint = mark(line, "\(name) line", road: road, metres: metres, forward: segment.forward, side: 0)
+      // As wide as the segment's own road, where a sector narrows to a track.
+      let inward = (line == .startLine) == segment.forward ? 3.0 : -3.0
+      paint.spanM = road.halfWidth(at: metres + inward)
+      out.append(paint)
+    }
+    return out
+  }
+
+  /// On a road at `metres` from its `from` end, facing the way the segment is ridden, `side` metres to its right.
+  static func mark(_ kind: Landmark.Kind, _ name: String, road: Road, metres: Double, forward: Bool, side: Double) -> Landmark {
+    let i = min(road.samples.count - 2, max(0, Int(metres / Route.spacing))), t = metres / Route.spacing - Double(i)
+    let a = road.samples[i], b = road.samples[i + 1]
+    let heading = atan2(b.y - a.y, b.x - a.x) + (forward ? 0 : .pi)
+    let x = a.x + (b.x - a.x) * t + sin(heading) * side, y = a.y + (b.y - a.y) * t - cos(heading) * side
+    var mark = Landmark(kind: kind, name: name, x: x, y: y, heading: heading)
+    if kind.spansRoad { mark.spanM = road.halfWidth(at: metres) }
+    return mark
+  }
+
+  static func planned(on map: WorldMap) -> [Landmark] {
     plan.compactMap { kind, name, spot in
       switch spot {
       case let .point(x, y, heading):
