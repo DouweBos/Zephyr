@@ -47,6 +47,7 @@ Status: observed
 | Island land, shore | real ground to 1.5 km from the road, seabed (−30 m) by 2.3 km, shoreline ±700 m | convention: Zephyr |
 | Island placement | feet at (13.6, 7.0), (15.4, −2.6), (−1.2, 13.2), (−9.0, −10.6) km; at least 1.2 km of sea to Aeolia, 3 km between islands | convention: Zephyr |
 | Bridges | 5–7.5 km, at most 6% | convention: Zephyr |
+| Climb and bridge road half-width | 3.0 m, two lanes with no cycle lanes | convention: Zephyr |
 | Road feel peak | cobbles 55%, gravel 25%, boardwalk 25%, bricks 20%, rough asphalt 15% | ratios [E12] [E13] [E14]; scale convention: Zephyr |
 | Road feel speed | 20% of the peak at walking pace, rising linearly to all of it at 30 km/h; off under 1 m/s | [E15]; floor convention: Zephyr |
 | Road feel steps | 5%, at most once a second, only on change | convention: Zephyr (each extra page can feel like a resistance spike on a NEO) |
@@ -134,7 +135,7 @@ Status: observed
 - [Engine] Given the bundled climbs, when their roads are measured, then each matches its published length, gain and average gradient within 5%, 3% and 0.6 points. test `ClimbIslandTests.swift#climbsMatchTheirPublishedFigures`
 - [Engine] Given the climb islands, when their land is mapped, then each stands at least 1.2 km of sea off Aeolia and 3 km from the others. test `ClimbIslandTests.swift#islandsStandApartInTheSea`
 - [Engine] Given a climb island, when its ground is read along its road, then it meets the road within 6 m nearly everywhere. test `ClimbIslandTests.swift#theGroundRisesWithTheClimb`
-- [Engine] Given each island, when its roads are traced, then a bridge of 3–9 km at no more than 6% joins its bridgehead to its foot, and its top is a dead end. test `ClimbIslandTests.swift#bridgesJoinEachClimbToItsBridgehead`
+- [Engine] Given each island, when its roads are traced, then a bridge of 3–9 km at no more than 6% joins its bridgehead to its foot, both are two-lane roads 3 m to a side, and its top is a dead end. test `ClimbIslandTests.swift#bridgesJoinEachClimbToItsBridgehead`
 - [Engine] Given a bridge deck, when the ground under it is read, then it's still the sea; under a causeway it's the road. test `ClimbIslandTests.swift#theSeaStaysUnderABridgeDeck`
 - [Engine] Given a classic-climb route, when it's ridden, then it tops out at the climb's full gain above its foot. test `ClimbIslandTests.swift#classicRoutesRideTheRealClimb`
 - [Engine] Given the Koppenberg, when its route's surfaces are read, then its climb is a named cobbled sector. test `ClimbIslandTests.swift#theKoppenbergIsCobbled`

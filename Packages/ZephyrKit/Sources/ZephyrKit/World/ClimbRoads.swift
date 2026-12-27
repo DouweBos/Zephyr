@@ -35,7 +35,7 @@ nonisolated extension ClimbIsland {
         SurfaceStretch(startM: s.startM * scale, endM: s.endM * scale, surface: s.surface,
                        name: s.surface == .cobbles && s.endM > Self.length(climb) * 0.4 ? island.climb.name : nil)
       }
-      up.surfaces = SurfaceLayout.cover(laid, length: up.lengthM)
+      up.lay(laid)
       roads.append(up)
     }
     return (roads, decks)
@@ -52,7 +52,7 @@ nonisolated extension ClimbIsland {
     let heights = RoadBuilder.steadyProfile(line, start: head.elevationM, end: foot.elevationM)
     let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
     var road = Road(id: id, name: bridgeName, from: bridgehead, to: footJunction, samples: samples)
-    road.surfaces = SurfaceLayout.cover([], length: road.lengthM)
+    road.lay([])
     return road
   }
 
@@ -72,6 +72,19 @@ nonisolated extension ClimbIsland {
       while k < walked.count - 2, walked[k + 1] < target { k += 1 }
       let span = max(1e-9, walked[k + 1] - walked[k]), w = min(1, max(0, (target - walked[k]) / span))
       return RoadSample(x: p.0, y: p.1, elevationM: samples[k].elevationM + (samples[k + 1].elevationM - samples[k].elevationM) * w)
+    }
+  }
+}
+
+nonisolated extension Road {
+  /// Mountain passes and their bridges are two-lane roads, narrower than Aeolia's main roads.
+  static let climbHalfWidth = 3.0
+
+  mutating func lay(_ laid: [SurfaceStretch]) {
+    halfWidth = Self.climbHalfWidth
+    surfaces = SurfaceLayout.cover(laid, length: lengthM).map {
+      SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
+                     halfWidth: min(halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
     }
   }
 }

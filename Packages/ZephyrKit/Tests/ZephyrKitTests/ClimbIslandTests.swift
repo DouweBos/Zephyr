@@ -62,6 +62,9 @@ struct ClimbIslandTests {
       #expect((world.decks[bridge.id] != nil) == island.bridge.isDeck)
       #expect(world.departures(from: island.topJunction).count == 1, "the top is a dead end")
       #expect(climb.samples.last!.elevationM - climb.samples[0].elevationM > 50)
+      for road in [bridge, climb] {
+        #expect(road.surfaces.allSatisfy { $0.halfWidth <= Road.climbHalfWidth }, "\(road.name) is a two-lane road")
+      }
     }
   }
 
