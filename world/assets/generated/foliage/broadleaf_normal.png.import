@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbndlbwmirvq2"
-path.s3tc="res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.s3tc.ctex"
-path.etc2="res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.etc2.ctex"
+path.bptc="res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.bptc.ctex"
+path.astc="res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/generated/foliage/broadleaf_normal.png"
-dest_files=["res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.s3tc.ctex", "res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.etc2.ctex"]
+dest_files=["res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.bptc.ctex", "res://.godot/imported/broadleaf_normal.png-ee44040ff4ad8c9a83497fa07e20b82e.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

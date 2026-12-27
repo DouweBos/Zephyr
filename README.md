@@ -89,7 +89,7 @@ WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / re
 
 Run the **Release** workflow on `main` with a `beta` or `production` channel. The version comes from the pending `.changeset/*.md` files (`"zephyr": minor` or `patch`); the build number is the run number.
 
-- **Mac:** `fastlane mac release publish:false` builds, signs with Developer ID, notarizes and writes the zip, DMG and Sparkle appcast (signed with the Sparkle key) that houwert.dev/zephyr/updates serves. The build bundles Zephyr World: the workflow installs Godot 4.8 and its macOS export template (`world/tools/install-godot.sh`, checksummed) and fetches the Poly Haven assets, caching both and the world's GPU imports.
+- **Mac:** `fastlane mac release publish:false` builds, signs with Developer ID, notarizes and writes the zip, DMG, Sparkle appcast (signed with the Sparkle key) and deltas from the last two releases that houwert.dev/zephyr/updates serves; the world's Poly Haven pack is cached by its own fingerprint so it stays byte-identical and the deltas skip it. The build bundles Zephyr World: the workflow installs Godot 4.8 and its macOS export template (`world/tools/install-godot.sh`, checksummed) and fetches the Poly Haven assets, caching both and the world's GPU imports.
 - **iPhone:** `fastlane ios testflight` builds with the App Store profile from match and uploads to TestFlight, in parallel and with the same version and build number.
 - **Publish:** once both pass, `fastlane mac publish` tags the version, creates the GitHub release with the Mac assets and, for production, rolls the changesets into `CHANGELOG.md`.
 

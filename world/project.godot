@@ -8,6 +8,10 @@ config/name="Zephyr World"
 run/main_scene="res://scenes/world.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[autoload]
+
+AssetPack="*res://scripts/asset_pack.gd"
+
 [display]
 
 window/size/viewport_width=1600
@@ -29,6 +33,8 @@ environment/ssao/quality=3
 environment/ssil/quality=2
 global_illumination/sdfgi/probe_ray_count=2
 global_illumination/gi/use_half_resolution=true
+textures/vram_compression/import_s3tc_bptc=false
+textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
@@ -41,5 +47,7 @@ view_position={
 
 texture={
 "compress/mode": 2,
+"compress/high_quality": true,
+"compress/high_quality_mode": 0,
 "mipmaps/generate": true
 }

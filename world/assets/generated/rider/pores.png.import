@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://catfoccvcymi0"
-path.s3tc="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.s3tc.ctex"
-path.etc2="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.etc2.ctex"
+path.bptc="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.bptc.ctex"
+path.astc="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/generated/rider/pores.png"
-dest_files=["res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.s3tc.ctex", "res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.etc2.ctex"]
+dest_files=["res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.bptc.ctex", "res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -151,7 +151,8 @@ platform :mac do
     disk_image = make_disk_image(app, version)
     notarize(package: disk_image, api_key: api_key, bundle_id: APP_ID, print_log: true)
 
-    assets = [archive, appcast, disk_image]
+    # Deltas from the last releases: an update downloads what changed, never the unchanged world assets.
+    assets = [archive, appcast, disk_image] + Dir[File.join(feed, "*.delta")].sort
     if publish
       publish_release(version, channel, notes, pending, assets)
     else
@@ -208,20 +209,27 @@ platform :mac do
     push_to_git_remote(remote: "origin", local_branch: "main", remote_branch: "main", tags: false)
   end
 
-  # Carries the previous appcast forward and adds this release, signed with the Sparkle key.
+  # Carries the previous appcast forward and adds this release, signed with the Sparkle key, with deltas from the
+  # last DELTAS releases' archives (fetched into the feed for generate_appcast to diff against).
+  DELTAS = 2
   def update_appcast(feed, version, channel, notes)
-    previous = sh("gh", "release", "list", "--repo", REPO, "--exclude-drafts", "--limit", "1",
-                  "--json", "tagName", "-q", ".[0].tagName", log: false).strip
-    unless previous.empty?
-      sh("gh", "release", "download", previous, "--repo", REPO, "--pattern", "appcast.xml", "--dir", feed) do |status, _|
-        UI.important("No appcast on #{previous}; starting a new one") unless status.success?
+    recent = sh("gh", "release", "list", "--repo", REPO, "--exclude-drafts", "--limit", DELTAS.to_s,
+                "--json", "tagName", "-q", ".[].tagName", log: false).split
+    unless recent.empty?
+      sh("gh", "release", "download", recent.first, "--repo", REPO, "--pattern", "appcast.xml", "--dir", feed) do |status, _|
+        UI.important("No appcast on #{recent.first}; starting a new one") unless status.success?
+      end
+    end
+    recent.each do |tag|
+      sh("gh", "release", "download", tag, "--repo", REPO, "--pattern", "Zephyr-*.zip", "--dir", feed) do |status, _|
+        UI.important("No archive on #{tag}; no delta from it") unless status.success?
       end
     end
 
     escaped = notes.map { |line| "<li>#{CGI.escapeHTML(line)}</li>" }.join
     File.write(File.join(feed, "Zephyr-#{version}.html"), "<ul>#{escaped}</ul>\n")
 
-    args = [sparkle_tool("generate_appcast"), "--download-url-prefix", DOWNLOADS, "--embed-release-notes", "--maximum-deltas", "0"]
+    args = [sparkle_tool("generate_appcast"), "--download-url-prefix", DOWNLOADS, "--embed-release-notes", "--maximum-deltas", DELTAS.to_s]
     args += ["--channel", "beta"] if channel == "beta"
     key = ENV["SPARKLE_PRIVATE_KEY"].to_s
     if key.empty?
