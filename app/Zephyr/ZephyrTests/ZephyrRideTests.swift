@@ -87,6 +87,16 @@ struct ZephyrRideTests {
         #expect(trainer.roadFeel.isOff)
     }
 
+    @Test func roughRoadsShakeTheCameraAndBike() {
+        let times = stride(from: Float(0), to: 1, by: 1 / 60)
+        #expect(times.allSatisfy { WorldScene.shake(.asphalt, speed: 10, time: $0) == .zero })
+        let cobbles = times.map { abs(WorldScene.shake(.cobbles, speed: 10, time: $0).y) }
+        let gravel = times.map { abs(WorldScene.shake(.gravel, speed: 10, time: $0).y) }
+        #expect((cobbles.max() ?? 0) > 0.003 && (cobbles.max() ?? 1) <= 0.0061)
+        #expect((gravel.max() ?? 0) < (cobbles.max() ?? 0))
+        #expect(times.allSatisfy { WorldScene.shake(.cobbles, speed: 0, time: $0) == .zero })
+    }
+
     @Test func aSavedRideKeepsItsDistanceAndClimbing() throws {
         let setupRide = try ride(on: "beech-hills")
         let ride = setupRide.ride, trainer = setupRide.trainer, app = setupRide.app

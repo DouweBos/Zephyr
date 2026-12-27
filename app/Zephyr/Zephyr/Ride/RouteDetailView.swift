@@ -35,6 +35,7 @@ struct RouteDetailView: View {
                 } else if let route {
                     overview(route)
                     climbs(route)
+                    if !route.surfaceShares.isEmpty { surfaces(route) }
                 }
                 TrainerPairingView(trainer: app.trainer).card()
             }
@@ -89,9 +90,12 @@ struct RouteDetailView: View {
                     .foregroundStyle(Theme.textSecondary)
                 ElevationProfileView(route: route, range: matched.startM...(matched.startM + matched.distanceM),
                                      placements: matched.placements, height: 160)
+                SurfaceStripView(route: route, range: matched.startM...(matched.startM + matched.distanceM))
             } else {
                 ElevationProfileView(route: route, height: 160)
+                SurfaceStripView(route: route)
             }
+            if !route.surfaceShares.isEmpty { SurfaceSharesView(route: route) }
         }
         .card()
     }
@@ -113,6 +117,27 @@ struct RouteDetailView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+        }
+        .card()
+    }
+
+    /// The named sectors off the asphalt, in the order they're ridden.
+    private func surfaces(_ route: Route) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Surfaces").font(.headline).foregroundStyle(Theme.textPrimary)
+            ForEach(route.surfaces.filter { $0.name != nil }, id: \.startM) { sector in
+                HStack {
+                    Image(systemName: sector.surface.symbol).foregroundStyle(sector.surface.color).accessibilityHidden(true)
+                    Text(sector.name ?? "").font(.rowTitle).foregroundStyle(Theme.textPrimary)
+                    Text("at \(Format.km(sector.startM))").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Text("\(sector.surface.title) · \(Format.km(sector.lengthM))").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text("Rough surfaces roll slower; a Tacx NEO shakes the bike for them.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
         }
         .card()
     }

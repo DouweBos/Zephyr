@@ -86,6 +86,7 @@ struct RideScreen: View {
                     .init(label: "Grade", value: String(format: "%.1f", ride.grade * 100), unit: "%")
                 ])
             }
+            SurfaceAnnouncer { ride.stretch }
             Spacer()
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
@@ -104,6 +105,7 @@ struct RideScreen: View {
                 }
                 ElevationProfileView(route: ride.route, range: profileWindow, placements: ride.workout?.placements ?? [],
                                      position: ride.distance, height: 54)
+                SurfaceStripView(route: ride.route, range: profileWindow, height: 4)
             }
             .padding(Theme.Spacing.md)
             .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))

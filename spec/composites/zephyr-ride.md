@@ -11,14 +11,16 @@ Riding indoors through Zephyr's own 3D world on the Mac's big screen: Aeolia, on
 
 Status: observed
 
-1. **Route picker** (sidebar item "Zephyr Ride"): a "Ride a workout" card when a workout is waiting (today's planned ride, or one sent from its detail), a **Free ride** card ("Roam Aeolia from Market Square"), style chips (All, Flats, Coast, Hills, Alpine) and a grid of route cards. Each card has the route's name, style, distance, elevation gain, a small elevation profile and an estimated time at the rider's FTP.
-2. **Route detail:** a large elevation profile with the climbs marked (length, average and maximum gradient), and Start. Routes are loops through the island's junctions: riding on past the finish starts the next lap. With a workout, the workout's intervals are drawn over the profile where they'll fall, and the route is chosen so the hard intervals land on climbs.
+1. **Route picker** (sidebar item "Zephyr Ride"): a "Ride a workout" card when a workout is waiting (today's planned ride, or one sent from its detail), a **Free ride** card ("Roam Aeolia from Market Square"), style chips (All, Flats, Coast, Hills, Alpine) and a grid of route cards. Each card has the route's name, style, distance, elevation gain, a small elevation profile with a strip under it coloured where the road leaves asphalt, its roughest surface when there's at least 1 km of it ("Cobbles 4.1 km"), and an estimated time at the rider's FTP. Two routes are built round surfaces: the Polder Classic (cobbles, bricks and the boardwalk) and the Pinewood Gravel.
+2. **Route detail:** a large elevation profile with the climbs marked (length, average and maximum gradient), the surface strip under it with how much of each surface, a Surfaces card listing the named sectors (Cobbler's Wall, Harbour Setts, Marsh Boardwalk, Pinewood Gravel…) with where they start, their surface and length, and Start. Routes are loops through the island's junctions: riding on past the finish starts the next lap. With a workout, the workout's intervals are drawn over the profile where they'll fall, and the route is chosen so the hard intervals land on climbs.
 3. **Riding (full screen):**
    - The world fills the window: the road ahead from a chase camera behind the rider's avatar. The avatar's legs turn with the cadence.
    - Top-left in glass: power, heart rate, cadence, speed.
    - Top-right in glass: distance, elevation gained, elapsed time. (observed)
    - Beside them in glass, the **group**: the riders nearest you front to back, each with their name, W/kg and the gap to you in seconds ("+4s" ahead, "−12s" behind, "0s" level, minutes past a minute); your own row ("You") lit. While you ride in someone's draft a wind symbol and the share of drag saved ("34%") show in its header. (observed)
-   - Bottom: the route's elevation profile with the rider's position, the upcoming gradient, and "Climb: 2.4 km at 6%" when a climb is close.
+   - Under the numbers, for 4 s after the rider rolls onto a new surface other than asphalt, a glass chip names it and its sector ("Cobbles · Cobbler's Wall").
+   - On rough surfaces the camera and the rider's bike buzz a few millimetres (up to 6 mm on cobbles at 30 km/h, scaled like the road feel); both worlds draw it from the same transforms.
+   - Bottom: the route's elevation profile, with its surface strip, and the rider's position, the upcoming gradient, and "Climb: 2.4 km at 6%" when a climb is close.
    - Free ride: above the profile, the next junction's name, the distance to it, and three turn buttons (left, straight on, right), the chosen one lit. Straight on is the default at each junction.
    - With a workout: the current interval, its target and countdown, and the next interval, as in [Indoor ride](indoor-ride.md).
    - Controls in glass (pause, ERG/SIM, camera, end), hidden after 3 s without pointer movement.
@@ -52,7 +54,7 @@ Status: observed
 | ----- | ---------- |
 | No trainer | Route picker usable; Start reads "Pair a trainer to ride" and opens pairing |
 | Free ride (SIM) | The trainer follows the gradient and the surface's rolling resistance; speed comes from power, gradient and surface |
-| Rough surface | Cobbles, gravel, bricks, boardwalk or rough asphalt slow the rider; a Tacx NEO shakes the bike for it |
+| Rough surface | Cobbles, gravel, bricks, boardwalk or rough asphalt slow the rider; a Tacx NEO shakes the bike for it; the surface chip names it on the way in |
 | Workout (ERG) | The trainer holds the target; the world moves at the speed that power gives on the gradient |
 | All-out step | Trainer released, as in the indoor ride |
 | Paused | The world stops; the trainer is released |
@@ -71,6 +73,9 @@ Status: observed
 - [Mac] Given power, when the ride runs, then the rider moves along the road at the speed the power model gives. test `ZephyrRideTests.swift#powerMovesTheRiderAlongTheRoad`
 - [Mac] Given a steady rider, when they ride with the group, then the group rides round them, they ride in its draft at less drag, the rider list has everyone with you in it, and in SIM the trainer's wind resistance drops by the draft in 5% steps. test `ZephyrRideTests.swift#theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt` (observed)
 - [Mac] Given the group, when the list shows, then it runs front to back with your row lit, gaps read "+" ahead and "−" behind, and the draft badge shows only from 5%. preview `Rider list, drafting`, preview `Rider list, in the wind`, test `ZephyrRideTests.swift#gapsReadAheadPlusBehindMinus` (observed)
+- [Mac] Given a route with surfaces, when its card or detail shows, then the strip marks each stretch off asphalt in its colour and the detail lists the shares and named sectors. preview `Surface strip and shares`, preview `Route detail`
+- [Mac] Given riding, when the rider rolls onto a new surface other than asphalt, then a chip names it (and its sector) for 4 s; back on asphalt it goes. preview `Surface chip`
+- [Mac] Given a rough surface, when the rider rides it, then the camera and bike buzz vertically, up to 6 mm on cobbles, less on gravel, not at all on asphalt or standing still. test `ZephyrRideTests.swift#roughRoadsShakeTheCameraAndBike`
 - [Mac] Given a stretch of cobbles, gravel, bricks, boardwalk or rough asphalt, when the rider rides it, then its Crr slows them and goes to the trainer with the grade, and the road feel for it and their speed goes to the trainer; pausing turns the road feel off. test `ZephyrRideTests.swift#theSurfaceSetsRollingResistanceAndRoadFeel`
 - [Mac] Given a bend, when a rider rides through it, then rider and bike lean into it together by the angle that balances the turn, atan(v²/(g·r)) with r from the road's heading 6 m either side, never past 35° (a dry road's grip runs out near 38°), rolling in and out with a 0.35 s time constant; each rider of the group leans for their own stretch of road, and both worlds draw it from the same transforms. test `CorneringLeanTests.swift#leansByTheAngleThatBalancesTheTurn`, test `CorneringLeanTests.swift#neverLeansPastTheTyresGrip`, test `CorneringLeanTests.swift#rollsIntoTheBendSmoothly`, test `CorneringLeanTests.swift#readsTheRoadsCurvature`
 - [Mac] Given a workout, when it's matched to a route, then its hard intervals fall on climbs where the route has them. test `RideTests.swift#hardIntervalsLandOnClimbs`
@@ -112,11 +117,12 @@ Status: observed
 
 ## Open questions
 
-- How many routes at launch? Twelve loops through the island, three per style, 15 to 63 km. Owner: Douwe.
+- How many routes at launch? Fourteen loops through the island: three per style, 15 to 63 km, and the two surface routes. Owner: Douwe.
+- Should routes get a Gravel or Cobbles filter chip beside the styles, as Zwift tags them? Owner: Douwe.
 - Where should free rides start: always Market Square, or where the last one ended? Owner: Douwe.
 - Should the Garmin Edge remote also drive Zephyr Ride? Owner: Douwe.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/Components/RiderListCard.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/Components/RoadSurfaceViews.swift`, `app/Zephyr/Zephyr/Components/RiderListCard.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
 - iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`

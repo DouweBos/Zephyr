@@ -33,6 +33,7 @@ final class WorldScene {
     private var buildingGrass: Set<GrassKey> = []
     private var cameraOffset: SIMD3<Float>?
     private var crank: Float = 0
+    private var shakeClock: Float = 0
     private var posture = SaddlePosture()
     private var lean = CorneringLean()
 
@@ -111,7 +112,10 @@ final class WorldScene {
         let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
         let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
         let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane
-        avatar.root.look(at: target, from: position, relativeTo: nil)
+        // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
+        shakeClock += dt
+        let shake = Self.shake(route.surface(at: distance), speed: speed, time: shakeClock)
+        avatar.root.look(at: target + shake * 0.5, from: position + shake, relativeTo: nil)
         lean.update(speed: speed, curvature: route.curvature(at: distance), dt: Double(dt))
         avatar.lean(lean.angle)
         crank += Float(cadence / 60 * 2 * .pi) * dt
@@ -142,7 +146,7 @@ final class WorldScene {
         var current = position + eased
         // Never under the hillside beside a climb.
         current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
-        camera.look(at: look, from: current, relativeTo: nil)
+        camera.look(at: look + shake * 0.6, from: current + shake * 1.4, relativeTo: nil)
         sky.position = current
         sun.position = position
     }
@@ -231,6 +235,15 @@ final class WorldScene {
                         riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } },
                         standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
                         sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) })
+    }
+
+    /// A vertical jitter for the surface: up to 6 mm on cobbles at 30 km/h, scaled like its road feel, from sines at
+    /// 17–31 Hz that never line up into a visible rhythm.
+    static func shake(_ surface: RoadSurface, speed: Double, time: Float) -> SIMD3<Float> {
+        let strength = Float(RoadFeel.on(surface, speed: speed).intensity) / 55
+        guard strength > 0 else { return .zero }
+        let buzz = sin(time * 2 * .pi * 17) * 0.5 + sin(time * 2 * .pi * 23.7 + 1.3) * 0.3 + sin(time * 2 * .pi * 31.1 + 2.1) * 0.2
+        return SIMD3(0, buzz * 0.006 * strength, 0)
     }
 
     func cycleCamera() {

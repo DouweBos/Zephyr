@@ -132,6 +132,7 @@ struct RouteCard: View {
             }
             Text(route.name).font(.headline).foregroundStyle(Theme.textPrimary)
             ElevationProfileView(route: route, height: 56)
+            SurfaceStripView(route: route, height: 4)
             HStack(spacing: Theme.Spacing.lg) {
                 Label(Format.km(route.lengthM), systemImage: "arrow.left.and.right")
                 Label("\(Int(route.gainM)) m", systemImage: "arrow.up.right")
@@ -139,6 +140,11 @@ struct RouteCard: View {
             }
             .font(.monoCaption)
             .foregroundStyle(Theme.textSecondary)
+            if let roughest = route.surfaceShares.first, roughest.metres >= 1000 {
+                Label("\(roughest.surface.title) \(Format.km(roughest.metres))", systemImage: roughest.surface.symbol)
+                    .font(.monoCaption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
         .card()
         .accessibilityElement(children: .combine)
