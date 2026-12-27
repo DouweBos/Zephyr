@@ -20,7 +20,8 @@ struct RideFeatureSnapshotTests {
 
     @Test func theWorkoutPickerRenders() throws {
         let app = AppSession.mock()
-        let today = try #require(app.todaysRideToStart)
+        let session = try #require(app.plannedRideThisWeek)
+        let today = (template: try #require(session.rideTemplate), session: session)
         try Self.render(RideWorkoutPicker(today: today, isRidingWorkout: false, start: { _, _ in }, dropToFreeRide: {}, close: {})
             .padding().background(Theme.World.sky), name: "ride-workout-picker", size: CGSize(width: 480, height: 620))
         try Self.render(RideWorkoutPicker(today: nil, isRidingWorkout: true, start: { _, _ in }, dropToFreeRide: {}, close: {})

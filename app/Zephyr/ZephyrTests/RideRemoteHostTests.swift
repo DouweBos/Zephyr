@@ -91,7 +91,7 @@ struct RideRemoteSnapshotTests {
     @Test func aFinishedWorkoutSummaryRenders() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide })
+        let session = try #require(app.plannedRideThisWeek)
         await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 230)

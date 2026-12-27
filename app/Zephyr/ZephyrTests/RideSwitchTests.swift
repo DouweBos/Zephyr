@@ -26,7 +26,8 @@ struct RideSwitchTests {
         self.ride(seconds: 120, ride, from: &clock)
         #expect(trainer.target == nil && trainer.simulationWrites > 0)
 
-        let today = try #require(app.todaysRideToStart)
+        let session = try #require(app.plannedRideThisWeek)
+        let today = (template: try #require(session.rideTemplate), session: session)
         app.startWorkoutInRide(today.template, session: today.session)
         #expect(ride.isRidingWorkout && ride.title == today.template.name)
         // The first target is reached over five seconds from the 160 W being ridden, never in one jump.

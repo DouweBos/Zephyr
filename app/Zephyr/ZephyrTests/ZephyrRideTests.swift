@@ -219,17 +219,19 @@ struct ZephyrRideTests {
 
     @Test func todaysRideOpensInTheWorldOnItsRoute() async throws {
         let app = AppSession.mock()
-        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide })
+        let session = try #require(app.plannedRideThisWeek)
         app.rideSession(session)
         #expect(app.selectedTab == .zephyrRide)
         #expect(app.zephyrRideWorkout?.session?.id == session.id)
         #expect(app.takeZephyrRideWorkoutToOpen())
         #expect(!app.takeZephyrRideWorkoutToOpen())
         #expect(app.ride == nil)
-        // The menu and -ZephyrAction startRide go the same way.
-        app.clearZephyrRideWorkout()
-        await app.handle(.startRide)
-        #expect(app.zephyrRideWorkout?.session?.id == session.id)
+        // The menu and -ZephyrAction startRide go the same way (on a day with a ride).
+        if app.training.todaysSessions.contains(where: { $0.id == session.id }) {
+            app.clearZephyrRideWorkout()
+            await app.handle(.startRide)
+            #expect(app.zephyrRideWorkout?.session?.id == session.id)
+        }
         // Straight onto the best route, carrying the planned session to the saved ride.
         await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
         app.zephyrRide?.worldLoading(.ready)
@@ -240,7 +242,7 @@ struct ZephyrRideTests {
     @Test func aFinishedWorkoutCompletesTheSessionAndFeedsTheLoad() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned })
+        let session = try #require(app.plannedRideThisWeek)
         let fatigue = app.training.today?.fatigue ?? 0
         await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
         app.zephyrRide?.worldLoading(.ready)
