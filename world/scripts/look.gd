@@ -7,8 +7,8 @@ const GEN := "res://assets/generated/"
 ## Each tree gives way to its lighter mid model LOD_NEAR out and to its impostor LOD_DISTANCE out, crossing over in
 ## dithered bands LOD_MARGIN deep; impostors and their shadow cards are grouped in cells of LOD_CELL metres, the full and
 ## mid models in cells of NEAR_CELL, each only drawn while it could hold a tree within its reach.
-const LOD_NEAR := 30.0
-const LOD_DISTANCE := 75.0
+const LOD_NEAR := 24.0
+const LOD_DISTANCE := 60.0
 const LOD_MARGIN := 12.0
 const LOD_CELL := 64.0
 const NEAR_CELL := 24.0

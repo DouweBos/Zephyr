@@ -5,13 +5,15 @@ extends Node3D
 
 const CHUNK := 16.0
 const CARD_RADIUS := 104.0
-const CLUMP_RADIUS := 26.0
+const CLUMP_RADIUS := 16.0
 const BIG_RADIUS := 260.0
 const FAR_RADIUS := 720.0
 const FAR_CHUNK := 64.0
 const FARM_RADIUS := 420.0
-const TREE_SHADOW_RADIUS := 260.0
-const SHADOW_RADIUS := 48.0
+const TREE_SHADOW_RADIUS := 150.0
+const SHADOW_RADIUS := 24.0
+const BIG_SHADOW_RADIUS := 80.0
+const BIG_FADE := 160.0
 const BUILDS_PER_FRAME := 6
 ## Level 0 and level 1 tiles: their size and cells.
 const LEVELS := [[256.0, 64], [256.0, 16]]
@@ -179,7 +181,7 @@ func _build(layer: int, key: Vector2i) -> void:
 		Layer.CLUMPS:
 			_clumps(node, origin, rng)
 		Layer.BIG:
-			_big(node, origin, rng)
+			_big(node, origin, rng, _distance(key, size))
 		Layer.FAR:
 			_far(node, origin, rng, _distance(key, size))
 		Layer.FARM:
@@ -188,7 +190,7 @@ func _build(layer: int, key: Vector2i) -> void:
 
 func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
 	var cards: Array = []
-	for i in int(CHUNK * CHUNK * 3.2):
+	for i in int(CHUNK * CHUNK * 2.6):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
 		var s := _ground(x, z, rng)
@@ -217,6 +219,7 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			row = crop[0]
 			size = rng.randf_range(crop[1], crop[2])
 			dryness = crop[3]
+		size *= 1.1
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
 		cards.append([Transform3D(basis, Vector3(x, s[0] - 0.04, z)),
 			Color(row, dryness, rng.randf(), 0)])
@@ -273,7 +276,7 @@ func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 
 
 ## Shrubs in clumps along the field edges and the road, and the odd mossy stone.
-func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
+func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
 	var groups := {}
 	for i in 40:
 		var x := origin.x + rng.randf() * BIG_CHUNK
@@ -294,8 +297,9 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 			var size := rng.randf_range(0.3, 0.8)
 			_add(groups, stones[rng.randi() % stones.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.15 * size, z)))
+	# Past BIG_SHADOW_RADIUS a shrub's shadow is a few pixels; past BIG_FADE it is gone into the field's own texture.
 	for m in groups:
-		_instances(node, m, groups[m], true, 0.0)
+		_instances(node, m, groups[m], near < BIG_SHADOW_RADIUS, BIG_FADE)
 
 
 ## Woods where the noise rises, lone trees and thickets elsewhere; conifers take over with height.

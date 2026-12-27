@@ -4,7 +4,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform float rows = 4.0;
 uniform float crop = 0.72;
 uniform vec3 tint : source_color = vec3(0.72, 1.0, 0.5);
@@ -16,16 +16,32 @@ uniform float sway = 0.08;
 uniform float translucency = 0.55;
 // The rider's camera, set each frame: the shadow passes' own camera is the sun's, which would thin the near cards.
 global uniform vec3 view_position;
-uniform float thin_from = 40.0;
+uniform float thin_from = 24.0;
 uniform float thin_to = 100.0;
-uniform float thin_keep = 0.4;
+uniform float thin_keep = 0.3;
+// Past single_from (across a band of instances single_band deep) each card is one quad turned to the eye, wider,
+// instead of three crossed: a third of the overdraw for the same cover.
+uniform float single_from = 14.0;
+uniform float single_band = 8.0;
+uniform float single_widen = 1.6;
 
 varying float row_v;
 varying float variation;
 
 void vertex() {
+	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float single = step(fract(INSTANCE_CUSTOM.b * 7.31), (distance(origin, view_position) - single_from) / single_band);
+	if (single > 0.5) {
+		if (VERTEX_ID >= 6) {
+			VERTEX = vec3(0.0);
+		} else {
+			vec2 to_eye = normalize(view_position.xz - origin.xz + vec2(1e-4));
+			vec3 right = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(-to_eye.y, 0.0, to_eye.x));
+			VERTEX.xz = right.xz * VERTEX.x * single_widen;
+		}
+	}
 	// Far off, a meadow needs fewer, wider cards: the rest shrink into the ground across a band of instances.
-	float far = smoothstep(thin_from, thin_to, distance((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, view_position));
+	float far = smoothstep(thin_from, thin_to, distance(origin, view_position));
 	float kept = mix(1.0, thin_keep, far);
 	float shrink = clamp((kept - INSTANCE_CUSTOM.b) / 0.08, 0.0, 1.0);
 	VERTEX.y *= shrink;
