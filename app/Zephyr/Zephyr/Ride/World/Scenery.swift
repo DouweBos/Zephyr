@@ -12,7 +12,7 @@ import ZephyrKit
 nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
-    case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat
+    case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
 }
 
 nonisolated struct SceneryInstance: Sendable {

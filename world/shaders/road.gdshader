@@ -112,11 +112,14 @@ void fragment() {
 		nmap = textureGrad(brick_normal, b_uv, bdx, bdy).rgb;
 		rough = 0.82 - 0.1 * tracks;
 	} else if (paved && lane_road) {
-		// A country lane: a faded broken centre line, the tarmac fraying into a grass verge past 3 m.
+		// A country lane: a faded broken centre line, the tarmac fraying into a stony shoulder past 3 m, dusty
+		// earth and grit with only tufts of dry grass, so it sits on meadow, scree and limestone alike.
 		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / 6.0), 0.3) * (0.25 + 0.3 * wear);
 		albedo = mix(albedo, line_color, centre);
 		float fray = smoothstep(2.85, 3.15, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35);
-		vec3 verge = mix(vec3(0.2, 0.16, 0.11), vec3(0.15, 0.2, 0.07) * (0.7 + 0.6 * wear), smoothstep(3.1, 3.7, across));
+		vec3 grit = mix(vec3(0.16, 0.14, 0.11), vec3(0.27, 0.25, 0.21), noise(vec2(x, along) * 4.0));
+		float tufts = smoothstep(0.62, 0.8, noise(vec2(x, along) * 0.9)) * smoothstep(3.4, 4.2, across);
+		vec3 verge = mix(grit, vec3(0.24, 0.24, 0.13) * (0.7 + 0.6 * wear), tufts * 0.6);
 		albedo = mix(albedo, verge * (0.8 + 0.4 * noise(vec2(x, along) * 3.0)), fray);
 		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), fray * 0.6);
 		rough = mix(rough, 0.95, fray);

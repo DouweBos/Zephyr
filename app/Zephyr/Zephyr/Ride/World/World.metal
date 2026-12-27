@@ -273,9 +273,11 @@ void roadSurface(realitykit::surface_parameters params) {
     color = mix(color, clay, half(path));
     roughness = mix(roughness, 0.9h, half(path));
     color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(pathEnd, pathEnd + 0.05, across)));
-    // A lane's tarmac frays into a grass verge.
+    // A lane's tarmac frays into a stony shoulder, earth and grit with tufts of grass, that suits any ground beside it.
     float verge = laneRoad && (kind == 0 || kind == 1) ? smoothstep(2.9, 3.4, across + (fbm(wp.xz * 0.7) - 0.5) * 0.4) : 0.0;
-    color = mix(color, paint(params, Paint::grass) * half(0.75 + 0.3 * grain), half(verge));
+    half3 grit = mix(paint(params, Paint::dirt), paint(params, Paint::rock), half(0.35 + 0.3 * grain));
+    float tufts = smoothstep(0.6, 0.8, fbm(wp.xz * 0.9)) * smoothstep(3.4, 4.2, across);
+    color = mix(color, mix(grit, paint(params, Paint::grassDry) * 0.8h, half(tufts * 0.6)), half(verge));
 
     // Relief from the photos' normal maps: the asphalt's aggregate and the pavers' joints catch the low sun.
     float3 relief = unpackNormal(params.textures().normal(), asphaltUV);

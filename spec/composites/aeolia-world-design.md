@@ -135,6 +135,7 @@ Status: observed
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Town variety: harbour, market, village and hamlet characters; terraced streets, town houses, warehouses, cottages; painted fronts in Zephyr World | built |
 | Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
+| Far scenery: woods, towns and landmarks out to the horizon | built |
 | Vineyards ground cover | planned |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery (forest to the tree line, kilometre stones, hairpin signs, summit stations), training on steady stretches; a kerbless lane for the Koppenberg still to come |
 | Bridges, viaduct, tunnel on Aeolia | planned |

@@ -69,6 +69,7 @@ nonisolated enum TerrainTiles {
         if key.level == 0 || (key.level == 1 && key.isNear) {
             tile.scenery = Scenery.scatter(key, map: map)
         } else {
+            tile.scenery = Scenery.farScatter(key, map: map)
             Scenery.summitStations(key, map: map, into: &tile.scenery)
         }
         return tile

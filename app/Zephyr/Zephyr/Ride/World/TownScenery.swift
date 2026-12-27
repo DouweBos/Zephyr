@@ -46,6 +46,27 @@ nonisolated extension Scenery {
         return mix[pick % mix.count]
     }
 
+    /// Each house type as a plain block under its roof, for towns seen from afar.
+    static let farHouses: [SceneryMeshes] = houseStyles.map { style in
+        var out = SceneryMeshes()
+        out.wall.append(.box([0, style.height / 2 - 0.5, 0], size: [style.width, style.height + 1, style.length]))
+        out.roof.append(WorldMesh.roof([0, style.height, 0], width: style.width, length: style.length, rise: style.width * style.pitch))
+        return out
+    }
+
+    /// Past the level 1 tiles: the landmarks, and the towns' houses as blocks, so towns and the fort read from the hills.
+    static func farScatter(_ key: TileKey, map: WorldMap) -> SceneryMeshes {
+        var near = SceneryMeshes()
+        var rng = SeededRandom(seed: UInt64(bitPattern: Int64(key.x &* 73_856_093 ^ key.y &* 19_349_663)) &+ 0xFA5)
+        villages(key, map: map, rng: &rng, into: &near)
+        var out = SceneryMeshes()
+        for house in near.instances where house.kind == .house {
+            out.place(.farHouse, variant: Int(house.variant), farHouses[Int(house.variant)], transform: house.transform)
+        }
+        landmarks(key, map: map, into: &out)
+        return out
+    }
+
     /// Terraces down both sides of each street in a town's core, every house facing the street.
     static func terraces(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         for town in settlements where town.coreM > 0 {

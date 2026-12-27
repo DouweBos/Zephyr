@@ -110,8 +110,11 @@ void fragment() {
 	vec2 rock_uv = an.x > an.z ? world_pos.zy : world_pos.xy;
 	rock_uv = world_normal.y > 0.75 ? p : rock_uv;
 	vec2 turned = vec2(rock_uv.x * 0.8 - rock_uv.y * 0.6, rock_uv.x * 0.6 + rock_uv.y * 0.8);
-	vec3 rock = texture(rock_albedo, rock_uv / 24.0).rgb * mix(1.0, luma(texture(rock_albedo, turned / 61.0 + 0.53).rgb) / 0.13, 0.5);
+	// Two scales of the photo, turned against each other, and broad light and dark drifts hide its repeat.
+	vec3 rock = mix(texture(rock_albedo, rock_uv / 24.0).rgb, texture(rock_albedo, turned / 83.0 + 0.37).rgb, 0.45);
+	rock *= mix(1.0, luma(texture(rock_albedo, turned / 61.0 + 0.53).rgb) / 0.13, 0.35);
 	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
+	rock *= 0.8 + 0.4 * fbm(p * 0.0045 + 11.0);
 	// Scree and bare limestone where the island's map says rock, pale and broken.
 	rock = mix(rock, vec3(luma(rock)) * vec3(1.75, 1.7, 1.6), island_rock * 0.7);
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
@@ -128,7 +131,7 @@ void fragment() {
 
 	// Bare earth against the road's edge, then worn grass.
 	float roadside = mod(UV.x, 100.0);
-	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach);
+	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach) * (1.0 - rockiness * 0.7);
 	color = mix(color, texture(dirt_albedo, p / 3.0).rgb, bare);
 	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, bare);
 

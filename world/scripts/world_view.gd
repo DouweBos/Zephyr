@@ -10,7 +10,7 @@ const FilmScript := preload("res://scripts/film.gd")
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING,
 	KM_MARKER, HAIRPIN_SIGN, SUMMIT_TOWER, PIER, DECK, PYLON, CABLE,
-	BELFRY, CHAPEL, BEACON, FORT, REFUGE, MARKET_HALL, SPRINT_BANNER, CLIMB_BANNER, BOAT }
+	BELFRY, CHAPEL, BEACON, FORT, REFUGE, MARKET_HALL, SPRINT_BANNER, CLIMB_BANNER, BOAT, FAR_HOUSE }
 
 var shot_path := ""
 ## ZEPHYR_WORLD_FILM=<folder>: a live ride saves a small still there every sixth frame, to look back over the motion.
@@ -32,6 +32,8 @@ var own_models := {}
 var far_models := {}
 var impostors: Impostor
 var tiles := {}
+## Impostors of the broadleaf and conifer trees, for the woods out to the horizon.
+var horizon_kinds: Array = []
 ## Each rider's pieces, in the order the app sends their transforms.
 var riders: Array[Array] = []
 ## Each rider's MakeHuman body, when the generated one is there.
@@ -208,6 +210,8 @@ func _own_models() -> void:
 	own_models[Kind.ROCK] = Look.meshes(Look.PH + "models/rock_moss_set_01/rock_moss_set_01_1k.gltf")
 	grass.trees = [own_models[Kind.BROADLEAF], own_models[Kind.CONIFER], own_models[Kind.SHRUB]]
 	grass.far_models = far_models
+	for kind in [Kind.BROADLEAF, Kind.CONIFER]:
+		horizon_kinds.append(own_models[kind].map(func(m: Mesh) -> Mesh: return far_models[m]))
 
 
 func _part_material(part: String) -> Material:
@@ -262,6 +266,7 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile.add_child(mi)
 		grass.add_ground(key.x, Vector2i(key.y, key.z), terrain)
+		Horizon.woods(tile, key, terrain, horizon_kinds, grass.woods)
 	if not road.is_empty():
 		var st := SurfaceTool.new()
 		var raw := ArrayMesh.new()
@@ -310,7 +315,7 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var placed := []
 	for t: Transform3D in placements:
 		placed.append(Transform3D(t.basis * fit, t.origin))
-	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind == Kind.HOUSE)
+	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind == Kind.HOUSE or kind == Kind.FAR_HOUSE)
 
 
 func _add_rider(p: LinkReaderScript.Payload) -> void:
