@@ -38,6 +38,8 @@ nonisolated public final class WorldMap: Sendable {
   public let islands: [ClimbIsland]
   /// Bridges carried in the air, by road id: the ground isn't raised to them.
   public let decks: [Int: BridgeKind]
+  /// Timed sprints, climbs and sectors (`SegmentLayout`).
+  public let segments: [Segment]
   private let index: [Int64: [SegmentRef]]
 
   struct SegmentRef: Sendable {
@@ -60,6 +62,7 @@ nonisolated public final class WorldMap: Sendable {
     let links = ClimbIsland.roads(islands, junctions: junctions, firstID: local.count)
     roads = local + links.roads
     decks = links.decks
+    segments = SegmentLayout.place(roads: roads, islands: islands)
     var index: [Int64: [SegmentRef]] = [:]
     for road in roads {
       for i in 0..<(road.samples.count - 1) {
@@ -197,6 +200,9 @@ nonisolated public final class WorldMap: Sendable {
       SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name, halfWidth: $0.halfWidth)
     }
     route.surfaces = SurfaceLayout.cover(scaled, length: route.lengthM)
+    route.segments = segments(along: traversals).map {
+      RouteSegment(segment: $0.segment, startM: $0.startM * scale, endM: $0.endM * scale)
+    }.sorted { $0.startM < $1.startM }
     return route
   }
 

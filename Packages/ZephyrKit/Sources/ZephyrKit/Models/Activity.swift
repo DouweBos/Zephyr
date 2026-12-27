@@ -80,13 +80,16 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var strength: StrengthLog?
   /// The planned session this completed, when it matched one.
   public var plannedSessionID: String?
+  /// Segments ridden in Zephyr Ride, in the order finished.
+  public var segmentEfforts: [SegmentEffort]?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
     durationSec: Int, movingSec: Int? = nil, distanceM: Double? = nil, elevationM: Double? = nil, avgPower: Double? = nil,
     normalizedPower: Double? = nil, avgHeartRate: Double? = nil, maxHeartRate: Double? = nil, avgCadence: Double? = nil,
     kilojoules: Double? = nil, streams: ActivityStreams? = nil, laps: [Lap] = [], tss: Double? = nil,
-    meanMax: [Int: Double]? = nil, strength: StrengthLog? = nil, plannedSessionID: String? = nil
+    meanMax: [Int: Double]? = nil, strength: StrengthLog? = nil, plannedSessionID: String? = nil,
+    segmentEfforts: [SegmentEffort]? = nil
   ) {
     self.id = id
     self.source = source
@@ -110,12 +113,13 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     self.meanMax = meanMax
     self.strength = strength
     self.plannedSessionID = plannedSessionID
+    self.segmentEfforts = segmentEfforts
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID
+    case plannedSessionID, segmentEfforts
   }
 
   public init(from decoder: Decoder) throws {
@@ -142,6 +146,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     meanMax = try c.decodeIfPresent([Int: Double].self, forKey: .meanMax)
     strength = try c.decodeIfPresent(StrengthLog.self, forKey: .strength)
     plannedSessionID = try c.decodeIfPresent(String.self, forKey: .plannedSessionID)
+    segmentEfforts = try c.decodeIfPresent([SegmentEffort].self, forKey: .segmentEfforts)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

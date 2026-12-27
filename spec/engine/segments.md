@@ -1,0 +1,65 @@
+# Segments
+
+Timed stretches of Zephyr Ride's roads (sprints, climbs and rough sectors), where each route rides them, how a ride times you and the group over them, and the personal records your saved rides keep.
+
+**Level:** engine<br>
+**Used by:** [Zephyr Ride](../composites/zephyr-ride.md), [Aeolia world design](../composites/aeolia-world-design.md), [Ride simulation](ride-simulation.md)
+
+## Model
+
+Status: observed
+
+- **Catalog:** each segment is one road between two shares of its length, ridden one way: its start and finish are where the arches stand ([Aeolia world design](../composites/aeolia-world-design.md), Signature climbs). Sprints are flat straights of 300–600 m, three of them finishing into a village (Havenmouth, Saltpans, North Bay) and one past the Seven Mills on the Long Dyke, timed both ways (convention: Zwift's sprint banners, 200–500 m). Climbs run from foot to top, only uphill: Cobbler's Wall, Chapel Wall, Fort Street, Beacon Hill and both sides of the Col du Vent. Named rough sectors (Harbour Setts, Salters' Pavé, Marsh Boardwalk, Pinewood Gravel, Ridgeway Strade) are timed both ways, "reverse" the other way (convention: Zephyr). Each classic climb island is one climb from its foot to the summit; the Koppenberg over its named cobbles (convention: Zephyr). Length, climbing, average grade and main surface come from the road.
+- **On routes:** a route rides a segment wherever one of its roads is ridden the segment's way, at the route metres its surfaces are laid at; each loop lists its segments in order round the lap (convention: Zephyr).
+- **Timing:** each tick, every rider's crossing of a start or finish line is timed between the tick's two positions, so a pass is timed to well under the 50 ms tick. Only whole passes count: a ride starting part-way along a segment doesn't time it; laps time it again. Each pass keeps its elapsed time at every tenth of the way, its average power, and whether ERG held a workout's target for any of it (convention: Zephyr).
+- **The field:** the group's riders are timed the same way; your effort carries everyone who rode the same pass in the same ride, fastest first, including riders who finish after you, and your place among them (convention: Zephyr).
+- **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your record's at the same share of the way ("ghost").
+- **Sprint workouts:** an easy workout (under 3 minutes of hard work) with all-out sprints is laid on the flat routes from the start that puts the most sprints at the start of a sprint segment, tried every 100 m; routes landing more sprints rank first ([Ride simulation](ride-simulation.md), Route workouts; convention: Zephyr).
+
+## Parameters
+
+Status: observed
+
+| Parameter | Value | Basis |
+| --------- | ----- | ----- |
+| Sprint length | 300–600 m, flat (under 1.5% average) and straight | convention: Zwift's sprints run 200–500 m |
+| Climb | foot to top, at least 3% average | convention: Zephyr, as `Route.climbs` |
+| Splits for the ghost | every tenth of the segment | convention: Zephyr |
+| Sprint workout starts tried | every 100 m | convention: Zephyr |
+
+## Rules
+
+Status: observed
+
+- [Engine] Given Aeolia, when its segments are placed, then every planned segment and every classic climb is on its road with a unique id, with sprints, climbs and sectors among them. test `SegmentTests.swift#everyPlannedSegmentIsOnItsRoad`
+- [Engine] Given the sprints, when they're measured, then each is 300–600 m, flat and straight. test `SegmentTests.swift#sprintsAreShortFlatStraights`
+- [Engine] Given the climbs, when they're measured, then each climbs at least 3% from foot to top, the Col du Vent's north side against its road, the classic climbs within 5% of their published climbing and the Koppenberg on its cobbles. test `SegmentTests.swift#climbsGoUpFromFootToTop`
+- [Engine] Given every route, when its segments are listed, then each sits where its road does, climbs go up, and a classic climb's route times the way up, not back down. test `SegmentTests.swift#routesRideTheirSegmentsTheRightWay`
+- [Engine] Given a steady rider over two laps, when the segment is timed, then it's timed once a lap to its length over their speed, with their average power and splits. test `SegmentTests.swift#aSteadyRiderIsTimedOverTheSegment`
+- [Engine] Given a ride starting part-way along a segment, when it's ridden, then that pass isn't timed. test `SegmentTests.swift#aPassStartedBeforeTheRideIsntTimed`
+- [Engine] Given riders ahead and behind, when they finish the same pass, then your effort ranks you among them, a later finisher still joins, and an effort with ERG on is marked. test `SegmentTests.swift#theGroupIsRankedAgainstYouAndErgIsFlagged`
+- [Engine] Given your record's splits, when you're part-way along, then the ghost says how far ahead or behind you are. test `SegmentTests.swift#theGhostSaysHowFarAheadYouAre`
+- [Engine] Given saved rides, when the history is read, then your record is your fastest effort, from its ride, and efforts travel with the activity. test `SegmentTests.swift#personalRecordsComeFromSavedRides`
+- [Engine] Given an easy workout with sprints, when routes are suggested, then the top route starts it where its sprints land on sprint segments. test `RouteSuggestionTests.swift#sprintSessionsPutTheirSprintsOnSprintSegments`
+
+## Evidence
+
+Status: observed
+
+Last reviewed: never
+
+- [E1] Zwift Insider, "Sprint and KOM segments" and the Watopia route pages: sprint banners mark 200–500 m flat sprints, KOMs run foot to summit, each with a leaderboard and a personal best. https://zwiftinsider.com. Supports: the catalog's shape and sprint length. Grade: practice
+
+Disagreements and gaps: segments are a game convention, not a training model; no literature applies.
+
+## Open questions
+
+- Should ERG efforts count toward your personal record? Proposed: yes, marked ERG, since the time still comes from your power over the road; Zwift counts them too. Owner: Douwe.
+- Sync personal records across devices beyond the activities that carry them (a server-side leaderboard)? Owner: Douwe.
+
+## Implementations
+
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Segments.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentTimer.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentEffort.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteSuggestion.swift`

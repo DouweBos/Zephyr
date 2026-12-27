@@ -180,6 +180,7 @@ struct RouteDetailView: View {
         switch fit {
         case .climbs: "Climbs for the efforts"
         case .flat: "Flat and steady"
+        case .sprints: "Sprints on the sprints"
         }
     }
 
@@ -187,6 +188,7 @@ struct RouteDetailView: View {
         switch fit {
         case .climbs: "mountain.2"
         case .flat: "road.lanes"
+        case .sprints: "bolt.fill"
         }
     }
 
@@ -199,6 +201,9 @@ struct RouteDetailView: View {
         case .flat(let gain):
             "An easy ride on flat roads: \(Int(gain.rounded())) m of climbing per km and no walls, so the power stays even "
                 + "and the group stays together."
+        case let .sprints(landed, of, gain):
+            "\(landed) of \(of) sprints start on a sprint segment, under its banner, on flat roads with \(Int(gain.rounded())) m "
+                + "of climbing per km. They're timed too, even in ERG."
         }
     }
 

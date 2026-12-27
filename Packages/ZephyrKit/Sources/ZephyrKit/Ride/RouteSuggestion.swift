@@ -7,6 +7,8 @@ nonisolated public struct RouteSuggestion: Hashable, Sendable, Identifiable {
     case climbs(share: Double)
     /// Metres climbed per kilometre of the ride.
     case flat(gainPerKm: Double)
+    /// Flat, with this many of the workout's all-out sprints starting on a sprint segment.
+    case sprints(landed: Int, of: Int, gainPerKm: Double)
   }
 
   public let workout: RouteWorkout
@@ -49,18 +51,38 @@ nonisolated extension RouteWorkout {
         return best.map { RouteSuggestion(workout: $0, fit: .climbs(share: $0.hardOnClimbs)) }
       }
       // The whole loop counts too: a short spin shouldn't win a climb's route on its flat approach.
-      let workout = RouteWorkout(steps: steps, ftp: ftp, physics: physics, route: route, startM: 0)
+      let workout = sprintStart(steps: steps, ftp: ftp, physics: physics, route: route)
+        ?? RouteWorkout(steps: steps, ftp: ftp, physics: physics, route: route, startM: 0)
       let gain = max(workout.gainPerKm, route.gainM / (route.lengthM / 1000))
-      return RouteSuggestion(workout: workout, fit: .flat(gainPerKm: gain))
+      guard workout.sprintsOnSegments > 0 else { return RouteSuggestion(workout: workout, fit: .flat(gainPerKm: gain)) }
+      return RouteSuggestion(workout: workout, fit: .sprints(landed: workout.sprintsOnSegments, of: workout.sprints, gainPerKm: gain))
     }
     return ranked.sorted { a, b in
       switch (a.fit, b.fit) {
       case (.climbs, .climbs): a.workout.isBetter(than: b.workout)
+      case (.sprints(let x, _, _), .sprints(let y, _, _)) where x != y: x > y
+      case (.sprints, .flat): true
+      case (.flat, .sprints): false
       case (.flat(let x), .flat(let y)) where abs(x - y) > 0.5: x < y
       default: a.workout.fitsOneLap && !b.workout.fitsOneLap
       }
     }.prefix(limit).map { $0 }
   }
+
+  /// For an easy workout with all-out sprints, the start that puts the most of them on the route's sprint segments;
+  /// nil without sprints or sprint segments.
+  static func sprintStart(steps: [WorkoutStep], ftp: Double, physics: RidePhysics, route: Route) -> RouteWorkout? {
+    guard steps.contains(where: \.allOut), route.segments.contains(where: { $0.segment.kind == .sprint }) else { return nil }
+    var best: RouteWorkout?
+    for start in stride(from: 0, to: route.lengthM, by: sprintStartStepM) {
+      let candidate = RouteWorkout(steps: steps, ftp: ftp, physics: physics, route: route, startM: start)
+      if candidate.sprintsOnSegments > best?.sprintsOnSegments ?? 0 { best = candidate }
+    }
+    return best
+  }
+
+  /// Sprint segments are 400–520 m, so starts are tried closer together than for climbs.
+  static let sprintStartStepM = 100.0
 
   /// A climb averaging `easyWallGrade` or more, or with `cobbledClimbM` of cobbles on it.
   public static func hasWall(_ route: Route) -> Bool {

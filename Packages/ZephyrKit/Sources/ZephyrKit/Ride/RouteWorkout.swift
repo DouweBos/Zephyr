@@ -16,6 +16,9 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
   public let hardOnClimbs: Double
   /// Share of the hard-interval seconds ridden on a climb's steady stretches, where the power can stay put.
   public let hardOnSteady: Double
+  /// All-out steps, and how many start on a sprint segment.
+  public let sprints: Int
+  public let sprintsOnSegments: Int
 
   /// Climbs average this grade or more.
   public static let climbGrade = 0.03
@@ -31,8 +34,13 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     var distance = startM, speed = physics.steadySpeed(power: ftp * 0.6, grade: 0)
     var hard = 0.0, hardOnClimb = 0.0, hardOnSteadyStretch = 0.0
     var placements: [Placement] = []
+    var sprints = 0, onSegments = 0
     for step in steps {
       let begin = distance
+      if step.allOut {
+        sprints += 1
+        if route.segment(at: begin)?.segment.kind == .sprint { onSegments += 1 }
+      }
       let isHard = step.allOut || step.target >= Self.hardTarget
       // Five-second steps: fine enough for placement, cheap enough to try every start on every route.
       var t = 0
@@ -52,6 +60,8 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
       placements.append(Placement(startM: begin, endM: distance, target: step.target, isHard: isHard))
     }
     self.placements = placements
+    self.sprints = sprints
+    sprintsOnSegments = onSegments
     hardOnClimbs = hard > 0 ? hardOnClimb / hard : 0
     hardOnSteady = hard > 0 ? hardOnSteadyStretch / hard : 0
   }

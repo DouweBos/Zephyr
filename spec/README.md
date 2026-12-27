@@ -132,6 +132,7 @@ Close gaps continuously:
 - [Readiness](engine/readiness.md)
 - [Training summary](engine/training-summary.md)
 - [Ride simulation](engine/ride-simulation.md)
+- [Segments](engine/segments.md)
 
 ### Components
 

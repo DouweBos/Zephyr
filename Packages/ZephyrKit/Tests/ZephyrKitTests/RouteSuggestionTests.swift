@@ -25,6 +25,17 @@ struct RouteSuggestionTests {
     }
   }
 
+  @Test func sprintSessionsPutTheirSprintsOnSprintSegments() throws {
+    for id in ["tempo-sprint-6x3", "tempo-sprint-4x5"] {
+      let template = try #require(WorkoutLibrary.template(id: id))
+      #expect(!RouteWorkout.wantsClimbs(template))
+      let top = try #require(RouteWorkout.suggestions(for: template, ftp: 250, physics: physics).first)
+      guard case .sprints(let landed, let of, _) = top.fit else { Issue.record("expected a sprint fit for \(id)"); continue }
+      #expect(landed >= 1 && of >= landed)
+      #expect(top.workout.sprintsOnSegments == landed)
+    }
+  }
+
   @Test func cobbledOrSteepClimbsAreWalls() throws {
     let mills = try #require(RouteLibrary.route(id: "mills-and-marsh"))
     #expect(RouteWorkout.hasWall(mills), "the Cobbler's Wall, cobbled at 5%")
