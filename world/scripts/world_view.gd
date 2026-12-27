@@ -93,7 +93,11 @@ func _ready() -> void:
 		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.
 		shot_path = OS.get_environment("ZEPHYR_WORLD_SHOT")
 		shot_frame = 900
-		if not embedded:
+		if embedded:
+			# Off screen, the window's layer isn't paced by the display; frames past its refresh rate are never seen.
+			var hz := DisplayServer.screen_get_refresh_rate()
+			Engine.max_fps = roundi(hz) if hz > 0.0 else 60
+		else:
 			get_window().mode = Window.MODE_MAXIMIZED
 		_add_veil()
 
