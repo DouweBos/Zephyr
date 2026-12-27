@@ -31,7 +31,7 @@ void vertex() {
 void fragment() {
 	// UV.y runs 0 at the root to 1 at the top of the cropped strip.
 	vec2 uv = vec2(UV.x, (row_v + 1.0 - UV.y * crop) / rows);
-	vec4 c = texture(atlas, uv);
+	vec4 c = textureLod(atlas, uv, clamp(textureQueryLod(atlas, uv).y - 1.0, 0.0, 2.0));
 	vec3 colour = c.rgb * mix(tint, tint_dry, variation);
 	colour *= mix(0.6, 1.1, smoothstep(0.0, 0.5, UV.y));
 	ALBEDO = colour;
