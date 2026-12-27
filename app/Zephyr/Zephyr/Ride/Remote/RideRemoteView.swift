@@ -124,13 +124,18 @@ struct RideRemoteView: View {
                 Text(Format.clock(interval.secondsLeft)).font(.metric).foregroundStyle(Theme.textPrimary)
             }
             HStack {
-                Text(interval.targetWatts.map { "\($0) W" + (isErg ? " · ERG" : "") } ?? "Free")
-                    .font(.monoCaption).foregroundStyle(Theme.accent)
+                Text(interval.targetWatts.map { "\($0) W" + (isErg && interval.note == nil ? " · ERG" : "") } ?? "All out")
+                    .font(.metric).foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
+                if let percent = interval.averagePercent {
+                    Text("avg \(percent)%").font(.monoCaption)
+                        .foregroundStyle(WorkoutCompliance.band.contains(Double(percent) / 100) ? Theme.success : Theme.warning)
+                }
                 Spacer()
                 if let next = interval.next {
                     Text("Next: \(next)").font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
+            if let note = interval.note { Text(note).font(.caption).foregroundStyle(Theme.warning) }
         }
         .card()
         .accessibilityElement(children: .combine)
@@ -219,7 +224,7 @@ extension RideRemoteStatus {
     static let preview = RideRemoteStatus(
         title: "Over-unders", phase: .riding, power: 262, heartRate: 154, cadence: 91, speed: 33.4, distance: 12_450,
         elapsedSec: 1_520, grade: 0.031,
-        interval: .init(label: "Over 105%", targetWatts: 273, secondsLeft: 74, next: "Under 90%"),
+        interval: .init(label: "Over 105%", targetWatts: 273, secondsLeft: 74, next: "Under 90%", zone: 4, averagePercent: 102),
         junction: .init(name: "Market Square", metres: 640, turn: .left), isErg: true,
         riders: Array(GroupStanding.preview.prefix(6).dropFirst()), draft: 0.34)
 }

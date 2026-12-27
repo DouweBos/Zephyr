@@ -14,9 +14,13 @@ extension ZephyrRideSession {
         case .finished: .finished
         }
         let interval = player.flatMap { player in
-            player.current.map {
-                RideRemoteStatus.Interval(label: $0.label, targetWatts: player.targetWatts, secondsLeft: player.timeLeftInInterval,
-                                          next: player.next?.label)
+            player.current.map { current in
+                let asked = player.askedWatts ?? 0
+                let average = tracker.averageWatts(in: current.index).flatMap { asked > 0 ? Int(($0 / asked * 100).rounded()) : nil }
+                return RideRemoteStatus.Interval(label: current.label, targetWatts: player.targetWatts,
+                                                 secondsLeft: player.timeLeftInInterval, next: player.next?.label,
+                                                 zone: PowerZones.zone(forFraction: asked / ftp).index, averagePercent: average,
+                                                 note: RideWorkoutCard.note(player.ergStatus))
             }
         }
         let junction = junctionAhead.map { RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight) }

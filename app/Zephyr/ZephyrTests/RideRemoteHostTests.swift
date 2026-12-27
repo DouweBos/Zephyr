@@ -28,6 +28,13 @@ struct RideRemoteHostTests {
         #expect(riding.power == 250)
         #expect(riding.interval?.targetWatts == ride.player?.targetWatts)
         #expect(riding.junction == nil)
+        #expect(riding.interval?.zone != nil)
+        #expect(riding.interval?.averagePercent != nil)
+        #expect(riding.interval?.note == nil)
+        ride.perform(.toggleErg)
+        #expect(ride.remoteStatus.interval?.note == "Riding the road")
+        #expect(ride.remoteStatus.interval?.targetWatts == ride.player?.targetWatts)
+        ride.perform(.toggleErg)
 
         let target = ride.player?.targetWatts ?? 0
         ride.perform(.harder)

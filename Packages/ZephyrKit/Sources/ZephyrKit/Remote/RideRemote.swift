@@ -27,12 +27,21 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var targetWatts: Int?
     public var secondsLeft: Int
     public var next: String?
+    /// The target's power zone (1–7), the interval's average so far as a share of the target, and why the trainer
+    /// isn't holding the target when it isn't.
+    public var zone: Int?
+    public var averagePercent: Int?
+    public var note: String?
 
-    public init(label: String, targetWatts: Int?, secondsLeft: Int, next: String?) {
+    public init(label: String, targetWatts: Int?, secondsLeft: Int, next: String?, zone: Int? = nil,
+                averagePercent: Int? = nil, note: String? = nil) {
       self.label = label
       self.targetWatts = targetWatts
       self.secondsLeft = secondsLeft
       self.next = next
+      self.zone = zone
+      self.averagePercent = averagePercent
+      self.note = note
     }
   }
 
