@@ -28,10 +28,14 @@ struct WorldTests {
       let grades = zip(road.samples, road.samples.dropFirst()).map { a, b in
         abs(b.elevationM - a.elevationM) / max(1, hypot(b.x - a.x, b.y - a.y))
       }
-      let limit = RoadLayout.plans.first { $0.name == road.name }?.maxGrade ?? RoadBuilder.maxGrade
+      let limit = AeoliaDesign.aeolia.roads.first { $0.name == road.name }?.maxGrade ?? RoadBuilder.maxGrade
       #expect((grades.max() ?? 0) <= limit + 0.01, "\(road.name)")
-      #expect(road.samples.allSatisfy { IslandTerrain.height(x: $0.x, y: $0.y) > IslandTerrain.seaLevel },
-              "\(road.name) runs out to sea")
+      // Off its bridges a road stays on dry land.
+      let wet = road.samples.indices.filter { i in
+        !road.isBridge(at: Double(i) * Route.spacing)
+          && IslandTerrain.height(x: road.samples[i].x, y: road.samples[i].y) <= IslandTerrain.seaLevel
+      }
+      #expect(wet.isEmpty, "\(road.name) runs out to sea")
     }
   }
 
@@ -79,13 +83,13 @@ struct WorldTests {
 
   @Test func freeRidingTurnsTheWayYouAsk() throws {
     let canal = try #require(world.roads.first { $0.name == "Canal Road" })
-    // Riding Canal Road towards Windmill Corner: left heads north up Bay Road or Mill Road, right goes on to Market.
+    // Riding Canal Road to Polder Cross: left heads north up Polder Lane, right goes south down Sluice Road.
     var ride = FreeRide(start: Traversal(road: canal.id, forward: true))
     ride.turn = .right
     let grew = ride.extendIfNeeded(at: ride.route.lengthM - 100)
     #expect(grew)
     let next = try #require(ride.traversals.last)
-    #expect(world.roads[next.road].name == "Market Road")
+    #expect(world.roads[next.road].name == "Sluice Road")
     #expect(ride.turn == .straight)
     // The road only grows near its end, and what was ridden stays put.
     let before = ride.route.points.prefix(50)

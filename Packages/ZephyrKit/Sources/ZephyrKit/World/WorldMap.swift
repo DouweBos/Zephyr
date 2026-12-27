@@ -20,6 +20,8 @@ nonisolated public struct RoadHit: Sendable {
   public let halfWidth: Double
   /// What the road is made of there.
   public let surface: RoadSurface
+  /// Whether the road is on a bridge there.
+  public var bridge = false
 
   /// Distance from the centre line as it would be beside a main road with the same verge, so verge, bank and scenery
   /// rules made for main roads fit lanes, tracks and the boardwalk too.
@@ -40,6 +42,8 @@ nonisolated public final class WorldMap: Sendable {
   public let decks: [Int: BridgeKind]
   /// Timed sprints, climbs and sectors (`SegmentLayout`).
   public let segments: [Segment]
+  /// Aeolia's ground shaped to its roads.
+  let fit: RoadFit
   private let index: [Int64: [SegmentRef]]
 
   struct SegmentRef: Sendable {
@@ -59,6 +63,7 @@ nonisolated public final class WorldMap: Sendable {
     islands = ClimbIsland.all
     junctions = aeolia + islands.flatMap(\.junctions)
     let local = RoadBuilder.roads(junctions: aeolia)
+    fit = RoadFit(roads: local)
     let links = ClimbIsland.roads(islands, junctions: junctions, firstID: local.count)
     roads = local + links.roads
     decks = links.decks
@@ -99,7 +104,7 @@ nonisolated public final class WorldMap: Sendable {
         let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
         best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
                        heading: atan2(ey, ex), road: ref.road, halfWidth: roads[ref.road].halfWidth(at: along),
-                       surface: roads[ref.road].surface(at: along))
+                       surface: roads[ref.road].surface(at: along), bridge: roads[ref.road].isBridge(at: along))
       }
     }
     return best
@@ -109,8 +114,8 @@ nonisolated public final class WorldMap: Sendable {
   public func height(x: Double, y: Double) -> Double {
     let raw = terrain(x: x, y: y)
     guard let road = nearestRoad(x: x, y: y) else { return raw }
-    // Under a bridge deck the sea or the valley floor stays where it is.
-    if decks[road.road] != nil, raw < road.elevationM - 2 { return raw }
+    // Under a bridge the sea, the river or the valley floor stays where it is.
+    if decks[road.road] != nil || road.bridge, raw < road.elevationM - 1.5 { return raw }
     let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, 12 + abs(raw - road.elevationM) * 1.6)
     let w = smoothstep(bank, Self.shoulderM, road.roadsideM)
     // Beside the boardwalk the ground sinks under the marsh water.
@@ -120,7 +125,8 @@ nonisolated public final class WorldMap: Sendable {
 
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
   public func terrain(x: Double, y: Double) -> Double {
-    var h = IslandTerrain.height(x: x, y: y)
+    let land = AeoliaLand.shared
+    var h = land.channels(x, y, fit.fit(x, y, ground: land.ground(x: x, y: y)))
     for island in islands { if let ih = island.height(x: x, y: y), ih > h { h = ih } }
     return h
   }

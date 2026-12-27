@@ -77,10 +77,10 @@ extension AppSession {
         zephyrRide?.start()
     }
 
-    /// Free rides start in Market Square, heading out on Beech Road towards the hills.
+    /// Free rides start in Market Square, heading up Market Lane along the brook towards the Downs.
     static var freeRideStart: FreeRide {
         let world = WorldMap.aeolia
-        let road = world.roads.first { $0.name == "Beech Road" } ?? world.roads[0]
+        let road = world.roads.first { $0.name == "Market Lane" } ?? world.roads[0]
         return FreeRide(start: Traversal(road: road.id, forward: road.from == "market"))
     }
 

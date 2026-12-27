@@ -13,45 +13,64 @@ Status: observed
 
 ### Size
 
-- Aeolia keeps its size: about 25 by 21 km, with its 137 km of road already beyond Watopia's (about 100 km). The island grows in density and character, not area: about 170 km of road through 18 junctions, with winding lanes, short loops and spurs, and towns where roads meet. Climb islands off the coast add more (see Climb islands and bridges).
+- Aeolia is about 22 by 19 km of land inside a 25 by 22 km sea, with about 200 km of road on 37 roads between 21 junctions, twice Watopia's road (about 100 km) on a smaller footprint. Climb islands off the coast add their own (see Climb islands and bridges).
+
+### Authored, not generated
+
+The island is written down as a design, `aeolia.json`, and the ground is built to fit it, where it used to be noise with roads laid on top. The design holds:
+
+- **The coast:** 57 points round the island, each with its kind: dykes (straight sea walls in the west), dunes, beaches, flat harbour fronts and cliffs with their heights.
+- **Regions:** polygons with a ground cover, a base height, how much it rolls and at what scale, and how wooded it is. Neighbouring regions blend over about 700 m.
+- **Ridges:** crest lines with heights (the Vent ridge with the col's notch, Mont Vent, the Ridgeway, the old land edge above the polders, knolls for Beacon Hill, Chapel Hill and Fort Hill).
+- **Water:** the River Aeol from the massif through the Stillmere lake to Havenmouth's harbour, brooks through the Downs, a creek through the saltmarsh and four polder canals, each with its water level and width; rivers carve their valleys.
+- **Flats** that level the ground for towns and harbours.
+- **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
+
+The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
+
+**Authoring:** edit `aeolia.json`, then render the atlas: `ZEPHYR_ATLAS=<dir> swift test --filter AeoliaAtlas` writes the ground and roads, `python3 scripts/aeolia-atlas.py <dir>` draws `map.png` (relief, ground cover, water, roads by surface, bridges, landmarks and junction heights), `roads.png` (each road's profile against the ground) and `routes.png` (each route's profile with its segments).
 
 ### Regions
 
-West to east, each with its own ground cover, roads, buildings and landmark:
+West to east:
 
-1. **The Polders** (west, 5.5 m behind the dykes): wheat, tulip and pasture parcels between ditches, poplar avenues, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke along the sea. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills, a row of windmills along Long Dyke, and the sea lock at North Dyke.
-2. **The Saltpans** (south-west, at sea level): tidal salt flats, reed beds and the Marsh Boardwalk, a narrow raised deck on posts over marsh water. The causeway to the Koppenberg island leaves from here.
-3. **Havenmouth and the South Coast** (south): a harbour town at sea level in its own inlet, with a quay, fishing boats, a seafront promenade (the Havenmouth Sprint, under banners) and a fort on the cliff above town. Cobbled streets climb out of the harbour. Beaches and coves give way to cliffs east and west.
-4. **Lighthouse Cliffs** (south-east): a cliff road high over the sea to Lighthouse Point, sea stacks offshore.
-5. **The Vineyards** (south-east slopes): terraced vine rows on south-facing hills, dry-stone walls, a winery village at Vintner's Cross, and the Chapel Wall up a steep knoll to a hilltop chapel.
-6. **Market Square and the Downs** (centre): the island's old town, a cobbled square with a belfry and market stalls, then rolling farmland with hedgerows and winding lanes.
-7. **Pinewood** (east-centre): deep conifer forest with narrow gravel tracks, clearings and log piles.
-8. **The Ridgeway and Beacon Hill** (north-centre): an open chalk ridge with grassland and a stone beacon tower on its summit, the island's punchy hill KOM.
-9. **North Bay** (north coast): a fishing village at sea level in a north-facing inlet, dunes along the North Coast Road. The bridge to the Stelvio island leaves its harbour.
-10. **The Vent Massif** (north-east, past 1,000 m): alpine meadows, then rock and snow, crossed by the Col du Vent's three sides with their hairpins, a refuge at the col.
+1. **The Polders** (west, High Polder at 4 m and Low Polder at 2.5 m behind the dykes): flat parcels between canals, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke and South Dyke on the sea wall, Dyke Gate and the Sea Sluice where the polder drains. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills in a row along the Mill Canal, and lone mills at Polder Cross, the Sea Sluice and Windmill Corner.
+2. **The Dunes** (north-west coast): a belt of low rolling dunes behind the beach, the Dune Road along it to North Bay.
+3. **The Saltmarsh and Saltpans** (south-west, at sea level): tidal flats and marsh round the Salt Creek, crossed by the Marsh Boardwalk on Saltmarsh Lane. The causeway to the Koppenberg island leaves from the Saltpans.
+4. **Havenmouth** (south): the harbour town at the River Aeol's mouth, its quay, boats, the Promenade (the Havenmouth Sprint), Fort Street climbing cobbled to the fort on Fort Hill, and the Ramparts round the back.
+5. **The Downs** (centre-west): rolling fields with hedgerows and the Hawthorn and Salt brooks in their valleys; Hawthorn Green; the Cobbler's Wall up the old land edge from the polder; the Old Salt Road's pavé.
+6. **The Vale and Market Square** (centre): the River Aeol's valley from the Stillmere lake down past Market Square, the island's old town with its belfry and market hall, to Havenmouth; Vale Road's Harbour Setts.
+7. **The Ridgeway and Beacon Hill** (north-centre): an open heath ridge with its strade and the Beacon Track, rising to the beacon on Beacon Hill (205 m); Mere End by the lake.
+8. **The Vineyards** (south-east hills): vine rows on south-facing slopes, Vintner's Cross, the Chapel Wall up to the chapel on Chapel Hill (153 m), and the Corniche and Cliff Road above the sea to Lighthouse Point.
+9. **Pinewood** (east): a wooded plateau at 150–250 m with gravel tracks; East Cross; the East Coast Road up to the Vent Shoulder (330 m), where the Vent Viaduct leaves for the Ventoux.
+10. **The Vent Massif** (north-east, Mont Vent at 1,390 m): alpine meadow, then rock and snow, crossed by the Col du Vent (916 m) from three sides, the refuge at the col, cliffs to the sea.
 
-### Signature climbs
+### Signature climbs and sprints
 
-| Climb | Character | Where |
-| ----- | --------- | ----- |
-| Cobbler's Wall | short cobbled wall out of the canal, 5–6% | Canal Road, the Polders |
-| Chapel Wall | short, steep and cobbled, about 700 m at 9%, up to 14% | Market Square to Chapel Hill |
-| Fort Street | cobbled ramp out of the harbour, about 1.3 km at 8% | Havenmouth Quay to Fort Hill |
-| Beacon Hill | punchy KOM, about 2.5 km at 6% | Ridgeway to the beacon |
-| Col du Vent, south side | alpine pass, about 9 km at 8% through 17 hairpins | Ridge Foot to the col |
-| Col du Vent, north side | long steady climb from sea level, about 12 km at 7% | North Bay to the col |
-| Havenmouth Sprint | flat 500 m straight on the promenade under banners | The Promenade |
+| Segment | Character | Where |
+| ------- | --------- | ----- |
+| Cobbler's Wall | cobbled, about 1 km at 6%, up to 11% | off the polder at Polder Cross up the old land edge |
+| Chapel Wall | about 900 m at 7%, up to 14%, cobbled to the chapel | Market Square to Chapel Hill |
+| Fort Street | cobbled, about 570 m at 8%, up to 12% | Havenmouth Quay to Fort Hill |
+| Beacon Hill | about 2.4 km at 6% | Beacon Road from Mere End |
+| Col du Vent, south side | about 8.8 km at 9% through two stacks of hairpins of varied spacing and radius | Ridge Foot to the col |
+| Col du Vent, north side | about 10.7 km at 8.5% from sea level: along the coast shoulder, then four hairpins | North Bay to the col |
+| Col du Vent, east side | about 6.1 km at 9.5%: a traverse, then four hairpins | the Vent Shoulder to the col |
+| Havenmouth Sprint | flat 560 m straight on the Promenade | Havenmouth |
+| Mills Sprint | flat 510 m past the Seven Mills, both ways | Mill Dyke |
+| Saltpans Sprint | flat 530 m | Sluice Road |
+| North Bay Sprint | flat 500 m behind the dunes | Dune Road |
 
 ### Road character
 
-- **Polders:** straight, on dykes and beside canals, turning at square corners with tight radii.
-- **Downs, Vineyards and lanes:** winding, bends of 60–150 m radius, 6 m wide with no cycle lanes, the tarmac fraying into grass verges; hedges and stone walls close in.
-- **Coast:** following the cliff line in long sweeping bends.
-- **Pinewood:** narrow gravel tracks, 4.2 m wide, pale crushed stone with two wheel tracks, a grass strip up the crown and loose edges, winding through the trees.
+- **Polders:** dead straight on dykes and beside canals, turning at square corners of 24–30 m radius.
+- **Downs, Vineyards and lanes:** winding, bends of 60–180 m radius with a little seeded wander, 6 m wide with no cycle lanes; hedges and walls close in.
+- **Coast and river roads:** following the coast or the river at a set distance in long sweeping bends.
+- **Pinewood:** narrow gravel tracks, 4.2 m wide, winding through the trees.
 - **Saltmarsh:** the boardwalk, a 4.4 m deck of planks with posts and rails, over still marsh water.
-- **Massif:** hairpins stacked up the steep faces; the north side climbs steadily round the mountain.
-- **Towns:** paved centres (cobbles or bricks), lamp posts, terraces of tall town houses shoulder to shoulder along the streets of the harbours, the market town and the villages (painted fronts in Zephyr World), warehouses by the harbours; cottages and farms in hamlets and on the outskirts, stone walls along the lanes out of town.
-- **Structures** (planned): bridges over the canals and inlets, a viaduct across a valley on the Ridgeway, a short tunnel under the col's summit ridge.
+- **Massif:** pass roads at an even grade through hairpins of 11–25 m radius, stacked at different spacings so no two flights look alike; the north side traverses a shoulder above the sea.
+- **Towns:** paved centres (cobbles or bricks), lamp posts, terraced streets in the harbours and the market town, villages and hamlets of cottages and farms.
+- **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water; a short tunnel under the col's ridge is still planned.
 
 ### Climb islands and bridges
 
@@ -59,8 +78,8 @@ Classic climbs are built as islands of their own in the sea off Aeolia, one cont
 
 | Bridgehead | Direction | Bridge | Island |
 | ---------- | --------- | ------ | ------ |
-| East Bay (on the cliffs, about 560 m) | north-east | the Vent Viaduct, a high stone viaduct off the cliffs, about 7 km | Mont Ventoux from Bédoin: 21.7 km at 7.5%, real heights |
-| East Cross (about 130 m) | east | the Oisans Bridge, cable-stayed, about 7.4 km | Alpe d'Huez: 13.5 km at 8.3% through 21 hairpins |
+| Vent Shoulder (id `east-bay`, on the cliffs at 330 m) | north-east | the Vent Viaduct, a high stone viaduct off the cliffs, about 7 km | Mont Ventoux from Bédoin: 21.7 km at 7.5%, real heights |
+| East Cross (about 210 m) | east | the Oisans Bridge, cable-stayed, about 7.4 km | Alpe d'Huez: 13.5 km at 8.3% through 21 hairpins |
 | North Bay (harbour, sea level) | north | the North Bay Bridge from the harbour mouth, about 6.4 km | Passo dello Stelvio from Prato: 25.1 km at 7.4% through 48 hairpins |
 | Saltpans (tidal flats, sea level) | south-west | the Saltpans Causeway across the tidal flats, about 5 km | the Koppenberg: Flemish lanes, then 500 m of cobbles at 12.6% |
 
@@ -70,7 +89,7 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 ### Routes
 
-25 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+26 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
 ### Training in the world
 
@@ -78,11 +97,11 @@ Every part of the world serves the training plan as well as the ride. The world 
 
 | Terrain | Where on Aeolia | Serves |
 | ------- | --------------- | ------ |
-| Flat and steady, no stops | Polders: the Polder Ring and Saltpans and Sluices (no climb at all), the Polder Loop, the Long Dyke | recovery, endurance, tempo and sweet spot held at an even power |
-| Rolling | Downs, Beech Hills, Valley Circuit, Vineyard Lanes | endurance with variety, unstructured over-unders |
-| Short steep walls, 0.5–1.5 km | Cobbler's Wall, Chapel Wall, Fort Street, the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
-| Sustained climbs, 2.5–12 km | Beacon Hill (2.5 km), Col du Vent south (9 km) and north (12 km), the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
-| Flat sprint, 500 m | the Havenmouth Sprint on the Promenade | neuromuscular sprints |
+| Flat and steady, no stops | the six Flats routes, all under 4% everywhere and wall-free: the Polder Ring, Polder Loop, Windmill Run, Dyke and Saltpans, Saltpans and Sluices, Mills and Marsh | recovery, endurance, tempo and sweet spot held at an even power |
+| Rolling | the Downs, Hedgerow Hills, Valley Circuit, Vineyard Lanes | endurance with variety, unstructured over-unders |
+| Short steep walls, 0.5–1 km | Cobbler's Wall, Chapel Wall, Fort Street; the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
+| Sustained climbs, 2.4–11 km | Beacon Hill (2.4 km), the Col du Vent's east (6 km), south (9 km) and north (11 km) sides, the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
+| Flat sprints, 500–560 m | the Havenmouth, Mills, Saltpans and North Bay sprints | neuromuscular sprints |
 
 - **Routes carry their terrain:** each route's style, length, climbs (`Route.climbs`) and surfaces are data in ZephyrKit, so a workout can be matched to a route by terrain character and duration. New routes keep a clear character rather than mixing everything.
 - **Banners mark the efforts:** every timed segment ([Segments](../engine/segments.md)) is marked in the world: arches at the start and finish of each sprint (green) and climb (white with red dots), classic climbs included, a white start line and a chequered finish line across the road, and 1000, 500 and 200 m boards before the finish, so a rider can line an interval up with the terrain. (observed)
@@ -96,49 +115,49 @@ Status: observed
 
 | Route | Style | Length | Why ride it |
 | ----- | ----- | ------ | ----------- |
-| Polder Ring | Flats | about 13 km | dead flat: out on the Long Dyke, home by Sluice Road, for recovery spins |
-| Saltpans and Sluices | Flats | about 26 km | dead flat over the boardwalk and round the polders, for long endurance rides |
-| Polder Loop | Flats | about 18 km | a quick flat spin past the mills |
-| Mills and Marsh | Flats | about 31 km | the dyke, then out over the boardwalk to the salt flats and back |
-| Dyke and Saltpans | Flats | about 25 km | dykes, the canal and the salt flats |
-| Windmill Run | Flats | about 38 km | the long flat tempo route |
-| Harbour Crit | Coast | about 4 km | a short crit round Havenmouth: the promenade sprint and Fort Street each lap |
-| Harbour Loop | Coast | about 19 km | out of the harbour, over the cliffs and back |
-| Lighthouse Loop | Coast | about 28 km | the cliff road to the lighthouse |
-| North Coast | Coast | about 18 km | dunes and the North Bay harbour |
-| Two Bays | Coast | about 47 km | Havenmouth to North Bay along both coasts |
-| Polder Classic | Coast | about 27 km | cobbles, bricks and the boardwalk |
-| Beech Hills | Hills | about 22 km | rolling hills and a long drag |
-| Ridgeway | Hills | about 24 km | along the open ridge |
-| Valley Circuit | Hills | about 33 km | the island's middle, up and down |
-| Pinewood Gravel | Hills | about 22 km | gravel through the pines |
-| Beacon Loop | Hills | about 11 km | Beacon Hill, the KOM, every lap |
-| Chapel Circuit | Hills | about 20 km | the Chapel Wall and the vineyards |
-| Vineyard Lanes | Hills | about 22 km | winding lanes through the vines to the coast |
-| Three Walls | Hills | about 43 km | the Cobbler's Wall, the Chapel Wall and Fort Street |
-| Col du Vent | Alpine | about 31 km | the south side's hairpins |
-| High Passes | Alpine | about 27 km | two sides of the col |
-| The Long Road | Alpine | about 29 km | from sea level at North Bay to the col |
-| Island Tour | Alpine | about 63 km | most of the island in one ride |
-| Tour of Aeolia | Alpine | about 90 km | every region, the epic |
+| Polder Ring | Flats | about 14 km | the shortest dead-flat loop, along the Ring Canal, down Sluice Road and home on the South Dyke: recovery spins |
+| Polder Loop | Flats | about 19 km | up the Long Dyke and back past the Seven Mills, with the Mills Sprint |
+| Windmill Run | Flats | about 28 km | the whole polder grid with two sprints, for long tempo |
+| Dyke and Saltpans | Flats | about 25 km | the South Dyke out over the Marsh Boardwalk to the salt flats and back |
+| Saltpans and Sluices | Flats | about 25 km | from the Saltpans over the boardwalk, round the sluices and the Saltpans Sprint |
+| Mills and Marsh | Flats | about 39 km | the longest flat ride, mills to marsh, for endurance |
+| Harbour Crit | Coast | about 4 km | a short crit round Havenmouth: the Promenade sprint and Fort Street each lap |
+| Harbour Loop | Coast | about 20 km | up the Salt Brook on the Salters' Pavé, home down the Vale on the Harbour Setts |
+| Cliffs and Vines | Coast | about 17 km | the Corniche to the lighthouse, back through the vines and over Fort Hill |
+| Lighthouse Loop | Coast | about 32 km | the cliff roads to the lighthouse and East Cross, home across the island |
+| North Coast | Coast | about 24 km | the dunes to North Bay and its sprint, home over the Downs |
+| Two Bays | Coast | about 52 km | Havenmouth to North Bay along the west coast, home over Beacon Hill and down the Vale |
+| Polder Classic | Coast | about 29 km | a spring classic: the Cobbler's Wall, the Salters' Pavé and the boardwalk |
+| Hedgerow Hills | Hills | about 24 km | Downs lanes to North Bay and over Beacon Hill from the north |
+| Ridgeway | Hills | about 20 km | along the open ridge on its strade to Beacon Hill |
+| Valley Circuit | Hills | about 36 km | up the Vale to the lake, round the Ridgeway and back down |
+| Pinewood Gravel | Hills | about 24 km | more than 5 km of gravel through the pines |
+| Beacon Loop | Hills | about 14 km | Beacon Hill, the KOM, every lap |
+| Chapel Circuit | Hills | about 20 km | the Chapel Wall and the vineyard terraces, home on the Cross Island Road |
+| Vineyard Lanes | Hills | about 21 km | the Chapel Wall, the vines to the lighthouse, home along the cliffs |
+| Three Walls | Hills | about 40 km | the Cobbler's Wall, the Chapel Wall and Fort Street in one ride |
+| Col du Vent | Alpine | about 33 km | up the south side's hairpins, down the north to the sea, home over Beacon Hill |
+| High Passes | Alpine | about 27 km | up the south side, down the east and home on the Pinewood gravel |
+| The Long Road | Alpine | about 27 km | from sea level at North Bay up the north side, the island's biggest climb |
+| Island Tour | Alpine | about 74 km | the west coast, the col from the north, down the east side and home by the cliffs |
+| Tour of Aeolia | Alpine | about 93 km | every region in one ride, the epic |
 
 ### Build status
 
 | Part | Status |
 | ---- | ------ |
-| Regions as height and ground cover: Polders, Downs, Massif, coast | built |
-| Havenmouth, North Bay and the Saltpans at sea level | built |
-| Chapel Hill and Beacon Hill knolls | built |
-| Winding lanes and square polder corners | built |
-| New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | built |
-| The 25-route portfolio | built |
+| Authored island: coast by kind, regions, ridges, rivers, canals, the lake, flats, as data | built |
+| Roads as designed alignments: corners with arc bends, coast and river roads, pass roads with varied hairpins | built |
+| Ground fitted to the roads: cuttings, banks, valleys under river roads, bridges with clearance | built (as height; bridge structures not drawn yet) |
+| The atlas: map, road and route profiles from the design | built |
+| The 26-route portfolio with four sprints and seven climbs re-keyed to the new roads | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
-| Town variety: harbour, market, village and hamlet characters; terraced streets, town houses, warehouses, cottages; painted fronts in Zephyr World | built |
-| Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
-| Far scenery: woods, towns and landmarks out to the horizon | built |
-| Vineyards ground cover | planned |
-| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery (forest to the tree line, kilometre stones, hairpin signs, summit stations), training on steady stretches; a kerbless lane for the Koppenberg still to come |
-| Bridges, viaduct, tunnel on Aeolia | planned |
+| Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built |
+| Water in the renderers: rivers, canals and the lake at their own levels | planned |
+| Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | planned |
+| Dutch smock mills with sails; human-scale, varied town buildings and a harbour quay | planned |
+| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
+| A tunnel under the col's ridge | planned |
 
 ## Rules
 
@@ -149,7 +168,7 @@ Status: observed
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
-- [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three dead-flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
+- [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
 - [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
@@ -182,12 +201,13 @@ Status: observed
 
 ## Open questions
 
-- Should the island grow past 25 by 21 km once the climb islands are in, or stay as the hub they hang off? Owner: Douwe.
+- Should the island grow past 22 by 19 km of land once the climb islands are in, or stay as the hub they hang off? Owner: Douwe.
 - Walls up to 14% feel right at the default 50% trainer difficulty; should walls be steeper still (Zwift's reach 17%)? Owner: Douwe.
-- A lake district needs inland water at its own level in both renderers; worth it next to the climb islands? Owner: Douwe.
+- The design is hand-edited JSON with the atlas to check it; is a visual editor worth building? Owner: Douwe.
 
 ## Implementations
 
-- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
+- Design: `Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaDesign.swift`, atlas `Packages/ZephyrKit/Tests/ZephyrKitTests/AeoliaAtlasTests.swift` and `scripts/aeolia-atlas.py`
+- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaLand.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/Shaper.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadAlignment.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadFit.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
 - iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TownScenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`

@@ -21,10 +21,10 @@ struct RoadSurfaceTests {
   @Test func theIslandHasEverySurface() {
     let laid = Set(world.roads.flatMap { $0.surfaces.map(\.surface) })
     #expect(laid == Set(RoadSurface.allCases))
-    let canal = world.roads.first { $0.name == "Canal Road" }
+    let canal = world.roads.first { $0.name == "Cobbler's Wall" }
     let wall = canal?.surfaces.first { $0.name == "Cobbler's Wall" }
     #expect(wall?.surface == .cobbles)
-    // The wall is a climb: it gains height from the canal.
+    // The wall is a climb: it gains height off the polder.
     if let canal, let wall {
       let rise = canal.samples[Int(wall.endM / Route.spacing)].elevationM - canal.samples[Int(wall.startM / Route.spacing)].elevationM
       #expect(rise / wall.lengthM > 0.04)

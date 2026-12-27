@@ -37,8 +37,8 @@ struct RouteSuggestionTests {
   }
 
   @Test func cobbledOrSteepClimbsAreWalls() throws {
-    let mills = try #require(RouteLibrary.route(id: "mills-and-marsh"))
-    #expect(RouteWorkout.hasWall(mills), "the Cobbler's Wall, cobbled at 5%")
+    let mills = try #require(RouteLibrary.route(id: "polder-classic"))
+    #expect(RouteWorkout.hasWall(mills), "the Cobbler's Wall, cobbled at 6%")
     let polder = try #require(RouteLibrary.route(id: "polder-loop"))
     #expect(!RouteWorkout.hasWall(polder))
     // Picked by hand, a route with a wall still carries an easy workout.

@@ -10,7 +10,8 @@ struct LandmarkTests {
   @Test func everyRegionHasItsLandmark() {
     let kinds = Set(Landmark.aeolia.map(\.kind))
     #expect(kinds == Set(Landmark.Kind.allCases))
-    #expect(Landmark.aeolia.filter { $0.kind == .windmill }.count == 7, "the Seven Mills")
+    #expect(Landmark.aeolia.filter { $0.kind == .windmill && $0.name.hasSuffix("of the Seven Mills") }.count == 7)
+    #expect(Landmark.aeolia.filter { $0.kind == .windmill }.count > 7, "lone mills at polder corners too")
     let segmentMarks = world.segments.reduce(0) { $0 + LandmarkLayout.marks(for: $1, on: world).count }
     #expect(Landmark.aeolia.count == LandmarkLayout.plan.count + segmentMarks, "every planned landmark found its road")
   }

@@ -31,15 +31,8 @@ nonisolated public struct Town: Hashable, Sendable {
 }
 
 extension Town {
-  /// Aeolia's towns; the col, the beacon and the lighthouse stand alone.
-  public static let aeolia: [Town] = [
-    Town(junction: "havenmouth", kind: .harbour), Town(junction: "quay", kind: .harbour),
-    Town(junction: "north-bay", kind: .harbour), Town(junction: "market", kind: .market),
-    Town(junction: "windmill-corner", kind: .village), Town(junction: "polder-cross", kind: .village),
-    Town(junction: "north-dyke", kind: .village), Town(junction: "saltpans", kind: .village),
-    Town(junction: "vintners-cross", kind: .village), Town(junction: "beech-crossing", kind: .village),
-    Town(junction: "east-cross", kind: .hamlet), Town(junction: "ridge-foot", kind: .hamlet),
-    Town(junction: "east-bay", kind: .hamlet), Town(junction: "fort-hill", kind: .hamlet),
-    Town(junction: "chapel-hill", kind: .hamlet),
-  ]
+  /// Aeolia's towns, as its design names them; the col, the beacon and the lighthouse stand alone.
+  public static let aeolia: [Town] = AeoliaDesign.aeolia.towns.compactMap { row in
+    Kind(rawValue: row[1]).map { Town(junction: row[0], kind: $0) }
+  }
 }

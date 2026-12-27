@@ -200,7 +200,7 @@ struct ZephyrRideTests {
         let ride = try #require(app.zephyrRide)
         let first = try #require(ride.freeRide?.traversals.first)
         #expect(!ride.route.isLoop)
-        #expect(ride.junctionAhead?.name == "Beech Crossing")
+        #expect(ride.junctionAhead?.name == "Hawthorn Green")
         ride.setTurn(.right)
         #expect(ride.nextTurn == .right)
         trainer.simulate(power: 400)

@@ -32,7 +32,7 @@ struct AeoliaDesignTests {
   @Test func lanesWindAndPolderRoadsTurnSquare() throws {
     let lane = try #require(world.roads.first { $0.name == "Vine Lane" })
     #expect(Self.tightestBend(lane) < 150)
-    let polder = try #require(world.roads.first { $0.name == "Mill Road" })
+    let polder = try #require(world.roads.first { $0.name == "Mill Dyke" })
     #expect(Self.tightestBend(polder) < 40)
     // Between its corners a polder road runs dead straight.
     let headings = Self.headings(polder)
@@ -72,7 +72,7 @@ struct AeoliaDesignTests {
     for style in RouteStyle.allCases { #expect(routes.filter { $0.style == style }.count >= 4, "\(style)") }
     // Each signature road is on at least one route.
     let ridden = Set(routes.flatMap(\.traversals).map { world.roads[$0.road].name })
-    for name in ["Chapel Wall", "Fort Street", "The Promenade", "Beacon Road", "Col du Vent, north side", "Canal Road"] {
+    for name in ["Chapel Wall", "Fort Street", "The Promenade", "Beacon Road", "Col du Vent, north side", "Cobbler's Wall", "Mill Dyke"] {
       #expect(ridden.contains(name), "\(name)")
     }
   }
@@ -80,9 +80,9 @@ struct AeoliaDesignTests {
   @Test func easyRidesHaveThreeFlatLoops() throws {
     // Recovery and endurance rides are offered three routes without a wall.
     #expect(RouteLibrary.aeolia.filter { !RouteWorkout.hasWall($0) }.count >= 3)
-    // Out along the Long Dyke, home along Sluice Road: the route takes the road it hasn't ridden yet.
+    // Along the Ring Canal, down Sluice Road and home on the South Dyke: never the same road twice.
     let ring = try #require(RouteLibrary.route(id: "polder-ring"))
-    #expect(ring.traversals.map { world.roads[$0.road].name } == ["Long Dyke", "Sluice Road"])
+    #expect(ring.traversals.map { world.roads[$0.road].name } == ["Canal Road", "Sluice Road", "South Dyke"])
   }
 
   static func steepest(_ road: Road) -> Double {

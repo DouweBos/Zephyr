@@ -24,7 +24,7 @@ let package = Package(
     .target(
       name: "ZephyrKit",
       path: "Packages/ZephyrKit/Sources/ZephyrKit",
-      resources: [.copy("Resources/Climbs")],
+      resources: [.copy("Resources/Climbs"), .copy("Resources/Aeolia")],
       swiftSettings: swiftSettings
     ),
     .testTarget(

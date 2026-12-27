@@ -55,7 +55,7 @@ struct RideRemoteHostTests {
         ride.perform(.turn(.left))
         let junction = try #require(ride.remoteStatus.junction)
         #expect(junction.turn == .left)
-        #expect(junction.name == "Beech Crossing")
+        #expect(junction.name == "Hawthorn Green")
     }
 
     @Test func theMacSaysIdleWithoutARide() throws {

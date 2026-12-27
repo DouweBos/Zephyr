@@ -57,29 +57,15 @@ enum LandmarkLayout {
     case moored(Double, Double, heading: Double)
   }
 
-  static let plan: [(Landmark.Kind, String, Spot)] = [
-    // The Seven Mills: four in the polders, three in a row along the Long Dyke.
-    (.windmill, "Polder mill", .point(-4.3, 0.55, heading: 0.6)),
-    (.windmill, "Canal mill", .point(-6.9, -1.3, heading: 0.6)),
-    (.windmill, "Dyke mill", .point(-7.0, 2.6, heading: 0.6)),
-    (.windmill, "Marsh mill", .point(-5.9, -3.9, heading: 0.6)),
-    (.windmill, "First of the Seven Mills", .road("Long Dyke", 0.3, side: 30)),
-    (.windmill, "Second of the Seven Mills", .road("Long Dyke", 0.45, side: 30)),
-    (.windmill, "Third of the Seven Mills", .road("Long Dyke", 0.6, side: 30)),
-    (.lighthouse, "Lighthouse Point", .point(6.25, -7.05, heading: 0)),
-    (.belfry, "St Aeolus", .road("Harbour Hill", 0.965, side: 26)),
-    (.marketHall, "Market Hall", .road("Beech Road", 0.04, side: -20)),
-    (.chapel, "Chapel Hill chapel", .road("Chapel Wall", 0.985, side: 16)),
-    (.beacon, "Beacon Hill beacon", .road("Ridgeway", 0.99, side: 14)),
-    (.fort, "Fort Havenmouth", .road("Ramparts", 0.18, side: -40)),
-    (.refuge, "Col du Vent refuge", .road("Col du Vent, south side", 0.995, side: 16)),
-    // Fishing boats in the harbours.
-    (.boat, "Havenmouth boat", .moored(0.22, -9.0, heading: 1.2)),
-    (.boat, "Havenmouth boat", .moored(0.3, -9.12, heading: 1.9)),
-    (.boat, "Havenmouth boat", .moored(0.19, -9.22, heading: 0.7)),
-    (.boat, "North Bay boat", .moored(-1.13, 8.39, heading: 2.0)),
-    (.boat, "North Bay boat", .moored(-0.88, 8.42, heading: 1.4)),
-  ]
+  /// The design's landmarks: the Seven Mills along the Mill Canal and mills at the polder villages, the lighthouse,
+  /// the belfry and market hall, the chapel, the beacon, the fort, the refuge, and boats in the harbours.
+  static let plan: [(Landmark.Kind, String, Spot)] = AeoliaDesign.aeolia.landmarks.compactMap { mark in
+    guard let kind = Landmark.Kind(rawValue: mark.kind) else { return nil }
+    if let p = mark.point { return (kind, mark.name, .point(p[0], p[1], heading: mark.heading ?? 0)) }
+    if let p = mark.moored { return (kind, mark.name, .moored(p[0], p[1], heading: mark.heading ?? 0)) }
+    guard let road = mark.road else { return nil }
+    return (kind, mark.name, .road(road, mark.fraction ?? 0.5, side: mark.side ?? 0))
+  }
 
   /// Clear ground between a building's footprint and a road's verge, metres.
   static let clearanceM = 3.0

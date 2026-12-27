@@ -65,25 +65,27 @@ nonisolated enum SegmentLayout {
   }
 
   static let plans: [Plan] = [
-    Plan(id: "havenmouth-sprint", name: "Havenmouth Sprint", kind: .sprint, road: "The Promenade", from: 0.2, to: 0.72),
-    // Past the Seven Mills on the dead-straight dyke.
-    Plan(id: "mills-sprint", name: "Mills Sprint", kind: .sprint, road: "Long Dyke", from: 0.4, to: 0.46, bothWays: true),
-    Plan(id: "saltpans-sprint", name: "Saltpans Sprint", kind: .sprint, road: "Harbour Road", from: 0.88, to: 0.95),
-    Plan(id: "north-bay-sprint", name: "North Bay Sprint", kind: .sprint, road: "North Coast Road", from: 0.937, to: 0.993),
-    Plan(id: "cobblers-wall", name: "Cobbler's Wall", kind: .climb, road: "Canal Road", from: 0.53, to: 0.83),
-    Plan(id: "chapel-wall", name: "Chapel Wall", kind: .climb, road: "Chapel Wall", from: 0.7, to: 0.96),
-    Plan(id: "fort-street", name: "Fort Street", kind: .climb, road: "Fort Street", from: 0.08, to: 0.96),
-    Plan(id: "beacon-hill", name: "Beacon Hill", kind: .climb, road: "Ridgeway", from: 0.55, to: 0.975),
+    Plan(id: "havenmouth-sprint", name: "Havenmouth Sprint", kind: .sprint, road: "The Promenade", from: 0.3, to: 0.76),
+    // Past the Seven Mills on the dead-straight Mill Dyke.
+    Plan(id: "mills-sprint", name: "Mills Sprint", kind: .sprint, road: "Mill Dyke", from: 0.62, to: 0.71, bothWays: true),
+    Plan(id: "saltpans-sprint", name: "Saltpans Sprint", kind: .sprint, road: "Sluice Road", from: 0.2, to: 0.28),
+    Plan(id: "north-bay-sprint", name: "North Bay Sprint", kind: .sprint, road: "Dune Road", from: 0.72, to: 0.765),
+    Plan(id: "cobblers-wall", name: "Cobbler's Wall", kind: .climb, road: "Cobbler's Wall", from: 0.33, to: 0.53),
+    Plan(id: "chapel-wall", name: "Chapel Wall", kind: .climb, road: "Chapel Wall", from: 0.6, to: 0.96),
+    Plan(id: "fort-street", name: "Fort Street", kind: .climb, road: "Fort Street", from: 0.02, to: 0.4),
+    Plan(id: "beacon-hill", name: "Beacon Hill", kind: .climb, road: "Beacon Road", from: 0.5, to: 0.98),
     Plan(id: "col-du-vent-south", name: "Col du Vent, south side", kind: .climb, road: "Col du Vent, south side",
          from: 0.01, to: 0.99),
     Plan(id: "col-du-vent-north", name: "Col du Vent, north side", kind: .climb, road: "Col du Vent, north side",
+         from: 0.996, to: 0.004),
+    Plan(id: "col-du-vent-east", name: "Col du Vent, east side", kind: .climb, road: "Col du Vent, east side",
          from: 0.99, to: 0.01),
-    Plan(id: "harbour-setts", name: "Harbour Setts", kind: .sector, road: "Harbour Hill", from: 0.66, to: 0.92, bothWays: true),
+    Plan(id: "harbour-setts", name: "Harbour Setts", kind: .sector, road: "Vale Road", from: 0.8, to: 0.95, bothWays: true),
     Plan(id: "salters-pave", name: "Salters' Pavé", kind: .sector, road: "Old Salt Road", from: 0.28, to: 0.48, bothWays: true),
-    Plan(id: "marsh-boardwalk", name: "Marsh Boardwalk", kind: .sector, road: "Saltmarsh Lane", from: 0.36, to: 0.58,
+    Plan(id: "marsh-boardwalk", name: "Marsh Boardwalk", kind: .sector, road: "Saltmarsh Lane", from: 0.42, to: 0.68,
          bothWays: true),
     Plan(id: "pinewood-gravel", name: "Pinewood Gravel", kind: .sector, road: "Pine Road", from: 0.08, to: 0.92, bothWays: true),
-    Plan(id: "ridgeway-strade", name: "Ridgeway Strade", kind: .sector, road: "Ridgeway", from: 0.2, to: 0.48, bothWays: true),
+    Plan(id: "ridgeway-strade", name: "Ridgeway Strade", kind: .sector, road: "Ridgeway", from: 0.3, to: 0.52, bothWays: true),
   ]
 
   static func place(roads: [Road], islands: [ClimbIsland]) -> [Segment] {

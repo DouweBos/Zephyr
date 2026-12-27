@@ -84,53 +84,27 @@ nonisolated public struct SurfaceStretch: Hashable, Sendable {
   public var lengthM: Double { endM - startM }
 }
 
-/// Where Aeolia's roads aren't smooth asphalt: paved village centres, a cobbled climb, gravel through the pines, a
-/// boardwalk over the saltmarsh, and rough patches on the quieter roads, the same every time.
+/// Where Aeolia's roads aren't smooth asphalt, as its design lays them: paved village centres, cobbled climbs and
+/// pavé, gravel tracks, a boardwalk over the saltmarsh, and rough patches on the quieter roads, the same every time.
 nonisolated enum SurfaceLayout {
   /// Village centres paved round their junctions, out to this far along each road.
-  static let villageCentres: [String: (surface: RoadSurface, metres: Double)] = [
-    "market": (.cobbles, 260), "havenmouth": (.cobbles, 220), "windmill-corner": (.bricks, 240),
-    "polder-cross": (.bricks, 200), "north-bay": (.bricks, 180), "vintners-cross": (.cobbles, 160),
-  ]
-
-  struct Sector {
-    /// Share of the road from its `from` end.
-    let from: Double
-    let to: Double
-    let surface: RoadSurface
-    var name: String?
-  }
-
-  static let sectors: [String: [Sector]] = [
-    "Harbour Hill": [Sector(from: 0.66, to: 0.92, surface: .cobbles, name: "Harbour Setts")],
-    "Fort Street": [Sector(from: 0.12, to: 0.95, surface: .cobbles, name: "Fort Street")],
-    "Chapel Wall": [Sector(from: 0.62, to: 1, surface: .cobbles, name: "Chapel Wall")],
-    "Old Salt Road": [Sector(from: 0.28, to: 0.48, surface: .cobbles, name: "Salters' Pavé")],
-    "Saltmarsh Lane": [Sector(from: 0.36, to: 0.58, surface: .boardwalk, name: "Marsh Boardwalk")],
-    // The polders' steepest wall: a cobbled climb out of the canal.
-    "Canal Road": [Sector(from: 0.14, to: 0.5, surface: .bricks), Sector(from: 0.53, to: 0.83, surface: .cobbles, name: "Cobbler's Wall")],
-    "Pine Road": [Sector(from: 0.08, to: 0.92, surface: .gravel, name: "Pinewood Gravel")],
-    "Ridgeway": [Sector(from: 0.2, to: 0.48, surface: .gravel, name: "Ridgeway Strade"),
-                 Sector(from: 0.6, to: 0.86, surface: .gravel, name: "Beacon Track")],
-    "Valley Road": [Sector(from: 0.3, to: 0.7, surface: .gravel)],
-  ]
-
-  /// Roads keep their asphalt where nothing else is laid; quieter roads get rough patches from the seed.
-  static let patchedRoads: Set<String> = ["North Coast Road", "Long Dyke", "Cliff Road", "East Coast Road", "Bay Road",
-                                          "Harbour Road"]
+  static let villageCentres: [String: (surface: RoadSurface, metres: Double)] = Dictionary(
+    uniqueKeysWithValues: AeoliaDesign.aeolia.centres.compactMap { row in
+      RoadSurface.named(row[1]).map { (row[0], ($0, Double(row[2]) ?? 0)) }
+    })
 
   /// A road's surfaces from its `from` end, covering it end to end with no gaps.
-  static func stretches(for road: Road) -> [SurfaceStretch] {
-    cover(laid(on: road), length: road.lengthM).map {
+  static func stretches(for road: Road, plan: AeoliaDesign.RoadPlan) -> [SurfaceStretch] {
+    cover(laid(on: road, plan: plan), length: road.lengthM).map {
       SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
                      halfWidth: min(road.halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
     }
   }
 
-  static func laid(on road: Road) -> [SurfaceStretch] {
+  static func laid(on road: Road, plan: AeoliaDesign.RoadPlan) -> [SurfaceStretch] {
     let length = road.lengthM
     var laid: [SurfaceStretch] = []
-    if patchedRoads.contains(road.name) {
+    if plan.patched {
       var rng = SeededRandom(seed: 0x5EED_0000 &+ UInt64(road.id))
       var at = Double.random(in: 300...900, using: &rng)
       while at < length - 400 {
@@ -139,9 +113,10 @@ nonisolated enum SurfaceLayout {
         at += span + Double.random(in: 800...2200, using: &rng)
       }
     }
-    for sector in sectors[road.name] ?? [] {
-      laid.append(SurfaceStretch(startM: sector.from * length, endM: sector.to * length, surface: sector.surface,
-                                 name: sector.name))
+    for sector in plan.sectors {
+      guard let from = Double(sector[0]), let to = Double(sector[1]), let surface = RoadSurface.named(sector[2]) else { continue }
+      laid.append(SurfaceStretch(startM: from * length, endM: to * length, surface: surface,
+                                 name: sector.count > 3 ? sector[3] : nil))
     }
     if let centre = villageCentres[road.from] {
       laid.append(SurfaceStretch(startM: 0, endM: min(length / 2, centre.metres), surface: centre.surface))

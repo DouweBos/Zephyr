@@ -33,7 +33,14 @@ nonisolated public struct Road: Hashable, Sendable, Identifiable {
   public internal(set) var halfWidth = WorldMap.roadHalfWidth
   /// What it's made of, end to end from `from`, in metres (sample index × `Route.spacing`).
   public internal(set) var surfaces: [SurfaceStretch] = []
+  /// Where it crosses water on a bridge, metres from `from`: the ground under it stays where it is.
+  public internal(set) var bridges: [ClosedRange<Double>] = []
+  /// How far either side the ground is shaped to it, metres.
+  var reachM = RoadBuilder.reachM
   public var lengthM: Double { Double(samples.count - 1) * Route.spacing }
+
+  /// Whether `metres` from `from` is on a bridge.
+  public func isBridge(at metres: Double) -> Bool { bridges.contains { $0.contains(metres) } }
 }
 
 /// One way along a road.
@@ -46,15 +53,21 @@ nonisolated public struct Traversal: Hashable, Sendable, Codable {
   }
 }
 
+/// Builds Aeolia's junctions and roads from its design: each road's line from its drawn corners, then its heights.
 nonisolated enum RoadBuilder {
-  /// Steepest a road may be: the island's passes stay rideable.
+  /// Steepest a road may be unless its design says otherwise: the island's passes stay rideable.
   static let maxGrade = 0.10
   /// Ground under a road is averaged over this many samples each way, so roads roll rather than follow every bump.
   static let smoothing = 20
+  /// The ground is shaped to a road this far either side unless its design says otherwise, metres.
+  static let reachM = 32.0
+  /// Bridges clear rivers by this much and canals by a little less, metres.
+  static let riverClearance = 3.0, canalClearance = 1.8
 
-  static func junctions() -> [Junction] {
-    RoadLayout.junctions.map { j in
+  static func junctions(_ design: AeoliaDesign = .aeolia) -> [Junction] {
+    design.junctions.map { j in
       let x = j.x * 1000, y = j.y * 1000
+      if let elevation = j.elevation { return Junction(id: j.id, name: j.name, x: x, y: y, elevationM: elevation) }
       // A junction sits on the average ground around it, so every road meeting there arrives at one height.
       var sum = 0.0, count = 0.0
       for dx in stride(from: -150.0, through: 150, by: 50) {
@@ -67,29 +80,89 @@ nonisolated enum RoadBuilder {
     }
   }
 
-  static func roads(junctions: [Junction]) -> [Road] {
+  static func roads(junctions: [Junction], design: AeoliaDesign = .aeolia) -> [Road] {
     let byID = Dictionary(uniqueKeysWithValues: junctions.map { ($0.id, $0) })
-    return RoadLayout.plans.enumerated().compactMap { index, plan in
+    let land = AeoliaLand.shared
+    return design.roads.enumerated().compactMap { index, plan in
       guard let a = byID[plan.from], let b = byID[plan.to] else { return nil }
-      let controls = [(a.x, a.y)] + plan.via.map { ($0.0 * 1000, $0.1 * 1000) } + [(b.x, b.y)]
-      var line: [(Double, Double)]
-      switch plan.character {
-      case .road:
-        line = resample(spline(controls), spacing: Route.spacing)
-      case let .grid(radius):
-        line = resample(filleted(controls, radius: radius), spacing: Route.spacing)
-      case let .winding(amplitude, wavelength):
-        let smooth = resample(spline(controls), spacing: Route.spacing / 2)
-        line = resample(winding(smooth, amplitude: amplitude, wavelength: wavelength, seed: index), spacing: Route.spacing)
+      var corners = [Corner(x: a.x, y: a.y, radius: 0, pin: nil)]
+      if let follow = plan.follow {
+        corners += followed(follow, from: a, to: b, land: land).map { Corner(x: $0.0, y: $0.1, radius: plan.radius, pin: nil) }
+      } else {
+        corners += plan.path.map { p in
+          Corner(x: p[0] * 1000, y: p[1] * 1000, radius: p.count > 2 && p[2] > 0 ? p[2] : plan.radius,
+                 pin: p.count > 3 && p[3] > 0 ? p[3] : nil)
+        }
       }
-      let heights = plan.steady ? steadyProfile(line, start: a.elevationM, end: b.elevationM)
-        : profile(line, start: a.elevationM, end: b.elevationM, maxGrade: plan.maxGrade, smoothing: plan.smoothing)
+      corners.append(Corner(x: b.x, y: b.y, radius: 0, pin: nil))
+      let aligned = align(corners)
+      let wiggled = plan.wiggle > 0 ? wiggle(aligned.line, amplitude: plan.wiggle, seed: index) : aligned.line
+      let line = resample(wiggled, spacing: Route.spacing)
+      var pins = [(0, a.elevationM)]
+      for (k, corner) in corners.enumerated() where corner.pin != nil {
+        let p = aligned.points[k]
+        let nearest = line.indices.min { hypot(line[$0].0 - p.0, line[$0].1 - p.1) < hypot(line[$1].0 - p.0, line[$1].1 - p.1) } ?? 0
+        pins.append((nearest, corner.pin!))
+      }
+      pins.append((line.count - 1, b.elevationM))
+      let crossings = bridges(line, waters: land.waters)
+      var heights = plan.grade == .steady ? steadyProfile(line, pins: pins)
+        : profile(line, pins: pins, lift: plan.lift, maxGrade: plan.maxGrade, smoothing: plan.smoothing)
+      heights = clear(heights, over: crossings)
       let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
       var road = Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
-      road.halfWidth = plan.width.halfWidth
-      road.surfaces = SurfaceLayout.stretches(for: road)
+      road.halfWidth = plan.width == .main ? WorldMap.roadHalfWidth : 3.0
+      road.reachM = plan.reach ?? (plan.width == .main ? reachM : reachM * 0.8)
+      road.bridges = crossings.map(\.span)
+      road.surfaces = SurfaceLayout.stretches(for: road, plan: plan)
       return road
     }
+  }
+
+  struct Corner {
+    let x: Double, y: Double, radius: Double, pin: Double?
+  }
+
+  /// Every stretch of water the line crosses, and the height its bridge must clear.
+  static func bridges(_ line: [(Double, Double)], waters: [AeoliaLand.Water]) -> [(span: ClosedRange<Double>, clear: Double)] {
+    var out: [(span: ClosedRange<Double>, clear: Double)] = []
+    for water in waters {
+      let points = water.line.points
+      for i in 0..<(line.count - 1) {
+        let a = (x: line[i].0, y: line[i].1), b = (x: line[i + 1].0, y: line[i + 1].1)
+        for k in 0..<(points.count - 1) {
+          guard let (t, u) = Shapes.crossing(a, b, points[k], points[k + 1]) else { continue }
+          let width = water.width(k, u)
+          guard width > 0 else { continue }
+          // A skewed crossing spans more road than the water is wide.
+          let p = points[k], q = points[k + 1]
+          let cross = abs((b.x - a.x) * (q.y - p.y) - (b.y - a.y) * (q.x - p.x))
+            / max(1e-6, hypot(b.x - a.x, b.y - a.y) * hypot(q.x - p.x, q.y - p.y))
+          let at = (Double(i) + t) * Route.spacing, half = width / 2 / max(0.35, cross) + 10
+          let level = water.level(k, u) + (water.canal || width < 8 ? canalClearance : riverClearance)
+          out.append((span: max(0, at - half)...(at + half), clear: level))
+        }
+      }
+    }
+    return out
+  }
+
+  /// Raises the road over each bridge to clear its water, easing it up and down over the approaches.
+  static func clear(_ heights: [Double], over crossings: [(span: ClosedRange<Double>, clear: Double)]) -> [Double] {
+    var h = heights
+    for crossing in crossings {
+      // The raise is smoothed into a hump with no kinks, then scaled up until the deck clears.
+      let need = h.indices.map { i -> Double in
+        let m = Double(i) * Route.spacing
+        let d = m < crossing.span.lowerBound ? crossing.span.lowerBound - m : m > crossing.span.upperBound ? m - crossing.span.upperBound : 0
+        return max(0, crossing.clear - d * 0.03 - h[i])
+      }
+      guard need.contains(where: { $0 > 0 }) else { continue }
+      let hump = Route.smooth(need, radius: 6, wrapping: false)
+      let scale = h.indices.map { hump[$0] > 1e-6 ? need[$0] / hump[$0] : 0 }.max() ?? 1
+      for i in h.indices { h[i] += hump[i] * max(1, scale) }
+    }
+    return h
   }
 
   /// Centripetal Catmull-Rom through the control points, densely sampled: smooth bends with no overshoot.
@@ -152,29 +225,5 @@ nonisolated enum RoadBuilder {
         : t > 1 - ease ? 1 - ease - (1 - t) * (1 - t) / (2 * ease) : t - ease / 2
       return start + (end - start) * shaped / (1 - ease)
     }
-  }
-
-  /// The road's height: the ground smoothed, pinned to its junctions and held under `maxGrade`.
-  static func profile(_ line: [(Double, Double)], start: Double, end: Double, maxGrade: Double = RoadBuilder.maxGrade,
-                      smoothing: Int = RoadBuilder.smoothing) -> [Double] {
-    let n = line.count
-    let ground = line.map { max(2.5, IslandTerrain.height(x: $0.0, y: $0.1)) }
-    var h = Route.smooth(ground, radius: smoothing, wrapping: false)
-    let e0 = start - h[0], e1 = end - h[n - 1]
-    for i in 0..<n {
-      let t = Double(i) / Double(max(1, n - 1))
-      h[i] += e0 * (1 - t) + e1 * t
-    }
-    let step = zip(line, line.dropFirst()).map { hypot($1.0 - $0.0, $1.1 - $0.1) }.max() ?? Route.spacing
-    // Grade changes ease in: the clamped profile is smoothed and clamped again until it settles.
-    let rise = maxGrade * step * 0.97
-    for pass in 0..<4 {
-      if pass > 0 { h = Route.smooth(h, radius: 5, wrapping: false) }
-      h[0] = start
-      for i in 1..<n { h[i] = min(h[i - 1] + rise, max(h[i - 1] - rise, h[i])) }
-      h[n - 1] = end
-      for i in stride(from: n - 2, through: 0, by: -1) { h[i] = min(h[i + 1] + rise, max(h[i + 1] - rise, h[i])) }
-    }
-    return h.map { max(2.5, $0) }
   }
 }
