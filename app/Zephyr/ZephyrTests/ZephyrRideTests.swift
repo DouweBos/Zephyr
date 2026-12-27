@@ -160,6 +160,13 @@ struct ZephyrRideTests {
         #expect(ride.route.lengthM > WorldMap.aeolia.roads[first.road].lengthM)
     }
 
+    @Test func theRouteSaysWhyItFitsTheWorkout() {
+        #expect(RouteDetailView.headline(.climbs(share: 0.82)) == "Climbs for the efforts")
+        #expect(RouteDetailView.reason(.climbs(share: 0.82)).hasPrefix("82% of the hard work lands on climbs"))
+        #expect(RouteDetailView.headline(.flat(gainPerKm: 3.4)) == "Flat and steady")
+        #expect(RouteDetailView.reason(.flat(gainPerKm: 3.4)).contains("3 m of climbing per km"))
+    }
+
     @Test func aWorkoutOpensZephyrRideWithoutAnAccount() throws {
         let app = AppSession.mock(signedIn: false)
         #expect(AppTab.tabs(signedIn: false, compact: false).contains(.zephyrRide))

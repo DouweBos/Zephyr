@@ -52,22 +52,10 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     hardOnClimbs = hard > 0 ? hardOnClimb / hard : 0
   }
 
-  /// The route and start that put the most hard time on climbs; ties go to one that fits in a lap.
+  /// The route and start that fit the workout best (see `suggestions`).
   public static func best(for template: WorkoutTemplate, ftp: Double, physics: RidePhysics,
                           routes: [Route] = RouteLibrary.all) -> RouteWorkout? {
-    let steps = template.steps(for: .indoor)
-    var best: RouteWorkout?
-    for route in routes {
-      for start in stride(from: 0, to: route.lengthM, by: startStepM) {
-        let candidate = RouteWorkout(steps: steps, ftp: ftp, physics: physics, route: route, startM: start)
-        guard let current = best else { best = candidate; continue }
-        if candidate.hardOnClimbs > current.hardOnClimbs + 0.01
-          || (abs(candidate.hardOnClimbs - current.hardOnClimbs) <= 0.01 && candidate.fitsOneLap && !current.fitsOneLap) {
-          best = candidate
-        }
-      }
-    }
-    return best
+    suggestions(for: template, ftp: ftp, physics: physics, routes: routes, limit: 1).first?.workout
   }
 
   public var distanceM: Double { (placements.last?.endM ?? startM) - startM }

@@ -11,6 +11,8 @@ struct RouteDetailView: View {
     @Environment(AppSession.self) private var app
     @State private var route: Route?
     @State private var matched: RouteWorkout?
+    @State private var fit: RouteSuggestion.Fit?
+    @State private var suggestions: [RouteSuggestion] = []
     @State private var matching = false
     let workout: WorkoutTemplate?
     let session: PlannedSession?
@@ -33,6 +35,7 @@ struct RouteDetailView: View {
                     ProgressView("Finding the route that fits")
                         .frame(maxWidth: .infinity, minHeight: 240)
                 } else if let route {
+                    if let fit, workout != nil { whyThisRoute(fit) }
                     overview(route)
                     climbs(route)
                     if !route.surfaceShares.isEmpty { surfaces(route) }
@@ -144,16 +147,76 @@ struct RouteDetailView: View {
 
     private func percent(_ grade: Double) -> String { String(format: "%.1f%%", grade * 100) }
 
+    /// Why the route suits the session, and the next best ones to pick instead.
+    private func whyThisRoute(_ fit: RouteSuggestion.Fit) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label(Self.headline(fit), systemImage: Self.symbol(fit)).font(.headline).foregroundStyle(Theme.textPrimary)
+            Text(Self.reason(fit)).font(.subheadline).foregroundStyle(Theme.textSecondary)
+            if suggestions.count > 1 {
+                HStack(spacing: Theme.Spacing.sm) {
+                    Text("Also fits").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                    ForEach(suggestions) { option in
+                        let selected = option.id == route?.id
+                        Button { choose(option) } label: {
+                            Text(option.route.name)
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, Theme.Spacing.md)
+                                .padding(.vertical, 6)
+                                .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
+                                .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .card()
+    }
+
+    static func headline(_ fit: RouteSuggestion.Fit) -> String {
+        switch fit {
+        case .climbs: "Climbs for the efforts"
+        case .flat: "Flat and steady"
+        }
+    }
+
+    static func symbol(_ fit: RouteSuggestion.Fit) -> String {
+        switch fit {
+        case .climbs: "mountain.2"
+        case .flat: "road.lanes"
+        }
+    }
+
+    /// In ERG the gradient only sets the speed, so it's said plainly what the terrain is for.
+    static func reason(_ fit: RouteSuggestion.Fit) -> String {
+        switch fit {
+        case .climbs(let share):
+            "\(Int((share * 100).rounded()))% of the hard work lands on climbs, so the intervals ride like the real thing. "
+                + "In ERG the trainer holds your target either way."
+        case .flat(let gain):
+            "An easy ride on flat roads: \(Int(gain.rounded())) m of climbing per km and no walls, so the power stays even "
+                + "and the group stays together."
+        }
+    }
+
+    private func choose(_ option: RouteSuggestion) {
+        matched = option.workout
+        fit = option.fit
+        route = option.route
+    }
+
     /// Matching tries every start on every route; off the main actor so the page stays responsive.
     private func match(on routes: [Route]) async {
         guard let workout else { return }
         matching = true
         let ftp = app.training.ftp, physics = app.ridePhysics
-        let result = await Task.detached(priority: .userInitiated) {
-            RouteWorkout.best(for: workout, ftp: ftp, physics: physics, routes: routes)
+        let found = await Task.detached(priority: .userInitiated) {
+            RouteWorkout.suggestions(for: workout, ftp: ftp, physics: physics, routes: routes)
         }.value
-        matched = result
-        route = result?.route
+        // Picking one route by hand keeps the suggestions to go back to.
+        if routes.count > 1 { suggestions = found }
+        if let first = found.first { choose(first) }
         matching = false
     }
 
@@ -176,6 +239,12 @@ struct RouteDetailView: View {
 
 #Preview("Route detail, workout") {
     NavigationStack { RouteDetailView(workout: WorkoutLibrary.templates(in: .threshold)[0], session: nil) }
+        .environment(AppSession.preview())
+        .frame(width: 900, height: 760)
+}
+
+#Preview("Route detail, recovery") {
+    NavigationStack { RouteDetailView(workout: WorkoutLibrary.templates(in: .recovery)[0], session: nil) }
         .environment(AppSession.preview())
         .frame(width: 900, height: 760)
 }

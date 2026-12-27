@@ -24,7 +24,7 @@ Status: observed
 - **Free ride:** an open route that starts on a road and grows 400 m before each junction by the rider's turn: the departure turning sharpest left, the one most nearly straight on, or the sharpest right; turning back is only for dead ends. What's been ridden never changes (convention: Zephyr).
 - **Trainer:** in free ride the trainer gets FTMS indoor bike simulation (grade, wind 0, the surface's Crr, CdA), resent when the grade moves 0.2% or the surface changes, with the grade scaled by a trainer difficulty of 50% by default (convention: Zwift's default) and the wind resistance cut by the rider's draft (rounded to 5%), so a wheel feels easier under the legs as it does on the road. In a workout ERG holds the target and the trainer never hears the road: no grade, Crr or draft is written while a target is held, however steep, rough or sheltered the road (`TrainerDirector`, one place deciding every write). The world stays honest: the avatar's speed still comes from the rider's power on the gradient and surface with their draft. Where the workout lets go of the target (ERG switched off, an all-out step, the cadence guard) the trainer rides the road in SIM instead of being released, so a sprint up a climb feels like the climb (convention: Zwift's free-ride blocks in workouts). The road feel keeps playing in ERG: it's a vibration, not a resistance (convention: Zephyr; unverified on a NEO whether page 0xFC disturbs FTMS ERG).
 - **Cadence guard (ERG spiral):** a held target at a collapsing cadence asks for ever more torque until the rider stalls. Under 45 rpm for 3 s (stopping included) ERG eases off: the trainer rides the road in the world, or is released indoors, until cadence is back at 65 rpm for 2 s; the target keeps showing. Ramp tests are never eased, since they end on failure (convention: Zephyr, after the anti-spiral options in trainer apps; unreviewed).
-- **Route workouts:** the workout's intervals are laid along the route by the distance the rider will cover at each step's target power. The route and starting point are chosen to maximise the share of hard-interval time on climbs of at least 3% (convention: Zephyr).
+- **Route workouts:** the workout's intervals are laid along the route by the distance the rider will cover at each step's target power. A workout with at least 3 minutes of hard work (sweet spot and up, or all out) wants climbs: each route's best start is the one with the most hard-interval time on climbs of at least 3%, and routes rank by that share, then by fitting in a lap (convention: Zephyr). Anything easier (recovery, endurance, short sprints) wants flat roads: routes with a climb averaging 6% or more are left out and the rest rank by climbing per kilometre, over the ride or round the whole loop, whichever is more, so the power and the group stay even (convention: Zephyr; in ERG the gradient doesn't change the resistance, only speed, the group and how the ride looks). The best three are offered, each with why it fits.
 
 ## Parameters
 
@@ -70,6 +70,9 @@ Status: observed
 | Grade smoothing | over the next 50 m | unreviewed |
 | Climb | ≥ 3% average over ≥ 400 m | convention: Zephyr |
 | Hard interval | target ≥ 88% FTP (sweet spot and up) or all out | convention: Zephyr |
+| Workout that wants climbs | ≥ 3 min of hard intervals | convention: Zephyr |
+| Easy ride's walls | no climb averaging ≥ 6% | convention: Zephyr |
+| Route suggestions | best three | convention: Zephyr |
 | Steepest road | 10%; the Chapel Wall 14%, Fort Street 12% | convention: Zephyr |
 | Wall smoothing | ground averaged over ±4 points (±40 m) | convention: Zephyr |
 | Winding lanes | 45 m swing over 520 m (and 0.47 of it at 0.35 strength); ridges 30 m over 720 m, coasts 35 m over 900 m; eased out over 400 m at each end | convention: Zephyr |
@@ -120,6 +123,8 @@ Status: observed
 - [Engine] Given every junction, when its roads are counted, then there are at least two, so free rides never dead-end. test `WorldTests.swift#everyJunctionHasAWayOn`
 - [Engine] Given a route, when the trainer's grade is read, then it changes smoothly along a road and by less than 2.5% per 10 m over a crest at a junction. test `RideTests.swift#gradeIsSmoothedOverTheRoadAhead`
 - [Engine] Given a threshold workout and hilly routes, when it's matched, then most of the hard time falls on climbs. test `RideTests.swift#hardIntervalsLandOnClimbs`
+- [Engine] Given a recovery or endurance ride, when routes are suggested, then they're the three flattest without walls, never alpine or a classic climb. test `RouteSuggestionTests.swift#easyRidesGetFlatRoutes`
+- [Engine] Given a threshold or VO2max workout, when routes are suggested, then the best puts most of the hard time on climbs and the three are distinct, best first. test `RouteSuggestionTests.swift#hardWorkoutsGetClimbsUnderTheirIntervals`
 - [Engine] Given a workout holding its ERG target, when the road climbs, descends, changes surface or the draft changes, then the trainer hears only the target (once) and the road feel, never a grade, Crr or draft. test `TrainerDirectorTests.swift#ergNeverHearsTheRoad`
 - [Engine] Given a workout off ERG, on an all-out step or eased, when the trainer is told, then in the world it rides the road (grade scaled, Crr, draft) and indoors it's released; paused it's released. test `TrainerDirectorTests.swift#offErgAllOutAndEasedRideTheRoadInTheWorld`
 - [Engine] Given the road, when it's written, then the draft and grade go out only when they change enough, and again after ERG. test `TrainerDirectorTests.swift#theRoadIsResentOnlyWhenItChanges`
@@ -188,6 +193,7 @@ This review covered drafting and the group only; the rest of the model is still 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Route.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteWorkout.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteSuggestion.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadLayout.swift`

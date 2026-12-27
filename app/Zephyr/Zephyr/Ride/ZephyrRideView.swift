@@ -87,7 +87,9 @@ struct RoutePickerView: View {
                             .font(.sectionLabel)
                             .foregroundStyle(Theme.textSecondary)
                         Text(template.name).font(.headline).foregroundStyle(Theme.textPrimary)
-                        Text("Matched to a route so the hard parts land on the climbs.")
+                        Text(RouteWorkout.wantsClimbs(template)
+                            ? "Matched to a route so the hard parts land on the climbs."
+                            : "Matched to a flat route for an even, easy ride.")
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
                     }
