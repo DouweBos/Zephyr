@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The minimap's land and sea: Aeolia and the climb islands at 100 m a pixel, shaded by height in the world's paints,
-// painted once off the main actor.
+// painted once off the main actor; the nearby tiles (MinimapTiles) paint finer with the same colours.
 
 import CoreGraphics
 import simd
@@ -38,7 +38,7 @@ enum MinimapBackdrop {
     }
 
     nonisolated struct Palette: Sendable {
-        let sea, shallow, grass, dry, rock, sand: SIMD3<Double>
+        let sea, shallow, grass, dry, rock, sand, field, forest: SIMD3<Double>
 
         @MainActor init() {
             sea = Self.rgb(Theme.World.paint(.water))
@@ -47,6 +47,8 @@ enum MinimapBackdrop {
             dry = Self.rgb(Theme.World.paint(.grassDry))
             rock = Self.rgb(Theme.World.paint(.rock))
             sand = Self.rgb(Theme.World.paint(.sand))
+            field = Self.rgb(Theme.World.paint(.field))
+            forest = Self.rgb(Theme.World.paint(.foliage))
         }
 
         @MainActor static func rgb(_ color: Color) -> SIMD3<Double> {
@@ -57,18 +59,36 @@ enum MinimapBackdrop {
 
     nonisolated static func paint(_ palette: Palette) -> CGImage? {
         let width = Int((extent.maxX - extent.minX) / metresPerPixel), height = Int((extent.maxY - extent.minY) / metresPerPixel)
+        return paint(palette, minX: extent.minX, maxY: extent.maxY, width: width, height: height, metresPerPixel: metresPerPixel,
+                     detail: false)
+    }
+
+    // swiftlint:disable function_parameter_count
+    /// Land and sea from `minX`, `maxY` (the top-left corner) east and south; with `detail`, woods, polder fields and
+    /// inland water too, for the nearby tiles.
+    nonisolated static func paint(_ palette: Palette, minX: Double, maxY: Double, width: Int, height: Int, metresPerPixel: Double,
+                                  detail: Bool) -> CGImage? {
+        // swiftlint:enable function_parameter_count
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
         let map = WorldMap.aeolia
         for row in 0..<height {
             for column in 0..<width {
-                let x = extent.minX + (Double(column) + 0.5) * metresPerPixel, y = extent.maxY - (Double(row) + 0.5) * metresPerPixel
+                let x = minX + (Double(column) + 0.5) * metresPerPixel, y = maxY - (Double(row) + 0.5) * metresPerPixel
                 let h = map.terrain(x: x, y: y)
                 var c: SIMD3<Double>
                 if h < IslandTerrain.seaLevel {
                     c = simd_mix(palette.shallow, palette.sea, SIMD3(repeating: min(1, (IslandTerrain.seaLevel - h) / 20)))
+                } else if detail, IslandTerrain.waterLevel(x: x, y: y) != nil {
+                    c = palette.shallow
                 } else {
                     let east = map.terrain(x: x + metresPerPixel, y: y)
                     c = simd_mix(palette.grass, palette.dry, SIMD3(repeating: min(1, h / 600) * 0.6))
+                    if detail {
+                        c = simd_mix(c, palette.field, SIMD3(repeating: IslandTerrain.polder(x: x, y: y) * 0.5))
+                        let woods = map.island(x: x, y: y).map { $0.cover(x: x, y: y) == .forest ? 1.0 : 0.0 }
+                            ?? IslandTerrain.forest(x: x, y: y, elevationM: h)
+                        c = simd_mix(c, palette.forest, SIMD3(repeating: woods * 0.75))
+                    }
                     c = simd_mix(c, palette.rock, SIMD3(repeating: min(1, max(0, (h - 900) / 700))))
                     c = simd_mix(c, palette.sand, SIMD3(repeating: max(0, 1 - (h - IslandTerrain.seaLevel) / 3)))
                     // Lit from the west, so ridges read.

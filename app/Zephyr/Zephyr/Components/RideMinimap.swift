@@ -89,14 +89,32 @@ struct RideMinimap: View {
         return parts.joined(separator: ", ")
     }
 
-    private func draw(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
-        let transform = frame.transform
+    /// The island under everything: land and sea, Nearby's sharp tiles round you, and the towns.
+    private func drawLand(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
         if let backdrop = MinimapBackdrop.image {
             let extent = MinimapBackdrop.extent
             let topLeft = frame.point(extent.minX, extent.maxY), bottomRight = frame.point(extent.maxX, extent.minY)
             context.draw(Image(decorative: backdrop, scale: 1).interpolation(.medium),
                          in: CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y))
         }
+        // Nearby, the kilometre tiles round you paint over it at 5 m a pixel, with the woods and fields.
+        if zoom == .nearby {
+            for (key, image) in MinimapTiles.tiles(x: here.x, y: here.y) {
+                let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
+                context.draw(Image(decorative: image, scale: 1).interpolation(.high),
+                             in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
+            }
+        }
+        for town in MinimapPaths.towns {
+            let p = frame.point(town.x, town.y), r = max(3, town.radiusM / frame.metresPerPoint)
+            context.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                         with: .color(Theme.World.roof.opacity(0.45)))
+        }
+    }
+
+    private func draw(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
+        let transform = frame.transform
+        drawLand(in: &context, frame: frame, here: here)
         let thin = zoom == .nearby ? 2.5 : 1.2
         context.stroke(MinimapPaths.roads.applying(transform), with: .color(Theme.World.paint(.roadLine).opacity(0.7)),
                        style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
@@ -135,7 +153,28 @@ struct RideMinimap: View {
             let p = route.position(at: bot)
             dot(frame.point(p.x, p.y), radius: 2.5, color: Theme.World.signWhite, in: &context)
         }
+        labelTowns(in: &context, frame: frame)
         arrow(at: frame.point(here.x, here.y), heading: here.heading, in: &context)
+    }
+
+    /// The towns' names beside them, nearest the middle first, each only where it overlaps none already placed.
+    private func labelTowns(in context: inout GraphicsContext, frame: MinimapFrame) {
+        var placed: [CGRect] = []
+        let middle = CGPoint(x: frame.size.width / 2, y: frame.size.height / 2)
+        let towns = MinimapPaths.towns.map { ($0, frame.point($0.x, $0.y)) }
+            .filter { frame.contains($0.1, inset: 4) }
+            .sorted { hypot($0.1.x - middle.x, $0.1.y - middle.y) < hypot($1.1.x - middle.x, $1.1.y - middle.y) }
+        var shadowed = context
+        shadowed.addFilter(.shadow(color: Theme.World.cover.opacity(0.9), radius: 1.5))
+        for (town, p) in towns {
+            let text = shadowed.resolve(Text(town.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.World.signWhite))
+            let size = text.measure(in: CGSize(width: 200, height: 40))
+            let rect = CGRect(x: p.x - size.width / 2, y: p.y - size.height - 4, width: size.width, height: size.height)
+            guard frame.contains(CGPoint(x: rect.minX, y: rect.minY)), frame.contains(CGPoint(x: rect.maxX, y: rect.maxY)),
+                  !placed.contains(where: { $0.insetBy(dx: -3, dy: -1).intersects(rect) }) else { continue }
+            placed.append(rect)
+            shadowed.draw(text, in: rect)
+        }
     }
 
     private func stroke(range: ClosedRange<Double>, color: Color, width: Double, in context: inout GraphicsContext,
@@ -176,6 +215,15 @@ enum MinimapPaths {
         return path
     }()
 
+    struct Town {
+        let name: String, x: Double, y: Double, radiusM: Double
+    }
+
+    /// Aeolia's towns at their junctions, by the junction's name; hamlets drawn small.
+    static let towns: [Town] = ZephyrKit.Town.aeolia.compactMap { town in
+        WorldMap.aeolia.junction(town.junction).map { Town(name: $0.name, x: $0.x, y: $0.y, radiusM: max(120, town.coreM)) }
+    }
+
     private struct Cached {
         let id: String, count: Int, path: Path
     }
@@ -196,6 +244,8 @@ enum MinimapPaths {
 #Preview("Ride minimap, nearby") {
     let route = RouteLibrary.route(id: "three-walls")!
     MinimapBackdrop.prepare()
+    let here = route.position(at: 2400)
+    MinimapTiles.prepare(x: here.x, y: here.y)
     return RideMinimap(route: route, distance: 2400, pack: [2380, 2410, 2440, 2300])
         .frame(width: 220, height: 220)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))

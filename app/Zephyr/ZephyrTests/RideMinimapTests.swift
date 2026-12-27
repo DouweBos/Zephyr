@@ -34,12 +34,24 @@ struct RideMinimapTests {
         #expect(workout.placements.contains { $0.isHard })
         MinimapBackdrop.prepare()
         #expect(MinimapBackdrop.image != nil)
+        let here = route.position(at: 1800)
+        MinimapTiles.prepare(x: here.x, y: here.y)
+        #expect(MinimapTiles.around(x: here.x, y: here.y).allSatisfy { MinimapTiles.images[$0] != nil })
         for zoom in MinimapFrame.Zoom.allCases {
             let map = RideMinimap(route: route, distance: 1800, zoom: zoom, pack: [1760, 1790, 1830, 1700, 1500],
                                   placements: workout.placements)
             let card = RideMinimapChrome(zoom: .constant(zoom), collapsed: .constant(false)) { map }
             try render("ride-minimap-\(zoom.rawValue)", card, CGSize(width: 290, height: 310))
         }
+    }
+
+    @Test func nearbyTilesCoverTheViewRoundTheRider() {
+        let keys = MinimapTiles.around(x: 1234, y: -567)
+        #expect(keys.count == 9 && keys.first == MinimapTiles.Key(x: 1, y: -1))
+        // Nearby's 1.5 km never reaches past the 3 km the tiles span round any point.
+        for key in keys { #expect(abs(Double(key.x) * 1000 + 500 - 1234) <= 1500 && abs(Double(key.y) * 1000 + 500 + 567) <= 1500) }
+        #expect(MinimapFrame.nearbySpanM / 2 < MinimapTiles.sizeM)
+        #expect(!MinimapPaths.towns.isEmpty)
     }
 
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
