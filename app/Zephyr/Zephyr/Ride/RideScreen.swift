@@ -108,7 +108,10 @@ struct RideScreen: View {
             HStack(alignment: .top) {
                 SurfaceAnnouncer { ride.stretch }
                 Spacer()
-                segment
+                VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
+                    segment
+                    RideMinimapCard(ride: ride)
+                }
             }
             Spacer()
             if let junction = ride.junctionAhead {

@@ -1,0 +1,212 @@
+// Components/RideMinimap.swift
+// Zephyr
+//
+// The ride's minimap, north up: the island's land and roads, the route with its climbs, segments and the workout's hard
+// intervals, the pack and you; nearby round the rider or the whole route.
+
+import SwiftUI
+import ZephyrKit
+
+/// Where the minimap looks and how far it sees: world metres (x east, y north) to points in the view.
+struct MinimapFrame: Equatable {
+    enum Zoom: String, CaseIterable {
+        case nearby, route
+
+        var title: String { self == .nearby ? "Nearby" : "Route" }
+    }
+
+    let centerX: Double
+    let centerY: Double
+    let metresPerPoint: Double
+    let size: CGSize
+
+    /// Nearby spans this many metres across the map's width.
+    static let nearbySpanM = 1500.0
+
+    static func nearby(x: Double, y: Double, size: CGSize) -> MinimapFrame {
+        MinimapFrame(centerX: x, centerY: y, metresPerPoint: nearbySpanM / max(1, size.width), size: size)
+    }
+
+    /// The whole route with a margin round it.
+    static func route(_ route: Route, size: CGSize, margin: Double = 0.1) -> MinimapFrame {
+        let xs = route.points.map(\.x), ys = route.points.map(\.y)
+        let minX = xs.min() ?? 0, maxX = xs.max() ?? 0, minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+        let span = max((maxX - minX) / max(1, size.width), (maxY - minY) / max(1, size.height), 0.5)
+        return MinimapFrame(centerX: (minX + maxX) / 2, centerY: (minY + maxY) / 2, metresPerPoint: span * (1 + 2 * margin),
+                            size: size)
+    }
+
+    func point(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: size.width / 2 + (x - centerX) / metresPerPoint, y: size.height / 2 - (y - centerY) / metresPerPoint)
+    }
+
+    /// World paths into the view: y flips, since the view's y runs down.
+    var transform: CGAffineTransform {
+        CGAffineTransform(a: 1 / metresPerPoint, b: 0, c: 0, d: -1 / metresPerPoint,
+                          tx: size.width / 2 - centerX / metresPerPoint, ty: size.height / 2 + centerY / metresPerPoint)
+    }
+
+    func contains(_ point: CGPoint, inset: CGFloat = 0) -> Bool {
+        CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset).contains(point)
+    }
+}
+
+/// The map itself, drawn from values so previews and snapshots can hold it still.
+struct RideMinimap: View {
+    let route: Route
+    /// Metres ridden along the route, laps included.
+    let distance: Double
+    var zoom = MinimapFrame.Zoom.nearby
+    var pack: [Double] = []
+    var placements: [RouteWorkout.Placement] = []
+    /// Riding free: the junction ahead and the road the chosen turn takes past it.
+    var junction: Junction?
+    var turnRoad: [RoadSample] = []
+
+    var body: some View {
+        Canvas { context, size in
+            let here = route.position(at: distance)
+            let frame = zoom == .nearby ? MinimapFrame.nearby(x: here.x, y: here.y, size: size) : .route(route, size: size)
+            draw(in: &context, frame: frame, here: here)
+        }
+        // Neutral until the land and sea are painted, rather than all sea.
+        .background(Theme.surfaceRaised)
+        .accessibilityElement()
+        .accessibilityLabel("Map")
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: String {
+        var parts = [zoom == .nearby ? "Nearby" : "Whole route"]
+        if let junction {
+            parts.append("\(Format.km(max(0, route.lengthM - distance))) to \(junction.name)")
+        } else if route.isLoop, route.lengthM > 0 {
+            parts.append("\(Int(route.wrap(distance) / route.lengthM * 100))% of the lap ridden")
+        }
+        if let next = placements.first(where: { $0.isHard && $0.endM > distance }), next.startM > distance {
+            parts.append("next hard interval in \(Format.km(next.startM - distance))")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private func draw(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
+        let transform = frame.transform
+        if let backdrop = MinimapBackdrop.image {
+            let extent = MinimapBackdrop.extent
+            let topLeft = frame.point(extent.minX, extent.maxY), bottomRight = frame.point(extent.maxX, extent.minY)
+            context.draw(Image(decorative: backdrop, scale: 1).interpolation(.medium),
+                         in: CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y))
+        }
+        let thin = zoom == .nearby ? 2.5 : 1.2
+        context.stroke(MinimapPaths.roads.applying(transform), with: .color(Theme.World.paint(.roadLine).opacity(0.7)),
+                       style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
+        let line = zoom == .nearby ? 5.0 : 3.0
+        // Climbs glow under the route, so the intervals drawn over it keep their own colours.
+        for climb in route.climbs {
+            stroke(range: climb.startM...climb.endM, color: Theme.warning.opacity(0.55), width: line + 6, in: &context,
+                   transform: transform)
+        }
+        context.stroke(MinimapPaths.route(route).applying(transform), with: .color(Theme.accent),
+                       style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+        // Hard intervals over the route where they'll fall, in their zone's colour.
+        for placement in placements where placement.isHard && placement.endM > distance - 50 {
+            stroke(range: placement.startM...placement.endM, color: Theme.zone(placement.target), width: line + 2,
+                   in: &context, transform: transform)
+        }
+        if !turnRoad.isEmpty {
+            var path = Path()
+            path.addLines(turnRoad.map { CGPoint(x: $0.x, y: $0.y) })
+            context.stroke(path.applying(transform), with: .color(Theme.accent),
+                           style: StrokeStyle(lineWidth: line - 1, lineCap: .round, dash: [4, 4]))
+        }
+        for junction in WorldMap.aeolia.junctions {
+            dot(frame.point(junction.x, junction.y), radius: zoom == .nearby ? 3.5 : 2, color: Theme.World.signWhite, in: &context)
+        }
+        if let junction {
+            let p = frame.point(junction.x, junction.y)
+            context.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(Theme.World.signWhite),
+                           lineWidth: 2)
+        }
+        for segment in route.segments {
+            let start = route.position(at: segment.startM)
+            dot(frame.point(start.x, start.y), radius: 3.5, color: segment.segment.kind.color, in: &context)
+        }
+        for bot in pack {
+            let p = route.position(at: bot)
+            dot(frame.point(p.x, p.y), radius: 2.5, color: Theme.World.signWhite, in: &context)
+        }
+        arrow(at: frame.point(here.x, here.y), heading: here.heading, in: &context)
+    }
+
+    private func stroke(range: ClosedRange<Double>, color: Color, width: Double, in context: inout GraphicsContext,
+                        transform: CGAffineTransform) {
+        var path = Path()
+        let points = stride(from: range.lowerBound, through: range.upperBound, by: Route.spacing).map { d -> CGPoint in
+            let p = route.position(at: d)
+            return CGPoint(x: p.x, y: p.y)
+        }
+        guard points.count > 1 else { return }
+        path.addLines(points)
+        context.stroke(path.applying(transform), with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+
+    private func dot(_ p: CGPoint, radius: Double, color: Color, in context: inout GraphicsContext) {
+        context.fill(Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)), with: .color(color))
+    }
+
+    /// You: a white arrow the way you ride, outlined so it reads over the route.
+    private func arrow(at p: CGPoint, heading: Double, in context: inout GraphicsContext) {
+        // The route's heading is counter-clockwise from east; the view's y runs down.
+        let forward = CGPoint(x: cos(heading), y: -sin(heading)), side = CGPoint(x: -forward.y, y: forward.x)
+        func at(_ f: Double, _ s: Double) -> CGPoint { CGPoint(x: p.x + forward.x * f + side.x * s, y: p.y + forward.y * f + side.y * s) }
+        var path = Path()
+        path.addLines([at(11, 0), at(-7, 7.5), at(-3, 0), at(-7, -7.5)])
+        path.closeSubpath()
+        context.stroke(path, with: .color(Theme.World.tyre), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        context.fill(path, with: .color(Theme.World.signWhite))
+    }
+}
+
+/// The island's roads and each route as world-space paths, built once and moved into the view each frame.
+@MainActor
+enum MinimapPaths {
+    static let roads: Path = {
+        var path = Path()
+        for road in WorldMap.aeolia.roads { path.addLines(road.samples.map { CGPoint(x: $0.x, y: $0.y) }) }
+        return path
+    }()
+
+    private struct Cached {
+        let id: String, count: Int, path: Path
+    }
+
+    private static var cached: Cached?
+
+    /// A free ride's road grows, so the cache keys on its length too.
+    static func route(_ route: Route) -> Path {
+        if let cached, cached.id == route.id, cached.count == route.points.count { return cached.path }
+        var path = Path()
+        path.addLines(route.points.map { CGPoint(x: $0.x, y: $0.y) })
+        if route.isLoop { path.closeSubpath() }
+        cached = Cached(id: route.id, count: route.points.count, path: path)
+        return path
+    }
+}
+
+#Preview("Ride minimap, nearby") {
+    let route = RouteLibrary.route(id: "three-walls")!
+    MinimapBackdrop.prepare()
+    return RideMinimap(route: route, distance: 2400, pack: [2380, 2410, 2440, 2300])
+        .frame(width: 220, height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
+        .padding()
+}
+
+#Preview("Ride minimap, route") {
+    let route = RouteLibrary.route(id: "three-walls")!
+    MinimapBackdrop.prepare()
+    return RideMinimap(route: route, distance: 2400, zoom: .route, pack: [2380, 2410])
+        .frame(width: 220, height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
+        .padding()
+}

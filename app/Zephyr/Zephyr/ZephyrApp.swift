@@ -23,6 +23,8 @@ struct ZephyrApp: App {
         #if os(macOS)
         _remote = State(initialValue: EdgeRemote(app: app))
         WorldWarmUp.shared.startIfNeeded()
+        // Painted while the Mac is idle at launch: once a ride's world is building, the cores are all taken.
+        MinimapBackdrop.warm()
         #endif
     }
 
