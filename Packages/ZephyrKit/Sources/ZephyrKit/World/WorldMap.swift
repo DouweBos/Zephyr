@@ -187,9 +187,11 @@ nonisolated public final class WorldMap: Sendable {
   public func route(id: String, name: String, style: RouteStyle, through traversals: [Traversal], isLoop: Bool) -> Route {
     var samples: [RoadSample] = []
     var laid: [SurfaceStretch] = []
+    var joins: [Double] = []
     for traversal in traversals {
       let next = self.samples(traversal)
       let offset = Double(max(0, samples.count - 1)) * Route.spacing
+      joins.append(offset)
       let road = roads[traversal.road]
       for stretch in road.surfaces {
         let a = traversal.forward ? stretch.startM : road.lengthM - stretch.endM
@@ -206,6 +208,7 @@ nonisolated public final class WorldMap: Sendable {
       SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name, halfWidth: $0.halfWidth)
     }
     route.surfaces = SurfaceLayout.cover(scaled, length: route.lengthM)
+    route.junctionsM = (isLoop ? joins : Array(joins.dropFirst())).map { $0 * scale }
     route.segments = segments(along: traversals).map {
       RouteSegment(segment: $0.segment, startM: $0.startM * scale, endM: $0.endM * scale)
     }.sorted { $0.startM < $1.startM }

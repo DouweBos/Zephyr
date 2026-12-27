@@ -2,13 +2,34 @@ import Foundation
 
 /// One rider of a group ride: you (id 0) or a bot with their own weight, FTP and habits.
 nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
+  /// Who they are on the road: you, a rider of the group round you (or round the pace partner), a solo rider on their
+  /// own ride, or the pace partner holding a set W/kg.
+  public enum Role: String, Hashable, Sendable { case you, group, solo, pacePartner }
+
+  /// What a group rider is up to beyond riding in the group, each until a time on the ride's clock.
+  public enum Move: Hashable, Sendable {
+    case none
+    /// Away up a climb as hard as their reserve allows.
+    case attack(until: Double)
+    /// Flat out for a sprint segment's line.
+    case sprint(until: Double)
+    /// Off the front at about FTP, hoping to stay away.
+    case breakaway(until: Double)
+    /// Sat up after an effort: easy until the group comes back to them.
+    case spent(until: Double)
+  }
+
   public let id: Int
   public let name: String
   public let kg: Double
   public let ftp: Double
+  public internal(set) var role: Role
+  /// Off the road: a joiner who hasn't turned onto it yet, or a rider who turned off at a junction.
+  public internal(set) var isOnRoad = true
+  public internal(set) var move = Move.none
   /// Metres along the route, laps included.
   public internal(set) var distance: Double
-  /// Metres right of the road's centre line.
+  /// Metres right of a main road's centre line (shifted towards the centre on narrower roads, `Route.laneShift`).
   public internal(set) var lane: Double
   /// m/s.
   public internal(set) var speed = 0.0
@@ -17,19 +38,38 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   public internal(set) var draft = 0.0
   /// Joules left above FTP (W′): spent in surges, won back riding below FTP; empty, they can only hold FTP.
   public internal(set) var reserve: Double
+  /// The pace partner's W/kg, held whatever the group does.
+  public let holdWattsPerKg: Double?
 
   /// Share of FTP they ride alone on the flat.
   let pace: Double
-  /// Metres ahead of you (negative behind) they settle at while riding with you.
-  let slot: Double
-  let homeLane: Double
+  /// Their place in the group's formation: rows ahead (positive) or behind you, two abreast or single file.
+  var rank: Int
   /// Seconds they take to answer a change in your speed.
   let reaction: Double
   let phase: Double
   /// Your speed as they've answered it so far.
   var heardSpeed = 0.0
+  /// Held up behind a slower wheel this step: they look for a way round.
+  var isBlocked = false
+  /// Who's held them up, and for how long without a break.
+  var blockedBy: Int?
+  var blockedS = 0.0
+  /// The rider they're going round and the line they took, kept until they're past.
+  var passingID: Int?
+  var passingLane = 0.0
+  /// Metres a second across the road, eased so lane changes are gentle.
+  var laneSpeed = 0.0
+  /// When a joiner turns onto the road at the next junction ahead, on the ride's clock.
+  var joinsAfter: Double?
+  /// Leaves the road at the first junction they reach after this time.
+  var leavesAfter: Double?
+  /// Easing off the back to turn off at the junction ahead.
+  var sitsUp = false
 
   public var isYou: Bool { id == 0 }
+  var isLeaving: Bool { sitsUp }
+  public var isPacePartner: Bool { role == .pacePartner }
   public var wattsPerKg: Double { power / kg }
   /// Rpm: coasting below 15 W, spinning faster the harder they ride.
   public var cadence: Double {
@@ -37,20 +77,28 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
     return min(104, max(70, 84 + 22 * (power / ftp - 0.7)))
   }
   public var spot: PackSpot { PackSpot(distance: distance, lane: lane) }
+  /// Away on an attack, a sprint or a breakaway.
+  public var isAway: Bool {
+    switch move {
+    case .attack, .sprint, .breakaway: true
+    case .none, .spent: false
+    }
+  }
 
-  init(id: Int, name: String, kg: Double, ftp: Double, distance: Double, lane: Double, pace: Double = 0.65, slot: Double = 0,
-       reaction: Double = 1, phase: Double = 0) {
+  init(id: Int, name: String, kg: Double, ftp: Double, distance: Double, lane: Double, role: Role = .group,
+       pace: Double = 0.65, rank: Int = 0, reaction: Double = 1, phase: Double = 0, holdWattsPerKg: Double? = nil) {
     self.id = id
     self.name = name
     self.kg = kg
     self.ftp = ftp
     self.distance = distance
     self.lane = lane
+    self.role = role
     self.pace = pace
-    self.slot = slot
-    homeLane = lane
+    self.rank = rank
     self.reaction = reaction
     self.phase = phase
+    self.holdWattsPerKg = holdWattsPerKg
     reserve = GroupRide.reserveJ
   }
 }
@@ -62,39 +110,26 @@ nonisolated public struct GroupStanding: Hashable, Sendable, Identifiable, Codab
   public let wattsPerKg: Double
   public let gapSeconds: Double
   public let isYou: Bool
+  public let isPacePartner: Bool
 
-  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool) {
+  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool, isPacePartner: Bool = false) {
     self.id = id
     self.name = name
     self.wattsPerKg = wattsPerKg
     self.gapSeconds = gapSeconds
     self.isYou = isYou
+    self.isPacePartner = isPacePartner
   }
-}
 
-extension GroupRide {
-  /// Invented riders; a seed picks the group from them.
-  static let names = [
-    "Mara Kessel", "Joost Verhagen", "Lena Ostrow", "Tomas Reyes", "Ines Duarte", "Pieter Hals", "Noor Basri", "Felix Arnaud",
-    "Sanne Mol", "Ruben Oakes", "Ada Lindqvist", "Milo Ferrante", "Yara Haddad", "Kenji Morita", "Elif Kaya", "Bram de Wit",
-    "Clara Voss", "Dario Conti", "Freya Holm", "Oskar Brandt", "Lucía Prado", "Wim Ketel", "Hana Novak", "Theo Marsh"
-  ]
-  /// Where riders settle round you: one on the wheel in front, the rest ahead, behind and alongside.
-  static let slots: [Double] = [3.0, -3.0, 5.6, 8.2, -5.8, 10.8, -8.6, 13.4, -11.2]
-  static let lanes: [Double] = [3.75, 3.7, 2.95, 3.8, 3.0, 3.6, 2.9, 3.85, 3.1]
+  private enum CodingKeys: String, CodingKey { case id, name, wattsPerKg, gapSeconds, isYou, isPacePartner }
 
-  /// The bots a seed gives: weights of 58–86 kg, FTPs of 2.6–4.3 W/kg, each with their own pace and reactions.
-  static func bots(seed: UInt64, count: Int, at distance: Double) -> [GroupRider] {
-    var random = SeededRandom(seed: seed)
-    let names = Self.names.shuffled(using: &random)
-    return (0..<min(count, slots.count)).map { k in
-      let kg = Double.random(in: 58...86, using: &random)
-      let wkg = Double.random(in: 2.6...4.3, using: &random)
-      let slot = slots[k] + Double.random(in: -0.2...0.2, using: &random)
-      return GroupRider(id: k + 1, name: names[k % names.count], kg: kg, ftp: (wkg * kg).rounded(),
-                        distance: distance + slot, lane: lanes[k], pace: Double.random(in: 0.55...0.75, using: &random),
-                        slot: slot, reaction: Double.random(in: 0.4...1.2, using: &random),
-                        phase: Double.random(in: 0...(2 * .pi), using: &random))
-    }
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(Int.self, forKey: .id)
+    name = try container.decode(String.self, forKey: .name)
+    wattsPerKg = try container.decode(Double.self, forKey: .wattsPerKg)
+    gapSeconds = try container.decode(Double.self, forKey: .gapSeconds)
+    isYou = try container.decode(Bool.self, forKey: .isYou)
+    isPacePartner = try container.decodeIfPresent(Bool.self, forKey: .isPacePartner) ?? false
   }
 }

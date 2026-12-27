@@ -157,7 +157,7 @@ extension Road {
   }
 }
 
-extension Route {
+nonisolated extension Route {
   /// The stretch under the rider.
   public func stretch(at distanceM: Double) -> SurfaceStretch? {
     let d = wrap(distanceM)

@@ -71,7 +71,8 @@ struct GroupRideTests {
       }
     }
 
-    var gaps: [Double] { group.bots.map { $0.distance - distance } }
+    /// The gaps to the riders of the group on the road (not the solo riders on their own ride).
+    var gaps: [Double] { group.bots.filter { $0.role == .group && $0.isOnRoad }.map { $0.distance - distance } }
   }
 
   @Test func theSameSeedRidesTheSameRide() throws {
@@ -86,9 +87,15 @@ struct GroupRideTests {
   @Test func aSteadyRiderRidesInTheGroupAndDrafts() throws {
     let route = try #require(RouteLibrary.route(id: "polder-loop"))
     var rig = Rig(route: route)
-    var drafted = 0.0, samples = 0.0
-    rig.ride(seconds: 600, each: { drafted += $0.you.draft; samples += 1 }) { _ in 200 }
-    #expect(rig.gaps.filter { abs($0) < 30 }.count >= 5)
+    var drafted = 0.0, samples = 0.0, near = 0.0
+    rig.ride(seconds: 600, each: { group in
+      drafted += group.you.draft
+      samples += 1
+      // Those on the road riding with the group, not off up the road on a move.
+      let riding = group.bots.filter { $0.role == .group && $0.isOnRoad && !$0.isAway }
+      near += Double(riding.filter { abs($0.distance - group.you.distance) < 30 }.count) / Double(max(riding.count, 1))
+    }) { _ in 200 }
+    #expect(near / samples > 0.7)
     #expect(drafted / samples > 0.2)
   }
 
@@ -129,7 +136,7 @@ struct GroupRideTests {
     workout.group.ridesYourWorkout = true
     intervals(&workout)
     #expect(racing.gaps.filter { abs($0) > 40 }.count >= 2)
-    #expect(workout.gaps.filter { abs($0) < 40 }.count >= 6)
+    #expect(workout.gaps.filter { abs($0) < 40 }.count >= workout.gaps.count - 1)
   }
 
   @Test func strongerRidersRideAwayFromAnEasyOne() throws {
@@ -157,7 +164,7 @@ struct GroupRideTests {
     var overlaps = 0
     var lanesInRange = true
     rig.ride(seconds: 600, each: { group in
-      let bots = Array(group.bots)
+      let bots = group.bots.filter(\.isOnRoad)
       for i in bots.indices {
         lanesInRange = lanesInRange && GroupRide.laneRange.contains(bots[i].lane)
         for j in bots.indices where j > i {

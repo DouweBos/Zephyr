@@ -74,6 +74,8 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   public var surfaces: [SurfaceStretch] = []
   /// The timed segments it rides, in order round a lap.
   public var segments: [RouteSegment] = []
+  /// Where one road meets the next, in route metres round a lap: where riders join and leave a group.
+  public var junctionsM: [Double] = []
 
   public static let spacing = 10.0
 
