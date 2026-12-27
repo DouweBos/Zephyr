@@ -44,6 +44,7 @@ struct SettingsView: View {
                     }
                 }
                 #if os(macOS)
+                RideSection()
                 UpdatesSection()
                 #endif
                 Section {
@@ -108,6 +109,20 @@ private struct AccountSection: View {
 }
 
 #if os(macOS)
+private struct RideSection: View {
+    @AppStorage(ZephyrPreferences.Key.ridesFullScreen) private var fullScreen = true
+
+    var body: some View {
+        Section {
+            Toggle("Full screen while riding", isOn: $fullScreen)
+        } header: {
+            Text("Zephyr Ride")
+        } footer: {
+            Text("A ride takes the whole screen when it opens and gives it back when it ends. Esc leaves full screen.")
+        }
+    }
+}
+
 private struct UpdatesSection: View {
     @Environment(AppUpdater.self) private var updater
     @AppStorage(ZephyrPreferences.Key.receivesBetaUpdates) private var receivesBeta = false

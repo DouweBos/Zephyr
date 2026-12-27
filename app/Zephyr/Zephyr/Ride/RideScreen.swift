@@ -12,6 +12,7 @@ struct RideScreen: View {
     @State private var cameraCycle = 0
     @State private var showsControls = true
     @State private var lastActivity = Date.now
+    @State private var isFullScreen = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -51,7 +52,19 @@ struct RideScreen: View {
         }
         #if os(macOS)
         .onAppear { app.hostRideRemote() }
-        .onDisappear { app.stopHostingRideRemote() }
+        .background(RideWindowReader())
+        .onDisappear {
+            app.stopHostingRideRemote()
+            RideWindow.rideEnded()
+        }
+        .onKeyPress(.escape) {
+            guard RideWindow.isFullScreen else { return .ignored }
+            RideWindow.toggle()
+            return .handled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in isFullScreen = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in isFullScreen = false }
+        .toolbar(.hidden, for: .windowToolbar)
         #endif
         .task {
             // Controls fade after 3 s without the pointer moving, so the road has the screen.
@@ -175,6 +188,10 @@ struct RideScreen: View {
                     GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
                 }
                 GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
+                #if os(macOS)
+                GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                                label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }
+                #endif
                 GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) { ride.finish() }
             }
             if app.rideRemoteHost.phones > 0 {

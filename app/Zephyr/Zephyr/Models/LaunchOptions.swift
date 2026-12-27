@@ -47,9 +47,12 @@ enum ZephyrPreferences {
         static let appearance = "ZephyrAppearancePreference"
         static let autoSyncZwift = "ZephyrAutoSyncZwift"
         static let autoSendGarmin = "ZephyrAutoSendGarmin"
+        static let ridesFullScreen = "ZephyrRidesFullScreen"
     }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
+    /// On unless turned off: rides take the whole screen, as Zwift's do.
+    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) as? Bool ?? true }
 }
 
 enum AppConfig {

@@ -27,8 +27,9 @@ Settings, a grouped form:
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
 3. iPhone: Services, with Connections and the workout library.
 4. Appearance: System, Light, Dark.
-5. Mac: Updates, with beta channel and Check for Updates.
-6. Show onboarding again, and the version.
+5. Mac: Zephyr Ride, with "Full screen while riding" (on by default) and a footer saying a ride takes the whole screen and Esc leaves it.
+6. Mac: Updates, with beta channel and Check for Updates.
+7. Show onboarding again, and the version.
 
 ## States
 
@@ -60,6 +61,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given signed in, when the user taps Sign out, then the session ends and sync stops. test `SettingsTests.swift#signOutEndsTheSession`
+- [Mac] Given the Mac, when the user turns off "Full screen while riding", then the next ride opens in the window as it is, its sidebar still folded away (see [Zephyr Ride](zephyr-ride.md)). no coverage: full screen isn't driven in unit tests
 - [Mac] Given the Mac, when the user turns on beta updates, then Sparkle also offers beta builds. no coverage: Sparkle is off in debug builds
 - [Mac] Given an update from one of the last two releases, when Sparkle installs it, then it downloads a delta of what changed (the app and the world's scripts, not the unchanged Poly Haven pack) rather than the whole app, falling back to the full archive otherwise. no coverage: only a published release exercises it (observed)
 

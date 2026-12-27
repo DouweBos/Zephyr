@@ -10,6 +10,9 @@ import ZephyrKit
 struct RootView: View {
     @Environment(AppSession.self) private var app
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The sidebar folds away while Zephyr Ride rides, so the world has the window, and comes back as it was.
+    @State private var columns = NavigationSplitViewVisibility.automatic
+    @State private var columnsBeforeRide: NavigationSplitViewVisibility?
 
     var body: some View {
         @Bindable var app = app
@@ -53,7 +56,7 @@ struct RootView: View {
 
     private var sidebar: some View {
         @Bindable var app = app
-        return NavigationSplitView {
+        return NavigationSplitView(columnVisibility: $columns) {
             List(selection: Binding(get: { app.selectedTab }, set: { if let tab = $0 { app.select(tab) } })) {
                 ForEach(AppTab.tabs(signedIn: app.isSignedIn, compact: false)) { tab in
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
@@ -63,6 +66,17 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 210)
         } detail: {
             content(for: app.selectedTab)
+        }
+        .onChange(of: app.zephyrRide != nil, initial: true) { _, riding in foldSidebar(riding) }
+    }
+
+    private func foldSidebar(_ riding: Bool) {
+        if riding {
+            columnsBeforeRide = columnsBeforeRide ?? columns
+            columns = .detailOnly
+        } else if let before = columnsBeforeRide {
+            columns = before
+            columnsBeforeRide = nil
         }
     }
 
