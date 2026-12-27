@@ -28,13 +28,19 @@ public struct ActivityStreams: Codable, Hashable, Sendable {
   public var heartRate: [Double]?
   public var cadence: [Double]?
   public var latlng: [[Double]]?
+  /// Metres ridden so far and height above sea level, from Zephyr Ride.
+  public var distance: [Double]?
+  public var altitude: [Double]?
 
-  public init(time: [Int], power: [Double]? = nil, heartRate: [Double]? = nil, cadence: [Double]? = nil, latlng: [[Double]]? = nil) {
+  public init(time: [Int], power: [Double]? = nil, heartRate: [Double]? = nil, cadence: [Double]? = nil, latlng: [[Double]]? = nil,
+              distance: [Double]? = nil, altitude: [Double]? = nil) {
     self.time = time
     self.power = power
     self.heartRate = heartRate
     self.cadence = cadence
     self.latlng = latlng
+    self.distance = distance
+    self.altitude = altitude
   }
 }
 

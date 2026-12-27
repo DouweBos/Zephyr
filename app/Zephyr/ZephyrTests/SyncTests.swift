@@ -94,12 +94,19 @@ struct SyncTests {
 final class SyncTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var pushed: [[String]] = []
+    private var fits: [String: Data] = [:]
 
     var pushes: Int { lock.withLock { pushed.count } }
     var pushedIDs: [String] { lock.withLock { pushed.flatMap(\.self) } }
+    var uploadedFIT: [String: Data] { lock.withLock { fits } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        guard let url = request.url, url.path.hasSuffix("/v1/sync") else { throw URLError(.notConnectedToInternet) }
+        guard let url = request.url else { throw URLError(.badURL) }
+        if url.path.contains("/v1/fit/"), request.httpMethod == "PUT" {
+            lock.withLock { fits[url.lastPathComponent] = request.httpBody ?? Data() }
+            return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        guard url.path.hasSuffix("/v1/sync") else { throw URLError(.notConnectedToInternet) }
         let body: Data
         if request.httpMethod == "PUT" {
             struct Push: Decodable { var records: [SyncRecord] }

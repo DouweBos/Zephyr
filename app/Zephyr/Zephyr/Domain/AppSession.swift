@@ -300,6 +300,7 @@ final class AppSession {
     }
 
     func finishRide(_ activity: Activity) {
+        account.queueFIT(for: activity)
         let before = training.lastChanges
         _ = training.addActivities([activity])
         lastRideChanges = training.lastChanges != before ? training.lastChanges : []

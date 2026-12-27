@@ -23,6 +23,8 @@ final class AccountStore {
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
+    /// Zephyr rides waiting to go up as FIT once their record has synced; kept until an upload succeeds.
+    @ObservationIgnored private(set) var pendingFIT: [String: Data] = [:]
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
     @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
 
@@ -105,7 +107,26 @@ final class AccountStore {
                 self.error = error.localizedDescription
                 return
             }
+            await uploadPendingFIT()
         } while syncAgain
+    }
+
+    /// A ride recorded in Zephyr goes up as FIT with the next sync: the Worker files it beside the ride's record.
+    func queueFIT(for activity: Activity) {
+        guard activity.source == .zephyr, activity.streams?.power?.isEmpty == false else { return }
+        pendingFIT[activity.id] = FITEncoder.encode(activity)
+    }
+
+    private func uploadPendingFIT() async {
+        for (id, data) in pendingFIT.sorted(by: { $0.key < $1.key }) {
+            do {
+                try await api.uploadFIT(data, activityID: id)
+                pendingFIT[id] = nil
+            } catch {
+                // Kept for the next sync: the record is already up, the file can follow.
+                return
+            }
+        }
     }
 
     private func run(_ provider: AccountSignInProvider, keepSignedOut: Bool = false, _ work: @escaping () async throws -> Void) async {

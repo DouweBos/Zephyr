@@ -37,7 +37,18 @@ struct RideSummaryCard: View {
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
             }
-            Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
+            HStack(spacing: Theme.Spacing.md) {
+                Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
+                if let activity = ride.savedActivity {
+                    let file = FITFile(activity: activity)
+                    ShareLink(item: file, preview: SharePreview(file.fileName)) {
+                        Label("Export FIT", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
+                }
+            }
         }
         .padding(Theme.Spacing.xl)
         .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))

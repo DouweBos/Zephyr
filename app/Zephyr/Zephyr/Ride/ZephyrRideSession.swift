@@ -213,6 +213,7 @@ final class ZephyrRideSession {
 
     func second() {
         recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
+        recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
         recent = (recent + [metrics.power ?? 0]).suffix(3)
         displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
         draft = draftTicks > 0 ? draftSum / Double(draftTicks) : group.you.draft

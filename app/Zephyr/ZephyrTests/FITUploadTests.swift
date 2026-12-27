@@ -1,0 +1,56 @@
+import Foundation
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// A Zephyr ride leaves as FIT: shared from the summary, and uploaded beside its record when signed in.
+@MainActor
+struct FITUploadTests {
+    private func rideAndFinish(_ app: AppSession, seconds: Int = 120) throws -> Activity {
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 200)
+        ride.start()
+        var clock = Date.now
+        for _ in 0..<(seconds * 10) {
+            clock = clock.addingTimeInterval(0.1)
+            ride.tick(dt: 0.1, now: clock)
+        }
+        ride.finish()
+        return try #require(ride.savedActivity)
+    }
+
+    @Test func aFinishedRideGoesUpAsFITWithTheNextSync() async throws {
+        let transport = SyncTransport()
+        let app = AppSession.mock(signedIn: true, transport: transport)
+        app.autoSyncDelay = .milliseconds(20)
+        await app.account.load()
+        let activity = try rideAndFinish(app)
+        // The road is in the streams, so the file carries distance and altitude.
+        #expect(activity.streams?.distance?.count == activity.durationSec)
+        #expect((activity.streams?.distance?.last ?? 0) > 100)
+        for _ in 0..<100 where transport.uploadedFIT[activity.id] == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let data = try #require(transport.uploadedFIT[activity.id])
+        #expect(transport.pushedIDs.contains(activity.id))
+        #expect(Array(data[8..<12]) == Array(".FIT".utf8))
+        // Fourteen bytes a record a second at least.
+        #expect(data.count > activity.durationSec * 14)
+        #expect(app.account.pendingFIT.isEmpty)
+    }
+
+    @Test func signedOutTheFileWaitsAndTheSummaryStillShares() throws {
+        let transport = SyncTransport()
+        let app = AppSession.mock(signedIn: false, transport: transport)
+        let activity = try rideAndFinish(app, seconds: 90)
+        #expect(app.account.pendingFIT[activity.id] != nil)
+        #expect(transport.uploadedFIT.isEmpty)
+        let directory = FileManager.default.temporaryDirectory.appending(path: "zephyr-fit-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = try FITFile(activity: activity).write(to: directory)
+        #expect(url.pathExtension == "fit" && url.lastPathComponent.contains(activity.name))
+        #expect(try Data(contentsOf: url) == FITEncoder.encode(activity))
+    }
+}

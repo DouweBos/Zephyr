@@ -185,6 +185,8 @@ public struct RideRecorder: Sendable {
   public private(set) var power: [Double] = []
   public private(set) var heartRate: [Double] = []
   public private(set) var cadence: [Double] = []
+  public private(set) var distance: [Double] = []
+  public private(set) var altitude: [Double] = []
   public let startDate: Date
 
   public init(startDate: Date = .now) {
@@ -197,13 +199,21 @@ public struct RideRecorder: Sendable {
     self.cadence.append(cadence ?? 0)
   }
 
+  /// Where on the road the rider is this second, for rides in a world; recorded alongside `record(power:…)`.
+  public mutating func record(distanceM: Double, altitudeM: Double) {
+    distance.append(distanceM)
+    altitude.append(altitudeM)
+  }
+
   public var seconds: Int { power.count }
 
   public func activity(name: String, sessionID: String?, ftp: Double, profile: AthleteProfile) -> Activity {
     let hasHR = heartRate.contains { $0 > 0 }
     let hasCadence = cadence.contains { $0 > 0 }
     let streams = ActivityStreams(
-      time: Array(0..<power.count), power: power, heartRate: hasHR ? heartRate : nil, cadence: hasCadence ? cadence : nil)
+      time: Array(0..<power.count), power: power, heartRate: hasHR ? heartRate : nil, cadence: hasCadence ? cadence : nil,
+      distance: distance.count == power.count && !distance.isEmpty ? distance : nil,
+      altitude: altitude.count == power.count && !altitude.isEmpty ? altitude : nil)
     let base = Activity(
       id: "zephyr-\(UUID().uuidString)", source: .zephyr, name: name, sport: .virtualRide, startDate: startDate,
       durationSec: power.count,
