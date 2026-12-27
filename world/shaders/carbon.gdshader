@@ -1,5 +1,6 @@
 // Raw carbon: a 2x2 twill of 3 mm tows under a satin lacquer, laid on from the sides.
 shader_type spatial;
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform float tow = 0.003;
 varying vec3 obj;
@@ -11,6 +12,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 a = abs(nrm);
 	vec2 q = a.x > max(a.y, a.z) ? obj.zy : (a.y > a.z ? obj.xz : obj.xy);
 	vec2 cell = floor(q / tow);

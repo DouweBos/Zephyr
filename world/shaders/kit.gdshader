@@ -2,6 +2,7 @@
 // in the app's jersey and accent colours, over a knitted weave laid on the body's UVs. Bibs get side stripes.
 shader_type spatial;
 #include "res://shaders/print.gdshaderinc"
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform vec3 base : source_color = vec3(0.1, 0.6, 0.55);
 uniform vec3 accent : source_color = vec3(1.0);
@@ -57,6 +58,9 @@ float folds(vec3 p) {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 p = rest;
 	float ax = abs(p.x);
 	float front = p.y < 0.0 ? 1.0 : -1.0;

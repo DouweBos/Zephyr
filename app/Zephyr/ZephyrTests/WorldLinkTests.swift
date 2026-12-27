@@ -111,13 +111,28 @@ struct WorldLinkTests {
         try record(name)
     }
 
+    /// A rider of the group 1.4 m behind yours in your wheel, between you and the chase camera: Zephyr World fades them.
+    @Test func packCloseRecording() throws {
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let distance = 3000.0
+        let probe = GroupRide(yourKg: 72, yourFTP: 250, at: 0)
+        let wheel = try #require(probe.bots.min { abs($0.lane - GroupRide.yourLane) < abs($1.lane - GroupRide.yourLane) })
+        let group = GroupRide(yourKg: 72, yourFTP: 250, at: distance - 1.4 - wheel.distance)
+        let scene = WorldScene()
+        scene.update(route: route, distance: distance, cadence: 85, speed: 8, group: group, dt: 1)
+        try write(scene, around: route.position(at: distance), name: "pack-close")
+    }
+
     func record(_ name: String) throws {
         let view = try #require(WorldRenderSnapshotTests.views.first { $0.name == name })
         let route = try #require(RouteLibrary.route(id: view.route))
         let scene = WorldScene()
         scene.cameraMode = view.camera
         scene.update(route: route, distance: view.distance, cadence: 85, speed: 8, dt: 1)
-        let here = route.position(at: view.distance)
+        try write(scene, around: route.position(at: view.distance), name: name)
+    }
+
+    private func write(_ scene: WorldScene, around here: RoutePosition, name: String) throws {
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
         for (k, rider) in scene.riders.enumerated() { data += WorldLink.rider(k, rider) }

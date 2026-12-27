@@ -3,6 +3,7 @@
 // (the app's space: -z forward, +y up).
 shader_type spatial;
 #include "res://shaders/print.gdshaderinc"
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform vec3 paint : source_color = vec3(0.8, 0.1, 0.1);
 uniform vec3 fade : source_color = vec3(0.02);
@@ -16,6 +17,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 p = obj;
 	vec3 c = mix(paint, fade, smoothstep(0.12, 0.42, p.z));
 	// Down tube, bottom bracket to head tube.

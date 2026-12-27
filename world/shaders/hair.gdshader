@@ -2,6 +2,7 @@
 // strands; a ponytail's free length (uv2.x) swings across the back with the pedal stroke, wider out of the saddle.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform sampler2D cards : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 colour : source_color = vec3(0.16, 0.1, 0.06);
@@ -16,6 +17,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec4 t = texture(cards, UV);
 	// The cards' darker roots and lighter tips, kept from the grey, around the rider's colour.
 	ALBEDO = colour * mix(0.55, 1.6, t.r);

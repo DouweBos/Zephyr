@@ -3,6 +3,7 @@
 // jaw, and pale bands where sleeves, shorts and socks ride up (the face mask's r, g, b and a).
 shader_type spatial;
 render_mode sss_mode_skin;
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
@@ -18,6 +19,9 @@ float hash(vec2 p) {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec4 m = texture(face, UV);
 	vec3 c = texture(albedo_tex, UV).rgb * tint;
 	// Out of the sun the skin is lighter and pinker.

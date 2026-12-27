@@ -1,5 +1,6 @@
 // A road shoe's microfibre upper: perforated over the toes and along the sides, a seam where the toe cap joins.
 shader_type spatial;
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform vec3 colour : source_color = vec3(0.95);
 varying vec3 obj;
@@ -9,6 +10,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 c = colour;
 	// Perforations: a hex grid of 1.5 mm holes over the toe box.
 	vec2 q = vec2(obj.x * 260.0, obj.z * 260.0);

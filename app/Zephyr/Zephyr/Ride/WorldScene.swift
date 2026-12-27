@@ -147,6 +147,7 @@ final class WorldScene {
         // Never under the hillside beside a climb.
         current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
         camera.look(at: look + shake * 0.6, from: current + shake * 1.4, relativeTo: nil)
+        pack.fade(from: current + shake * 1.4)
         sky.position = current
         sun.position = position
     }

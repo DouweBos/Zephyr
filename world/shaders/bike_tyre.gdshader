@@ -1,6 +1,7 @@
 // A 28 mm tyre: a fine file tread on the crown and plain or tan-wall sidewalls with a small label.
 shader_type spatial;
 #include "res://shaders/print.gdshaderinc"
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform bool tan_wall = false;
 varying vec3 obj;
@@ -10,6 +11,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	float r = length(obj.yz);
 	float a = atan(obj.z, obj.y);
 	float crown = 1.0 - smoothstep(0.006, 0.009, abs(obj.x));

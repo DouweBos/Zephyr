@@ -387,6 +387,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	if bike:
 		var accent: Color = kit[1].albedo_color if kit.has(1) else Color.WHITE
 		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent)
+	if index != 0:
+		pieces[0].add_child(CameraFade.new(pieces, camera))
 
 
 # The app's RiderAvatar.Finish, by raw value.

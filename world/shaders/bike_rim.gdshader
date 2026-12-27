@@ -1,6 +1,7 @@
 // A deep carbon rim with its maker's wordmark round both sidewalls; the wheel's own space has the axle along x.
 shader_type spatial;
 #include "res://shaders/print.gdshaderinc"
+#include "res://shaders/rider_fade.gdshaderinc"
 
 uniform vec3 ink : source_color = vec3(1.0);
 varying vec3 obj;
@@ -10,6 +11,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (rider_faded(FRAGCOORD.xy)) {
+		discard;
+	}
 	float r = length(obj.yz);
 	float a = atan(obj.z, obj.y);
 	// Twice round the wheel, on each side.
