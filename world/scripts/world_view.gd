@@ -8,7 +8,8 @@ const Scatter := preload("res://scripts/ground_cover.gd")
 
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING,
-	KM_MARKER, HAIRPIN_SIGN, SUMMIT_TOWER, PIER, DECK, PYLON, CABLE }
+	KM_MARKER, HAIRPIN_SIGN, SUMMIT_TOWER, PIER, DECK, PYLON, CABLE,
+	BELFRY, CHAPEL, BEACON, FORT, REFUGE, MARKET_HALL, SPRINT_BANNER, CLIMB_BANNER, BOAT }
 
 var shot_path := ""
 ## ZEPHYR_WORLD_FILM=<folder>: a live ride saves a small still there every sixth frame, to look back over the motion.

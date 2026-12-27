@@ -132,8 +132,7 @@ Status: observed
 | The 23-route portfolio | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Town variety: house types, church, market square, harbour | planned |
-| Landmarks: Seven Mills, lighthouse | built (four mills, the lighthouse) |
-| Landmarks: belfry, chapel, beacon, fort, sprint banners, refuge | planned |
+| Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
 | Vineyards ground cover | planned |
 | Climb islands and bridges | ground, roads, bridges and routes built; bridge structures and island scenery in progress |
 | Bridges, viaduct, tunnel on Aeolia | planned |
@@ -152,6 +151,7 @@ Status: observed
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
 - [Mac] [iPhone] Given a lane or a gravel track, when the group rides it, then the road is narrower and the riders stay on it. test `AeoliaDesignTests.swift#lanesAndTracksAreNarrowAndTheGroupStaysOnThem`
 - [Mac] [iPhone] Given the boardwalk, when it's drawn, then it's a narrow deck with posts and rails over marsh water below it. test `AeoliaDesignTests.swift#theMarshLiesBelowTheBoardwalk`
+- [Mac] [iPhone] Given the landmarks, when they're placed, then every region's stands clear of the roads, the boats float in the harbours and arches span the sprint and the climbs. test `LandmarkTests.swift#buildingsStandClearOfTheRoadsOnDryGround`, test `LandmarkTests.swift#boatsFloatInTheHarbours`, test `LandmarkTests.swift#bannersSpanTheirRoad`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ## Interactions
@@ -185,6 +185,6 @@ Status: observed
 
 ## Implementations
 
-- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
+- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
-- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`

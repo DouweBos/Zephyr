@@ -91,7 +91,9 @@ nonisolated enum TerrainTiles {
                 heights[j * n + i] = ground.height
                 let cover = groundCover(x, y, height: ground.height, level: key.level, map: map)
                 // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
-                let roadside = min(99.0, max(0, ground.road?.roadsideM ?? 99))
+                var roadside = min(99.0, max(0, ground.road?.roadsideM ?? 99))
+                // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.
+                if key.level < 2, Scenery.inGlade(x: x, y: y) { roadside = min(roadside, 13.5) }
                 uvs[j * n + i] = SIMD2(Float((cover.forest * 9).rounded() * 100 + roadside), cover.packed)
             }
         }

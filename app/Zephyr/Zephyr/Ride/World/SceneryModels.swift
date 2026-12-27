@@ -191,7 +191,9 @@ nonisolated extension Scenery {
 
     static func makeWindmill() -> SceneryMeshes {
         var out = SceneryMeshes()
-        out.trunk.append(.loft([[0, -0.5, 0], [0, 4, 0], [0, 13, 0]], radii: [[3.6, 3.6], [3.3, 3.3], [2.2, 2.2]], sides: 8))
+        // A brick tower mill with a white stage round it, so it reads against the poplars.
+        out.rock.append(.loft([[0, -0.5, 0], [0, 4, 0], [0, 13, 0]], radii: [[3.6, 3.6], [3.3, 3.3], [2.2, 2.2]], sides: 8))
+        out.wall.append(.loft([[0, 4.6, 0], [0, 4.9, 0]], radii: [[4.6, 4.6], [4.6, 4.6]], sides: 8))
         out.roof.append(.ellipsoid([0, 13.4, 0], radii: [2.6, 2.0, 3.0], rings: 6, segments: 10))
         let hub = SIMD3<Float>(0, 13.6, -3.2)
         for k in 0..<4 {

@@ -62,8 +62,8 @@ nonisolated extension Scenery {
         }
     }
 
-    private static func window(_ out: inout SceneryMeshes, _ face: Facade, along: Float, y: Float, size: SIMD2<Float>, // swiftlint:disable:this function_parameter_count line_length
-                               shutters: Bool) {
+    static func window(_ out: inout SceneryMeshes, _ face: Facade, along: Float, y: Float, size: SIMD2<Float>, // swiftlint:disable:this function_parameter_count line_length
+                       shutters: Bool) {
         let (wide, tall) = (size.x, size.y), bar: Float = 0.08
         out.glass.append(face.box(along, y, wide: wide, tall: tall, deep: 0.06, out: -0.01))
         // Frame and glazing bars stand proud of the glass.
@@ -82,7 +82,7 @@ nonisolated extension Scenery {
         }
     }
 
-    private static func door(_ out: inout SceneryMeshes, _ face: Facade, along: Float) {
+    static func door(_ out: inout SceneryMeshes, _ face: Facade, along: Float) {
         let wide: Float = 1.0, tall: Float = 2.15
         // Painted the roof's red, as village doors often are.
         out.roof.append(face.box(along, tall / 2 + 0.3, wide: wide, tall: tall, deep: 0.08, out: 0))

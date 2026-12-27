@@ -41,7 +41,15 @@ struct WorldRenderSnapshotTests {
         View("vine-lane", "vineyard-lanes", 4000, .chase),
         View("beacon", "beacon-loop", 3400, .chase),
         View("north-bay", "the-long-road", 400, .chase),
-        View("polder-corner", "polder-loop", 9000, .high)
+        View("polder-corner", "polder-loop", 9000, .high),
+        View("belfry", "three-walls", 11_520, .chase),
+        View("market-hall", "beech-hills", 60, .chase),
+        View("chapel", "three-walls", 13_880, .chase),
+        View("beacon-tower", "ridgeway", 8850, .chase),
+        View("fort", "windmill-run", 31_150, .chase),
+        View("refuge", "high-passes", 9040, .chase),
+        View("sprint", "harbour-crit", 120, .chase),
+        View("seven-mills", "mills-and-marsh", 10_300, .chase)
     ] + climbViews
 
     /// The classic climbs: their bridges, feet, hairpins and tops, by kilometres up the climb (negative: on the bridge).

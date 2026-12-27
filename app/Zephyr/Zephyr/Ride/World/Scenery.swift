@@ -12,6 +12,7 @@ import ZephyrKit
 nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
+    case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -117,7 +118,7 @@ nonisolated enum Scenery {
     static func choose(x: Double, y: Double, roll: Double, pick: Double, map: WorldMap) -> Choice? {
         let road = map.nearestRoad(x: x, y: y)
         let roadside = road?.roadsideM ?? 999
-        guard roadside > 7.5 else { return nil }
+        guard roadside > 7.5, !inGlade(x: x, y: y) else { return nil }
         let h = map.terrain(x: x, y: y)
         guard h > 3.5 else { return nil }
         if let island = map.island(x: x, y: y) {
@@ -151,6 +152,16 @@ nonisolated enum Scenery {
         return .broadleaf(Int(pick * 997) % 3)
     }
 
+    /// On a landmark's ground, kept clear of houses.
+    static func nearLandmark(x: Double, y: Double) -> Bool {
+        Landmark.aeolia.contains { $0.kind.footprintM > 0 && abs($0.x - x) < $0.kind.footprintM + 9 && abs($0.y - y) < $0.kind.footprintM + 9 }
+    }
+
+    /// In the glade round a landmark, kept clear of trees so it can be seen from the road.
+    static func inGlade(x: Double, y: Double) -> Bool {
+        Landmark.aeolia.contains { $0.kind.footprintM > 0 && hypot($0.x - x, $0.y - y) < $0.kind.footprintM * 2 + 25 }
+    }
+
     static func slopeAt(x: Double, y: Double, h: Double, map: WorldMap) -> Double {
         let dx = map.terrain(x: x + 6, y: y) - h, dy = map.terrain(x: x, y: y + 6) - h
         return hypot(dx, dy) / 6
@@ -176,7 +187,7 @@ nonisolated enum Scenery {
                       towns.contains(where: { hypot($0.x - x, $0.y - y) < 420 })
                         || map.island(x: x, y: y)?.cover(x: x, y: y) == .village else { continue }
                 let h = map.terrain(x: x, y: y)
-                guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18 else { continue }
+                guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18, !nearLandmark(x: x, y: y) else { continue }
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
                 out.place(.house, variant: pick, houses[pick], transform: transform)
             }
@@ -233,26 +244,22 @@ nonisolated enum Scenery {
         }
     }
 
-    /// The windmills of the polders and the lighthouse on its point.
+    /// The landmarks ZephyrKit places: mills, lighthouse, belfry, chapel, beacon, fort, refuge, market hall, the arches
+    /// over the sprint and the climbs, and boats moored in the harbours.
     static func landmarks(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        for mark in landmarkSpots(map: map) where mark.x >= key.minX && mark.x < key.minX + key.size
+        for mark in Landmark.aeolia where mark.x >= key.minX && mark.x < key.minX + key.size
             && mark.y >= key.minY && mark.y < key.minY + key.size {
-            out.place(mark.isLighthouse ? .lighthouse : .windmill, mark.isLighthouse ? lighthouse : windmill,
-                      transform: place(mark.x, mark.y, map.height(x: mark.x, y: mark.y) - 0.3, turn: mark.turn, scale: 1))
+            guard let model = landmarkModels[mark.kind] else { continue }
+            let variant = min(model.variants.count - 1, mark.spanM > 0 && mark.spanM < 4 ? 1 : 0)
+            let h = mark.kind == .boat ? IslandTerrain.seaLevel : map.height(x: mark.x, y: mark.y) - (mark.kind.spansRoad ? 0 : 0.3)
+            out.place(model.kind, variant: variant, model.variants[variant], transform: place(mark.x, mark.y, h, turn: Float(mark.heading), scale: 1))
         }
     }
 
-    struct Landmark {
-        let x: Double
-        let y: Double
-        let turn: Float
-        let isLighthouse: Bool
-    }
-
-    static func landmarkSpots(map: WorldMap) -> [Landmark] {
-        let mills: [(Double, Double)] = [(-4.3, 0.55), (-6.9, -1.3), (-7.0, 2.6), (-5.9, -3.9)]
-        var spots = mills.map { Landmark(x: $0.0 * 1000, y: $0.1 * 1000, turn: 0.6, isLighthouse: false) }
-        spots.append(Landmark(x: 6250, y: -7050, turn: 0, isLighthouse: true))
-        return spots.filter { (map.nearestRoad(x: $0.x, y: $0.y)?.distanceM ?? 999) > 18 }
-    }
+    static let landmarkModels: [Landmark.Kind: (kind: SceneryKind, variants: [SceneryMeshes])] = [
+        .windmill: (.windmill, [windmill]), .lighthouse: (.lighthouse, [lighthouse]), .belfry: (.belfry, [belfry]),
+        .chapel: (.chapel, [chapel]), .beacon: (.beacon, [beacon]), .fort: (.fort, [fort]), .refuge: (.refuge, [refuge]),
+        .marketHall: (.marketHall, [marketHall]), .sprintBanner: (.sprintBanner, sprintBanners),
+        .climbBanner: (.climbBanner, climbBanners), .boat: (.boat, [boat])
+    ]
 }
