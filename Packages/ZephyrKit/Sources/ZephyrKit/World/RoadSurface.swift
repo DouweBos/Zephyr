@@ -65,7 +65,7 @@ nonisolated enum SurfaceLayout {
   /// Village centres paved round their junctions, out to this far along each road.
   static let villageCentres: [String: (surface: RoadSurface, metres: Double)] = [
     "market": (.cobbles, 260), "havenmouth": (.cobbles, 220), "windmill-corner": (.bricks, 240),
-    "polder-cross": (.bricks, 200), "north-bay": (.bricks, 180),
+    "polder-cross": (.bricks, 200), "north-bay": (.bricks, 180), "vintners-cross": (.cobbles, 160),
   ]
 
   struct Sector {
@@ -78,6 +78,8 @@ nonisolated enum SurfaceLayout {
 
   static let sectors: [String: [Sector]] = [
     "Harbour Hill": [Sector(from: 0.66, to: 0.92, surface: .cobbles, name: "Harbour Setts")],
+    "Fort Street": [Sector(from: 0.12, to: 0.95, surface: .cobbles, name: "Fort Street")],
+    "Chapel Wall": [Sector(from: 0.62, to: 1, surface: .cobbles, name: "Chapel Wall")],
     "Old Salt Road": [Sector(from: 0.28, to: 0.48, surface: .cobbles, name: "Salters' Pavé")],
     "Saltmarsh Lane": [Sector(from: 0.36, to: 0.58, surface: .boardwalk, name: "Marsh Boardwalk")],
     // The polders' steepest wall: a cobbled climb out of the canal.

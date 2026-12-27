@@ -13,7 +13,7 @@ Status: observed
 
 ### Size
 
-- Aeolia keeps its size: about 25 by 21 km, with its 137 km of road already beyond Watopia's (about 100 km). The island grows in density and character, not area: about 180 km of road through 18 junctions, with winding lanes, short loops and spurs, and towns where roads meet. Climb islands off the coast add more (see Climb islands and bridges).
+- Aeolia keeps its size: about 25 by 21 km, with its 137 km of road already beyond Watopia's (about 100 km). The island grows in density and character, not area: about 170 km of road through 18 junctions, with winding lanes, short loops and spurs, and towns where roads meet. Climb islands off the coast add more (see Climb islands and bridges).
 
 ### Regions
 
@@ -67,7 +67,7 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 ### Routes
 
-About 22 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+23 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
 ## States
 
@@ -77,39 +77,40 @@ Status: observed
 
 | Route | Style | Length | Why ride it |
 | ----- | ----- | ------ | ----------- |
-| Polder Loop | Flats | about 15 km | a quick flat spin past the mills |
-| Dyke and Saltpans | Flats | about 22 km | dykes, the canal and the salt flats |
-| Windmill Run | Flats | about 34 km | the long flat tempo route |
+| Polder Loop | Flats | about 18 km | a quick flat spin past the mills |
+| Mills and Marsh | Flats | about 31 km | the dyke, then out over the boardwalk to the salt flats and back |
+| Dyke and Saltpans | Flats | about 25 km | dykes, the canal and the salt flats |
+| Windmill Run | Flats | about 38 km | the long flat tempo route |
 | Harbour Crit | Coast | about 4 km | a short crit round Havenmouth: the promenade sprint and Fort Street each lap |
 | Harbour Loop | Coast | about 19 km | out of the harbour, over the cliffs and back |
 | Lighthouse Loop | Coast | about 28 km | the cliff road to the lighthouse |
 | North Coast | Coast | about 18 km | dunes and the North Bay harbour |
-| Two Bays | Coast | about 35 km | Havenmouth to North Bay along both coasts |
+| Two Bays | Coast | about 47 km | Havenmouth to North Bay along both coasts |
 | Polder Classic | Coast | about 27 km | cobbles, bricks and the boardwalk |
 | Beech Hills | Hills | about 22 km | rolling hills and a long drag |
 | Ridgeway | Hills | about 24 km | along the open ridge |
 | Valley Circuit | Hills | about 33 km | the island's middle, up and down |
 | Pinewood Gravel | Hills | about 22 km | gravel through the pines |
-| Beacon Loop | Hills | about 14 km | Beacon Hill, the KOM, every lap |
-| Chapel Circuit | Hills | about 15 km | the Chapel Wall and the vineyards |
-| Vineyard Lanes | Hills | about 30 km | winding lanes through the vines to the coast |
-| Three Walls | Hills | about 45 km | the Cobbler's Wall, the Chapel Wall and Fort Street |
+| Beacon Loop | Hills | about 11 km | Beacon Hill, the KOM, every lap |
+| Chapel Circuit | Hills | about 20 km | the Chapel Wall and the vineyards |
+| Vineyard Lanes | Hills | about 22 km | winding lanes through the vines to the coast |
+| Three Walls | Hills | about 43 km | the Cobbler's Wall, the Chapel Wall and Fort Street |
 | Col du Vent | Alpine | about 31 km | the south side's hairpins |
 | High Passes | Alpine | about 27 km | two sides of the col |
-| The Long Road | Alpine | about 40 km | from sea level at North Bay to the col |
+| The Long Road | Alpine | about 29 km | from sea level at North Bay to the col |
 | Island Tour | Alpine | about 63 km | most of the island in one ride |
-| Tour of Aeolia | Alpine | about 100 km | every region, the epic |
+| Tour of Aeolia | Alpine | about 90 km | every region, the epic |
 
 ### Build status
 
 | Part | Status |
 | ---- | ------ |
 | Regions as height and ground cover: Polders, Downs, Massif, coast | built |
-| Havenmouth, North Bay and the Saltpans at sea level | planned |
-| Chapel Hill and Beacon Hill knolls | planned |
-| Winding lanes and square polder corners | planned |
-| New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | planned |
-| The 22-route portfolio | 14 of 22 built |
+| Havenmouth, North Bay and the Saltpans at sea level | built |
+| Chapel Hill and Beacon Hill knolls | built |
+| Winding lanes and square polder corners | built |
+| New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | built |
+| The 23-route portfolio | built |
 | Narrow gravel tracks and a raised boardwalk over the marsh | planned |
 | Town variety: house types, church, market square, harbour | planned |
 | Landmarks: Seven Mills, lighthouse | built (four mills, the lighthouse) |
@@ -126,6 +127,10 @@ Status: observed
 - [Mac] [iPhone] Given the island, when it's sampled, then it has polders, hills, a massif past 700 m and the sea round it. test `WorldTests.swift#theIslandHasPoldersHillsMountainsAndSea`
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
+- [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
+- [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
+- [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
+- [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ## Interactions

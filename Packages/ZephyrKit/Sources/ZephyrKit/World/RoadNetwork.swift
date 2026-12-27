@@ -44,75 +44,6 @@ nonisolated public struct Traversal: Hashable, Sendable, Codable {
   }
 }
 
-/// The island's roads as drawn: junctions and the bends between them, in kilometres.
-nonisolated enum RoadLayout {
-  struct Plan {
-    let name: String
-    let from: String
-    let to: String
-    let via: [(Double, Double)]
-    /// Climbs at an even grade between its junctions, as a pass road does, rather than following the ground.
-    var steady = false
-  }
-
-  static let junctions: [(id: String, name: String, x: Double, y: Double)] = [
-    ("havenmouth", "Havenmouth", 0.0, -8.4),
-    ("saltpans", "Saltpans", -5.5, -7.0),
-    ("polder-cross", "Polder Cross", -7.5, -2.0),
-    ("north-dyke", "North Dyke", -6.5, 4.0),
-    ("windmill-corner", "Windmill Corner", -3.8, 1.0),
-    ("market", "Market Square", 0.0, -2.5),
-    ("beech-crossing", "Beech Crossing", 2.5, 1.5),
-    ("north-bay", "North Bay", -1.0, 7.8),
-    ("ridge-foot", "Ridge Foot", 4.6, 3.2),
-    ("col", "Col du Vent", 6.3, 5.7),
-    ("east-bay", "East Bay", 8.9, 3.9),
-    ("east-cross", "East Cross", 8.3, -1.0),
-    ("lighthouse", "Lighthouse Point", 6.0, -6.6),
-  ]
-
-  static let plans: [Plan] = [
-    Plan(name: "Harbour Road", from: "havenmouth", to: "saltpans", via: [(-1.6, -8.5), (-3.6, -8.1)]),
-    Plan(name: "Saltmarsh Lane", from: "saltpans", to: "polder-cross", via: [(-6.8, -5.4), (-7.0, -3.6)]),
-    Plan(name: "Long Dyke", from: "polder-cross", to: "north-dyke", via: [(-8.4, -0.4), (-8.3, 1.6), (-7.6, 3.0)]),
-    Plan(name: "Mill Road", from: "north-dyke", to: "windmill-corner", via: [(-5.4, 3.0), (-4.6, 2.0)]),
-    Plan(name: "Canal Road", from: "polder-cross", to: "windmill-corner", via: [(-6.2, -1.2), (-5.0, -0.2)]),
-    Plan(name: "Market Road", from: "windmill-corner", to: "market", via: [(-2.6, 0.0), (-1.3, -1.4)]),
-    Plan(name: "Old Salt Road", from: "saltpans", to: "market", via: [(-4.2, -5.6), (-2.4, -4.6), (-1.0, -3.4)]),
-    Plan(name: "Harbour Hill", from: "havenmouth", to: "market", via: [(0.6, -7.0), (-0.2, -5.6), (0.5, -4.0)]),
-    Plan(name: "Beech Road", from: "market", to: "beech-crossing", via: [(1.2, -1.6), (1.5, -0.2)]),
-    Plan(name: "North Coast Road", from: "north-dyke", to: "north-bay", via: [(-5.6, 5.6), (-3.8, 6.8), (-2.2, 7.5)]),
-    Plan(name: "Bay Road", from: "windmill-corner", to: "north-bay", via: [(-3.2, 2.8), (-2.4, 4.6), (-1.8, 6.2)]),
-    Plan(name: "Ridgeway", from: "beech-crossing", to: "north-bay", via: [(2.0, 3.2), (1.6, 5.0), (0.4, 6.6)]),
-    Plan(name: "Valley Road", from: "beech-crossing", to: "ridge-foot", via: [(3.4, 2.0), (4.0, 2.4)]),
-    Plan(name: "Col du Vent, south side", from: "ridge-foot", to: "col",
-         via: switchbacks(from: (4.6, 3.2), to: (6.3, 5.7), legs: 18, width: 0.5), steady: true),
-    Plan(name: "Col du Vent, east side", from: "col", to: "east-bay",
-         via: switchbacks(from: (6.3, 5.7), to: (8.9, 3.9), legs: 14, width: 0.45), steady: true),
-    Plan(name: "Col du Vent, north side", from: "col", to: "north-bay",
-         via: switchbacks(from: (6.3, 5.7), to: (4.4, 7.6), legs: 14, width: 0.45, flip: true) + [(2.6, 8.0), (1.0, 8.0)],
-         steady: true),
-    Plan(name: "Pine Road", from: "ridge-foot", to: "east-cross", via: [(5.8, 2.4), (7.0, 1.2), (7.9, 0.2)]),
-    Plan(name: "East Coast Road", from: "east-bay", to: "east-cross", via: [(9.8, 2.6), (9.8, 0.6)]),
-    Plan(name: "Cross Island Road", from: "market", to: "east-cross", via: [(1.8, -3.0), (3.8, -2.4), (6.0, -1.8)]),
-    Plan(name: "Cliff Road", from: "east-cross", to: "lighthouse", via: [(8.8, -2.8), (8.4, -4.6), (7.3, -5.8)]),
-    Plan(name: "South Cliffs", from: "lighthouse", to: "havenmouth", via: [(4.6, -7.4), (2.8, -7.9), (1.3, -8.3)]),
-  ]
-
-  /// Hairpins up a slope: legs across the fall line, each a little higher than the last.
-  static func switchbacks(from a: (Double, Double), to b: (Double, Double), legs: Int, width: Double,
-                          flip: Bool = false) -> [(Double, Double)] {
-    let dx = b.0 - a.0, dy = b.1 - a.1
-    let length = (dx * dx + dy * dy).squareRoot()
-    let px = -dy / length, py = dx / length
-    return (1..<legs).map { leg in
-      let t = Double(leg) / Double(legs)
-      let side = (leg % 2 == 0) != flip ? -0.5 : 0.5
-      return (a.0 + dx * t + px * width * side, a.1 + dy * t + py * width * side)
-    }
-  }
-}
-
 nonisolated enum RoadBuilder {
   /// Steepest a road may be: the island's passes stay rideable.
   static let maxGrade = 0.10
@@ -139,9 +70,18 @@ nonisolated enum RoadBuilder {
     return RoadLayout.plans.enumerated().compactMap { index, plan in
       guard let a = byID[plan.from], let b = byID[plan.to] else { return nil }
       let controls = [(a.x, a.y)] + plan.via.map { ($0.0 * 1000, $0.1 * 1000) } + [(b.x, b.y)]
-      let line = resample(spline(controls), spacing: Route.spacing)
+      var line: [(Double, Double)]
+      switch plan.character {
+      case .road:
+        line = resample(spline(controls), spacing: Route.spacing)
+      case let .grid(radius):
+        line = resample(filleted(controls, radius: radius), spacing: Route.spacing)
+      case let .winding(amplitude, wavelength):
+        let smooth = resample(spline(controls), spacing: Route.spacing / 2)
+        line = resample(winding(smooth, amplitude: amplitude, wavelength: wavelength, seed: index), spacing: Route.spacing)
+      }
       let heights = plan.steady ? steadyProfile(line, start: a.elevationM, end: b.elevationM)
-        : profile(line, start: a.elevationM, end: b.elevationM)
+        : profile(line, start: a.elevationM, end: b.elevationM, maxGrade: plan.maxGrade, smoothing: plan.smoothing)
       let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
       var road = Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
       road.surfaces = SurfaceLayout.stretches(for: road)
@@ -212,7 +152,8 @@ nonisolated enum RoadBuilder {
   }
 
   /// The road's height: the ground smoothed, pinned to its junctions and held under `maxGrade`.
-  static func profile(_ line: [(Double, Double)], start: Double, end: Double) -> [Double] {
+  static func profile(_ line: [(Double, Double)], start: Double, end: Double, maxGrade: Double = RoadBuilder.maxGrade,
+                      smoothing: Int = RoadBuilder.smoothing) -> [Double] {
     let n = line.count
     let ground = line.map { max(2.5, IslandTerrain.height(x: $0.0, y: $0.1)) }
     var h = Route.smooth(ground, radius: smoothing, wrapping: false)

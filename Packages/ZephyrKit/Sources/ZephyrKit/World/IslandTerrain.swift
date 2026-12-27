@@ -56,7 +56,8 @@ nonisolated public enum IslandTerrain {
     h += w.mountain * (780 + Noise.ridged(kx * 0.55, ky * 0.55, seed: seed &+ 3) * 420)
     // Polders: reclaimed land just above the sea, dead flat apart from dykes and ditches.
     h += (polderLevel + detail * 0.3 - h) * w.polder
+    h = Landforms.shape(h, kx: kx, ky: ky)
     // Towards the coast the land falls away: gently to beaches, or steeply where the hills run into the sea.
-    return seaLevel - 30 + (h + 30) * w.land
+    return seaLevel - 30 + (h + 30) * w.land * Landforms.land(kx: kx, ky: ky)
   }
 }

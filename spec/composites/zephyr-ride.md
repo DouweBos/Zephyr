@@ -11,7 +11,7 @@ Riding indoors through Zephyr's own 3D world on the Mac's big screen: Aeolia, on
 
 Status: observed
 
-1. **Route picker** (sidebar item "Zephyr Ride"): a "Ride a workout" card when a workout is waiting (today's planned ride, or one sent from its detail), a **Free ride** card ("Roam Aeolia from Market Square"), style chips (All, Flats, Coast, Hills, Alpine) and a grid of route cards. Each card has the route's name, style, distance, elevation gain, a small elevation profile with a strip under it coloured where the road leaves asphalt, its roughest surface when there's at least 1 km of it ("Cobbles 4.1 km"), and an estimated time at the rider's FTP. Two routes are built round surfaces: the Polder Classic (cobbles, bricks and the boardwalk) and the Pinewood Gravel.
+1. **Route picker** (sidebar item "Zephyr Ride"): a "Ride a workout" card when a workout is waiting (today's planned ride, or one sent from its detail), a **Free ride** card ("Roam Aeolia from Market Square"), style chips (All, Flats, Coast, Hills, Alpine) and a grid of route cards. Each card has the route's name, style, distance, elevation gain, a small elevation profile with a strip under it coloured where the road leaves asphalt, its roughest surface when there's at least 1 km of it ("Cobbles 4.1 km"), and an estimated time at the rider's FTP. 23 routes from a 4 km crit to a 90 km epic ([Aeolia world design](aeolia-world-design.md), Route portfolio); the Polder Classic (cobbles, bricks and the boardwalk), the Pinewood Gravel and the Three Walls are built round surfaces.
 2. **Route detail:** a large elevation profile with the climbs marked (length, average and maximum gradient), the surface strip under it with how much of each surface, a Surfaces card listing the named sectors (Cobbler's Wall, Harbour Setts, Marsh Boardwalk, Pinewood Gravel…) with where they start, their surface and length, and Start. Routes are loops through the island's junctions: riding on past the finish starts the next lap. With a workout, the workout's intervals are drawn over the profile where they'll fall, and the route is chosen so the hard intervals land on climbs.
 3. **Riding (full screen):**
    - The world fills the window: the road ahead from a chase camera behind the rider's avatar. The avatar's legs turn with the cadence.
@@ -84,7 +84,7 @@ Status: observed
 - [iPhone] Given the Mac's ride, when the phone reads it, then it sees the ride's phase, numbers, interval, the group round the rider and next junction as the Mac shows them, and the Mac says when no ride is open. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, test `RideRemoteHostTests.swift#theMacSaysIdleWithoutARide`
 - [iPhone] Given the remote, when messages cross the network, then each is length-prefixed JSON, split or joined however the bytes arrive, and an oversized one closes the connection. test `RideRemoteTests.swift#messagesSurviveTheStreamInAnyPieces`, test `RideRemoteTests.swift#aBrokenStreamIsRefused`
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network
-- [Mac] Given the world's assets, when the snapshot tests run, then the island map, each route over it with its profile, the rider, the scenery models and the road at twelve places (one a hairpin; cobbles, bricks, the boardwalk and gravel from behind and the side) render to `build/snapshots/world/` for inspection, the 3D ones by RealityKit with the real shaders. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`, test `WorldRenderSnapshotTests.swift#scene`, test `WorldRenderSnapshotTests.swift#rider`, test `WorldRenderSnapshotTests.swift#sceneryModels`
+- [Mac] Given the world's assets, when the snapshot tests run, then the island map, each route over it with its profile, the rider, the scenery models and the road at nineteen places (one a hairpin; cobbles, bricks, the boardwalk and gravel from behind and the side; the harbour, Fort Street, the Chapel Wall, a vineyard lane, Beacon Hill, North Bay and a polder corner) render to `build/snapshots/world/` for inspection, the 3D ones by RealityKit with the real shaders. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`, test `WorldRenderSnapshotTests.swift#scene`, test `WorldRenderSnapshotTests.swift#rider`, test `WorldRenderSnapshotTests.swift#sceneryModels`
 
 ## Interactions
 
@@ -117,7 +117,7 @@ Status: observed
 
 ## Open questions
 
-- How many routes at launch? Fourteen loops through the island: three per style, 15 to 63 km, and the two surface routes. Owner: Douwe.
+- How many routes at launch? 23 loops through the island, at least four per style, 4 to 90 km (the portfolio in [Aeolia world design](aeolia-world-design.md)). Owner: Douwe.
 - Should routes get a Gravel or Cobbles filter chip beside the styles, as Zwift tags them? Owner: Douwe.
 - Where should free rides start: always Market Square, or where the last one ended? Owner: Douwe.
 - Should the Garmin Edge remote also drive Zephyr Ride? Owner: Douwe.

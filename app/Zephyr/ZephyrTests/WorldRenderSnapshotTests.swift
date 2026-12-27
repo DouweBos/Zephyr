@@ -30,11 +30,18 @@ struct WorldRenderSnapshotTests {
         View("coast", "lighthouse-loop", 9000, .chase),
         View("village", "harbour-loop", 200, .side),
         View("hairpin", "col-du-vent", 9500, .chase),
-        View("cobbles", "polder-classic", 2900, .chase),
-        View("bricks", "polder-classic", 900, .chase),
-        View("boardwalk", "polder-classic", 24_700, .chase),
+        View("cobbles", "polder-classic", 3600, .chase),
+        View("bricks", "polder-classic", 1500, .chase),
+        View("boardwalk", "polder-classic", 27_800, .chase),
         View("gravel", "pinewood-gravel", 4200, .chase),
-        View("gravel-side", "pinewood-gravel", 4200, .side)
+        View("gravel-side", "pinewood-gravel", 4200, .side),
+        View("harbour", "harbour-crit", 500, .chase),
+        View("fort-street", "harbour-crit", 2000, .chase),
+        View("chapel-wall", "chapel-circuit", 2300, .chase),
+        View("vine-lane", "vineyard-lanes", 4000, .chase),
+        View("beacon", "beacon-loop", 3400, .chase),
+        View("north-bay", "the-long-road", 400, .chase),
+        View("polder-corner", "polder-loop", 9000, .high)
     ]
 
     @Test(arguments: views.map(\.name))

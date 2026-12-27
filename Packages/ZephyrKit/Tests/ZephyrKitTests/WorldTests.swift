@@ -26,7 +26,8 @@ struct WorldTests {
       let grades = zip(road.samples, road.samples.dropFirst()).map { a, b in
         abs(b.elevationM - a.elevationM) / max(1, hypot(b.x - a.x, b.y - a.y))
       }
-      #expect((grades.max() ?? 0) <= RoadBuilder.maxGrade + 0.01, "\(road.name)")
+      let limit = RoadLayout.plans.first { $0.name == road.name }?.maxGrade ?? RoadBuilder.maxGrade
+      #expect((grades.max() ?? 0) <= limit + 0.01, "\(road.name)")
       #expect(road.samples.allSatisfy { IslandTerrain.height(x: $0.x, y: $0.y) > IslandTerrain.seaLevel },
               "\(road.name) runs out to sea")
     }
