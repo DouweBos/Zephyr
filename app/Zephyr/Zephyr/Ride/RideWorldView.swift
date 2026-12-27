@@ -27,8 +27,6 @@ struct RideWorldView: View {
     @State private var zephyrWorld: ZephyrWorld?
     @State private var worldPhase: ZephyrWorld.Phase?
     #endif
-    /// Zephyr World is drawing the ride, so this view stops drawing it too and only keeps the island streaming.
-    @State private var handedOff = false
     @State private var subscription: EventSubscription?
 
     var body: some View {
@@ -48,9 +46,10 @@ struct RideWorldView: View {
                     zephyrWorld?.feed(scene, x: here.x, y: here.y)
                     let phase = zephyrWorld?.phase
                     let drawn = phase != nil && phase != .gone
-                    if drawn != handedOff {
-                        handedOff = drawn
-                        scene.root.isEnabled = !drawn
+                    // While Zephyr World draws the ride this view only keeps the island streaming, so it disables all but
+                    // the camera (tiles streamed in since included): a camera disabled and enabled again stays dark.
+                    for child in scene.root.children where child !== scene.camera && child.isEnabled == drawn {
+                        child.isEnabled = !drawn
                     }
                     if phase != worldPhase { worldPhase = phase }
                     #endif
