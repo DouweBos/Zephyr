@@ -23,6 +23,65 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var draft: Double?
   /// Riding with a pace partner: "In <name>'s group", or how far off they are and whether they're waiting for you.
   public var partner: PacePartnerStatus?
+  /// Your pass of a segment under way, the last one finished (while the Mac shows it) and the next one ahead.
+  public var segment: SegmentLive?
+  public var segmentResult: SegmentResult?
+  public var nextSegment: SegmentAhead?
+  /// Laps so far, counting the one under way.
+  public var laps: Int?
+  /// Riding a workout that can be dropped back to free riding; or, riding free, today's planned ride to start from here.
+  public var inWorkout: Bool?
+  public var todaysWorkout: String?
+
+  public struct SegmentLive: Codable, Hashable, Sendable {
+    public var name: String
+    public var kind: Segment.Kind
+    public var elapsedSec: Double
+    public var metresToGo: Double
+    /// Seconds ahead (negative) or behind your record at this point of the pass.
+    public var deltaToRecord: Double?
+
+    public init(name: String, kind: Segment.Kind, elapsedSec: Double, metresToGo: Double, deltaToRecord: Double? = nil) {
+      self.name = name
+      self.kind = kind
+      self.elapsedSec = elapsedSec
+      self.metresToGo = metresToGo
+      self.deltaToRecord = deltaToRecord
+    }
+  }
+
+  public struct SegmentResult: Codable, Hashable, Sendable {
+    public var name: String
+    public var kind: Segment.Kind
+    public var seconds: Double
+    /// Your best before this effort, when there was one.
+    public var previousBest: Double?
+    public var rank: Int
+    public var fieldSize: Int
+
+    public init(name: String, kind: Segment.Kind, seconds: Double, previousBest: Double?, rank: Int, fieldSize: Int) {
+      self.name = name
+      self.kind = kind
+      self.seconds = seconds
+      self.previousBest = previousBest
+      self.rank = rank
+      self.fieldSize = fieldSize
+    }
+
+    public var isRecord: Bool { previousBest.map { seconds < $0 } ?? true }
+  }
+
+  public struct SegmentAhead: Codable, Hashable, Sendable {
+    public var name: String
+    public var kind: Segment.Kind
+    public var metres: Double
+
+    public init(name: String, kind: Segment.Kind, metres: Double) {
+      self.name = name
+      self.kind = kind
+      self.metres = metres
+    }
+  }
 
   public struct Interval: Codable, Hashable, Sendable {
     public var label: String
@@ -85,6 +144,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
 nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   case start, togglePause, harder, easier, skipInterval, toggleErg, finish
   case turn(Turn)
+  /// A new lap, an interval held a minute longer, today's planned ride started from here, or back to free riding.
+  case lap, extendInterval, startTodaysWorkout, freeRide
 }
 
 /// Everything that crosses the local network between the Mac and a phone.

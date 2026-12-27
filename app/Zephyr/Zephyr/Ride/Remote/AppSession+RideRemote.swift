@@ -9,12 +9,24 @@ import ZephyrKit
 extension AppSession {
     func hostRideRemote() {
         rideRemoteHost.status = { [weak self] in self?.rideRemoteMessage ?? .idle }
-        rideRemoteHost.perform = { [weak self] command in self?.zephyrRide?.perform(command) }
+        rideRemoteHost.perform = { [weak self] command in self?.performRideRemote(command) }
         rideRemoteHost.start()
     }
 
     var rideRemoteMessage: RideRemoteMessage {
-        zephyrRide.map { .status($0.remoteStatus) } ?? .idle
+        guard let ride = zephyrRide else { return .idle }
+        var status = ride.remoteStatus
+        // Riding free, the phone can start today's planned ride from here, as the controls can.
+        if !ride.isRidingWorkout, ride.phase != .finished { status.todaysWorkout = todaysRideToStart?.template.name }
+        return .status(status)
+    }
+
+    func performRideRemote(_ command: RideRemoteCommand) {
+        if command == .startTodaysWorkout, let today = todaysRideToStart {
+            startWorkoutInRide(today.template, session: today.session)
+        } else {
+            zephyrRide?.perform(command)
+        }
     }
 
     func stopHostingRideRemote() {

@@ -24,10 +24,21 @@ extension ZephyrRideSession {
             }
         }
         let junction = junctionAhead.map { RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight) }
-        return RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
-                                cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
-                                elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,
-                                riders: nearbyStandings, draft: draft, partner: partner)
+        var status = RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
+                                      cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
+                                      elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,
+                                      riders: nearbyStandings, draft: draft, partner: partner)
+        status.segment = liveSegment.map {
+            .init(name: $0.segment.name, kind: $0.segment.kind, elapsedSec: $0.elapsed, metresToGo: $0.metresToGo, deltaToRecord: ghostDelta($0))
+        }
+        status.segmentResult = segmentResult.map {
+            .init(name: $0.name, kind: $0.kind, seconds: $0.seconds, previousBest: previousBest(on: $0.segmentID, before: $0),
+                  rank: $0.rank, fieldSize: $0.fieldSize)
+        }
+        status.nextSegment = route.segmentAhead(of: distance).map { .init(name: $0.segment.segment.name, kind: $0.segment.segment.kind, metres: $0.metres) }
+        status.laps = lapCount
+        status.inWorkout = isRidingWorkout
+        return status
     }
 
     /// Two riders either side of you, for the phone's narrower list.
@@ -47,6 +58,17 @@ extension ZephyrRideSession {
         case .toggleErg: toggleErg()
         case .finish: finish()
         case .turn(let turn): setTurn(turn)
+        case .lap, .extendInterval, .freeRide, .startTodaysWorkout: performRideAction(command)
+        }
+    }
+
+    private func performRideAction(_ command: RideRemoteCommand) {
+        switch command {
+        case .lap: markLap()
+        case .extendInterval: extendInterval()
+        case .freeRide: dropWorkout()
+        // Today's planned ride comes from the plan, which the app holds (`AppSession.performRideRemote`).
+        default: break
         }
     }
 }

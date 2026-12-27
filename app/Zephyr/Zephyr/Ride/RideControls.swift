@@ -60,6 +60,7 @@ struct RideControls: View {
                     GlassIconButton(symbol: ride.isErg ? "lock.fill" : "lock.open", label: ride.isErg ? "Ride the road" : "Hold the target",
                                     isOn: ride.isErg) { ride.toggleErg() }
                     GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
+                    GlassIconButton(symbol: "goforward.60", label: "Hold this interval a minute longer") { ride.extendInterval() }
                 }
                 GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
                 GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",

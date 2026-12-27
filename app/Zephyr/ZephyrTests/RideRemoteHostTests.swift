@@ -58,6 +58,50 @@ struct RideRemoteHostTests {
         #expect(junction.name == "Hawthorn Green")
     }
 
+    @Test func thePhoneSeesSegmentsAndLapsAndSwitchesWorkouts() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let route = try #require(RouteLibrary.route(id: "coast-road") ?? RouteLibrary.aeolia.first { !$0.segments.isEmpty })
+        app.startZephyrRide(route: route)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 260)
+        ride.start()
+        let first = try #require(route.segments.first)
+        guard case .status(let before) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(before.nextSegment?.name == first.segment.name)
+        #expect(before.laps == 1 && before.inWorkout == false)
+        // Through the first segment: the live pass shows, then its result.
+        var clock = Date.now, sawLive = false
+        while ride.distance < first.endM + 5 {
+            clock = clock.addingTimeInterval(0.1)
+            ride.tick(dt: 0.1, now: clock)
+            if ride.remoteStatus.segment?.name == first.segment.name { sawLive = true }
+        }
+        ride.second()
+        #expect(sawLive)
+        #expect(ride.remoteStatus.segmentResult?.name == first.segment.name)
+        #expect(ride.remoteStatus.segmentResult?.previousBest == nil || ride.remoteStatus.segmentResult?.isRecord != nil)
+
+        app.performRideRemote(.lap)
+        #expect(ride.remoteStatus.laps == 2)
+        // Today's ride from the phone, held a minute longer, then back to free riding.
+        if let today = app.todaysRideToStart {
+            guard case .status(let free) = app.rideRemoteMessage else { Issue.record("no status"); return }
+            #expect(free.todaysWorkout == today.template.name)
+            app.performRideRemote(.startTodaysWorkout)
+            #expect(ride.plannedSession?.id == today.session.id)
+        } else {
+            ride.startWorkout(try #require(WorkoutLibrary.templates(in: .sweetSpot).first))
+        }
+        #expect(ride.remoteStatus.inWorkout == true)
+        let left = ride.player?.timeLeftInInterval ?? 0
+        app.performRideRemote(.extendInterval)
+        #expect(ride.player?.timeLeftInInterval == left + WorkoutPlayer.extendSeconds)
+        app.performRideRemote(.freeRide)
+        #expect(ride.remoteStatus.inWorkout == false && ride.player == nil)
+    }
+
     @Test func theMacSaysIdleWithoutARide() throws {
         let app = AppSession.mock()
         #expect(app.rideRemoteMessage == .idle)
@@ -132,6 +176,7 @@ struct RideRemoteSnapshotTests {
             ("remote-ready", AnyView(RideRemoteView(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), send: { _ in }, close: {}))),
             ("remote-banner", AnyView(RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background))),
             ("remote-partner", AnyView(RideRemoteView(status: .partnerPreview, send: { _ in }, close: {}))),
+            ("remote-segment", AnyView(RideRemoteView(status: .segmentPreview, send: { _ in }, close: {}))),
             ("ride-rider-list", AnyView(RiderListCard(standings: GroupStanding.preview, draft: 0.34).padding().background(Theme.World.sky)))
         ]
         for (name, view) in views {

@@ -49,7 +49,10 @@ struct RideRemoteView: View {
                 if let riders = status.riders, !riders.isEmpty {
                     RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
                 }
-                if let interval = status.interval { intervalCard(interval, isErg: status.isErg) }
+                if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
+                    RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
+                }
+                if let interval = status.interval { RemoteIntervalCard(interval: interval, isErg: status.isErg) }
                 if let junction = status.junction {
                     JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
                         tap(.turn(turn == junction.turn ? .straight : turn))
@@ -116,31 +119,6 @@ struct RideRemoteView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func intervalCard(_ interval: RideRemoteStatus.Interval, isErg: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack {
-                Text(interval.label).font(.cardTitle).foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Text(Format.clock(interval.secondsLeft)).font(.metric).foregroundStyle(Theme.textPrimary)
-            }
-            HStack {
-                Text(interval.targetWatts.map { "\($0) W" + (isErg && interval.note == nil ? " · ERG" : "") } ?? "All out")
-                    .font(.metric).foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
-                if let percent = interval.averagePercent {
-                    Text("avg \(percent)%").font(.monoCaption)
-                        .foregroundStyle(WorkoutCompliance.band.contains(Double(percent) / 100) ? Theme.success : Theme.warning)
-                }
-                Spacer()
-                if let next = interval.next {
-                    Text("Next: \(next)").font(.caption).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            if let note = interval.note { Text(note).font(.caption).foregroundStyle(Theme.warning) }
-        }
-        .card()
-        .accessibilityElement(children: .combine)
-    }
-
     @ViewBuilder private func controls(_ status: RideRemoteStatus) -> some View {
         switch status.phase {
         case .ready:
@@ -156,9 +134,11 @@ struct RideRemoteView: View {
                         control("minus", "Easier") { tap(.easier) }
                         control("plus", "Harder") { tap(.harder) }
                         control("forward.end.fill", "Skip interval") { tap(.skipInterval, haptic: .step) }
+                        control("goforward.60", "Hold this interval a minute longer") { tap(.extendInterval) }
                         control(status.isErg ? "lock.fill" : "lock.open", status.isErg ? "ERG on" : "ERG off") { tap(.toggleErg) }
                     }
                 }
+                RemoteRideActions(status: status) { tap($0, haptic: .step) }
                 HStack(spacing: Theme.Spacing.md) {
                     Button { tap(.togglePause, haptic: .step) } label: {
                         Label(status.phase == .paused ? "Resume" : "Pause",
@@ -239,6 +219,25 @@ extension RideRemoteStatus {
         title: "Polder Loop", phase: .riding, power: 168, heartRate: 138, cadence: 88, speed: 31.2, distance: 8_200,
         elapsedSec: 940, grade: 0.004, riders: GroupStanding.partnerPreview, draft: 0,
         partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 7, isWaiting: true, pace: .endurance))
+}
+
+extension RideRemoteStatus {
+    /// Free riding up a segment towards the next, with today's ride on offer.
+    static var segmentPreview: RideRemoteStatus {
+        var status = RideRemoteStatus(title: "Coast Road", phase: .riding, power: 412, heartRate: 161, cadence: 96, speed: 44.8,
+                                      distance: 9_800, elapsedSec: 1_210, grade: 0.002, riders: Array(GroupStanding.preview.prefix(5)),
+                                      draft: 0.12)
+        status.segment = .init(name: "Havenmouth Sprint", kind: .sprint, elapsedSec: 21.6, metresToGo: 180, deltaToRecord: -0.8)
+        status.nextSegment = .init(name: "Beacon Hill", kind: .climb, metres: 3_400)
+        status.laps = 2
+        status.inWorkout = false
+        status.todaysWorkout = "Upper Endurance 5×8"
+        return status
+    }
+}
+
+#Preview("Ride remote, segment") {
+    RideRemoteView(status: .segmentPreview, send: { _ in }, close: {})
 }
 
 #Preview("Ride remote, pace partner") {

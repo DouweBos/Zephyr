@@ -36,7 +36,7 @@ public struct ResolvedInterval: Hashable, Sendable, Identifiable {
 /// The state of an indoor ride: where in the workout we are, ERG paused or not, intensity scaling, skips.
 /// Time advances only through `advance(by:)`, so it's deterministic in tests.
 public struct WorkoutPlayer: Sendable {
-  public let intervals: [ResolvedInterval]
+  public private(set) var intervals: [ResolvedInterval]
   public private(set) var elapsed = 0
   /// Seconds of workout time; skipping jumps it ahead without adding ride time.
   public private(set) var position = 0
@@ -151,6 +151,22 @@ public struct WorkoutPlayer: Sendable {
   public mutating func skipInterval() {
     guard let current else { return }
     position = current.endSec
+  }
+
+  /// Seconds an interval grows by each time it's extended.
+  public static let extendSeconds = 60
+
+  /// Holds the current interval `seconds` longer, the rest of the workout moving back with it; recorded ride time is
+  /// unchanged, so the extra is ridden, not skipped.
+  public mutating func extendInterval(by seconds: Int = WorkoutPlayer.extendSeconds) {
+    guard let index = currentIndex, seconds > 0 else { return }
+    intervals = intervals.map { interval in
+      guard interval.index >= index else { return interval }
+      return ResolvedInterval(index: interval.index, startSec: interval.startSec + (interval.index > index ? seconds : 0),
+                              durationSec: interval.durationSec + (interval.index == index ? seconds : 0), kind: interval.kind,
+                              lowWatts: interval.lowWatts, highWatts: interval.highWatts, cadence: interval.cadence,
+                              allOut: interval.allOut)
+    }
   }
 
   public mutating func togglePause() { isPaused.toggle() }

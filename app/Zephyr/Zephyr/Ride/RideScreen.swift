@@ -47,6 +47,8 @@ struct RideScreen: View {
         .onKeyPress(.rightArrow) { turnOrCycle(.right) }
         .onKeyPress("c") { cameraCycle += 1; return .handled }
         .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
+        .onKeyPress("l") { ride.markLap(); return .handled }
+        .onKeyPress("e") { ride.extendInterval(); return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
         .onChange(of: ride.metrics.cadence) { ride.noticePedalling() }

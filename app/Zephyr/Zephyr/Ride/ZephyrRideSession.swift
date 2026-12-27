@@ -277,6 +277,12 @@ final class ZephyrRideSession {
         pushTrainer()
     }
 
+    /// The interval under way a minute longer; the rest of the workout moves back.
+    func extendInterval() {
+        player?.extendInterval()
+        pushTrainer()
+    }
+
     func setDifficulty(_ value: Double) {
         difficulty = min(1, max(0, value))
         pushTrainer()

@@ -40,6 +40,7 @@ Status: observed
 - [Engine] Given riders ahead and behind, when they finish the same pass, then your effort ranks you among them, a later finisher still joins, and an effort with ERG on is marked. test `SegmentTests.swift#theGroupIsRankedAgainstYouAndErgIsFlagged`
 - [Engine] Given your record's splits, when you're part-way along, then the ghost says how far ahead or behind you are. test `SegmentTests.swift#theGhostSaysHowFarAheadYouAre`
 - [Engine] Given saved rides, when the history is read, then your record is your fastest effort, from its ride, and efforts travel with the activity. test `SegmentTests.swift#personalRecordsComeFromSavedRides`
+- [Engine] Given a route and a place on it, when the next segment is asked for, then it's the first start line ahead, and round a loop past the last one the first comes round again. test `RideRemoteTests.swift#theNextSegmentComesRoundALoop` (observed)
 - [Engine] Given an easy workout with sprints, when routes are suggested, then the top route starts it where its sprints land on sprint segments. test `RouteSuggestionTests.swift#sprintSessionsPutTheirSprintsOnSprintSegments`
 
 ## Evidence

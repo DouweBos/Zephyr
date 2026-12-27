@@ -27,4 +27,46 @@ struct RideRemoteTests {
     var deframer = RideRemoteCodec.Deframer()
     #expect(throws: (any Error).self) { try deframer.push(Data([0x7F, 0xFF, 0xFF, 0xFF, 1, 2])) }
   }
+
+  @Test func segmentsAndTheNewActionsCrossTheStream() throws {
+    var status = RideRemoteStatus(title: "Coast Road", phase: .riding, power: 380)
+    status.segment = .init(name: "Havenmouth Sprint", kind: .sprint, elapsedSec: 12.4, metresToGo: 180, deltaToRecord: -1.2)
+    status.segmentResult = .init(name: "Beacon Hill", kind: .climb, seconds: 312, previousBest: 320, rank: 2, fieldSize: 6)
+    status.nextSegment = .init(name: "Chapel Wall", kind: .climb, metres: 2400)
+    status.laps = 3
+    status.inWorkout = false
+    status.todaysWorkout = "Sweet Spot 3×12"
+    let messages: [RideRemoteMessage] = [.status(status), .command(.lap), .command(.extendInterval), .command(.startTodaysWorkout),
+                                         .command(.freeRide)]
+    var deframer = RideRemoteCodec.Deframer()
+    #expect(try deframer.push(messages.map(RideRemoteCodec.frame).reduce(Data(), +)) == messages)
+    #expect(status.segmentResult?.isRecord == true)
+    // A Mac on an older build sends none of it: the phone still reads its status.
+    let old = Data(#"{"status":{"_0":{"title":"Old","phase":"riding","speed":0,"distance":0,"elapsedSec":0,"grade":0,"isErg":false}}}"#.utf8)
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: old) == .status(RideRemoteStatus(title: "Old", phase: .riding)))
+  }
+
+  @Test func theNextSegmentComesRoundALoop() throws {
+    let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
+    let first = route.segments[0], last = try #require(route.segments.last)
+    let before = try #require(route.segmentAhead(of: first.startM - 100))
+    #expect(before.segment.id == first.id && abs(before.metres - 100) < 0.001)
+    // Past the last one, the first comes round again on the next lap.
+    let wrapped = try #require(route.segmentAhead(of: route.lengthM + last.startM + 1))
+    #expect(wrapped.segment.id == first.id)
+    #expect(abs(wrapped.metres - (route.lengthM - last.startM - 1 + first.startM)) < 0.001)
+  }
+
+  @Test func extendingAnIntervalHoldsItAMinuteLongerAndMovesTheRestBack() throws {
+    TestCatalog.load()
+    var player = WorkoutPlayer(template: try #require(WorkoutLibrary.template(id: "vo2-5x4")), ftp: 300)
+    player.skipInterval()
+    let index = try #require(player.currentIndex), total = player.totalSec
+    let left = player.timeLeftInInterval, nextStart = player.intervals[index + 1].startSec
+    player.extendInterval()
+    #expect(player.currentIndex == index)
+    #expect(player.timeLeftInInterval == left + WorkoutPlayer.extendSeconds)
+    #expect(player.intervals[index + 1].startSec == nextStart + WorkoutPlayer.extendSeconds)
+    #expect(player.totalSec == total + WorkoutPlayer.extendSeconds)
+  }
 }
