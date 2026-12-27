@@ -311,6 +311,13 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78:
 			continue
 		var height: float = s[0]
+		# A climb island packs uv.y as -(1 + rock ninths + alpine share): woods only where its map has forest.
+		if s[4] < 0.0:
+			var packed: float = -float(s[4]) - 1.0
+			var uv: Vector2 = s[2]
+			var forest := floorf(uv.x / 100.0) / 9.0
+			if packed >= 1.0 or rng.randf() < fposmod(packed, 1.0) or rng.randf() > forest + 0.04:
+				continue
 		var kind := 1 if rng.randf() < clampf((height - 35.0) / 90.0, 0.0, 0.92) else 0
 		if wood < 0.12 and rng.randf() < 0.5:
 			kind = 2

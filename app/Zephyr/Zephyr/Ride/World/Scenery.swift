@@ -11,6 +11,7 @@ import ZephyrKit
 /// What a placed piece of scenery is, so another renderer can draw its own model in its place.
 nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
+    case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -92,6 +93,8 @@ nonisolated enum Scenery {
             boardwalkRails(key, map: map, into: &out)
         }
         landmarks(key, map: map, into: &out)
+        climbFurniture(key, map: map, into: &out)
+        bridges(key, map: map, into: &out)
         return out
     }
 
@@ -115,8 +118,12 @@ nonisolated enum Scenery {
         let road = map.nearestRoad(x: x, y: y)
         let roadside = road?.roadsideM ?? 999
         guard roadside > 7.5 else { return nil }
-        let h = IslandTerrain.height(x: x, y: y)
+        let h = map.terrain(x: x, y: y)
         guard h > 3.5 else { return nil }
+        if let island = map.island(x: x, y: y) {
+            return chooseOnIsland(island, x: x, y: y, h: h, roll: roll, pick: pick, slope: slopeAt(x: x, y: y, h: h, map: map),
+                                  roadside: roadside)
+        }
         let polder = IslandTerrain.polder(x: x, y: y)
         if polder > 0.5 {
             // Poplars in rows along the roads, every other cell.
@@ -126,7 +133,7 @@ nonisolated enum Scenery {
             if abs(x - ditch * 70) < 5, Int(ditch) % 4 == 0, roll < 0.6 { return .broadleaf(Int(pick * 997) % 3) }
             return roll < 0.01 ? .broadleaf(Int(pick * 3)) : nil
         }
-        let slope = slopeAt(x: x, y: y, h: h)
+        let slope = slopeAt(x: x, y: y, h: h, map: map)
         if slope > 0.5 || h > 1150 {
             return roll < 0.06 ? .rock(Int(pick * 3), scale: 1.6) : nil
         }
@@ -144,8 +151,8 @@ nonisolated enum Scenery {
         return .broadleaf(Int(pick * 997) % 3)
     }
 
-    static func slopeAt(x: Double, y: Double, h: Double) -> Double {
-        let dx = IslandTerrain.height(x: x + 6, y: y) - h, dy = IslandTerrain.height(x: x, y: y + 6) - h
+    static func slopeAt(x: Double, y: Double, h: Double, map: WorldMap) -> Double {
+        let dx = map.terrain(x: x + 6, y: y) - h, dy = map.terrain(x: x, y: y + 6) - h
         return hypot(dx, dy) / 6
     }
 
@@ -160,15 +167,16 @@ nonisolated enum Scenery {
 
     /// Houses along the roads near junctions, side-on to the road.
     static func villages(_ key: TileKey, map: WorldMap, rng: inout SeededRandom, into out: inout SceneryMeshes) {
-        let cell = 34.0, count = Int(key.size / cell)
+        let cell = 34.0, count = Int(key.size / cell), towns = map.towns
         for j in 0..<count {
             for i in 0..<count {
                 let x = key.minX + (Double(i) + 0.5) * cell, y = key.minY + (Double(j) + 0.5) * cell
                 let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<houses.count, using: &rng)
                 guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.roadsideM > 14, road.roadsideM < 24,
-                      map.junctions.contains(where: { hypot($0.x - x, $0.y - y) < 420 }) else { continue }
-                let h = IslandTerrain.height(x: x, y: y)
-                guard h > 1.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
+                      towns.contains(where: { hypot($0.x - x, $0.y - y) < 420 })
+                        || map.island(x: x, y: y)?.cover(x: x, y: y) == .village else { continue }
+                let h = map.terrain(x: x, y: y)
+                guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18 else { continue }
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
                 out.place(.house, variant: pick, houses[pick], transform: transform)
             }
@@ -177,12 +185,13 @@ nonisolated enum Scenery {
 
     /// Lamp posts and low stone walls along the village roads, on alternate sides, so the streets read as streets.
     static func streetFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let towns = map.towns
         for road in map.roads {
             let s = road.samples
             for i in stride(from: 1, to: s.count - 1, by: 3) {
                 let a = s[i], b = s[i + 1]
                 guard a.x >= key.minX, a.x < key.minX + key.size, a.y >= key.minY, a.y < key.minY + key.size, a.elevationM > 1.5,
-                      map.junctions.contains(where: { hypot($0.x - a.x, $0.y - a.y) < 380 && hypot($0.x - a.x, $0.y - a.y) > 30 })
+                      towns.contains(where: { hypot($0.x - a.x, $0.y - a.y) < 380 && hypot($0.x - a.x, $0.y - a.y) > 30 })
                 else { continue }
                 let heading = Float(atan2(b.y - a.y, b.x - a.x))
                 // Lanes have no footpath: the posts and walls stand closer in.

@@ -45,12 +45,8 @@ nonisolated struct TileKey: Hashable, Sendable {
                 out.insert(TileKey(level: 2, x: tx, y: ty))
             }
         }
-        // Level 3 covers the rest of the island.
-        for tx in -4..<4 {
-            for ty in -3..<3 where abs(tx - x3) > 1 || abs(ty - y3) > 1 {
-                out.insert(TileKey(level: 3, x: tx, y: ty))
-            }
-        }
+        // Level 3 covers the rest of the island and the climb islands off its coast.
+        for far in farTiles where abs(far.x - x3) > 1 || abs(far.y - y3) > 1 { out.insert(far) }
         return out
     }
 }
@@ -93,11 +89,10 @@ nonisolated enum TerrainTiles {
                 let x = key.minX + Double(i) * step, y = key.minY + Double(j) * step
                 let ground = groundHeight(x, y, level: key.level, map: map)
                 heights[j * n + i] = ground.height
-                let polder = IslandTerrain.polder(x: x, y: y)
-                let forest = key.level >= 2 ? IslandTerrain.forest(x: x, y: y, elevationM: ground.height) : 0
+                let cover = groundCover(x, y, height: ground.height, level: key.level, map: map)
                 // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
                 let roadside = min(99.0, max(0, ground.road?.roadsideM ?? 99))
-                uvs[j * n + i] = SIMD2(Float((forest * 9).rounded() * 100 + roadside), Float(polder))
+                uvs[j * n + i] = SIMD2(Float((cover.forest * 9).rounded() * 100 + roadside), cover.packed)
             }
         }
         func normal(_ i: Int, _ j: Int) -> SIMD3<Float> {

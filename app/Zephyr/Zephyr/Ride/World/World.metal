@@ -79,7 +79,8 @@ static half3 meadow(realitykit::surface_parameters params, float2 p) {
     return color * half(0.84 + 0.3 * mid);
 }
 
-/// uv0: x is metres to the nearest road, y how much the ground is polder (0 to 1).
+/// uv0: x is metres to the nearest road, y how much the ground is polder (0 to 1), or on a climb island
+/// −(1 + rock share in ninths + alpine share).
 [[visible]]
 void terrainSurface(realitykit::surface_parameters params) {
     float3 wp = params.geometry().world_position();
@@ -118,16 +119,23 @@ void terrainSurface(realitykit::surface_parameters params) {
         color = mix(color, crop, half(smoothstep(0.05, 0.6, uv.y)));
     }
 
-    // High meadows thin out to scree and rock, and snow lies where it can.
-    float alpine = smoothstep(950.0, 1250.0, wp.y + (mid - 0.5) * 160.0);
+    bool island = uv.y < 0.0;
+    float packed = -uv.y - 1.0;
+    float islandRock = island ? floor(packed + 0.001) / 9.0 : 0.0;
+    // High meadows thin out to scree and rock, and snow lies where it can; a climb island's zones come packed.
+    float alpine = island ? saturate(fract(packed + 0.001) + (mid - 0.5) * 0.3)
+                          : smoothstep(950.0, 1250.0, wp.y + (mid - 0.5) * 160.0);
     // Alpine pasture: shorter, cooler green with stony patches, not hay.
     half3 pasture = mix(lush * half3(0.86h, 0.92h, 0.9h), paint(params, Paint::rock), half(0.25 + 0.25 * fine));
     color = mix(color, pasture, half(alpine * 0.75));
     // A ragged, fairly crisp edge where turf gives way to rock.
-    float rockiness = smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1) + alpine * smoothstep(0.15, 0.3, slope);
+    float rockiness = smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1) + alpine * smoothstep(0.15, 0.3, slope)
+                      + islandRock * smoothstep(0.2, 0.6, mid + fine * 0.4);
     half3 rock = paint(params, Paint::rock) * rockDetail;
+    // Bare limestone and scree, pale and grey.
+    rock = mix(rock, half3(dot(rock, half3(0.3h, 0.59h, 0.11h))) * 1.7h, half(islandRock * 0.7));
     color = mix(color, rock, half(saturate(rockiness)));
-    float snow = smoothstep(1280.0, 1380.0, wp.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
+    float snow = island ? 0.0 : smoothstep(1280.0, 1380.0, wp.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
     color = mix(color, paint(params, Paint::snow), half(snow));
 
     // Beaches where the land meets the sea.

@@ -42,7 +42,31 @@ struct WorldRenderSnapshotTests {
         View("beacon", "beacon-loop", 3400, .chase),
         View("north-bay", "the-long-road", 400, .chase),
         View("polder-corner", "polder-loop", 9000, .high)
+    ] + climbViews
+
+    /// The classic climbs: their bridges, feet, hairpins and tops, by kilometres up the climb (negative: on the bridge).
+    static let climbViews: [View] = [
+        View("ventoux-bridgehead", "ventoux-bedoin", 400, .chase),
+        View("ventoux-viaduct", "ventoux-bedoin", up("ventoux-bedoin", -3), .high),
+        View("ventoux-foot", "ventoux-bedoin", up("ventoux-bedoin", 0.5), .chase),
+        View("ventoux-forest", "ventoux-bedoin", up("ventoux-bedoin", 10), .chase),
+        View("ventoux-summit", "ventoux-bedoin", up("ventoux-bedoin", 21.2), .chase),
+        View("alpe-bridge", "alpe-dhuez", up("alpe-dhuez", -3.5), .high),
+        View("alpe-hairpins", "alpe-dhuez", up("alpe-dhuez", 4), .high),
+        View("stelvio-bridge", "stelvio-prato", up("stelvio-prato", -2.5), .high),
+        View("stelvio-hairpins", "stelvio-prato", up("stelvio-prato", 21.5), .high),
+        View("stelvio-top", "stelvio-prato", up("stelvio-prato", 24.8), .chase),
+        View("koppenberg-causeway", "koppenberg", up("koppenberg", -2), .chase),
+        View("koppenberg-cobbles", "koppenberg", up("koppenberg", 1.4), .chase)
     ]
+
+    /// Route metres `km` up a classic climb from its foot.
+    static func up(_ id: String, _ km: Double) -> Double {
+        let map = WorldMap.aeolia
+        let island = map.islands.first { $0.id == id }
+        let bridge = map.roads.first { $0.to == island?.footJunction }
+        return (bridge?.lengthM ?? 0) + km * 1000
+    }
 
     @Test(arguments: views.map(\.name))
     func scene(name: String) async throws {

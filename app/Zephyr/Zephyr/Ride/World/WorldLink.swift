@@ -62,7 +62,10 @@ nonisolated enum WorldLink {
             (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
             (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
             (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall]),
-            (.railing, [Scenery.railing])
+            (.railing, [Scenery.railing]),
+            (.kmMarker, [Scenery.kmMarker]), (.hairpinSign, [Scenery.hairpinSign]), (.summitTower, [Scenery.summitTower]),
+            (.pier, [Scenery.concreteBlock, Scenery.stoneBlock]), (.deck, [Scenery.concreteBlock, Scenery.stoneBlock]),
+            (.pylon, [Scenery.concreteBlock]), (.cable, [Scenery.cableBlock])
         ]
         return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }

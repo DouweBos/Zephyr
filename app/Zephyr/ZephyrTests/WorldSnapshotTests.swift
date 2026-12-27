@@ -25,7 +25,8 @@ struct WorldSnapshotTests {
 
     // MARK: Drawing
 
-    static let extent = (minX: -13_500.0, maxX: 13_500.0, minY: -11_500.0, maxY: 11_500.0)
+    /// Aeolia and the classic climbs' islands off its coast.
+    static let extent = (minX: -16_000.0, maxX: 30_000.0, minY: -17_000.0, maxY: 33_000.0)
 
     static func rgb(_ color: Color) -> SIMD3<Double> {
         let c = color.resolve(in: EnvironmentValues())
@@ -60,19 +61,25 @@ struct WorldSnapshotTests {
         for row in 0..<height {
             for column in 0..<width {
                 let x = extent.minX + (Double(column) + 0.5) * mpp, y = extent.maxY - (Double(row) + 0.5) * mpp
-                let h = IslandTerrain.height(x: x, y: y)
+                let map = WorldMap.aeolia
+                let h = map.terrain(x: x, y: y)
                 var c: SIMD3<Double>
                 if h < IslandTerrain.seaLevel {
                     c = simd_mix(shallow, sea, SIMD3(repeating: min(1, -h / 25)))
                 } else {
-                    let hx = IslandTerrain.height(x: x + mpp, y: y), hy = IslandTerrain.height(x: x, y: y + mpp)
+                    let hx = map.terrain(x: x + mpp, y: y), hy = map.terrain(x: x, y: y + mpp)
+                    let island = map.island(x: x, y: y), cover = island?.cover(x: x, y: y)
+                    // Islands keep real altitudes: their zones come from land cover rather than Aeolia's heights.
+                    let high = island == nil ? h : 0
                     let normal = simd_normalize(SIMD3(-(hx - h) / mpp, 1, -(hy - h) / mpp))
                     let slope = 1 - normal.y
                     c = simd_mix(grass, dry, SIMD3(repeating: smoothstep(150, 500, h) * 0.6))
                     c = simd_mix(c, field, SIMD3(repeating: IslandTerrain.polder(x: x, y: y) * 0.5))
-                    c = simd_mix(c, forest, SIMD3(repeating: IslandTerrain.forest(x: x, y: y, elevationM: h) * 0.7))
-                    c = simd_mix(c, rock, SIMD3(repeating: min(1, smoothstep(0.3, 0.5, slope) + smoothstep(950, 1250, h) * 0.7)))
-                    c = simd_mix(c, snow, SIMD3(repeating: smoothstep(1280, 1380, h)))
+                    let woods = island == nil ? IslandTerrain.forest(x: x, y: y, elevationM: h) : cover == .forest ? 1 : 0
+                    c = simd_mix(c, forest, SIMD3(repeating: woods * 0.7))
+                    let bare = cover == .rock ? 0.8 : smoothstep(950, 1250, high) * 0.7
+                    c = simd_mix(c, rock, SIMD3(repeating: min(1, smoothstep(0.3, 0.5, slope) + bare)))
+                    c = simd_mix(c, snow, SIMD3(repeating: smoothstep(1280, 1380, high)))
                     c = simd_mix(c, sand, SIMD3(repeating: smoothstep(4, 1.5, h)))
                     c *= 0.55 + 0.6 * max(0, simd_dot(normal, light))
                 }

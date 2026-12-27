@@ -82,8 +82,19 @@ struct WorldLinkTests {
         }
     }
 
-    @Test(arguments: WorldRenderSnapshotTests.views.map(\.name))
+    @Test(arguments: WorldRenderSnapshotTests.views.filter { view in
+        !WorldRenderSnapshotTests.climbViews.contains { $0.name == view.name }
+    }.map(\.name))
     func recording(name: String) throws {
+        try record(name)
+    }
+
+    @Test(arguments: WorldRenderSnapshotTests.climbViews.map(\.name))
+    func climbRecording(name: String) throws {
+        try record(name)
+    }
+
+    func record(_ name: String) throws {
         let view = try #require(WorldRenderSnapshotTests.views.first { $0.name == name })
         let route = try #require(RouteLibrary.route(id: view.route))
         let scene = WorldScene()
