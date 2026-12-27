@@ -11,6 +11,8 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 MH = os.path.join(HERE, "..", ".cache", "mh")
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
+# make_rider.py's HAIR styles.
+HAIR = ["short01", "short02", "short04", "ponytail01"]
 SKINS = {
     "young_caucasian_male": ("young_lightskinned_male_diffuse.png", False),
     "young_asian_male": ("young_lightskinned_male_diffuse3.png", False),
@@ -39,7 +41,20 @@ def main():
     with open(os.path.join(OUT, "skins.json"), "w") as f:
         json.dump(index, f, indent=1)
     Image.open(os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.png")).convert("RGBA").save(os.path.join(OUT, "brows.png"))
+    for style in HAIR:
+        hair(style)
     print("WROTE", OUT)
+
+
+def hair(style):
+    """A hair style's cards in grey, their mean brought to half so Zephyr World tints them to any colour."""
+    image = Image.open(os.path.join(MH, "hair", style, style + "_diffuse.png")).convert("RGBA").resize((1024, 1024), Image.LANCZOS)
+    px = np.asarray(image, np.float32) / 255
+    lum = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+    lum *= 0.5 / max(float(lum[px[..., 3] > 0.5].mean()), 1e-3)
+    grey = np.clip(lum, 0, 1)[..., None].repeat(3, 2)
+    out = np.dstack([grey, px[..., 3:]])
+    Image.fromarray((out * 255).astype(np.uint8)).save(os.path.join(OUT, "hair_%s.png" % style))
 
 
 if __name__ == "__main__":

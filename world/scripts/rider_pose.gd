@@ -34,6 +34,8 @@ var bones := {}
 var rest := {}
 var lengths := {}
 var bottom_bracket := BOTTOM_BRACKET
+## The right crank's angle this frame, for what moves with the stroke (a ponytail).
+var last_crank := 0.0
 var ankle := Vector3(0, 0.07, 0.04)
 ## From the body piece back to the rider's own space, whose origin is where the tyres meet the road.
 var unsize := Transform3D.IDENTITY
@@ -73,6 +75,7 @@ func pose(pieces: Array, standing: float, sprint := 0.0) -> void:
 	var s := smoothstep(0.0, 1.0, standing)
 	var k := smoothstep(0.0, 1.0, sprint)
 	var a := crank(pieces)
+	last_crank = a
 	# The bike leans away from the leg pushing down, most at mid-stroke.
 	var roll := -sin(a) * lerpf(ROCK, SPRINT_ROCK, k) * s
 	_rock(pieces, roll)

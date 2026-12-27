@@ -15,7 +15,8 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rider_headgear import headgear  # noqa: E402
+from rider_hair import fit_hair, hair, hang, write_sway  # noqa: E402
+from rider_headgear import head_fit, headgear  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
@@ -28,6 +29,8 @@ VARIANTS = [
     dict(gender=1.0, age=0.5, muscle=1.0, weight=0.6, height=0.48, proportions=0.75),
 ]
 
+# Each body's hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
+HAIR = ["short02", "short04", "ponytail01", "short01"]
 # Each body's frame size (the app's RiderAvatar.Build.frameScale, in step): its inseam over the climber's.
 SIZES = [1.0, 1.05, 0.96, 0.965]
 # Frames scale about the axles' height over the wheelbase's middle, so the wheels stay the same.
@@ -470,15 +473,20 @@ def build(i, variant):
     # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+    cards = fit_hair(body, HAIR[i])
     paint(body, rig)
     brows(body)
-    headgear(body)
+    fit = head_fit(body)
+    headgear(body, fit)
+    hair(body, cards, fit, HAIR[i])
     glutes_to_pelvis(body, rig)
     offset = pose(rig)
     bake(body, rig)
     place(body, rig, offset)
     for poly in body.data.polygons:
         poly.use_smooth = True
+    hang(body)
+    write_sway(body)
     report(rig)
     info = measure_head(body, rig)
     info["female"] = variant["gender"] < 0.5

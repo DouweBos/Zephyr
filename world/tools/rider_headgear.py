@@ -1,6 +1,7 @@
 # Zephyr World riders' headgear and the shared mesh helpers: a road helmet with straps and wraparound glasses built
 # round each MakeHuman head, joined into the body rigged to the head bone. Used by make_rider.py.
 import math
+from types import SimpleNamespace
 
 import bpy
 from mathutils import Vector
@@ -59,9 +60,8 @@ def strap(name, points, width, thickness):
     return mesh_object(name, verts, faces)
 
 
-def headgear(body):
-    """A road helmet with straps and wraparound glasses fitted to this head: shells built clean around the skull
-    and eyes rather than grown from the head's own faces, so their edges and vents are crisp."""
+def head_fit(body):
+    """The skull's ellipsoid, eyes, ears and chin, and the helmet's rim and shell round them (Blender space, facing -y)."""
     groups = {g.name: g.index for g in body.vertex_groups}
 
     def members(name):
@@ -94,6 +94,29 @@ def headgear(body):
         return Vector((cx + (rx + grow) * math.sin(theta) * math.cos(phi),
                        cy + 0.006 + (ry + grow + 0.03 * back ** 2) * math.sin(theta) * math.sin(phi),
                        cz + (rz + grow) * math.cos(theta)))
+
+    def inside_helmet(p, margin=0.004):
+        """`p` pulled in under the helmet's foam (its inner face 14 mm off the skull, less `margin`) where it's above
+        the rim; elsewhere as it is."""
+        if p.z <= rim_height(p.y):
+            return p
+        centre = Vector((cx, cy + 0.006, cz))
+        d = p - centre
+        back = max(d.y, 0.0) / max(d.length, 1e-6)
+        grow = 0.014 - margin
+        radii = Vector((rx + grow, ry + grow + 0.03 * back ** 2, rz + grow))
+        r = math.sqrt((d.x / radii.x) ** 2 + (d.y / radii.y) ** 2 + (d.z / radii.z) ** 2)
+        return p if r <= 1.0 else centre + d / r
+
+    return SimpleNamespace(eye=eye, cx=cx, cy=cy, cz=cz, rx=rx, ry=ry, rz=rz, ear=ear, chin=chin, rim_height=rim_height,
+                           shell_point=shell_point, inside_helmet=inside_helmet)
+
+
+def headgear(body, fit):
+    """A road helmet with straps and wraparound glasses fitted to this head: shells built clean around the skull
+    and eyes rather than grown from the head's own faces, so their edges and vents are crisp."""
+    eye, cx, cy, cz, rx, ry, rz = fit.eye, fit.cx, fit.cy, fit.cz, fit.rx, fit.ry, fit.rz
+    ear, chin, rim_height, shell_point = fit.ear, fit.chin, fit.rim_height, fit.shell_point
 
     n_phi, n_theta = 128, 36
     verts, faces = [], []

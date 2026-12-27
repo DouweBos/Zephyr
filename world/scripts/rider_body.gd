@@ -25,8 +25,13 @@ static var bodies: Array = []
 static var scenes: Array[PackedScene] = []
 static var skins := {}
 
+## Natural hair colours, picked by rider; the darkest for the darkest skin.
+const HAIR_COLOURS := [Color(0.13, 0.08, 0.05), Color(0.42, 0.3, 0.17), Color(0.3, 0.12, 0.06), Color(0.035, 0.03, 0.028),
+	Color(0.22, 0.15, 0.09), Color(0.5, 0.42, 0.3), Color(0.07, 0.05, 0.04)]
+
 var skeleton: Skeleton3D
 var motion: RiderPose
+var hair_cards: ShaderMaterial
 
 
 static func available() -> bool:
@@ -78,7 +83,12 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 		extras["helmet"] = shell
 		if materials.has(BIBS):
 			materials[BIBS] = _kit(materials[BIBS].albedo_color, jersey, index, true)
-	var hair: Color = materials[HAIR].albedo_color if materials.has(HAIR) else Color(0.2, 0.15, 0.1)
+	var hair: Color = HAIR_COLOURS[index % HAIR_COLOURS.size()]
+	if tone.get_luminance() < 0.25:
+		hair = HAIR_COLOURS[3 if index % 2 == 0 else 6]
+	if materials.has(HAIR):
+		# The scalp under the cards, darker, so the crop reads thick.
+		materials[HAIR] = _plain(hair.darkened(0.35), 0.8, 0.0)
 	extras["vent"] = _plain(Color(0.03, 0.03, 0.035), 0.7, 0.0)
 	# Mirrored lenses in the peloton's colours: blue, fire orange, gold, violet, red.
 	var mirrors := [Color(0.15, 0.45, 0.95), Color(1.0, 0.45, 0.1), Color(0.95, 0.8, 0.2), Color(0.55, 0.35, 0.9), Color(0.9, 0.2, 0.25)]
@@ -96,6 +106,9 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 				mi.set_surface_override_material(i, materials[cover])
 			elif name == "brows":
 				mi.set_surface_override_material(i, _brows(hair))
+			elif name.begins_with("hair_"):
+				hair_cards = _hair(name.trim_prefix("hair_"), hair)
+				mi.set_surface_override_material(i, hair_cards)
 			elif extras.has(name):
 				mi.set_surface_override_material(i, extras[name])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -149,6 +162,14 @@ static func helmet_colour(index: int, jersey: Color, accent: Color) -> Color:
 	return [Color(0.92, 0.92, 0.9), jersey, Color(0.06, 0.06, 0.07), accent][index % 4]
 
 
+static func _hair(style: String, colour: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/hair.gdshader")
+	m.set_shader_parameter("cards", load(DIR + "hair_%s.png" % style))
+	m.set_shader_parameter("colour", colour)
+	return m
+
+
 static func _brows(hair: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(DIR + "brows.png")
@@ -176,3 +197,6 @@ static func _plain(colour: Color, roughness: float, metallic: float) -> Standard
 ## it sprinting.
 func pose(pieces: Array, standing := 0.0, sprint := 0.0) -> void:
 	motion.pose(pieces, standing, sprint)
+	if hair_cards:
+		hair_cards.set_shader_parameter("crank", motion.last_crank)
+		hair_cards.set_shader_parameter("swing", 0.03 * (1.0 + standing))
