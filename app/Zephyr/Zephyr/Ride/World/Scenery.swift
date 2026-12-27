@@ -109,6 +109,7 @@ nonisolated enum Scenery {
         landmarks(key, map: map, into: &out)
         climbFurniture(key, map: map, into: &out)
         bridges(key, map: map, into: &out)
+        aeoliaBridges(key, map: map, into: &out)
         return out
     }
 

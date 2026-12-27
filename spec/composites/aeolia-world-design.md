@@ -79,7 +79,8 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 - **Saltmarsh:** the boardwalk, a 4.4 m deck of planks with posts and rails, over still marsh water.
 - **Massif:** pass roads, 5.8 m wide, at an even grade through hairpins of 11–25 m radius, stacked at different spacings so no two flights look alike; the north side traverses a shoulder above the sea.
 - **Towns:** paved centres (cobbles or bricks), lamp posts, terraced streets in the harbours and the market town (narrow 2–3 storey gabled fronts of 5–7 m, shops with awnings at street level, balconies, café tables and limes on the main streets), the Promenade terraced along its sea front, stone quays round the harbours, villages and hamlets of cottages and farms.
-- **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water; a short tunnel under the col's ridge is still planned.
+- **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water: a stone deck 1.2 m wider than the road, stone parapets a metre high, abutments at each end and piers in the water about every 12 m on spans over 26 m.
+- **The col's gallery:** near the top of the south side, the longest stretch (80–220 m) above 560 m cut into rising ground, clear of the hairpins, is roofed against snow and rock: a concrete roof 5.2 m clear, a wall on the uphill side, pillars every 6 m along the drop and a stone portal at each end; the open road's poles and parapets stop for it. A tunnel through the heightfield ground isn't possible, so the gallery stands in for one.
 
 ### Climb islands and bridges
 
@@ -157,7 +158,7 @@ Status: observed
 | ---- | ------ |
 | Authored island: coast by kind, regions, ridges, rivers, canals, the lake, flats, as data | built |
 | Roads as designed alignments: corners with arc bends, coast and river roads, pass roads with varied hairpins | built |
-| Ground fitted to the roads: cuttings, banks, valleys under river roads, bridges with clearance | built (as height; bridge structures not drawn yet) |
+| Ground fitted to the roads: cuttings, banks, valleys under river roads, bridges with clearance | built, with stone bridges drawn over every crossing |
 | The atlas: map, road and route profiles from the design | built |
 | The 26-route portfolio with four sprints and seven climbs re-keyed to the new roads | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
@@ -167,7 +168,7 @@ Status: observed
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards and ladders in the harbours |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
-| A tunnel under the col's ridge | planned |
+| A tunnel under the col's ridge | built as an avalanche gallery on the south side |
 
 ## Rules
 
@@ -189,6 +190,7 @@ Status: observed
 - [Mac] [iPhone] Given the boardwalk, when it's drawn, then it's a narrow deck with posts and rails over marsh water below it. test `AeoliaDesignTests.swift#theMarshLiesBelowTheBoardwalk`
 - [Mac] [iPhone] Given the landmarks, when they're placed, then every region's stands clear of the roads, the boats float in the harbours and arches span the sprint and the climbs. test `LandmarkTests.swift#buildingsStandClearOfTheRoadsOnDryGround`, test `LandmarkTests.swift#boatsFloatInTheHarbours`, test `LandmarkTests.swift#bannersSpanTheirRoad`
 - [Mac] [iPhone] Given each region, when its scenery is built, then the Vineyards carry vine rows, the dunes marram, the heath mostly heather and gorse with few trees, the saltmarsh round the boardwalk reed beds, marsh grass and pools, and the Downs hedges along their field edges. test `RegionSceneryTests.swift#eachRegionGrowsItsOwn`, test `RegionSceneryTests.swift#theSaltmarshHasReedsPoolsAndMarshGrass`, test `RegionSceneryTests.swift#theDownsAreHedgedInFields`
+- [Mac] [iPhone] Given Aeolia's roads, when their crossings and the col are built, then every crossing has a stone deck with parapets and the col's south side runs through a roofed gallery with pillars along its drop. test `AeoliaBridgeTests.swift#everyCrossingHasABridge`, test `AeoliaBridgeTests.swift#aGalleryRoofsTheColRoad`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ## Interactions

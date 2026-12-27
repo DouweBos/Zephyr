@@ -99,7 +99,8 @@ nonisolated extension Scenery {
         let snowLine = island == nil ? 600.0 : 1500.0
         // Each hairpin's platform is walled round its outside, whichever way the slope falls.
         let bends = road.hairpins.map { (metres: Double($0.index) * Route.spacing, outside: $0.turn) }
-        for (metres, e) in edges(road, step: 3, key: key, map: map) {
+        let covered = galleryCache.flatMap { $0.road.id == road.id ? $0.start - 10...$0.end + 10 : nil }
+        for (metres, e) in edges(road, step: 3, key: key, map: map) where !(covered?.contains(metres) ?? false) {
             let tick = Int(metres / 3)
             let hairpin = bends.first { abs($0.metres - metres) < 35 }
             for side in [1.0, -1.0] {
