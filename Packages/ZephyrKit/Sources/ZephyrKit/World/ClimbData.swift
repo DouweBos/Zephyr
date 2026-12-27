@@ -53,7 +53,8 @@ nonisolated public struct ClimbData: Sendable {
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }
-    road = zip(zip(file.road.x, file.road.y), file.road.h).map { RoadSample(x: $0.0, y: $0.1, elevationM: $1) }
+    // The survey's heights run straight through the bends; real hairpins are built up on a flatter platform.
+    road = Hairpins.levelled(zip(zip(file.road.x, file.road.y), file.road.h).map { RoadSample(x: $0.0, y: $0.1, elevationM: $1) })
     // Each row is delta-coded from its left neighbour, in decimetres.
     let g = file.grid
     var values = [Float](repeating: 0, count: g.nx * g.ny)

@@ -14,9 +14,9 @@ struct ClimbSceneryTests {
     }
 
     @Test func hairpinsAreFoundOnTheClimbs() throws {
-        let alpe = ClimbFurniture.hairpins(try climb("alpe-dhuez").samples).count
-        let stelvio = ClimbFurniture.hairpins(try climb("stelvio-prato").samples).count
-        let ventoux = ClimbFurniture.hairpins(try climb("ventoux-bedoin").samples).count
+        let alpe = try climb("alpe-dhuez").hairpins.count
+        let stelvio = try climb("stelvio-prato").hairpins.count
+        let ventoux = try climb("ventoux-bedoin").hairpins.count
         // The Alpe's 21 and the Stelvio's 48, give or take bends the survey rounds off or splits.
         #expect((17...25).contains(alpe), "Alpe d'Huez: \(alpe)")
         #expect((38...54).contains(stelvio), "Stelvio: \(stelvio)")

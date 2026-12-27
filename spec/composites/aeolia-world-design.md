@@ -68,7 +68,7 @@ West to east:
   - boulevard: two lanes, red cycle lanes, kerbs and a brick footpath; the polder main roads and town streets only.
   - country road: 6 m, a faded centre line, the tarmac fraying into a stony shoulder.
   - lane: about 4 m with no centre line between grass verges, hedgerows and dry-stone walls in stretches of a few hundred metres.
-  - pass: 5.8 m, edge lines and a dashed centre line, a scree shoulder, stone parapets (timber rails lower down) on the drop side, rock breaking through the cut above, red and white snow poles above 600 m (1500 m on the classic climbs).
+  - pass: 5.8 m, edge lines and a dashed centre line, a scree shoulder, stone parapets (timber rails lower down) on the drop side and round the outside of every hairpin, rock breaking through the cut above, red and white snow poles above 600 m (1500 m on the classic climbs).
   - coast road: 6.6 m with edge lines and a low whitewashed wall on the sea side.
   - dyke: a single lane on the crest, grass falling away to the polder.
 - **Downs, Vineyards and lanes:** winding, bends of 60–180 m radius with a little seeded wander.
@@ -181,7 +181,7 @@ Status: observed
 - [Mac] [iPhone] Given the Promenade, when its scenery is built, then town houses of at least six fronts line its landward side, each facing the street. test `TownSceneryTests.swift#thePromenadeIsTerracedOnItsLandwardSide`
 - [Mac] [iPhone] Given the harbours, when their scenery is built, then stone quays stand on the shore with the land behind them and the sea before. test `TownSceneryTests.swift#harboursHaveQuays`
 - [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
-- [Mac] [iPhone] Given each road class, when its scenery is built, then passes carry snow poles up high and parapets on their drops, lanes run between hedgerows and walls, coast roads have a wall on the sea side, and every class survives the road mesh's packing. test `RoadEdgeTests.swift#eachClassHasItsEdges`, test `RoadEdgeTests.swift#roadClassesPackIntoTheMesh`
+- [Mac] [iPhone] Given each road class, when its scenery is built, then passes carry snow poles up high, parapets on their drops and a stone wall round the outside of every hairpin, lanes run between hedgerows and walls, coast roads have a wall on the sea side, and every class survives the road mesh's packing. test `RoadEdgeTests.swift#eachClassHasItsEdges`, test `RoadEdgeTests.swift#hairpinsAreWalledRoundTheirOutside`, test `RoadEdgeTests.swift#roadClassesPackIntoTheMesh`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
 - [Mac] [iPhone] Given a lane or a gravel track, when the group rides it, then the road is narrower and the riders stay on it. test `AeoliaDesignTests.swift#lanesAndTracksAreNarrowAndTheGroupStaysOnThem`
 - [Mac] [iPhone] Given the boardwalk, when it's drawn, then it's a narrow deck with posts and rails over marsh water below it. test `AeoliaDesignTests.swift#theMarshLiesBelowTheBoardwalk`

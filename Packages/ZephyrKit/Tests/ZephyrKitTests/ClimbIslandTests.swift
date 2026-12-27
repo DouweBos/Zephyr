@@ -46,7 +46,13 @@ struct ClimbIslandTests {
   @Test func theGroundRisesWithTheClimb() {
     for island in world.islands {
       let road = island.road
-      let off = road.filter { abs((island.height(x: $0.x, y: $0.y) ?? -100) - $0.elevationM) > 6 }
+      // Widened hairpins swing out over the slope onto platforms built up from it.
+      let bends = world.roads.first { $0.to == island.topJunction }?.hairpins.map { s in s.index } ?? []
+      let climb = world.roads.first { $0.to == island.topJunction }?.samples ?? []
+      let platforms = bends.map { climb[$0] }
+      let off = road.filter { p in
+        abs((island.height(x: p.x, y: p.y) ?? -100) - p.elevationM) > 6 && !platforms.contains { hypot($0.x - p.x, $0.y - p.y) < 40 }
+      }
       #expect(Double(off.count) / Double(road.count) < 0.02, "\(island.id): \(off.count) of \(road.count)")
       #expect(world.island(x: road[road.count / 2].x, y: road[road.count / 2].y)?.id == island.id)
     }
@@ -94,5 +100,28 @@ struct ClimbIslandTests {
   @Test func theKoppenbergIsCobbled() throws {
     let route = try #require(RouteLibrary.route(id: "koppenberg"))
     #expect(route.surfaces.contains { $0.surface == .cobbles && $0.name == "Koppenberg" && $0.lengthM > 400 })
+  }
+
+  @Test func hairpinsTurnTightOnAFlatterPlatform() throws {
+    let passes = world.roads.filter { $0.roadClass == .pass && !$0.hairpins.isEmpty }
+    #expect(passes.count >= 4, "the Alpe, the Stelvio, the Ventoux and the col have hairpins")
+    for road in passes {
+      let s = road.samples, bends = road.hairpins.filter { $0.index > 1 && $0.index < s.count - 2 }
+      func grade(_ i: Int) -> Double { abs(s[i + 1].elevationM - s[i - 1].elevationM) / (2 * Route.spacing) }
+      func radius(_ i: Int) -> Double { Hairpins.radius(s.map { ($0.x, $0.y) }, at: i) }
+      // The surveyed climbs' turns are swung out and lie flatter; the col keeps its even grade for intervals.
+      if world.islands.contains(where: { $0.topJunction == road.to }) {
+        let mean = abs(s[s.count - 1].elevationM - s[0].elevationM) / road.lengthM
+        let apex = bends.map { grade($0.index) }.reduce(0, +) / Double(bends.count)
+        #expect(apex <= mean * 0.8, "\(road.name): \(apex) through its bends against \(mean)")
+      }
+      let tight = bends.filter { (7...18).contains(radius($0.index)) }
+      #expect(Double(tight.count) >= Double(bends.count) * 0.6, "\(road.name): \(tight.count) of \(bends.count) turn 7–18 m")
+      // Widened turns keep clear of the legs stacked beside them.
+      let touching = s.indices.contains { i in
+        stride(from: i + 8, to: min(s.count, i + 400), by: 1).contains { hypot(s[$0].x - s[i].x, s[$0].y - s[i].y) < 2 * road.halfWidth + 1 }
+      }
+      #expect(!touching, "\(road.name) runs into itself")
+    }
   }
 }

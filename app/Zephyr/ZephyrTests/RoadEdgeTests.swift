@@ -28,6 +28,24 @@ struct RoadEdgeTests {
         #expect(coast.contains { $0.kind == .parapet && $0.variant == 2 }, "a wall on the sea side")
     }
 
+    @Test func hairpinsAreWalledRoundTheirOutside() throws {
+        let island = try #require(map.islands.first { $0.id == "alpe-dhuez" })
+        let road = try #require(map.roads.first { $0.to == island.topJunction })
+        var walled = 0
+        for bend in road.hairpins {
+            let s = road.samples[bend.index]
+            let key = TileKey(level: 0, x: Int(floor(s.x / 256)), y: Int(floor(s.y / 256)))
+            let a = road.samples[bend.index - 1], b = road.samples[bend.index + 1]
+            let heading = atan2(b.y - a.y, b.x - a.x)
+            let outside = (x: s.x + sin(heading) * bend.turn * 10, y: s.y - cos(heading) * bend.turn * 10)
+            let walls = Scenery.scatter(key, map: map).instances.filter { $0.kind == .parapet && $0.variant == 0 }
+            if walls.contains(where: { hypot(Double($0.transform.columns.3.x) - outside.x, -Double($0.transform.columns.3.z) - outside.y) < 25 }) {
+                walled += 1
+            }
+        }
+        #expect(walled >= road.hairpins.count * 3 / 4, "\(walled) of \(road.hairpins.count) hairpins walled")
+    }
+
     @Test func roadClassesPackIntoTheMesh() {
         for roadClass in RoadClass.allCases {
             for surface in RoadSurface.allCases {

@@ -97,9 +97,16 @@ nonisolated extension Scenery {
         let hw = road.halfWidth, shift = island?.elevationShift ?? 0
         // Snow poles where the snow lies: the col's upper slopes, the classic passes above 1500 m.
         let snowLine = island == nil ? 600.0 : 1500.0
+        // Each hairpin's platform is walled round its outside, whichever way the slope falls.
+        let bends = road.hairpins.map { (metres: Double($0.index) * Route.spacing, outside: $0.turn) }
         for (metres, e) in edges(road, step: 3, key: key, map: map) {
             let tick = Int(metres / 3)
+            let hairpin = bends.first { abs($0.metres - metres) < 35 }
             for side in [1.0, -1.0] {
+                if let hairpin, hairpin.outside == side {
+                    put(.parapet, variant: 0, parapets[0], e, offset: hw + 0.55, side: side, into: &out)
+                    continue
+                }
                 // The ground is levelled to the road for 10–15 m; past that the mountainside falls away or rises.
                 let near = e.at(hw + 22, side: side), far = e.at(hw + 35, side: side)
                 let drop = e.elevation - max(map.height(x: near.x, y: near.y), map.height(x: far.x, y: far.y) + 3)

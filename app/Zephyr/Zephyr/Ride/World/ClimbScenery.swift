@@ -49,7 +49,7 @@ nonisolated extension Scenery {
             for km in stride(from: 100, to: s.count - 1, by: 100) where inTile(s[km]) {
                 out.place(.kmMarker, kmMarker, transform: roadside(s, km, offset: hw + 1.4))
             }
-            for bend in ClimbFurniture.hairpins(s) where inTile(s[bend.index]) {
+            for bend in road.hairpins where inTile(s[bend.index]) {
                 // On the outside of the bend, facing riders on their way up.
                 out.place(.hairpinSign, hairpinSign, transform: roadside(s, bend.index, offset: bend.turn * (hw + 2.2)))
             }
@@ -77,36 +77,5 @@ nonisolated extension Scenery {
         let heading = atan2(b.y - a.y, b.x - a.x)
         let x = s[i].x + sin(heading) * offset, y = s[i].y - cos(heading) * offset
         return place(x, y, s[i].elevationM - 0.1, turn: Float(heading) + .pi, scale: 1)
-    }
-}
-
-/// Where a climb's hairpins are: the road turning back on itself within a short way.
-nonisolated enum ClimbFurniture {
-    struct Bend {
-        let index: Int
-        /// 1 turning left, -1 turning right.
-        let turn: Double
-    }
-
-    /// Bends turning 150° or more within 120 m, one per bend, at its apex.
-    static func hairpins(_ s: [RoadSample]) -> [Bend] {
-        guard s.count > 30 else { return [] }
-        let span = 6
-        func heading(_ i: Int) -> Double {
-            let a = s[max(0, i - 1)], b = s[min(s.count - 1, i + 1)]
-            return atan2(b.y - a.y, b.x - a.x)
-        }
-        var out: [Bend] = []
-        var i = span
-        while i < s.count - span {
-            let turn = (i - span..<i + span).reduce(0.0) { $0 + remainder(heading($1 + 1) - heading($1), 2 * .pi) }
-            if abs(turn) > 150 * .pi / 180 {
-                out.append(Bend(index: i, turn: turn > 0 ? 1 : -1))
-                i += span * 3
-            } else {
-                i += 1
-            }
-        }
-        return out
     }
 }
