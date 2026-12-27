@@ -80,6 +80,9 @@ final class ZephyrRideSession {
     @ObservationIgnored var handover: TrainerHandover?
     /// Seconds into the ride where a lap starts: a lap pressed, or a workout started or dropped.
     @ObservationIgnored var lapMarks: [Int] = []
+    /// What the race round you is doing in a free ride, one calm line at a time.
+    @ObservationIgnored var announcer = RideAnnouncer()
+    var announcement: RideAnnouncement?
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
@@ -218,6 +221,7 @@ final class ZephyrRideSession {
         standings = group.standings()
         partner = group.partnerStatus
         refreshSegments()
+        announce()
         // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
         if var player, !player.isFinished {
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)

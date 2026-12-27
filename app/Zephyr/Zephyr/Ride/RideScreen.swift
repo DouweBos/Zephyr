@@ -156,6 +156,14 @@ struct RideScreen: View {
             }
         }
         .padding(Theme.Spacing.lg)
+        .overlay(alignment: .top) {
+            if let announcement = ride.announcement {
+                RideAnnouncementToast(announcement: announcement)
+                    .padding(.top, Theme.Spacing.lg)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: ride.announcement)
     }
 
     /// The pass under way, then its result at the finish line; one line each in a workout, so intervals keep the eye.

@@ -28,6 +28,13 @@ extension ZephyrRideSession {
         }
     }
 
+    /// The race's moves and the KOM lines ahead, only when riding free: a workout keeps the eye on its intervals.
+    func announce() {
+        guard !isInWorkout else { return announcement = nil }
+        announcer.observe(group: group, route: route, distance: distance, time: group.time)
+        if announcer.current != announcement { announcement = announcer.current }
+    }
+
     func refreshSegments() {
         let was = liveSegment?.segment.id
         liveSegment = segments.live(distance: distance)

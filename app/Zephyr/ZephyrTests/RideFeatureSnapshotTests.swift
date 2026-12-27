@@ -27,4 +27,17 @@ struct RideFeatureSnapshotTests {
         try Self.render(RideWorkoutPicker(today: nil, isRidingWorkout: true, start: { _, _ in }, dropToFreeRide: {}, close: {})
             .padding().background(Theme.World.sky), name: "ride-workout-picker-riding", size: CGSize(width: 480, height: 220))
     }
+
+    @Test func theAnnouncementsRender() throws {
+        let lines: [RideAnnouncement] = [
+            .init(kind: .attack, message: "Mara Kessel attacks"),
+            .init(kind: .breakaway, message: "Joost Verhagen and Ines Duarte go up the road"),
+            .init(kind: .caught, message: "The break is caught"),
+            .init(kind: .sprint, message: "Sprint on: Havenmouth Sprint"),
+            .init(kind: .kom, message: "KOM line in 450 m: Beacon Hill")
+        ]
+        let view = VStack(spacing: Theme.Spacing.md) { ForEach(lines, id: \.self) { RideAnnouncementToast(announcement: $0) } }
+            .padding().background(Theme.World.sky)
+        try Self.render(view, name: "ride-announcements", size: CGSize(width: 480, height: 360))
+    }
 }
