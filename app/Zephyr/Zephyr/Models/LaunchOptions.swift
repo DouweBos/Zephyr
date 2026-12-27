@@ -20,6 +20,8 @@ enum LaunchOptions {
     /// `-ZephyrRoute <route id>` opens Zephyr Ride on that route, `free-ride`, or `workout` (today's ride on its best
     /// route), riding straight away with the mock.
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
+    /// `-ZephyrRouteKm <km>` starts that ride part-way along, say up a climb.
+    static var routeKm: Double? { defaults.object(forKey: "ZephyrRouteKm") == nil ? nil : defaults.double(forKey: "ZephyrRouteKm") }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     static var zwiftFolder: URL? { defaults.string(forKey: "ZephyrZwiftFolder").map { URL(fileURLWithPath: $0) } }

@@ -58,7 +58,8 @@ final class ZephyrRideSession {
     static let tickRate = 20.0
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
-         session: PlannedSession? = nil, ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
+         session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
+         trainer: any TrainerControlling) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -68,7 +69,7 @@ final class ZephyrRideSession {
         self.profile = profile
         self.trainer = trainer
         physics = RidePhysics(riderKg: profile.weightKg)
-        startDistance = workout?.startM ?? 0
+        startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
         let road = freeRide?.route ?? route
         group = GroupRide(seed: Self.seed(for: road.id), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance, isLoop: road.isLoop)

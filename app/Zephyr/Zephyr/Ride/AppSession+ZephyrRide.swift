@@ -41,12 +41,13 @@ extension AppSession {
     }
 
     /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
-    func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil) {
+    func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
+                         startM: Double? = nil) {
         if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
         let ride = ZephyrRideSession(route: route, freeRide: route.id == FreeRide.routeID ? Self.freeRideStart : nil,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
-                                     session: workout == nil ? nil : pending?.session, ftp: training.ftp,
+                                     session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
                                      profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         zephyrRide = ride
@@ -63,7 +64,7 @@ extension AppSession {
     func launchRide(on route: Route?) async {
         if let route {
             select(.zephyrRide)
-            startZephyrRide(route: route)
+            startZephyrRide(route: route, startM: LaunchOptions.routeKm.map { $0 * 1000 })
         } else {
             let session = training.todaysSessions.first { $0.kind.isRide }
             let template = session?.rideTemplate ?? WorkoutLibrary.templates(in: .threshold).first
