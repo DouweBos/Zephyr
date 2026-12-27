@@ -90,8 +90,6 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
       case steady
     }
 
-    enum Width: String, Decodable, Sendable { case main, lane }
-
     let name: String
     let from: String
     let to: String
@@ -100,7 +98,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     var radius = 200.0
     /// Metres the road wanders either side between corners, as lanes do along field edges.
     var wiggle = 0.0
-    var width: Width = .main
+    var roadClass: RoadClass = .boulevard
     var grade: Grade = .follow
     var maxGrade = RoadBuilder.maxGrade
     /// Samples the ground is averaged over each way.
@@ -124,7 +122,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-      case name, from, to, path, radius, wiggle, width, grade, maxGrade, smoothing, lift, reach, sectors, patched, follow
+      case name, from, to, path, radius, wiggle, roadClass = "class", grade, maxGrade, smoothing, lift, reach, sectors, patched, follow
     }
 
     init(from decoder: Decoder) throws {
@@ -135,7 +133,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
       path = try c.decodeIfPresent([[Double]].self, forKey: .path) ?? []
       radius = try c.decodeIfPresent(Double.self, forKey: .radius) ?? radius
       wiggle = try c.decodeIfPresent(Double.self, forKey: .wiggle) ?? 0
-      width = try c.decodeIfPresent(Width.self, forKey: .width) ?? .main
+      roadClass = try c.decodeIfPresent(RoadClass.self, forKey: .roadClass) ?? .boulevard
       grade = try c.decodeIfPresent(Grade.self, forKey: .grade) ?? .follow
       maxGrade = try c.decodeIfPresent(Double.self, forKey: .maxGrade) ?? RoadBuilder.maxGrade
       smoothing = try c.decodeIfPresent(Int.self, forKey: .smoothing) ?? RoadBuilder.smoothing

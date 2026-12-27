@@ -1,0 +1,161 @@
+// Ride/World/RoadEdges.swift
+// Zephyr
+//
+// What lines each class of road (ZephyrKit's RoadClass): parapets or wooden barriers on a pass's drop side, rock above
+// it and snow poles up high; a low wall on a coast road's sea side; hedgerows and dry-stone walls along the lanes.
+
+import Foundation
+import simd
+import ZephyrKit
+
+nonisolated extension Scenery {
+    /// Along +x: a stone parapet block, a wooden barrier bay, a low coast wall.
+    static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall()]
+    static let snowPole = makeSnowPole()
+
+    /// 2.4 m of mortared stone with a capping course, a 0.6 m gap to the next so water drains off the road.
+    private static func stoneParapet() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.rock.append(.box([0, 0.2, 0], size: [2.4, 1.0, 0.45]))
+        out.wall.append(.box([0, 0.74, 0], size: [2.5, 0.09, 0.55]))
+        return out
+    }
+
+    /// A 3 m bay of timber guard rail: a post at one end, a half-log rail and a lower board.
+    private static func woodenBarrier() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.trunk.append(.box([-1.4, 0.2, 0], size: [0.16, 1.2, 0.16]))
+        out.trunk.append(.loft([[-1.5, 0.68, 0], [1.5, 0.68, 0]], radii: [[0.11, 0.11], [0.11, 0.11]], sides: 6))
+        out.trunk.append(.box([0, 0.36, 0.02], size: [3.0, 0.18, 0.06]))
+        return out
+    }
+
+    /// 3 m of low sea wall, its top rounded off and whitewashed.
+    private static func coastWall() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.rock.append(.box([0, 0.05, 0], size: [3.0, 0.9, 0.5]))
+        out.wall.append(.box([0, 0.55, 0], size: [3.02, 0.12, 0.58]))
+        return out
+    }
+
+    /// A snow pole: 2.6 m of post banded red and white so ploughs find the road's edge.
+    private static func makeSnowPole() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        for band in 0..<6 {
+            let piece = WorldMesh.box([0, Float(band) * 0.42 + 0.21, 0], size: [0.07, 0.42, 0.07])
+            if band % 2 == 0 { out.paint.append(piece) } else { out.climbPaint.append(piece) }
+        }
+        return out
+    }
+
+    /// Edges along every road in the tile, by its class.
+    static func roadEdges(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        for road in map.roads where road.roadClass != .boulevard && road.roadClass != .country {
+            let island = map.islands.first { road.from == $0.footJunction || road.to == $0.topJunction }
+            switch road.roadClass {
+            case .pass: passEdges(road, island: island, key: key, map: map, into: &out)
+            case .coast: coastEdges(road, key: key, map: map, into: &out)
+            case .lane: laneEdges(road, key: key, map: map, into: &out)
+            default: break
+            }
+        }
+    }
+
+    private struct Edge {
+        let x: Double, y: Double, elevation: Double, heading: Double
+        let right: (x: Double, y: Double)
+        func at(_ offset: Double, side: Double) -> (x: Double, y: Double) {
+            (x + right.x * offset * side, y + right.y * offset * side)
+        }
+    }
+
+    /// Points along a road every `step` metres inside the tile, clear of junctions, bridges and paved village streets.
+    private static func edges(_ road: Road, step: Double, key: TileKey, map: WorldMap) -> [(metres: Double, edge: Edge)] {
+        let inside = road.samples.indices.filter { i in
+            let s = road.samples[i]
+            return s.x >= key.minX - 20 && s.x < key.minX + key.size + 20 && s.y >= key.minY - 20 && s.y < key.minY + key.size + 20
+        }
+        guard let first = inside.first, let last = inside.last else { return [] }
+        let start = max(30, (Double(first) * Route.spacing / step).rounded(.down) * step)
+        return stride(from: start, to: min(road.lengthM - 30, Double(last + 1) * Route.spacing), by: step).compactMap { metres in
+            let p = point(on: road, at: metres)
+            guard p.x >= key.minX, p.x < key.minX + key.size, p.y >= key.minY, p.y < key.minY + key.size, !road.isBridge(at: metres),
+                  RoadProfile.drawnClass(road, at: metres) == road.roadClass,
+                  !map.junctions.contains(where: { hypot($0.x - p.x, $0.y - p.y) < 30 }) else { return nil }
+            return (metres, Edge(x: p.x, y: p.y, elevation: p.elevation, heading: p.heading, right: (sin(p.heading), -cos(p.heading))))
+        }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func put(_ kind: SceneryKind, variant: Int = 0, _ model: SceneryMeshes, _ e: Edge, offset: Double, side: Double,
+                            drop: Double = 0.1, into out: inout SceneryMeshes) {
+        let p = e.at(offset, side: side)
+        out.place(kind, variant: variant, model, transform: place(p.x, p.y, e.elevation - drop, turn: Float(e.heading), scale: 1))
+    }
+
+    private static func passEdges(_ road: Road, island: ClimbIsland?, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let hw = road.halfWidth, shift = island?.elevationShift ?? 0
+        // Snow poles where the snow lies: the col's upper slopes, the classic passes above 1500 m.
+        let snowLine = island == nil ? 600.0 : 1500.0
+        for (metres, e) in edges(road, step: 3, key: key, map: map) {
+            let tick = Int(metres / 3)
+            for side in [1.0, -1.0] {
+                // The ground is levelled to the road for 10–15 m; past that the mountainside falls away or rises.
+                let near = e.at(hw + 22, side: side), far = e.at(hw + 35, side: side)
+                let drop = e.elevation - max(map.height(x: near.x, y: near.y), map.height(x: far.x, y: far.y) + 3)
+                let rise = map.height(x: near.x, y: near.y) - e.elevation
+                if drop > 2.5 {
+                    // Stone up high and on the classic climbs, timber rails lower down in the woods.
+                    let stone = island != nil || e.elevation > 450
+                    if stone || tick % 2 == 0 {
+                        put(.parapet, variant: stone ? 0 : 1, parapets[stone ? 0 : 1], e, offset: hw + 0.55, side: side, into: &out)
+                    }
+                } else if rise > 3, tick % 4 == (side > 0 ? 0 : 2) {
+                    // The cut above the road: rock breaking through the slope.
+                    let p = e.at(hw + 2.6 + Double(tick % 3) * 0.7, side: side)
+                    out.place(.rock, variant: tick % rocks.count, rocks[tick % rocks.count],
+                              transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.6, turn: Float(metres), scale: 1.2 + Float(tick % 5) * 0.15))
+                }
+                if e.elevation - shift > snowLine, tick % 8 == 0 {
+                    put(.snowPole, snowPole, e, offset: hw + 0.9, side: side, into: &out)
+                }
+            }
+        }
+    }
+
+    private static func coastEdges(_ road: Road, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let hw = road.halfWidth
+        for (_, e) in edges(road, step: 3, key: key, map: map) {
+            // The sea side: the coast roads run a couple of hundred metres in from the shore, the land falling to it.
+            let right = e.at(hw + 150, side: 1), left = e.at(hw + 150, side: -1)
+            let low = (right: map.height(x: right.x, y: right.y), left: map.height(x: left.x, y: left.y))
+            let side = low.right < low.left ? 1.0 : -1.0
+            guard min(low.right, low.left) < e.elevation - 3 else { continue }
+            put(.parapet, variant: 2, parapets[2], e, offset: hw + 0.6, side: side, into: &out)
+        }
+    }
+
+    /// Lanes run between hedgerows, dry-stone walls or open verges, a few hundred metres of each, side by side.
+    private static func laneEdges(_ road: Road, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let hw = road.halfWidth
+        for (metres, e) in edges(road, step: 2.5, key: key, map: map) where !inTownCore(x: e.x, y: e.y) {
+            let tick = Int(metres / 2.5)
+            for side in [1.0, -1.0] {
+                let block = Int(metres / 220) &* 31 &+ road.id &* 7 &+ (side > 0 ? 0 : 3)
+                let p = e.at(hw + 1.3, side: side)
+                guard abs(map.height(x: p.x, y: p.y) - e.elevation) < 1.5 else { continue }
+                switch block % 5 {
+                case 0, 1, 2:
+                    let v = (tick &+ block) % shrubs.count
+                    out.place(.shrub, variant: v, shrubs[v],
+                              transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.3, turn: Float(tick) * 1.7,
+                                               scale: 0.55 + Float((tick &* 13) % 5) * 0.05))
+                case 3 where tick % 4 == 0:
+                    put(.stoneWall, stoneWall, e, offset: hw + 1.0, side: side, drop: e.elevation - map.height(x: p.x, y: p.y) + 0.05,
+                        into: &out)
+                default: break
+                }
+            }
+        }
+    }
+}

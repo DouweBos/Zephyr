@@ -1,6 +1,7 @@
 // The road by surface, from the app's road mesh: UV.x is metres across from the centre (signed) plus 20 per surface
-// (RoadProfile.packedU: 0 asphalt, 1 rough asphalt, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk), and 160 more on a
-// country lane (3 m half-width, no cycle lanes); UV.y metres along. Gravel tracks and the boardwalk are always narrow.
+// (RoadProfile.packedU: 0 asphalt, 1 rough asphalt, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) and 160 per road class
+// (ZephyrKit's RoadClass: 0 boulevard, 1 country road, 2 lane, 3 pass, 4 coast road, 5 dyke); UV.y metres along.
+// Gravel tracks and the boardwalk are always narrow.
 // Paved roads have lanes, red cycle lanes, a concrete kerb and a clay-paver footpath; cobbles, bricks, gravel and the
 // boardwalk's planks are photographed, their stones and boards standing out by parallax close to the camera.
 shader_type spatial;
@@ -63,9 +64,12 @@ vec2 parallax(sampler2D height, vec2 uv, vec2 view_uv, float depth, float steps,
 void fragment() {
 	float surface = floor((UV.x + 10.0) / 20.0);
 	float x = UV.x - 20.0 * surface;
-	bool lane_road = surface > 7.5;
+	int cls = int(floor((surface + 0.5) / 8.0));
+	bool lane_road = cls != 0;
 	int kind = int(mod(surface, 8.0) + 0.5);
-	float hw = lane_road ? 3.0 : 4.6;
+	float hw = cls == 0 ? 4.6 : cls == 1 ? 3.0 : cls == 2 ? 2.1 : cls == 3 ? 2.9 : cls == 4 ? 3.3 : 1.9;
+	// Kerbs and footpaths: the boulevard's, and a village street's paving on a country road.
+	bool kerbed = cls == 0 ? (kind != 3 && kind != 5) : (cls == 1 && (kind == 2 || kind == 4));
 	float across = abs(x), along = UV.y;
 	float dist = length(VERTEX);
 	// The view in the road's tangent space (UV metres), for parallax, fading out with distance.
@@ -116,14 +120,23 @@ void fragment() {
 		nmap = textureGrad(brick_normal, b_uv, bdx, bdy).rgb;
 		rough = 0.82 - 0.1 * tracks;
 	} else if (paved && lane_road) {
-		// A country lane: a faded broken centre line, the tarmac fraying into a stony shoulder past 3 m, dusty
-		// earth and grit with only tufts of dry grass, so it sits on meadow, scree and limestone alike.
-		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / 6.0), 0.3) * (0.25 + 0.3 * wear);
-		albedo = mix(albedo, line_color, centre);
-		float fray = smoothstep(2.85, 3.15, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35);
+		// Country roads keep a faded broken centre line; passes and coast roads a brighter one with solid edge lines;
+		// lanes and dykes none. The tarmac frays into a stony shoulder, dusty earth and grit with tufts of dry grass,
+		// so it sits on meadow, scree and limestone alike.
+		float lined = cls == 3 || cls == 4 ? 1.0 : 0.0;
+		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / (cls == 1 ? 6.0 : 9.0)), cls == 1 ? 0.3 : 0.45)
+			* (cls == 1 ? 0.25 + 0.3 * wear : lined * (0.6 + 0.3 * wear));
+		float edge = lined * smoothstep(hw - 0.32, hw - 0.3, across) * smoothstep(hw - 0.18, hw - 0.2, across) * (0.65 + 0.3 * wear);
+		albedo = mix(albedo, line_color, max(centre, edge));
+		rough = mix(rough, 0.55, max(centre, edge));
+		float fray = smoothstep(hw - 0.15, hw + 0.15, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35);
 		vec3 grit = mix(vec3(0.16, 0.14, 0.11), vec3(0.27, 0.25, 0.21), noise(vec2(x, along) * 4.0));
-		float tufts = smoothstep(0.62, 0.8, noise(vec2(x, along) * 0.9)) * smoothstep(3.4, 4.2, across);
-		vec3 verge = mix(grit, vec3(0.24, 0.24, 0.13) * (0.7 + 0.6 * wear), tufts * 0.6);
+		float tufts = smoothstep(0.62, 0.8, noise(vec2(x, along) * 0.9)) * smoothstep(hw + 0.4, hw + 1.2, across);
+		// Lanes and dykes run between grass; a pass's shoulder is grey scree.
+		float green = cls == 2 || cls == 5 ? 1.0 : 0.0;
+		tufts = max(tufts, green * smoothstep(hw + 0.1, hw + 0.6, across));
+		grit = mix(grit, vec3(0.3, 0.3, 0.29) * (0.8 + 0.4 * noise(vec2(x, along) * 6.0)), cls == 3 ? 0.6 : 0.0);
+		vec3 verge = mix(grit, vec3(0.24, 0.24, 0.13) * (0.7 + 0.6 * wear), tufts * (0.6 + 0.3 * green));
 		albedo = mix(albedo, verge * (0.8 + 0.4 * noise(vec2(x, along) * 3.0)), fray);
 		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), fray * 0.6);
 		rough = mix(rough, 0.95, fray);
@@ -217,7 +230,16 @@ void fragment() {
 		rough = mix(rough, mix(0.08 + 0.6 * weed, 0.9, mud), water);
 	}
 
-	if ((paved && !(lane_road && kind != 4)) || kind == 2) {
+	if (lane_road && !kerbed && (kind == 2 || kind == 4)) {
+		// Setts on a lane out of town give way to the grass verge.
+		float fray = smoothstep(hw - 0.1, hw + 0.2, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.3);
+		vec3 grass = vec3(0.2, 0.22, 0.11) * (0.7 + 0.6 * wear);
+		albedo = mix(albedo, grass, fray);
+		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), fray * 0.6);
+		rough = mix(rough, 0.95, fray);
+	}
+
+	if (kerbed) {
 		// Kerb: precast concrete in 1 m blocks with dark joints.
 		float kerb = step(hw - 0.06, across) * step(across, hw + 0.24);
 		vec2 k_uv = vec2(along, across) / 1.6;

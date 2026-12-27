@@ -147,7 +147,7 @@
       "line": [[-6.0, -1.8, 38], [-5.75, -0.1, 55], [-5.85, 1.6, 48], [-5.6, 3.4, 42]]
     },
     {
-      "name": "Ridgeway",
+      "name": "Ridgeway", "class": "lane",
       "slope": 110,
       "line": [[-2.7, 3.6, 115], [-1.2, 4.3, 160], [0.3, 4.8, 180], [1.5, 5.15, 205], [2.6, 5.6, 175], [3.6, 6.3, 300]]
     },
@@ -247,7 +247,7 @@
   ],
   "roads": [
     {
-      "name": "Long Dyke",
+      "name": "Long Dyke", "class": "dyke",
       "from": "dyke-gate",
       "to": "north-dyke",
       "path": [[-10.85, 1.0], [-10.85, 4.5, 140]],
@@ -257,7 +257,7 @@
       "patched": true
     },
     {
-      "name": "South Dyke",
+      "name": "South Dyke", "class": "dyke",
       "from": "sea-sluice",
       "to": "dyke-gate",
       "path": [[-10.82, -4.4, 160], [-10.85, -1.2]],
@@ -266,11 +266,10 @@
       "reach": 8
     },
     {
-      "name": "Canal Road",
+      "name": "Canal Road", "class": "dyke",
       "from": "dyke-gate",
       "to": "polder-cross",
       "path": [],
-      "width": "lane",
       "lift": 0.8,
       "reach": 6
     },
@@ -284,32 +283,29 @@
       "reach": 6
     },
     {
-      "name": "Polder Lane",
+      "name": "Polder Lane", "class": "lane",
       "from": "polder-cross",
       "to": "windmill-corner",
       "path": [[-8.3, 1.6, 24], [-6.6, 1.6, 24]],
       "radius": 24,
-      "width": "lane",
       "lift": 0.8,
       "reach": 6
     },
     {
-      "name": "Sluice Road",
+      "name": "Sluice Road", "class": "country",
       "from": "polder-cross",
       "to": "sea-sluice",
       "path": [[-8.3, -5.0, 26]],
       "radius": 26,
-      "width": "lane",
       "lift": 0.8,
       "reach": 6
     },
     {
-      "name": "Saltmarsh Lane",
+      "name": "Saltmarsh Lane", "class": "country",
       "from": "sea-sluice",
       "to": "saltpans",
       "path": [[-9.6, -5.5], [-8.4, -6.35], [-7.0, -6.6], [-6.2, -6.9]],
       "radius": 220,
-      "width": "lane",
       "sectors": [[0.42, 0.68, "boardwalk", "Marsh Boardwalk"]]
     },
     {
@@ -321,12 +317,11 @@
       "follow": {"coast": 240}
     },
     {
-      "name": "Old Salt Road",
+      "name": "Old Salt Road", "class": "lane",
       "from": "saltpans",
       "to": "market",
       "radius": 180,
       "wiggle": 9,
-      "width": "lane",
       "sectors": [[0.28, 0.48, "cobbles", "Salters' Pavé"]],
       "follow": {"river": "Salt Brook", "offset": -80}
     },
@@ -339,37 +334,34 @@
       "follow": {"river": "River Aeol", "offset": 230}
     },
     {
-      "name": "Market Lane",
+      "name": "Market Lane", "class": "lane",
       "from": "hawthorn",
       "to": "market",
       "radius": 180,
       "wiggle": 10,
-      "width": "lane",
       "follow": {"river": "Hawthorn Brook", "offset": -70}
     },
     {
-      "name": "Cobbler's Wall",
+      "name": "Cobbler's Wall", "class": "lane",
       "from": "polder-cross",
       "to": "hawthorn",
       "path": [[-7.2, -0.4, 30], [-6.3, -0.33], [-5.6, -0.1], [-4.6, 0.12]],
       "radius": 120,
-      "width": "lane",
       "maxGrade": 0.11,
       "smoothing": 6,
       "sectors": [[0.31, 0.55, "cobbles", "Cobbler's Wall"]]
     },
     {
-      "name": "Downs Road",
+      "name": "Downs Road", "class": "lane",
       "from": "windmill-corner",
       "to": "hawthorn",
       "path": [[-6.0, 2.75], [-5.5, 2.75], [-5.1, 2.3], [-4.75, 1.75], [-4.5, 1.15], [-3.95, 0.85]],
       "radius": 120,
       "wiggle": 10,
-      "width": "lane",
       "sectors": [[0.35, 0.6, "gravel"]]
     },
     {
-      "name": "Dune Road",
+      "name": "Dune Road", "class": "coast",
       "from": "north-dyke",
       "to": "north-bay",
       "radius": 600,
@@ -378,13 +370,12 @@
       "follow": {"coast": 260}
     },
     {
-      "name": "Bay Road",
+      "name": "Bay Road", "class": "lane",
       "from": "windmill-corner",
       "to": "north-bay",
       "path": [[-6.2, 3.6], [-5.7, 4.25], [-4.85, 4.6], [-4.3, 5.3], [-3.5, 5.6], [-2.9, 6.3], [-2.2, 6.75], [-1.65, 7.3]],
       "radius": 160,
       "wiggle": 8,
-      "width": "lane",
       "patched": true
     },
     {
@@ -393,32 +384,28 @@
       "to": "beacon",
       "path": [[-3.1, 1.4], [-2.7, 2.6], [-2.4, 3.6], [-1.2, 4.25], [0.3, 4.75]],
       "radius": 180,
-      "width": "lane",
       "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]]
     },
     {
-      "name": "Beacon Road",
+      "name": "Beacon Road", "class": "lane",
       "from": "mere-end",
       "to": "beacon",
       "path": [[0.85, 1.2], [0.65, 2.0], [1.05, 2.6], [0.8, 3.3], [1.05, 3.9], [1.5, 4.4]],
-      "radius": 130,
-      "width": "lane"
+      "radius": 130
     },
     {
-      "name": "North Ridge",
+      "name": "North Ridge", "class": "lane",
       "from": "beacon",
       "to": "north-bay",
       "path": [[1.0, 5.9], [0.4, 6.6], [-0.3, 7.2]],
-      "radius": 140,
-      "width": "lane"
+      "radius": 140
     },
     {
-      "name": "Ridge Lane",
+      "name": "Ridge Lane", "class": "lane",
       "from": "beacon",
       "to": "ridge-foot",
       "path": [[2.3, 4.9], [2.9, 4.75], [3.4, 4.25], [3.9, 3.95], [4.25, 3.55]],
-      "radius": 140,
-      "width": "lane"
+      "radius": 140
     },
     {
       "name": "River Road",
@@ -428,7 +415,7 @@
       "follow": {"river": "River Aeol", "offset": 190}
     },
     {
-      "name": "Lakeside Road",
+      "name": "Lakeside Road", "class": "country",
       "from": "mere-end",
       "to": "ridge-foot",
       "path": [[1.72, 0.72], [2.3, 0.74], [3.0, 1.04], [3.75, 1.5], [4.32, 2.15], [4.5, 2.75]],
@@ -442,58 +429,53 @@
       "radius": 320
     },
     {
-      "name": "Chapel Wall",
+      "name": "Chapel Wall", "class": "lane",
       "from": "market",
       "to": "chapel-hill",
       "path": [[0.5, -2.95], [1.1, -3.5, 0, 72], [1.6, -3.95]],
       "radius": 70,
-      "width": "lane",
       "maxGrade": 0.14,
       "smoothing": 4,
       "sectors": [[0.62, 1.0, "cobbles", "Chapel Wall"]]
     },
     {
-      "name": "Vine Lane",
+      "name": "Vine Lane", "class": "lane",
       "from": "chapel-hill",
       "to": "vintners-cross",
       "path": [[2.35, -4.4], [2.7, -4.72, 60], [3.05, -4.48, 70], [3.45, -4.8]],
       "radius": 90,
-      "wiggle": 6,
-      "width": "lane"
+      "wiggle": 6
     },
     {
-      "name": "Coombe Lane",
+      "name": "Coombe Lane", "class": "lane",
       "from": "chapel-hill",
       "to": "fort-hill",
       "path": [[2.15, -4.8], [2.05, -5.4], [1.65, -5.9], [1.75, -6.5], [1.4, -7.15]],
-      "radius": 100,
-      "width": "lane"
+      "radius": 100
     },
     {
-      "name": "Cellar Road",
+      "name": "Cellar Road", "class": "lane",
       "from": "vintners-cross",
       "to": "lighthouse",
       "path": [[4.9, -5.6], [5.5, -6.1]],
-      "radius": 120,
-      "width": "lane"
+      "radius": 120
     },
     {
-      "name": "Terrace Road",
+      "name": "Terrace Road", "class": "lane",
       "from": "vintners-cross",
       "to": "east-cross",
       "path": [[4.9, -4.55], [5.35, -4.0], [6.1, -3.6], [6.6, -2.9], [7.4, -2.4], [7.85, -1.65]],
-      "radius": 150,
-      "width": "lane"
+      "radius": 150
     },
     {
-      "name": "Corniche",
+      "name": "Corniche", "class": "coast",
       "from": "quay",
       "to": "lighthouse",
       "radius": 500,
       "follow": {"coast": 170}
     },
     {
-      "name": "Cliff Road",
+      "name": "Cliff Road", "class": "coast",
       "from": "lighthouse",
       "to": "east-cross",
       "radius": 500,
@@ -501,7 +483,7 @@
       "follow": {"coast": 190}
     },
     {
-      "name": "East Coast Road",
+      "name": "East Coast Road", "class": "coast",
       "from": "east-cross",
       "to": "east-bay",
       "path": [[8.95, -0.35], [9.45, 0.6], [9.4, 1.8], [9.05, 2.9]],
@@ -509,17 +491,16 @@
       "patched": true
     },
     {
-      "name": "Pine Road",
+      "name": "Pine Road", "class": "country",
       "from": "ridge-foot",
       "to": "east-cross",
       "path": [[5.2, 2.85], [5.8, 2.75], [6.5, 2.6], [6.0, 2.15], [6.6, 1.85], [6.5, 1.5], [7.1, 1.1], [7.4, 0.4], [7.95, 0.1], [8.1, -0.5]],
       "radius": 90,
       "wiggle": 10,
-      "width": "lane",
       "sectors": [[0.08, 0.92, "gravel", "Pinewood Gravel"]]
     },
     {
-      "name": "Col du Vent, south side",
+      "name": "Col du Vent, south side", "class": "pass",
       "from": "ridge-foot",
       "to": "col",
       "grade": "steady",
@@ -532,7 +513,7 @@
       "radius": 200
     },
     {
-      "name": "Col du Vent, north side",
+      "name": "Col du Vent, north side", "class": "pass",
       "from": "col",
       "to": "north-bay",
       "grade": "steady",
@@ -544,7 +525,7 @@
       "radius": 300
     },
     {
-      "name": "Col du Vent, east side",
+      "name": "Col du Vent, east side", "class": "pass",
       "from": "col",
       "to": "east-bay",
       "grade": "steady",
@@ -557,22 +538,20 @@
     },
     {"name": "The Promenade", "from": "havenmouth", "to": "quay", "path": [[0.42, -8.52, 40]], "radius": 40},
     {
-      "name": "Fort Street",
+      "name": "Fort Street", "class": "country",
       "from": "quay",
       "to": "fort-hill",
       "path": [[1.25, -8.9, 30], [1.4, -8.4], [1.3, -8.05]],
       "radius": 60,
-      "width": "lane",
       "maxGrade": 0.12,
       "sectors": [[0.12, 0.95, "cobbles", "Fort Street"]]
     },
     {
-      "name": "Ramparts",
+      "name": "Ramparts", "class": "country",
       "from": "fort-hill",
       "to": "havenmouth",
       "path": [[0.75, -7.85], [0.35, -8.1]],
-      "radius": 80,
-      "width": "lane"
+      "radius": 80
     }
   ],
   "centres": [

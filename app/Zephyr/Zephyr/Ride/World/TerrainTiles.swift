@@ -194,9 +194,8 @@ nonisolated enum TerrainTiles {
             return RoadSample(x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y),
                               elevationM: p1.elevationM + (p2.elevationM - p1.elevationM) * t)
         }
-        let lane = RoadProfile.isLane(road)
         var previousRow: [UInt32] = []
-        var previousSurface: RoadSurface?
+        var previousLook: (RoadSurface, RoadClass)?
         let steps = (start...end).flatMap { i in (0..<(i == end ? 1 : ribbonSteps)).map { (i, Double($0) / Double(ribbonSteps)) } }
         for step in steps {
             let here = point(step.0, step.1)
@@ -206,25 +205,26 @@ nonisolated enum TerrainTiles {
             // Right of travel in island coordinates: (dy, -dx).
             let rx = dy / length, ry = -dx / length
             let along = (Double(step.0) + step.1) * Route.spacing
-            let surface = road.surface(at: along), columns = RoadProfile.blended(road, at: along)
-            func row(_ surface: RoadSurface) -> [UInt32] {
+            let surface = road.surface(at: along), drawn = RoadProfile.drawnClass(road, at: along)
+            let columns = RoadProfile.blended(road, at: along)
+            func row(_ surface: RoadSurface, _ drawn: RoadClass) -> [UInt32] {
                 columns.map { column -> UInt32 in
                     let x = here.x + rx * column.offset, y = here.y + ry * column.offset
                     return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
-                                       SIMD2(RoadProfile.packedU(offset: column.offset, surface: surface, lane: lane), Float(along)))
+                                       SIMD2(RoadProfile.packedU(offset: column.offset, surface: surface, roadClass: drawn), Float(along)))
                 }
             }
             // Where the surface changes the row is laid twice, so no triangle blends two surfaces' ids.
-            if let previousSurface, previousSurface != surface, !previousRow.isEmpty {
-                let closing = row(previousSurface)
+            if let previousLook, previousLook != (surface, drawn), !previousRow.isEmpty {
+                let closing = row(previousLook.0, previousLook.1)
                 for c in 0..<(closing.count - 1) {
                     mesh.triangle(previousRow[c], previousRow[c + 1], closing[c + 1])
                     mesh.triangle(previousRow[c], closing[c + 1], closing[c])
                 }
                 previousRow = []
             }
-            previousSurface = surface
-            let row = row(surface)
+            previousLook = (surface, drawn)
+            let row = row(surface, drawn)
             if !previousRow.isEmpty {
                 for c in 0..<(row.count - 1) {
                     let p0 = previousRow[c], p1 = previousRow[c + 1], q0 = row[c], q1 = row[c + 1]

@@ -42,7 +42,7 @@ struct AeoliaDesignTests {
 
   @Test func lanesAndTracksAreNarrowAndTheGroupStaysOnThem() throws {
     let lane = try #require(world.roads.first { $0.name == "Vine Lane" })
-    #expect(lane.halfWidth == 3.0)
+    #expect(lane.halfWidth == RoadClass.lane.halfWidth)
     let route = try #require(RouteLibrary.route(id: "pinewood-gravel"))
     let gravel = try #require(route.surfaces.first { $0.surface == .gravel && $0.lengthM > 500 })
     let middle = (gravel.startM + gravel.endM) / 2
@@ -52,6 +52,24 @@ struct AeoliaDesignTests {
     #expect(GroupRide.laneRange.lowerBound - shift > -hw && GroupRide.laneRange.upperBound - shift < hw)
     // The road narrows over tens of metres, not in a step.
     #expect(abs(route.halfWidth(at: gravel.startM) - route.halfWidth(at: gravel.startM - 10)) < 0.6)
+  }
+
+  @Test func everyRoadClassIsLaidAndTheGroupFitsOnIt() throws {
+    let classes = Dictionary(grouping: world.roads, by: \.roadClass)
+    #expect(Set(classes.keys) == Set(RoadClass.allCases))
+    #expect(classes[.pass]?.filter { $0.name.hasPrefix("Col du Vent") }.count == 3)
+    #expect(classes[.dyke]?.map(\.name).contains("Long Dyke") == true)
+    #expect(classes[.coast]?.map(\.name).contains("Corniche") == true)
+    #expect(world.islands.allSatisfy { island in world.roads.filter { $0.from == island.footJunction }.allSatisfy { $0.roadClass == .pass } })
+    for roadClass in RoadClass.allCases {
+      // 5–6 m of tarmac on a pass, about 4 m on a lane, a single lane on a dyke.
+      let hw = roadClass.halfWidth, shift = max(0, WorldMap.roadHalfWidth - hw) * 0.95
+      #expect(GroupRide.laneRange.lowerBound - shift > -hw && GroupRide.laneRange.upperBound - shift < hw, "\(roadClass)")
+    }
+    #expect((2.5...3.0).contains(RoadClass.pass.halfWidth) && (1.75...2.25).contains(RoadClass.lane.halfWidth))
+    // A village widens a lane to a street with kerbs.
+    let hawthorn = try #require(world.roads.first { $0.name == "Market Lane" })
+    #expect(hawthorn.halfWidth(at: 5) == RoadClass.country.halfWidth && hawthorn.halfWidth(at: hawthorn.lengthM / 2) == RoadClass.lane.halfWidth)
   }
 
   @Test func theMarshLiesBelowTheBoardwalk() throws {

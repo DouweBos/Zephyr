@@ -40,12 +40,12 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   /// Metres from the centre line to where the verge begins on a road of this half-width: past a main road's footpath,
   /// a lane's tarmac or a village lane's footpath, a gravel track's loose edge, or the marsh beside the boardwalk.
   public func vergeM(halfWidth: Double) -> Double {
-    let lane = halfWidth < WorldMap.roadHalfWidth - 0.5
+    let main = halfWidth > WorldMap.roadHalfWidth - 0.5, kerbed = halfWidth > 2.95
     switch self {
     case .gravel: return 2.6
     case .boardwalk: return 6.0
-    case .asphalt, .worn: return lane ? 3.3 : halfWidth + 2.7
-    case .cobbles, .bricks: return lane ? 4.8 : halfWidth + 2.7
+    case .asphalt, .worn: return main ? halfWidth + 2.7 : halfWidth + 0.3
+    case .cobbles, .bricks: return main ? halfWidth + 2.7 : kerbed ? halfWidth + 1.8 : halfWidth + 0.3
     }
   }
 
@@ -95,11 +95,14 @@ nonisolated enum SurfaceLayout {
 
   /// A road's surfaces from its `from` end, covering it end to end with no gaps.
   static func stretches(for road: Road, plan: AeoliaDesign.RoadPlan) -> [SurfaceStretch] {
-    cover(laid(on: road, plan: plan), length: road.lengthM).map {
+    cover(laid(on: road, plan: plan), length: road.lengthM, halfWidth: road.halfWidth).map {
       SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
-                     halfWidth: min(road.halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
+                     halfWidth: min($0.halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
     }
   }
+
+  /// Through a village the narrower roads open out to a street with kerbs and footpaths.
+  static let villageHalfWidth = RoadClass.country.halfWidth
 
   static func laid(on road: Road, plan: AeoliaDesign.RoadPlan) -> [SurfaceStretch] {
     let length = road.lengthM
@@ -109,32 +112,34 @@ nonisolated enum SurfaceLayout {
       var at = Double.random(in: 300...900, using: &rng)
       while at < length - 400 {
         let span = Double.random(in: 150...450, using: &rng)
-        laid.append(SurfaceStretch(startM: at, endM: min(length, at + span), surface: .worn))
+        laid.append(SurfaceStretch(startM: at, endM: min(length, at + span), surface: .worn, halfWidth: road.halfWidth))
         at += span + Double.random(in: 800...2200, using: &rng)
       }
     }
     for sector in plan.sectors {
       guard let from = Double(sector[0]), let to = Double(sector[1]), let surface = RoadSurface.named(sector[2]) else { continue }
       laid.append(SurfaceStretch(startM: from * length, endM: to * length, surface: surface,
-                                 name: sector.count > 3 ? sector[3] : nil))
+                                 name: sector.count > 3 ? sector[3] : nil, halfWidth: road.halfWidth))
     }
     if let centre = villageCentres[road.from] {
-      laid.append(SurfaceStretch(startM: 0, endM: min(length / 2, centre.metres), surface: centre.surface))
+      laid.append(SurfaceStretch(startM: 0, endM: min(length / 2, centre.metres), surface: centre.surface,
+                                 halfWidth: max(road.halfWidth, villageHalfWidth)))
     }
     if let centre = villageCentres[road.to] {
-      laid.append(SurfaceStretch(startM: max(length / 2, length - centre.metres), endM: length, surface: centre.surface))
+      laid.append(SurfaceStretch(startM: max(length / 2, length - centre.metres), endM: length, surface: centre.surface,
+                                 halfWidth: max(road.halfWidth, villageHalfWidth)))
     }
     return laid
   }
 
   /// Later stretches win where they overlap; asphalt fills the rest.
-  static func cover(_ laid: [SurfaceStretch], length: Double) -> [SurfaceStretch] {
+  static func cover(_ laid: [SurfaceStretch], length: Double, halfWidth: Double = WorldMap.roadHalfWidth) -> [SurfaceStretch] {
     let cuts = Set([0, length] + laid.flatMap { [$0.startM, $0.endM] }).filter { $0 >= 0 && $0 <= length }.sorted()
     var out: [SurfaceStretch] = []
     for (a, b) in zip(cuts, cuts.dropFirst()) where b - a > 0.01 {
       let mid = (a + b) / 2
       let top = laid.last { $0.startM <= mid && mid < $0.endM }
-      let surface = top?.surface ?? .asphalt, name = top?.name, width = top?.halfWidth ?? WorldMap.roadHalfWidth
+      let surface = top?.surface ?? .asphalt, name = top?.name, width = top?.halfWidth ?? halfWidth
       if let last = out.last, last.surface == surface, last.name == name, last.halfWidth == width {
         out[out.count - 1] = SurfaceStretch(startM: last.startM, endM: b, surface: surface, name: name, halfWidth: width)
       } else {

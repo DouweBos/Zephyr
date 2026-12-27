@@ -29,7 +29,9 @@ nonisolated public struct Road: Hashable, Sendable, Identifiable {
   public let from: String
   public let to: String
   public let samples: [RoadSample]
-  /// Half the carriageway's width, metres: main roads carry lanes and cycle lanes, country lanes are narrower.
+  /// What kind of road it is: its cross-section and edges.
+  public internal(set) var roadClass = RoadClass.boulevard
+  /// Half the carriageway's width, metres, as its class has it.
   public internal(set) var halfWidth = WorldMap.roadHalfWidth
   /// What it's made of, end to end from `from`, in metres (sample index × `Route.spacing`).
   public internal(set) var surfaces: [SurfaceStretch] = []
@@ -111,8 +113,9 @@ nonisolated enum RoadBuilder {
       heights = clear(heights, over: crossings)
       let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
       var road = Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
-      road.halfWidth = plan.width == .main ? WorldMap.roadHalfWidth : 3.0
-      road.reachM = plan.reach ?? (plan.width == .main ? reachM : reachM * 0.8)
+      road.roadClass = plan.roadClass
+      road.halfWidth = plan.roadClass.halfWidth
+      road.reachM = plan.reach ?? (plan.roadClass == .boulevard ? reachM : reachM * 0.8)
       road.bridges = crossings.map(\.span)
       road.surfaces = SurfaceLayout.stretches(for: road, plan: plan)
       return road

@@ -200,22 +200,23 @@ static void roadMaterial(int kind, float hw, float2 uv, float3 wp, float near, f
     }
 }
 
-/// uv0: x is metres across the road from its centre (right positive) plus 20 per surface (RoadProfile.packedU), y metres
+/// uv0: x is metres across the road from its centre (right positive) plus 20 per surface and 160 per road class
+/// (RoadProfile.packedU: boulevard, country road, lane, pass, coast road, dyke), y metres
 /// along it. Asphalt with aggregate that glints in low sun, cracks, repair patches and worn paint, a concrete kerb beyond
 /// each lane; or setts, klinkers, gravel or deck planks drawn from the palette.
 [[visible]]
 void roadSurface(realitykit::surface_parameters params) {
     float2 packed = params.geometry().uv0();
     float kindF = floor((packed.x + 10.0) / 20.0);
-    // 160 more on a country lane: 3 m half-width, no cycle lanes, kerbs only through villages.
-    bool laneRoad = kindF > 7.5;
+    int cls = int(floor((kindF + 0.5) / 8.0));
+    bool laneRoad = cls != 0;
     int kind = int(fmod(kindF, 8.0) + 0.5);
-    float hw = laneRoad ? 3.0 : 4.6;
+    float hw = cls == 0 ? 4.6 : cls == 1 ? 3.0 : cls == 2 ? 2.1 : cls == 3 ? 2.9 : cls == 4 ? 3.3 : 1.9;
     float2 uv = float2(packed.x - 20.0 * kindF, packed.y);
     float3 wp = params.geometry().world_position();
     float across = abs(uv.x), along = uv.y;
     // Lanes, paint, kerbs and footpaths belong to the paved surfaces and cobbles.
-    float kerbed = (kind == 3 || kind == 5 || (laneRoad && (kind == 0 || kind == 1))) ? 0.0 : 1.0;
+    float kerbed = cls == 0 ? (kind == 3 || kind == 5 ? 0.0 : 1.0) : (cls == 1 && (kind == 2 || kind == 4) ? 1.0 : 0.0);
     float painted = (kind == 0 || kind == 1) && !laneRoad ? 1.0 : 0.0;
     float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
     // Fine detail fades out with distance before it shimmers.
@@ -253,6 +254,12 @@ void roadSurface(realitykit::surface_parameters params) {
     float edgeLine = smoothstep(2.83, 2.86, across) * smoothstep(3.0, 2.97, across);
     float centreLine = smoothstep(0.08, 0.06, across) * step(fract(along / 9.0), 0.42);
     float lines = max(edgeLine, centreLine) * (0.55 + 0.45 * wear) * painted;
+    // Passes and coast roads: solid edge lines and a dashed centre line; country roads a faded centre line only.
+    float lined = (kind == 0 || kind == 1) && (cls == 3 || cls == 4) ? 1.0 : 0.0;
+    float classEdge = smoothstep(hw - 0.32, hw - 0.3, across) * smoothstep(hw - 0.18, hw - 0.2, across) * lined;
+    float classCentre = smoothstep(0.07, 0.055, across) * ((kind == 0 || kind == 1) && cls == 1 ? step(fract(along / 6.0), 0.3) * 0.45
+                                                             : step(fract(along / 9.0), 0.45) * lined);
+    lines = max(lines, max(classEdge, classCentre) * (0.55 + 0.45 * wear));
     color = mix(color, line, half(lines));
     roughness = mix(roughness, 0.6h, half(lines));
 
@@ -274,9 +281,14 @@ void roadSurface(realitykit::surface_parameters params) {
     roughness = mix(roughness, 0.9h, half(path));
     color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(pathEnd, pathEnd + 0.05, across)));
     // A lane's tarmac frays into a stony shoulder, earth and grit with tufts of grass, that suits any ground beside it.
-    float verge = laneRoad && (kind == 0 || kind == 1) ? smoothstep(2.9, 3.4, across + (fbm(wp.xz * 0.7) - 0.5) * 0.4) : 0.0;
-    half3 grit = mix(paint(params, Paint::dirt), paint(params, Paint::rock), half(0.35 + 0.3 * grain));
-    float tufts = smoothstep(0.6, 0.8, fbm(wp.xz * 0.9)) * smoothstep(3.4, 4.2, across);
+    bool setts = kind == 2 || kind == 4;
+    float verge = laneRoad && (kind == 0 || kind == 1 || (setts && kerbed < 0.5))
+        ? smoothstep(hw - 0.1, hw + 0.4, across + (fbm(wp.xz * 0.7) - 0.5) * 0.4) : 0.0;
+    half3 grit = mix(paint(params, Paint::dirt), paint(params, Paint::rock), half(cls == 3 ? 0.75 : 0.35 + 0.3 * grain));
+    // Lanes and dykes run between grass; a pass's shoulder is grey scree.
+    float green = cls == 2 || cls == 5 || setts ? 1.0 : 0.0;
+    float tufts = max(smoothstep(0.6, 0.8, fbm(wp.xz * 0.9)) * smoothstep(hw + 0.4, hw + 1.2, across),
+                      green * smoothstep(hw + 0.1, hw + 0.6, across));
     color = mix(color, mix(grit, paint(params, Paint::grassDry) * 0.8h, half(tufts * 0.6)), half(verge));
 
     // Relief from the photos' normal maps: the asphalt's aggregate and the pavers' joints catch the low sun.
@@ -284,6 +296,10 @@ void roadSurface(realitykit::surface_parameters params) {
     relief = mix(relief, unpackNormal(params.textures().ambient_occlusion(), paverUV), path);
     relief = normalize(mix(float3(0, 0, 1), relief, kerb > 0.5 ? 0.0 : 0.6 + 0.4 * near));
     if (kind >= 2) roadMaterial(kind, hw, uv, wp, near, grain, params, color, roughness, relief);
+    if (setts && laneRoad && kerbed < 0.5) {
+        color = mix(color, mix(grit, paint(params, Paint::grassDry) * 0.8h, half(tufts * 0.6)), half(verge));
+        relief = normalize(mix(relief, float3(0, 0, 1), verge));
+    }
     params.surface().set_normal(relief);
     finish(params, color, roughness);
 }

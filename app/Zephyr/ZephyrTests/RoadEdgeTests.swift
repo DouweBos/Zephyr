@@ -1,0 +1,44 @@
+import Foundation
+import simd
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// Each road class's edges as the app builds them, and the class carried to the shaders in the road mesh.
+struct RoadEdgeTests {
+    private let map = WorldMap.aeolia
+
+    private func edges(along name: String, every step: Int = 40) throws -> [SceneryInstance] {
+        let road = try #require(map.roads.first { $0.name == name })
+        let keys = Set(stride(from: 0, to: road.samples.count, by: step).map { i -> TileKey in
+            let s = road.samples[i]
+            return TileKey(level: 0, x: Int(floor(s.x / 256)), y: Int(floor(s.y / 256)))
+        })
+        return keys.flatMap { Scenery.scatter($0, map: map).instances }
+    }
+
+    @Test func eachClassHasItsEdges() throws {
+        let col = try edges(along: "Col du Vent, south side") + edges(along: "Col du Vent, east side")
+        #expect(col.filter { $0.kind == .snowPole }.count > 20, "snow poles up the col")
+        #expect(col.contains { $0.kind == .parapet && $0.variant < 2 }, "parapets on the drops")
+        let lanes = try edges(along: "Vine Lane", every: 20) + edges(along: "Coombe Lane", every: 20)
+        #expect(lanes.filter { $0.kind == .shrub }.count > 50, "hedgerows")
+        #expect(lanes.contains { $0.kind == .stoneWall }, "dry-stone walls")
+        let coast = try edges(along: "Corniche", every: 20) + edges(along: "Cliff Road", every: 20)
+        #expect(coast.contains { $0.kind == .parapet && $0.variant == 2 }, "a wall on the sea side")
+    }
+
+    @Test func roadClassesPackIntoTheMesh() {
+        for roadClass in RoadClass.allCases {
+            for surface in RoadSurface.allCases {
+                for offset in [-6.9, -2.0, 0.0, 3.1, 7.0] {
+                    let packed = RoadProfile.unpack(RoadProfile.packedU(offset: offset, surface: surface, roadClass: roadClass))
+                    #expect(packed.roadClass == roadClass && packed.surface == surface && abs(Double(packed.offset) - offset) < 0.001)
+                }
+            }
+        }
+        // Every class's cross-section has the same columns, so the road blends from one to the next.
+        let columns = Set(RoadClass.allCases.flatMap { c in RoadSurface.allCases.map { RoadProfile.across($0, roadClass: c).count } })
+        #expect(columns.count == 1)
+    }
+}

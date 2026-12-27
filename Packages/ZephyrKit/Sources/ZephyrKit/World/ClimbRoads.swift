@@ -78,11 +78,12 @@ nonisolated extension ClimbIsland {
 
 nonisolated extension Road {
   /// Mountain passes and their bridges are two-lane roads, narrower than Aeolia's main roads.
-  public static let climbHalfWidth = 3.0
+  public static let climbHalfWidth = RoadClass.pass.halfWidth
 
   mutating func lay(_ laid: [SurfaceStretch]) {
+    roadClass = .pass
     halfWidth = Self.climbHalfWidth
-    surfaces = SurfaceLayout.cover(laid, length: lengthM).map {
+    surfaces = SurfaceLayout.cover(laid, length: lengthM, halfWidth: halfWidth).map {
       SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
                      halfWidth: min(halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
     }
