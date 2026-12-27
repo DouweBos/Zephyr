@@ -1,0 +1,83 @@
+// Ride/RideSound.swift
+// Zephyr
+//
+// The ride's sound: ZephyrKit's synth (freewheel, drivetrain, tyres by surface, wind, the country, crowds, chimes)
+// played through an AVAudioEngine, its levels read from the ride ten times a second. Plays on the device riding;
+// the iPhone remote stays silent.
+
+import AVFoundation
+import SwiftUI
+import ZephyrKit
+
+@MainActor
+final class RideSound {
+    private let engine = AVAudioEngine()
+    private let synth: SoundSynth
+    private var ambience = Ambience.fields
+    private var ambienceAt = Date.distantPast
+
+    init() {
+        let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+        synth = SoundSynth(sampleRate: rate > 0 ? rate : 48_000)
+    }
+
+    func start() {
+        #if os(iOS)
+        // Ambient: the ring/silent switch silences it, and it plays under the rider's own music.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: synth.sampleRate, channels: 2) else { return }
+        let node = Self.sourceNode(synth, format: format)
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        try? engine.start()
+    }
+
+    func stop() {
+        engine.stop()
+    }
+
+    /// Off the main actor: the engine calls the block on its audio thread.
+    nonisolated private static func sourceNode(_ synth: SoundSynth, format: AVAudioFormat) -> AVAudioSourceNode {
+        AVAudioSourceNode(format: format) { _, _, frames, buffers -> OSStatus in
+            let list = UnsafeMutableAudioBufferListPointer(buffers)
+            guard list.count >= 2, let left = list[0].mData?.assumingMemoryBound(to: Float.self),
+                  let right = list[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            synth.render(frames: Int(frames), left: left, right: right)
+            return noErr
+        }
+    }
+
+    func update(from ride: ZephyrRideSession) {
+        let here = ride.route.position(at: ride.distance)
+        if Date.now.timeIntervalSince(ambienceAt) > 1 {
+            ambienceAt = .now
+            ambience = Ambience.at(x: here.x, y: here.y, elevationM: here.elevationM)
+        }
+        let riding = ride.phase == .riding && !ride.isPaused
+        let input = Soundscape.Input(speed: ride.speed, cadence: riding ? ride.metrics.cadence ?? 0 : 0,
+                                     power: riding ? ride.metrics.power ?? 0 : 0, surface: ride.surface, ambience: ambience,
+                                     atmosphere: ride.atmosphere, crowd: Soundscape.crowd(on: ride.route, at: ride.distance),
+                                     paused: !riding)
+        synth.set(Soundscape.levels(input))
+        synth.setVolume(ride.conditions.loudness)
+        for cue in ride.takeCues() { synth.cue(cue) }
+    }
+}
+
+extension View {
+    /// Plays the ride's sound while the view shows; never in previews or tests.
+    func rideSound(_ ride: ZephyrRideSession) -> some View {
+        task {
+            guard !LaunchOptions.isSandboxed else { return }
+            let sound = RideSound()
+            sound.start()
+            while !Task.isCancelled {
+                sound.update(from: ride)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            sound.stop()
+        }
+    }
+}

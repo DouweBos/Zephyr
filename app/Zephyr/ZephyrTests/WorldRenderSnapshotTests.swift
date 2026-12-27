@@ -101,6 +101,19 @@ struct WorldRenderSnapshotTests {
         try SnapshotWriter.save(image, name: "scene-\(name)")
     }
 
+    /// The built-in world's light at dusk, at night and under cloud: the sun and the sky's tint follow the atmosphere.
+    @Test(arguments: ["golden", "dusk", "night", "overcast"])
+    func atmosphere(name: String) async throws {
+        let atmosphere = try #require(WorldLinkTests.atmospheres.first { $0.0 == name }?.1)
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let scene = WorldScene()
+        scene.atmosphere = atmosphere
+        let here = route.position(at: 3000)
+        scene.loadImmediately(around: here.x, here.y)
+        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        try SnapshotWriter.save(try await Self.render(scene), name: "scene-atmosphere-\(name)")
+    }
+
     @Test func rider() async throws {
         let scene = WorldScene()
         let route = try #require(RouteLibrary.route(id: "polder-loop"))

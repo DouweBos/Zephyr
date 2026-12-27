@@ -16,6 +16,12 @@ extension Theme {
     enum World {
         static let sky = Color(.worldSky)
         static let sun = Color(.worldSun)
+        /// The sun near the horizon, the moon's light, the night sky and an overcast one: the built-in world's light
+        /// through the day and the weather.
+        static let sunLow = Color(.worldSunLow)
+        static let moonlight = Color(.worldMoonlight)
+        static let nightSky = Color(.worldNightSky)
+        static let overcast = Color(.worldOvercast)
         static let jersey = Color(.worldJersey)
         static let skin = Color(.worldSkin)
         static let bibs = Color(.worldBibs)

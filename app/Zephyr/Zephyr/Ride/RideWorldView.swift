@@ -18,6 +18,8 @@ struct RideWorldView: View {
     var ftp: Double?
     /// The riders round you; stills have none and show the group at its starting places.
     var group: () -> GroupRide? = { nil }
+    /// The hour and weather, read every frame; stills keep the afternoon.
+    var atmosphere: () -> Atmosphere = { .afternoon }
     var cameraCycle = 0
     /// The rider's Garage look.
     var look: RiderLook?
@@ -48,6 +50,7 @@ struct RideWorldView: View {
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), dt: 1)
             subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 MainActor.assumeIsolated {
+                    scene.atmosphere = atmosphere()
                     scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
                                  group: group(), dt: Float(event.deltaTime))
                     #if os(macOS)

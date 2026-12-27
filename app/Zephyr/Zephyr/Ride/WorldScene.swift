@@ -30,8 +30,11 @@ final class WorldScene {
     private(set) var environment: EnvironmentResource?
 
     private let map = WorldMap.aeolia
-    private let sky = ModelEntity()
-    private let sun = DirectionalLight()
+    let sky = ModelEntity()
+    let sun = DirectionalLight()
+    /// The hour and weather to light the world for; the built-in world follows them in its sun and sky's tint.
+    var atmosphere = Atmosphere.afternoon
+    var litAtmosphere: Atmosphere?
     private var tiles: [TileKey: Entity] = [:]
     private var grass: [GrassKey: Entity] = [:]
     private var building: Set<TileKey> = []
@@ -95,15 +98,20 @@ final class WorldScene {
             var material = UnlitMaterial()
             material.color = .init(tint: .white, texture: .init(texture))
             sky.model?.materials = [material]
+            skyMaterial = material
         }
         environment = try? EnvironmentResource(equirectangular: image)
         guard let environment else { return }
         // The sky fills the shade at about a third of its full strength, so the low sun's shadows read as in late light.
         root.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: Self.skyLight))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
+        // A sky painted after the atmosphere was set takes its tint and dimming now.
+        litAtmosphere = nil
+        relight()
     }
 
     static let skyLight: Float = -1.6
+    var skyMaterial: UnlitMaterial?
 
     /// Moves everything to the rider's place on the road and the group round them; `dt` smooths the camera. Without a
     /// group (a still) the riders stand at their starting places.
@@ -112,6 +120,7 @@ final class WorldScene {
         let group = group ?? pack.stillGroup(route: route, distance: distance)
         let here = route.position(at: distance)
         stream(around: here.x, here.y)
+        relight()
 
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
         let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))

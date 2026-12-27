@@ -73,13 +73,17 @@ final class ZephyrRideSession {
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    /// The world's hour, weather and sound; scenery only, never resistance or speed.
+    let conditions: RideConditions
+    /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
+    @ObservationIgnored private(set) var cues: [SoundCue] = []
 
     static let tickRate = 20.0
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
-         world: WorldLoad = .ready) {
+         world: WorldLoad = .ready, conditions: RideConditions? = nil) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -90,6 +94,7 @@ final class ZephyrRideSession {
         self.trainer = trainer
         self.history = history
         self.world = world
+        self.conditions = conditions ?? RideConditions()
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
@@ -122,6 +127,16 @@ final class ZephyrRideSession {
     var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
 
     var isWorldReady: Bool { world == .ready }
+    var atmosphere: Atmosphere { conditions.atmosphere }
+
+    func cue(_ cue: SoundCue) {
+        cues.append(cue)
+    }
+
+    func takeCues() -> [SoundCue] {
+        defer { cues = [] }
+        return cues
+    }
 
     /// The world's progress; once it's in, a start asked for while it loaded goes ahead.
     func worldLoading(_ load: WorldLoad) {
@@ -160,6 +175,7 @@ final class ZephyrRideSession {
     func tick(dt: Double, now: Date = .now) {
         guard phase == .riding, !isPaused else { return }
         let before = route.elevation(at: distance), power = metrics.power ?? 0
+        conditions.step(dt: dt)
         // The surface under the wheels sets the rolling resistance.
         var physics = physics
         physics.crr = surface.crr
@@ -189,7 +205,9 @@ final class ZephyrRideSession {
         if var player, !player.isFinished {
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
             player.observe(power: metrics.power, cadence: metrics.cadence)
+            let interval = player.currentIndex
             player.advance()
+            if player.currentIndex != interval { cue(.intervalChange) }
             self.player = player
         }
         pushTrainer()

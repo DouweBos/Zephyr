@@ -273,6 +273,32 @@ struct ZephyrRideTests {
         #expect(ride.savedActivity != nil)
     }
 
+    @Test func intervalChangesAndSegmentsChime() throws {
+        let setup = try ride(on: "beech-hills", workout: true)
+        let ride = setup.ride
+        setup.trainer.simulate(power: 220)
+        ride.start()
+        var chimed = false
+        for _ in 0..<3_600 where !chimed {
+            ride.second()
+            chimed = ride.takeCues().contains(.intervalChange)
+        }
+        #expect(chimed, "the first interval change rings")
+        #expect(ride.takeCues().isEmpty, "taken once")
+
+        let crit = try self.ride(on: "harbour-crit")
+        crit.trainer.simulate(power: 260)
+        crit.ride.start()
+        let start = Date.now
+        var cues: [SoundCue] = []
+        for k in 1...1200 {
+            crit.ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+            cues += crit.ride.takeCues()
+        }
+        #expect(cues.contains(.segmentStart) && cues.contains(.segmentFinish))
+        #expect(!cues.contains(.intervalChange), "a free ride has no intervals")
+    }
+
     @Test func theRouteSaysWhyItFitsTheWorkout() {
         #expect(RouteDetailView.headline(.climbs(share: 0.82)) == "Climbs for the efforts")
         #expect(RouteDetailView.reason(.climbs(share: 0.82)).hasPrefix("82% of the hard work lands on climbs"))

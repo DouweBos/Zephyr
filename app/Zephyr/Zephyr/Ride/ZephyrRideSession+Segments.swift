@@ -23,11 +23,14 @@ extension ZephyrRideSession {
         if let finished = segments.step(route: route, riders: riders, dt: dt, erg: isErg).last {
             segmentResult = finished
             resultShownAt = segments.time
+            cue(.segmentFinish)
         }
     }
 
     func refreshSegments() {
+        let was = liveSegment?.segment.id
         liveSegment = segments.live(distance: distance)
+        if let now = liveSegment?.segment.id, now != was { cue(.segmentStart) }
         guard let shown = segmentResult else { return }
         let lasts = isInWorkout ? Self.workoutResultSeconds : Self.resultSeconds
         // Riders finishing after you join its field while it's up.

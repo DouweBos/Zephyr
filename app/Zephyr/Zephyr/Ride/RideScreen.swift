@@ -21,8 +21,8 @@ struct RideScreen: View {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                           power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                          cameraCycle: cameraCycle, look: app.training.profile.riderLook, showsNameTags: showsNameTags, title: ride.title,
-                          isRide: true, onLoad: { ride.worldLoading($0) })
+                          atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
+                          showsNameTags: showsNameTags, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) })
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) { app.closeZephyrRide() }
@@ -37,6 +37,7 @@ struct RideScreen: View {
         .focused($focused)
         .focusEffectDisabled()
         .onAppear { focused = true }
+        .rideSound(ride)
         .onKeyPress(.space) {
             if ride.phase == .ready { ride.start() } else { ride.togglePause() }
             return .handled
@@ -195,6 +196,7 @@ struct RideScreen: View {
                 GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
                 GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
                                 isOn: showsNameTags) { showsNameTags.toggle() }
+                RideConditionsMenu(conditions: ride.conditions)
                 #if os(macOS)
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                 label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }

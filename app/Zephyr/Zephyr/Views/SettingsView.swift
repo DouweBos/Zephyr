@@ -115,17 +115,40 @@ private struct AccountSection: View {
 private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.ridesFullScreen) private var fullScreen = true
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
+    @AppStorage(ZephyrPreferences.Key.worldClock) private var clock = RideConditions.defaultClock
+    @AppStorage(ZephyrPreferences.Key.worldWeather) private var weather = RideConditions.defaultWeather
+    @AppStorage(ZephyrPreferences.Key.rideVolume) private var volume = RideConditions.defaultVolume
+    @AppStorage(ZephyrPreferences.Key.rideMuted) private var muted = false
 
     var body: some View {
         Section {
             NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
             Toggle("Full screen while riding", isOn: $fullScreen)
             Toggle("Names over riders", isOn: $showsNameTags)
+            Picker("Time of day", selection: $clock) {
+                ForEach(WorldClock.allCases) { Text($0.title).tag($0) }
+            }
+            Picker("Weather", selection: $weather) {
+                ForEach(WorldWeather.allCases) { Text($0.title).tag($0) }
+            }
+            Toggle("Ride sound", isOn: Binding(get: { !muted }, set: { muted = !$0 }))
+            Slider(value: $volume, in: 0...1) {
+                Text("Volume")
+            } minimumValueLabel: {
+                Image(systemName: "speaker.fill").accessibilityHidden(true)
+            } maximumValueLabel: {
+                Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
+            }
+            .disabled(muted)
+            .accessibilityLabel("Ride sound volume")
         } header: {
             Text("Zephyr Ride")
         } footer: {
             Text("A ride takes the whole screen when it opens and gives it back when it ends. Esc leaves full screen. "
-                + "Names show each nearby rider's name and w/kg over their head.")
+                + "Names show each nearby rider's name and w/kg over their head. "
+                + "Day cycle turns a day every two hours; Today's weather follows the forecast where you are. The time "
+                + "and weather are scenery: they never change the resistance or your speed. Change them mid-ride from the "
+                + "ride's controls.")
         }
     }
 }
