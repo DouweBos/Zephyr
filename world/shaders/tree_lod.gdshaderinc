@@ -32,3 +32,10 @@ bool lod_discard(vec2 range, vec2 pixel, float time) {
 	float t = lod_dither(pixel, time);
 	return t < range.x || t >= range.y;
 }
+
+// Each tree's own shade of its species' green, by where it stands, the same in every form: some yellower, some bluer,
+// some darker.
+vec3 tree_variety(vec3 origin) {
+	vec2 h = fract(sin(vec2(dot(origin.xz, vec2(12.9898, 78.233)), dot(origin.xz, vec2(39.3468, 11.135)))) * 43758.5453);
+	return mix(vec3(0.9, 1.0, 0.86), vec3(1.1, 1.03, 0.82), h.x) * (0.86 + 0.24 * h.y);
+}

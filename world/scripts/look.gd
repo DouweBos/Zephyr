@@ -222,6 +222,7 @@ static func _tree_model(path: String, bark: String, tint: Color, foliage: String
 			m.set_shader_parameter("sway", 0.06)
 			m.set_shader_parameter("sway_height", 12.0)
 			m.set_shader_parameter("translucency", 0.6)
+			m.set_shader_parameter("crown_cards", true)
 			mesh.surface_set_material(i, m)
 	tree_lod(mesh, from, to)
 	return mesh

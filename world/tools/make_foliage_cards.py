@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Composes leaf-spray card textures for Zephyr World's trees from Poly Haven's photographed single leaves.
 
-Leaves are cut from island_tree_02's leaf atlas by their alpha, then laid along drawn twigs, alternating sides, each
-turned, scaled and shaded a little differently. Writes colour (RGBA, alpha = coverage) and a tangent-space normal map
-with each leaf's normals turned with it, into world/assets/generated/foliage. Needs Pillow and numpy.
+Leaves are cut from island_tree_02's 4k leaf atlas by their alpha, then laid along drawn twigs, alternating sides, each
+turned, scaled and shaded a little differently, casting a soft shadow on the leaves under it and darker toward the twig,
+so single leaves and needle sprays still read apart at chase-camera distance. Writes colour (RGBA, alpha = coverage) and
+a tangent-space normal map with each leaf's normals turned with it, into world/assets/generated/foliage. Needs Pillow
+and numpy.
 
     python3 -I world/tools/make_foliage_cards.py
 """
@@ -17,20 +19,21 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 WORLD = pathlib.Path(__file__).resolve().parent.parent
 SRC = WORLD / "assets/polyhaven/textures/island_tree_02"
 OUT = WORLD / "assets/generated/foliage"
-SIZE = 1024
+SIZE = 2048
 
 
 def load_leaves():
     """Each leaf in the atlas as (rgba, normal) crops, pointing up (stem at the bottom)."""
-    return cut(SRC / "island_tree_02_leaves_diff_2k.jpg", SRC / "island_tree_02_leaves_alpha_2k.jpg",
-               SRC / "island_tree_02_leaves_nor_gl_2k.jpg")
+    return cut(SRC / "island_tree_02_leaves_diff_4k.jpg", SRC / "island_tree_02_leaves_alpha_4k.jpg",
+               SRC / "island_tree_02_leaves_nor_gl_4k.jpg")
 
 
 def load_sprigs():
     """The fir sprigs from fir_sapling_medium's twig atlas, leaving out its bark strip, loose needles and bare twig."""
     src = WORLD / "assets/polyhaven/textures/fir_sapling_medium"
-    return cut(src / "fir_sapling_medium_twigs_diff_2k.jpg", src / "fir_sapling_medium_twigs_alpha_2k.jpg",
-               src / "fir_sapling_medium_twigs_nor_gl_2k.jpg", keep=lambda b: b[0] > 2048 * 0.17 and b[3] < 2048 * 0.84 and b[3] - b[1] > 220)
+    return cut(src / "fir_sapling_medium_twigs_diff_4k.jpg", src / "fir_sapling_medium_twigs_alpha_4k.jpg",
+               src / "fir_sapling_medium_twigs_nor_gl_4k.jpg",
+               keep=lambda b: b[0] > 4096 * 0.17 and b[3] < 4096 * 0.84 and b[3] - b[1] > 440)
 
 
 def cut(diff_path, alpha_path, normal_path, keep=lambda box: True):
@@ -51,7 +54,7 @@ def cut(diff_path, alpha_path, normal_path, keep=lambda box: True):
                 arr = np.asarray(labels)
                 ys, xs = np.nonzero(arr == label)
                 if len(xs) > 120:
-                    s = 2048 / 256
+                    s = alpha.width / 256
                     boxes.append(((int(xs.min() * s) - 4, int(ys.min() * s) - 4, int((xs.max() + 1) * s) + 4,
                                    int((ys.max() + 1) * s) + 4), label))
                 label += 1
@@ -63,7 +66,7 @@ def cut(diff_path, alpha_path, normal_path, keep=lambda box: True):
     for box, label in boxes:
         if not keep(box):
             continue
-        own = regions.crop(box).point(lambda v, label=label: 255 if v == label else 0).filter(ImageFilter.MaxFilter(17))
+        own = regions.crop(box).point(lambda v, label=label: 255 if v == label else 0).filter(ImageFilter.MaxFilter(33))
         rgba = diff.crop(box).convert("RGBA")
         rgba.putalpha(ImageChops.multiply(alpha.crop(box), own))
         leaves.append((rgba, normal.crop(box)))
@@ -82,6 +85,19 @@ def turn_normal(normal_img, angle):
     return img.rotate(angle, Image.BICUBIC, expand=True, fillcolor=(128, 128, 255))
 
 
+def place(colour, normal, sprite, sprite_normal, pos):
+    """Lays a leaf or sprig on the card: first its soft shadow on what's already there (light from the top left), then
+    the sprite and its normals."""
+    alpha = Image.new("L", colour.size, 0)
+    alpha.paste(sprite.getchannel("A"), (pos[0] + SIZE // 120, pos[1] + SIZE // 80))
+    shadow = np.asarray(alpha.filter(ImageFilter.GaussianBlur(SIZE / 220)), dtype=np.float32) / 255.0
+    arr = np.asarray(colour, dtype=np.float32)
+    arr[..., :3] *= (1.0 - 0.5 * shadow)[..., None]
+    colour.paste(Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA"))
+    colour.alpha_composite(sprite, pos)
+    normal.paste(sprite_normal, pos, sprite.getchannel("A"))
+
+
 def spray(leaves, seed, count, leaf_px, spread):
     rng = random.Random(seed)
     colour = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
@@ -90,7 +106,7 @@ def spray(leaves, seed, count, leaf_px, spread):
     # A main twig up the card, with side twigs; leaves hang off both.
     twigs = []
     base, tip = (SIZE * 0.5, SIZE * 0.98), (SIZE * (0.5 + rng.uniform(-0.08, 0.08)), SIZE * 0.08)
-    twigs.append((base, tip, 9))
+    twigs.append((base, tip, 18))
     for k in range(5):
         t = 0.25 + 0.14 * k
         start = (base[0] + (tip[0] - base[0]) * t, base[1] + (tip[1] - base[1]) * t)
@@ -98,7 +114,7 @@ def spray(leaves, seed, count, leaf_px, spread):
         length = SIZE * rng.uniform(0.22, 0.34) * (1.1 - t * 0.5)
         ang = math.radians(90 + side * rng.uniform(35, 60))
         end = (start[0] + math.cos(ang) * length * spread, start[1] - math.sin(ang) * length)
-        twigs.append((start, end, 5))
+        twigs.append((start, end, 10))
     for a, b, w in twigs:
         draw.line([a, b], fill=(88, 70, 48, 255), width=w)
     placed = 0
@@ -113,7 +129,8 @@ def spray(leaves, seed, count, leaf_px, spread):
         scale = leaf_px * rng.uniform(0.75, 1.15) / max(rgba.size)
         size = (max(4, int(rgba.width * scale)), max(4, int(rgba.height * scale)))
         leaf = rgba.resize(size, Image.LANCZOS)
-        shade = rng.uniform(0.78, 1.12)
+        # Darker in toward the twig, where the spray shades itself.
+        shade = rng.uniform(0.74, 1.12) * (0.7 + 0.3 * (1.0 - at[1] / SIZE))
         warm = rng.uniform(-0.05, 0.05)
         arr = np.asarray(leaf, dtype=np.float32)
         arr[..., 0] *= shade * (1 + warm)
@@ -126,9 +143,7 @@ def spray(leaves, seed, count, leaf_px, spread):
         stem = (size[1] / 2) * 0.95
         cx = at[0] - math.sin(r) * stem * -1 - leaf.width / 2
         cy = at[1] - math.cos(r) * stem - leaf.height / 2
-        pos = (int(cx), int(cy))
-        colour.alpha_composite(leaf, pos)
-        normal.paste(lnorm, pos, leaf.getchannel("A"))
+        place(colour, normal, leaf, lnorm, (int(cx), int(cy)))
         placed += 1
     return colour, normal
 
@@ -139,7 +154,7 @@ def conifer_spray(sprigs, seed, count, sprig_px):
     colour = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     normal = Image.new("RGB", (SIZE, SIZE), (128, 128, 255))
     base, tip = (SIZE * 0.5, SIZE * 0.99), (SIZE * (0.5 + rng.uniform(-0.05, 0.05)), SIZE * 0.3)
-    ImageDraw.Draw(colour).line([base, tip], fill=(82, 62, 44, 255), width=7)
+    ImageDraw.Draw(colour).line([base, tip], fill=(82, 62, 44, 255), width=14)
     spots = [(1.0, 0.0)] + [(0.12 + 0.88 * k / count, (-1) ** k) for k in range(count)]
     for t, side in sorted(spots):
         at = (base[0] + (tip[0] - base[0]) * t, base[1] + (tip[1] - base[1]) * t)
@@ -147,7 +162,7 @@ def conifer_spray(sprigs, seed, count, sprig_px):
         rgba, nmap = sprigs[rng.randrange(len(sprigs))]
         scale = sprig_px * rng.uniform(0.75, 1.1) * (1.15 - 0.4 * t) / max(rgba.size)
         size = (max(4, int(rgba.width * scale)), max(4, int(rgba.height * scale)))
-        shade = rng.uniform(0.8, 1.1)
+        shade = rng.uniform(0.76, 1.1) * (0.72 + 0.28 * t)
         arr = np.asarray(rgba.resize(size, Image.LANCZOS), dtype=np.float32)
         arr[..., :3] *= shade
         sprig = Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA").rotate(angle, Image.BICUBIC, expand=True)
@@ -155,8 +170,7 @@ def conifer_spray(sprigs, seed, count, sprig_px):
         r = math.radians(angle)
         stem = (size[1] / 2) * 0.9
         pos = (int(at[0] + math.sin(r) * stem * -1 * -1 - sprig.width / 2), int(at[1] - math.cos(r) * stem - sprig.height / 2))
-        colour.alpha_composite(sprig, pos)
-        normal.paste(snorm, pos, sprig.getchannel("A"))
+        place(colour, normal, sprig, snorm, pos)
     return colour, normal
 
 
@@ -175,10 +189,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     leaves = load_leaves()
     print(f"{len(leaves)} leaves")
-    atlas("broadleaf", [spray(leaves, 11, 46, 250, 1.25), spray(leaves, 23, 36, 270, 1.0)])
+    atlas("broadleaf", [spray(leaves, 11, 46, 500, 1.25), spray(leaves, 23, 36, 540, 1.0)])
     sprigs = load_sprigs()
     print(f"{len(sprigs)} sprigs")
-    atlas("conifer", [conifer_spray(sprigs, 5, 15, 440), conifer_spray(sprigs, 9, 12, 470)])
+    atlas("conifer", [conifer_spray(sprigs, 5, 21, 860), conifer_spray(sprigs, 9, 18, 900)])
 
 
 if __name__ == "__main__":

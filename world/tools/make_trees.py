@@ -4,7 +4,9 @@
 
 Each species grows a trunk, then branches off branches (spiralling round their parent, drooping with gravity), and
 hangs leaf cards on the outer twigs. Leaf normals point out from the crown so it shades as one soft volume. Materials
-are named "bark" and "leaves"; Zephyr World assigns its own shaders by those names.
+are named "bark" and "leaves"; Zephyr World assigns its own shaders by those names. Each card's vertex colour carries
+how deep in the crown it hangs (red, 1 at the surface), a random pick (green) and how far out from the trunk (blue), for
+the shader's shading, colour variation and sway; the bark's, the crown's shade on the limbs.
 """
 import math
 import pathlib
@@ -36,7 +38,8 @@ SPECIES = {
     # A spruce or fir up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
     "conifer": Species(height=13.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
                        length=(4.0, 1.0), start=(0.1, 0.2), droop=(0.0, 0.16, 0.22), up=(0.7, -0.02, 0.0),
-                       leaf_size=(1.0, 1.4), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 7), cone=True, face_up=0.9),
+                       leaf_size=(1.0, 1.4), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 7), cone=True, face_up=0.35,
+                       fronds=True, bark_levels=0),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
                      length=(1.8, 0.8), start=(0.0, 0.2), droop=(0.0, 0.08, 0.15), up=(0.3, 0.3, 0.1),
@@ -130,7 +133,7 @@ def tree(sp, seed):
     return branches
 
 
-def tube_mesh(branches, bm, uv_layer, sides_for, max_level):
+def tube_mesh(branches, bm, uv_layer, colour, sides_for, max_level):
     for b in branches:
         if b.level > max_level:
             continue
@@ -160,6 +163,8 @@ def tube_mesh(branches, bm, uv_layer, sides_for, max_level):
                 f = bm.faces.new([q[0] for q in quad])
                 for loop, q in zip(f.loops, quad):
                     loop[uv_layer].uv = (q[1] * max(circumference / 1.4, 0.25), q[2] / 1.4)
+                    # Limbs inside the crown are in its shade; only the trunk sees the open sky.
+                    loop[colour] = (1.0, 1.0, 1.0, 1.0) if b.level == 0 else (0.4, 0.4, 0.4, 1.0)
 
 
 def leaf_cards(branches, sp, rng):
@@ -197,11 +202,60 @@ def leaf_cards(branches, sp, rng):
     return cards
 
 
+def frond_cards(branches, sp, rng):
+    """A conifer's limbs as whole fronds: two cards along each first-level branch, one lying with it and one turned
+    60 degrees about it, so its tiers read from any side and height."""
+    crown = Vector(sp.crown)
+    cards = []
+    for b in branches:
+        if b.level != 1 or b.length() < 0.6:
+            continue
+        start, end = b.points[0], b.points[-1]
+        d = (end - start).normalized()
+        flat = Vector((0, 0, 1)).cross(d)
+        if flat.length < 0.1:
+            continue
+        flat.normalize()
+        length = b.length() * 1.15
+        out = (start + end) / 2 - crown
+        out = out.normalized() if out.length > 0.01 else Vector((0, 0, 1))
+        for turn in (0.0, 60.0):
+            right = Quaternion(d, math.radians(turn + rng.uniform(-10, 10))) @ flat
+            width = length * rng.uniform(0.55, 0.7)
+            base = start - d * length * 0.05
+            corners = [base - right * width / 2, base + right * width / 2, base + right * width / 2 + d * length,
+                       base - right * width / 2 + d * length]
+            half = 0.0 if rng.random() < 0.5 else 0.5
+            uvs = [(half, 0.0), (half + 0.5, 0.0), (half + 0.5, 1.0), (half, 1.0)]
+            facing = d.cross(right).normalized()
+            if facing.z < 0:
+                facing = -facing
+            cards.append((corners, uvs, (out * 0.6 + facing * 0.4).normalized()))
+    return cards
+
+
 def grow_card(card, scale):
     """A leaf card scaled about its centre."""
     corners, uvs, normal = card
     centre = sum(corners, Vector((0, 0, 0))) / 4
     return [centre + (c - centre) * scale for c in corners], uvs, normal
+
+
+def card_colours(cards, rng):
+    """Per card (depth, pick, reach): depth is how far out it hangs against the outermost cards at its height, reach
+    how far out from the trunk against the widest card."""
+    centres = [sum(c[0], Vector((0, 0, 0))) / 4 for c in cards]
+    radius = [Vector((p.x, p.y)).length for p in centres]
+    widest = max(radius, default=1.0) or 1.0
+    top = max((p.z for p in centres), default=1.0)
+    out = []
+    for p, r in zip(centres, radius):
+        band = [q for q, pc in zip(radius, centres) if abs(pc.z - p.z) < 1.0]
+        depth = min(r / max(max(band), 0.3), 1.0) ** 0.8
+        # The crown's top is open to the sky even near the leader.
+        depth = max(depth, min(1.0, (p.z - top + 1.5) / 1.5))
+        out.append((depth, rng.random(), r / widest, 1.0))
+    return out
 
 
 def build(name, sp, seed, mid=False):
@@ -212,23 +266,31 @@ def build(name, sp, seed, mid=False):
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
+    colour = bm.loops.layers.float_color.new("Col")
     # The finest twigs hide inside the leaf sprays, whose pictures carry their own twigs.
-    tube_mesh(branches, bm, uv, lambda level: (10, 6, 4, 3)[min(level, 3)], 1 if mid else sp.levels - 1)
+    # A conifer's fronds carry their own stems, so only its trunk is a tube.
+    top = min(getattr(sp, "bark_levels", sp.levels - 1), 1 if mid else sp.levels - 1)
+    tube_mesh(branches, bm, uv, colour, lambda level: (10, 6, 4, 3)[min(level, 3)], top)
     bark_faces = len(bm.faces)
     cards = leaf_cards(branches, sp, rng)
     if mid:
         thin = random.Random(seed * 53 + 11)
-        cards = [grow_card(c, 1.6) for c in cards if thin.random() < 0.38]
+        cards = [grow_card(c, 1.6) for c in cards if thin.random() < 0.26]
+    # Fronds stay whole in the mid model: they are already its fewest, biggest cards.
+    if getattr(sp, "fronds", False):
+        cards = frond_cards(branches, sp, random.Random(seed * 71 + 5)) + cards
     card_normals = []
-    for corners, uvs, normal in cards:
+    for (corners, uvs, normal), rgba in zip(cards, card_colours(cards, random.Random(seed * 17 + 3))):
         verts = [bm.verts.new(c) for c in corners]
         f = bm.faces.new(verts)
         f.material_index = 1
         for loop, u in zip(f.loops, uvs):
             loop[uv].uv = u
+            loop[colour] = rgba
         card_normals.append(normal)
     bm.to_mesh(mesh)
     bm.free()
+    mesh.color_attributes.active_color = mesh.color_attributes["Col"]
     # Custom normals: bark keeps its smooth ones, leaf cards take the crown's.
     mesh.shade_smooth() if hasattr(mesh, "shade_smooth") else None
     normals = []
@@ -265,7 +327,8 @@ def main():
                 bpy.ops.object.select_all(action="DESELECT")
                 obj.select_set(True)
                 bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=True,
-                                          export_normals=True, export_materials="PLACEHOLDER")
+                                          export_normals=True, export_materials="EXPORT",
+                                          export_vertex_color="ACTIVE")
 
 
 main()

@@ -11,9 +11,11 @@ uniform sampler2D normals : filter_linear_mipmap, repeat_disable;
 uniform float translucency = 0.35;
 
 varying vec2 lod;
+varying vec3 variety;
 
 void vertex() {
 	lod = lod_range(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD);
+	variety = tree_variety(INSTANCE_CUSTOM.xyz);
 	if (lod_hidden(lod)) {
 		VERTEX = vec3(0.0);
 	}
@@ -24,7 +26,7 @@ void fragment() {
 		discard;
 	}
 	vec4 c = texture(picture, UV);
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * variety;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	// Normals were pictured in the tree's own space; the instance turns and scales it.
