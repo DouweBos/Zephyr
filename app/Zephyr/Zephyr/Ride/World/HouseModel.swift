@@ -24,7 +24,7 @@ nonisolated extension Scenery {
         out.wall.append(.box([w * 0.2, h + rise * 0.9, l * 0.28], size: [0.75, rise * 1.1, 0.75]))
         out.iron.append(.box([w * 0.2, h + rise * 1.46, l * 0.28], size: [0.9, 0.08, 0.9]))
 
-        let rows: [Float] = h > 4.6 ? [1.55, 4.15] : [1.55]
+        let rows: [Float] = h > 7.2 ? [1.55, 4.15, 6.75] : h > 4.6 ? [1.55, 4.15] : [1.55]
         for side: Float in [-1, 1] {
             // Long sides: windows in bays, a door in the middle bay below.
             let face = Facade(origin: [side * w / 2, 0, 0], normal: [side, 0, 0], right: [0, 0, -side])

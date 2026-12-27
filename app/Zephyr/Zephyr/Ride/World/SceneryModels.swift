@@ -17,12 +17,24 @@ nonisolated extension Scenery {
     static let poplar = poplarTree(detailed: true)
     static let poplarFar = poplarTree(detailed: false)
     static let rocks: [SceneryMeshes] = (0..<3).map(rock)
-    static let houses: [SceneryMeshes] = [
-        house(.init(width: 7, length: 10, height: 5.2)),
-        house(.init(width: 8, length: 7, height: 6, pitch: 0.5, shutters: true)),
-        house(.init(width: 6.5, length: 12, height: 3.4, pitch: 0.6)),
-        house(.init(width: 7.5, length: 9, height: 5.8, pitch: 0.4, shutters: true))
+    static let houseStyles: [HouseStyle] = [
+        .init(width: 7, length: 10, height: 5.2),
+        .init(width: 8, length: 7, height: 6, pitch: 0.5, shutters: true),
+        .init(width: 6.5, length: 12, height: 3.4, pitch: 0.6),
+        .init(width: 7.5, length: 9, height: 5.8, pitch: 0.4, shutters: true),
+        // Cottages: one storey under a steep roof.
+        .init(width: 6, length: 9, height: 3.1, pitch: 0.75),
+        // A harbour warehouse: long, tall, a low roof.
+        .init(width: 12, length: 16, height: 9.2, pitch: 0.3),
+        // Terraced town houses, shoulder to shoulder along the street: their length is their frontage.
+        .init(width: 8, length: 7, height: 8.4, pitch: 0.5),
+        .init(width: 8, length: 6, height: 6.0, pitch: 0.55, shutters: true),
+        .init(width: 9, length: 8, height: 7.6, pitch: 0.35, shutters: true)
     ]
+    static let houses: [SceneryMeshes] = houseStyles.map(house)
+    static let cottages = [2, 4]
+    static let warehouse = 5
+    static let townHouses = [6, 7, 8]
     static let windmill = makeWindmill()
     static let lighthouse = makeLighthouse()
 

@@ -176,33 +176,34 @@ nonisolated enum Scenery {
         return m
     }
 
-    /// Houses along the roads near junctions, side-on to the road.
+    /// Houses here and there along the roads round the towns, side-on to the road; the cores are terraced instead.
     static func villages(_ key: TileKey, map: WorldMap, rng: inout SeededRandom, into out: inout SceneryMeshes) {
-        let cell = 34.0, count = Int(key.size / cell), towns = map.towns
+        let cell = 34.0, count = Int(key.size / cell)
         for j in 0..<count {
             for i in 0..<count {
                 let x = key.minX + (Double(i) + 0.5) * cell, y = key.minY + (Double(j) + 0.5) * cell
-                let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<houses.count, using: &rng)
-                guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.roadsideM > 14, road.roadsideM < 24,
-                      towns.contains(where: { hypot($0.x - x, $0.y - y) < 420 })
-                        || map.island(x: x, y: y)?.cover(x: x, y: y) == .village else { continue }
+                let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<997, using: &rng)
+                guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.roadsideM > 14, road.roadsideM < 24 else { continue }
+                let town = settlement(x: x, y: y)
+                guard town != nil || map.island(x: x, y: y)?.cover(x: x, y: y) == .village, !inTownCore(x: x, y: y) else { continue }
                 let h = map.terrain(x: x, y: y)
                 guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18, !nearLandmark(x: x, y: y) else { continue }
+                let variant = scatteredHouse(town?.kind ?? .village, pick: pick)
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
-                out.place(.house, variant: pick, houses[pick], transform: transform)
+                out.place(.house, variant: variant, houses[variant], transform: transform)
             }
         }
+        terraces(key, map: map, into: &out)
     }
 
     /// Lamp posts and low stone walls along the village roads, on alternate sides, so the streets read as streets.
     static func streetFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        let towns = map.towns
         for road in map.roads {
             let s = road.samples
             for i in stride(from: 1, to: s.count - 1, by: 3) {
                 let a = s[i], b = s[i + 1]
                 guard a.x >= key.minX, a.x < key.minX + key.size, a.y >= key.minY, a.y < key.minY + key.size, a.elevationM > 1.5,
-                      towns.contains(where: { hypot($0.x - a.x, $0.y - a.y) < 380 && hypot($0.x - a.x, $0.y - a.y) > 30 })
+                      settlements.contains(where: { hypot($0.x - a.x, $0.y - a.y) < min(380, $0.spreadM) && hypot($0.x - a.x, $0.y - a.y) > 30 })
                 else { continue }
                 let heading = Float(atan2(b.y - a.y, b.x - a.x))
                 // Lanes have no footpath: the posts and walls stand closer in.
@@ -215,6 +216,8 @@ nonisolated enum Scenery {
                 var post = place(0, 0, 0, turn: turn, scale: 1)
                 post.columns.3 = SIMD4(base + right * (hw + (lane ? 1.1 : 2.55)), 1)
                 out.place(.lampPost, lampPost, transform: post)
+                // Walls line the lanes out of town; in the core the houses front the street.
+                guard !inTownCore(x: a.x, y: a.y) else { continue }
                 var wall = place(0, 0, 0, turn: heading, scale: 1)
                 wall.columns.3 = SIMD4(base - right * (hw + (lane ? 1.9 : 3.3)), 1)
                 out.place(.stoneWall, stoneWall, transform: wall)

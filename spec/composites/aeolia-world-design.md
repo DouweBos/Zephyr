@@ -50,7 +50,7 @@ West to east, each with its own ground cover, roads, buildings and landmark:
 - **Pinewood:** narrow gravel tracks, 4.2 m wide, pale crushed stone with two wheel tracks, a grass strip up the crown and loose edges, winding through the trees.
 - **Saltmarsh:** the boardwalk, a 4.4 m deck of planks with posts and rails, over still marsh water.
 - **Massif:** hairpins stacked up the steep faces; the north side climbs steadily round the mountain.
-- **Towns:** paved centres (cobbles or bricks), lamp posts and walls, houses facing the street.
+- **Towns:** paved centres (cobbles or bricks), lamp posts, terraces of tall town houses shoulder to shoulder along the streets of the harbours, the market town and the villages (painted fronts in Zephyr World), warehouses by the harbours; cottages and farms in hamlets and on the outskirts, stone walls along the lanes out of town.
 - **Structures** (planned): bridges over the canals and inlets, a viaduct across a valley on the Ridgeway, a short tunnel under the col's summit ridge.
 
 ### Climb islands and bridges
@@ -131,7 +131,7 @@ Status: observed
 | New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | built |
 | The 23-route portfolio | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
-| Town variety: house types, church, market square, harbour | planned |
+| Town variety: harbour, market, village and hamlet characters; terraced streets, town houses, warehouses, cottages; painted fronts in Zephyr World | built |
 | Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
 | Vineyards ground cover | planned |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery (forest to the tree line, kilometre stones, hairpin signs, summit stations), training on steady stretches; a kerbless lane for the Koppenberg still to come |
@@ -187,4 +187,4 @@ Status: observed
 
 - Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
-- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TownScenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`

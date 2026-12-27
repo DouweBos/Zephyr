@@ -48,3 +48,27 @@ struct LandmarkTests {
     }
   }
 }
+
+/// The towns spec/composites/aeolia-world-design.md describes: harbours, the market town, villages and hamlets.
+struct TownTests {
+  private let world = WorldMap.aeolia
+
+  @Test func everyTownIsAJunctionAndTheHarboursAreOnTheSea() throws {
+    for town in Town.aeolia {
+      let junction = try #require(world.junction(town.junction), "\(town.junction)")
+      if town.kind == .harbour { #expect(junction.elevationM < 6, "\(junction.name)") }
+    }
+    #expect(Set(Town.aeolia.map(\.kind)) == Set(Town.Kind.allCases))
+    #expect(Set(Town.aeolia.map(\.junction)).count == Town.aeolia.count)
+  }
+
+  @Test func townCoresDontRunTogether() throws {
+    for town in Town.aeolia where town.coreM > 0 {
+      let junction = try #require(world.junction(town.junction))
+      for other in Town.aeolia where other.junction != town.junction && other.coreM > 0 {
+        let o = try #require(world.junction(other.junction))
+        #expect(hypot(o.x - junction.x, o.y - junction.y) > town.coreM, "\(town.junction) runs into \(other.junction)")
+      }
+    }
+  }
+}

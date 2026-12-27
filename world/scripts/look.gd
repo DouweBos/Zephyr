@@ -232,7 +232,7 @@ static func tree_lod(m: ShaderMaterial) -> void:
 
 ## Instances `mesh` at `placed`, cell by cell, each tree going over to `far` (if any) past LOD_DISTANCE; far trees cast
 ## no shadow, beyond the sun's shadow distance as they mostly are.
-static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool) -> void:
+static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool, painted := false) -> void:
 	var cells := {}
 	for t: Transform3D in placed:
 		var key := Vector2i(floori(t.origin.x / LOD_CELL), floori(t.origin.z / LOD_CELL))
@@ -240,7 +240,7 @@ static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, 
 			cells[key] = []
 		cells[key].append(t)
 	for key in cells:
-		var near := _multimesh(mesh, cells[key], shadows and far == null)
+		var near := _multimesh(mesh, cells[key], shadows and far == null, painted)
 		parent.add_child(near)
 		if far == null:
 			continue
@@ -254,9 +254,16 @@ static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, 
 		parent.add_child(_multimesh(far, cells[key], false))
 
 
-static func _multimesh(mesh: Mesh, placed: Array, shadows: bool) -> MultiMeshInstance3D:
+## Limewash colours for house fronts, picked by where each house stands.
+const FACADES := [Color(1.12, 1.12, 1.1), Color(1.08, 1.0, 0.82), Color(1.1, 0.86, 0.56), Color(1.08, 0.83, 0.78),
+	Color(0.8, 0.9, 1.0), Color(0.86, 0.96, 0.76), Color(1.02, 0.72, 0.56), Color(0.76, 0.74, 0.71)]
+
+
+static func _multimesh(mesh: Mesh, placed: Array, shadows: bool, painted := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# Painted walls take each instance's colour (the wall material multiplies it in).
+	mm.use_colors = painted
 	# Each tree's position, by which its shaders cross over to the impostor.
 	mm.use_custom_data = true
 	mm.mesh = mesh
@@ -265,6 +272,9 @@ static func _multimesh(mesh: Mesh, placed: Array, shadows: bool) -> MultiMeshIns
 		var t: Transform3D = placed[i]
 		mm.set_instance_transform(i, t)
 		mm.set_instance_custom_data(i, Color(t.origin.x, t.origin.y, t.origin.z))
+		if painted:
+			var pick := absi(int(t.origin.x * 0.37) * 31 + int(t.origin.z * 0.29) * 17) % FACADES.size()
+			mm.set_instance_color(i, FACADES[pick])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

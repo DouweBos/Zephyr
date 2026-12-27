@@ -208,7 +208,9 @@ func _part_material(part: String) -> Material:
 		"rock":
 			return Look.pbr("rock_face_03", "2k", 4.0, true)
 		"wall":
-			return Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
+			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
+			plaster.vertex_color_use_as_albedo = true
+			return plaster
 		"roof":
 			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
 		"iron", "glass":
@@ -299,7 +301,7 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var placed := []
 	for t: Transform3D in placements:
 		placed.append(Transform3D(t.basis * fit, t.origin))
-	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true)
+	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind == Kind.HOUSE)
 
 
 func _add_rider(p: LinkReaderScript.Payload) -> void:
