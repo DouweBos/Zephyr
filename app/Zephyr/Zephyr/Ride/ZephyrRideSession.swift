@@ -2,7 +2,8 @@
 // Zephyr
 //
 // One Zephyr Ride: moves the rider along a route or freely round the island from their power, tells the trainer the
-// road's gradient or the workout's target (ERG), records, and saves an activity with the distance and climbing.
+// road's gradient and surface or the workout's target (ERG), shakes the bike for the surface where the trainer can,
+// records, and saves an activity with the distance and climbing.
 
 import Foundation
 import Observation
@@ -41,6 +42,7 @@ final class ZephyrRideSession {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastSecond = Date.now
     @ObservationIgnored private var lastGrade: Double?
+    @ObservationIgnored private var lastCrr: Double?
     @ObservationIgnored private var lastTarget: Int?
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
@@ -76,6 +78,9 @@ final class ZephyrRideSession {
         return (junction.name, freeRide.metresToJunction(from: distance))
     }
     var grade: Double { route.smoothedGrade(at: distance) }
+    /// The stretch of road under the rider: its surface and, for a named sector, its name.
+    var stretch: SurfaceStretch? { route.stretch(at: distance) }
+    var surface: RoadSurface { stretch?.surface ?? .asphalt }
     var upcomingClimb: Climb? { route.climb(near: distance) }
     var title: String { template?.name ?? route.name }
     /// ERG holds the workout's target; otherwise the trainer rides the road.
@@ -99,6 +104,9 @@ final class ZephyrRideSession {
     func tick(dt: Double, now: Date = .now) {
         guard phase == .riding, !isPaused else { return }
         let before = route.elevation(at: distance)
+        // The surface under the wheels sets the rolling resistance.
+        var physics = physics
+        physics.crr = surface.crr
         speed = physics.advance(speed: speed, power: metrics.power ?? 0, grade: grade, dt: dt)
         distance += speed * dt
         growRoad()
@@ -119,6 +127,7 @@ final class ZephyrRideSession {
             if player.isFinished { return finish() }
         }
         pushTrainer()
+        trainer.setRoadFeel(RoadFeel.on(surface, speed: speed))
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
@@ -142,7 +151,10 @@ final class ZephyrRideSession {
         if isPaused { speed = 0 }
         lastTarget = nil
         lastGrade = nil
-        if isPaused { trainer.setTargetPower(nil) } else { pushTrainer() }
+        if isPaused {
+            trainer.setTargetPower(nil)
+            trainer.setRoadFeel(.off)
+        } else { pushTrainer() }
     }
 
     func toggleErg() {
@@ -172,6 +184,7 @@ final class ZephyrRideSession {
         guard phase == .riding else { return }
         ticker?.cancel()
         trainer.setTargetPower(nil)
+        trainer.setRoadFeel(.off)
         phase = .finished
         guard recorder.seconds >= 60 else { return }
         var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
@@ -184,6 +197,7 @@ final class ZephyrRideSession {
     func discard() {
         ticker?.cancel()
         trainer.setTargetPower(nil)
+        trainer.setRoadFeel(.off)
         phase = .finished
     }
 
@@ -197,10 +211,12 @@ final class ZephyrRideSession {
             trainer.setTargetPower(target)
         } else {
             let simulated = (grade * difficulty * 1000).rounded() / 1000
-            guard lastGrade.map({ abs($0 - simulated) >= 0.002 }) ?? true else { return }
+            let crr = surface.crr
+            guard lastGrade.map({ abs($0 - simulated) >= 0.002 }) ?? true || lastCrr != crr else { return }
             lastGrade = simulated
+            lastCrr = crr
             lastTarget = nil
-            trainer.setSimulatedGrade(simulated)
+            trainer.setSimulation(grade: simulated, crr: crr)
         }
     }
 }

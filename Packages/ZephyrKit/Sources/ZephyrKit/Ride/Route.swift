@@ -66,6 +66,8 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   public let climbs: [Climb]
   /// The roads ridden, in order, when the route was built from the island's network.
   public var traversals: [Traversal] = []
+  /// What the road is made of, end to end in route metres; empty means asphalt all the way.
+  public var surfaces: [SurfaceStretch] = []
 
   public static let spacing = 10.0
 

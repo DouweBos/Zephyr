@@ -29,6 +29,8 @@ nonisolated public struct Road: Hashable, Sendable, Identifiable {
   public let from: String
   public let to: String
   public let samples: [RoadSample]
+  /// What it's made of, end to end from `from`, in metres (sample index × `Route.spacing`).
+  public internal(set) var surfaces: [SurfaceStretch] = []
   public var lengthM: Double { Double(samples.count - 1) * Route.spacing }
 }
 
@@ -141,7 +143,9 @@ nonisolated enum RoadBuilder {
       let heights = plan.steady ? steadyProfile(line, start: a.elevationM, end: b.elevationM)
         : profile(line, start: a.elevationM, end: b.elevationM)
       let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
-      return Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
+      var road = Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
+      road.surfaces = SurfaceLayout.stretches(for: road)
+      return road
     }
   }
 

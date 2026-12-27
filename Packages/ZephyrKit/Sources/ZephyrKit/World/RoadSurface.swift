@@ -1,0 +1,168 @@
+import Foundation
+
+/// What a stretch of road is made of: how much it holds the tyres back and how hard it shakes the bike.
+nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Identifiable {
+  case asphalt = 0, worn, cobbles, gravel, bricks, boardwalk
+
+  public var id: UInt8 { rawValue }
+
+  public var title: String {
+    switch self {
+    case .asphalt: "Asphalt"
+    case .worn: "Rough asphalt"
+    case .cobbles: "Cobbles"
+    case .gravel: "Gravel"
+    case .bricks: "Bricks"
+    case .boardwalk: "Boardwalk"
+    }
+  }
+
+  public var symbol: String {
+    switch self {
+    case .asphalt: "road.lanes"
+    case .worn: "road.lanes"
+    case .cobbles: "square.grid.3x3.fill"
+    case .gravel: "circle.dotted"
+    case .bricks: "square.grid.3x2.fill"
+    case .boardwalk: "rectangle.split.3x1"
+    }
+  }
+
+  /// Coefficient of rolling resistance for 25–28 mm road tyres (spec/engine/ride-simulation.md, Parameters).
+  public var crr: Double {
+    switch self {
+    case .asphalt: 0.004
+    case .boardwalk: 0.005
+    case .worn: 0.006
+    case .bricks: 0.006
+    case .cobbles: 0.011
+    case .gravel: 0.012
+    }
+  }
+}
+
+/// A stretch of one surface along a road or route, in metres.
+nonisolated public struct SurfaceStretch: Hashable, Sendable {
+  public let startM: Double
+  public let endM: Double
+  public let surface: RoadSurface
+  /// A sector's own name, as famous cobbled climbs and gravel sectors have.
+  public let name: String?
+
+  public init(startM: Double, endM: Double, surface: RoadSurface, name: String? = nil) {
+    self.startM = startM
+    self.endM = endM
+    self.surface = surface
+    self.name = name
+  }
+
+  public var lengthM: Double { endM - startM }
+}
+
+/// Where Aeolia's roads aren't smooth asphalt: paved village centres, a cobbled climb, gravel through the pines, a
+/// boardwalk over the saltmarsh, and rough patches on the quieter roads, the same every time.
+nonisolated enum SurfaceLayout {
+  /// Village centres paved round their junctions, out to this far along each road.
+  static let villageCentres: [String: (surface: RoadSurface, metres: Double)] = [
+    "market": (.cobbles, 260), "havenmouth": (.cobbles, 220), "windmill-corner": (.bricks, 240),
+    "polder-cross": (.bricks, 200), "north-bay": (.bricks, 180),
+  ]
+
+  struct Sector {
+    /// Share of the road from its `from` end.
+    let from: Double
+    let to: Double
+    let surface: RoadSurface
+    var name: String?
+  }
+
+  static let sectors: [String: [Sector]] = [
+    "Harbour Hill": [Sector(from: 0.66, to: 0.92, surface: .cobbles, name: "Harbour Setts")],
+    "Old Salt Road": [Sector(from: 0.28, to: 0.48, surface: .cobbles, name: "Salters' Pavé")],
+    "Saltmarsh Lane": [Sector(from: 0.36, to: 0.58, surface: .boardwalk, name: "Marsh Boardwalk")],
+    // The polders' steepest wall: a cobbled climb out of the canal.
+    "Canal Road": [Sector(from: 0.14, to: 0.5, surface: .bricks), Sector(from: 0.53, to: 0.83, surface: .cobbles, name: "Cobbler's Wall")],
+    "Pine Road": [Sector(from: 0.08, to: 0.92, surface: .gravel, name: "Pinewood Gravel")],
+    "Ridgeway": [Sector(from: 0.2, to: 0.48, surface: .gravel, name: "Ridgeway Strade"),
+                 Sector(from: 0.6, to: 0.86, surface: .gravel, name: "Beacon Track")],
+    "Valley Road": [Sector(from: 0.3, to: 0.7, surface: .gravel)],
+  ]
+
+  /// Roads keep their asphalt where nothing else is laid; quieter roads get rough patches from the seed.
+  static let patchedRoads: Set<String> = ["North Coast Road", "Long Dyke", "Cliff Road", "East Coast Road", "Bay Road",
+                                          "Harbour Road"]
+
+  /// A road's surfaces from its `from` end, covering it end to end with no gaps.
+  static func stretches(for road: Road) -> [SurfaceStretch] {
+    let length = road.lengthM
+    var laid: [SurfaceStretch] = []
+    if patchedRoads.contains(road.name) {
+      var rng = SeededRandom(seed: 0x5EED_0000 &+ UInt64(road.id))
+      var at = Double.random(in: 300...900, using: &rng)
+      while at < length - 400 {
+        let span = Double.random(in: 150...450, using: &rng)
+        laid.append(SurfaceStretch(startM: at, endM: min(length, at + span), surface: .worn))
+        at += span + Double.random(in: 800...2200, using: &rng)
+      }
+    }
+    for sector in sectors[road.name] ?? [] {
+      laid.append(SurfaceStretch(startM: sector.from * length, endM: sector.to * length, surface: sector.surface,
+                                 name: sector.name))
+    }
+    if let centre = villageCentres[road.from] {
+      laid.append(SurfaceStretch(startM: 0, endM: min(length / 2, centre.metres), surface: centre.surface))
+    }
+    if let centre = villageCentres[road.to] {
+      laid.append(SurfaceStretch(startM: max(length / 2, length - centre.metres), endM: length, surface: centre.surface))
+    }
+    return cover(laid, length: length)
+  }
+
+  /// Later stretches win where they overlap; asphalt fills the rest.
+  static func cover(_ laid: [SurfaceStretch], length: Double) -> [SurfaceStretch] {
+    let cuts = Set([0, length] + laid.flatMap { [$0.startM, $0.endM] }).filter { $0 >= 0 && $0 <= length }.sorted()
+    var out: [SurfaceStretch] = []
+    for (a, b) in zip(cuts, cuts.dropFirst()) where b - a > 0.01 {
+      let mid = (a + b) / 2
+      let top = laid.last { $0.startM <= mid && mid < $0.endM }
+      let surface = top?.surface ?? .asphalt, name = top?.name
+      if let last = out.last, last.surface == surface, last.name == name {
+        out[out.count - 1] = SurfaceStretch(startM: last.startM, endM: b, surface: surface, name: name)
+      } else {
+        out.append(SurfaceStretch(startM: a, endM: b, surface: surface, name: name))
+      }
+    }
+    return out
+  }
+}
+
+extension Road {
+  /// The surface at `metres` from the road's `from` end.
+  public func surface(at metres: Double) -> RoadSurface { stretch(at: metres)?.surface ?? .asphalt }
+
+  public func stretch(at metres: Double) -> SurfaceStretch? {
+    surfaces.first { metres >= $0.startM && metres < $0.endM } ?? (metres >= lengthM ? surfaces.last : nil)
+  }
+}
+
+extension Route {
+  /// The stretch under the rider.
+  public func stretch(at distanceM: Double) -> SurfaceStretch? {
+    let d = wrap(distanceM)
+    var low = 0, high = surfaces.count - 1
+    while low <= high {
+      let mid = (low + high) / 2
+      if d < surfaces[mid].startM { high = mid - 1 } else if d >= surfaces[mid].endM { low = mid + 1 } else { return surfaces[mid] }
+    }
+    return nil
+  }
+
+  public func surface(at distanceM: Double) -> RoadSurface { stretch(at: distanceM)?.surface ?? .asphalt }
+
+  /// Metres of each surface round the route, roughest first; asphalt left out.
+  public var surfaceShares: [(surface: RoadSurface, metres: Double)] {
+    var total: [RoadSurface: Double] = [:]
+    for stretch in surfaces where stretch.surface != .asphalt { total[stretch.surface, default: 0] += stretch.lengthM }
+    return total.map { ($0.key, $0.value) }.sorted { $0.metres > $1.metres }
+  }
+}

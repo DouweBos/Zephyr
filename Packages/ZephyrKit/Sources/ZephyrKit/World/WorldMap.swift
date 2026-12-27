@@ -138,11 +138,26 @@ nonisolated public final class WorldMap: Sendable {
   /// A ride along these roads in order, as a route.
   public func route(id: String, name: String, style: RouteStyle, through traversals: [Traversal], isLoop: Bool) -> Route {
     var samples: [RoadSample] = []
+    var laid: [SurfaceStretch] = []
     for traversal in traversals {
       let next = self.samples(traversal)
+      let offset = Double(max(0, samples.count - 1)) * Route.spacing
+      let road = roads[traversal.road]
+      for stretch in road.surfaces {
+        let a = traversal.forward ? stretch.startM : road.lengthM - stretch.endM
+        let b = traversal.forward ? stretch.endM : road.lengthM - stretch.startM
+        laid.append(SurfaceStretch(startM: offset + a, endM: offset + b, surface: stretch.surface, name: stretch.name))
+      }
       samples += samples.isEmpty ? next : Array(next.dropFirst())
     }
-    return Route(id: id, name: name, style: style, samples: samples, isLoop: isLoop)
+    var route = Route(id: id, name: name, style: style, samples: samples, isLoop: isLoop)
+    // Resampling stretches the samples' metres a fraction to the route's; the stretches follow.
+    let scale = route.lengthM / max(1, Double(samples.count - 1) * Route.spacing)
+    let scaled = laid.sorted { $0.startM < $1.startM }.map {
+      SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name)
+    }
+    route.surfaces = SurfaceLayout.cover(scaled, length: route.lengthM)
+    return route
   }
 
   /// Junction ids in order round a loop, as the roads joining each to the next.

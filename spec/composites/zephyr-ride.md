@@ -49,7 +49,8 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | No trainer | Route picker usable; Start reads "Pair a trainer to ride" and opens pairing |
-| Free ride (SIM) | The trainer follows the gradient; speed comes from power and gradient |
+| Free ride (SIM) | The trainer follows the gradient and the surface's rolling resistance; speed comes from power, gradient and surface |
+| Rough surface | Cobbles, gravel, bricks, boardwalk or rough asphalt slow the rider; a Tacx NEO shakes the bike for it |
 | Workout (ERG) | The trainer holds the target; the world moves at the speed that power gives on the gradient |
 | All-out step | Trainer released, as in the indoor ride |
 | Paused | The world stops; the trainer is released |
@@ -64,6 +65,7 @@ Status: observed
 - [Mac] Given free ride, when the rider nears a junction, then the road ahead grows the way they chose to turn (straight on unless they picked left or right), and what they've ridden stays put. test `ZephyrRideTests.swift#aFreeRideGrowsTheRoadTheWayTheRiderTurns`
 - [Mac] Given free ride, when the gradient changes, then the trainer's simulated grade follows it, smoothed over the next 50 m; in a workout the trainer holds the target until the rider switches to riding the road. test `ZephyrRideTests.swift#freeRideSimulatesTheGradeAndAWorkoutHoldsItsTarget`
 - [Mac] Given power, when the ride runs, then the rider moves along the road at the speed the power model gives. test `ZephyrRideTests.swift#powerMovesTheRiderAlongTheRoad`
+- [Mac] Given a stretch of cobbles, gravel, bricks, boardwalk or rough asphalt, when the rider rides it, then its Crr slows them and goes to the trainer with the grade, and the road feel for it and their speed goes to the trainer; pausing turns the road feel off. test `ZephyrRideTests.swift#theSurfaceSetsRollingResistanceAndRoadFeel`
 - [Mac] Given a bend, when a rider rides through it, then rider and bike lean into it together by the angle that balances the turn, atan(v²/(g·r)) with r from the road's heading 6 m either side, never past 35° (a dry road's grip runs out near 38°), rolling in and out with a 0.35 s time constant; each rider of the group leans for their own stretch of road, and both worlds draw it from the same transforms. test `CorneringLeanTests.swift#leansByTheAngleThatBalancesTheTurn`, test `CorneringLeanTests.swift#neverLeansPastTheTyresGrip`, test `CorneringLeanTests.swift#rollsIntoTheBendSmoothly`, test `CorneringLeanTests.swift#readsTheRoadsCurvature`
 - [Mac] Given a workout, when it's matched to a route, then its hard intervals fall on climbs where the route has them. test `RideTests.swift#hardIntervalsLandOnClimbs`
 - [Mac] Given the ride, when it's saved, then it's a normal activity (load, NP, power curve) with its distance and climbing, which the plan counts. test `ZephyrRideTests.swift#aSavedRideKeepsItsDistanceAndClimbing`

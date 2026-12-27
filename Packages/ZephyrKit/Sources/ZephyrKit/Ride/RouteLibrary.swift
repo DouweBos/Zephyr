@@ -35,6 +35,11 @@ nonisolated public enum RouteLibrary {
     Plan(id: "island-tour", name: "Island Tour", style: .alpine,
          stops: ["havenmouth", "saltpans", "polder-cross", "north-dyke", "north-bay", "col", "east-bay", "east-cross",
                  "lighthouse", "havenmouth"]),
+    // Surface routes: a cobbled classic through the polders and a gravel loop through the pines.
+    Plan(id: "polder-classic", name: "Polder Classic", style: .coast,
+         stops: ["polder-cross", "windmill-corner", "market", "havenmouth", "saltpans", "polder-cross"]),
+    Plan(id: "pinewood-gravel", name: "Pinewood Gravel", style: .hills,
+         stops: ["beech-crossing", "ridge-foot", "east-cross", "market", "beech-crossing"]),
   ]
 
   public static let all: [Route] = plans.compactMap { plan in

@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import ZephyrKit
 
 @MainActor
 @Observable
@@ -15,6 +16,10 @@ final class MockTrainer: TrainerControlling {
     private(set) var connectedHeartRate: String?
     @ObservationIgnored private(set) var target: Int?
     @ObservationIgnored private(set) var grade: Double?
+    @ObservationIgnored private(set) var crr: Double?
+    /// The last road feel asked for, so tests can read it; the mock KICKR can't shake, like the real one.
+    @ObservationIgnored private(set) var roadFeel = RoadFeel.off
+    var supportsRoadFeel: Bool { false }
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(connected: Bool = false) {
@@ -62,9 +67,14 @@ final class MockTrainer: TrainerControlling {
     }
 
     /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
-    func setSimulatedGrade(_ grade: Double) {
+    func setSimulation(grade: Double, crr: Double) {
         target = nil
         self.grade = grade
+        self.crr = crr
+    }
+
+    func setRoadFeel(_ feel: RoadFeel) {
+        roadFeel = feel
     }
 
     /// Holds the reported numbers still, so tests can ride a known effort.

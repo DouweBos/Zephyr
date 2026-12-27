@@ -1,6 +1,6 @@
 # Ride simulation
 
-How Zephyr Ride turns watts into speed on a road, rides a group of riders round you with the draft each gives the others, generates its island and the roads and routes across it, tells the trainer what gradient to simulate, and fits a workout to a route. Everything runs on the device in ZephyrKit, offline.
+How Zephyr Ride turns watts into speed on a road, rides a group of riders round you with the draft each gives the others, generates its island and the roads and routes across it and what each road is made of, tells the trainer what gradient and surface to simulate and how hard to shake the bike, and fits a workout to a route. Everything runs on the device in ZephyrKit, offline.
 
 **Level:** engine<br>
 **Used by:** [Zephyr Ride](../composites/zephyr-ride.md)
@@ -14,9 +14,12 @@ Status: observed
 - **The group:** seven bots with seeded weights (58–86 kg), FTPs (2.6–4.3 W/kg) and habits ride the same power model with their own draft. Within 150 m of you they ride with you, each settling at their own spot round you (one on the wheel ahead, others ahead and behind), the group stretching out on climbs; they answer a change in your speed after 0.4–1.2 s. Each bot can surge to 160% of FTP while their W′ lasts (18 kJ, won back at 40% of the power they ride under FTP), then only holds 95% of FTP, so the weaker ones are dropped on climbs and attacks; further off, they ride their own pace (55–75% of FTP on the flat, harder uphill, easing downhill and coasting down steep descents) until the road brings them back within reach. Riders keep to the right-hand half of the road, steer onto a wheel in front, out round one they're closing on and never into someone alongside; nobody rides through a wheel in front. You steer onto the wheel ahead as well, as in Zwift. The same seed gives the same ride (convention: Zephyr).
 - **The island:** Aeolia, a height field from fixed-seed noise: an island about 25 by 21 km with a wandering coastline, polders in the west at 5.5 m behind their dykes, rolling hills (about 20–210 m) in the middle and a mountain massif in the north-east rising past 1,000 m with ridged crests (convention: Zephyr).
 - **Roads:** 21 roads drawn between 13 junctions as Catmull-Rom splines through hand-placed bends, sampled evenly every 10 m. A road's height is the ground under it smoothed over ±200 m, pinned to its junctions' heights (each the average ground round the junction) and held under 10% by clamping passes that ease each change of grade. Pass roads climb at an even grade through hairpins instead. The ground is levelled to the road out to 9 m either side and eases back to the hillside like a cutting or a bank (convention: Zephyr).
-- **Routes:** twelve named loops, each a list of junctions joined by the roads between them, resampled evenly so the loop closes on itself; laps follow on. Climbs are stretches averaging 3% or more over at least 400 m (convention: Zephyr).
+- **Surfaces:** each road is asphalt end to end except where something else is laid, the same every time: village centres paved for the last 180–260 m into Market Square and Havenmouth (cobbles) and Windmill Corner, Polder Cross and North Bay (bricks); named sectors on set shares of their roads: the Cobbler's Wall (a cobbled climb of about 5–6% out of the canal on Canal Road, after a brick stretch), the Harbour Setts on Harbour Hill, the Salters' Pavé on the Old Salt Road, the Marsh Boardwalk on Saltmarsh Lane, the Pinewood Gravel down Pine Road, the Ridgeway Strade and Beacon Track on the Ridgeway, and gravel up the Valley Road; and rough asphalt patches of 150–450 m every 0.8–2.2 km on six quieter roads, placed by a seeded generator per road. A route carries its roads' stretches in its own metres (convention: Zephyr).
+- **Rolling resistance by surface:** the surface under the rider sets Crr in the power model, so cobbles and gravel slow a steady power [E7] [E8] [E9]; the same Crr goes to the trainer in SIM, so the legs feel it too. Rough surfaces lose energy to vibration that grows with speed; Zephyr folds that into one Crr per surface, set for 25–30 km/h [E10] [E11] (unreviewed).
+- **Road feel:** on a trainer that can shake the bike (Tacx NEO), the surface is sent as a vibration: the NEO's closest surface type (cobbles as hard cobblestones, gravel, bricks as brick road, the boardwalk as wooden boards, rough asphalt as off-road) at a strength by surface relative to cobbles from measured bike vibration (gravel and the boardwalk about half, bricks about a third, rough asphalt about a quarter) [E12] [E13] [E14], rising linearly with speed to its peak at 30 km/h [E15], in 5% steps, sent once a second only when it changes, and off when stopped, paused or on asphalt. Peaks stay at or under 55% of the trainer's range, as open implementations find 50% already intense (convention: Zephyr). FTMS has no vibration command, so other trainers feel the surface only through Crr.
+- **Routes:** fourteen named loops, each a list of junctions joined by the roads between them, resampled evenly so the loop closes on itself; laps follow on. Climbs are stretches averaging 3% or more over at least 400 m (convention: Zephyr).
 - **Free ride:** an open route that starts on a road and grows 400 m before each junction by the rider's turn: the departure turning sharpest left, the one most nearly straight on, or the sharpest right; turning back is only for dead ends. What's been ridden never changes (convention: Zephyr).
-- **Trainer:** in free ride the trainer gets FTMS indoor bike simulation (grade, wind 0, Crr, CdA), with the grade scaled by a trainer difficulty of 50% by default (convention: Zwift's default) and the wind resistance cut by the rider's draft (rounded to 5%), so a wheel feels easier under the legs as it does on the road; in a workout it stays in ERG (unreviewed).
+- **Trainer:** in free ride the trainer gets FTMS indoor bike simulation (grade, wind 0, the surface's Crr, CdA), resent when the grade moves 0.2% or the surface changes, with the grade scaled by a trainer difficulty of 50% by default (convention: Zwift's default) and the wind resistance cut by the rider's draft (rounded to 5%), so a wheel feels easier under the legs as it does on the road; in a workout it stays in ERG (unreviewed).
 - **Route workouts:** the workout's intervals are laid along the route by the distance the rider will cover at each step's target power. The route and starting point are chosen to maximise the share of hard-interval time on climbs of at least 3% (convention: Zephyr).
 
 ## Parameters
@@ -26,7 +29,17 @@ Status: observed
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
 | CdA | 0.32 m² (hoods) | unreviewed |
-| Crr | 0.004 (road tyres on asphalt) | unreviewed |
+| Crr, asphalt | 0.004 (25–28 mm road tyres) | [E7]; Zwift's pavement value too [E16] |
+| Crr, boardwalk | 0.005 | unreviewed: smooth boards taken as asphalt, the joints left to the road feel; no measurement found |
+| Crr, rough asphalt | 0.006 | inferred from [E10] [E11]: chip seal raises Crr |
+| Crr, bricks | 0.006 | inferred from [E11]: klinkers about a quarter as rough as cobbles |
+| Crr, cobbles | 0.011 | [E8] (0.0099–0.0113 at 3–5 bar on a bench that reads asphalt at 0.0057–0.0073) |
+| Crr, gravel | 0.012 | inferred from [E9] (gravel about 3× asphalt) and [E16] |
+| Village centres | cobbles or bricks for 180–260 m into five junctions | convention: Zephyr |
+| Rough patches | 150–450 m, every 0.8–2.2 km, on six roads, seed per road | convention: Zephyr |
+| Road feel peak | cobbles 55%, gravel 25%, boardwalk 25%, bricks 20%, rough asphalt 15% | ratios [E12] [E13] [E14]; scale convention: Zephyr |
+| Road feel speed | 20% of the peak at walking pace, rising linearly to all of it at 30 km/h; off under 1 m/s | [E15]; floor convention: Zephyr |
+| Road feel steps | 5%, at most once a second, only on change | convention: Zephyr (each extra page can feel like a resistance spike on a NEO) |
 | Drivetrain efficiency | 97.5% | unreviewed |
 | Bike mass | 8 kg (rider mass from the profile) | unreviewed |
 | Air density | 1.225 kg/m³ | unreviewed |
@@ -81,6 +94,12 @@ Status: observed
 - [Engine] Given a route, when the trainer's grade is read, then it changes smoothly along a road and by less than 2.5% per 10 m over a crest at a junction. test `RideTests.swift#gradeIsSmoothedOverTheRoadAhead`
 - [Engine] Given a threshold workout and hilly routes, when it's matched, then most of the hard time falls on climbs. test `RideTests.swift#hardIntervalsLandOnClimbs`
 - [Engine] Given a grade, when the trainer is sent it, then it's an FTMS indoor bike simulation command. test `RideTests.swift#simulationCommandEncodesFTMS`
+- [Engine] Given every road, when its surfaces are read, then they cover it end to end with no gaps, the same every time. test `RoadSurfaceTests.swift#everyRoadIsSurfacedEndToEnd`
+- [Engine] Given the island, when its surfaces are counted, then it has every surface, and the Cobbler's Wall is cobbled and climbs more than 4%. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
+- [Engine] Given a route, when it's built from its roads, then each point has the surface of the road under it; the Polder Classic is mostly cobbles with bricks and the boardwalk, the Pinewood Gravel more than 5 km of gravel. test `RoadSurfaceTests.swift#routesFollowTheirRoadsSurfaces`
+- [Engine] Given a steady power, when the surface is cobbles or gravel, then the steady speed is lower than on asphalt, gravel lowest. test `RoadSurfaceTests.swift#roughSurfacesSlowTheRider`
+- [Engine] Given a surface and a speed, when the road feel is read, then it's off when stopped or on asphalt, stronger the faster and the rougher, in 5% steps and never over 60%. test `RoadFeelTests.swift#roadFeelScalesWithSurfaceAndSpeed`
+- [Engine] Given a road feel, when it's encoded for a Tacx NEO, then it's an acknowledged ANT message (A4 09 4F 05) around FE-C page 0xFC with the surface in byte 5 and the strength in byte 6, closed by the XOR of every byte before it, matching frames captured from Tacx's app and the trainer. test `RoadFeelTests.swift#tacxRoadFeelEncodesPageFC`
 
 ## Evidence
 
@@ -88,7 +107,7 @@ Status: observed
 
 Last reviewed: 2026-12-27
 
-This review covered drafting and the group only; the rest of the model is still unreviewed.
+This review covered drafting and the group only; the rest of the model is still unreviewed. Surface sources [E7]–[E16] were gathered the same day, not yet graded by a review.
 
 - [E2] Kyle CR (1979). Reduction of wind resistance and power output of racing cyclists and runners travelling in groups. Ergonomics 22(4):387–397. https://doi.org/10.1080/00140137908924623. Supports: a trailing cyclist's drag falls by about 38% at 0.3 m, about 28% at 1.4 m (as cited by later reviews), power over 30% lower at racing speed. Grade: moderate
 - [E3] Blocken B, Defraeye T, Koninckx E, Carmeliet J, Hespel P (2013). CFD simulations of the aerodynamic drag of two drafting cyclists. Computers & Fluids 71:435–445. https://doi.org/10.1016/j.compfluid.2012.11.012. Supports: trailing rider 27.1% (upright) to 13.8% (time trial) less drag at 0.01 m, falling with separation; the leading rider 0.8–2.6% less. Grade: moderate
@@ -96,11 +115,23 @@ This review covered drafting and the group only; the rest of the model is still 
 - [E5] Blocken B, van Druenen T, Toparlar Y, Malizia F, Mannion P, Andrianne T, Marchal T, Maas GJ, Diepens J (2018). Aerodynamic drag in cycling pelotons: new insights by CFD simulation and wind tunnel testing. J Wind Eng Ind Aerodyn 179:319–337. https://doi.org/10.1016/j.jweia.2018.06.011. Supports: riders in the middle and rear of a 121-rider peloton see 5–10% of a lone rider's drag. Grade: moderate
 - [E6] Zdravkovich MM, Ashcroft MW, Chisholm SJ, Hicks N (1996). Effect of cyclist's posture and vicinity of another cyclist on aerodynamic drag. In: Haake S (ed.), The Engineering of Sport, Balkema, 21–28; with Barry et al.'s full-scale wind-tunnel tests (2014). Supports: the drafting benefit is lost quickly with lateral offset. Grade: limited (the Gaussian's width is ours)
 - The literature leaves open: drafting on climbs (Blocken's uphill study finds it still worth a few percent at 7.5% and 25 km/h, which the model gives through speed alone), crosswinds (echelons), and the bunch's drag between a line of four and a peloton.
-- Claims for the first review: the power-equation coefficients (Martin et al. 1998 validated the model on the road), typical CdA and Crr for amateurs, how much grade scaling indoor riders prefer.
+- [E7] Grappe F, Candau R, Barbier B, Hoffman MD, Belli A, Rouillon JD (1999). Influence of tyre pressure and vertical load on coefficient of rolling resistance and simulated cycling performance. Ergonomics 42(10):1361–1371. Supports: Crr = 0.1071·P^-0.477 (kPa), about 0.004–0.005 at road pressures on a smooth floor. Grade: moderate
+- [E8] Fortier A, Robin M (2024). Impact of road surface on rolling resistance in road cycling. Sports Physics 2024 (abstract). https://sportsphysics24.sciencesconf.org/586761/document. Supports: cobbles 0.0099/0.0105/0.0113 at 3/4/5 bar against asphalt 0.0073/0.0063/0.0057 on the same rig; on cobbles Crr rises with pressure. Grade: limited
+- [E9] Steyn WJvdM, Warnich J (2014). Comparison of tyre rolling resistance for different mountain bike tyre diameters and surface conditions. S Afr J Res Sport Phys Educ Recreat 36(2):179–193. https://repository.up.ac.za/handle/2263/42518. Supports: gravel about 3× bituminous surfacing (coast-down, MTB tyres; absolute values low). Grade: limited
+- [E10] Turner MM (2024). Cycling on rough roads: a model for resistance and vibration. Vehicle System Dynamics 62(10):2729–2749. doi:10.1080/00423114.2024.2304031. Supports: resistance from roughness grows with road roughness (IRI) and speed. Grade: moderate
+- [E11] Bongers Q (2026). The influence of road surface on power loss. MSc thesis, TU Delft. https://repository.tudelft.nl/record/uuid:b43d8df3-a89a-4c0e-8f67-8cdc8623f89c. Supports: klinkers (BRI about 40) far smoother than cobbles (about 160); most of the extra loss at 30 km/h isn't tyre hysteresis. Grade: limited
+- [E12] Viellehner J, Potthast W (2020). Vibrations on cobblestones. ISBS Proceedings 38(1):216. https://commons.nmu.edu/isbs/vol38/iss1/216. Supports: cobbles at the dropouts 5.5–10.2 g RMS, 35–46 Hz. Grade: limited
+- [E13] Viellehner J, Potthast W (2023). Gravel bike vibrations. ISBS Proceedings 41(1):110. https://commons.nmu.edu/isbs/vol41/iss1/110. Supports: flat gravel at 25 km/h 2–3.4 g RMS at the front dropout, about a third to half of cobbles. Grade: limited
+- [E14] Hölzel C, Höchtl F, Senner V (2012). Cycling comfort on different road surfaces. Procedia Engineering 34:479–484. doi:10.1016/j.proeng.2012.04.082. Supports: vibration ranks asphalt < gravel < cobbles. Grade: limited
+- [E15] Duc S, Puel F, Bertucci W (2016). Vibration exposure on the Paris-Roubaix cobbles. J Sci Cycling 5(2):19–20. hal-03124457. Supports: vibration RMS rises linearly with speed. Grade: limited
+- [E16] Zwift Insider (2023). Crr in Zwift. https://zwiftinsider.com/crr/. Supports: what Zwift uses for road wheels (pavement 0.004, cobbles and bricks 0.0055–0.0065, gravel 0.012); secondary. Grade: practice
+- Road feel protocol (not evidence, the wire format): Tacx NEO road feel is FE-C page 0xFC over Tacx's FE-C over BLE service, from open implementations that drive real trainers (pycycling `tacx_trainer_control.py` `set_neo_modes`; Berg0162 Tacx-Virtual-Shifting `writeFECRoadFeel`; OevreFlataeker ftms_emu's captured Tacx-app frames). Tacx's own PDF and the ANT+ FE-C profile weren't reachable; the NEO's response to each strength is unverified on hardware.
+- Claims for the first review: the power-equation coefficients (Martin et al. 1998 validated the model on the road), typical CdA for amateurs, how much grade scaling indoor riders prefer, and the surface Crr marked inferred.
 
 ## Open questions
 
 - Junction crests: grade can change by up to 2.5% per 10 m where two roads meet at different grades. Round the profile over the junction, or leave the honest crest? Owner: Douwe.
+- Rough surfaces lose energy to vibration roughly with speed squared [E11]; model that as its own term rather than one Crr per surface? Owner: Douwe.
 - Should a heavier rider's speed on climbs use the profile weight (fair to physics) or a fixed weight (fair between riders)? Physics proposed; the bots ride by their own weights too. Owner: Douwe.
 - Should the group be scaled to the rider (bots' FTPs round yours) rather than a fixed 2.6–4.3 W/kg spread, so a very strong or very new rider still has company? Owner: Douwe.
 
@@ -118,3 +149,5 @@ This review covered drafting and the group only; the rest of the model is still 
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/WorldMap.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Noise.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/FTMS.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/RoadFeel.swift`

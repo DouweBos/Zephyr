@@ -53,6 +53,22 @@ struct ZephyrRideTests {
         #expect(trainer.grade != nil)
     }
 
+    @Test func theSurfaceSetsRollingResistanceAndRoadFeel() throws {
+        // Polder Classic starts in Polder Cross's brick village centre.
+        let setup = try ride(on: "polder-classic")
+        let ride = setup.ride, trainer = setup.trainer
+        trainer.simulate(power: 250)
+        ride.start()
+        let start = Date.now
+        for k in 1...60 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        #expect(ride.surface == .bricks)
+        #expect(trainer.crr == RoadSurface.bricks.crr)
+        #expect(trainer.roadFeel.surface == .bricks)
+        #expect(trainer.roadFeel.intensity > 0)
+        ride.togglePause()
+        #expect(trainer.roadFeel.isOff)
+    }
+
     @Test func aSavedRideKeepsItsDistanceAndClimbing() throws {
         let setupRide = try ride(on: "beech-hills")
         let ride = setupRide.ride, trainer = setupRide.trainer, app = setupRide.app

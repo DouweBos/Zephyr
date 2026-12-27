@@ -1,7 +1,8 @@
 // Domain/Trainer.swift
 // Zephyr
 //
-// Smart trainers and heart-rate straps over Bluetooth: FTMS for ERG control, plus heart rate and power meters.
+// Smart trainers and heart-rate straps over Bluetooth: FTMS for ERG control, plus heart rate and power meters, and
+// road feel on trainers that shake the bike for the surface (Tacx NEO over FE-C).
 
 import CoreBluetooth
 import Foundation
@@ -38,8 +39,13 @@ protocol TrainerControlling: AnyObject {
     func disconnect()
     /// ERG target in watts; nil releases the trainer (free ride).
     func setTargetPower(_ watts: Int?)
-    /// Free ride on a road: the trainer resists like this grade (a fraction, already scaled by trainer difficulty).
-    func setSimulatedGrade(_ grade: Double)
+    /// Free ride on a road: the trainer resists like this grade (a fraction, already scaled by trainer difficulty) on a
+    /// surface rolling with this Crr.
+    func setSimulation(grade: Double, crr: Double)
+    /// Whether the connected trainer can shake the bike for the surface.
+    var supportsRoadFeel: Bool { get }
+    /// The surface's vibration; trainers without road feel ignore it.
+    func setRoadFeel(_ feel: RoadFeel)
 }
 
 enum TrainerError: LocalizedError {
@@ -66,10 +72,16 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     @ObservationIgnored private var controlPoint: CBCharacteristic?
     @ObservationIgnored private var hasControl = false
     @ObservationIgnored private var pendingTarget: Int?
-    @ObservationIgnored private var pendingGrade: Double?
+    @ObservationIgnored private var pendingGrade: (grade: Double, crr: Double)?
+    @ObservationIgnored private var roadFeelWrite: CBCharacteristic?
+    @ObservationIgnored private var roadFeel = RoadFeel.off
+    private static let roadFeelProtocol = TacxNeoRoadFeel()
+    var supportsRoadFeel: Bool { roadFeelWrite != nil }
     @ObservationIgnored private var wantsScan = false
 
     private static let services = [FTMS.service, FTMS.heartRateService, FTMS.cyclingPowerService].map { CBUUID(string: $0) }
+    /// Looked for once connected: the NEO advertises FTMS and offers FE-C beside it.
+    private static let connectedServices = services + [CBUUID(string: roadFeelProtocol.service)]
 
     func startScan() {
         wantsScan = true
@@ -99,6 +111,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         peripherals.values.forEach { central?.cancelPeripheralConnection($0) }
         trainer = nil
         controlPoint = nil
+        roadFeelWrite = nil
         hasControl = false
         connectedHeartRate = nil
         state = .idle
@@ -139,21 +152,33 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     private func tookControl(_ controlPoint: CBCharacteristic) {
         hasControl = true
         trainer?.writeValue(FTMS.Command.start.data, for: controlPoint, type: .withResponse)
-        if let pendingGrade { setSimulatedGrade(pendingGrade) } else { setTargetPower(pendingTarget) }
+        if let pendingGrade { setSimulation(grade: pendingGrade.grade, crr: pendingGrade.crr) } else { setTargetPower(pendingTarget) }
     }
 
-    func setSimulatedGrade(_ grade: Double) {
-        pendingGrade = grade
+    func setSimulation(grade: Double, crr: Double) {
+        pendingGrade = (grade, crr)
         pendingTarget = nil
         guard let trainer, let controlPoint, hasControl else { return }
-        // Crr and Cw as RidePhysics uses them (Cw = ½ρCdA), so the trainer and the world agree on the road.
+        // Crr of the surface and Cw as RidePhysics uses them (Cw = ½ρCdA), so the trainer and the world agree on the road.
         let physics = RidePhysics(riderKg: 75)
-        let command = FTMS.Command.simulation(windSpeed: 0, grade: grade, crr: physics.crr,
+        let command = FTMS.Command.simulation(windSpeed: 0, grade: grade, crr: crr,
                                               windResistance: 0.5 * physics.airDensity * physics.cda)
         trainer.writeValue(command.data, for: controlPoint, type: .withResponse)
     }
 
+    func setRoadFeel(_ feel: RoadFeel) {
+        guard feel != roadFeel, let trainer, let roadFeelWrite else { return }
+        roadFeel = feel
+        let type: CBCharacteristicWriteType = roadFeelWrite.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        trainer.writeValue(Self.roadFeelProtocol.command(feel), for: roadFeelWrite, type: type)
+    }
+
     fileprivate func discovered(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {
+        if characteristic.uuid.uuidString == Self.roadFeelProtocol.writeCharacteristic, peripheral == trainer {
+            roadFeelWrite = characteristic
+            roadFeel = .off
+            return
+        }
         switch characteristic.uuid.uuidString {
         case FTMS.controlPoint:
             controlPoint = characteristic
@@ -196,13 +221,14 @@ extension BluetoothTrainer: CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        Task { @MainActor in peripheral.discoverServices(Self.services) }
+        Task { @MainActor in peripheral.discoverServices(Self.connectedServices) }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         Task { @MainActor in
             if peripheral == self.trainer {
                 self.controlPoint = nil
+                self.roadFeelWrite = nil
                 self.hasControl = false
                 self.state = .idle
             } else {
