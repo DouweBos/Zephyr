@@ -21,6 +21,9 @@ var frames := 0
 var reader := LinkReaderScript.new()
 var camera := Camera3D.new()
 var world_environment: WorldEnvironment
+## The hour and weather Zephyr sends; --atmosphere=<file.zwl> lays one over a replay.
+var atmos: Atmos
+var atmosphere_file := ""
 var sun: DirectionalLight3D
 var sea := MeshInstance3D.new()
 var terrain_material := Look.terrain_material()
@@ -78,6 +81,8 @@ func _ready() -> void:
 			standing_override = float(arg.substr(11))
 		elif arg.begins_with("--sprint="):
 			sprint_override = float(arg.substr(9))
+		elif arg.begins_with("--atmosphere="):
+			atmosphere_file = arg.substr(13)
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
 		elif arg.begins_with("--closeup"):
@@ -87,6 +92,8 @@ func _ready() -> void:
 	world_environment = Look.environment(self)
 	film = OS.get_environment("ZEPHYR_WORLD_FILM")
 	sun = Look.sun(self)
+	atmos = Atmos.new(world_environment, sun)
+	add_child(atmos)
 	camera.near = 0.15
 	camera.far = 40000.0
 	add_child(camera)
@@ -100,6 +107,9 @@ func _ready() -> void:
 	if replay != "":
 		reader.feed(FileAccess.get_file_as_bytes(replay))
 		_drain()
+		if atmosphere_file != "":
+			reader.feed(FileAccess.get_file_as_bytes(atmosphere_file))
+			_drain()
 		grass.finish()
 	if port > 0:
 		link.connect_to_host("127.0.0.1", port)
@@ -127,16 +137,18 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.HELLO:
 			link_version = p.u32()
 			sea.position.y = p.f32()
-			Look.aim(world_environment, sun, Look.turn_toward(Vector3(p.f32(), p.f32(), p.f32())))
+			atmos.hello_sun(Vector3(p.f32(), p.f32(), p.f32()))
 		LinkReaderScript.MODEL:
 			var key := "%d:%d" % [p.u8(), p.u8()]
-			app_models[key] = _app_model(p)
+			app_models[key] = _app_model(p, int(key.get_slice(":", 0)))
 		LinkReaderScript.LOOK:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
 				"hair": p.colour(), "fade": p.colour(), "rims": p.u8(), "tan_walls": p.u8() == 1}
 		LinkReaderScript.TAGS:
 			tags.apply(p)
+		LinkReaderScript.ATMOSPHERE:
+			atmos.read(p)
 		LinkReaderScript.RIDER:
 			_add_rider(p)
 		LinkReaderScript.TILE:
@@ -153,6 +165,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			if tiles.has(key):
 				tiles[key].queue_free()
 				tiles.erase(key)
+				atmos.remove_lamps(key)
 		LinkReaderScript.FRAME:
 			framed = true
 			camera.transform = p.transform()
@@ -176,30 +189,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			if not riders.is_empty() and not riders[0].is_empty():
 				grass.follow(riders[0][0].position)
 				if closeup != "" and closeup_rider < riders.size():
-					var body: Transform3D = riders[closeup_rider][0].transform
-					var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
-					if closeup == "front":
-						eye = body.origin + body.basis.x * 0.9 - body.basis.z * 2.3 + Vector3(0, 1.35, 0)
-					elif closeup == "profile":
-						eye = body.origin - body.basis.x * 3.2 + Vector3(0, 0.95, 0)
-					elif closeup == "rear":
-						eye = body.origin - body.basis.x * 0.6 + body.basis.z * 1.8 + Vector3(0, 1.6, 0)
-					var target := body.origin + Vector3(0, 0.95, 0)
-					camera.fov = 40.0
-					if closeup == "portrait":
-						eye = body.origin - body.basis.z * 1.2 + body.basis.x * 0.5 + Vector3(0, 1.42, 0)
-						target = body.origin - body.basis.z * 0.3 + Vector3(0, 1.22, 0)
-						camera.fov = 28.0
-					elif closeup == "nape":
-						target = body.origin - body.basis.z * 0.3 + Vector3(0, 1.3, 0)
-						eye = target + body.basis.z * 0.75 + body.basis.x * 0.5 + Vector3(0, 0.15, 0)
-						camera.fov = 16.0
-					elif closeup == "hands":
-						var hood := body.origin + body.basis * Vector3(0.2, 0.87, -0.47)
-						eye = hood + body.basis * Vector3(0.45, 0.25, -0.4)
-						target = hood
-						camera.fov = 30.0
-					camera.look_at_from_position(eye, target)
+					FilmScript.closeup(camera, riders[closeup_rider][0].transform, closeup)
 
 
 func _own_models() -> void:
@@ -225,39 +215,7 @@ func _own_models() -> void:
 		horizon_kinds.append(own_models[kind].map(func(m: Mesh) -> Mesh: return far_models[m]))
 
 
-func _part_material(part: String) -> Material:
-	match part:
-		"trunk":
-			return Look.pbr("pine_bark", "2k", 1.5, true)
-		"rock":
-			return Look.pbr("rock_face_03", "2k", 4.0, true)
-		"wall":
-			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
-			plaster.vertex_color_use_as_albedo = true
-			return plaster
-		"roof":
-			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
-		"paint", "sprintPaint", "climbPaint":
-			# Segment signs and road markings, Theme.World's sign white, sprint green and climb red.
-			var p := StandardMaterial3D.new()
-			p.albedo_color = {"paint": Color(0.95, 0.94, 0.9), "sprintPaint": Color(0.18, 0.62, 0.31),
-				"climbPaint": Color(0.81, 0.18, 0.16)}[part]
-			p.roughness = 0.6
-			return p
-		"iron", "glass":
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color(0.05, 0.06, 0.07) if part == "glass" else Color(0.12, 0.12, 0.13)
-			m.metallic = 0.0 if part == "glass" else 0.8
-			m.roughness = 0.05 if part == "glass" else 0.4
-			return m
-	var green := StandardMaterial3D.new()
-	green.albedo_color = Color(0.1, 0.17, 0.06)
-	green.roughness = 0.9
-	green.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return green
-
-
-func _app_model(p: LinkReaderScript.Payload) -> ArrayMesh:
+func _app_model(p: LinkReaderScript.Payload, kind: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for i in p.u8():
 		var part := p.text()
@@ -265,7 +223,7 @@ func _app_model(p: LinkReaderScript.Payload) -> ArrayMesh:
 		if arrays.is_empty():
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _part_material(part))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, Look.part_material(part, kind == Kind.LAMP_POST))
 	return mesh
 
 
@@ -315,6 +273,7 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		groups[group].append(at)
 	for group: String in groups:
 		_instances(tile, group, groups[group])
+	atmos.add_lamps(key, groups.get("%d:0" % Kind.LAMP_POST, []))
 	if tiles.has(key):
 		tiles[key].queue_free()
 	tiles[key] = tile
@@ -489,8 +448,9 @@ func _add_veil() -> void:
 	add_child(layer)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	frames += 1
+	atmos.step(delta, camera, riders)
 	RenderingServer.global_shader_parameter_set("view_position", camera.global_position)
 	# Lifted once the stream has gone quiet for half a second: the first burst of tiles round the rider is in.
 	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
@@ -520,7 +480,7 @@ func _process(_delta: float) -> void:
 			# Zephyr has gone (the ride ended or the app quit): so does the renderer.
 			get_tree().quit()
 	# After the frame's camera and riders have come in, so the tags sit on this frame's heads, not the last's.
-	tags.follow(riders, camera, _delta)
+	tags.follow(riders, camera, delta)
 	if film != "":
 		FilmScript.record(self, film, frames, linked)
 	if shot_path != "" and frames == shot_frame:

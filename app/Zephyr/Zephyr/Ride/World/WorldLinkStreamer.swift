@@ -20,6 +20,9 @@ final class WorldLinkStreamer {
     /// When the names over the riders last went, and whether they showed: they go once a second, or at once on a toggle.
     private var tagsSent = Date.distantPast
     private var tagsShown: Bool?
+    /// The atmosphere last sent and when: sent when it changes, at most four times a second.
+    private var atmosphereSent: Atmosphere?
+    private var atmosphereAt = Date.distantPast
     /// The tiles wanted round the rider at the last update, for the loading progress.
     private(set) var wantedCount = 0
 
@@ -34,6 +37,7 @@ final class WorldLinkStreamer {
     func reset() {
         sent = []
         introduced = false
+        atmosphereSent = nil
         dressing = nil
         ridersSent = false
         tagsShown = nil
@@ -72,6 +76,12 @@ final class WorldLinkStreamer {
         for key in sent where !wanted.contains(key) && !building.contains(where: { $0.level == key.level }) {
             sent.remove(key)
             send(WorldLink.tileRemove(key))
+        }
+        let atmosphere = scene.atmosphere
+        if atmosphere != atmosphereSent, Date.now.timeIntervalSince(atmosphereAt) >= 0.25 {
+            atmosphereSent = atmosphere
+            atmosphereAt = .now
+            send(WorldLink.atmosphere(atmosphere))
         }
         send(WorldLink.frame(scene.linkFrame))
         if ridersSent, tagsShown != scene.showsNameTags || Date.now.timeIntervalSince(tagsSent) >= 1 {

@@ -34,6 +34,8 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2; }
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+#include "res://shaders/weather.gdshaderinc"
+
 // A parcel's crop pick from its integer cell; ground_cover.gd computes the same, so cards and ground agree.
 float parcel_pick(vec2 cell) {
 	uint h = uint(int(cell.x)) * 73856093u ^ uint(int(cell.y)) * 19349663u;
@@ -145,11 +147,13 @@ void fragment() {
 	float ripple = noise(vec2(p.x * 3.0, p.y * 0.8 + TIME * 0.4));
 	nmap = mix(nmap, vec3(0.5 + (ripple - 0.5) * 0.04, 0.5, 1.0), water);
 
+	float rough = mix(mix(0.95, 0.7, snow), 0.04, water);
+	wet_ground(p, 1.0 - water, TIME, color, rough, nmap);
 	ALBEDO = color;
 	if (debug_view == 1) {
 		ALBEDO = vec3(mod(UV.x, 100.0) / 100.0, UV.y, floor(UV.x / 100.0) / 9.0);
 	}
 	NORMAL_MAP = nmap;
-	ROUGHNESS = mix(mix(0.95, 0.7, snow), 0.04, water);
+	ROUGHNESS = rough;
 	SPECULAR = mix(0.3, 0.5, water);
 }

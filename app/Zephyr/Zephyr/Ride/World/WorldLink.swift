@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 7
+    static let version: UInt32 = 8
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
@@ -19,6 +19,8 @@ nonisolated enum WorldLink {
         case look
         /// The names over the riders, about once a second: whether they show, then each rider's name and w/kg.
         case tags
+        /// The hour and the weather, when they change.
+        case atmosphere
     }
 
     /// What the renderer sends back, framed the same way.
@@ -164,6 +166,19 @@ nonisolated enum WorldLink {
             out.f32(Float(tag.wattsPerKg))
         }
         return out.message(.tags)
+    }
+
+    /// The hour and the weather: the solar hour, the sun's and moon's directions, the light that casts the shadows (its
+    /// strength and whether it's the moon), daylight, the lamps, clouds, fog, rain, wet roads and the wind (m/s, from).
+    static func atmosphere(_ a: Atmosphere) -> Data {
+        var out = Writer()
+        let sun = a.sun.direction, moon = a.moon.direction, key = a.keyLight
+        out.floats([Float(a.hour), Float(sun.x), Float(sun.y), Float(sun.z), Float(moon.x), Float(moon.y), Float(moon.z),
+                    Float(key.strength)])
+        out.u8(key.isMoon ? 1 : 0)
+        out.floats([a.daylight, a.lights, a.weather.clouds, a.weather.fog, a.weather.rain, a.wetness, a.weather.windSpeed,
+                    a.weather.windFrom].map(Float.init))
+        return out.message(.atmosphere)
     }
 
     /// The size, in points, of the view the world fills, and its scale.

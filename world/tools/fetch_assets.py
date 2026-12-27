@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "polyhaven"
 API = "https://api.polyhaven.com/files/"
 
 # (kind, id, resolution). Models come as glTF with their textures; textures as the maps listed.
-HDRIS = [("qwantani_late_afternoon_puresky", "4k")]
+HDRIS: list[tuple[str, str]] = []
 TEXTURES = [
     ("leafy_grass", "2k", ["Diffuse", "nor_gl", "Rough"]),
     ("sparse_grass", "2k", ["Diffuse", "nor_gl", "Rough"]),

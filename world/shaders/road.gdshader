@@ -39,6 +39,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
 
+#include "res://shaders/weather.gdshaderinc"
+
 // Steps down a height map along the view (in texture units per unit depth) and returns where the ray meets it.
 vec2 parallax(sampler2D height, vec2 uv, vec2 view_uv, float depth, float steps, vec2 dx, vec2 dy) {
 	vec2 delta = view_uv * depth / steps;
@@ -226,6 +228,7 @@ void fragment() {
 		rough = mix(rough, 0.95, verge);
 	}
 
+	wet_ground(vec2(x, along), kind == 3 ? 0.55 : 0.0, TIME, albedo, rough, nmap);
 	ALBEDO = albedo;
 	NORMAL_MAP = nmap;
 	ROUGHNESS = rough;

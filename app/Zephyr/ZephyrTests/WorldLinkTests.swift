@@ -186,6 +186,37 @@ struct WorldLinkTests {
         try write(scene, around: route.position(at: distance), name: "pack-close")
     }
 
+    @Test func atmosphereCarriesTheHourAndWeather() {
+        let night = Atmosphere(hour: 23, dayOfYear: WorldClock.equinox, weather: .rain, wetness: 1)
+        let message = WorldLink.atmosphere(night)
+        #expect(message.first == WorldLink.Message.atmosphere.rawValue)
+        #expect(message.count == 1 + 4 + 8 * 4 + 1 + 8 * 4)
+        let floats = message.subdata(in: 5..<37).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        #expect(floats[0] == 23 && floats[2] < 0 && floats[5] > 0)
+        // The moon casts the shadows, the lamps are on and it's raining on wet roads.
+        #expect(message[37] == 1)
+        let weather = message.subdata(in: 38..<70).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        #expect(weather[1] == 1 && weather[4] == 1 && weather[5] == 1)
+    }
+
+    /// Each time of day and weather as a recording of its one message, for `--atmosphere=` over a view's replay.
+    static let atmospheres: [(String, Atmosphere)] = {
+        func at(_ clock: WorldClock, _ weather: WeatherConditions, wet: Double = 0) -> Atmosphere {
+            Atmosphere(hour: clock.fixedHour ?? 16, dayOfYear: WorldClock.equinox, weather: weather, wetness: wet)
+        }
+        return [("dawn", at(.dawn, .clear)), ("midday", at(.midday, .clear)), ("afternoon", at(.afternoon, .clear)),
+                ("golden", at(.goldenHour, .clear)), ("dusk", at(.dusk, .clear)), ("night", at(.night, .clear)),
+                ("cloudy", at(.afternoon, .cloudy)), ("overcast", at(.afternoon, .overcast)), ("fog", at(.morning, .fog)),
+                ("rain", at(.afternoon, .rain, wet: 1)), ("night-rain", at(.night, .rain, wet: 1))]
+    }()
+
+    @Test func atmosphereRecordings() throws {
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        for (name, atmosphere) in Self.atmospheres {
+            try WorldLink.atmosphere(atmosphere).write(to: Self.folder.appendingPathComponent("atmosphere-\(name).zwl"))
+        }
+    }
+
     func record(_ name: String) throws {
         let view = try #require(WorldRenderSnapshotTests.views.first { $0.name == name })
         let route = try #require(RouteLibrary.route(id: view.route))

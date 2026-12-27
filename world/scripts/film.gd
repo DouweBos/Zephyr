@@ -44,3 +44,30 @@ static func record(root: Node, film: String, frames: int, linked: bool) -> void:
 		var still := root.get_viewport().get_texture().get_image()
 		still.resize(960, 540)
 		still.save_jpg(film.path_join("%06d.jpg" % frames), 0.85)
+
+
+## A still's camera framed on a rider: from the side, or "front", "profile", "rear", "portrait", "nape" or "hands".
+static func closeup(camera: Camera3D, body: Transform3D, closeup: String) -> void:
+	var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
+	if closeup == "front":
+		eye = body.origin + body.basis.x * 0.9 - body.basis.z * 2.3 + Vector3(0, 1.35, 0)
+	elif closeup == "profile":
+		eye = body.origin - body.basis.x * 3.2 + Vector3(0, 0.95, 0)
+	elif closeup == "rear":
+		eye = body.origin - body.basis.x * 0.6 + body.basis.z * 1.8 + Vector3(0, 1.6, 0)
+	var target := body.origin + Vector3(0, 0.95, 0)
+	camera.fov = 40.0
+	if closeup == "portrait":
+		eye = body.origin - body.basis.z * 1.2 + body.basis.x * 0.5 + Vector3(0, 1.42, 0)
+		target = body.origin - body.basis.z * 0.3 + Vector3(0, 1.22, 0)
+		camera.fov = 28.0
+	elif closeup == "nape":
+		target = body.origin - body.basis.z * 0.3 + Vector3(0, 1.3, 0)
+		eye = target + body.basis.z * 0.75 + body.basis.x * 0.5 + Vector3(0, 0.15, 0)
+		camera.fov = 16.0
+	elif closeup == "hands":
+		var hood := body.origin + body.basis * Vector3(0.2, 0.87, -0.47)
+		eye = hood + body.basis * Vector3(0.45, 0.25, -0.4)
+		target = hood
+		camera.fov = 30.0
+	camera.look_at_from_position(eye, target)

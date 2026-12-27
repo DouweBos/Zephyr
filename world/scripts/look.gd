@@ -9,18 +9,17 @@ const GEN := "res://assets/generated/"
 const LOD_DISTANCE := 70.0
 const LOD_MARGIN := 15.0
 const LOD_CELL := 64.0
-const SUN_U := 0.6002
+## The light until Zephyr sends the hour (atmosphere.gd): a late afternoon sun in the south-west, behind a rider
+## heading north-east.
+const SUN_AZIMUTH := 216.0
 const SUN_ELEVATION := 19.12
-# Turns the sky (and the sun with it): 0.5 puts the light behind a rider heading north.
-const SKY_TURN := 0.5
 
 
 static func environment(parent: Node) -> WorldEnvironment:
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = load("res://shaders/sky.gdshader")
-	sky_material.set_shader_parameter("panorama", load(PH + "hdri/qwantani_late_afternoon_puresky_4k.hdr"))
-	sky_material.set_shader_parameter("exposure", 0.7)
-	sky_material.set_shader_parameter("turn", SKY_TURN)
+	sky_material.set_shader_parameter("sun_dir", sun_direction())
+	sky_material.set_shader_parameter("moon_dir", -sun_direction())
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
@@ -63,21 +62,10 @@ static func environment(parent: Node) -> WorldEnvironment:
 	return world
 
 
-static func sun_direction(turn := SKY_TURN) -> Vector3:
-	var a := (SUN_U - 0.5 - turn) * TAU
+static func sun_direction() -> Vector3:
+	var a := deg_to_rad(SUN_AZIMUTH)
 	var e := deg_to_rad(SUN_ELEVATION)
 	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
-
-
-## The sky's turn that puts the photographed sun toward `direction` (pointing at the sun).
-static func turn_toward(direction: Vector3) -> float:
-	return SUN_U - 0.5 - atan2(direction.x, -direction.z) / TAU
-
-
-## Turns the sky and the sun together.
-static func aim(world: WorldEnvironment, light: DirectionalLight3D, turn: float) -> void:
-	(world.environment.sky.sky_material as ShaderMaterial).set_shader_parameter("turn", turn)
-	light.look_at_from_position(Vector3.ZERO, -sun_direction(turn), Vector3.UP)
 
 
 static func sun(parent: Node) -> DirectionalLight3D:
@@ -279,3 +267,38 @@ static func _multimesh(mesh: Mesh, placed: Array, shadows: bool, painted := fals
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mmi
+
+
+## The material for a part of one of Zephyr's own models, by its name; a lamp's globe and windows glow at night.
+static func part_material(part: String, lamp: bool) -> Material:
+	if part == "glass" or (part == "wall" and lamp):
+		return Atmos.glass(lamp)
+	match part:
+		"trunk":
+			return Look.pbr("pine_bark", "2k", 1.5, true)
+		"rock":
+			return Look.pbr("rock_face_03", "2k", 4.0, true)
+		"wall":
+			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
+			plaster.vertex_color_use_as_albedo = true
+			return plaster
+		"roof":
+			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
+		"paint", "sprintPaint", "climbPaint":
+			# Segment signs and road markings, Theme.World's sign white, sprint green and climb red.
+			var p := StandardMaterial3D.new()
+			p.albedo_color = {"paint": Color(0.95, 0.94, 0.9), "sprintPaint": Color(0.18, 0.62, 0.31),
+				"climbPaint": Color(0.81, 0.18, 0.16)}[part]
+			p.roughness = 0.6
+			return p
+		"iron", "glass":
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.05, 0.06, 0.07) if part == "glass" else Color(0.12, 0.12, 0.13)
+			m.metallic = 0.0 if part == "glass" else 0.8
+			m.roughness = 0.05 if part == "glass" else 0.4
+			return m
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.1, 0.17, 0.06)
+	green.roughness = 0.9
+	green.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return green

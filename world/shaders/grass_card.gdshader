@@ -10,6 +10,8 @@ uniform float crop = 0.72;
 uniform vec3 tint : source_color = vec3(0.72, 1.0, 0.5);
 uniform vec3 tint_dry : source_color = vec3(0.95, 0.98, 0.58);
 uniform float alpha_cut = 0.35;
+// The wind atmosphere.gd sets: where it blows (xy, world x and z) and how hard the plants sway (z, 1 a breeze).
+global uniform vec4 wind;
 uniform float sway = 0.08;
 uniform float translucency = 0.55;
 // The rider's camera, set each frame: the shadow passes' own camera is the sun's, which would thin the near cards.
@@ -32,7 +34,7 @@ void vertex() {
 	float h = UV.y;
 	float phase = INSTANCE_CUSTOM.b * 6.283;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.6 + world.x * 0.04 + world.z * 0.03);
-	vec2 bend = vec2(sin(TIME * 1.7 + phase + world.x * 0.3), cos(TIME * 1.4 + phase + world.z * 0.3)) * gust * sway * h * h;
+	vec2 bend = (vec2(sin(TIME * 1.7 + phase + world.x * 0.3), cos(TIME * 1.4 + phase + world.z * 0.3)) + wind.xy * 0.6) * gust * sway * h * h * wind.z;
 	VERTEX.xz += (inverse(mat3(MODEL_MATRIX)) * vec3(bend.x, 0.0, bend.y)).xz;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.75));
 	row_v = INSTANCE_CUSTOM.r;
