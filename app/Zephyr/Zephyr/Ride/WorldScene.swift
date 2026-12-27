@@ -32,6 +32,7 @@ final class WorldScene {
     private var cameraOffset: SIMD3<Float>?
     private var crank: Float = 0
     private var posture = SaddlePosture()
+    private var lean = CorneringLean()
 
     /// Metres right of the road's centre line: the middle of the cycle lane.
     static let laneOffset = 3.75
@@ -107,6 +108,8 @@ final class WorldScene {
         let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + lane
         let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + lane
         avatar.root.look(at: target, from: position, relativeTo: nil)
+        lean.update(speed: speed, curvature: route.curvature(at: distance), dt: Double(dt))
+        avatar.lean(lean.angle)
         crank += Float(cadence / 60 * 2 * .pi) * dt
         avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
         posture.update(grade: route.smoothedGrade(at: distance, ahead: 30), cadence: cadence, dt: Double(dt))

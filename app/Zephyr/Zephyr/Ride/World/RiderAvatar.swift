@@ -159,6 +159,11 @@ final class RiderAvatar {
         return material
     }
 
+    /// Rolls rider and bike about the line the tyres touch the road along, `angle` radians to the left; after `look(at:)`.
+    func lean(_ angle: Double) {
+        root.orientation *= simd_quatf(angle: Float(angle), axis: [0, 0, 1])
+    }
+
     /// Turns the cranks and the wheels; the legs follow the pedals with a two-bone knee bent forward.
     func pedal(crank: Float, speed: Float, dt: Float) {
         wheelAngle -= speed / Self.wheelRadius * dt

@@ -22,6 +22,7 @@ final class Pack {
         let cadence: Double
         var crank: Float
         var posture: SaddlePosture
+        var lean = CorneringLean()
     }
 
     let root = Entity()
@@ -57,6 +58,8 @@ final class Pack {
             let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + lane
             let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + lane
             rider.avatar.root.look(at: target, from: position, relativeTo: nil)
+            riders[k].lean.update(speed: speed, curvature: route.curvature(at: at), dt: Double(dt))
+            rider.avatar.lean(riders[k].lean.angle)
             riders[k].crank += Float(cadence * rider.cadence / 60 * 2 * .pi) * dt
             rider.avatar.pedal(crank: riders[k].crank, speed: Float(speed), dt: dt)
             riders[k].posture.update(grade: route.smoothedGrade(at: at, ahead: 30), cadence: cadence, dt: Double(dt))

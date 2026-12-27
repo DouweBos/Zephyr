@@ -28,7 +28,8 @@ struct WorldRenderSnapshotTests {
         View("alpine-switchbacks", "col-du-vent", 9500, .high),
         View("alpine-climb", "col-du-vent", 11_000, .chase),
         View("coast", "lighthouse-loop", 9000, .chase),
-        View("village", "harbour-loop", 200, .side)
+        View("village", "harbour-loop", 200, .side),
+        View("hairpin", "col-du-vent", 9500, .chase)
     ]
 
     @Test(arguments: views.map(\.name))
