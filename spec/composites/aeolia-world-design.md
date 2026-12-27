@@ -69,7 +69,7 @@ West to east:
 - **Pinewood:** narrow gravel tracks, 4.2 m wide, winding through the trees.
 - **Saltmarsh:** the boardwalk, a 4.4 m deck of planks with posts and rails, over still marsh water.
 - **Massif:** pass roads at an even grade through hairpins of 11–25 m radius, stacked at different spacings so no two flights look alike; the north side traverses a shoulder above the sea.
-- **Towns:** paved centres (cobbles or bricks), lamp posts, terraced streets in the harbours and the market town, villages and hamlets of cottages and farms.
+- **Towns:** paved centres (cobbles or bricks), lamp posts, terraced streets in the harbours and the market town (narrow 2–3 storey gabled fronts of 5–7 m, shops with awnings at street level, balconies, café tables and limes on the main streets), the Promenade terraced along its sea front, stone quays round the harbours, villages and hamlets of cottages and farms.
 - **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water; a short tunnel under the col's ridge is still planned.
 
 ### Climb islands and bridges
@@ -156,7 +156,7 @@ Status: observed
 | Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers) |
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | planned |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
-| Human-scale, varied town buildings and a harbour quay | planned |
+| Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards and ladders in the harbours |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
 | A tunnel under the col's ridge | planned |
 
@@ -171,6 +171,8 @@ Status: observed
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
 - [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
+- [Mac] [iPhone] Given the Promenade, when its scenery is built, then town houses of at least six fronts line its landward side, each facing the street. test `TownSceneryTests.swift#thePromenadeIsTerracedOnItsLandwardSide`
+- [Mac] [iPhone] Given the harbours, when their scenery is built, then stone quays stand on the shore with the land behind them and the sea before. test `TownSceneryTests.swift#harboursHaveQuays`
 - [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
 - [Mac] [iPhone] Given a lane or a gravel track, when the group rides it, then the road is narrower and the riders stay on it. test `AeoliaDesignTests.swift#lanesAndTracksAreNarrowAndTheGroupStaysOnThem`

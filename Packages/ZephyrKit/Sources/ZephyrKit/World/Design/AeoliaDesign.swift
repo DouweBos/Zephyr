@@ -183,10 +183,12 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   let centres: [[String]]
   /// Junction and town kind.
   let towns: [[String]]
+  /// Streets terraced end to end beyond the town cores, like the Promenade's sea front.
+  let streets: [Town.Street]
   let landmarks: [LandmarkPlan]
 
   enum CodingKeys: String, CodingKey {
-    case coast, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, landmarks
+    case coast, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks
   }
 
   init(from decoder: Decoder) throws {
@@ -202,6 +204,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     junctions = try c.decode([JunctionPlan].self, forKey: .junctions)
     roads = try c.decode([RoadPlan].self, forKey: .roads)
     towns = try c.decode([[String]].self, forKey: .towns)
+    streets = try c.decodeIfPresent([Town.Street].self, forKey: .streets) ?? []
     landmarks = try c.decode([LandmarkPlan].self, forKey: .landmarks)
     // Centres mix names and numbers: [junction, surface, metres].
     var rows: [[String]] = []

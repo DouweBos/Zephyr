@@ -13,7 +13,7 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
-    case segmentBoard, startLine, finishLine
+    case segmentBoard, startLine, finishLine, quay
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -102,6 +102,7 @@ nonisolated enum Scenery {
         if key.level <= 1 {
             streetFurniture(key, map: map, into: &out)
             boardwalkRails(key, map: map, into: &out)
+            quays(key, map: map, into: &out)
         }
         landmarks(key, map: map, into: &out)
         climbFurniture(key, map: map, into: &out)

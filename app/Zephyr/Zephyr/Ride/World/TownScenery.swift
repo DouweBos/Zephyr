@@ -52,7 +52,7 @@ nonisolated extension Scenery {
         out.wall.append(.box([0, style.height / 2 - 0.5, 0], size: [style.width, style.height + 1, style.length]))
         out.roof.append(WorldMesh.roof([0, style.height, 0], width: style.width, length: style.length, rise: style.width * style.pitch))
         return out
-    }
+    } + farTownHouses
 
     /// Past the level 1 tiles: the landmarks, and the towns' houses as blocks, so towns and the fort read from the hills.
     static func farScatter(_ key: TileKey, map: WorldMap) -> SceneryMeshes {
@@ -76,42 +76,72 @@ nonisolated extension Scenery {
                 guard let first = road.samples.firstIndex(where: { hypot($0.x - town.x, $0.y - town.y) < town.coreM }),
                       let last = road.samples.lastIndex(where: { hypot($0.x - town.x, $0.y - town.y) < town.coreM }) else { continue }
                 for side in [1.0, -1.0] {
-                    terrace(road, from: Double(first) * Route.spacing, to: Double(last) * Route.spacing, side: side, town: town,
+                    terrace(road, from: Double(first) * Route.spacing, to: Double(last) * Route.spacing, side: side, kind: town.kind,
                             key: key, map: map, into: &out)
                 }
+            }
+        }
+        for street in Town.aeoliaStreets {
+            guard let road = map.roads.first(where: { $0.name == street.road }) else { continue }
+            for side in [1.0, -1.0] where street.side == 0 || Double(street.side) == side {
+                terrace(road, from: street.from * road.lengthM, to: street.to * road.lengthM, side: side, kind: street.kind,
+                        key: key, map: map, into: &out, outsideCores: true)
             }
         }
     }
 
     // swiftlint:disable:next function_parameter_count
-    private static func terrace(_ road: Road, from start: Double, to end: Double, side: Double, town: Settlement, key: TileKey,
-                                map: WorldMap, into out: inout SceneryMeshes) {
-        var metres = start, k = 0
+    private static func terrace(_ road: Road, from start: Double, to end: Double, side: Double, kind: Town.Kind, key: TileKey,
+                                map: WorldMap, into out: inout SceneryMeshes, outsideCores: Bool = false) {
+        var metres = start, k = 0, previous = -1
         while metres < end {
             k += 1
             let hash = UInt64(road.id &* 7919 &+ k &* 104_729) &+ (side > 0 ? 0 : 0x9E37)
-            var variant = townHouses[Int(hash % 3)]
-            if town.kind == .harbour, hash % 7 == 0 { variant = warehouse }
-            if town.kind == .village, hash % 4 == 0 { variant = 1 }
-            let style = houseStyles[variant]
-            let frontage = Double(style.length), depth = Double(style.width)
+            // Never the same front twice running; warehouses on the harbour, the odd farmhouse in a village.
+            var pick = Int(hash % UInt64(townHouseStyles.count))
+            if pick == previous { pick = (pick + 1 + Int(hash / 13 % 3)) % townHouseStyles.count }
+            previous = pick
+            var variant = townHouses[pick]
+            var frontage = Double(townHouseStyles[pick].frontage), depth = Double(townHouseStyles[pick].depth)
+            if (kind == .harbour && hash % 9 == 0) || (kind == .village && hash % 5 == 0) {
+                variant = kind == .harbour ? warehouse : 1
+                frontage = Double(houseStyles[variant].length)
+                depth = Double(houseStyles[variant].width)
+            }
             let at = metres + frontage / 2
-            metres += frontage + 0.3
+            metres += frontage + 0.04
             let p = point(on: road, at: at)
             let hw = road.halfWidth(at: at), lane = hw < 4
-            let offset = hw + (lane ? 1.4 : 3.0) + depth / 2
+            // Café tables stand out on the pavement of the main streets only.
+            if lane, variant >= townHouses[0], townHouseStyles[variant - townHouses[0]].cafe { variant = townHouses[0] }
+            let offset = hw + (lane ? 1.4 : 2.9) + depth / 2
             let right = (x: sin(p.heading), y: -cos(p.heading))
             let x = p.x + right.x * offset * side, y = p.y + right.y * offset * side
             guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size,
-                  hypot(x - town.x, y - town.y) < town.coreM, p.elevation > 1.5, !nearLandmark(x: x, y: y),
+                  p.elevation > 1.5, !(outsideCores && inTownCore(x: p.x, y: p.y)), !nearLandmark(x: x, y: y),
                   !map.junctions.contains(where: { hypot($0.x - p.x, $0.y - p.y) < 26 }) else { continue }
             // Clear of every other street, front and back.
             let back = (x: x + right.x * depth / 2 * side, y: y + right.y * depth / 2 * side)
             guard let hit = map.nearestRoad(x: x, y: y), hit.road == road.id,
                   (map.nearestRoad(x: back.x, y: back.y)?.distanceM ?? 99) > offset else { continue }
-            let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(p.heading) + .pi / 2, scale: 1)
+            // Fronts (local +x) face the street on both sides.
+            let turn = Float(p.heading) + .pi / 2 + (side > 0 ? 0 : .pi)
+            let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: turn, scale: 1)
             out.place(.house, variant: variant, houses[variant], transform: transform)
+            if !lane, k % 3 == 0 { streetTree(road, at: metres - 0.02, side: side, offset: hw + 1.6, key: key, map: map, into: &out) }
         }
+    }
+
+    // A small lime at the kerb between two houses, in the main streets.
+    // swiftlint:disable:next function_parameter_count
+    private static func streetTree(_ road: Road, at metres: Double, side: Double, offset: Double, key: TileKey, map: WorldMap,
+                                   into out: inout SceneryMeshes) {
+        let p = point(on: road, at: metres), right = (x: sin(p.heading), y: -cos(p.heading))
+        let x = p.x + right.x * offset * side, y = p.y + right.y * offset * side
+        guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size else { return }
+        let variant = Int(metres) % broadleaf.count
+        out.place(.broadleaf, variant: variant, broadleaf[variant],
+                  transform: place(x, y, map.height(x: x, y: y) - 0.1, turn: Float(metres), scale: 0.5))
     }
 
     struct StreetPoint {

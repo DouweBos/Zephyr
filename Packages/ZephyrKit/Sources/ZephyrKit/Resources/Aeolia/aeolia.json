@@ -587,6 +587,11 @@
     ["east-cross", "hamlet"], ["ridge-foot", "hamlet"], ["east-bay", "hamlet"], ["chapel-hill", "hamlet"],
     ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"]
   ],
+  "streets": [
+    {"road": "The Promenade", "from": 0.0, "to": 1.0, "side": -1, "kind": "harbour"},
+    {"road": "Fort Street", "from": 0.0, "to": 0.55, "side": 0, "kind": "harbour"},
+    {"road": "Harbour Road", "from": 0.78, "to": 1.0, "side": 0, "kind": "harbour"}
+  ],
   "landmarks": [
     {"kind": "windmill", "name": "First of the Seven Mills", "point": [-9.55, 3.072], "heading": 3.1416},
     {"kind": "windmill", "name": "Second of the Seven Mills", "point": [-9.25, 3.072], "heading": 3.1416},

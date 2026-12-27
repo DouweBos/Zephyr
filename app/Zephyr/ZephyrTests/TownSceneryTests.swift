@@ -1,0 +1,54 @@
+import Foundation
+import simd
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// The towns as the app builds them: terraces of narrow town houses facing their streets, and stone quays in the harbours.
+struct TownSceneryTests {
+    private let map = WorldMap.aeolia
+
+    private func tiles(round x: Double, _ y: Double, reach: Double) -> [SceneryMeshes] {
+        let low = (x: Int(floor((x - reach) / 256)), y: Int(floor((y - reach) / 256)))
+        let high = (x: Int(floor((x + reach) / 256)), y: Int(floor((y + reach) / 256)))
+        return (low.y...high.y).flatMap { j in (low.x...high.x).map { i in Scenery.scatter(TileKey(level: 0, x: i, y: j), map: map) } }
+    }
+
+    private func position(_ t: simd_float4x4) -> (x: Double, y: Double) { (Double(t.columns.3.x), -Double(t.columns.3.z)) }
+
+    @Test func thePromenadeIsTerracedOnItsLandwardSide() throws {
+        let road = try #require(map.roads.first { $0.name == "The Promenade" })
+        let middle = road.samples[road.samples.count / 2]
+        let houses = tiles(round: middle.x, middle.y, reach: 700).flatMap(\.instances).filter {
+            $0.kind == .house && Scenery.townHouses.contains(Int($0.variant))
+        }
+        var fronting = 0
+        for house in houses {
+            let p = position(house.transform)
+            guard let hit = map.nearestRoad(x: p.x, y: p.y), hit.road == road.id, hit.distanceM < 16 else { continue }
+            fronting += 1
+            // Each front (local +x) faces the street.
+            let s = try #require(road.samples.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) })
+            let toRoad = SIMD2(s.x - p.x, s.y - p.y)
+            let front = SIMD2(Double(house.transform.columns.0.x), -Double(house.transform.columns.0.z))
+            #expect(simd_dot(simd_normalize(toRoad), simd_normalize(front)) > 0.7)
+        }
+        #expect(fronting > 40, "\(fronting) houses front the Promenade")
+        let fronts = Set(houses.map(\.variant))
+        #expect(fronts.count >= 6, "the terrace mixes its fronts")
+    }
+
+    @Test func harboursHaveQuays() throws {
+        for id in ["havenmouth", "quay", "north-bay"] {
+            let town = try #require(map.junction(id))
+            let quays = tiles(round: town.x, town.y, reach: 420).flatMap(\.instances).filter { $0.kind == .quay }
+            #expect(quays.count > 8, "\(id): \(quays.count) lengths of quay")
+            for quay in quays {
+                let p = position(quay.transform)
+                // On the shore: dry behind the wall, the sea in front of it.
+                let out = SIMD2(Double(quay.transform.columns.0.x), -Double(quay.transform.columns.0.z))
+                #expect(map.height(x: p.x - out.x * 3, y: p.y - out.y * 3) > map.height(x: p.x + out.x * 3, y: p.y + out.y * 3))
+            }
+        }
+    }
+}

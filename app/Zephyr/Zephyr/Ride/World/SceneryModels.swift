@@ -25,16 +25,13 @@ nonisolated extension Scenery {
         // Cottages: one storey under a steep roof.
         .init(width: 6, length: 9, height: 3.1, pitch: 0.75),
         // A harbour warehouse: long, tall, a low roof.
-        .init(width: 12, length: 16, height: 9.2, pitch: 0.3),
-        // Terraced town houses, shoulder to shoulder along the street: their length is their frontage.
-        .init(width: 8, length: 7, height: 8.4, pitch: 0.5),
-        .init(width: 8, length: 6, height: 6.0, pitch: 0.55, shutters: true),
-        .init(width: 9, length: 8, height: 7.6, pitch: 0.35, shutters: true)
+        .init(width: 12, length: 16, height: 9.2, pitch: 0.3)
     ]
-    static let houses: [SceneryMeshes] = houseStyles.map(house)
+    /// The detached styles, then the narrow terraced town houses (TownHouseModel).
+    static let houses: [SceneryMeshes] = houseStyles.map(house) + townHouseModels
     static let cottages = [2, 4]
     static let warehouse = 5
-    static let townHouses = [6, 7, 8]
+    static let townHouses = Array(houseStyles.count..<(houseStyles.count + townHouseStyles.count))
     static let windmill = makeWindmill()
     static let lighthouse = makeLighthouse()
 

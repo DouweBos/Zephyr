@@ -31,6 +31,32 @@ nonisolated public struct Town: Hashable, Sendable {
 }
 
 extension Town {
+  /// A stretch of road lined with a terrace: a share of the way along it, on the left, the right or both sides (-1, 1, 0).
+  public struct Street: Hashable, Sendable, Decodable {
+    public let road: String
+    public let from: Double, to: Double
+    public let side: Int
+    public let kind: Kind
+
+    public init(from decoder: Decoder) throws {
+      let c = try decoder.container(keyedBy: CodingKeys.self)
+      road = try c.decode(String.self, forKey: .road)
+      from = try c.decode(Double.self, forKey: .from)
+      to = try c.decode(Double.self, forKey: .to)
+      side = try c.decode(Int.self, forKey: .side)
+      let name = try c.decode(String.self, forKey: .kind)
+      guard let kind = Kind(rawValue: name) else {
+        throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "no town kind \(name)")
+      }
+      self.kind = kind
+    }
+
+    enum CodingKeys: String, CodingKey { case road, from, to, side, kind }
+  }
+
+  /// Aeolia's terraced streets beyond the cores, as its design lays them out.
+  public static let aeoliaStreets: [Street] = AeoliaDesign.aeolia.streets
+
   /// Aeolia's towns, as its design names them; the col, the beacon and the lighthouse stand alone.
   public static let aeolia: [Town] = AeoliaDesign.aeolia.towns.compactMap { row in
     Kind(rawValue: row[1]).map { Town(junction: row[0], kind: $0) }

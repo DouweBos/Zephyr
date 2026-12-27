@@ -97,4 +97,13 @@ struct TownTests {
       }
     }
   }
+
+  @Test func terracedStreetsLieOnRoads() throws {
+    #expect(Town.aeoliaStreets.map(\.road).contains("The Promenade"))
+    for street in Town.aeoliaStreets {
+      #expect(world.roads.contains { $0.name == street.road }, "\(street.road)")
+      #expect(street.from >= 0 && street.from < street.to && street.to <= 1, "\(street.road)")
+      #expect([-1, 0, 1].contains(street.side), "\(street.road)")
+    }
+  }
 }
