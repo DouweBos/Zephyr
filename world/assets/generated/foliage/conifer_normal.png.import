@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyk5b6c4b6g5y"
 path.s3tc="res://.godot/imported/conifer_normal.png-a01c1d605457c52533e2ecf040afd24d.s3tc.ctex"
+path.etc2="res://.godot/imported/conifer_normal.png-a01c1d605457c52533e2ecf040afd24d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/foliage/conifer_normal.png"
-dest_files=["res://.godot/imported/conifer_normal.png-a01c1d605457c52533e2ecf040afd24d.s3tc.ctex"]
+dest_files=["res://.godot/imported/conifer_normal.png-a01c1d605457c52533e2ecf040afd24d.s3tc.ctex", "res://.godot/imported/conifer_normal.png-a01c1d605457c52533e2ecf040afd24d.etc2.ctex"]
 
 [params]
 

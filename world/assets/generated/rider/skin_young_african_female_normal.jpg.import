@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://eh35twi4ppjb"
 path.s3tc="res://.godot/imported/skin_young_african_female_normal.jpg-d1c58a64eebf66b544403cc2420ca704.s3tc.ctex"
+path.etc2="res://.godot/imported/skin_young_african_female_normal.jpg-d1c58a64eebf66b544403cc2420ca704.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/rider/skin_young_african_female_normal.jpg"
-dest_files=["res://.godot/imported/skin_young_african_female_normal.jpg-d1c58a64eebf66b544403cc2420ca704.s3tc.ctex"]
+dest_files=["res://.godot/imported/skin_young_african_female_normal.jpg-d1c58a64eebf66b544403cc2420ca704.s3tc.ctex", "res://.godot/imported/skin_young_african_female_normal.jpg-d1c58a64eebf66b544403cc2420ca704.etc2.ctex"]
 
 [params]
 

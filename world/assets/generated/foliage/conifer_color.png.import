@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b813wpiyjjgpe"
 path.bptc="res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.bptc.ctex"
+path.astc="res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/foliage/conifer_color.png"
-dest_files=["res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.bptc.ctex"]
+dest_files=["res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.bptc.ctex", "res://.godot/imported/conifer_color.png-683338883489182ee830b9b8055dd4e6.astc.ctex"]
 
 [params]
 

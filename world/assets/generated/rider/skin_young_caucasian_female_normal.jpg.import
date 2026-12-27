@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b58e58ka7ys0"
 path.s3tc="res://.godot/imported/skin_young_caucasian_female_normal.jpg-40b828fc6df0cf201143c0796c01066b.s3tc.ctex"
+path.etc2="res://.godot/imported/skin_young_caucasian_female_normal.jpg-40b828fc6df0cf201143c0796c01066b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/rider/skin_young_caucasian_female_normal.jpg"
-dest_files=["res://.godot/imported/skin_young_caucasian_female_normal.jpg-40b828fc6df0cf201143c0796c01066b.s3tc.ctex"]
+dest_files=["res://.godot/imported/skin_young_caucasian_female_normal.jpg-40b828fc6df0cf201143c0796c01066b.s3tc.ctex", "res://.godot/imported/skin_young_caucasian_female_normal.jpg-40b828fc6df0cf201143c0796c01066b.etc2.ctex"]
 
 [params]
 

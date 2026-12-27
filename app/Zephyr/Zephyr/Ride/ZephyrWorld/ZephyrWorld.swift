@@ -32,8 +32,9 @@ final class ZephyrWorld {
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrWorld")
 
     static let godot = URL(fileURLWithPath: "/Applications/Godot.app/Contents/MacOS/Godot")
-    /// Long enough for a cold start of the renderer, short enough not to leave the rider staring at a spinner.
-    static let connectTimeout: Duration = .seconds(15)
+    /// The renderer connects once its models are loaded and its impostors baked, about 20 s on an M4 Pro; a slower Mac
+    /// or a cold disk gets three times that before the ride falls back to the built-in world.
+    static let connectTimeout: Duration = .seconds(60)
 
     /// Godot running the project `-ZephyrWorldProject` names, else the helper bundled in the app.
     static var command: (executable: URL, arguments: [String])? {
@@ -62,11 +63,13 @@ final class ZephyrWorld {
         self.listener = listener
         streamer = WorldLinkStreamer { [weak self] data in self?.connection?.send(content: data, completion: .idempotent) }
         listener.newConnectionHandler = { [weak self] connection in
-            Task { @MainActor in self?.accept(connection) }
+            let world = self
+            Task { @MainActor in world?.accept(connection) }
         }
         listener.stateUpdateHandler = { [weak self] state in
             guard case .ready = state, let port = listener.port?.rawValue else { return }
-            Task { @MainActor in self?.launch(command, port: port) }
+            let world = self
+            Task { @MainActor in world?.launch(command, port: port) }
         }
         listener.start(queue: .main)
         Task { [weak self] in
@@ -116,8 +119,9 @@ final class ZephyrWorld {
 
     private func receive(on connection: NWConnection) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
+            let world = self
             Task { @MainActor in
-                guard let self, connection === self.connection else { return }
+                guard let self = world, connection === self.connection else { return }
                 if let data { self.received.append(data) }
                 for (type, payload) in WorldLink.replies(&self.received) where type == .surface && payload.count >= 4 {
                     let id = payload.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
@@ -143,8 +147,9 @@ final class ZephyrWorld {
         process.terminationHandler = { [weak self] ended in
             let status = ended.terminationStatus
             let id = ObjectIdentifier(ended)
+            let world = self
             Task { @MainActor in
-                guard let self, self.process.map(ObjectIdentifier.init) == id else { return }
+                guard let self = world, self.process.map(ObjectIdentifier.init) == id else { return }
                 self.log.error("Zephyr World quit (\(status))")
                 self.stop()
             }

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvpr1j3odwkc5"
 path.bptc="res://.godot/imported/broadleaf_color.png-82f8c4ce877108543f092bacc6a26843.bptc.ctex"
+path.astc="res://.godot/imported/broadleaf_color.png-82f8c4ce877108543f092bacc6a26843.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/foliage/broadleaf_color.png"
-dest_files=["res://.godot/imported/broadleaf_color.png-82f8c4ce877108543f092bacc6a26843.bptc.ctex"]
+dest_files=["res://.godot/imported/broadleaf_color.png-82f8c4ce877108543f092bacc6a26843.bptc.ctex", "res://.godot/imported/broadleaf_color.png-82f8c4ce877108543f092bacc6a26843.astc.ctex"]
 
 [params]
 

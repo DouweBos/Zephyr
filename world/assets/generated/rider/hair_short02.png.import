@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqyer22g0rp8i"
 path.s3tc="res://.godot/imported/hair_short02.png-f66845060e45e83f2a0c09e6cd9e503b.s3tc.ctex"
+path.etc2="res://.godot/imported/hair_short02.png-f66845060e45e83f2a0c09e6cd9e503b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/rider/hair_short02.png"
-dest_files=["res://.godot/imported/hair_short02.png-f66845060e45e83f2a0c09e6cd9e503b.s3tc.ctex"]
+dest_files=["res://.godot/imported/hair_short02.png-f66845060e45e83f2a0c09e6cd9e503b.s3tc.ctex", "res://.godot/imported/hair_short02.png-f66845060e45e83f2a0c09e6cd9e503b.etc2.ctex"]
 
 [params]
 

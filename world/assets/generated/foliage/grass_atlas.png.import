@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj52r1h7e5aa3"
 path.bptc="res://.godot/imported/grass_atlas.png-ce7b6f4bd1808e6b25cbd8a814d7ae5c.bptc.ctex"
+path.astc="res://.godot/imported/grass_atlas.png-ce7b6f4bd1808e6b25cbd8a814d7ae5c.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/foliage/grass_atlas.png"
-dest_files=["res://.godot/imported/grass_atlas.png-ce7b6f4bd1808e6b25cbd8a814d7ae5c.bptc.ctex"]
+dest_files=["res://.godot/imported/grass_atlas.png-ce7b6f4bd1808e6b25cbd8a814d7ae5c.bptc.ctex", "res://.godot/imported/grass_atlas.png-ce7b6f4bd1808e6b25cbd8a814d7ae5c.astc.ctex"]
 
 [params]
 

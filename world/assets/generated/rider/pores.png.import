@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://catfoccvcymi0"
 path.s3tc="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.s3tc.ctex"
+path.etc2="res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/generated/rider/pores.png"
-dest_files=["res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.s3tc.ctex"]
+dest_files=["res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.s3tc.ctex", "res://.godot/imported/pores.png-2c6fcb9ded26e85a935eb6c83a635aff.etc2.ctex"]
 
 [params]
 
