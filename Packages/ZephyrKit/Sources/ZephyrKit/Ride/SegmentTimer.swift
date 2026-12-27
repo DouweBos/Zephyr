@@ -27,6 +27,14 @@ nonisolated public struct SegmentTimer: Hashable, Sendable {
     public let fraction: Double
     /// The group's riders who've already finished this pass, fastest first.
     public let field: [FieldTime]
+
+    public init(segment: Segment, elapsed: Double, metresToGo: Double, fraction: Double, field: [FieldTime]) {
+      self.segment = segment
+      self.elapsed = elapsed
+      self.metresToGo = metresToGo
+      self.fraction = fraction
+      self.field = field
+    }
   }
 
   struct Pass: Hashable, Sendable {

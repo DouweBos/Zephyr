@@ -184,7 +184,6 @@ Status: observed
 - Should the island grow past 25 by 21 km once the climb islands are in, or stay as the hub they hang off? Owner: Douwe.
 - Walls up to 14% feel right at the default 50% trainer difficulty; should walls be steeper still (Zwift's reach 17%)? Owner: Douwe.
 - A lake district needs inland water at its own level in both renderers; worth it next to the climb islands? Owner: Douwe.
-- Should routes get timed segments (sprints and KOMs with banners and a leaderboard), as Zwift has? Owner: Douwe.
 
 ## Implementations
 

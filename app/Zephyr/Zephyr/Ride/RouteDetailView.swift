@@ -39,6 +39,9 @@ struct RouteDetailView: View {
                     overview(route)
                     if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
                     climbs(route)
+                    if !route.segments.isEmpty {
+                        RouteSegmentsCard(segments: route.segments, history: SegmentHistory(activities: app.training.activities))
+                    }
                     if !route.surfaceShares.isEmpty { surfaces(route) }
                 }
                 TrainerPairingView(trainer: app.trainer).card()

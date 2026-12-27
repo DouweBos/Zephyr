@@ -86,7 +86,11 @@ struct RideScreen: View {
                     .init(label: "Grade", value: String(format: "%.1f", ride.grade * 100), unit: "%")
                 ])
             }
-            SurfaceAnnouncer { ride.stretch }
+            HStack(alignment: .top) {
+                SurfaceAnnouncer { ride.stretch }
+                Spacer()
+                segment
+            }
             Spacer()
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
@@ -121,6 +125,21 @@ struct RideScreen: View {
             if showsControls || ride.phase == .ready { controls.transition(.opacity) }
         }
         .padding(Theme.Spacing.lg)
+    }
+
+    /// The pass under way, then its result at the finish line; one line each in a workout, so intervals keep the eye.
+    @ViewBuilder private var segment: some View {
+        VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
+            if let live = ride.liveSegment {
+                SegmentLiveCard(live: live, ghost: ride.ghostDelta(live), compact: ride.isInWorkout)
+            }
+            if let result = ride.segmentResult {
+                SegmentResultBanner(effort: result, previousBest: ride.previousBest(on: result.segmentID, before: result),
+                                    compact: ride.isInWorkout)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.default, value: ride.segmentResult?.id)
     }
 
     /// Five kilometres around the rider, so climbs read at a glance.
@@ -209,6 +228,7 @@ struct RideSummaryCard: View {
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
                 if let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
+                if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
                 if let session = ride.plannedSession {
                     Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
                         .font(.subheadline)

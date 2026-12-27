@@ -41,6 +41,13 @@ final class ZephyrRideSession {
     /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
     private(set) var tracker = ComplianceTracker()
     private(set) var compliance: WorkoutCompliance?
+    /// You and the group timed over the route's segments; your records from earlier rides.
+    @ObservationIgnored var segments = SegmentTimer()
+    let history: SegmentHistory
+    /// Your pass under way and your last finished effort, refreshed once a second.
+    var liveSegment: SegmentTimer.Live?
+    var segmentResult: SegmentEffort?
+    @ObservationIgnored var resultShownAt = 0.0
     /// Share of the real gradient the trainer simulates.
     private(set) var difficulty = 0.5
     @ObservationIgnored let trainer: any TrainerControlling
@@ -59,7 +66,7 @@ final class ZephyrRideSession {
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
-         trainer: any TrainerControlling) {
+         trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: [])) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -68,6 +75,7 @@ final class ZephyrRideSession {
         self.ftp = ftp
         self.profile = profile
         self.trainer = trainer
+        self.history = history
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
@@ -126,6 +134,7 @@ final class ZephyrRideSession {
         draftTicks += 1
         distance += speed * dt
         growRoad()
+        timeSegments(power: power, dt: dt)
         climbed += max(0, route.elevation(at: distance) - before)
         guard now.timeIntervalSince(lastSecond) >= 1 else { return }
         lastSecond = now
@@ -140,6 +149,7 @@ final class ZephyrRideSession {
         draftSum = 0
         draftTicks = 0
         standings = group.standings()
+        refreshSegments()
         // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
         if var player, !player.isFinished {
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
@@ -201,6 +211,7 @@ final class ZephyrRideSession {
         var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
         activity.distanceM = ridden
         activity.elevationM = climbed
+        if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
         if let template {
             compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: plannedSession?.plannedTSS ?? template.tss(for: .indoor))
         }

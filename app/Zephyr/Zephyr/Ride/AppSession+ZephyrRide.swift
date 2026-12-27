@@ -48,7 +48,8 @@ extension AppSession {
         let ride = ZephyrRideSession(route: route, freeRide: route.id == FreeRide.routeID ? Self.freeRideStart : nil,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
                                      session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
-                                     profile: training.profile, trainer: trainer)
+                                     profile: training.profile, trainer: trainer,
+                                     history: SegmentHistory(activities: training.activities))
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         zephyrRide = ride
     }
