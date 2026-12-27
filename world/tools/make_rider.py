@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rider_face import BROWS, brows, cavity, masks, shape_face  # noqa: E402
 from rider_hair import fit_hair, hair, hang, write_sway  # noqa: E402
 from rider_headgear import head_fit, headgear  # noqa: E402
+from rider_kit import cut, paint  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
@@ -232,125 +233,6 @@ def pose(rig):
     return offset
 
 
-KIT = ["jersey", "accent", "gripper", "bibs", "skin", "hair", "glove", "sock"]
-
-
-def kit_region(dominant, t, rest):
-    """What covers a vertex, from the bone it follows most, how far along that bone, and where it stands at rest."""
-    side_free = dominant[:-2] if dominant.endswith(("_l", "_r")) else dominant
-    # A clean collar: a plane round the base of the neck, lower at the front.
-    if side_free in ("head", "neck_01", "spine_03", "clavicle"):
-        collar = 1.462 + 0.3 * rest.y
-        if rest.z > collar + 0.012:
-            return "skin"
-        if rest.z > collar:
-            return "accent"
-        return "jersey"
-    if side_free in ("pelvis", "spine_01", "spine_02"):
-        # The jersey runs long, a triangle clear of its hem: its shader draws the hem as a clean line at 0.995.
-        if rest.z < 0.93:
-            return "bibs"
-        return "jersey"
-    if side_free == "upperarm":
-        # The sleeve's cuff is printed by the kit shader.
-        return "jersey" if t < 0.57 else "skin"
-    if side_free == "lowerarm":
-        return "skin"
-    if side_free == "hand":
-        return "glove"
-    if side_free in ("index_01", "middle_01", "ring_01", "pinky_01", "thumb_01"):
-        return "glove"
-    if side_free == "thigh" and rest.z > 0.93:
-        return "jersey"
-    if side_free == "thigh":
-        return "bibs" if t < 0.7 else ("gripper" if t < 0.76 else "skin")
-    if side_free == "calf":
-        # Tall socks to mid-calf, as the peloton wears them.
-        return "skin" if t < 0.42 else ("accent" if t < 0.45 else "sock")
-    if side_free == "ball" or (side_free == "foot" and t > 0.25):
-        return "toes"
-    if side_free == "foot":
-        return "sock"
-    return "skin"
-
-
-def paint(body, rig):
-    """One material per kit region, each face by the region most of its corners are in."""
-    groups = {g.index: g.name for g in body.vertex_groups}
-    bones = {b.name: b for b in rig.data.bones}
-    # Kit lines are drawn on MakeHuman's default body; each variant's heights map onto it by pelvis and neck.
-    pelvis, neck = bones["pelvis"].head_local.z, bones["neck_01"].head_local.z
-
-    def standard(co):
-        return Vector((co.x, co.y, 0.874 + (co.z - pelvis) * (1.414 - 0.874) / (neck - pelvis)))
-    mats = []
-    for name in KIT:
-        m = bpy.data.materials.new("kit_" + name)
-        m.diffuse_color = (0.8, 0.8, 0.8, 1)
-        mats.append(m)
-        body.data.materials.append(m)
-    region = []
-    along = []
-    for v in body.data.vertices:
-        best, weight = "head", 0.0
-        for g in v.groups:
-            name = groups[g.group]
-            if name in bones and g.weight > weight:
-                best, weight = name, g.weight
-        bone = bones[best]
-        axis = bone.tail_local - bone.head_local
-        t = (v.co - bone.head_local).dot(axis) / axis.length_squared
-        along.append((best, t))
-        r = kit_region(best, t, standard(v.co))
-        if "scalp" in [groups[g.group] for g in v.groups] and r == "skin":
-            r = "hair"
-        region.append(-1 if r == "toes" else KIT.index(r))
-    # The standing position of each corner, for Zephyr World's kit designs: x and height and front-back, in 0..1.
-    colors = body.data.color_attributes.new("rest", "FLOAT_COLOR", "POINT")
-    for i, v in enumerate(body.data.vertices):
-        co = standard(v.co)
-        colors.data[i].color = (co.x / 1.2 + 0.5, co.z / 2.0, co.y / 0.8 + 0.5, 1.0)
-    body.data.color_attributes.active_color = colors
-    toes = []
-    for f in body.data.polygons:
-        votes = [region[i] for i in f.vertices]
-        if -1 in votes:
-            toes.append(f.index)
-            continue
-        f.material_index = max(set(votes), key=votes.count)
-    # Kit edges across a limb follow the faces in steps: each corner on one is slid along its bone onto the cut,
-    # so sleeve ends, grippers and sock tops are clean rings.
-    cuts = {"upperarm": {("jersey", "skin"): 0.57}, "thigh": {("bibs", "gripper"): 0.7, ("gripper", "skin"): 0.76},
-            "calf": {("skin", "accent"): 0.42, ("accent", "sock"): 0.45}}
-    around = [set() for _ in body.data.vertices]
-    for f in body.data.polygons:
-        if f.index in toes:
-            continue
-        for i in f.vertices:
-            around[i].add(KIT[f.material_index])
-    for i, v in enumerate(body.data.vertices):
-        name, t = along[i]
-        limb = name[:-2] if name.endswith(("_l", "_r")) else name
-        if limb not in cuts or len(around[i]) != 2:
-            continue
-        pair = tuple(sorted(around[i], key=lambda r: min(c for k, c in cuts[limb].items() for m in k if m == r)
-                     if any(r in k for k in cuts[limb]) else 9))
-        for key, cut in cuts[limb].items():
-            if set(key) == around[i]:
-                bone = bones[name]
-                axis = bone.tail_local - bone.head_local
-                v.co -= axis * (t - cut)
-        del pair
-    # The app's shoes go over the feet: what they'd poke through goes.
-    import bmesh
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bm.faces.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in toes], context="FACES")
-    bm.to_mesh(body.data)
-    bm.free()
-
-
 def smooth01(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
     return t * t * (3 - 2 * t)
@@ -449,6 +331,7 @@ def build(i, variant):
     shape_face(body, i)
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
     cards = fit_hair(body, HAIR[i])
+    cut(body, rig)
     paint(body, rig)
     cavity(body)
     brows(body, BROWS[i])

@@ -119,7 +119,7 @@ def masks(body, rig, fit, path):
             b = bones[bone]
             axis = b.tail_local - b.head_local
             t = (p - b.head_local).dot(axis) / axis.length_squared
-            # Kit edges as make_rider.py cuts them: sleeves, grippers, sock tops (the calf runs knee to ankle).
+            # Kit edges as rider_kit.py cuts them: sleeves, grippers, sock tops (the calf runs knee to ankle).
             if limb == "upperarm":
                 tan = band(t, 0.57, 0.05)
             elif limb == "thigh":
