@@ -11,6 +11,8 @@ struct RideSummaryCard: View {
     let ride: ZephyrRideSession
     /// What the plan changed because of this ride.
     var planChanges: [String] = []
+    /// Power bests this ride set.
+    var records: [PowerRecord] = []
     let done: () -> Void
 
     var body: some View {
@@ -25,6 +27,7 @@ struct RideSummaryCard: View {
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
                 if let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
+                if !records.isEmpty { RideRecordsRow(records: records) }
                 if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
                 if let session = ride.plannedSession {
                     Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
@@ -59,6 +62,40 @@ struct RideSummaryCard: View {
     let app = AppSession.preview()
     app.startZephyrRide(route: AppSession.freeRideStart.route)
     return RideSummaryCard(ride: app.zephyrRide!) {}
+        .padding()
+        .background(Theme.World.sky)
+}
+
+/// The power bests a ride set, one trophy each, beside how much they moved.
+struct RideRecordsRow: View {
+    let records: [PowerRecord]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("New bests").font(.cardTitle).foregroundStyle(Theme.textPrimary)
+            HStack(spacing: Theme.Spacing.lg) {
+                ForEach(records) { record in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(PowerCurve.label(for: record.seconds), systemImage: "trophy.fill")
+                            .font(.caption)
+                            .foregroundStyle(Theme.warning)
+                        Text(Format.watts(record.watts)).font(.metricSmall).foregroundStyle(Theme.textPrimary)
+                        Text("+\(Int((record.watts - record.previous).rounded())) W").font(.monoCaption).foregroundStyle(Theme.success)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("New \(PowerCurve.label(for: record.seconds)) best")
+                    .accessibilityValue("\(Int(record.watts.rounded())) watts, \(Int((record.watts - record.previous).rounded())) more")
+                }
+            }
+        }
+    }
+}
+
+#Preview("Ride new bests") {
+    RideRecordsRow(records: [PowerRecord(seconds: 5, watts: 912, previous: 880), PowerRecord(seconds: 60, watts: 486, previous: 471),
+                             PowerRecord(seconds: 300, watts: 334, previous: 329)])
+        .padding()
+        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
         .padding()
         .background(Theme.World.sky)
 }
