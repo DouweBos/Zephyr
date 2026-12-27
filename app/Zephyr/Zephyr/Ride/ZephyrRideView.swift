@@ -33,6 +33,7 @@ struct RoutePickerView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 workoutCard
                 freeRideCard
+                garageCard
                 HStack(spacing: Theme.Spacing.sm) {
                     chip(nil, title: "All")
                     ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
@@ -101,6 +102,24 @@ struct RoutePickerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Free ride round the island")
+    }
+
+    /// Your rider, kit and bike, as Zephyr Ride draws them.
+    private var garageCard: some View {
+        NavigationLink { GarageView() } label: {
+            HStack(spacing: Theme.Spacing.md) {
+                Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Garage").font(.headline).foregroundStyle(Theme.textPrimary)
+                    Text("Your rider, kit and bike: looks only, never your speed.").font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Garage: your rider, kit and bike")
     }
 
     /// A workout waiting from its detail page, or today's planned ride, matched to a route.

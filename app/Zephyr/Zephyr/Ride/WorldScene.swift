@@ -16,7 +16,7 @@ final class WorldScene {
 
     let root = Entity()
     let camera = PerspectiveCamera()
-    let avatar = RiderAvatar()
+    let avatar: RiderAvatar
     let pack = Pack()
     let materials = WorldMaterials()
     var cameraMode: CameraMode = .chase
@@ -39,7 +39,9 @@ final class WorldScene {
 
     static let maxBuilds = 4
 
-    init() {
+    /// `look` dresses the rider from their Garage; without one they ride in the standard kit.
+    init(look: RiderLook? = nil) {
+        avatar = RiderAvatar(kit: look.map(RiderAvatar.Kit.init(look:)) ?? RiderAvatar.Kit())
         camera.camera.fieldOfViewInDegrees = 56
         camera.camera.near = 0.15
         camera.camera.far = 40_000

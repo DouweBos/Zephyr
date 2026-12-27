@@ -20,7 +20,8 @@ struct RideScreen: View {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                           power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                          cameraCycle: cameraCycle, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) })
+                          cameraCycle: cameraCycle, look: app.training.profile.riderLook, title: ride.title, isRide: true,
+                          onLoad: { ride.worldLoading($0) })
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) { app.closeZephyrRide() }

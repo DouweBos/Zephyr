@@ -50,6 +50,7 @@ enum ZephyrPreferences {
         static let autoSyncZwift = "ZephyrAutoSyncZwift"
         static let autoSendGarmin = "ZephyrAutoSendGarmin"
         static let ridesFullScreen = "ZephyrRidesFullScreen"
+        static let showsNameTags = "ZephyrShowsNameTags"
     }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }

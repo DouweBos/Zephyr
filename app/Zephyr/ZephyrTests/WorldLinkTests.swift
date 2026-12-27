@@ -79,6 +79,33 @@ struct WorldLinkTests {
         #expect(abs(pieces[1].position.z - RiderAvatar.rearAxle.z * 1.05) < 1e-6)
     }
 
+    @Test func aGarageLookGoesWithYourRiderAndNotTheBots() {
+        let look = WorldLinkTests.garageLook
+        let scene = WorldScene(look: look)
+        #expect(scene.riders.first?.look == look)
+        #expect(scene.riders.dropFirst().allSatisfy { $0.look == nil })
+        #expect(scene.avatar.build == .sprinter)
+        let data = WorldLink.look(0, look)
+        // Type, length, index, design, sponsor, four colours, rim depth, tan walls.
+        #expect(data[0] == WorldLink.Message.look.rawValue)
+        #expect(data.count == 5 + 3 + 4 * 12 + 2)
+        #expect(data[6] == UInt8(look.design.rawValue) && data[7] == UInt8(look.sponsor.rawValue))
+        #expect(data[data.count - 2] == 80 && data[data.count - 1] == 1)
+    }
+
+    /// A rider dressed in the Garage: Zephyr World prints the chosen design and sponsor and fits the chosen wheels.
+    static let garageLook = RiderLook(build: .sprinter, skin: .tan, hair: .auburn, jersey: .orange, accent: .navy, design: .chevron,
+                                      sponsor: .noordkaap, helmet: .black, lens: .gold, frame: .yellow, fade: .black, rims: .deep,
+                                      tanWalls: true, socks: .orange, shoes: .black)
+
+    @Test func garageRecording() throws {
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let scene = WorldScene(look: Self.garageLook)
+        scene.cameraMode = .side
+        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        try write(scene, around: route.position(at: 3000), name: "garage-rider")
+    }
+
     @Test func meshesPackTight() {
         var mesh = WorldMesh()
         let a = mesh.vertex([0, 0, 0], [0, 1, 0]), b = mesh.vertex([1, 0, 0], [0, 1, 0]), c = mesh.vertex([0, 0, 1], [0, 1, 0])
@@ -135,7 +162,10 @@ struct WorldLinkTests {
     private func write(_ scene: WorldScene, around here: RoutePosition, name: String) throws {
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
-        for (k, rider) in scene.riders.enumerated() { data += WorldLink.rider(k, rider) }
+        for (k, rider) in scene.riders.enumerated() {
+            if let look = rider.look { data += WorldLink.look(k, look) }
+            data += WorldLink.rider(k, rider)
+        }
         for key in TileKey.wanted(around: here.x, here.y).sorted(by: { $0.level > $1.level }) {
             data += WorldLink.tile(TerrainTiles.build(key))
         }

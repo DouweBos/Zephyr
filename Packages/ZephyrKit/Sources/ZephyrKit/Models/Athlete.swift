@@ -108,6 +108,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var fatigueDays: Double?
   /// How the rider felt, by day (`YYYY-MM-DD`, 1 awful to 5 great). Kept in the profile so it syncs; pruned to two weeks.
   public var checkIns: [String: Int]?
+  /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
+  public var look: RiderLook?
   public var updatedAt: Date
 
   public init(

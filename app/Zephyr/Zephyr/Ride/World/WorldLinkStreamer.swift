@@ -48,7 +48,10 @@ final class WorldLinkStreamer {
         }
         if !ridersSent, let dressing {
             ridersSent = true
-            for (k, rider) in scene.riders.enumerated() { send(WorldLink.rider(k, rider, meshes: !dressing)) }
+            for (k, rider) in scene.riders.enumerated() {
+                if let look = rider.look { send(WorldLink.look(k, look)) }
+                send(WorldLink.rider(k, rider, meshes: !dressing))
+            }
         }
         let wanted = TileKey.wanted(around: x, y)
         wantedCount = wanted.count

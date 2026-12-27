@@ -15,6 +15,8 @@ nonisolated enum WorldLink {
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
+        /// A rider's Garage look, before their `rider`: what Zephyr World prints and paints that the parts' colours don't say.
+        case look
     }
 
     /// What the renderer sends back, framed the same way.
@@ -125,6 +127,22 @@ nonisolated enum WorldLink {
             }
         }
         return out.message(.rider)
+    }
+
+    /// The Garage's choices beyond the parts' paint: the kit's design and sponsor, helmet, lens, hair and the frame's fade
+    /// colours, rim depth (mm) and tan walls. Bots send none and keep the renderer's own variety.
+    static func look(_ index: Int, _ look: RiderLook) -> Data {
+        var out = Writer()
+        out.u8(UInt8(index))
+        out.u8(UInt8(look.design.rawValue))
+        out.u8(UInt8(look.sponsor.rawValue))
+        for color in [Theme.World.kit(look.helmet), Theme.World.lens(look.lens), Theme.World.hair(look.hair), Theme.World.kit(look.fade)] {
+            let c = color.resolve(in: EnvironmentValues())
+            out.floats([c.red, c.green, c.blue])
+        }
+        out.u8(UInt8(look.rims.millimetres))
+        out.u8(look.tanWalls ? 1 : 0)
+        return out.message(.look)
     }
 
     /// The size, in points, of the view the world fills, and its scale.

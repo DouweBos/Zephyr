@@ -8,6 +8,7 @@ import Foundation
 import RealityKit
 import simd
 import SwiftUI
+import ZephyrKit
 
 @MainActor
 final class RiderAvatar {
@@ -41,32 +42,26 @@ final class RiderAvatar {
         var skin = Theme.World.skin
         var hair = Theme.World.trunk
         var frame = Theme.World.frame
+        var helmet = Theme.World.helmet
+        var lens = Theme.World.tyre
+        var socks = Theme.World.helmet
+        var shoes = Theme.World.helmet
         /// Which of the riders' builds this is (`Build`), and so the size of their bike.
         var build = Build.climber
+        /// The Garage's choices this kit was dressed from, for renderers that print designs of their own (Zephyr World).
+        var look: RiderLook?
     }
 
-    /// The bunch's builds, as Zephyr World's bodies are made (world/tools/make_rider.py's VARIANTS, in order); each
-    /// rides a bike scaled to their legs from the 56 cm frame the climber fits.
-    enum Build: Int, CaseIterable {
-        case climber, rouleur, woman, sprinter
-
-        /// Matches make_rider.py's SIZES: inseam over the climber's (89 cm hip to ankle) puts the woman and sprinter on
-        /// 54s and the rouleur on a 59.
-        var frameScale: Float {
-            switch self {
-            case .climber: 1
-            case .rouleur: 1.05
-            case .woman: 0.96
-            case .sprinter: 0.965
-            }
-        }
-    }
+    /// The bunch's builds, as Zephyr World's bodies are made; each rides a bike scaled to their legs from the 56 cm
+    /// frame the climber fits.
+    typealias Build = RiderLook.Build
 
     /// Frame sizes scale about this point, the axles' height over the middle of the wheelbase, so the wheels stay
     /// 700c on the road and only the frame, cockpit, cranks and rider grow or shrink.
     nonisolated static let sizePivot = SIMD3<Float>(0, wheelRadius, 0)
 
     let build: Build
+    let look: RiderLook?
     var frameScale: Float { build.frameScale }
 
     /// A point on the 56 cm bike moved to where it is on this rider's.
@@ -103,10 +98,11 @@ final class RiderAvatar {
 
     init(kit: Kit = Kit()) {
         build = kit.build
+        look = kit.look
         let frame = Surface(color: kit.frame, roughness: 0.35, clearcoat: 1, finish: .paint)
         let dark = Surface(color: Theme.World.tyre, roughness: 0.85, finish: .rubber)
         let metal = Surface(color: Theme.World.tyre, roughness: 0.3, metallic: 1, finish: .metal)
-        let lens = Surface(color: Theme.World.tyre, roughness: 0.12, metallic: 1, finish: .lens)
+        let lens = Surface(color: kit.lens, roughness: 0.12, metallic: 1, finish: .lens)
         let bottle = Surface(color: kit.accent, roughness: 0.35)
         let covers = Self.surfaces(kit)
 
@@ -157,10 +153,10 @@ final class RiderAvatar {
             .skin: Surface(color: kit.skin, roughness: 0.55, finish: .skin),
             .hair: Surface(color: kit.hair, roughness: 0.75, sheen: true),
             .glove: strap, .strap: strap,
-            .sock: Surface(color: Theme.World.helmet, roughness: 0.85, sheen: true, finish: .jersey),
-            .shoe: Surface(color: Theme.World.helmet, roughness: 0.3, clearcoat: 0.8, finish: .paint),
+            .sock: Surface(color: kit.socks, roughness: 0.85, sheen: true, finish: .jersey),
+            .shoe: Surface(color: kit.shoes, roughness: 0.3, clearcoat: 0.8, finish: .paint),
             .sole: rubber, .vent: rubber,
-            .helmet: Surface(color: Theme.World.helmet, roughness: 0.25, clearcoat: 1, finish: .paint)
+            .helmet: Surface(color: kit.helmet, roughness: 0.25, clearcoat: 1, finish: .paint)
         ]
     }
 
@@ -338,5 +334,28 @@ extension RiderAvatar {
             _ = RiderLimbs.shin
             _ = RiderLimbs.shoe
         }
+    }
+}
+
+extension RiderAvatar.Build {
+    /// Matches make_rider.py's SIZES: inseam over the climber's (89 cm hip to ankle) puts the woman and sprinter on 54s
+    /// and the rouleur on a 59.
+    var frameScale: Float {
+        switch self {
+        case .climber: 1
+        case .rouleur: 1.05
+        case .woman: 0.96
+        case .sprinter: 0.965
+        }
+    }
+}
+
+extension RiderAvatar.Kit {
+    /// The rider's own kit, from their Garage look.
+    init(look: RiderLook) {
+        self.init(jersey: Theme.World.kit(look.jersey), accent: Theme.World.kit(look.accent), skin: Theme.World.skin(look.skin),
+                  hair: Theme.World.hair(look.hair), frame: Theme.World.kit(look.frame), helmet: Theme.World.kit(look.helmet),
+                  lens: Theme.World.lens(look.lens), socks: Theme.World.kit(look.socks), shoes: Theme.World.kit(look.shoes),
+                  build: look.build, look: look)
     }
 }

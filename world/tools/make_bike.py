@@ -25,6 +25,8 @@ HEAD_BOTTOM = Vector((0, 0.687, -0.347))
 SADDLE = Vector((0, 0.92, 0.3))
 CLAMP = HEAD_TOP + Vector((0, 0.035, -0.09))
 WHEEL = 0.34
+# The rim's outer edge, under the tyre bead: deeper rims reach further in from here.
+RIM_BED = 0.3155
 CRANK = 0.17
 
 
@@ -342,13 +344,14 @@ def apply_transform(obj):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def wheel(rear):
+def wheel(rear, depth=50):
     objs = []
     tyre_r = WHEEL - 0.0145
-    # 50 mm deep carbon rim, wide at the tyre and rounded at the spoke bed.
+    # A carbon rim `depth` mm deep (the 50 mm profile stretched from the tyre bed), wide at the tyre, rounded at the spokes.
     rim = [(0.0128, 0.3135), (0.0138, 0.303), (0.0135, 0.29), (0.0124, 0.278), (0.0098, 0.268), (0.0052, 0.2625),
            (0.0, 0.2612), (-0.0052, 0.2625), (-0.0098, 0.268), (-0.0124, 0.278), (-0.0135, 0.29), (-0.0138, 0.303),
            (-0.0128, 0.3135), (-0.009, 0.3155), (0.009, 0.3155)]
+    rim = [(x, RIM_BED - (RIM_BED - r) * depth / 50) for x, r in rim]
     objs.append(revolve("rim", rim, "bike_rim", segments=128))
     # 28 mm tyre.
     tyre = [(0.0138 * math.cos(a), tyre_r + 0.0145 * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(20)]]
@@ -364,7 +367,7 @@ def wheel(rear):
         out = Vector((0, math.cos(a), math.sin(a)))
         tangent = Vector((0, -math.sin(a), math.cos(a)))
         hub = Vector((side * 0.03, 0, 0)) + out * 0.026
-        rim_end = out * 0.264
+        rim_end = out * (RIM_BED - (RIM_BED - 0.264) * depth / 50)
         objs.append(sweep("spoke", [hub, rim_end], lambda t: (0.0011, 0.0024), "bike_metal", ref=tangent, samples=1, sides=6))
     # Disc rotor on the left with a six-arm spider.
     objs.append(disc("rotor", -0.046, 0.066, 0.08, 0.0018, "bike_rotor", segments=72))
@@ -377,7 +380,7 @@ def wheel(rear):
         for i in range(11):
             r = 0.058 - i * 0.0034
             objs.append(disc("cog", 0.024 + i * 0.0036, 0.016, r, 0.0018, "bike_metal", teeth=int(r * 600), depth=0.0022))
-    return join(objs, "wheel_rear" if rear else "wheel_front")
+    return join(objs, ("wheel_rear" if rear else "wheel_front") + ("" if depth == 50 else "_%d" % depth))
 
 
 def crank():
@@ -488,6 +491,11 @@ def main():
     export([wheel(False)], "wheel_front")
     clear()
     export([wheel(True)], "wheel_rear")
+    # The Garage's other rim depths (RiderLook.Rims); bike_model.gd picks them by name.
+    for depth in (30, 80):
+        for rear in (False, True):
+            clear()
+            export([wheel(rear, depth)], "wheel_%s_%d" % ("rear" if rear else "front", depth))
     clear()
     export([crank()], "crank")
     clear()

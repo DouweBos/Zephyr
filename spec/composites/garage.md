@@ -1,0 +1,78 @@
+# Garage
+
+Where the rider makes their Zephyr Ride rider their own: body, skin, hair, kit, helmet, glasses and bike, on a live 3D rider turning on a stand. It's for looks only: no choice here changes the rider's speed or the trainer.
+
+**Level:** composite<br>
+**Leads:** Mac<br>
+**Uses:** [Zephyr World](zephyr-world.md)<br>
+**Used by:** [Zephyr Ride](zephyr-ride.md), [Settings and onboarding](settings-onboarding.md)
+
+## Anatomy
+
+Status: observed
+
+1. **Entry:** on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone and iPad (signed in) a Garage row in Settings' Zephyr Ride section.
+2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. It's drawn by the built-in world (RealityKit), on every platform. Beside the options on the Mac and iPad, above them on the iPhone (300 pt).
+3. **Options**, in a grouped form, each choice taking effect on the stage at once:
+   - **Rider:** body (Climber, Rouleur, Woman, Sprinter: Zephyr World's four bodies, each on a bike sized to their legs), skin (five tones), hair colour (six).
+   - **Kit:** design (Side panels, Sash, Chest hoop, Halftone, Chevron, Yoke), sponsor (Polderwind, Klimmer, Noordkaap, Dijkzicht: invented names, chest and back), jersey and accent colours, socks, shoes (twelve paints each).
+   - **Helmet and glasses:** helmet colour, lens tint (smoke, or blue, fire, gold or violet mirror).
+   - **Bike:** frame colour and the colour it fades into toward the back, rims (30, 50 or 80 mm deep), tan walls; a footer saying it's looks only, and that Zephyr World shows the design, sponsor, rims and fade while the built-in world shows the colours.
+4. **Swatches:** each colour choice is a row of round swatches with its title and the chosen colour's name; the chosen swatch is ringed in the accent.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Never visited | The standard look: a climber in a mint kit with white side panels, white helmet, blue mirror lenses, a black frame fading to navy on 50 mm rims |
+| A choice made | The stage re-dresses the rider where the turntable has got to; the profile saves and syncs |
+| Signed out (Mac) | The Garage still works from the route picker; the look stays on this Mac until the rider signs in |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given a choice in the Garage, when it's made, then it saves to the rider's profile, which syncs, and the plan isn't re-planned. test `GarageTests.swift#aChoiceSavesToTheProfileWithoutReplanning`
+- [Mac] [iPhone] Given a profile saved before the Garage, when it loads, then the rider has the standard look. test `RiderLookTests.swift#aProfileSavedBeforeTheGarageHasTheStandardLook`
+- [Mac] [iPhone] Given a look, when the stage or a ride dresses the rider, then their body, skin, hair, jersey, accent, helmet, lenses, socks, shoes and frame take its colours, the bots keeping their own. test `GarageTests.swift#theLookDressesTheRider`, test `WorldLinkTests.swift#aGarageLookGoesWithYourRiderAndNotTheBots`
+- [Mac] Given a look, when Zephyr World draws the rider, then it prints the chosen kit design and sponsor (chest and back), paints the helmet, lenses and hair, fades the frame into the chosen colour and fits the chosen rims and tan walls; riders of the group keep the renderer's own variety. test `WorldLinkTests.swift#garageRecording`
+- [Mac] [iPhone] Given the stage and the options, when the snapshot tests run, then they render to `build/snapshots/world/` (`garage-stage`, `garage-stage-woman`, `garage-options`). test `GarageTests.swift#theStageRenders`, test `GarageTests.swift#theOptionsRender`, preview `Garage`, preview `Garage options`
+- [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given the stage, when the rider drags across it, then the rider turns with the drag, and keeps turning slowly after. no coverage: gestures aren't driven in unit tests
+- [Mac] [iPhone] Given a swatch, when the rider taps it, then it's chosen, ringed, its name shows beside the row's title and the stage re-dresses. preview `Swatch picker`
+
+## Platform notes
+
+Status: observed
+
+- **Mac:** reached from Zephyr Ride's route picker as well as Settings, since that's where rides start.
+- **iPhone:** reached from Settings (Zephyr Ride has no tab on the iPhone); the look carries to the Mac's rides through sync.
+- **iPad:** as the iPhone, from Settings, with the stage beside the options as on the Mac (regular width).
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      | Route picker card and Settings |
+| iPhone   | Leads      | Settings |
+| iPad     | Unverified | Settings, side by side |
+
+## Open questions
+
+- Hair styles: each body's crop is baked into it (short crops on the men, a ponytail on the woman), so style isn't a choice yet; add cards per style to every body? Owner: Douwe.
+- The stage is drawn by the built-in world, so it shows colours but not the printed design, sponsor or rim depth that Zephyr World adds. Render the Garage in Zephyr World on the Mac instead (a second renderer instance for a turntable)? Owner: Douwe.
+- Equipment with performance differences (aero frames, climbing wheels, gravel tyres) as Zwift has: kept cosmetic, since Zephyr's speed must stay honest for training and a virtual watt advantage teaches nothing. Owner: Douwe.
+
+## Implementations
+
+- Mac, iPhone/iPad: `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
+- Mac: `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`

@@ -3,7 +3,7 @@
 class_name LinkReader
 extends RefCounted
 
-enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER, VIEW }
+enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER, VIEW, LOOK }
 ## What the renderer sends back, framed the same way: the layer it draws into; whether it dresses the riders with its
 ## own bodies and bikes (so Zephyr sends their parts' paint without their meshes); how many tiles it has built; and
 ## that the road is in and its cover lifting.
@@ -64,6 +64,9 @@ class Payload:
 		var n := u8()
 		at += n
 		return bytes.slice(at - n, at).get_string_from_utf8()
+
+	func colour() -> Color:
+		return Color(f32(), f32(), f32())
 
 	func key() -> Vector3i:
 		var level := u8()

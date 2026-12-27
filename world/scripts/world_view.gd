@@ -45,6 +45,8 @@ var standing_override := -1.0
 ## --sprint=<0..1> holds every rider out of the saddle sprinting by that much.
 var sprint_override := -1.0
 var bikes := {}
+## The rider's Garage look by rider index (the app's WorldLink.look), sent before their rider; bots have none.
+var looks := {}
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
@@ -127,6 +129,10 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.MODEL:
 			var key := "%d:%d" % [p.u8(), p.u8()]
 			app_models[key] = _app_model(p)
+		LinkReaderScript.LOOK:
+			var index := p.u8()
+			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
+				"hair": p.colour(), "fade": p.colour(), "rims": p.u8(), "tan_walls": p.u8() == 1}
 		LinkReaderScript.RIDER:
 			_add_rider(p)
 		LinkReaderScript.TILE:
@@ -383,10 +389,10 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 		old.queue_free()
 	riders[index] = pieces
 	if dressed:
-		bodies[index] = RiderBody.new(index, build, size, pieces[0], kit)
+		bodies[index] = RiderBody.new(index, build, size, pieces[0], kit, looks.get(index, {}))
 	if bike:
 		var accent: Color = kit[1].albedo_color if kit.has(1) else Color.WHITE
-		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent)
+		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent, looks.get(index, {}))
 	if index != 0:
 		pieces[0].add_child(CameraFade.new(pieces, camera))
 

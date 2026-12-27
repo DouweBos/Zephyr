@@ -159,9 +159,13 @@ struct WorldRenderSnapshotTests {
         if let sky = SkyPainter.image(width: 512, height: 256, palette: palette, sun: WorldMaterials.sunDirection) {
             scene.applySky(sky)
         }
+        return try await render(scene.root, camera: scene.camera, width: width, height: height)
+    }
+
+    static func render(_ root: Entity, camera: PerspectiveCamera, width: Int = 1600, height: Int = 900) async throws -> CGImage {
         let renderer = try RealityRenderer()
-        renderer.entities.append(scene.root)
-        renderer.activeCamera = scene.camera
+        renderer.entities.append(root)
+        renderer.activeCamera = camera
         renderer.cameraSettings.colorBackground = .color(CGColor(srgbRed: 0.6, green: 0.75, blue: 0.9, alpha: 1))
         renderer.cameraSettings.isToneMappingEnabled = true
         let device = try #require(MTLCreateSystemDefaultDevice())

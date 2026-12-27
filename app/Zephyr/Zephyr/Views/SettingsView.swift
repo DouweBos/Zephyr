@@ -35,6 +35,9 @@ struct SettingsView: View {
                         Label("Sample plans", systemImage: AppTab.samplePlans.symbol)
                     }
                 } }
+                if app.isSignedIn { Section("Zephyr Ride") {
+                    NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
+                } }
                 #endif
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
@@ -114,6 +117,7 @@ private struct RideSection: View {
 
     var body: some View {
         Section {
+            NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
             Toggle("Full screen while riding", isOn: $fullScreen)
         } header: {
             Text("Zephyr Ride")

@@ -119,6 +119,15 @@ final class TrainingStore {
         persist()
     }
 
+    /// The Garage's look: kept in the profile so it syncs, without re-planning the week.
+    func updateLook(_ look: RiderLook) {
+        guard look != profile.look else { return }
+        profile.look = look
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
     /// The morning check-in: kept in the profile so it syncs, without re-planning the week.
     func checkIn(_ feeling: Feeling) {
         profile.checkIn(feeling, on: now())

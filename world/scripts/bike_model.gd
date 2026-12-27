@@ -20,14 +20,19 @@ static func available() -> bool:
 	return ResourceLoader.exists(DIR + "frame.glb")
 
 
-func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Color, shoe: Color, accent: Color) -> void:
-	var materials := _materials(index, paint, bottle, shoe, accent)
+## `look` is the rider's Garage choices (world_view's looks): the fade, rim depth and tan walls; else by index.
+func _init(index: int, pieces: Array[MeshInstance3D], paint: Color, bottle: Color, shoe: Color, accent: Color,
+		look: Dictionary = {}) -> void:
+	var materials := _materials(index, paint, bottle, shoe, accent, look)
+	var rims: int = look.get("rims", 50)
 	for piece in PARTS:
 		if piece >= pieces.size():
 			continue
 		for part in PARTS[piece]:
 			var mi := MeshInstance3D.new()
-			mi.mesh = _merged(part)
+			# Wheels come in three rim depths; the 50 mm pair is the bunch's.
+			var variant: String = part + ("_%d" % rims if part.begins_with("wheel") and rims != 50 else "")
+			mi.mesh = _merged(variant if ResourceLoader.exists(DIR + variant + ".glb") else part)
 			if part == "pedal":
 				mi.position = PEDAL
 			pieces[piece].add_child(mi)
@@ -69,15 +74,15 @@ static func _merged(name: String) -> Mesh:
 	return mesh
 
 
-static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, accent: Color) -> Dictionary:
+static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, accent: Color, look := {}) -> Dictionary:
 	var upper := ShaderMaterial.new()
 	upper.shader = load("res://shaders/shoe.gdshader")
 	upper.set_shader_parameter("colour", shoe)
 	var frame := ShaderMaterial.new()
 	frame.shader = load("res://shaders/bike_paint.gdshader")
-	var fade: Color = FADES[index % FADES.size()]
-	# A fade too close to the paint gives no second tone: black instead.
-	if Vector3(fade.r - paint.r, fade.g - paint.g, fade.b - paint.b).length() < 0.4:
+	var fade: Color = look.get("fade", FADES[index % FADES.size()])
+	# A fade too close to the paint gives no second tone: black instead, unless the rider chose it.
+	if not look.has("fade") and Vector3(fade.r - paint.r, fade.g - paint.g, fade.b - paint.b).length() < 0.4:
 		fade = Color(0.02, 0.02, 0.025)
 	frame.set_shader_parameter("paint", paint)
 	frame.set_shader_parameter("fade", fade)
@@ -92,7 +97,11 @@ static func _materials(index: int, paint: Color, bottle: Color, shoe: Color, acc
 	rim.set_shader_parameter("ink", Color(0.95, 0.95, 0.94) if index % 2 == 0 else paint)
 	var tyre := ShaderMaterial.new()
 	tyre.shader = load("res://shaders/bike_tyre.gdshader")
-	tyre.set_shader_parameter("tan_wall", index % 3 == 2)
+	tyre.set_shader_parameter("tan_wall", look.get("tan_walls", index % 3 == 2))
+	# The rim's wordmark sits mid-rim at its depth and names it only on the 50 mm (the lettering sheet's one rim word).
+	var depth: int = look.get("rims", 50)
+	rim.set_shader_parameter("mid", 0.3155 - 0.029 * depth / 50.0)
+	rim.set_shader_parameter("row", 1 if depth == 50 else 0)
 	rim.set_shader_parameter("words", words)
 	tyre.set_shader_parameter("words", words)
 	return {

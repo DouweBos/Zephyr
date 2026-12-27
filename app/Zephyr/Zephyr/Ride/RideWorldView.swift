@@ -19,6 +19,8 @@ struct RideWorldView: View {
     /// The riders round you; stills have none and show the group at its starting places.
     var group: () -> GroupRide? = { nil }
     var cameraCycle = 0
+    /// The rider's Garage look.
+    var look: RiderLook?
     var title = "Zephyr Ride"
     /// The ride itself, rather than a still: on the Mac it also drives Zephyr World when that's available.
     var isRide = false
@@ -36,7 +38,7 @@ struct RideWorldView: View {
 
     var body: some View {
         RealityView { content in
-            let scene = WorldScene()
+            let scene = WorldScene(look: look)
             scene.ftp = ftp
             content.add(scene.root)
             content.camera = .virtual

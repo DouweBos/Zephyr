@@ -4,7 +4,7 @@ Onboarding after the first sign-in (focus, time, equipment, the rider) builds th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md)<br>
+**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -25,9 +25,9 @@ Settings, a grouped form:
 
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
-3. iPhone: Services, with Connections and the workout library.
+3. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 4. Appearance: System, Light, Dark.
-5. Mac: Zephyr Ride, with "Full screen while riding" (on by default) and a footer saying a ride takes the whole screen and Esc leaves it.
+5. Mac: Zephyr Ride, with the [Garage](garage.md) (observed) and "Full screen while riding" (on by default) and a footer saying a ride takes the whole screen and Esc leaves it.
 6. Mac: Updates, with beta channel and Check for Updates.
 7. Show onboarding again, and the version.
 

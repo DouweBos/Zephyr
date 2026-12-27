@@ -46,7 +46,8 @@ static func _load() -> void:
 
 
 ## `build` picks the body; `size` is the frame scale the app sized its bike by, which the body piece's transform carries.
-func _init(index: int, build: int, size: float, parent: Node3D, materials: Dictionary) -> void:
+## `look` is the rider's Garage choices (world_view's looks); without one the design, helmet, lens and hair go by index.
+func _init(index: int, build: int, size: float, parent: Node3D, materials: Dictionary, look: Dictionary = {}) -> void:
 	if bodies.is_empty():
 		_load()
 	var variant: Dictionary = bodies[build % bodies.size()]
@@ -66,16 +67,18 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 		var jersey: Color = materials[JERSEY].albedo_color
 		var accent: Color = materials[ACCENT].albedo_color
 		# A kit colour near the rider's skin tone reads as bare skin: the accent leads, trimmed in navy.
-		if _near(jersey, tone):
+		if not look.is_empty():
+			pass
+		elif _near(jersey, tone):
 			jersey = accent
 			accent = Color(0.08, 0.1, 0.16)
 		elif _near(accent, tone):
 			accent = Color(0.08, 0.1, 0.16)
-		materials[JERSEY] = _kit(jersey, accent, index, false)
+		materials[JERSEY] = _kit(jersey, accent, index, false, look.get("design", -1), look.get("sponsor", -1))
 		if materials.has(BIBS):
 			materials[JERSEY].set_shader_parameter("shorts", materials[BIBS].albedo_color)
 		var shell := StandardMaterial3D.new()
-		shell.albedo_color = helmet_colour(index, jersey, accent)
+		shell.albedo_color = look.get("helmet", helmet_colour(index, jersey, accent))
 		shell.roughness = 0.3
 		shell.clearcoat_enabled = true
 		shell.clearcoat = 1.0
@@ -84,7 +87,9 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 		if materials.has(BIBS):
 			materials[BIBS] = _kit(materials[BIBS].albedo_color, jersey, index, true)
 	var hair: Color = HAIR_COLOURS[index % HAIR_COLOURS.size()]
-	if tone.get_luminance() < 0.25:
+	if look.has("hair"):
+		hair = look.hair
+	elif tone.get_luminance() < 0.25:
 		hair = HAIR_COLOURS[3 if index % 2 == 0 else 6]
 	if materials.has(SKIN):
 		# Men's stubble from barely there to a few days', in their hair's colour.
@@ -96,7 +101,7 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 	extras["vent"] = _plain(Color(0.03, 0.03, 0.035), 0.7, 0.0)
 	# Mirrored lenses in the peloton's colours: blue, fire orange, gold, violet, red.
 	var mirrors := [Color(0.15, 0.45, 0.95), Color(1.0, 0.45, 0.1), Color(0.95, 0.8, 0.2), Color(0.55, 0.35, 0.9), Color(0.9, 0.2, 0.25)]
-	extras["lens"] = _plain(mirrors[(index * 3 + 1) % mirrors.size()], 0.06, 1.0)
+	extras["lens"] = _plain(look.get("lens", mirrors[(index * 3 + 1) % mirrors.size()]), 0.06, 1.0)
 	extras["lens"].clearcoat_enabled = true
 	extras["strap"] = _plain(Color(0.04, 0.04, 0.045), 0.8, 0.0)
 	# Frames in white or black, against the helmet.
@@ -141,18 +146,20 @@ static func _skin(app: StandardMaterial3D, female: bool, build: int) -> ShaderMa
 	return m
 
 
-## A printed kit in the app's colours: the design by rider, a third colour that stands out from both.
-static func _kit(base: Color, accent: Color, index: int, bibs: bool) -> ShaderMaterial:
+## A printed kit in the app's colours: the design and sponsor chosen, or by rider; a third colour that stands out from both.
+static func _kit(base: Color, accent: Color, index: int, bibs: bool, design := -1, sponsor := -1) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/kit.gdshader")
 	m.set_shader_parameter("base", base)
 	m.set_shader_parameter("accent", accent)
 	var third := Color(0.06, 0.06, 0.07) if (base.get_luminance() + accent.get_luminance()) > 0.9 else Color(0.95, 0.95, 0.93)
 	m.set_shader_parameter("third", third)
-	m.set_shader_parameter("design", (index * 5 + 2) % DESIGNS)
+	m.set_shader_parameter("design", design if design >= 0 else (index * 5 + 2) % DESIGNS)
 	m.set_shader_parameter("words", load(WORDS))
-	m.set_shader_parameter("sponsor", 3 + index % 4)
-	m.set_shader_parameter("sponsor_back", 3 + (index + 1) % 4)
+	var brand := sponsor if sponsor >= 0 else index % 4
+	m.set_shader_parameter("sponsor", 3 + brand)
+	# A chosen sponsor goes on the back too; the bunch's kits carry a second sponsor there.
+	m.set_shader_parameter("sponsor_back", 3 + (brand if sponsor >= 0 else (brand + 1) % 4))
 	m.set_shader_parameter("bibs", bibs)
 	m.set_shader_parameter("debug_rest", OS.get_environment("ZEPHYR_WORLD_DEBUG") == "kit")
 	m.set_shader_parameter("roughness", 0.42 if bibs else 0.62)
