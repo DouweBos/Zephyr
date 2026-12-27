@@ -13,14 +13,26 @@ struct RouteSuggestionTests {
     for template in [recovery, endurance] {
       #expect(!RouteWorkout.wantsClimbs(template))
       let suggestions = RouteWorkout.suggestions(for: template, ftp: 250, physics: physics)
-      #expect(suggestions.count == 3)
+      #expect(!suggestions.isEmpty)
       let top = try #require(suggestions.first)
       guard case .flat(let gain) = top.fit else { Issue.record("expected a flat fit"); continue }
       // Flatter than the island's average route, and never an alpine pass or a classic climb.
       let average = RouteLibrary.all.map { $0.gainM / ($0.lengthM / 1000) }.reduce(0, +) / Double(RouteLibrary.all.count)
       #expect(gain < average / 2)
       #expect(suggestions.allSatisfy { $0.route.style != .alpine && $0.route.style != .classic })
+      #expect(suggestions.allSatisfy { !RouteWorkout.hasWall($0.route) })
+      #expect(!suggestions.contains { $0.route.id == "mills-and-marsh" }, "the Cobbler's Wall is a cobbled climb")
     }
+  }
+
+  @Test func cobbledOrSteepClimbsAreWalls() throws {
+    let mills = try #require(RouteLibrary.route(id: "mills-and-marsh"))
+    #expect(RouteWorkout.hasWall(mills), "the Cobbler's Wall, cobbled at 5%")
+    let polder = try #require(RouteLibrary.route(id: "polder-loop"))
+    #expect(!RouteWorkout.hasWall(polder))
+    // Picked by hand, a route with a wall still carries an easy workout.
+    let recovery = try #require(WorkoutLibrary.templates(in: .recovery).first)
+    #expect(RouteWorkout.suggestions(for: recovery, ftp: 250, physics: physics, routes: [mills]).count == 1)
   }
 
   @Test func hardWorkoutsGetClimbsUnderTheirIntervals() throws {

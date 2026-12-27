@@ -21,8 +21,10 @@ nonisolated extension RouteWorkout {
   /// easy ride that wants flat roads, however short its sprints.
   public static let climbingHardSec = 180
 
-  /// Climbs this steep are walls, kept off an easy ride's route.
-  public static let easyWallGrade = 0.06
+  /// Climbs this steep are walls, kept off an easy ride's route, as is any climb with cobbles on it.
+  public static let easyWallGrade = 0.04
+  /// Cobbles on at least this much of a climb make it a cobbled climb.
+  public static let cobbledClimbM = 100.0
 
   public static func wantsClimbs(_ template: WorkoutTemplate) -> Bool {
     hardSeconds(template.steps(for: .indoor)) >= climbingHardSec
@@ -38,8 +40,9 @@ nonisolated extension RouteWorkout {
                                  routes: [Route] = RouteLibrary.all, limit: Int = 3) -> [RouteSuggestion] {
     let steps = template.steps(for: .indoor)
     let climbs = hardSeconds(steps) >= climbingHardSec
-    // An easy ride never meets a wall: no climb averaging `easyWallGrade` or more.
-    let candidates = climbs ? routes : routes.filter { route in !route.climbs.contains { $0.averageGrade >= easyWallGrade } }
+    // An easy ride never meets a wall (no climb averaging `easyWallGrade` or more, no cobbled climb), unless the
+    // rider picked the route themselves.
+    let candidates = climbs || routes.count == 1 ? routes : routes.filter { !hasWall($0) }
     let ranked: [RouteSuggestion] = candidates.compactMap { route in
       if climbs {
         let best = bestStart(steps: steps, ftp: ftp, physics: physics, route: route)
@@ -57,6 +60,16 @@ nonisolated extension RouteWorkout {
       default: a.workout.fitsOneLap && !b.workout.fitsOneLap
       }
     }.prefix(limit).map { $0 }
+  }
+
+  /// A climb averaging `easyWallGrade` or more, or with `cobbledClimbM` of cobbles on it.
+  public static func hasWall(_ route: Route) -> Bool {
+    route.climbs.contains { climb in
+      climb.averageGrade >= easyWallGrade || route.surfaces.reduce(0) { total, stretch in
+        guard stretch.surface == .cobbles else { return total }
+        return total + max(0, min(stretch.endM, climb.endM) - max(stretch.startM, climb.startM))
+      } >= cobbledClimbM
+    }
   }
 
   /// The start on one route that puts the most hard time on climbs; ties go to the steadier, then to one that fits a lap.

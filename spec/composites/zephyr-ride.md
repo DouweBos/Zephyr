@@ -71,7 +71,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | All-out steps | Hand the trainer the road (SIM), so a sprint up a climb feels like the climb | — | — |
 | Cadence guard | Under 45 rpm for 3 s ERG eases and the road takes over until 65 rpm for 2 s | — | — |
 | Climbs and classic climbs | Matched under the hard intervals, on their steady stretches; speed only | Ridden as the road | Ridden as the road |
-| Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls; three offered with why | Same | Any route, or roam |
+| Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls (no climb of 4% or more, no cobbled climb); up to three offered with why | Same | Any route, or roam |
 | Junctions | Routes ride their loop | Same | The rider turns |
 | End of the workout | Rides on along the road (SIM) until the rider ends | Same | — |
 | Landmarks and arches | Scenery only, no load; arches at the foot and top of each signature climb and both ends of the sprint mark where an interval can start and end | Same | Same |
