@@ -29,6 +29,13 @@ environment/ssil/quality=2
 global_illumination/sdfgi/probe_ray_count=2
 global_illumination/gi/use_half_resolution=true
 
+[shader_globals]
+
+view_position={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+
 [importer_defaults]
 
 texture={

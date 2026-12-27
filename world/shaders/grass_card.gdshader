@@ -12,6 +12,8 @@ uniform vec3 tint_dry : source_color = vec3(0.95, 0.98, 0.58);
 uniform float alpha_cut = 0.35;
 uniform float sway = 0.08;
 uniform float translucency = 0.55;
+// The rider's camera, set each frame: the shadow passes' own camera is the sun's, which would thin the near cards.
+global uniform vec3 view_position;
 uniform float thin_from = 40.0;
 uniform float thin_to = 100.0;
 uniform float thin_keep = 0.4;
@@ -21,7 +23,7 @@ varying float variation;
 
 void vertex() {
 	// Far off, a meadow needs fewer, wider cards: the rest shrink into the ground across a band of instances.
-	float far = smoothstep(thin_from, thin_to, distance((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, CAMERA_POSITION_WORLD));
+	float far = smoothstep(thin_from, thin_to, distance((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, view_position));
 	float kept = mix(1.0, thin_keep, far);
 	float shrink = clamp((kept - INSTANCE_CUSTOM.b) / 0.08, 0.0, 1.0);
 	VERTEX.y *= shrink;
