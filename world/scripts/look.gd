@@ -40,7 +40,9 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.sdfgi_use_occlusion = true
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
-	env.glow_bloom = 0.05
+	# Only highlights past 1.5 glow: a lower threshold or any bloom haloes sunlit white kit against the scenery.
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.5
 	env.fog_enabled = true
 	env.fog_density = 0.00018
 	env.fog_sky_affect = 0.3
