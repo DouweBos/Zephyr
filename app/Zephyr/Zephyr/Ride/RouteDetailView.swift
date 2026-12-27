@@ -222,12 +222,7 @@ struct RouteDetailView: View {
 
     private func start() {
         guard let route else { return }
-        if let workout {
-            app.zephyrRideWorkout = (workout, session)
-        } else {
-            app.clearZephyrRideWorkout()
-        }
-        app.startZephyrRide(route: route, workout: workout == nil ? nil : matched)
+        app.startZephyrRide(route: route, workout: workout == nil ? nil : matched, template: workout, session: session)
     }
 }
 

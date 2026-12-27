@@ -65,7 +65,7 @@ Status: observed
 Status: observed
 
 - **iPhone:** pull to refresh syncs and sends workouts; haptics confirm swaps.
-- **Mac:** content is centered at 720 pt wide in the detail column.
+- **Mac:** content is centered at 720 pt wide in the detail column. A planned ride's button reads "Ride in Zephyr Ride" and opens Zephyr Ride on the route matched to it (Ride indoors does the same for an outdoor ride, so a weather swap indoors lands in the world); the plain ERG ride stays in the session detail. (observed)
 
 ## Conformance
 

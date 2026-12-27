@@ -38,6 +38,9 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Whether planned rides go to Zephyr Ride's world: only where it renders.
+    static var ridesInTheWorld: Bool { tabs(signedIn: true, compact: false).contains(.zephyrRide) }
+
     /// Signed out, only browsing: sample plans and the catalog (and, outside the Mac, Settings to sign in).
     /// Signed in on iPhone, sample plans, library and connections are reached from Plan and Settings; the Mac keeps
     /// settings in the Settings window. Sample plans stay so riders can compare focuses before changing theirs.

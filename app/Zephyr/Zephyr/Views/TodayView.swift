@@ -106,8 +106,8 @@ struct TodayView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
         } else if session.kind.variant == .indoor {
-            Button { app.startRide(session) } label: {
-                Label("Start ride", systemImage: "play.fill").frame(maxWidth: .infinity)
+            Button { app.rideSession(session) } label: {
+                Label(AppTab.ridesInTheWorld ? "Ride in Zephyr Ride" : "Start ride", systemImage: "play.fill").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -117,7 +117,7 @@ struct TodayView: View {
                     Label("Ride outside", systemImage: "sun.max").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                Button { app.startRide(session) } label: {
+                Button { app.rideSession(session) } label: {
                     Label("Ride indoors", systemImage: "bicycle").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)

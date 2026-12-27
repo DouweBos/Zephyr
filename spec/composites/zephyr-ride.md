@@ -95,6 +95,8 @@ Status: observed
 Status: observed
 
 - [Mac] Given a workout's detail, when the user clicks Start in Zephyr Ride, then Zephyr Ride opens with that workout ready to match to a route. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
+- [Mac] Given a planned ride on Today or its session detail, when the user clicks Ride in Zephyr Ride (or Ride indoors, or Training › Start Today's Ride), then Zephyr Ride opens straight on that workout's matched route, carrying the planned session, ready to start. test `ZephyrRideTests.swift#todaysRideOpensInTheWorldOnItsRoute` (observed)
+- [Mac] Given the Edge remote, when the rider presses its workout buttons during a Zephyr Ride, then the world's ride follows. test `RemoteTests.swift#edgeDrivesAWorkoutInZephyrRide` (observed)
 - [Mac] Given riding, when the user presses Space, then the ride starts, pauses or resumes; C changes the camera; ↑/↓ change the ERG target by 5%; ←/→ pick the next turn in free ride (pressing the same arrow again goes back to straight on) and change the camera on a route. no coverage: key presses aren't driven in unit tests
 - [Mac] Given free ride, when the user clicks a turn button in the junction card, then that's the turn taken at the next junction. preview `Junction card`
 - [iPhone] Given a Mac riding nearby on the same network, when Zephyr is in the foreground, then a banner offers "Control your ride on the Mac"; tapping it opens the remote. preview `Ride remote banner`
@@ -124,7 +126,6 @@ Status: observed
 - How many routes at launch? 23 loops through the island, at least four per style, 4 to 90 km (the portfolio in [Aeolia world design](aeolia-world-design.md)). Owner: Douwe.
 - Should routes get a Gravel or Cobbles filter chip beside the styles, as Zwift tags them? Owner: Douwe.
 - Where should free rides start: always Market Square, or where the last one ended? Owner: Douwe.
-- Should the Garmin Edge remote also drive Zephyr Ride? Owner: Douwe.
 
 ## Implementations
 

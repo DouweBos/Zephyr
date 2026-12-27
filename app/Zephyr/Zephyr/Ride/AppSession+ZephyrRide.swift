@@ -7,15 +7,42 @@ import Foundation
 import ZephyrKit
 
 extension AppSession {
-    /// From a workout's detail or today's session: Zephyr Ride opens with that workout waiting to be matched.
+    /// From a workout's detail or today's session: Zephyr Ride opens on the route matched to that workout, ready to start.
     func openZephyrRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
         zephyrRideWorkout = (template, session)
+        opensZephyrRideWorkout = true
         select(.zephyrRide)
+    }
+
+    /// Whether the route picker should go straight to the waiting workout's route, once.
+    func takeZephyrRideWorkoutToOpen() -> Bool {
+        defer { opensZephyrRideWorkout = false }
+        return opensZephyrRideWorkout && zephyrRideWorkout != nil
     }
 
     func clearZephyrRideWorkout() { zephyrRideWorkout = nil }
 
-    func startZephyrRide(route: Route, workout: RouteWorkout? = nil) {
+    /// A planned ride: in the world where the world renders (on its best route), otherwise the indoor ride.
+    func rideSession(_ session: PlannedSession?) {
+        guard AppTab.ridesInTheWorld, let template = session?.rideTemplate else { return startRide(session) }
+        guard isSignedIn else { return showsSignIn = true }
+        openZephyrRide(template: template, session: session)
+    }
+
+    /// Straight onto the best route for a workout, ready to start: the Edge's Start and `-ZephyrRoute workout`.
+    func rideWorkoutNow(template: WorkoutTemplate, session: PlannedSession?) async {
+        let ftp = training.ftp, physics = ridePhysics
+        let best = await Task.detached(priority: .userInitiated) {
+            RouteWorkout.best(for: template, ftp: ftp, physics: physics)
+        }.value
+        guard let best else { return }
+        select(.zephyrRide)
+        startZephyrRide(route: best.route, workout: best, template: template, session: session)
+    }
+
+    /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
+    func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil) {
+        if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
         let ride = ZephyrRideSession(route: route, freeRide: route.id == FreeRide.routeID ? Self.freeRideStart : nil,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
@@ -31,10 +58,18 @@ extension AppSession {
         zephyrRideWorkout = nil
     }
 
-    /// `-ZephyrRoute`: straight onto the road, with the mock trainer pedalling when running on fixtures.
-    func launchRide(on route: Route) {
-        select(.zephyrRide)
-        startZephyrRide(route: route)
+    /// `-ZephyrRoute`: straight onto the road (or today's workout on its route), with the mock trainer pedalling when
+    /// running on fixtures.
+    func launchRide(on route: Route?) async {
+        if let route {
+            select(.zephyrRide)
+            startZephyrRide(route: route)
+        } else {
+            let session = training.todaysSessions.first { $0.kind.isRide }
+            let template = session?.rideTemplate ?? WorkoutLibrary.templates(in: .threshold).first
+            guard let template else { return }
+            await rideWorkoutNow(template: template, session: session)
+        }
         guard isMock, let mock = trainer as? MockTrainer else { return }
         mock.connect(MockTrainer.kickr)
         zephyrRide?.start()

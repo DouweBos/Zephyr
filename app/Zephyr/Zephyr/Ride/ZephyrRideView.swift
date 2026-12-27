@@ -22,6 +22,7 @@ struct ZephyrRideView: View {
 struct RoutePickerView: View {
     @Environment(AppSession.self) private var app
     @State private var style: RouteStyle?
+    @State private var showsWorkout = false
 
     private var todaysRide: PlannedSession? {
         app.isSignedIn ? app.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned } : nil
@@ -47,6 +48,16 @@ struct RoutePickerView: View {
         }
         .background(Theme.background)
         .navigationTitle("Zephyr Ride")
+        // A workout sent from Today, its session or its library page goes straight to its matched route.
+        .navigationDestination(isPresented: $showsWorkout) {
+            if let pending = app.zephyrRideWorkout {
+                RouteDetailView(workout: pending.template, session: pending.session)
+            }
+        }
+        .onAppear { showsWorkout = app.takeZephyrRideWorkoutToOpen() }
+        .onChange(of: app.opensZephyrRideWorkout) { _, opens in
+            if opens { showsWorkout = app.takeZephyrRideWorkoutToOpen() }
+        }
     }
 
     /// The whole island, no route: turn where you like at each junction.

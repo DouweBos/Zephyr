@@ -26,6 +26,7 @@ final class AppSession {
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
+    var opensZephyrRideWorkout = false
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
@@ -149,8 +150,12 @@ final class AppSession {
         await catalog.refresh()
         await account.load()
         accountChanged()
-        if let id = LaunchOptions.route, let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
-            launchRide(on: route)
+        if let id = LaunchOptions.route {
+            if id == "workout" {
+                await launchRide(on: nil)
+            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
+                await launchRide(on: route)
+            }
         }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
@@ -200,7 +205,7 @@ final class AppSession {
     private func run(_ action: ZephyrAction) async {
         switch action {
         case .startRide:
-            startRide(training.todaysSessions.first { $0.kind.isRide })
+            rideSession(training.todaysSessions.first { $0.kind.isRide })
         case .startStrength:
             startStrength(training.todaysSessions.first { $0.kind.isStrength })
         case .replanTired:

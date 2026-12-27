@@ -17,7 +17,8 @@ enum LaunchOptions {
     static var action: ZephyrAction? { defaults.string(forKey: "ZephyrAction").flatMap(ZephyrAction.init(rawValue:)) }
     static var forceOnboarding: Bool { defaults.bool(forKey: "ZephyrOnboarding") }
     static var signedIn: Bool { defaults.object(forKey: "ZephyrSignedIn") == nil || defaults.bool(forKey: "ZephyrSignedIn") }
-    /// `-ZephyrRoute <route id>` opens Zephyr Ride on that route, or `free-ride` (riding straight away with the mock).
+    /// `-ZephyrRoute <route id>` opens Zephyr Ride on that route, `free-ride`, or `workout` (today's ride on its best
+    /// route), riding straight away with the mock.
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }

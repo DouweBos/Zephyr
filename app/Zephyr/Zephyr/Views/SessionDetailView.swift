@@ -84,9 +84,17 @@ struct SessionDetailView: View {
                     Label("Start strength", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
             } else {
-                Button { app.startRide(session) } label: {
-                    Label(session.kind.variant == .indoor ? "Start ride" : "Ride indoors now", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity)
+                HStack {
+                    Button { app.rideSession(session) } label: {
+                        Label(rideTitle(session), systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    // The world is the default where it renders; the plain ERG ride stays one click away.
+                    if AppTab.ridesInTheWorld {
+                        Button { app.startRide(session) } label: {
+                            Label("Ride without the world", systemImage: "bolt").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
             }
         }
@@ -96,6 +104,11 @@ struct SessionDetailView: View {
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
         .background(.bar)
+    }
+
+    private func rideTitle(_ session: PlannedSession) -> String {
+        if AppTab.ridesInTheWorld { return "Ride in Zephyr Ride" }
+        return session.kind.variant == .indoor ? "Start ride" : "Ride indoors now"
     }
 
     @ToolbarContentBuilder

@@ -39,6 +39,28 @@ struct RemoteTests {
         ride.discard()
     }
 
+    @Test func edgeDrivesAWorkoutInZephyrRide() async throws {
+        let app = AppSession.mock()
+        let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
+        await app.rideWorkoutNow(template: template, session: nil)
+        let ride = try #require(app.zephyrRide)
+        let (hub, outbox) = hub(app)
+        await hub.receive("H")
+        #expect(outbox.messages.contains { $0.contains("Ready") })
+        await hub.receive("A|0|start")
+        #expect(ride.phase == .riding)
+        let first = ride.player?.currentIndex
+        await hub.receive("A|0|skip")
+        #expect(ride.player?.currentIndex != first)
+        await hub.receive("A|0|erg")
+        #expect(ride.player?.isErgPaused == true)
+        await hub.receive("A|0|down")
+        #expect(abs((ride.player?.intensity ?? 0) - 0.95) < 0.001)
+        await hub.receive("A|0|pause")
+        #expect(ride.isPaused)
+        ride.discard()
+    }
+
     @Test func edgeSwapsTodaysRideForStrengthAndBack() async throws {
         let app = AppSession.mock()
         guard let ride = app.training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }) else { return }

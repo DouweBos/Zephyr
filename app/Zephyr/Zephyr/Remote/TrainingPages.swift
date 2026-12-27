@@ -7,7 +7,7 @@
 import Foundation
 import ZephyrKit
 
-/// Skip, pause ERG and ±5% for the ride in progress; Start when there's none.
+/// Skip, pause ERG and ±5% for the ride in progress, in Zephyr Ride or the indoor ride; Start when there's none.
 @MainActor
 final class WorkoutPage: RemotePage {
     let title = "Workout"
@@ -16,16 +16,23 @@ final class WorkoutPage: RemotePage {
 
     init(app: AppSession) { self.app = app }
 
-    private var ride: RideViewModel? { app?.ride }
+    /// The ride the Edge drives: Zephyr Ride's when one is open, else the indoor ride.
+    private var ride: ActiveRide? {
+        if let world = app?.zephyrRide { return .world(world) }
+        return app?.ride.map(ActiveRide.indoor)
+    }
 
     func buttons() -> [RemoteButton] {
-        guard let ride, ride.phase == .riding else {
+        guard let ride, ride.isRiding else {
             return [RemoteButton("start", "Start ride"), .spacer]
         }
+        guard let player = ride.player else {
+            return [RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")]
+        }
         return [
-            RemoteButton("skip", "Skip"), RemoteButton("erg", ride.player.isErgPaused ? "ERG on" : "ERG off"),
+            RemoteButton("skip", "Skip"), RemoteButton("erg", player.isErgPaused ? "ERG on" : "ERG off"),
             RemoteButton("down", "-5%"), RemoteButton("up", "+5%"),
-            RemoteButton("pause", ride.player.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")
+            RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")
         ]
     }
 
@@ -33,22 +40,19 @@ final class WorkoutPage: RemotePage {
         guard let ride else {
             return app?.training.todaysSessions.first.map { "Today: \($0.title)" } ?? "Rest day"
         }
-        switch ride.phase {
-        case .ready: return "\(ride.template.name)\nReady"
-        case .finished: return "Ride saved"
-        case .riding:
-            let target = ride.player.targetWatts.map { "\($0)" } ?? "-"
-            let power = ride.displayPower.map { "\($0)" } ?? "-"
-            let label = ride.player.current?.label ?? ""
-            return "\(label) \(Format.clock(ride.player.timeLeftInInterval))\n\(target) W / \(power) W"
-        }
+        if ride.isReady { return "\(ride.title)\nReady" }
+        if ride.isFinished { return "Ride saved" }
+        let power = ride.displayPower.map { "\($0)" } ?? "-"
+        guard let player = ride.player else { return "\(ride.title)\n\(power) W" }
+        let target = player.targetWatts.map { "\($0)" } ?? "-"
+        let label = player.current?.label ?? ""
+        return "\(label) \(Format.clock(player.timeLeftInInterval))\n\(target) W / \(power) W"
     }
 
     func perform(_ buttonID: String) async {
         guard let app else { return }
         switch buttonID {
-        case "start":
-            if let ride, ride.phase == .ready { ride.start() } else { await app.handle(.startRide); app.ride?.start() }
+        case "start": await start(app)
         case "skip": ride?.skipInterval()
         case "erg": ride?.toggleErg()
         case "down": ride?.adjustIntensity(up: false)
@@ -56,6 +60,101 @@ final class WorkoutPage: RemotePage {
         case "pause": ride?.togglePause()
         case "end": ride?.finish()
         default: break
+        }
+    }
+
+    /// Starts the ride that's ready, or today's ride: in the world on its best route where the world renders.
+    private func start(_ app: AppSession) async {
+        if let ride, ride.isReady { return ride.start() }
+        let session = app.training.todaysSessions.first { $0.kind.isRide }
+        if AppTab.ridesInTheWorld, let template = session?.rideTemplate {
+            await app.rideWorkoutNow(template: template, session: session)
+            app.zephyrRide?.start()
+        } else {
+            await app.handle(.startRide)
+            app.ride?.start()
+        }
+    }
+}
+
+/// Zephyr Ride's world ride or the indoor ride, as the Edge sees them.
+@MainActor
+enum ActiveRide {
+    case world(ZephyrRideSession)
+    case indoor(RideViewModel)
+
+    var player: WorkoutPlayer? {
+        switch self {
+        case .world(let ride): ride.player
+        case .indoor(let ride): ride.player
+        }
+    }
+    var title: String {
+        switch self {
+        case .world(let ride): ride.title
+        case .indoor(let ride): ride.template.name
+        }
+    }
+    var displayPower: Int? {
+        switch self {
+        case .world(let ride): ride.displayPower
+        case .indoor(let ride): ride.displayPower
+        }
+    }
+    var isReady: Bool {
+        switch self {
+        case .world(let ride): ride.phase == .ready
+        case .indoor(let ride): ride.phase == .ready
+        }
+    }
+    var isRiding: Bool {
+        switch self {
+        case .world(let ride): ride.phase == .riding
+        case .indoor(let ride): ride.phase == .riding
+        }
+    }
+    var isFinished: Bool { !isReady && !isRiding }
+    var isPaused: Bool {
+        switch self {
+        case .world(let ride): ride.isPaused
+        case .indoor(let ride): ride.player.isPaused
+        }
+    }
+
+    func start() {
+        switch self {
+        case .world(let ride): ride.start()
+        case .indoor(let ride): ride.start()
+        }
+    }
+    func skipInterval() {
+        switch self {
+        case .world(let ride): ride.skipInterval()
+        case .indoor(let ride): ride.skipInterval()
+        }
+    }
+    func toggleErg() {
+        switch self {
+        case .world(let ride): ride.toggleErg()
+        case .indoor(let ride): ride.toggleErg()
+        }
+    }
+    func adjustIntensity(up: Bool) {
+        switch self {
+        case .world(let ride): ride.adjustIntensity(up: up)
+        case .indoor(let ride): ride.adjustIntensity(up: up)
+        }
+    }
+    func togglePause() {
+        switch self {
+        case .world(let ride): ride.togglePause()
+        case .indoor(let ride): ride.togglePause()
+        }
+    }
+    func finish() {
+        switch self {
+        case .world(let ride): ride.finish()
+        case .indoor(let ride): ride.finish()
         }
     }
 }

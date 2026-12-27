@@ -160,6 +160,25 @@ struct ZephyrRideTests {
         #expect(ride.route.lengthM > WorldMap.aeolia.roads[first.road].lengthM)
     }
 
+    @Test func todaysRideOpensInTheWorldOnItsRoute() async throws {
+        let app = AppSession.mock()
+        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide })
+        app.rideSession(session)
+        #expect(app.selectedTab == .zephyrRide)
+        #expect(app.zephyrRideWorkout?.session?.id == session.id)
+        #expect(app.takeZephyrRideWorkoutToOpen())
+        #expect(!app.takeZephyrRideWorkoutToOpen())
+        #expect(app.ride == nil)
+        // The menu and -ZephyrAction startRide go the same way.
+        app.clearZephyrRideWorkout()
+        await app.handle(.startRide)
+        #expect(app.zephyrRideWorkout?.session?.id == session.id)
+        // Straight onto the best route, carrying the planned session to the saved ride.
+        await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
+        #expect(app.zephyrRide?.plannedSession?.id == session.id)
+        #expect(app.zephyrRide?.workout != nil)
+    }
+
     @Test func theRouteSaysWhyItFitsTheWorkout() {
         #expect(RouteDetailView.headline(.climbs(share: 0.82)) == "Climbs for the efforts")
         #expect(RouteDetailView.reason(.climbs(share: 0.82)).hasPrefix("82% of the hard work lands on climbs"))
