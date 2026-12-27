@@ -111,6 +111,27 @@ struct GroupRideTests {
     #expect((rig.gaps.max() ?? 0) - (rig.gaps.min() ?? 0) > 80)
   }
 
+  @Test func inAWorkoutTheGroupRidesYourIntervalsWithYou() throws {
+    let route = try #require(RouteLibrary.route(id: "col-du-vent"))
+    let climb = try #require(route.climbs.max { $0.lengthM < $1.lengthM })
+    // VO2 intervals up the climb and easy recoveries: alone, the group would shed riders on the efforts.
+    func intervals(_ rig: inout Rig) {
+      rig.ride(seconds: 60) { _ in 200 }
+      for _ in 0..<2 {
+        rig.ride(seconds: 180) { _ in 360 }
+        rig.ride(seconds: 120) { _ in 120 }
+      }
+      rig.ride(seconds: 180) { _ in 360 }
+    }
+    var racing = Rig(route: route, at: climb.startM)
+    intervals(&racing)
+    var workout = Rig(route: route, at: climb.startM)
+    workout.group.ridesYourWorkout = true
+    intervals(&workout)
+    #expect(racing.gaps.filter { abs($0) > 40 }.count >= 2)
+    #expect(workout.gaps.filter { abs($0) < 40 }.count >= 6)
+  }
+
   @Test func strongerRidersRideAwayFromAnEasyOne() throws {
     let route = try #require(RouteLibrary.route(id: "polder-loop"))
     var rig = Rig(route: route)

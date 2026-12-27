@@ -69,6 +69,7 @@ final class ZephyrRideSession {
         distance = startDistance
         let road = freeRide?.route ?? route
         group = GroupRide(seed: Self.seed(for: road.id), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance, isLoop: road.isLoop)
+        group.ridesYourWorkout = template != nil
         standings = group.standings()
         player = template.map { WorkoutPlayer(template: $0, ftp: ftp, variant: .indoor) }
     }

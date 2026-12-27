@@ -9,6 +9,9 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   public private(set) var riders: [GroupRider]
   public private(set) var time = 0.0
   private let isLoop: Bool
+  /// In a workout the group rides your workout with you: riders in touch match your efforts without spending their
+  /// reserve, so intervals never shed them and recoveries never leave you behind; out of touch they ride their own pace.
+  public var ridesYourWorkout = false
 
   /// Bots within this many metres of you ride with you; further off they ride their own pace.
   public static let contactM = 150.0
@@ -71,11 +74,12 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     let effort = 1 + min(0.35, max(-0.7, grade * 4))
     let wave = 1 + 0.08 * sin(time * 0.021 + bot.phase) + 0.04 * sin(time * 0.077 + bot.phase * 2)
     let floor = grade < -0.04 ? 0 : bot.ftp * Self.floorShare * effort
-    let ceiling = bot.reserve > 0 ? bot.ftp * Self.surgeShare : bot.ftp * Self.emptyShare
+    var ceiling = bot.reserve > 0 ? bot.ftp * Self.surgeShare : bot.ftp * Self.emptyShare
+    let inTouch = abs(you.distance - bot.distance) < Self.contactM
     let was = bot.distance
     bot.heardSpeed += (you.speed - bot.heardSpeed) * (1 - exp(-dt / bot.reaction))
     var want = bot.ftp * bot.pace * effort * wave
-    if abs(you.distance - bot.distance) < Self.contactM {
+    if inTouch {
       // The group stretches out on climbs; riders drift about their spot, never far enough to run into your wheel.
       let steep = min(1, max(0, grade / 0.08))
       let drift = min(1.5, 0.2 * abs(bot.slot)) * sin(time * 0.03 + bot.phase)
@@ -83,10 +87,13 @@ nonisolated public struct GroupRide: Hashable, Sendable {
       let goal = max(0, bot.heardSpeed + min(2, max(-1.5, (spot - bot.distance) * 0.25)))
       let accelerate = (physics.massKg + 1) * (goal - bot.speed) / 2 * max(bot.speed, 1)
       want = physics.steadyPower(speed: goal, grade: grade, draft: bot.draft) + accelerate
+      if ridesYourWorkout { ceiling = max(ceiling, want) }
     }
     let target = min(ceiling, max(floor, want))
     bot.power += (target - bot.power) * (1 - exp(-dt / Self.powerSettleS))
-    if bot.power > bot.ftp {
+    if ridesYourWorkout && inTouch {
+      bot.reserve = Self.reserveJ
+    } else if bot.power > bot.ftp {
       bot.reserve = max(0, bot.reserve - (bot.power - bot.ftp) * dt)
     } else {
       bot.reserve = min(Self.reserveJ, bot.reserve + (bot.ftp - bot.power) * Self.recoveryShare * dt)
