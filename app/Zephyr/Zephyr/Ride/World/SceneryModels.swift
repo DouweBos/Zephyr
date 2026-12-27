@@ -1,8 +1,8 @@
 // Ride/World/SceneryModels.swift
 // Zephyr
 //
-// The scenery's models, built once from smooth shapes: lumpy canopies, tiered conifers, poplars, rocks, houses,
-// a polder windmill and a lighthouse. Each comes near (detailed) and, for the trees, far (a few dozen triangles).
+// The scenery's models, built once from smooth shapes: lumpy canopies, tiered conifers, poplars, rocks, houses
+// and a lighthouse. Each comes near (detailed) and, for the trees, far (a few dozen triangles).
 
 import Foundation
 import simd
@@ -200,25 +200,6 @@ nonisolated extension Scenery {
         }
         return out
     }()
-
-    static func makeWindmill() -> SceneryMeshes {
-        var out = SceneryMeshes()
-        // A brick tower mill with a white stage round it, so it reads against the poplars.
-        out.rock.append(.loft([[0, -0.5, 0], [0, 4, 0], [0, 13, 0]], radii: [[3.6, 3.6], [3.3, 3.3], [2.2, 2.2]], sides: 8))
-        out.wall.append(.loft([[0, 4.6, 0], [0, 4.9, 0]], radii: [[4.6, 4.6], [4.6, 4.6]], sides: 8))
-        out.roof.append(.ellipsoid([0, 13.4, 0], radii: [2.6, 2.0, 3.0], rings: 6, segments: 10))
-        let hub = SIMD3<Float>(0, 13.6, -3.2)
-        for k in 0..<4 {
-            let angle = Float(k) * .pi / 2 + 0.3
-            let direction = SIMD3<Float>(cos(angle), sin(angle), 0)
-            out.wall.append(.loft([hub, hub + direction * 11], radii: [[0.15, 0.15], [0.1, 0.1]], sides: 4))
-            let sail = hub + direction * 6.6 + SIMD3(-direction.y, direction.x, 0) * 0.85
-            var board = WorldMesh.box(.zero, size: [1.5, 8.2, 0.08])
-            board = board.transformed(simd_float4x4(simd_quatf(angle: angle - .pi / 2, axis: [0, 0, 1])), offset: sail)
-            out.wall.append(board)
-        }
-        return out
-    }
 
     static func makeLighthouse() -> SceneryMeshes {
         var out = SceneryMeshes()

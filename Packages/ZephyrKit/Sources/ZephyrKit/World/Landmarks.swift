@@ -11,7 +11,7 @@ nonisolated public struct Landmark: Hashable, Sendable {
     /// Ground it covers, as a radius in metres: roads keep this far plus their verge from its middle.
     public var footprintM: Double {
       switch self {
-      case .windmill: 6
+      case .windmill: 8
       case .lighthouse: 4
       case .belfry: 15
       case .chapel: 8

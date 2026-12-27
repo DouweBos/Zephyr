@@ -34,7 +34,7 @@ The ground then fits the roads: a road in a cutting or on a bank pulls the groun
 
 West to east:
 
-1. **The Polders** (west, High Polder at 4 m and Low Polder at 2.5 m behind the dykes): flat parcels between canals, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke and South Dyke on the sea wall, Dyke Gate and the Sea Sluice where the polder drains. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills in a row along the Mill Canal, and lone mills at Polder Cross, the Sea Sluice and Windmill Corner.
+1. **The Polders** (west, High Polder at 4 m and Low Polder at 2.5 m behind the dykes): flat parcels between canals, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke and South Dyke on the sea wall, Dyke Gate and the Sea Sluice where the polder drains. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills in a row along the Mill Canal, and lone mills at Polder Cross, the Sea Sluice and Windmill Corner, all Dutch smock mills (stellingmolens) with a brick base, a railed stage, a thatched octagonal smock, a boat-shaped cap and latticed sails.
 2. **The Dunes** (north-west coast): a belt of low rolling dunes behind the beach, the Dune Road along it to North Bay.
 3. **The Saltmarsh and Saltpans** (south-west, at sea level): tidal flats and marsh round the Salt Creek, crossed by the Marsh Boardwalk on Saltmarsh Lane. The causeway to the Koppenberg island leaves from the Saltpans.
 4. **Havenmouth** (south): the harbour town at the River Aeol's mouth, its quay, boats, the Promenade (the Havenmouth Sprint), Fort Street climbing cobbled to the fort on Fort Hill, and the Ramparts round the back.
@@ -155,7 +155,8 @@ Status: observed
 | Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built |
 | Water in the renderers: rivers, canals and the lake at their own levels | planned |
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | planned |
-| Dutch smock mills with sails; human-scale, varied town buildings and a harbour quay | planned |
+| Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
+| Human-scale, varied town buildings and a harbour quay | planned |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
 | A tunnel under the col's ridge | planned |
 

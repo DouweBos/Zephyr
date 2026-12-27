@@ -118,9 +118,12 @@ struct WorldRenderSnapshotTests {
                                                                                 Scenery.lighthouse]
         // A lineup on a flat lawn by the sea, away from everything else.
         var lineup = SceneryMeshes()
+        // 14 m apart, the windmill's sails given room either side.
+        let windmillIndex = models.count - 2
+        let xs = models.indices.map { Float($0) * 14 + ($0 >= windmillIndex ? 12 : 0) + ($0 > windmillIndex ? 12 : 0) }
         for (k, model) in models.enumerated() {
             var m = matrix_identity_float4x4
-            m.columns.3 = SIMD4(Float(k) * 14, 0, 0, 1)
+            m.columns.3 = SIMD4(xs[k], 0, 0, 1)
             lineup.append(model, transform: m)
         }
         let geometry = TileGeometry(key: TileKey(level: 0, x: 999, y: 999), terrain: Self.lawn(), road: WorldMesh(),
@@ -131,8 +134,12 @@ struct WorldRenderSnapshotTests {
         scene.install(geometry)
         scene.root.children[scene.root.children.count - 1].setParent(stage, preservingWorldTransform: false)
         scene.avatar.root.position = [-12, 400, 6]
-        scene.camera.look(at: [Float(models.count) * 7, 405, 0], from: [Float(models.count) * 7, 418, 95], relativeTo: nil)
+        scene.camera.look(at: [xs[models.count - 1] / 2, 408, 0], from: [xs[models.count - 1] / 2, 420, 120], relativeTo: nil)
         try SnapshotWriter.save(try await Self.render(scene, width: 2000, height: 700), name: "asset-scenery")
+        // The smock mill up close, from the front three-quarter where the sails face.
+        let mill = SIMD3<Float>(xs[windmillIndex], 400, 0)
+        scene.camera.look(at: mill + [0, 13, 0], from: mill + [-26, 9, -34], relativeTo: nil)
+        try SnapshotWriter.save(try await Self.render(scene, width: 1200, height: 1200), name: "asset-windmill")
     }
 
     static func lawn() -> WorldMesh {

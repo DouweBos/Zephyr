@@ -93,7 +93,7 @@ Status: observed
 | Road width | main roads 4.6 m each side (a 3 m lane and a 1.4 m red cycle lane); country lanes 3 m; gravel tracks 2.1 m; the boardwalk 2.2 m; eased over ±40 m | convention: Zephyr |
 | Lane shift | riders' lanes move towards the centre by 95% of how much narrower than a main road the road is | convention: Zephyr |
 | Verge | begins 2.7 m past a main road's edge (its footpath), 0.3 m past a lane's, 1.8 m past a village lane's kerb, 0.5 m past a gravel track's and 3.8 m past the boardwalk's (its marsh) | convention: Zephyr |
-| Landmark clearance | footprint (belfry 15 m, fort 30 m, market hall 11 m, chapel 8 m, refuge 7 m, windmill 6 m, beacon 5 m, lighthouse 4 m) plus the road's verge plus 3 m, pushed out 2 m at a time | convention: Zephyr |
+| Landmark clearance | footprint (belfry 15 m, fort 30 m, market hall 11 m, chapel 8 m, refuge 7 m, windmill 8 m (its stage and tail pole), beacon 5 m, lighthouse 4 m) plus the road's verge plus 3 m, pushed out 2 m at a time | convention: Zephyr |
 | Free-ride lookahead | the next road is added 400 m before the junction | convention: Zephyr |
 | Climb threshold for intervals | ≥ 3% average | unreviewed |
 
