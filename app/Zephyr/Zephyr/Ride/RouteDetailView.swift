@@ -37,6 +37,7 @@ struct RouteDetailView: View {
                 } else if let route {
                     if let fit, workout != nil { whyThisRoute(fit) }
                     overview(route)
+                    if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
                     climbs(route)
                     if !route.surfaceShares.isEmpty { surfaces(route) }
                 }

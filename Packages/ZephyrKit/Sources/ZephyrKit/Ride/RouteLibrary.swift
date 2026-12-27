@@ -69,7 +69,8 @@ nonisolated public enum RouteLibrary {
 
   public static let all: [Route] = aeolia + ClimbRoutes.all
 
-  static let aeolia: [Route] = plans.compactMap { plan in
+  /// The loops round Aeolia itself, without the classic climbs.
+  public static let aeolia: [Route] = plans.compactMap { plan in
     let world = WorldMap.aeolia
     guard let traversals = world.traversals(through: plan.stops) else { return nil }
     var route = world.route(id: plan.id, name: plan.name, style: plan.style, through: traversals, isLoop: true)

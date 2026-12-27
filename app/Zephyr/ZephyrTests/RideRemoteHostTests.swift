@@ -60,6 +60,24 @@ struct RideRemoteHostTests {
 
 @MainActor
 struct RideRemoteSnapshotTests {
+    @Test func theClassicClimbCardsRender() throws {
+        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez")), ventoux = try #require(RouteLibrary.route(id: "ventoux-bedoin"))
+        let views: [String: AnyView] = [
+            "classic-climb-card": AnyView(ClassicClimbCard(route: alpe, island: try #require(ClimbRoutes.island(for: alpe)))),
+            "classic-climb-detail": AnyView(ClassicClimbDetailCard(route: ventoux, island: try #require(ClimbRoutes.island(for: ventoux))))
+        ]
+        for (name, view) in views {
+            let size = name == "classic-climb-card" ? CGSize(width: 380, height: 200) : CGSize(width: 760, height: 640)
+            let host = NSHostingView(rootView: view.padding().background(Theme.background).environment(\.colorScheme, .light))
+            host.frame = CGRect(origin: .zero, size: size)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
+        }
+    }
+
     @Test func theRemoteRenders() throws {
         let views: [(String, AnyView)] = [
             ("remote-riding", AnyView(RideRemoteView(status: .preview, send: { _ in }, close: {}))),

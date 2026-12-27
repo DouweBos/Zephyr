@@ -1,8 +1,8 @@
 // Ride/ZephyrRideView.swift
 // Zephyr
 //
-// Zephyr Ride's home: ride free round the island, every route by style, and a workout to match to one. Riding takes
-// over the window.
+// Zephyr Ride's home: ride free round the island, the classic climbs, every route by style, and a workout to match
+// to one. Riding takes over the window.
 
 import SwiftUI
 import ZephyrKit
@@ -37,8 +37,9 @@ struct RoutePickerView: View {
                     chip(nil, title: "All")
                     ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Theme.Spacing.md)], spacing: Theme.Spacing.md) {
-                    ForEach(RouteLibrary.all.filter { style == nil || $0.style == style }) { route in
+                if style == nil || style == .classic { classicClimbs }
+                LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
+                    ForEach(RouteLibrary.aeolia.filter { style == nil || $0.style == style }) { route in
                         NavigationLink { RouteDetailView(route: route) } label: { RouteCard(route: route) }
                             .buttonStyle(.plain)
                     }
@@ -57,6 +58,28 @@ struct RoutePickerView: View {
         .onAppear { showsWorkout = app.takeZephyrRideWorkoutToOpen() }
         .onChange(of: app.opensZephyrRideWorkout) { _, opens in
             if opens { showsWorkout = app.takeZephyrRideWorkoutToOpen() }
+        }
+    }
+
+    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 260), spacing: Theme.Spacing.md)] }
+
+    /// The real climbs on their islands, each a ride over its bridge, up and back.
+    private var classicClimbs: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Classic climbs").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+            LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
+                ForEach(ClimbRoutes.all) { route in
+                    if let island = ClimbRoutes.island(for: route) {
+                        NavigationLink { RouteDetailView(route: route) } label: {
+                            ClassicClimbCard(route: route, island: island)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Text("Road and land cover © OpenStreetMap contributors (ODbL); elevation from the Copernicus GLO-30 DEM.")
+                .font(.caption2)
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 
