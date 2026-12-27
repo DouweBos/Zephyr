@@ -9,7 +9,7 @@ Timed stretches of Zephyr Ride's roads (sprints, climbs and rough sectors), wher
 
 Status: observed
 
-- **Catalog:** each segment is one road between two shares of its length, ridden one way: its start and finish are where the arches stand ([Aeolia world design](../composites/aeolia-world-design.md), Signature climbs). Sprints are flat straights of 300–600 m: the Havenmouth Sprint on the Promenade, the Saltpans Sprint on Sluice Road, the North Bay Sprint behind the dunes on Dune Road, and the Mills Sprint past the Seven Mills on Mill Dyke, timed both ways (convention: Zephyr; Zwift's run 130–750 m, most 150–500 m and clustered at 200–400 m [E2]). Climbs run from foot to top, only uphill, averaging at least 3% as Garmin counts a climb [E3]: Cobbler's Wall, Chapel Wall, Fort Street, Beacon Hill and the Col du Vent's south, north and east sides. Named rough sectors (Harbour Setts, Salters' Pavé, Marsh Boardwalk, Pinewood Gravel, Ridgeway Strade) are timed both ways, "reverse" the other way (convention: Zephyr). Each classic climb island is one climb from its foot to the summit; the Koppenberg over its named cobbles (convention: Zephyr). Length, climbing, average grade and main surface come from the road.
+- **Catalog:** each segment is one road between two shares of its length, ridden one way: its start and finish are where the arches stand ([Aeolia world design](../composites/aeolia-world-design.md), Signature climbs). Sprints are flat straights of 200–400 m, about 300 m each, so a 10–20 s all-out sprint ends at the line [E2]: the Havenmouth Sprint on the Promenade, the Saltpans Sprint on Sluice Road, the North Bay Sprint behind the dunes on Dune Road, and the Mills Sprint past the Seven Mills on Mill Dyke, timed both ways (Zwift's run 60–750 m, most 150–500 m and clustered at 200–400 m [E2]). Climbs run from foot to top, only uphill, averaging at least 3% as Garmin counts a climb [E3]: Cobbler's Wall, Chapel Wall, Fort Street, Beacon Hill and the Col du Vent's south, north and east sides. Named rough sectors (Harbour Setts, Salters' Pavé, Marsh Boardwalk, Pinewood Gravel, Ridgeway Strade) are timed both ways, "reverse" the other way (convention: Zephyr). Each classic climb island is one climb from its foot to the summit; the Koppenberg over its named cobbles (convention: Zephyr). Length, climbing, average grade and main surface come from the road.
 - **On routes:** a route rides a segment wherever one of its roads is ridden the segment's way, at the route metres its surfaces are laid at; each loop lists its segments in order round the lap (convention: Zephyr).
 - **Timing:** each tick, every rider's crossing of a start or finish line is timed between the tick's two positions, so a pass is timed to well under the 50 ms tick. Only whole passes count: a ride starting part-way along a segment doesn't time it; laps time it again. Each pass keeps its elapsed time at every tenth of the way, its average power, and whether ERG held a workout's target for any of it (convention: Zephyr).
 - **The field:** the group's riders are timed the same way; your effort carries everyone who rode the same pass in the same ride, fastest first, including riders who finish after you, and your place among them (convention: Zephyr).
@@ -22,7 +22,7 @@ Status: observed
 
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
-| Sprint length | 300–600 m, flat (under 1.5% average) and straight | convention: Zephyr; longer than most of Zwift's (150–500 m) [E2] |
+| Sprint length | 200–400 m (about 300 m), flat (under 1.5% average) and straight | [E2]: where Zwift's cluster, and the library's 10–20 s sprints (150–300 m) finish at the line |
 | Climb | foot to top, at least 3% average | [E3], as `Route.climbs` |
 | Splits for the ghost | every tenth of the segment | convention: Zephyr |
 | Sprint workout starts tried | every 100 m | convention: Zephyr |
@@ -32,7 +32,7 @@ Status: observed
 Status: observed
 
 - [Engine] Given Aeolia, when its segments are placed, then every planned segment and every classic climb is on its road with a unique id, with sprints, climbs and sectors among them. test `SegmentTests.swift#everyPlannedSegmentIsOnItsRoad`
-- [Engine] Given the sprints, when they're measured, then each is 300–600 m, flat and straight. test `SegmentTests.swift#sprintsAreShortFlatStraights`
+- [Engine] Given the sprints, when they're measured, then each is 200–400 m, flat and straight. test `SegmentTests.swift#sprintsAreShortFlatStraights`
 - [Engine] Given the climbs, when they're measured, then each climbs at least 3% from foot to top, the Col du Vent's north side against its road, the classic climbs within 5% of their published climbing and the Koppenberg on its cobbles. test `SegmentTests.swift#climbsGoUpFromFootToTop`
 - [Engine] Given every route, when its segments are listed, then each sits where its road does, climbs go up, and a classic climb's route times the way up, not back down. test `SegmentTests.swift#routesRideTheirSegmentsTheRightWay`
 - [Engine] Given a steady rider over two laps, when the segment is timed, then it's timed once a lap to its length over their speed, with their average power and splits. test `SegmentTests.swift#aSteadyRiderIsTimedOverTheSegment`
@@ -52,11 +52,10 @@ Last reviewed: 2026-12-27
 - [E2] Zwift Insider. A complete list of Zwift sprint segments. https://zwiftinsider.com/sprints/. Supports: sprint length; 71 sprints (reverses included) from 60 m to 750 m, most 150–500 m and clustered at 200–400 m. Grade: practice
 - [E3] Garmin. Edge 1040 owner's manual, Climb categories (ClimbPro). https://www8.garmin.com/manuals/webhelp/GUID-0083D0A0-EA6E-41F0-8207-3F1498875E61/EN-US/GUID-913F9C1F-7348-4BEB-8382-6699DB1E3DE3.html. Supports: a climb averages at least 3% (over at least 500 m). Grade: practice
 
-Disagreements and gaps: segments are a game convention, not a training model; no literature applies. Zephyr's sprints (300–600 m) run longer than most of Zwift's [E2]: the library's all-out sprints mostly last 10–20 s (5–40 s), about 150–300 m at sprint speed, so they finish well short of a 600 m line.
+Disagreements and gaps: segments are a game convention, not a training model; no literature applies. The library's all-out sprints mostly last 10–20 s (5–40 s), about 150–300 m at sprint speed; Aeolia's sprints were shortened from 300–600 m to about 300 m so they end at the line, where most of Zwift's sit [E2].
 
 ## Open questions
 
-- Sprint length: shorten Aeolia's sprints to 200–400 m, where most of Zwift's sit [E2] and where a 10–20 s all-out sprint ends at the line, rather than 300–600 m? Moves arches and boards on four roads. Owner: Douwe.
 - Should ERG efforts count toward your personal record? Proposed: yes, marked ERG, since the time still comes from your power over the road; Zwift counts them too. Owner: Douwe.
 - Sync personal records across devices beyond the activities that carry them (a server-side leaderboard)? Owner: Douwe.
 

@@ -63,6 +63,8 @@ struct LandmarkTests {
     for segment in world.segments {
       let boards = LandmarkLayout.marks(for: segment, on: world).filter { $0.kind == .segmentBoard }
       #expect(!boards.isEmpty || segment.lengthM < 250, "\(segment.name)")
+      // Sprints count the last 200 and 100 m; the 100 m board is theirs alone.
+      #expect(boards.contains { $0.metresToGo == 100 } == (segment.kind == .sprint), "\(segment.name)")
       for board in boards {
         let finish = LandmarkLayout.mark(.finishLine, "", road: world.roads[segment.road], metres: segment.endM,
                                          forward: segment.forward, side: 0)

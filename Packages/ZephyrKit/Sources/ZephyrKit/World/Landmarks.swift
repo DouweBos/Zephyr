@@ -43,7 +43,7 @@ extension Landmark {
   /// Every landmark on Aeolia.
   public static let aeolia = LandmarkLayout.place(on: .aeolia)
   /// Segment boards stand this far before a finish, where the segment is long enough to read them.
-  public static let boardMetres = [1000, 500, 200]
+  public static let boardMetres = [1000, 500, 200, 100]
 }
 
 /// Where the landmarks go: by a road, a share of the way along it and to one side, pushed clear of every road.
@@ -83,7 +83,8 @@ enum LandmarkLayout {
   static func marks(for segment: Segment, on map: WorldMap) -> [Landmark] {
     let road = map.roads[segment.road]
     let toward = { (metres: Double) in segment.forward ? segment.endM - metres : segment.endM + metres }
-    var out = boardMetres.filter { Double($0) < segment.lengthM * 0.8 }.map { metres -> Landmark in
+    // The 100 m board is for sprints' last jump.
+    var out = boardMetres.filter { Double($0) < segment.lengthM * 0.8 && ($0 > 100 || segment.kind == .sprint) }.map { metres -> Landmark in
       let at = toward(Double(metres))
       var board = mark(.segmentBoard, "\(segment.name), \(metres) m to go", road: road, metres: at, forward: segment.forward,
                        side: road.halfWidth(at: at) + boardVergeM)

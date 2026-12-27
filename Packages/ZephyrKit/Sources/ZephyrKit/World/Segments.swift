@@ -65,11 +65,11 @@ nonisolated enum SegmentLayout {
   }
 
   static let plans: [Plan] = [
-    Plan(id: "havenmouth-sprint", name: "Havenmouth Sprint", kind: .sprint, road: "The Promenade", from: 0.3, to: 0.76),
+    Plan(id: "havenmouth-sprint", name: "Havenmouth Sprint", kind: .sprint, road: "The Promenade", from: 0.515, to: 0.76),
     // Past the Seven Mills on the dead-straight Mill Dyke.
-    Plan(id: "mills-sprint", name: "Mills Sprint", kind: .sprint, road: "Mill Dyke", from: 0.62, to: 0.71, bothWays: true),
-    Plan(id: "saltpans-sprint", name: "Saltpans Sprint", kind: .sprint, road: "Sluice Road", from: 0.2, to: 0.28),
-    Plan(id: "north-bay-sprint", name: "North Bay Sprint", kind: .sprint, road: "Dune Road", from: 0.72, to: 0.765),
+    Plan(id: "mills-sprint", name: "Mills Sprint", kind: .sprint, road: "Mill Dyke", from: 0.657, to: 0.71, bothWays: true),
+    Plan(id: "saltpans-sprint", name: "Saltpans Sprint", kind: .sprint, road: "Sluice Road", from: 0.235, to: 0.28),
+    Plan(id: "north-bay-sprint", name: "North Bay Sprint", kind: .sprint, road: "Dune Road", from: 0.738, to: 0.765),
     Plan(id: "cobblers-wall", name: "Cobbler's Wall", kind: .climb, road: "Cobbler's Wall", from: 0.33, to: 0.53),
     Plan(id: "chapel-wall", name: "Chapel Wall", kind: .climb, road: "Chapel Wall", from: 0.6, to: 0.96),
     Plan(id: "fort-street", name: "Fort Street", kind: .climb, road: "Fort Street", from: 0.02, to: 0.4),

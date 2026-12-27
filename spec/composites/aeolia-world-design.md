@@ -56,10 +56,10 @@ West to east:
 | Col du Vent, south side | about 8.8 km at 9% through two stacks of hairpins of varied spacing and radius | Ridge Foot to the col |
 | Col du Vent, north side | about 10.7 km at 8.5% from sea level: along the coast shoulder, then four hairpins | North Bay to the col |
 | Col du Vent, east side | about 6.1 km at 9.5%: a traverse, then four hairpins | the Vent Shoulder to the col |
-| Havenmouth Sprint | flat 560 m straight on the Promenade | Havenmouth |
-| Mills Sprint | flat 510 m past the Seven Mills, both ways | Mill Dyke |
-| Saltpans Sprint | flat 530 m | Sluice Road |
-| North Bay Sprint | flat 500 m behind the dunes | Dune Road |
+| Havenmouth Sprint | flat 300 m straight on the Promenade | Havenmouth |
+| Mills Sprint | flat 300 m past the Seven Mills, both ways | Mill Dyke |
+| Saltpans Sprint | flat 300 m | Sluice Road |
+| North Bay Sprint | flat 300 m behind the dunes | Dune Road |
 
 ### Road character
 
@@ -101,10 +101,10 @@ Every part of the world serves the training plan as well as the ride. The world 
 | Rolling | the Downs, Hedgerow Hills, Valley Circuit, Vineyard Lanes | endurance with variety, unstructured over-unders |
 | Short steep walls, 0.5–1 km | Cobbler's Wall, Chapel Wall, Fort Street; the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
 | Sustained climbs, 2.4–11 km | Beacon Hill (2.4 km), the Col du Vent's east (6 km), south (9 km) and north (11 km) sides, the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
-| Flat sprints, 500–560 m | the Havenmouth, Mills, Saltpans and North Bay sprints | neuromuscular sprints |
+| Flat sprints, about 300 m | the Havenmouth, Mills, Saltpans and North Bay sprints | neuromuscular sprints |
 
 - **Routes carry their terrain:** each route's style, length, climbs (`Route.climbs`) and surfaces are data in ZephyrKit, so a workout can be matched to a route by terrain character and duration. New routes keep a clear character rather than mixing everything.
-- **Banners mark the efforts:** every timed segment ([Segments](../engine/segments.md)) is marked in the world: arches at the start and finish of each sprint (green) and climb (white with red dots), classic climbs included, a white start line and a chequered finish line across the road, and 1000, 500 and 200 m boards before the finish, so a rider can line an interval up with the terrain. (observed)
+- **Banners mark the efforts:** every timed segment ([Segments](../engine/segments.md)) is marked in the world: arches at the start and finish of each sprint (green) and climb (white with red dots), classic climbs included, a white start line and a chequered finish line across the road, and 1000, 500 and 200 m boards before the finish (200 and 100 m on the sprints), so a rider can line an interval up with the terrain. (observed)
 - **ERG wins:** in a workout held in ERG the resistance comes from the workout's target, never from the gradient or the surface. Gradient and rolling resistance then only set the speed the world moves at; the road feel's vibration still plays on rough surfaces, as it adds no load. In SIM (free ride, or a workout with ERG off) the gradient and surface set the resistance.
 
 ## States

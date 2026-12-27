@@ -15,7 +15,7 @@ struct SegmentTests {
 
   @Test func sprintsAreShortFlatStraights() {
     for sprint in world.segments where sprint.kind == .sprint {
-      #expect((300...600).contains(sprint.lengthM), "\(sprint.name) is \(Int(sprint.lengthM)) m")
+      #expect((200...400).contains(sprint.lengthM), "\(sprint.name) is \(Int(sprint.lengthM)) m")
       #expect(abs(sprint.averageGrade) < 0.015, "\(sprint.name) climbs \(sprint.averageGrade)")
       let road = world.roads[sprint.road]
       let a = road.samples[Int(sprint.startM / Route.spacing)], b = road.samples[Int(sprint.endM / Route.spacing)]
