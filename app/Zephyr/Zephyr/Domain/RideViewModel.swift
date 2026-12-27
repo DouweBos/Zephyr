@@ -110,8 +110,10 @@ final class RideViewModel {
             testResults = test.results(from: recorder.power, weightKg: profile.weightKg)
             suggestedFTP = test.ftp(from: recorder.power)
         }
-        let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
-        compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: session?.plannedTSS ?? template.tss(for: .indoor))
+        var activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
+        compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: session?.plannedTSS ?? template.tss(for: .indoor),
+                                        timeInZone: TrainingSummary.timeInZones(power: recorder.power, ftp: ftp))
+        if session != nil { activity.compliance = compliance }
         savedActivity = activity
         onFinish(activity)
     }

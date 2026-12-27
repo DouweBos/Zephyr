@@ -308,8 +308,11 @@ final class ZephyrRideSession {
             let span = part.startSec..<(part.endSec ?? recorder.seconds)
             // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.
             if span != 0..<recorder.seconds { activity.sessionTSS = recorder.load(over: span, ftp: ftp, profile: profile) }
+            let power = recorder.power[span.clamped(to: 0..<recorder.power.count)]
             compliance = tracker.compliance(actualTSS: activity.sessionTSS ?? activity.tss,
-                                            plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor))
+                                            plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor),
+                                            timeInZone: TrainingSummary.timeInZones(power: power, ftp: ftp))
+            if part.session != nil { activity.compliance = compliance }
         }
         savedActivity = activity
         onFinish(activity)

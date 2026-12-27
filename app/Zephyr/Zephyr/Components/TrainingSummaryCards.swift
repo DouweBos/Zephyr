@@ -62,6 +62,7 @@ struct TotalsCard: View {
 
 struct TimeInZonesCard: View {
     let seconds: [Int: Int]
+    var period = "Last 4 weeks"
 
     private var total: Int { max(seconds.values.reduce(0, +), 1) }
 
@@ -70,7 +71,7 @@ struct TimeInZonesCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Time in zones").font(.cardTitle)
                 Spacer()
-                Text("Last 4 weeks").font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(period).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if seconds.isEmpty {
                 Text("Rides with power fill this in.").font(.subheadline).foregroundStyle(Theme.textSecondary)

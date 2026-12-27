@@ -47,11 +47,10 @@ public enum Replanner {
     // cut well short is ridden again later in the week if there's room.
     var overdone: [Activity] = []
     for (activity, session) in matched where session.kind.isRide && activity.strength == nil {
-      // A workout started or dropped mid-ride is judged on its own part, not the free riding round it.
-      let tss = activity.sessionTSS ?? activity.tss ?? 0
-      if tss >= session.plannedTSS * overdoneShare, needsRecovery(activity) {
+      let verdict = verdict(activity, for: session)
+      if verdict == .overdone {
         overdone.append(activity)
-      } else if session.isKey, tss < session.plannedTSS * cutShortShare, session.note?.hasPrefix(cutShortNote) != true,
+      } else if verdict == .cutShort, session.note?.hasPrefix(cutShortNote) != true,
                 let moved = reschedule(session, in: &week, after: calendar.startOfDay(for: activity.startDate), profile: profile,
                                        calendar: calendar) {
         if let index = week.sessions.firstIndex(where: { $0.id == session.id }) { week.sessions[index].note = cutShortNote }
@@ -133,6 +132,25 @@ public enum Replanner {
       return copy.id
     }
     return nil
+  }
+
+  /// How a ride did against the session it completed, as the week answers it.
+  public enum Verdict: Hashable, Sendable {
+    /// Within the bounds: nothing else changes.
+    case asPlanned
+    /// Ridden much harder and needing recovery: tomorrow eases.
+    case overdone
+    /// A quality session at under half its load: ridden again later in the week.
+    case cutShort
+  }
+
+  /// The verdict the replan acts on. A workout started or dropped mid-ride is judged on its own part, not the free
+  /// riding round it.
+  public static func verdict(_ activity: Activity, for session: PlannedSession) -> Verdict {
+    let tss = activity.sessionTSS ?? activity.tss ?? 0
+    if tss >= session.plannedTSS * overdoneShare, needsRecovery(activity) { return .overdone }
+    if session.isKey, tss < session.plannedTSS * cutShortShare { return .cutShort }
+    return .asPlanned
   }
 
   /// A planned ride at this share of its planned load or more, hard or long enough to need recovery, eases tomorrow.

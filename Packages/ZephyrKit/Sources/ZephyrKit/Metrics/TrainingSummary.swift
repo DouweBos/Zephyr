@@ -75,6 +75,14 @@ public enum TrainingSummary {
     return zones
   }
 
+  /// Seconds per power zone (1–7) of a power stream, for one ride or part of one.
+  public static func timeInZones(power: some Sequence<Double>, ftp: Double) -> [Int: Int] {
+    guard ftp > 0 else { return [:] }
+    var zones: [Int: Int] = [:]
+    for watts in power where watts > 0 { zones[PowerZones.zone(forFraction: watts / ftp).index, default: 0] += 1 }
+    return zones
+  }
+
   /// Change in fitness over `days`; within ±2 points is holding.
   public static func trend(_ points: [FitnessPoint], days: Int = 28) -> FitnessTrend? {
     guard points.count > days, let last = points.last else { return nil }

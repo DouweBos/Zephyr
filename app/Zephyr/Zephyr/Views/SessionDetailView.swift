@@ -21,6 +21,12 @@ struct SessionDetailView: View {
                         if let swap = session.swap { swapBanner(session, swap) }
                         if let activity = training.activity(id: session.activityID) {
                             CompletedActivityCard(activity: activity)
+                            if let compliance = activity.compliance {
+                                SessionComplianceCard(compliance: compliance, verdict: Replanner.verdict(activity, for: session))
+                                if !compliance.timeInZone.isEmpty {
+                                    TimeInZonesCard(seconds: compliance.timeInZone, period: "This workout")
+                                }
+                            }
                         }
                         if let template = session.rideTemplate, let variant = session.kind.variant {
                             RideDetail(session: session, template: template, variant: variant)

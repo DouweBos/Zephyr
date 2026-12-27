@@ -13,7 +13,7 @@ Status: observed
 
 1. Day and category, name, summary, then duration, load and intensity factor.
 2. A swap banner with Undo, when a swap changed the session.
-3. The completed activity's numbers, when it's done.
+3. The completed activity's numbers, when it's done. A session ridden in Zephyr adds How it went: compliance %, load planned and done, what the week does about it (a calendar for as planned, a bed when the next days ease, a forward arrow when it'll be ridden again), and each work interval's target against the power ridden, ticked when within 10%; then its time in zones for the workout. ERG and SIM are judged the same way: in ERG it mostly shows the rider kept pedalling, in SIM how well they held the target ([Ride simulation](../engine/ride-simulation.md)). (observed)
 4. Rides: an Outdoor/Indoor picker, the workout profile and step list (time and watts), and for outdoor rides where to ride it and the forecast.
 5. Strength: the exercises for the rider's equipment, with sets × reps.
 6. A bottom bar with Start ride / Ride indoors now / Start strength while the session is planned.
@@ -29,6 +29,7 @@ Status: observed
 | Planned strength | Exercise list for the rider's equipment, start bar |
 | Swapped | Caution banner naming the swap and reason, with Undo |
 | Completed | Green "Done" card with time, load, NP and heart rate; no start bar |
+| Completed in Zephyr | The Done card, then How it went and Time in zones ("This workout") |
 | Session gone (plan changed) | "Session not found" |
 
 ## Rules
@@ -36,6 +37,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given a ride, when the detail shows, then every step lists its duration and target in watts at the current FTP. preview `Session detail`
+- [Mac] [iPhone] Given a planned session ridden in Zephyr (a workout inside a free ride too), when its detail shows, then compliance, load planned against the workout's own load, the week's verdict, each interval's target and actual and the workout's time in zones show. test `SessionComplianceTests.swift#aWorkoutRiddenInsideAFreeRideLeavesItsComplianceOnTheSession`, preview `Session compliance` (observed)
 - [Mac] [iPhone] Given a strength session, when the detail shows, then each exercise shows the variant for the rider's equipment (gym, home or none). preview `Session detail, strength`
 
 ## Interactions
@@ -66,8 +68,9 @@ Status: observed
 ## Open questions
 
 - Should outdoor rides be sendable to a Garmin from here, one at a time? Owner: Douwe.
+- Compliance shows only for rides done in Zephyr (it needs the workout's targets second by second). Score imported Strava/Garmin rides against the plan's steps too? Owner: Douwe.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`, `app/Zephyr/Zephyr/Components/SessionComplianceCard.swift`
 - iPhone/iPad: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`

@@ -35,7 +35,9 @@ extension ZephyrRideSession {
             .init(name: $0.name, kind: $0.kind, seconds: $0.seconds, previousBest: previousBest(on: $0.segmentID, before: $0),
                   rank: $0.rank, fieldSize: $0.fieldSize)
         }
-        status.nextSegment = route.segmentAhead(of: distance).map { .init(name: $0.segment.segment.name, kind: $0.segment.segment.kind, metres: $0.metres) }
+        status.nextSegment = route.segmentAhead(of: distance).map {
+            .init(name: $0.segment.segment.name, kind: $0.segment.segment.kind, metres: $0.metres)
+        }
         status.laps = lapCount
         status.inWorkout = isRidingWorkout
         return status

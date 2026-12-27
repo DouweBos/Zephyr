@@ -2,8 +2,8 @@ import Foundation
 
 /// How closely a ride followed its workout: each work interval's average power against its target, and the load ridden
 /// against the load planned.
-public struct WorkoutCompliance: Hashable, Sendable {
-  public struct Interval: Hashable, Sendable {
+public struct WorkoutCompliance: Codable, Hashable, Sendable {
+  public struct Interval: Codable, Hashable, Sendable {
     public let index: Int
     public let seconds: Int
     public let averageWatts: Double
@@ -22,16 +22,38 @@ public struct WorkoutCompliance: Hashable, Sendable {
     public var ratio: Double { targetWatts > 0 ? averageWatts / targetWatts : 0 }
     /// Within `band` of the target; an all-out step only needs to reach its lower edge.
     public var isHit: Bool { allOut ? ratio >= WorkoutCompliance.band.lowerBound : WorkoutCompliance.band.contains(ratio) }
+    /// How close to the target, 0–1: the smaller of average/target and target/average, so 10% under and 10% over
+    /// both lose about a tenth; an all-out step scores full once it reaches the band's lower edge.
+    public var score: Double {
+      guard ratio > 0 else { return 0 }
+      return allOut ? min(1, ratio / WorkoutCompliance.band.lowerBound) : min(ratio, 1 / ratio)
+    }
   }
 
   /// The work intervals ridden for at least `minimumSec`, in order.
   public let intervals: [Interval]
   /// Load ridden over load planned, when both are known.
   public let loadRatio: Double?
+  /// The workout's load as planned and as ridden (its own part, inside a longer ride).
+  public let plannedTSS: Double?
+  public let actualTSS: Double?
+  /// Seconds the workout spent in each power zone (1–7).
+  public let timeInZone: [Int: Int]
 
-  public init(intervals: [Interval], loadRatio: Double?) {
+  public init(intervals: [Interval], loadRatio: Double?, plannedTSS: Double? = nil, actualTSS: Double? = nil,
+              timeInZone: [Int: Int] = [:]) {
     self.intervals = intervals
     self.loadRatio = loadRatio
+    self.plannedTSS = plannedTSS
+    self.actualTSS = actualTSS
+    self.timeInZone = timeInZone
+  }
+
+  /// Compliance as a share: each work interval's score weighted by its seconds; nil without work intervals.
+  public var score: Double? {
+    let seconds = intervals.reduce(0) { $0 + $1.seconds }
+    guard seconds > 0 else { return nil }
+    return intervals.reduce(0) { $0 + $1.score * Double($1.seconds) } / Double(seconds)
   }
 
   /// An interval is hit when its average lands within 10% of its target.
@@ -76,14 +98,14 @@ public struct ComplianceTracker: Hashable, Sendable {
     entries[index].flatMap { $0.seconds > 0 ? $0.power / Double($0.seconds) : nil }
   }
 
-  public func compliance(actualTSS: Double?, plannedTSS: Double?) -> WorkoutCompliance {
+  public func compliance(actualTSS: Double?, plannedTSS: Double?, timeInZone: [Int: Int] = [:]) -> WorkoutCompliance {
     let intervals = entries.sorted { $0.key < $1.key }.compactMap { index, entry -> WorkoutCompliance.Interval? in
       guard entry.counts, entry.seconds >= WorkoutCompliance.minimumSec else { return nil }
       return .init(index: index, seconds: entry.seconds, averageWatts: entry.power / Double(entry.seconds),
                    targetWatts: entry.target / Double(entry.seconds), allOut: entry.allOut)
     }
     let ratio: Double? = if let actualTSS, let plannedTSS, plannedTSS > 0 { actualTSS / plannedTSS } else { nil }
-    return WorkoutCompliance(intervals: intervals, loadRatio: ratio)
+    return WorkoutCompliance(intervals: intervals, loadRatio: ratio, plannedTSS: plannedTSS, actualTSS: actualTSS, timeInZone: timeInZone)
   }
 }
 

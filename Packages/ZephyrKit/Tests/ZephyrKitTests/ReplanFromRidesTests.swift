@@ -90,4 +90,16 @@ struct ReplanFromRidesTests {
     let (_, none) = Replanner.replan(week: week, activities: [asPlanned], today: today, profile: Fixtures.athlete)
     #expect(!none.contains { $0.message.contains("hard ride") || $0.message.contains("cut short") })
   }
+
+  @Test func theVerdictOnARideMatchesWhatTheWeekDoes() throws {
+    let week = buildWeek()
+    let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
+    let easy = try #require(week.sessions.first { $0.kind.isRide && !$0.isKey })
+    #expect(Replanner.verdict(ride(for: key, on: key.date, minutes: key.durationMinutes, tss: key.plannedTSS), for: key) == .asPlanned)
+    #expect(Replanner.verdict(ride(for: key, on: key.date, minutes: 20, tss: key.plannedTSS * 0.3), for: key) == .cutShort)
+    // An easy ride ridden short is just counted: only quality sessions come back.
+    #expect(Replanner.verdict(ride(for: easy, on: easy.date, minutes: 20, tss: easy.plannedTSS * 0.3), for: easy) == .asPlanned)
+    let hard = ride(for: easy, on: easy.date, minutes: 90, tss: max(110, easy.plannedTSS * 2))
+    #expect(Replanner.verdict(hard, for: easy) == .overdone)
+  }
 }

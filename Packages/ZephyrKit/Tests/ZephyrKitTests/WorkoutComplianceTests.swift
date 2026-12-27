@@ -55,4 +55,24 @@ struct WorkoutComplianceTests {
     let interval = try #require(tracker.compliance(actualTSS: nil, plannedTSS: nil).intervals.first)
     #expect(interval.allOut && interval.isHit)
   }
+
+  @Test func theScoreWeighsEachIntervalsMissByItsLengthAndSurvivesStorage() throws {
+    let on = WorkoutCompliance.Interval(index: 1, seconds: 600, averageWatts: 250, targetWatts: 250, allOut: false)
+    let under = WorkoutCompliance.Interval(index: 3, seconds: 300, averageWatts: 225, targetWatts: 250, allOut: false)
+    let over = WorkoutCompliance.Interval(index: 5, seconds: 300, averageWatts: 275, targetWatts: 250, allOut: false)
+    let sprint = WorkoutCompliance.Interval(index: 7, seconds: 30, averageWatts: 700, targetWatts: 600, allOut: true)
+    #expect(on.score == 1 && abs(under.score - 0.9) < 1e-9 && abs(over.score - 250.0 / 275) < 1e-9 && sprint.score == 1)
+    let compliance = WorkoutCompliance(intervals: [on, under], loadRatio: 0.95, plannedTSS: 80, actualTSS: 76,
+                                       timeInZone: [2: 600, 4: 900])
+    #expect(abs((compliance.score ?? 0) - (600 + 0.9 * 300) / 900) < 1e-9)
+    #expect(WorkoutCompliance(intervals: [], loadRatio: nil).score == nil)
+    let back = try JSONDecoder().decode(WorkoutCompliance.self, from: JSONEncoder().encode(compliance))
+    #expect(back == compliance)
+  }
+
+  @Test func timeInZonesCountsEachSecondOnce() {
+    let zones = TrainingSummary.timeInZones(power: [0, 100, 100, 250, 400], ftp: 250)
+    #expect(zones.values.reduce(0, +) == 4)
+    #expect(zones[1] == 2 && zones[4] == 1)
+  }
 }
