@@ -91,7 +91,13 @@ struct RideScreen: View {
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
             }
-            if let player = ride.player, let template = ride.template {
+            if let player = ride.player, player.isFinished {
+                Label("Workout done: riding on. End the ride when you're ready.", systemImage: "checkmark.circle.fill")
+                    .font(.rowTitle)
+                    .foregroundStyle(Theme.success)
+                    .padding(Theme.Spacing.md)
+                    .glass(in: Capsule())
+            } else if let player = ride.player, let template = ride.template {
                 RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
                                 intervalAverage: player.currentIndex.flatMap { ride.tracker.averageWatts(in: $0) })
             }

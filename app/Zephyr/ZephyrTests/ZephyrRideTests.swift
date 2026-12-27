@@ -223,6 +223,21 @@ struct ZephyrRideTests {
         #expect((app.training.today?.fatigue ?? 0) > fatigue)
     }
 
+    @Test func whenTheWorkoutEndsTheRideRidesOnTheRoad() throws {
+        let setup = try ride(on: "beech-hills", workout: true)
+        let ride = setup.ride, trainer = setup.trainer
+        trainer.simulate(power: 220)
+        ride.start()
+        while ride.player?.isFinished == false { ride.skipInterval() }
+        ride.second()
+        #expect(ride.phase == .riding)
+        #expect(trainer.target == nil && trainer.simulationWrites > 0)
+        let start = Date.now
+        for k in 1...700 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        #expect(ride.savedActivity != nil)
+    }
+
     @Test func theRouteSaysWhyItFitsTheWorkout() {
         #expect(RouteDetailView.headline(.climbs(share: 0.82)) == "Climbs for the efforts")
         #expect(RouteDetailView.reason(.climbs(share: 0.82)).hasPrefix("82% of the hard work lands on climbs"))

@@ -140,12 +140,12 @@ final class ZephyrRideSession {
         draftSum = 0
         draftTicks = 0
         standings = group.standings()
-        if var player {
+        // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
+        if var player, !player.isFinished {
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
             player.observe(power: metrics.power, cadence: metrics.cadence)
             player.advance()
             self.player = player
-            if player.isFinished { return finish() }
         }
         pushTrainer()
     }
