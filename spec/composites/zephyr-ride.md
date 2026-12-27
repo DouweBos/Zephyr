@@ -85,6 +85,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls (no climb of 4% or more, no cobbled climb); up to three offered with why | Same | Any route, or roam |
 | Junctions | Routes ride their loop | Same | The rider turns |
 | End of the workout | Rides on along the road (SIM) until the rider ends | Same | — |
+| Switching mid-ride | Starting a workout (today's planned ride or any library workout, from the controls, W or the phone) eases the trainer from the road onto the first target over 5 s, starting from the power being ridden; dropping back to free ride eases the grade in from flat over 5 s | Same; ERG off or on hands over the same way | Start any workout from here; it's laid along a named route from where you are (not on a free ride's road, which isn't built yet) |
 | Landmarks and arches | Scenery only, no load; arches, start and finish lines and distance boards at every sprint and climb segment mark where an interval can start and end | Same | Same |
 | Minimap | Shows where the workout's hard intervals fall on the route, in their zone colours, so the next effort's climb is visible ahead; a map, no load | Same | The route or the road ahead, the pack, and the next junction with the turn you chose |
 | Segments | Timed, never a resistance change; efforts marked ERG and still count toward your PR; the HUD keeps the live card and result to one line and the result to 4 s, so it never covers the interval | Timed and shown in full | Timed and shown in full |
@@ -115,7 +116,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Garmin Edge | Drove only the plain ERG ride | Drives Zephyr Ride's workout and free ride; Start opens today's workout on its route |
 | Weather swap indoors | Opened the plain ERG ride | Ride indoors opens the world |
 | Intensity bias and skip | Worked (keys, buttons, phone, Edge) | Unchanged |
-| Switching free ride → workout mid-ride | Not possible | Still not possible (Open questions) |
+| Switching free ride → workout mid-ride | Not possible | Today's ride or any library workout from the controls, W or the phone; back to free ride the same way; the trainer eases across over 5 s; the saved ride has a lap for each part and the plan judges the session on the workout's part (observed) |
 
 ## States
 
@@ -133,6 +134,8 @@ Status: observed
 | Workout (ERG) | The trainer holds the target and never hears the gradient, surface or draft; the world moves at the speed that power gives on the gradient and surface with the draft |
 | Workout, ERG off | "Riding the road" under the target, which still shows; the trainer simulates the road as in a free ride |
 | Workout done | "Workout done: riding on. End the ride when you're ready."; the trainer rides the road until the rider ends (observed) |
+| Picking a workout | The workout picker floats over the controls: today's ride (when one is planned) and the library's workouts by category, each with its length; riding a workout it offers "Back to free ride" instead (observed) |
+| Handing over | For 5 s after a switch the trainer eases between the road and the target; the HUD already shows the new mode (observed) |
 | All-out step | "All out: riding the road"; the trainer simulates the road, so a sprint up a climb feels like the climb (observed) |
 | Cadence collapses | "Cadence low: ERG eased, riding the road" until cadence is back (observed) |
 | Paused | The world stops; the trainer is released |
@@ -157,6 +160,9 @@ Status: observed
 - [Mac] Given free ride, when the rider nears a junction, then the road ahead grows the way they chose to turn (straight on unless they picked left or right), and what they've ridden stays put. test `ZephyrRideTests.swift#aFreeRideGrowsTheRoadTheWayTheRiderTurns`
 - [Mac] Given free ride, when the gradient changes, then the trainer's simulated grade follows it, smoothed over the next 50 m; in a workout the trainer holds the target until the rider switches to riding the road. test `ZephyrRideTests.swift#freeRideSimulatesTheGradeAndAWorkoutHoldsItsTarget`
 - [Mac] Given a workout in ERG on cobbles, bricks and in the group's draft, when it's ridden, then the trainer gets only the target, never a grade, Crr or draft, while the rider still moves faster in the draft; switching ERG off hands the trainer the road. test `ZephyrRideTests.swift#aWorkoutInErgNeverTellsTheTrainerTheRoad` (observed)
+- [Mac] Given a free ride, when the rider starts today's planned ride from the controls part-way through, then the trainer climbs from their power to the first target over 5 s, the saved ride is named for the workout with a lap for each part, carries the session, judges it on the workout's part (`sessionTSS`) and completes it in the plan. test `RideSwitchTests.swift#todaysWorkoutStartsPartWayThroughAFreeRideAndCountsAsTheSession`, preview `Ride workout picker` (observed)
+- [Mac] Given a workout on a named route, when the rider drops back to free ride, then the target is let go at once and the road's grade eases in from flat; the workout is laid along the road from where it started, and the saved ride keeps both parts. test `RideSwitchTests.swift#aWorkoutDropsBackToFreeRideAndTheRoadEasesIn`, preview `Ride workout picker, riding a workout` (observed)
+- [Mac] Given a workout under way, when another is picked, then nothing changes until it's dropped or done; on a free ride a workout isn't laid along the road; a lap pressed twice in a second is one lap. test `RideSwitchTests.swift#aWorkoutCanStartOnlyWhenNoneIsUnderWay` (observed)
 - [Mac] Given a workout in the world, when its last interval ends, then the ride carries on as a free ride on the road (the trainer simulating the road) until the rider ends it. test `ZephyrRideTests.swift#whenTheWorkoutEndsTheRideRidesOnTheRoad` (observed)
 - [Mac] Given power, when the ride runs, then the rider moves along the road at the speed the power model gives. test `ZephyrRideTests.swift#powerMovesTheRiderAlongTheRoad`
 - [Mac] Given a steady rider, when they ride with the group, then the group rides round them, they ride in its draft at less drag, the rider list has everyone with you in it, and in SIM the trainer's wind resistance drops by the draft in 5% steps. test `ZephyrRideTests.swift#theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt` (observed)
@@ -208,7 +214,8 @@ Status: observed
 - [Mac] Given a planned ride on Today or its session detail, when the user clicks Ride in Zephyr Ride (or Ride indoors, or Training › Start Today's Ride), then Zephyr Ride opens straight on that workout's matched route, carrying the planned session, ready to start. test `ZephyrRideTests.swift#todaysRideOpensInTheWorldOnItsRoute` (observed)
 - [Mac] Given the Edge remote, when the rider presses its workout buttons during a Zephyr Ride, then the world's ride follows. test `RemoteTests.swift#edgeDrivesAWorkoutInZephyrRide` (observed)
 - [Mac] Given riding, when the user clicks the names button in the controls, then the names over the riders go (or come back) in both worlds, and the choice is kept for the next ride as Settings' "Names over riders". no coverage: button presses aren't driven in unit tests (observed)
-- [Mac] Given riding, when the user presses Space, then the ride starts, pauses or resumes; C changes the camera; ↑/↓ change the ERG target by 5%; ←/→ pick the next turn in free ride (pressing the same arrow again goes back to straight on) and change the camera on a route. no coverage: key presses aren't driven in unit tests
+- [Mac] Given riding, when the user clicks the workouts button in the controls (or presses W), then the workout picker opens over the controls; picking a workout starts it from here, "Back to free ride" drops the one under way. preview `Ride workout picker`, preview `Ride workout picker, riding a workout`, test `RideFeatureSnapshotTests.swift#theWorkoutPickerRenders`; it renders to `build/snapshots/world/` (`ride-workout-picker`, `ride-workout-picker-riding`) (observed)
+- [Mac] Given riding, when the user presses Space, then the ride starts, pauses or resumes; C changes the camera; W opens the workout picker; ↑/↓ change the ERG target by 5%; ←/→ pick the next turn in free ride (pressing the same arrow again goes back to straight on) and change the camera on a route. no coverage: key presses aren't driven in unit tests
 - [Mac] Given riding full screen, when the user presses Esc or the full screen button, then the window leaves full screen and the ride carries on; the button puts it back. no coverage: key presses aren't driven in unit tests (observed)
 - [Mac] Given free ride, when the user clicks a turn button in the junction card, then that's the turn taken at the next junction. preview `Junction card`
 - [iPhone] Given a Mac riding nearby on the same network, when Zephyr is in the foreground, then a banner offers "Control your ride on the Mac"; tapping it opens the remote. preview `Ride remote banner`
@@ -237,7 +244,8 @@ Status: observed
 
 ## Open questions
 
-- Start a workout part-way through a free ride (Zwift's workout picker mid-ride), or turn a workout into a free ride without ending it? Proposed: a Workouts button in the controls that lays the chosen workout ahead from where you are. Owner: Douwe.
+- A workout started mid-ride counts as today's planned session only when picked as "Today's ride"; a library workout counts toward fitness but completes no session (observed). Should a library workout of the same kind complete today's session too? Owner: Douwe.
+- The handover takes 5 s either way (observed, convention: Zephyr). Longer for big jumps (a recovery spin into a VO2max target)? Owner: Douwe.
 - The group in a workout rides your workout (proposed above), and a steady session can be ridden on a pace partner instead (observed). Zwift lets ERG riders fall out of a group; keep both? Owner: Douwe.
 - Pace partners ride a share of your FTP (your zones); Zwift's hold fixed W/kg everyone shares. Keep them personal, or add fixed ones for a shared ride later? Owner: Douwe.
 
@@ -252,7 +260,7 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Components/SegmentViews.swift`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/Components/RoadSurfaceViews.swift`, `app/Zephyr/Zephyr/Components/RiderListCard.swift`, `app/Zephyr/Zephyr/Components/PacePartnerPicker.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/ComplianceSummaryView.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Ride/RideWorkoutPicker.swift`, `app/Zephyr/Zephyr/Ride/ZephyrRideSession+Workouts.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/TrainerHandover.swift`, `app/Zephyr/Zephyr/Components/SegmentViews.swift`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/Components/RoadSurfaceViews.swift`, `app/Zephyr/Zephyr/Components/RiderListCard.swift`, `app/Zephyr/Zephyr/Components/PacePartnerPicker.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/ComplianceSummaryView.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/RideConditions.swift`, `app/Zephyr/Zephyr/Ride/RideSound.swift`, `app/Zephyr/Zephyr/Ride/WorldScene+Atmosphere.swift`, `app/Zephyr/Zephyr/Components/RideConditionsMenu.swift`
 - Engine: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/WorldClock.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/WorldWeather.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Atmosphere.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/Soundscape.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SoundSynth.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SynthVoices.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SoundRecordings.swift`, `app/Zephyr/Zephyr/Ride/Sounds/`, `scripts/ride-sounds.py`
 - iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`

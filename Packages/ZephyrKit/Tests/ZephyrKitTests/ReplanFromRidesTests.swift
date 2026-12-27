@@ -73,4 +73,21 @@ struct ReplanFromRidesTests {
     #expect(twice.sessions.count == replanned.sessions.count)
     #expect(!more.contains { $0.message.contains("cut short") })
   }
+
+  @Test func aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart() throws {
+    let week = buildWeek()
+    let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
+    let today = key.date.addingTimeInterval(20 * 3600)
+    // A full load overall, but the workout itself, started late in a free ride, was a quarter of the plan.
+    var cut = ride(for: key, on: key.date, minutes: key.durationMinutes, tss: key.plannedTSS)
+    cut.sessionTSS = key.plannedTSS * 0.25
+    let (replanned, changes) = Replanner.replan(week: week, activities: [cut], today: today, profile: Fixtures.athlete)
+    #expect(replanned.sessions.first { $0.id == key.id }?.status == .completed)
+    #expect(changes.contains { $0.message.contains("cut short") })
+    // Twice the load overall from a long free ride round a workout ridden as planned: the session is as planned.
+    var asPlanned = ride(for: key, on: key.date, minutes: 150, tss: max(110, key.plannedTSS * 2))
+    asPlanned.sessionTSS = key.plannedTSS
+    let (_, none) = Replanner.replan(week: week, activities: [asPlanned], today: today, profile: Fixtures.athlete)
+    #expect(!none.contains { $0.message.contains("hard ride") || $0.message.contains("cut short") })
+  }
 }

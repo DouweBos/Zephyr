@@ -105,4 +105,48 @@ struct TrainerDirectorTests {
     for _ in 0..<5 { player.observe(power: Double(player.targetWatts ?? 0), cadence: 40); player.advance() }
     #expect(player.ergStatus == .holding)
   }
+
+  @Test func switchingModesRampsOverFiveSecondsWithoutASpike() {
+    // Into ERG from 150 W towards a 300 W target: a fifth of the way each second, never past the target.
+    var handover = TrainerHandover(fromWatts: 150)
+    var watts: [Int] = []
+    while !handover.isDone {
+      if case .erg(let w) = handover.shape(.erg(300)) { watts.append(w) }
+      handover.step()
+    }
+    if case .erg(let w) = handover.shape(.erg(300)) { watts.append(w) }
+    #expect(watts == [150, 180, 210, 240, 270, 300])
+    #expect(TrainerHandover.seconds == 5)
+    // Onto the road up a 6% climb: the grade climbs from flat, the surface and draft go straight through.
+    var road = TrainerHandover(fromWatts: 250)
+    #expect(road.shape(.road(grade: 0.06, crr: 0.006, draft: 0.3)) == .road(grade: 0, crr: 0.006, draft: 0.3))
+    road.step()
+    road.step()
+    #expect(road.shape(.road(grade: 0.06, crr: 0.006, draft: 0.3)) == .road(grade: 0.024, crr: 0.006, draft: 0.3))
+    #expect(road.shape(.released) == .released)
+    // A director fed the ramp writes each new target, so the trainer follows it second by second.
+    var director = TrainerDirector()
+    var ramp = TrainerHandover(fromWatts: 100)
+    var targets = 0
+    for _ in 0...TrainerHandover.seconds {
+      targets += director.commands(for: ramp.shape(.erg(200))).filter { if case .targetPower = $0 { true } else { false } }.count
+      ramp.step()
+    }
+    #expect(targets == TrainerHandover.seconds + 1)
+  }
+
+  @Test func aRideSplitsIntoLapsAndWeighsAPartOnItsOwn() {
+    var recorder = RideRecorder(startDate: Date(timeIntervalSince1970: 0))
+    for second in 0..<600 { recorder.record(power: second < 300 ? 120 : 280, heartRate: 140, cadence: 90) }
+    let laps = recorder.laps(at: [300, 300, 900])
+    #expect(laps.map(\.startSec) == [0, 300])
+    #expect(laps.map(\.durationSec) == [300, 300])
+    #expect(laps.map(\.avgPower) == [120, 280])
+    let hard = recorder.load(over: 300..<600, ftp: 280, profile: Fixtures.athlete) ?? 0
+    let easy = recorder.load(over: 0..<300, ftp: 280, profile: Fixtures.athlete) ?? 0
+    let whole = recorder.activity(name: "", sessionID: nil, ftp: 280, profile: Fixtures.athlete).tss ?? 0
+    #expect(hard > easy * 3)
+    // NP weighs the hard half more on its own than inside the whole, so the parts add up only roughly.
+    #expect(abs(hard + easy - whole) < whole * 0.25)
+  }
 }

@@ -25,9 +25,12 @@ final class ZephyrRideSession {
     private(set) var route: Route
     /// Riding free: the road ahead grows at each junction, the way the rider chose to turn.
     private(set) var freeRide: FreeRide?
-    let workout: RouteWorkout?
-    let template: WorkoutTemplate?
-    let plannedSession: PlannedSession?
+    /// The workout riding now, laid along the route when there is one; nil riding free.
+    var workout: RouteWorkout?
+    var template: WorkoutTemplate?
+    /// The workout ridden for the plan and the ride seconds it covered, kept once it's dropped back to free riding.
+    var workoutPart: WorkoutPart?
+    var plannedSession: PlannedSession? { workoutPart?.session }
     let ftp: Double
     private(set) var phase: Phase = .ready
     private(set) var isPaused = false
@@ -42,19 +45,19 @@ final class ZephyrRideSession {
     @ObservationIgnored private(set) var speed = 0.0
     @ObservationIgnored private(set) var climbed = 0.0
     /// The riders round you, moved every tick; the world reads them every frame.
-    @ObservationIgnored private(set) var group: GroupRide
+    @ObservationIgnored var group: GroupRide
     /// The rider list and your draft (its average over the last second), for the HUD once a second.
     private(set) var standings: [GroupStanding] = []
     private(set) var draft = 0.0
     /// Riding with a pace partner: who, at what W/kg, and how far off they are, once a second.
     private(set) var partner: PacePartnerStatus?
-    private(set) var player: WorkoutPlayer?
+    var player: WorkoutPlayer?
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
     private(set) var savedActivity: Activity?
     /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
-    private(set) var tracker = ComplianceTracker()
-    private(set) var compliance: WorkoutCompliance?
+    var tracker = ComplianceTracker()
+    var compliance: WorkoutCompliance?
     /// You and the group timed over the route's segments; your records from earlier rides.
     @ObservationIgnored var segments = SegmentTimer()
     let history: SegmentHistory
@@ -66,11 +69,15 @@ final class ZephyrRideSession {
     private(set) var difficulty = 0.5
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored let physics: RidePhysics
-    @ObservationIgnored private let profile: AthleteProfile
+    @ObservationIgnored let profile: AthleteProfile
     @ObservationIgnored private let startDistance: Double
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastSecond = Date.now
     @ObservationIgnored private var director = TrainerDirector()
+    /// Easing the trainer between the road and a workout's target after the rider switched.
+    @ObservationIgnored var handover: TrainerHandover?
+    /// Seconds into the ride where a lap starts: a lap pressed, or a workout started or dropped.
+    @ObservationIgnored var lapMarks: [Int] = []
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
@@ -90,7 +97,7 @@ final class ZephyrRideSession {
         self.freeRide = freeRide
         self.workout = workout
         self.template = template
-        plannedSession = session
+        workoutPart = template.map { WorkoutPart(template: $0, session: session, startSec: 0) }
         self.ftp = ftp
         self.profile = profile
         self.trainer = trainer
@@ -215,8 +222,11 @@ final class ZephyrRideSession {
             let interval = player.currentIndex
             player.advance()
             if player.currentIndex != interval { cue(.intervalChange) }
+            if player.isFinished { workoutPart?.endSec = recorder.seconds }
             self.player = player
         }
+        handover?.step()
+        if handover?.isDone == true { handover = nil }
         pushTrainer()
     }
 
@@ -243,8 +253,15 @@ final class ZephyrRideSession {
     }
 
     func toggleErg() {
+        handOver()
         player?.toggleErg()
         pushTrainer()
+    }
+
+    /// The rider switched between the road and a target: the trainer eases across from the power they're riding.
+    func handOver() {
+        guard phase == .riding else { return }
+        handover = TrainerHandover(fromWatts: Double(displayPower ?? Int(metrics.power ?? 0)))
     }
 
     func adjustIntensity(up: Bool) {
@@ -268,12 +285,18 @@ final class ZephyrRideSession {
         release()
         phase = .finished
         guard recorder.seconds >= 60 else { return }
-        var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
+        var activity = recorder.activity(name: workoutPart?.template.name ?? route.name, sessionID: plannedSession?.id, ftp: ftp,
+                                         profile: profile)
         activity.distanceM = ridden
         activity.elevationM = climbed
+        activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
         if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
-        if let template {
-            compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: plannedSession?.plannedTSS ?? template.tss(for: .indoor))
+        if let part = workoutPart {
+            let span = part.startSec..<(part.endSec ?? recorder.seconds)
+            // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.
+            if span != 0..<recorder.seconds { activity.sessionTSS = recorder.load(over: span, ftp: ftp, profile: profile) }
+            compliance = tracker.compliance(actualTSS: activity.sessionTSS ?? activity.tss,
+                                            plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor))
         }
         savedActivity = activity
         onFinish(activity)
@@ -291,9 +314,10 @@ final class ZephyrRideSession {
 
     /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
     /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
-    private func pushTrainer() {
+    func pushTrainer() {
         let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, difficulty: difficulty)
-        let control = TrainerDirector.control(player: player, road: road, paused: isPaused)
+        let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
+        let control = handover?.shape(wanted) ?? wanted
         apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))
     }
 

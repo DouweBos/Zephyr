@@ -9,7 +9,7 @@ How the current week reshuffles after missed sessions, extra rides and tired day
 
 Status: observed
 
-- Each activity completes at most one planned session: the one it was ridden for (a Zephyr ride carries its planned session) on any day of the week, otherwise one on its day; rides match rides, strength matches strength.
+- Each activity completes at most one planned session: the one it was ridden for (a Zephyr ride carries its planned session) on any day of the week, otherwise one on its day; rides match rides, strength matches strength. A workout started part-way through a free ride, or dropped back to one, is judged on its own part's load (`sessionTSS`) rather than the whole ride's, which still counts toward fitness and fatigue (convention: Zephyr; observed).
 - A planned ride far off its plan moves the week as an unplanned one would (cut-offs at the edges of TrainingPeaks' orange band, more than 50% over or under plan [E6]): ridden at 1.5× its planned load or more and hard or long enough to need recovery (the extra-ride rule below), tomorrow becomes easy; a quality session ridden at under half its planned load stays completed but is ridden again on the next free day this week, once, by the missed-session rule. A ride within those bounds changes nothing else. (observed)
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
 - A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
@@ -35,6 +35,7 @@ Status: observed
 - [Engine] Given a ride carrying the session it was ridden for, when the week replans, then that session is completed even on another day, and that day's own session isn't. test `ReplanFromRidesTests.swift#aRideCompletesTheSessionItWasRiddenForOnAnyDay` (observed)
 - [Engine] Given a planned ride ridden at twice its load, when the week replans, then tomorrow's quality session becomes easy. test `ReplanFromRidesTests.swift#aPlannedRideRiddenMuchHarderEasesTomorrow` (observed)
 - [Engine] Given a planned session ridden as planned, when the week replans, then nothing else changes. test `ReplanFromRidesTests.swift#aRideAsPlannedChangesNothingElse` (observed)
+- [Engine] Given a workout ridden inside a longer free ride, when the week replans, then it's judged on its own part: a quarter of the plan is cut short however long the ride, and a long ride round a workout ridden as planned changes nothing. test `ReplanFromRidesTests.swift#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart` (observed)
 - [Engine] Given a quality session ridden at a quarter of its load, when the week replans, then it's completed and ridden again once later in the week. test `ReplanFromRidesTests.swift#aQualitySessionCutShortIsRiddenAgainLaterOnce` (observed)
 - [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `PlanningTests.swift#missedKeySessionMovesLaterInTheWeek`
 - [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`
@@ -61,6 +62,8 @@ Disagreements and gaps:
 - Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
+
+- Free riding round a workout counts toward fitness but not as an extra ride, so a long free ride after a planned session doesn't ease tomorrow unless the session itself was overdone. Judge the free part as an unplanned ride too? Owner: Douwe.
 
 - A quality session cut short (under half its load, TrainingPeaks' orange [E6]): repeat it later in the week, or simply count it? No study compares the two. Owner: Douwe.
 

@@ -1,0 +1,91 @@
+// Ride/RideControls.swift
+// Zephyr
+//
+// The ride's floating controls: start, pause, the workout's target and ERG, switching between a workout and free
+// riding, the camera, names, conditions, full screen and end.
+
+import SwiftUI
+import ZephyrKit
+
+struct RideControls: View {
+    @Environment(AppSession.self) private var app
+    let ride: ZephyrRideSession
+    @Binding var cameraCycle: Int
+    @Binding var showsWorkouts: Bool
+    let isFullScreen: Bool
+    @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.md) {
+            if showsWorkouts, ride.phase != .finished {
+                RideWorkoutPicker(today: app.todaysRideToStart, isRidingWorkout: ride.isRidingWorkout,
+                                  start: { template, session in
+                                      app.startWorkoutInRide(template, session: session)
+                                      showsWorkouts = false
+                                  },
+                                  dropToFreeRide: {
+                                      ride.dropWorkout()
+                                      showsWorkouts = false
+                                  },
+                                  close: { showsWorkouts = false })
+            }
+            bar
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            if ride.phase == .ready {
+                Button { ride.start() } label: {
+                    Label(ride.isTrainerConnected ? "Start riding" : "Start without a trainer", systemImage: "play.fill")
+                        .padding(.horizontal, Theme.Spacing.md)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                GlassIconButton(symbol: "xmark", label: "Close") { app.closeZephyrRide() }
+            } else {
+                GlassIconButton(symbol: ride.isPaused ? "play.fill" : "pause.fill", label: ride.isPaused ? "Resume" : "Pause") {
+                    ride.togglePause()
+                }
+                GlassIconButton(symbol: ride.isRidingWorkout ? "road.lanes" : "list.bullet.rectangle",
+                                label: ride.isRidingWorkout ? "Workout or free ride" : "Start a workout", isOn: showsWorkouts) {
+                    showsWorkouts.toggle()
+                }
+                if ride.player != nil {
+                    GlassIconButton(symbol: "minus", label: "Lower the target 5%") { ride.adjustIntensity(up: false) }
+                    GlassIconButton(symbol: "plus", label: "Raise the target 5%") { ride.adjustIntensity(up: true) }
+                    GlassIconButton(symbol: ride.isErg ? "lock.fill" : "lock.open", label: ride.isErg ? "Ride the road" : "Hold the target",
+                                    isOn: ride.isErg) { ride.toggleErg() }
+                    GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
+                }
+                GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
+                GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
+                                isOn: showsNameTags) { showsNameTags.toggle() }
+                RideConditionsMenu(conditions: ride.conditions)
+                #if os(macOS)
+                GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                                label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }
+                #endif
+                GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) { ride.finish() }
+            }
+            if app.rideRemoteHost.phones > 0 {
+                Label("iPhone", systemImage: "iphone")
+                    .font(.monoCaption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, Theme.Spacing.sm)
+                    .accessibilityLabel("iPhone connected as a remote")
+            }
+        }
+        .padding(Theme.Spacing.sm)
+        .glass(in: Capsule())
+    }
+}
+
+#Preview("Ride controls") {
+    let app = AppSession.preview()
+    app.startZephyrRide(route: AppSession.freeRideStart.route)
+    return RideControls(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(true), isFullScreen: false)
+        .environment(app)
+        .padding()
+        .background(Theme.World.sky)
+}

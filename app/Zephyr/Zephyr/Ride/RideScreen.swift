@@ -13,6 +13,7 @@ struct RideScreen: View {
     @State private var showsControls = true
     @State private var lastActivity = Date.now
     @State private var isFullScreen = false
+    @State private var showsWorkouts = false
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @FocusState private var focused: Bool
 
@@ -45,6 +46,7 @@ struct RideScreen: View {
         .onKeyPress(.leftArrow) { turnOrCycle(.left) }
         .onKeyPress(.rightArrow) { turnOrCycle(.right) }
         .onKeyPress("c") { cameraCycle += 1; return .handled }
+        .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
         .onChange(of: ride.metrics.cadence) { ride.noticePedalling() }
@@ -146,7 +148,10 @@ struct RideScreen: View {
             }
             .padding(Theme.Spacing.md)
             .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
-            if showsControls || ride.phase == .ready { controls.transition(.opacity) }
+            if showsControls || ride.phase == .ready || showsWorkouts {
+                RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
+                    .transition(.opacity)
+            }
         }
         .padding(Theme.Spacing.lg)
     }
@@ -171,49 +176,6 @@ struct RideScreen: View {
         let start = max(0, ride.distance - 1000)
         return start...(start + 5000)
     }
-
-    private var controls: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            if ride.phase == .ready {
-                Button { ride.start() } label: {
-                    Label(ride.isTrainerConnected ? "Start riding" : "Start without a trainer", systemImage: "play.fill")
-                        .padding(.horizontal, Theme.Spacing.md)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                GlassIconButton(symbol: "xmark", label: "Close") { app.closeZephyrRide() }
-            } else {
-                GlassIconButton(symbol: ride.isPaused ? "play.fill" : "pause.fill", label: ride.isPaused ? "Resume" : "Pause") {
-                    ride.togglePause()
-                }
-                if ride.player != nil {
-                    GlassIconButton(symbol: "minus", label: "Lower the target 5%") { ride.adjustIntensity(up: false) }
-                    GlassIconButton(symbol: "plus", label: "Raise the target 5%") { ride.adjustIntensity(up: true) }
-                    GlassIconButton(symbol: ride.isErg ? "lock.fill" : "lock.open", label: ride.isErg ? "Ride the road" : "Hold the target",
-                                    isOn: ride.isErg) { ride.toggleErg() }
-                    GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
-                }
-                GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
-                GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
-                                isOn: showsNameTags) { showsNameTags.toggle() }
-                RideConditionsMenu(conditions: ride.conditions)
-                #if os(macOS)
-                GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                                label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }
-                #endif
-                GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) { ride.finish() }
-            }
-            if app.rideRemoteHost.phones > 0 {
-                Label("iPhone", systemImage: "iphone")
-                    .font(.monoCaption)
-                    .foregroundStyle(Theme.textSecondary)
-                    .padding(.horizontal, Theme.Spacing.sm)
-                    .accessibilityLabel("iPhone connected as a remote")
-            }
-        }
-        .padding(Theme.Spacing.sm)
-        .glass(in: Capsule())
-    }
 }
 
 /// A column of live numbers in glass.
@@ -236,44 +198,6 @@ struct RideNumbers: View {
         }
         .padding(Theme.Spacing.md)
         .frame(minWidth: 130, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
-    }
-}
-
-/// After the ride: what it was, saved or too short to keep.
-struct RideSummaryCard: View {
-    let ride: ZephyrRideSession
-    /// What the plan changed because of this ride.
-    var planChanges: [String] = []
-    let done: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            Text(ride.savedActivity == nil ? "Ride not saved" : "Ride saved").font(.title2.bold()).foregroundStyle(Theme.textPrimary)
-            if let activity = ride.savedActivity {
-                HStack(spacing: Theme.Spacing.xl) {
-                    MetricTile(label: "Time", value: Format.clock(activity.durationSec))
-                    MetricTile(label: "Distance", value: Format.km(activity.distanceM ?? 0))
-                    MetricTile(label: "Climbed", value: "\(Int(activity.elevationM ?? 0)) m")
-                    MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
-                    MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
-                }
-                if let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
-                if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
-                if let session = ride.plannedSession {
-                    Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.success)
-                }
-                ForEach(planChanges, id: \.self) { change in
-                    Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
-                }
-            } else {
-                Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
-            }
-            Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
-        }
-        .padding(Theme.Spacing.xl)
         .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
     }
 }

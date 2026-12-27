@@ -1,0 +1,29 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// Renders the ride's newer cards to `build/snapshots/world/` for a look: the workout picker, and more as they come.
+@MainActor
+struct RideFeatureSnapshotTests {
+    static func render(_ view: some View, name: String, size: CGSize, scheme: ColorScheme = .dark) throws {
+        let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme))
+        host.frame = CGRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
+    }
+
+    @Test func theWorkoutPickerRenders() throws {
+        let app = AppSession.mock()
+        let today = try #require(app.todaysRideToStart)
+        try Self.render(RideWorkoutPicker(today: today, isRidingWorkout: false, start: { _, _ in }, dropToFreeRide: {}, close: {})
+            .padding().background(Theme.World.sky), name: "ride-workout-picker", size: CGSize(width: 480, height: 620))
+        try Self.render(RideWorkoutPicker(today: nil, isRidingWorkout: true, start: { _, _ in }, dropToFreeRide: {}, close: {})
+            .padding().background(Theme.World.sky), name: "ride-workout-picker-riding", size: CGSize(width: 480, height: 220))
+    }
+}

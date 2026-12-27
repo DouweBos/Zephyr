@@ -68,6 +68,18 @@ extension AppSession {
         zephyrRide = ride
     }
 
+    /// Today's planned ride, for starting it part-way through a ride; it counts in the plan as that session.
+    var todaysRideToStart: (template: WorkoutTemplate, session: PlannedSession)? {
+        guard isSignedIn, let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }),
+              let template = session.rideTemplate else { return nil }
+        return (template, session)
+    }
+
+    /// A workout started from the ride's controls (or the phone): from here, in ERG, the trainer easing across.
+    func startWorkoutInRide(_ template: WorkoutTemplate, session: PlannedSession? = nil) {
+        zephyrRide?.startWorkout(template, session: session)
+    }
+
     func closeZephyrRide() {
         if zephyrRide?.phase == .riding { zephyrRide?.discard() }
         zephyrRide = nil
@@ -90,6 +102,14 @@ extension AppSession {
         guard isMock, let mock = trainer as? MockTrainer else { return }
         mock.connect(MockTrainer.kickr)
         zephyrRide?.start()
+        // `-ZephyrRideWorkout today|<template id>`: that workout starts part-way through, after half a minute of riding.
+        guard let id = LaunchOptions.rideWorkout else { return }
+        try? await Task.sleep(for: .seconds(30))
+        if id == "today", let today = todaysRideToStart {
+            startWorkoutInRide(today.template, session: today.session)
+        } else if let template = WorkoutLibrary.template(id: id) {
+            startWorkoutInRide(template)
+        }
     }
 
     /// Free rides start in Market Square, heading up Market Lane along the brook towards the Downs.

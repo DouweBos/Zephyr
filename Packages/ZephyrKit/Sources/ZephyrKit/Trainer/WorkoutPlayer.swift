@@ -198,6 +198,29 @@ public struct RideRecorder: Sendable {
     return TrainingLoad.score(base, ftp: ftp, profile: profile).0
   }
 
+  /// A lap from each mark (seconds into the ride) to the next, the first from the start, with its average power and
+  /// heart rate; marks past the end or repeated are dropped.
+  public func laps(at marks: [Int]) -> [Lap] {
+    let starts = Array(Set([0] + marks.filter { $0 > 0 && $0 < seconds })).sorted()
+    return starts.enumerated().map { k, start in
+      let end = k + 1 < starts.count ? starts[k + 1] : seconds
+      let heart = heartRate[start..<end].filter { $0 > 0 }
+      return Lap(startSec: start, durationSec: end - start, avgPower: average(Array(power[start..<end])),
+                 avgHeartRate: average(Array(heart)))
+    }
+  }
+
+  /// The training load of the seconds in `range` alone: a workout ridden inside a longer ride.
+  public func load(over range: Range<Int>, ftp: Double, profile: AthleteProfile) -> Double? {
+    let range = range.clamped(to: 0..<seconds)
+    guard !range.isEmpty else { return nil }
+    var part = RideRecorder(startDate: startDate.addingTimeInterval(TimeInterval(range.lowerBound)))
+    part.power = Array(power[range])
+    part.heartRate = Array(heartRate[range])
+    part.cadence = Array(cadence[range])
+    return part.activity(name: "", sessionID: nil, ftp: ftp, profile: profile).tss
+  }
+
   private func average(_ values: [Double]) -> Double? {
     values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
   }

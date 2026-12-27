@@ -47,7 +47,8 @@ public enum Replanner {
     // cut well short is ridden again later in the week if there's room.
     var overdone: [Activity] = []
     for (activity, session) in matched where session.kind.isRide && activity.strength == nil {
-      let tss = activity.tss ?? 0
+      // A workout started or dropped mid-ride is judged on its own part, not the free riding round it.
+      let tss = activity.sessionTSS ?? activity.tss ?? 0
       if tss >= session.plannedTSS * overdoneShare, needsRecovery(activity) {
         overdone.append(activity)
       } else if session.isKey, tss < session.plannedTSS * cutShortShare, session.note?.hasPrefix(cutShortNote) != true,
