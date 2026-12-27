@@ -11,20 +11,37 @@ import os
 
 @MainActor
 final class ZephyrWorld {
+    enum Phase: Equatable {
+        /// Started, not yet showing the world.
+        case starting
+        /// Drawing into the layer with this id, for Zephyr's window to show.
+        case surface(UInt32)
+        /// Drawing in a window of its own: run from a project without the native extension built.
+        case ownWindow
+        /// Never connected, or quit: the built-in world takes over.
+        case gone
+    }
+
+    private(set) var phase = Phase.starting
     private var listener: NWListener?
     private var connection: NWConnection?
     private var process: Process?
+    private var received = Data()
+    private var viewSize: (size: CGSize, scale: Double)?
     private(set) var streamer: WorldLinkStreamer?
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrWorld")
 
     static let godot = URL(fileURLWithPath: "/Applications/Godot.app/Contents/MacOS/Godot")
+    /// Long enough for a cold start of the renderer, short enough not to leave the rider staring at a spinner.
+    static let connectTimeout: Duration = .seconds(15)
 
-    /// The helper bundled in the app, else Godot running the project `-ZephyrWorldProject` names.
+    /// Godot running the project `-ZephyrWorldProject` names, else the helper bundled in the app.
     static var command: (executable: URL, arguments: [String])? {
+        if let project = LaunchOptions.worldProject, FileManager.default.isExecutableFile(atPath: godot.path) {
+            return (godot, ["--path", project.path])
+        }
         let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Zephyr World.app/Contents/MacOS/Zephyr World")
-        if FileManager.default.isExecutableFile(atPath: bundled.path) { return (bundled, []) }
-        guard let project = LaunchOptions.worldProject, FileManager.default.isExecutableFile(atPath: godot.path) else { return nil }
-        return (godot, ["--path", project.path])
+        return FileManager.default.isExecutableFile(atPath: bundled.path) ? (bundled, []) : nil
     }
 
     static var isAvailable: Bool { command != nil }
@@ -39,6 +56,7 @@ final class ZephyrWorld {
             listener = try NWListener(using: parameters)
         } catch {
             log.error("Zephyr World's link didn't open: \(error.localizedDescription)")
+            phase = .gone
             return
         }
         self.listener = listener
@@ -51,9 +69,16 @@ final class ZephyrWorld {
             Task { @MainActor in self?.launch(command, port: port) }
         }
         listener.start(queue: .main)
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.connectTimeout)
+            guard let self, connection == nil, listener === self.listener else { return }
+            log.error("Zephyr World didn't connect")
+            stop()
+        }
     }
 
     func stop() {
+        process?.terminationHandler = nil
         process?.terminate()
         process = nil
         connection?.cancel()
@@ -61,6 +86,7 @@ final class ZephyrWorld {
         listener?.cancel()
         listener = nil
         streamer = nil
+        phase = .gone
     }
 
     var isConnected: Bool { connection?.state == .ready }
@@ -71,23 +97,65 @@ final class ZephyrWorld {
         streamer?.update(scene, x: x, y: y)
     }
 
+    /// The view the world fills has a new size; the renderer draws at it.
+    func resize(width: Double, height: Double, scale: Double) {
+        guard width > 0, height > 0 else { return }
+        viewSize = (CGSize(width: width, height: height), scale)
+        connection?.send(content: WorldLink.view(width: width, height: height, scale: scale), completion: .idempotent)
+    }
+
     private func accept(_ new: NWConnection) {
         connection?.cancel()
         connection = new
+        received = Data()
         streamer?.reset()
         new.start(queue: .main)
+        if let viewSize { resize(width: viewSize.size.width, height: viewSize.size.height, scale: viewSize.scale) }
+        receive(on: new)
+    }
+
+    private func receive(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
+            Task { @MainActor in
+                guard let self, connection === self.connection else { return }
+                if let data { self.received.append(data) }
+                for (type, payload) in WorldLink.replies(&self.received) where type == .surface && payload.count >= 4 {
+                    let id = payload.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+                    self.phase = id == 0 ? .ownWindow : .surface(id)
+                }
+                if isComplete || error != nil {
+                    self.log.info("Zephyr World disconnected")
+                    self.stop()
+                } else {
+                    self.receive(on: connection)
+                }
+            }
+        }
     }
 
     private func launch(_ command: (executable: URL, arguments: [String]), port: UInt16) {
         let process = Process()
         process.executableURL = command.executable
         process.arguments = command.arguments + ["--", "--port=\(port)"]
+        var environment = ProcessInfo.processInfo.environment
+        environment["ZEPHYR_WORLD_EMBED"] = "1"
+        process.environment = environment
+        process.terminationHandler = { [weak self] ended in
+            let status = ended.terminationStatus
+            let id = ObjectIdentifier(ended)
+            Task { @MainActor in
+                guard let self, self.process.map(ObjectIdentifier.init) == id else { return }
+                self.log.error("Zephyr World quit (\(status))")
+                self.stop()
+            }
+        }
         do {
             try process.run()
             self.process = process
             log.info("Zephyr World started on port \(port)")
         } catch {
             log.error("Zephyr World didn't start: \(error.localizedDescription)")
+            stop()
         }
     }
 }

@@ -21,6 +21,19 @@ struct WorldLinkTests {
         #expect(remove[5] == 2)
     }
 
+    @Test func viewAndSurfaceRoundTrip() {
+        let view = WorldLink.view(width: 1280, height: 720, scale: 2)
+        #expect(view.first == WorldLink.Message.view.rawValue)
+        #expect(view.count == 1 + 4 + 12)
+        // A surface reply as the renderer frames it, followed by half of the next one.
+        var buffer = Data([1, 4, 0, 0, 0, 0x2A, 0, 0, 0, 1, 4])
+        let replies = WorldLink.replies(&buffer)
+        #expect(replies.count == 1)
+        #expect(replies.first?.0 == .surface)
+        #expect(replies.first?.1.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) } == 42)
+        #expect(buffer == Data([1, 4]))
+    }
+
     @Test func framesCarryEachRidersStanding() {
         let frame = WorldLink.Frame(camera: matrix_identity_float4x4, fieldOfView: 50,
                                     riders: [[matrix_identity_float4x4], []], standing: [0.75, 0], sprint: [0.5, 0])

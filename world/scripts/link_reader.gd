@@ -3,7 +3,17 @@
 class_name LinkReader
 extends RefCounted
 
-enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER }
+enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER, VIEW }
+## What the renderer sends back, framed the same way.
+enum Reply { SURFACE = 1 }
+
+
+## A reply to Zephyr: its type, the payload's length, then the payload.
+static func reply(type: int, payload: PackedByteArray) -> PackedByteArray:
+	var out := PackedByteArray([type, 0, 0, 0, 0])
+	out.encode_u32(1, payload.size())
+	out.append_array(payload)
+	return out
 
 var _buffer := PackedByteArray()
 

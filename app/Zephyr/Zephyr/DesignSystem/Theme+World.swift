@@ -30,6 +30,8 @@ extension Theme {
         static let glass = Color(.worldGlass)
         /// Darkens the frame's edges, like a lens, to hold the eye on the road.
         static let vignette = Color(.worldVignette)
+        /// Covers the ride while Zephyr World starts: the renderer's own cover's colour, so one fades into the other.
+        static let cover = Color(.worldCover)
         /// Jerseys, skin tones and frames for the riders round you.
         static let kits = [Color(.worldKitSalmon), Color(.worldKitLilac), Color(.worldKitMint), Color(.worldKitSky),
                            Color(.worldKitSand), Color(.worldKitNavy)]

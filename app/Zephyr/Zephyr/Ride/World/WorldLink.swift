@@ -14,7 +14,13 @@ nonisolated enum WorldLink {
     static let version: UInt32 = 5
 
     enum Message: UInt8 {
-        case hello = 1, model, tile, tileRemove, frame, rider
+        case hello = 1, model, tile, tileRemove, frame, rider, view
+    }
+
+    /// What the renderer sends back, framed the same way.
+    enum Reply: UInt8 {
+        /// The id of the layer it draws into, for a `CALayerHost`; 0 when it draws in a window of its own.
+        case surface = 1
     }
 
     /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
@@ -102,6 +108,26 @@ nonisolated enum WorldLink {
             }
         }
         return out.message(.rider)
+    }
+
+    /// The size, in points, of the view the world fills, and its scale.
+    static func view(width: Double, height: Double, scale: Double) -> Data {
+        var out = Writer()
+        out.floats([Float(width), Float(height), Float(scale)])
+        return out.message(.view)
+    }
+
+    /// Takes the whole replies off the front of `buffer`, leaving any partial one for the next read.
+    static func replies(_ buffer: inout Data) -> [(Reply, Data)] {
+        var out: [(Reply, Data)] = []
+        while buffer.count >= 5 {
+            let start = buffer.startIndex
+            let length = Int(buffer.subdata(in: (start + 1)..<(start + 5)).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
+            guard buffer.count >= 5 + length else { break }
+            if let type = Reply(rawValue: buffer[start]) { out.append((type, buffer.subdata(in: (start + 5)..<(start + 5 + length)))) }
+            buffer = buffer.subdata(in: (start + 5 + length)..<buffer.endIndex)
+        }
+        return out
     }
 
     static func frame(_ frame: Frame) -> Data {

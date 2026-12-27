@@ -49,6 +49,9 @@ var closeup_rider := 0
 var veil: ColorRect
 var framed := false
 var last_tile := 0
+## Started by Zephyr to draw into its window: the native extension hides this one and shares the layer it draws into.
+var embedded := OS.get_environment("ZEPHYR_WORLD_EMBED") == "1"
+var surface_sent := false
 
 
 func _ready() -> void:
@@ -90,7 +93,8 @@ func _ready() -> void:
 		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.
 		shot_path = OS.get_environment("ZEPHYR_WORLD_SHOT")
 		shot_frame = 900
-		get_window().mode = Window.MODE_MAXIMIZED
+		if not embedded:
+			get_window().mode = Window.MODE_MAXIMIZED
 		_add_veil()
 
 
@@ -115,6 +119,11 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.TILE:
 			_add_tile(p)
 			last_tile = frames
+		LinkReaderScript.VIEW:
+			# Points and Zephyr's scale; the hidden window's own screen scale turns them into the pixels drawn.
+			var size := Vector2(p.f32(), p.f32())
+			if embedded:
+				get_window().size = Vector2i((size * DisplayServer.screen_get_scale(get_window().current_screen)).round())
 		LinkReaderScript.TILE_REMOVE:
 			var key := p.key()
 			if tiles.has(key):
@@ -407,6 +416,19 @@ func _sea() -> MeshInstance3D:
 	return sea
 
 
+## Tells Zephyr which layer to show, or 0 when the extension isn't there and this window draws the ride itself.
+func _send_surface() -> void:
+	var context := OS.get_environment("ZEPHYR_WORLD_CONTEXT")
+	if context == "" and embedded and frames < 60:
+		return
+	surface_sent = true
+	if context == "":
+		get_window().mode = Window.MODE_MAXIMIZED
+	var payload := PackedByteArray([0, 0, 0, 0])
+	payload.encode_u32(0, int(context))
+	link.put_data(LinkReaderScript.reply(LinkReaderScript.Reply.SURFACE, payload))
+
+
 func _add_veil() -> void:
 	var layer := CanvasLayer.new()
 	veil = ColorRect.new()
@@ -428,6 +450,8 @@ func _process(_delta: float) -> void:
 		var status := link.get_status()
 		if status == StreamPeerTCP.STATUS_CONNECTED:
 			linked = true
+			if not surface_sent:
+				_send_surface()
 			var available := link.get_available_bytes()
 			if available > 0:
 				reader.feed(link.get_data(available)[1])

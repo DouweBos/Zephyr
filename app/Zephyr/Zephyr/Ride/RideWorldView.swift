@@ -25,6 +25,7 @@ struct RideWorldView: View {
     @State private var scene: WorldScene?
     #if os(macOS)
     @State private var zephyrWorld: ZephyrWorld?
+    @State private var worldPhase: ZephyrWorld.Phase?
     #endif
     /// Zephyr World is drawing the ride, so this view stops drawing it too and only keeps the island streaming.
     @State private var handedOff = false
@@ -45,19 +46,21 @@ struct RideWorldView: View {
                     #if os(macOS)
                     let here = route().position(at: distance())
                     zephyrWorld?.feed(scene, x: here.x, y: here.y)
-                    let connected = zephyrWorld?.isConnected == true
-                    if connected != handedOff {
-                        handedOff = connected
-                        scene.root.isEnabled = !connected
+                    let phase = zephyrWorld?.phase
+                    let drawn = phase != nil && phase != .gone
+                    if drawn != handedOff {
+                        handedOff = drawn
+                        scene.root.isEnabled = !drawn
                     }
+                    if phase != worldPhase { worldPhase = phase }
                     #endif
                 }
             }
             self.scene = scene
         }
-        .overlay {
-            if handedOff { RideHandedOffCard() }
-        }
+        #if os(macOS)
+        .overlay { zephyrWorldOverlay }
+        #endif
         .overlay {
             EllipticalGradient(colors: [.clear, Theme.World.vignette.opacity(0.6)], center: .center,
                                startRadiusFraction: 0.42, endRadiusFraction: 0.9)
@@ -81,6 +84,28 @@ struct RideWorldView: View {
     }
 }
 
+#if os(macOS)
+extension RideWorldView {
+    /// Zephyr World's frames once it shares them, a dark cover until then, or a card while it draws in its own window.
+    @ViewBuilder private var zephyrWorldOverlay: some View {
+        switch worldPhase {
+        case .starting:
+            OpeningWorldCover()
+        case let .surface(id):
+            ZephyrWorldSurface(contextID: id) { size, scale in
+                zephyrWorld?.resize(width: size.width, height: size.height, scale: scale)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        case .ownWindow:
+            RideHandedOffCard()
+        case .gone, nil:
+            EmptyView()
+        }
+    }
+}
+#endif
+
 extension RideWorldView {
     /// A still view of a route, for previews and the route page.
     init(route: Route, at distance: Double) {
@@ -88,7 +113,19 @@ extension RideWorldView {
     }
 }
 
-/// What Zephyr's window shows while Zephyr World draws the ride.
+/// What the ride screen shows under the HUD while Zephyr World starts, as dark as the renderer's own cover.
+struct OpeningWorldCover: View {
+    var body: some View {
+        ZStack {
+            Theme.World.cover
+            ProgressView()
+                .controlSize(.large)
+                .accessibilityLabel("Opening Zephyr World")
+        }
+    }
+}
+
+/// What Zephyr's window shows while Zephyr World draws the ride in a window of its own.
 struct RideHandedOffCard: View {
     var body: some View {
         ZStack {
@@ -109,6 +146,11 @@ struct RideHandedOffCard: View {
         }
         .accessibilityElement(children: .combine)
     }
+}
+
+#Preview("Opening Zephyr World") {
+    OpeningWorldCover()
+        .frame(width: 960, height: 540)
 }
 
 #Preview("Handed off to Zephyr World") {

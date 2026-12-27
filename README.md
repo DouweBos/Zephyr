@@ -48,7 +48,10 @@ Packages/ZephyrAuth  Clerk sign-in behind ZephyrKit's AccountAuthenticating
 app/Zephyr/Zephyr    the SwiftUI app (one target for macOS and iOS)
 worker/              Cloudflare Worker: Clerk verification, sync (D1), FIT files (R2), provider OAuth + tokens (KV), webhooks
 garmin/              Connect IQ app: a generic page renderer for the Edge remote
+world/               Zephyr World: the Mac's Godot renderer for Zephyr Ride
 ```
+
+Zephyr World runs as its own process and draws into a layer it shares with Zephyr's window (`CAContext` / `CALayerHost`), so the ride's SwiftUI HUD sits over the world in one window and a renderer crash only drops the ride back to the built-in RealityKit world. Why, and what was ruled out: [spec/composites/zephyr-world.md](spec/composites/zephyr-world.md).
 
 ### App directory structure
 
