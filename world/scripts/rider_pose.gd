@@ -2,8 +2,8 @@ class_name RiderPose
 extends RefCounted
 # Moves a rider each frame from the riding pose its body was baked in: the legs to the app's pedals, the hips rocking
 # a little with the stroke, and out of the saddle on climbs, the bike swinging under the rider while the hips come
-# forward over the cranks, the hands stay on the hoods and the head stays level on the road; sprinting, lower and
-# further forward, the bike thrown wider.
+# forward over the cranks, the hands stay on the hoods and the head stays level on the road; sprinting, the hips up
+# over the saddle's nose, the back flat, the hands in the drops' hooks and the bike thrown wider.
 
 const FIRST_LEG := 4
 const SHIN_LENGTH := 0.44
@@ -13,17 +13,25 @@ const SIZE_PIVOT := Vector3(0, 0.34, 0)
 ## Out of the saddle the hips come up off the saddle and forward toward the cranks, the back staying low.
 const STAND_SHIFT := Vector3(0, 0.09, -0.2)
 const STAND_PITCH := deg_to_rad(-4.0)
-## Sprinting the hips stay lower and come further over the bars, the chest dropping toward them.
-const SPRINT_SHIFT := Vector3(0, 0.06, -0.27)
-const SPRINT_PITCH := deg_to_rad(-16.0)
+## Sprinting the hips come this far forward, over the saddle's nose, and as high as the legs still reach the pedals.
+const SPRINT_FORWARD := 0.12
+const SPRINT_LEG := 0.995
+## The back drops flat, the shoulders this far above the hips, as long as the arms still reach the drops bent.
+const SPRINT_BACK := deg_to_rad(8.0)
+const SPRINT_REACH := 0.82
+const SPRINT_ELBOWS := 0.6
 ## The bike swings this far each side under a standing rider, away from the pedal being pushed (further sprinting);
 ## the body follows a quarter of it.
 const ROCK := deg_to_rad(8.0)
 const SPRINT_ROCK := deg_to_rad(15.0)
 const FOLLOW := 0.25
-## Sprinting the hands go from the hoods to the drops, the palms rolled in to wrap them.
-const DROPS := Vector3(0, -0.15, 0.06)
-const DROP_ROLL := deg_to_rad(55.0)
+## The bar on the 56 cm frame (make_bike.py): the hood's top where the palm rests, and the lower bar just behind the
+## drop's hook, where a sprinter's fist closes with the index finger at the lever's tip.
+const HOOD_TOP := Vector3(0.21, 0.905, -0.462)
+const HOOK := Vector3(0.21, 0.75, -0.43)
+const CRANK := 0.17
+## The forearm takes this share of the hand's roll onto the drops, so the wrist doesn't twist.
+const FOREARM_ROLL := 0.6
 ## Seated, the hips rock this much with the stroke.
 const SWAY := deg_to_rad(1.5)
 const ARMS := ["upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
@@ -39,6 +47,10 @@ var last_crank := 0.0
 var ankle := Vector3(0, 0.07, 0.04)
 ## From the body piece back to the rider's own space, whose origin is where the tyres meet the road.
 var unsize := Transform3D.IDENTITY
+## Each hand in the drops, and the sprint's hip shift and back pitch, solved for this body in _init.
+var drops := {}
+var sprint_shift := Vector3.ZERO
+var sprint_pitch := 0.0
 
 
 ## The app's frame sizing: a scale about the pivot.
@@ -60,6 +72,14 @@ func _init(of: Skeleton3D, size := 1.0) -> void:
 			var b: Vector3 = rest[pair[1] + "_" + side].origin
 			lengths[pair[0] + "_" + side] = a.distance_to(b)
 			lengths[pair[1] + "_" + side] = b.distance_to(rest[pair[2] + "_" + side].origin)
+	for side in ["l", "r"]:
+		var sign := -1.0 if side == "l" else 1.0
+		var hood := _hood(sign)
+		var hook := _hook(sign)
+		var r: Transform3D = rest["hand_" + side]
+		var turn: Basis = hook[1] * (hood[1] as Basis).inverse()
+		drops[side] = Transform3D(turn * r.basis, r.origin + sizing(size).basis * (hook[0] - hood[0]))
+	_solve_sprint(size)
 
 
 ## The crank's angle for the right leg as the app turns it: 0 at the bottom, pi at the top.
@@ -81,9 +101,9 @@ func pose(pieces: Array, standing: float, sprint := 0.0) -> void:
 	_rock(pieces, roll)
 	var hips: Transform3D = rest["pelvis"]
 	var pivot: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) / 2
-	var pitch := Transform3D(Basis(Vector3.RIGHT, lerpf(STAND_PITCH, SPRINT_PITCH, k) * s), Vector3.ZERO)
+	var pitch := Transform3D(Basis(Vector3.RIGHT, lerpf(STAND_PITCH, sprint_pitch, k) * s), Vector3.ZERO)
 	hips = Transform3D(Basis.IDENTITY, pivot) * pitch * Transform3D(Basis.IDENTITY, -pivot) * hips
-	hips.origin += STAND_SHIFT.lerp(SPRINT_SHIFT, k) * s
+	hips.origin += STAND_SHIFT.lerp(sprint_shift, k) * s
 	var lean := -roll * (1.0 - FOLLOW) + -sin(a) * SWAY * (1.0 - s)
 	hips = Transform3D(Basis(Vector3.BACK, lean), Vector3.ZERO) * hips
 	skeleton.set_bone_global_pose(bones["pelvis"], hips)
@@ -108,19 +128,82 @@ func _rock(pieces: Array, roll: float) -> void:
 		piece.global_transform = about * piece.global_transform
 
 
-## Shoulder to the hood it holds (or the drop, by `drops`), the elbow bending out and down as it was baked.
-func _arm(side: String, drops := 0.0) -> void:
+## Shoulder to the hood it holds (or the drop's hook, by `low`), the elbow bending out and down as it was baked,
+## further out in the drops.
+func _arm(side: String, low := 0.0) -> void:
 	var shoulder := skeleton.get_bone_global_pose(bones["upperarm_" + side]).origin
 	var hand: Transform3D = rest["hand_" + side]
-	if drops > 0.0:
-		var roll := DROP_ROLL * drops * (-1.0 if side == "l" else 1.0)
-		hand = Transform3D(Basis(Vector3.BACK, roll) * hand.basis, hand.origin + DROPS * drops)
+	if low > 0.0:
+		hand = hand.interpolate_with(drops[side], low)
 	var mid: Vector3 = (rest["upperarm_" + side].origin + hand.origin) / 2
+	var out := Vector3(SPRINT_ELBOWS * low * (-1.0 if side == "l" else 1.0), 0, 0)
 	var elbow := _two_bone(shoulder, hand.origin, lengths["upperarm_" + side], lengths["lowerarm_" + side],
-		rest["lowerarm_" + side].origin - mid)
+		rest["lowerarm_" + side].origin - mid + out)
 	_aim("upperarm_" + side, "lowerarm_" + side, shoulder, elbow)
 	_aim("lowerarm_" + side, "hand_" + side, elbow, hand.origin)
+	if low > 0.0:
+		_roll_forearm(side, hand.basis)
 	skeleton.set_bone_global_pose(bones["hand_" + side], hand)
+
+
+## Turns the forearm about itself by part of the hand's roll beyond its baked one.
+func _roll_forearm(side: String, hand: Basis) -> void:
+	var b: int = bones["lowerarm_" + side]
+	var fore := skeleton.get_bone_global_pose(b)
+	var now := (fore.basis.orthonormalized().inverse() * hand.orthonormalized()).get_rotation_quaternion()
+	var was := ((rest["lowerarm_" + side].basis as Basis).orthonormalized().inverse()
+		* (rest["hand_" + side].basis as Basis).orthonormalized()).get_rotation_quaternion()
+	var twist := wrapf(2.0 * (atan2(now.y, now.w) - atan2(was.y, was.w)), -PI, PI)
+	skeleton.set_bone_global_pose(b, Transform3D(fore.basis * Basis(Vector3.UP, twist * FOREARM_ROLL), fore.origin))
+
+
+## A hand's frame from where it points and its little-finger-to-index line, and where its wrist goes, on the 56 cm
+## frame's hood as make_rider.py baked it (palm down and in on the hood's top).
+static func _hood(sign: float) -> Array:
+	var along := Vector3(sign * 0.12, -0.22, -1).normalized()
+	var across := Vector3(-sign * cos(deg_to_rad(35.0)), sin(deg_to_rad(35.0)), 0)
+	var f := _frame(along, across)
+	var palm := f.z * sign
+	if palm.y > 0:
+		palm = -palm
+	return [Vector3(sign * HOOD_TOP.x, HOOD_TOP.y, HOOD_TOP.z) - palm * 0.02 - along * 0.05, f]
+
+
+## In the drop's hook: the hand pointing down and in round the bar, its index finger forward along it to the lever,
+## the palm facing in and the bar in the curled fingers.
+static func _hook(sign: float) -> Array:
+	var across := Vector3(0, 0.4, -0.92).normalized()
+	var f := _frame(Vector3(-sign * 0.3, -0.92, -0.4), across)
+	# The baked hand's palm is -sign of along x across; the turn onto the drops keeps that.
+	var palm := -f.z * sign
+	return [Vector3(sign * HOOK.x, HOOK.y, HOOK.z) - f.x * 0.065 - palm * 0.025, f]
+
+
+static func _frame(along: Vector3, across: Vector3) -> Basis:
+	var x := along.normalized()
+	var y := (across - x * across.dot(x)).normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## The sprint for this body: hips up as far as the legs reach the bottom of the pedal stroke, and the back pitched
+## down flat, but not so far the arms can't reach the drops with their elbows bent.
+func _solve_sprint(size: float) -> void:
+	var pivot: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) / 2
+	var centre := bottom_bracket + ankle
+	var leg: float = minf(lengths["thigh_l"] + lengths["calf_l"], lengths["thigh_r"] + lengths["calf_r"])
+	var dz := pivot.z - SPRINT_FORWARD * size - centre.z
+	var reach := SPRINT_LEG * leg - CRANK * size
+	var rise := centre.y + sqrt(maxf(0.0, reach * reach - dz * dz)) - pivot.y
+	sprint_shift = Vector3(0, clampf(rise, 0.03, 0.15), -SPRINT_FORWARD * size)
+	var arm: float = lengths["upperarm_l"] + lengths["lowerarm_l"]
+	var shoulder: Vector3 = rest["upperarm_l"].origin
+	for deg in range(0, 46):
+		var p := deg_to_rad(-float(deg))
+		var back := Basis(Vector3.RIGHT, p) * (shoulder - pivot)
+		var at := pivot + sprint_shift + back
+		sprint_pitch = p
+		if atan2(back.y, -back.z) <= SPRINT_BACK and at.distance_to(drops["l"].origin) <= SPRINT_REACH * arm:
+			break
 
 
 ## Hip to the app's ankle, the knee solved for the rider's own bones.
