@@ -492,7 +492,6 @@ func _add_veil() -> void:
 func _process(_delta: float) -> void:
 	frames += 1
 	RenderingServer.global_shader_parameter_set("view_position", camera.global_position)
-	tags.follow(riders, camera, _delta)
 	# Lifted once the stream has gone quiet for half a second: the first burst of tiles round the rider is in.
 	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
 		create_tween().tween_property(veil, "color:a", 0.0, 0.6).finished.connect(veil.get_parent().queue_free)
@@ -520,6 +519,8 @@ func _process(_delta: float) -> void:
 		elif linked or status == StreamPeerTCP.STATUS_ERROR:
 			# Zephyr has gone (the ride ended or the app quit): so does the renderer.
 			get_tree().quit()
+	# After the frame's camera and riders have come in, so the tags sit on this frame's heads, not the last's.
+	tags.follow(riders, camera, _delta)
 	if film != "":
 		FilmScript.record(self, film, frames, linked)
 	if shot_path != "" and frames == shot_frame:
