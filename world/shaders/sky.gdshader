@@ -133,15 +133,20 @@ vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	col += vec3(0.002, 0.004, 0.011) * night;
 	// The clouds are lit by the sun or, once it's down, the moon, through the air's colour at their height.
 	vec3 sun_l = sun_light * adapt;
-	vec3 moon_l = moon_light * MOON * moon_up;
+	// Moonlight reads silver whatever the air does to it.
+	vec3 moon_l = vec3(0.7, 0.8, 1.0) * dot(moon_light, vec3(0.3, 0.5, 0.2)) * MOON * moon_up;
 	bool by_moon = dot(moon_l, vec3(1.0)) > dot(sun_l, vec3(1.0));
 	vec3 key = by_moon ? m : s;
-	vec3 key_light = (by_moon ? moon_l : sun_l) * 0.16;
+	vec3 key_light = (by_moon ? moon_l : sun_l) * 0.22;
+	// Sunlight reaches a cloud's lit side through more air than the straight path (scattered round inside it): the
+	// reddening a half again, so late-day tops go peach.
+	key_light *= by_moon ? vec3(1.0) : pow(key_light / max(key_light.r, 1e-6), vec3(0.6));
 	vec3 sky_top = zenith * adapt + vec3(0.003, 0.0035, 0.005) * night;
-	vec3 ambient = sky_top * 1.1 + sun_l * max(s.y, 0.0) * 0.012;
+	// Lit from above by the sky and from below by the sunlit land, warm at the ends of the day.
+	vec3 ambient = sky_top * 0.85 + sun_l * (max(s.y, 0.0) * 0.012 + 0.006 * smoothstep(0.0, 0.05, s.y));
 	vec4 cl = march_clouds(v, key, key_light, ambient, steps, jitter);
 	// By night the cloud's underside glows faintly with the towns' light.
-	cl.rgb += vec3(0.006, 0.005, 0.004) * night * (1.0 - cl.a);
+	cl.rgb += vec3(0.0022, 0.0021, 0.0022) * night * (1.0 - cl.a);
 	vec3 sky = col * cl.a + cl.rgb;
 	// Overcast closes the gaps into one grey deck, lit from above.
 	float deck = smoothstep(0.8, 1.0, clouds);

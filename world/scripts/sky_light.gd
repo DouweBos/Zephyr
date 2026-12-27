@@ -78,9 +78,9 @@ static func radiance(v: Vector3, s: Vector3) -> Vector3:
 	return (single + multi * MULTI) * SUN_E
 
 
-## The sun's colour at the ground by its direction: white overhead, gold low down, deep orange as it sets. Half the
-## air's reddening, in log terms: the eye's white balance follows the light, so a setting sun reads orange, not blood red.
+## The sun's colour at the ground by its direction: white overhead, amber low down, deep orange as it sets. Most of the
+## air's reddening (its 0.8th power): the eye's white balance follows the light, so a setting sun reads orange, not red.
 static func sun_colour(s: Vector3) -> Color:
 	var t := transmittance(EYE_HEIGHT, Vector3(s.x, maxf(s.y, 0.01), s.z).normalized())
 	var top := maxf(t.x, 1e-6)
-	return Color(1.0, sqrt(t.y / top), sqrt(t.z / top))
+	return Color(1.0, maxf(pow(t.y / top, 0.8), 0.5), maxf(pow(t.z / top, 0.8), 0.25))

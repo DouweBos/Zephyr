@@ -147,6 +147,9 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	sun.shadow_opacity = lerpf(1.0, 0.4, now.clouds * now.clouds)
 	sun.visible = now.key > 0.002
 	env.tonemap_exposure = lerpf(NIGHT_EXPOSURE, DAY_EXPOSURE, daylight) * (1.0 + 0.2 * now.clouds * daylight)
+	# Glow keys off the light before exposure: raised with it, so kit in a headlight's beam doesn't bloom at night.
+	env.glow_hdr_threshold = 1.5 * env.tonemap_exposure
+	env.glow_intensity = lerpf(0.25, 0.5, daylight)
 	# The sky's light is faint by night: it fills the shade harder so the road and verges still read in moonlight.
 	env.ambient_light_energy = lerpf(2.6, 0.8, daylight)
 	env.fog_density = lerpf(0.00018, 0.0042, now.fog) + 0.0009 * now.rain
@@ -156,8 +159,11 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	env.fog_light_color = horizon.lerp(grey, clampf(now.clouds * 1.2 - 0.1, 0.0, 1.0)) + Color(0.004, 0.006, 0.012) * night
 	env.fog_sky_affect = 0.3 * maxf(now.fog, now.rain)
 	env.fog_sun_scatter = 0.25 * (1.0 - now.clouds)
-	env.volumetric_fog_density = lerpf(0.0016, 0.01, now.fog) + 0.002 * now.rain
-	env.volumetric_fog_albedo = Atmos.sun_colour(rad_to_deg(asin(clampf(now.sun.y, -1, 1)))).lerp(Color(0.8, 0.82, 0.86), now.clouds)
+	# The thin clear-weather air glows blue in the night's boosted exposure: it thins out after dark.
+	env.volumetric_fog_density = lerpf(0.0016, 0.01, now.fog) * lerpf(0.3, 1.0, maxf(daylight, now.fog)) + 0.002 * now.rain
+	# The air takes the sun's colour by day and the moon's cool grey by night, not the set sun's orange.
+	var air := Atmos.sun_colour(rad_to_deg(asin(clampf(now.sun.y, -1, 1)))).lerp(Color(0.72, 0.78, 0.9), night)
+	env.volumetric_fog_albedo = air.lerp(Color(0.8, 0.82, 0.86), now.clouds)
 	# Wet roads mirror what's round them, so screen-space reflections only run when they're wet.
 	env.ssr_enabled = now.wetness > 0.15
 	# The sky's lighting is rebuilt a little at a time, at most twice a second, when it has moved enough to see.
@@ -182,12 +188,6 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	RenderingServer.global_shader_parameter_set("wetness", now.wetness)
 	RenderingServer.global_shader_parameter_set("rain_amount", now.rain)
 	RenderingServer.global_shader_parameter_set("night_lights", now.lights)
-	# Far trees were pictured in the afternoon light: they take the hour's key and fill relative to it.
-	var sun_elev := rad_to_deg(asin(clampf(now.sun.y, -1, 1)))
-	var tint: Color = Color(0.55, 0.65, 1.0) if now.is_moon else Atmos.sun_colour(sun_elev) / Atmos.sun_colour(Look.SUN_ELEVATION)
-	var fill: float = daylight * (1.0 - 0.3 * now.clouds) + 0.05 * night
-	var far: Color = tint * (0.7 * now.key + 0.3 * fill)
-	RenderingServer.global_shader_parameter_set("far_light", Vector3(far.r, far.g, far.b))
 	_step_rain(camera, blowing)
 	since_lamps += delta
 	if since_lamps > 0.2:
@@ -327,7 +327,7 @@ func _make_rider_lights(frame: Node3D) -> Array:
 	front.spot_range = 32.0
 	front.spot_angle = 24.0
 	front.spot_attenuation = 0.8
-	front.set_meta("energy", 6.0)
+	front.set_meta("energy", 3.5)
 	front.position = Vector3(0, 0.98, -0.78)
 	front.rotation = Vector3(deg_to_rad(-9.0), 0, 0)
 	front.visible = false
