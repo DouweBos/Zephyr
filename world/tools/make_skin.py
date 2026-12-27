@@ -11,8 +11,9 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 MH = os.path.join(HERE, "..", ".cache", "mh")
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
-# make_rider.py's HAIR styles.
+# make_rider.py's HAIR styles and rider_face.py's BROWS.
 HAIR = ["short01", "short02", "short04", "ponytail01"]
+BROWS = ["eyebrow001", "eyebrow009", "eyebrow006", "eyebrow003"]
 SKINS = {
     "young_caucasian_male": ("young_lightskinned_male_diffuse.png", False),
     "young_asian_male": ("young_lightskinned_male_diffuse3.png", False),
@@ -40,9 +41,11 @@ def main():
         index[name] = {"female": female, "mean": [round(float(c), 4) for c in mean]}
     with open(os.path.join(OUT, "skins.json"), "w") as f:
         json.dump(index, f, indent=1)
-    Image.open(os.path.join(MH, "eyebrows/eyebrow001/eyebrow001.png")).convert("RGBA").save(os.path.join(OUT, "brows.png"))
     for style in HAIR:
         hair(style)
+    for style in BROWS:
+        Image.open(os.path.join(MH, "eyebrows", style, style + ".png")).convert("RGBA").save(os.path.join(OUT, "brows_%s.png" % style))
+    pores()
     print("WROTE", OUT)
 
 
@@ -55,6 +58,24 @@ def hair(style):
     grey = np.clip(lum, 0, 1)[..., None].repeat(3, 2)
     out = np.dstack([grey, px[..., 3:]])
     Image.fromarray((out * 255).astype(np.uint8)).save(os.path.join(OUT, "hair_%s.png" % style))
+
+
+def pores(size=512, seed=7):
+    """A tiling normal map of skin's pores and fine creases, for the skin shader to lay over the photographed skin
+    close up: band-passed noise (pores some 1/60 of a tile apart, creases longer) as height."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.fftfreq(size)[:, None] ** 2 + np.fft.fftfreq(size)[None, :] ** 2
+    f = np.sqrt(f)
+    pits = np.exp(-((f - 1 / 9) / 0.03) ** 2)
+    creases = np.exp(-((f - 1 / 40) / 0.012) ** 2) * 0.5
+    height = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * (pits + creases)))
+    height = (height - height.mean()) / height.std()
+    # Pores are pits: the deep tail sharpened, the rest left soft.
+    height = np.where(height < -1.2, height * 1.8, height * 0.6)
+    dy, dx = np.gradient(height)
+    n = np.dstack([-dx * 0.35, dy * 0.35, np.ones_like(dx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(OUT, "pores.png"))
 
 
 if __name__ == "__main__":

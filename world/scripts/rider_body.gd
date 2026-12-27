@@ -61,7 +61,7 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 	motion = RiderPose.new(skeleton, size)
 	var tone: Color = materials[SKIN].albedo_color if materials.has(SKIN) else Color.BLACK
 	if materials.has(SKIN):
-		materials[SKIN] = _skin(materials[SKIN], variant.female)
+		materials[SKIN] = _skin(materials[SKIN], variant.female, build % bodies.size())
 	if materials.has(JERSEY) and materials.has(ACCENT):
 		var jersey: Color = materials[JERSEY].albedo_color
 		var accent: Color = materials[ACCENT].albedo_color
@@ -86,6 +86,10 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 	var hair: Color = HAIR_COLOURS[index % HAIR_COLOURS.size()]
 	if tone.get_luminance() < 0.25:
 		hair = HAIR_COLOURS[3 if index % 2 == 0 else 6]
+	if materials.has(SKIN):
+		# Men's stubble from barely there to a few days', in their hair's colour.
+		materials[SKIN].set_shader_parameter("stubble", 0.0 if variant.female else [0.35, 0.75, 0.15, 0.55][index % 4])
+		materials[SKIN].set_shader_parameter("stubble_colour", hair.darkened(0.6))
 	if materials.has(HAIR):
 		# The scalp under the cards, darker, so the crop reads thick.
 		materials[HAIR] = _plain(hair.darkened(0.35), 0.8, 0.0)
@@ -104,8 +108,8 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 			var cover := COVERS.find(name)
 			if materials.has(cover):
 				mi.set_surface_override_material(i, materials[cover])
-			elif name == "brows":
-				mi.set_surface_override_material(i, _brows(hair))
+			elif name.begins_with("brows_"):
+				mi.set_surface_override_material(i, _brows(name.trim_prefix("brows_"), hair))
 			elif name.begins_with("hair_"):
 				hair_cards = _hair(name.trim_prefix("hair_"), hair)
 				mi.set_surface_override_material(i, hair_cards)
@@ -114,8 +118,9 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-## The app's skin colour over the photographed skin closest to it, with its pores: its mean divided out.
-static func _skin(app: StandardMaterial3D, female: bool) -> StandardMaterial3D:
+## The app's skin colour over the photographed skin closest to it, its mean divided out, with the body's own face
+## and limb maps (skin.gdshader).
+static func _skin(app: StandardMaterial3D, female: bool, build: int) -> ShaderMaterial:
 	var c := app.albedo_color
 	var pick := ""
 	var mean := Color.WHITE
@@ -126,13 +131,13 @@ static func _skin(app: StandardMaterial3D, female: bool) -> StandardMaterial3D:
 				< absf(mean.get_luminance() - c.get_luminance())):
 			pick = name
 			mean = m
-	var m: StandardMaterial3D = app.duplicate()
-	m.albedo_color = Color(c.r / mean.r, c.g / mean.g, c.b / mean.b)
-	m.albedo_texture = load(DIR + "skin_%s.jpg" % pick)
-	m.normal_enabled = true
-	m.normal_texture = load(DIR + "skin_%s_normal.jpg" % pick)
-	m.normal_scale = 0.6
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/skin.gdshader")
+	m.set_shader_parameter("tint", Vector3(c.r / mean.r, c.g / mean.g, c.b / mean.b))
+	m.set_shader_parameter("albedo_tex", load(DIR + "skin_%s.jpg" % pick))
+	m.set_shader_parameter("normal_tex", load(DIR + "skin_%s_normal.jpg" % pick))
+	m.set_shader_parameter("pores", load(DIR + "pores.png"))
+	m.set_shader_parameter("face", load(DIR + "face_%d.png" % build))
 	return m
 
 
@@ -170,9 +175,9 @@ static func _hair(style: String, colour: Color) -> ShaderMaterial:
 	return m
 
 
-static func _brows(hair: Color) -> StandardMaterial3D:
+static func _brows(style: String, hair: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(DIR + "brows.png")
+	m.albedo_texture = load(DIR + "brows_%s.png" % style)
 	m.albedo_color = hair.darkened(0.2)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.4

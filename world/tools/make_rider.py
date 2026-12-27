@@ -15,6 +15,7 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rider_face import BROWS, brows, cavity, masks, shape_face  # noqa: E402
 from rider_hair import fit_hair, hair, hang, write_sway  # noqa: E402
 from rider_headgear import head_fit, headgear  # noqa: E402
 
@@ -350,25 +351,6 @@ def paint(body, rig):
     bm.free()
 
 
-def brows(body):
-    """MakeHuman's eyebrows (CC0), fitted and rigged to the body, joined into it as their own material."""
-    path = os.path.join(HERE, "..", ".cache", "mh", "eyebrows", "eyebrow001", "eyebrow001.mhclo")
-    obj = HumanService.add_mhclo_asset(path, body, asset_type="Eyebrows", subdiv_levels=0)
-    # The body's helper mask keeps only its "body" group.
-    obj.vertex_groups.new(name="body").add(range(len(obj.data.vertices)), 1.0, "REPLACE")
-    for m in list(obj.modifiers):
-        if m.type != "ARMATURE":
-            obj.modifiers.remove(m)
-    mat = bpy.data.materials.new("kit_brows")
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    body.select_set(True)
-    bpy.context.view_layer.objects.active = body
-    bpy.ops.object.join()
-
-
 def smooth01(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
     return t * t * (3 - 2 * t)
@@ -438,14 +420,6 @@ def place(body, rig, offset):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def report(rig):
-    def app(p):
-        return "(%.3f, %.3f, %.3f)" % (p.x, p.z, -p.y)
-    for name in ["thigh_l", "calf_l", "foot_l", "upperarm_l", "lowerarm_l", "hand_l", "neck_01", "head"]:
-        b = rig.data.bones[name]
-        print("JOINT", name, app(b.head_local), "->", app(b.tail_local))
-
-
 def measure_head(body, rig):
     """The skull's centre and size in the app's space, along the head bone (up) and square to it (toward the face)."""
     head = body.vertex_groups["head"].index
@@ -472,11 +446,14 @@ def build(i, variant):
     body, rig = human(variant)
     # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.
     bpy.context.view_layer.objects.active = body
+    shape_face(body, i)
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
     cards = fit_hair(body, HAIR[i])
     paint(body, rig)
-    brows(body)
+    cavity(body)
+    brows(body, BROWS[i])
     fit = head_fit(body)
+    masks(body, rig, fit, os.path.join(OUT, "face_%d.png" % i))
     headgear(body, fit)
     hair(body, cards, fit, HAIR[i])
     glutes_to_pelvis(body, rig)
@@ -487,7 +464,6 @@ def build(i, variant):
         poly.use_smooth = True
     hang(body)
     write_sway(body)
-    report(rig)
     info = measure_head(body, rig)
     info["female"] = variant["gender"] < 0.5
     info["size"] = SIZES[i]
