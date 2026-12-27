@@ -143,6 +143,8 @@ private struct RidingView: View {
                 Text("PAUSED").font(.sectionLabel).foregroundStyle(Theme.warning)
             } else if player.isErgPaused {
                 Text("ERG OFF").font(.sectionLabel).foregroundStyle(Theme.warning)
+            } else if player.ergStatus == .eased {
+                Text("CADENCE LOW · ERG EASED").font(.sectionLabel).foregroundStyle(Theme.warning)
             }
         }
     }

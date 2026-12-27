@@ -46,13 +46,10 @@ final class ZephyrRideSession {
     @ObservationIgnored private let startDistance: Double
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastSecond = Date.now
-    @ObservationIgnored private var lastGrade: Double?
-    @ObservationIgnored private var lastCrr: Double?
-    @ObservationIgnored private var lastTarget: Int?
+    @ObservationIgnored private var director = TrainerDirector()
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
-    @ObservationIgnored private var lastDraft: Double?
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
 
     static let tickRate = 20.0
@@ -94,7 +91,7 @@ final class ZephyrRideSession {
     var surface: RoadSurface { stretch?.surface ?? .asphalt }
     var upcomingClimb: Climb? { route.climb(near: distance) }
     var title: String { template?.name ?? route.name }
-    /// ERG holds the workout's target; otherwise the trainer rides the road.
+    /// The rider has ERG on (it may still let go for an all-out step or a collapsing cadence); off, the trainer rides the road.
     var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
 
     func start() {
@@ -145,7 +142,6 @@ final class ZephyrRideSession {
             if player.isFinished { return finish() }
         }
         pushTrainer()
-        trainer.setRoadFeel(RoadFeel.on(surface, speed: speed))
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
@@ -167,19 +163,11 @@ final class ZephyrRideSession {
         isPaused.toggle()
         player?.togglePause()
         if isPaused { speed = 0 }
-        lastTarget = nil
-        lastGrade = nil
-        lastDraft = nil
-        if isPaused {
-            trainer.setTargetPower(nil)
-            trainer.setRoadFeel(.off)
-        } else { pushTrainer() }
+        pushTrainer()
     }
 
     func toggleErg() {
         player?.toggleErg()
-        lastTarget = nil
-        lastGrade = nil
         pushTrainer()
     }
 
@@ -195,15 +183,13 @@ final class ZephyrRideSession {
 
     func setDifficulty(_ value: Double) {
         difficulty = min(1, max(0, value))
-        lastGrade = nil
         pushTrainer()
     }
 
     func finish() {
         guard phase == .riding else { return }
         ticker?.cancel()
-        trainer.setTargetPower(nil)
-        trainer.setRoadFeel(.off)
+        release()
         phase = .finished
         guard recorder.seconds >= 60 else { return }
         var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
@@ -215,37 +201,31 @@ final class ZephyrRideSession {
 
     func discard() {
         ticker?.cancel()
-        trainer.setTargetPower(nil)
-        trainer.setRoadFeel(.off)
+        release()
         phase = .finished
     }
 
-    /// ERG target or simulated grade, written only when it changes enough to matter.
-    private func pushTrainer() {
-        if let player, isErg {
-            let target = player.targetWatts
-            guard target != lastTarget else { return }
-            lastTarget = target
-            lastGrade = nil
-            trainer.setTargetPower(target)
-        } else {
-            let simulated = (grade * difficulty * 1000).rounded() / 1000
-            let crr = surface.crr
-            pushDraft()
-            guard lastGrade.map({ abs($0 - simulated) >= 0.002 }) ?? true || lastCrr != crr else { return }
-            lastGrade = simulated
-            lastCrr = crr
-            lastTarget = nil
-            trainer.setSimulation(grade: simulated, crr: crr)
-        }
+    private func release() {
+        apply(director.commands(for: .released, feel: .off))
     }
 
-    /// The wind resistance the trainer simulates, cut by the draft in steps of 5% so it isn't rewritten every tick.
-    private func pushDraft() {
-        let share = (draft * 20).rounded() / 20
-        guard share != lastDraft else { return }
-        lastDraft = share
-        trainer.setDraft(share)
+    /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
+    /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
+    private func pushTrainer() {
+        let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, difficulty: difficulty)
+        let control = TrainerDirector.control(player: player, road: road, paused: isPaused)
+        apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))
+    }
+
+    private func apply(_ commands: [TrainerCommand]) {
+        for command in commands {
+            switch command {
+            case .targetPower(let watts): trainer.setTargetPower(watts)
+            case .simulation(let grade, let crr): trainer.setSimulation(grade: grade, crr: crr)
+            case .draft(let share): trainer.setDraft(share)
+            case .roadFeel(let feel): trainer.setRoadFeel(feel)
+            }
+        }
     }
 
     /// A route's group is the same every time it's ridden (FNV-1a of its id; Swift's own hashes change per launch).

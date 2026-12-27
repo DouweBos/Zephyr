@@ -21,6 +21,9 @@ final class MockTrainer: TrainerControlling {
     @ObservationIgnored private(set) var roadFeel = RoadFeel.off
     var supportsRoadFeel: Bool { false }
     @ObservationIgnored private(set) var draft = 0.0
+    /// How often the road was written, so tests can prove ERG never hears it.
+    @ObservationIgnored private(set) var simulationWrites = 0
+    @ObservationIgnored private(set) var draftWrites = 0
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(connected: Bool = false) {
@@ -72,6 +75,7 @@ final class MockTrainer: TrainerControlling {
         target = nil
         self.grade = grade
         self.crr = crr
+        simulationWrites += 1
     }
 
     func setRoadFeel(_ feel: RoadFeel) {
@@ -80,6 +84,7 @@ final class MockTrainer: TrainerControlling {
 
     func setDraft(_ share: Double) {
         draft = share
+        draftWrites += 1
     }
 
     /// Holds the reported numbers still, so tests can ride a known effort.

@@ -22,7 +22,8 @@ Status: observed
 - **Bridges:** each island's bridge leaves an Aeolia bridgehead and curves to arrive in line with the climb's first metres, at an even grade between their heights: a viaduct off the East Bay cliffs to the Ventoux, a cable-stayed bridge from East Cross to the Alpe d'Huez, a girder bridge from North Bay's harbour to the Stelvio and a causeway over the Saltpans flats to the Koppenberg. A deck leaves the sea or valley under it alone; a causeway raises the ground to the road like any other. The climb runs from its foot junction to its top, a dead end where a free ride turns round (convention: Zephyr).
 - **Routes:** 23 named loops from a 4 km crit round Havenmouth to the 90 km Tour of Aeolia, at least four per style ([Aeolia world design](../composites/aeolia-world-design.md), Route portfolio), each a list of junctions joined by the roads between them, resampled evenly so the loop closes on itself; laps follow on. Each classic climb is a route too, in its own Classic climbs style: from its bridgehead over the bridge, up the climb, back down and home. Climbs are stretches averaging 3% or more over at least 400 m (convention: Zephyr).
 - **Free ride:** an open route that starts on a road and grows 400 m before each junction by the rider's turn: the departure turning sharpest left, the one most nearly straight on, or the sharpest right; turning back is only for dead ends. What's been ridden never changes (convention: Zephyr).
-- **Trainer:** in free ride the trainer gets FTMS indoor bike simulation (grade, wind 0, the surface's Crr, CdA), resent when the grade moves 0.2% or the surface changes, with the grade scaled by a trainer difficulty of 50% by default (convention: Zwift's default) and the wind resistance cut by the rider's draft (rounded to 5%), so a wheel feels easier under the legs as it does on the road; in a workout it stays in ERG (unreviewed).
+- **Trainer:** in free ride the trainer gets FTMS indoor bike simulation (grade, wind 0, the surface's Crr, CdA), resent when the grade moves 0.2% or the surface changes, with the grade scaled by a trainer difficulty of 50% by default (convention: Zwift's default) and the wind resistance cut by the rider's draft (rounded to 5%), so a wheel feels easier under the legs as it does on the road. In a workout ERG holds the target and the trainer never hears the road: no grade, Crr or draft is written while a target is held, however steep, rough or sheltered the road (`TrainerDirector`, one place deciding every write). The world stays honest: the avatar's speed still comes from the rider's power on the gradient and surface with their draft. Where the workout lets go of the target (ERG switched off, an all-out step, the cadence guard) the trainer rides the road in SIM instead of being released, so a sprint up a climb feels like the climb (convention: Zwift's free-ride blocks in workouts). The road feel keeps playing in ERG: it's a vibration, not a resistance (convention: Zephyr; unverified on a NEO whether page 0xFC disturbs FTMS ERG).
+- **Cadence guard (ERG spiral):** a held target at a collapsing cadence asks for ever more torque until the rider stalls. Under 45 rpm for 3 s (stopping included) ERG eases off: the trainer rides the road in the world, or is released indoors, until cadence is back at 65 rpm for 2 s; the target keeps showing. Ramp tests are never eased, since they end on failure (convention: Zephyr, after the anti-spiral options in trainer apps; unreviewed).
 - **Route workouts:** the workout's intervals are laid along the route by the distance the rider will cover at each step's target power. The route and starting point are chosen to maximise the share of hard-interval time on climbs of at least 3% (convention: Zephyr).
 
 ## Parameters
@@ -62,6 +63,9 @@ Status: observed
 | Riding together | within 150 m; spots 3–13 m ahead and behind, 1.5× apart on 8% | convention: Zephyr |
 | Lanes | 1.2–4.3 m right of the centre line, 0.7 m shoulder to shoulder | convention: Zephyr |
 | Trainer difficulty | 50% of the real grade | unreviewed |
+| ERG in the world | target only; no grade, Crr or draft while it holds | convention: Zephyr |
+| Off-target in a workout | SIM on the road in the world, released indoors | convention: Zwift's free-ride blocks |
+| Cadence guard | eases under 45 rpm for 3 s, back at 65 rpm for 2 s; never on ramp tests | convention: Zephyr; unreviewed |
 | Grade smoothing | over the next 50 m | unreviewed |
 | Climb | ≥ 3% average over ≥ 400 m | convention: Zephyr |
 | Hard interval | target ≥ 88% FTP (sweet spot and up) or all out | convention: Zephyr |
@@ -115,6 +119,10 @@ Status: observed
 - [Engine] Given every junction, when its roads are counted, then there are at least two, so free rides never dead-end. test `WorldTests.swift#everyJunctionHasAWayOn`
 - [Engine] Given a route, when the trainer's grade is read, then it changes smoothly along a road and by less than 2.5% per 10 m over a crest at a junction. test `RideTests.swift#gradeIsSmoothedOverTheRoadAhead`
 - [Engine] Given a threshold workout and hilly routes, when it's matched, then most of the hard time falls on climbs. test `RideTests.swift#hardIntervalsLandOnClimbs`
+- [Engine] Given a workout holding its ERG target, when the road climbs, descends, changes surface or the draft changes, then the trainer hears only the target (once) and the road feel, never a grade, Crr or draft. test `TrainerDirectorTests.swift#ergNeverHearsTheRoad`
+- [Engine] Given a workout off ERG, on an all-out step or eased, when the trainer is told, then in the world it rides the road (grade scaled, Crr, draft) and indoors it's released; paused it's released. test `TrainerDirectorTests.swift#offErgAllOutAndEasedRideTheRoadInTheWorld`
+- [Engine] Given the road, when it's written, then the draft and grade go out only when they change enough, and again after ERG. test `TrainerDirectorTests.swift#theRoadIsResentOnlyWhenItChanges`
+- [Engine] Given ERG holding a target, when cadence stays under 45 rpm for 3 s, then ERG eases with the target still shown, and comes back after 2 s at 65 rpm; a ramp test is never eased. test `TrainerDirectorTests.swift#collapsingCadenceEasesErgUntilTheLegsSpinAgain`, test `TrainerDirectorTests.swift#aRampTestIsNeverEased`
 - [Engine] Given a grade, when the trainer is sent it, then it's an FTMS indoor bike simulation command. test `RideTests.swift#simulationCommandEncodesFTMS`
 - [Engine] Given every road, when its surfaces are read, then they cover it end to end with no gaps, the same every time. test `RoadSurfaceTests.swift#everyRoadIsSurfacedEndToEnd`
 - [Engine] Given the island, when its surfaces are counted, then it has every surface, and the Cobbler's Wall is cobbled and climbs more than 4%. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
@@ -163,6 +171,8 @@ This review covered drafting and the group only; the rest of the model is still 
 
 ## Open questions
 
+- Does the Tacx NEO keep FTMS ERG while it's sent road-feel page 0xFC? Zephyr plays the road feel in ERG as feel only; if the NEO drops ERG, road feel should go silent while a target holds. Needs a NEO. Owner: Douwe.
+
 - Junction crests: grade can change by up to 2.5% per 10 m where two roads meet at different grades. Round the profile over the junction, or leave the honest crest? Owner: Douwe.
 - Rough surfaces lose energy to vibration roughly with speed squared [E11]; model that as its own term rather than one Crr per surface? Owner: Douwe.
 - Should a heavier rider's speed on climbs use the profile weight (fair to physics) or a fixed weight (fair between riders)? Physics proposed; the bots ride by their own weights too. Owner: Douwe.
@@ -192,3 +202,5 @@ This review covered drafting and the group only; the rest of the model is still 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/ClimbRoutes.swift`
 - `world/tools/make_climbs.py`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/RoadFeel.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/TrainerDirector.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutPlayer.swift`

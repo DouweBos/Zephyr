@@ -26,7 +26,8 @@ Status: observed
 | Trainer connected | Pairing card names it; Start |
 | Riding | Live numbers updating every second |
 | Paused | PAUSED flag, the clock stops, the trainer is released |
-| ERG off | ERG OFF flag, the trainer is released, the clock runs |
+| ERG off | ERG OFF flag, the target still shows, the trainer is released, the clock runs |
+| Cadence collapses | CADENCE LOW · ERG EASED flag; the trainer is released until cadence is back (observed) |
 | All-out step | Target reads "All out"; the trainer is released so the rider sets the power |
 | Ramp test, rider cracks | The ride jumps to the cool-down |
 | Finished, at least a minute | "Nice work" and the ride's numbers |
@@ -45,6 +46,7 @@ Status: observed
 - [Mac] [iPhone] Given a ride under a minute, when it ends, then nothing is saved. test `RideTests.swift#shortRidesAreNotSaved`
 - [Mac] [iPhone] Given the ride view, when it's riding, then target power is colored by its zone. preview `Indoor ride, riding`
 - [Mac] [iPhone] Given an all-out step, when it starts, then the trainer is released and ERG returns on the next step. test `RideTests.swift#allOutStepsReleaseTheTrainer`
+- [Mac] [iPhone] Given ERG holding a target, when cadence stays under 45 rpm for 3 s, then the trainer is released with the target still shown, and ERG returns after 2 s at 65 rpm; never on a ramp test. test `TrainerDirectorTests.swift#collapsingCadenceEasesErgUntilTheLegsSpinAgain`, test `TrainerDirectorTests.swift#aRampTestIsNeverEased` (observed)
 - [Mac] [iPhone] Given a ramp test, when power stays under 85% of the step for 15 s or cadence under 50 rpm for 10 s, then the ride moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap, and flagged as noise when within 3% of the current FTP. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 

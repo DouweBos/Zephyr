@@ -10,7 +10,7 @@ struct TestRideTests {
     var player = WorkoutPlayer(template: template, ftp: 250)
     #expect(player.targetWatts != nil)
     while player.current?.allOut != true { player.skipInterval() }
-    #expect(player.targetWatts == nil)
+    #expect(player.targetWatts == nil && player.ergWatts == nil)
     #expect(player.current?.durationSec == 1200)
     player.skipInterval()
     #expect(player.current?.kind == .cooldown && player.targetWatts != nil)

@@ -91,7 +91,7 @@ struct RideScreen: View {
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
             }
-            if let player = ride.player { RideIntervalCard(player: player, isErg: ride.isErg) }
+            if let player = ride.player { RideIntervalCard(player: player) }
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack {
                     Text(ride.title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
@@ -184,7 +184,6 @@ struct RideNumbers: View {
 /// The current interval of a workout ride: target, countdown, what's next.
 struct RideIntervalCard: View {
     let player: WorkoutPlayer
-    let isErg: Bool
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xl) {
@@ -193,7 +192,7 @@ struct RideIntervalCard: View {
                 Text(player.targetWatts.map { "\($0) W" } ?? "All out")
                     .font(.metricLarge)
                     .foregroundStyle(Theme.textPrimary)
-                if !isErg { Text("Riding the road").font(.caption).foregroundStyle(Theme.warning) }
+                if let note = Self.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("Left").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
@@ -210,6 +209,18 @@ struct RideIntervalCard: View {
         .padding(Theme.Spacing.md)
         .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension RideIntervalCard {
+    /// Why the trainer isn't holding the target: the world's road takes over.
+    static func note(_ status: WorkoutPlayer.ErgStatus) -> String? {
+        switch status {
+        case .holding, .paused: nil
+        case .off: "Riding the road"
+        case .allOut: "All out: riding the road"
+        case .eased: "Cadence low: ERG eased, riding the road"
+        }
     }
 }
 

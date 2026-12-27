@@ -62,8 +62,20 @@ public struct WorkoutPlayer: Sendable {
   private var lowPowerSec = 0
   private var lowCadenceSec = 0
 
-  /// Feeds the last second's power and cadence; on a test that ends on failure, jumps to the cool-down once the rider cracks.
+  /// ERG eased off because cadence collapsed under a held target (the "ERG spiral"); back once the legs spin again.
+  public private(set) var isErgEased = false
+  private var spiralSec = 0
+  private var spinSec = 0
+  /// Under `spiralCadence` for `spiralSec` seconds eases ERG; `recoverCadence` for `recoverSec` seconds brings it back.
+  public static let spiralCadence = 45.0
+  public static let spiralSeconds = 3
+  public static let recoverCadence = 65.0
+  public static let recoverSeconds = 2
+
+  /// Feeds the last second's power and cadence: guards against the ERG spiral, and on a test that ends on failure,
+  /// jumps to the cool-down once the rider cracks.
   public mutating func observe(power: Double?, cadence: Double?) {
+    guardSpiral(cadence: cadence)
     guard endsOnFailure, !endedOnFailure, !isPaused, let current, current.kind == .interval, let target = targetWatts else { return }
     lowPowerSec = (power ?? 0) < Double(target) * 0.85 ? lowPowerSec + 1 : 0
     lowCadenceSec = (cadence ?? 0) < 50 ? lowCadenceSec + 1 : 0
@@ -80,10 +92,41 @@ public struct WorkoutPlayer: Sendable {
   public var timeLeftInInterval: Int { current.map { $0.endSec - position } ?? 0 }
   public var timeLeft: Int { max(0, totalSec - position) }
 
-  /// What the trainer should hold now; nil while ERG is paused or on an all-out step (the rider rides free).
+  /// The workout's target now, scaled by the intensity; nil on an all-out step. Shown whether or not ERG holds it.
   public var targetWatts: Int? {
-    guard !isErgPaused, let current, !current.allOut else { return nil }
+    guard let current, !current.allOut else { return nil }
     return Int((current.target(at: position - current.startSec) * intensity).rounded())
+  }
+
+  /// What ERG holds: the target, or nil while paused, ERG is off, the step is all out or cadence has collapsed.
+  public var ergWatts: Int? {
+    guard !isPaused, !isErgPaused, !isErgEased else { return nil }
+    return targetWatts
+  }
+
+  /// Why ERG is or isn't holding the target, for the ride's views.
+  public enum ErgStatus: Hashable, Sendable { case holding, paused, off, allOut, eased }
+
+  public var ergStatus: ErgStatus {
+    if isPaused { return .paused }
+    if current?.allOut == true { return .allOut }
+    if isErgPaused { return .off }
+    return isErgEased ? .eased : .holding
+  }
+
+  /// A ramp test is ridden into failure on purpose, so it's never eased. Stopping counts: restarting into a held target
+  /// is the spiral's worst case.
+  private mutating func guardSpiral(cadence: Double?) {
+    guard !endsOnFailure, !isPaused, let cadence else { return }
+    if isErgEased {
+      spinSec = cadence >= Self.recoverCadence ? spinSec + 1 : 0
+      if spinSec >= Self.recoverSeconds { isErgEased = false; spinSec = 0 }
+    } else if !isErgPaused, targetWatts != nil {
+      spiralSec = cadence < Self.spiralCadence ? spiralSec + 1 : 0
+      if spiralSec >= Self.spiralSeconds { isErgEased = true; spiralSec = 0 }
+    } else {
+      spiralSec = 0
+    }
   }
 
   public var nextTargetWatts: Int? {
@@ -102,7 +145,10 @@ public struct WorkoutPlayer: Sendable {
   }
 
   public mutating func togglePause() { isPaused.toggle() }
-  public mutating func toggleErg() { isErgPaused.toggle() }
+  public mutating func toggleErg() {
+    isErgPaused.toggle()
+    isErgEased = false
+  }
 
   public mutating func adjustIntensity(by delta: Double) {
     intensity = min(1.3, max(0.7, ((intensity + delta) * 100).rounded() / 100))

@@ -55,8 +55,10 @@ Status: observed
 | No trainer | Route picker usable; Start reads "Pair a trainer to ride" and opens pairing |
 | Free ride (SIM) | The trainer follows the gradient and the surface's rolling resistance; speed comes from power, gradient and surface |
 | Rough surface | Cobbles, gravel, bricks, boardwalk or rough asphalt slow the rider; a Tacx NEO shakes the bike for it; the surface chip names it on the way in |
-| Workout (ERG) | The trainer holds the target; the world moves at the speed that power gives on the gradient |
-| All-out step | Trainer released, as in the indoor ride |
+| Workout (ERG) | The trainer holds the target and never hears the gradient, surface or draft; the world moves at the speed that power gives on the gradient and surface with the draft |
+| Workout, ERG off | "Riding the road" under the target, which still shows; the trainer simulates the road as in a free ride |
+| All-out step | "All out: riding the road"; the trainer simulates the road, so a sprint up a climb feels like the climb (observed) |
+| Cadence collapses | "Cadence low: ERG eased, riding the road" until cadence is back (observed) |
 | Paused | The world stops; the trainer is released |
 | In a draft | The group card shows the wind symbol and the drag saved; in SIM the trainer eases with it |
 | In the wind | The group card shows no draft badge |
@@ -70,6 +72,7 @@ Status: observed
 - [Mac] Given the island, when it's generated, then it's the same ground, roads, routes and scenery every time. test `WorldTests.swift#theIslandIsTheSameEveryTime`
 - [Mac] Given free ride, when the rider nears a junction, then the road ahead grows the way they chose to turn (straight on unless they picked left or right), and what they've ridden stays put. test `ZephyrRideTests.swift#aFreeRideGrowsTheRoadTheWayTheRiderTurns`
 - [Mac] Given free ride, when the gradient changes, then the trainer's simulated grade follows it, smoothed over the next 50 m; in a workout the trainer holds the target until the rider switches to riding the road. test `ZephyrRideTests.swift#freeRideSimulatesTheGradeAndAWorkoutHoldsItsTarget`
+- [Mac] Given a workout in ERG on cobbles, bricks and in the group's draft, when it's ridden, then the trainer gets only the target, never a grade, Crr or draft, while the rider still moves faster in the draft; switching ERG off hands the trainer the road. test `ZephyrRideTests.swift#aWorkoutInErgNeverTellsTheTrainerTheRoad` (observed)
 - [Mac] Given power, when the ride runs, then the rider moves along the road at the speed the power model gives. test `ZephyrRideTests.swift#powerMovesTheRiderAlongTheRoad`
 - [Mac] Given a steady rider, when they ride with the group, then the group rides round them, they ride in its draft at less drag, the rider list has everyone with you in it, and in SIM the trainer's wind resistance drops by the draft in 5% steps. test `ZephyrRideTests.swift#theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt` (observed)
 - [Mac] Given the group, when the list shows, then it runs front to back with your row lit, gaps read "+" ahead and "−" behind, and the draft badge shows only from 5%. preview `Rider list, drafting`, preview `Rider list, in the wind`, test `ZephyrRideTests.swift#gapsReadAheadPlusBehindMinus` (observed)

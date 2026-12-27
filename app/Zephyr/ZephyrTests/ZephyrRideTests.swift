@@ -71,6 +71,29 @@ struct ZephyrRideTests {
         #expect(trainer.grade != nil)
     }
 
+    @Test func aWorkoutInErgNeverTellsTheTrainerTheRoad() throws {
+        // The Polder Classic: bricks, cobbles and the group's draft, none of which may reach a held ERG target.
+        let setup = try ride(on: "polder-classic", workout: true)
+        let ride = setup.ride, trainer = setup.trainer
+        trainer.simulate(power: 230)
+        ride.start()
+        let start = Date.now
+        var drafted = 0.0
+        for k in 1...2400 {
+            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
+            drafted = max(drafted, ride.draft)
+        }
+        #expect(ride.player?.ergStatus == .holding)
+        #expect(trainer.target == ride.player?.targetWatts)
+        #expect(trainer.simulationWrites == 0 && trainer.draftWrites == 0)
+        // The world stays honest: the draft and the surface still move the rider at that power.
+        #expect(drafted > 0.1)
+        #expect(ride.ridden > 500)
+        // Off ERG the road takes over.
+        ride.toggleErg()
+        #expect(trainer.target == nil && trainer.simulationWrites == 1)
+    }
+
     @Test func theSurfaceSetsRollingResistanceAndRoadFeel() throws {
         // Polder Classic starts in Polder Cross's brick village centre.
         let setup = try ride(on: "polder-classic")

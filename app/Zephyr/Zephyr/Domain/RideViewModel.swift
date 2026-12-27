@@ -28,7 +28,7 @@ final class RideViewModel {
     private(set) var acceptedFTP = false
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var lastTarget: Int?
+    @ObservationIgnored private var director = TrainerDirector()
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
@@ -83,8 +83,7 @@ final class RideViewModel {
 
     func togglePause() {
         player.togglePause()
-        trainer.setTargetPower(player.isPaused ? nil : player.targetWatts)
-        lastTarget = nil
+        pushTarget()
     }
 
     func toggleErg() {
@@ -129,11 +128,10 @@ final class RideViewModel {
         phase = .finished
     }
 
-    /// Only writes the control point when the target actually changes.
+    /// Only writes the control point when the target actually changes; with no road indoors, off ERG is released.
     private func pushTarget() {
-        let target = player.isPaused ? nil : player.targetWatts
-        guard target != lastTarget else { return }
-        lastTarget = target
-        trainer.setTargetPower(target)
+        for case .targetPower(let watts) in director.commands(for: TrainerDirector.control(player: player, road: nil)) {
+            trainer.setTargetPower(watts)
+        }
     }
 }
