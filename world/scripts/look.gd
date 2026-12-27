@@ -300,6 +300,9 @@ static func _multimesh(mesh: Mesh, placed: Array, shadows: bool, painted := fals
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Leaf cards voxelize as solid blocks that black out the woods' bounce light: only buildings feed SDFGI.
+	if not painted:
+		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return mmi
 
 

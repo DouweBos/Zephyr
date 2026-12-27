@@ -152,6 +152,9 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	env.glow_intensity = lerpf(0.25, 0.5, daylight)
 	# The sky's light is faint by night: it fills the shade harder so the road and verges still read in moonlight.
 	env.ambient_light_energy = lerpf(2.6, 0.8, daylight)
+	# A low sun leaves the woods lit only by bounce: SDFGI fills them harder then, so shaded leaves stay green.
+	var elevation := rad_to_deg(asin(clampf(now.sun.y, -1, 1)))
+	env.sdfgi_energy = 1.0 + daylight * lerpf(1.0, 0.35, smoothstep(12.0, 45.0, elevation))
 	env.fog_density = lerpf(0.00018, 0.0042, now.fog) + 0.0009 * now.rain
 	# Distant land fades into the sky's own colour at the horizon; the sky does its own haze, so fog only greys it in
 	# fog and rain.
