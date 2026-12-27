@@ -58,11 +58,12 @@ static func _merged(name: String) -> Mesh:
 				tools[key] = SurfaceTool.new()
 				materials[key] = material
 			tools[key].append_from(mi.mesh, i, to_root)
-	var mesh := ArrayMesh.new()
+	var importer := ImporterMesh.new()
 	for key in tools:
-		var st: SurfaceTool = tools[key]
-		st.set_material(materials[key])
-		st.commit(mesh)
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, (tools[key] as SurfaceTool).commit_to_arrays(), [], {}, materials[key], key)
+	# Levels of detail: a bike is some 260k triangles, drawn again in each of the sun's four shadow splits.
+	importer.generate_lods(25.0, 60.0, [])
+	var mesh := importer.get_mesh()
 	root.free()
 	meshes[name] = mesh
 	return mesh
