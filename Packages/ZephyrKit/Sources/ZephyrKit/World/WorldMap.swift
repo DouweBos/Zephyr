@@ -16,6 +16,16 @@ nonisolated public struct RoadHit: Sendable {
   public let heading: Double
   /// Which road, by id.
   public let road: Int
+  /// Half the road's width there, metres.
+  public let halfWidth: Double
+  /// What the road is made of there.
+  public let surface: RoadSurface
+
+  /// Distance from the centre line as it would be beside a main road with the same verge, so verge, bank and scenery
+  /// rules made for main roads fit lanes, tracks and the boardwalk too.
+  public var roadsideM: Double {
+    distanceM - surface.vergeM(halfWidth: halfWidth) + RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
+  }
 }
 
 /// Aeolia: the island's ground, roads and junctions, generated on the device the same way every time.
@@ -82,9 +92,11 @@ nonisolated public final class WorldMap: Sendable {
       let px = a.x + ex * t, py = a.y + ey * t
       let distance = hypot(x - px, y - py)
       if distance < (best?.distanceM ?? Self.reachM) {
+        let along = (Double(ref.sample) + t) * Route.spacing
         let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
         best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
-                       heading: atan2(ey, ex), road: ref.road)
+                       heading: atan2(ey, ex), road: ref.road, halfWidth: roads[ref.road].halfWidth(at: along),
+                       surface: roads[ref.road].surface(at: along))
       }
     }
     return best
@@ -97,8 +109,10 @@ nonisolated public final class WorldMap: Sendable {
     // Under a bridge deck the sea or the valley floor stays where it is.
     if decks[road.road] != nil, raw < road.elevationM - 2 { return raw }
     let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, 12 + abs(raw - road.elevationM) * 1.6)
-    let w = smoothstep(bank, Self.shoulderM, road.distanceM)
-    return raw + (road.elevationM - 0.12 - raw) * w
+    let w = smoothstep(bank, Self.shoulderM, road.roadsideM)
+    // Beside the boardwalk the ground sinks under the marsh water.
+    let sink = road.surface == .boardwalk ? 0.85 : 0.12
+    return raw + (road.elevationM - sink - raw) * w
   }
 
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
@@ -171,7 +185,8 @@ nonisolated public final class WorldMap: Sendable {
       for stretch in road.surfaces {
         let a = traversal.forward ? stretch.startM : road.lengthM - stretch.endM
         let b = traversal.forward ? stretch.endM : road.lengthM - stretch.startM
-        laid.append(SurfaceStretch(startM: offset + a, endM: offset + b, surface: stretch.surface, name: stretch.name))
+        laid.append(SurfaceStretch(startM: offset + a, endM: offset + b, surface: stretch.surface, name: stretch.name,
+                                   halfWidth: stretch.halfWidth))
       }
       samples += samples.isEmpty ? next : Array(next.dropFirst())
     }
@@ -179,7 +194,7 @@ nonisolated public final class WorldMap: Sendable {
     // Resampling stretches the samples' metres a fraction to the route's; the stretches follow.
     let scale = route.lengthM / max(1, Double(samples.count - 1) * Route.spacing)
     let scaled = laid.sorted { $0.startM < $1.startM }.map {
-      SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name)
+      SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name, halfWidth: $0.halfWidth)
     }
     route.surfaces = SurfaceLayout.cover(scaled, length: route.lengthM)
     return route

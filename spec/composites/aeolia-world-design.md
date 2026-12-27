@@ -45,9 +45,10 @@ West to east, each with its own ground cover, roads, buildings and landmark:
 ### Road character
 
 - **Polders:** straight, on dykes and beside canals, turning at square corners with tight radii.
-- **Downs, Vineyards and lanes:** winding, bends of 60–150 m radius, hedges and stone walls close in.
+- **Downs, Vineyards and lanes:** winding, bends of 60–150 m radius, 6 m wide with no cycle lanes, the tarmac fraying into grass verges; hedges and stone walls close in.
 - **Coast:** following the cliff line in long sweeping bends.
-- **Pinewood:** narrow gravel tracks, 3–4 m wide, pale crushed stone with loose edges, winding through the trees.
+- **Pinewood:** narrow gravel tracks, 4.2 m wide, pale crushed stone with two wheel tracks, a grass strip up the crown and loose edges, winding through the trees.
+- **Saltmarsh:** the boardwalk, a 4.4 m deck of planks with posts and rails, over still marsh water.
 - **Massif:** hairpins stacked up the steep faces; the north side climbs steadily round the mountain.
 - **Towns:** paved centres (cobbles or bricks), lamp posts and walls, houses facing the street.
 - **Structures** (planned): bridges over the canals and inlets, a viaduct across a valley on the Ridgeway, a short tunnel under the col's summit ridge.
@@ -113,7 +114,7 @@ Status: observed
 | Winding lanes and square polder corners | built |
 | New junctions and roads (Quay, Fort Hill, Chapel Hill, Vintner's Cross, Beacon) | built |
 | The 23-route portfolio | built |
-| Narrow gravel tracks and a raised boardwalk over the marsh | planned |
+| Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Town variety: house types, church, market square, harbour | planned |
 | Landmarks: Seven Mills, lighthouse | built (four mills, the lighthouse) |
 | Landmarks: belfry, chapel, beacon, fort, sprint banners, refuge | planned |
@@ -133,6 +134,8 @@ Status: observed
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
 - [Mac] [iPhone] Given the walls, when they're measured, then the Chapel Wall is the island's steepest road, cobbled at the top. test `AeoliaDesignTests.swift#theChapelWallIsTheSteepestRoad`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`
+- [Mac] [iPhone] Given a lane or a gravel track, when the group rides it, then the road is narrower and the riders stay on it. test `AeoliaDesignTests.swift#lanesAndTracksAreNarrowAndTheGroupStaysOnThem`
+- [Mac] [iPhone] Given the boardwalk, when it's drawn, then it's a narrow deck with posts and rails over marsh water below it. test `AeoliaDesignTests.swift#theMarshLiesBelowTheBoardwalk`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ## Interactions

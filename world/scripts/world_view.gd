@@ -7,7 +7,7 @@ const LinkReaderScript := preload("res://scripts/link_reader.gd")
 const Scatter := preload("res://scripts/ground_cover.gd")
 
 # SceneryKind in the app, by raw value.
-enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL }
+enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING }
 
 var shot_path := ""
 ## ZEPHYR_WORLD_FILM=<folder>: a live ride saves a small still there every sixth frame, to look back over the motion.
@@ -93,11 +93,7 @@ func _ready() -> void:
 		# A ride's renderer is started by Zephyr, so a test shot comes through the environment, later in the ride.
 		shot_path = OS.get_environment("ZEPHYR_WORLD_SHOT")
 		shot_frame = 900
-		if embedded:
-			# Off screen, the window's layer isn't paced by the display; frames past its refresh rate are never seen.
-			var hz := DisplayServer.screen_get_refresh_rate()
-			Engine.max_fps = roundi(hz) if hz > 0.0 else 60
-		else:
+		if not embedded:
 			get_window().mode = Window.MODE_MAXIMIZED
 		_add_veil()
 

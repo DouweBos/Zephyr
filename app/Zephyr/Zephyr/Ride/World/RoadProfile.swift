@@ -26,45 +26,64 @@ nonisolated enum RoadProfile {
                 (hw + 2.28, -0.07), (hw + 2.7, 0.3)]
     }()
 
-    /// Packed gravel wide enough for the riders' line, with a soft shoulder that slips under the verge: no kerbs, no paint.
-    static let gravel: [Column] = [(1.5, 0.01), (3.0, 0.02), (4.0, 0.04), (4.6, 0.08), (5.2, 0.17), (6.0, 0.3), (6.6, 0.38),
-                                   (7.3, 0.45)]
+    /// A country lane: two narrow lanes to 3 m, then a grass verge falling away; no kerbs, no cycle lanes.
+    static let lanePaved: [Column] = [(1.5, 0), (2.93, 0), (3.0, 0.02), (3.25, 0.06), (3.6, 0.14), (4.1, 0.22), (4.6, 0.28),
+                                      (5.2, 0.32)]
 
-    /// A deck of planks at the road's height (the riders ride on it), edged by raised beams, the marsh falling away.
-    static let boardwalk: [Column] = [(2.0, 0), (4.45, 0), (4.5, -0.1), (4.7, -0.1), (4.75, 0.1), (5.2, 0.35),
-                                      (6.2, 0.45), (7.3, 0.5)]
+    /// Setts or klinkers through a village on a lane: a kerb at 3 m and a narrow footpath.
+    static let laneKerbed: [Column] = [(1.2, 0.02), (2.4, 0.04), (2.93, 0.02), (2.95, -0.1), (3.22, -0.1), (3.25, -0.07),
+                                       (4.4, -0.07), (4.8, 0.3)]
 
-    static func right(_ surface: RoadSurface) -> [Column] {
+    /// A gravel track 4.2 m wide, its loose edge slipping under the verge: no kerbs, no paint.
+    static let gravel: [Column] = [(0.7, 0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3),
+                                   (4.6, 0.34)]
+
+    /// A deck of planks 4.6 m wide at the road's height (the riders ride on it), edged by a beam, over marsh water
+    /// 60 cm below; the sunken ground beside it slopes up out of the water to the reeds.
+    static let boardwalk: [Column] = [(1.0, 0), (2.15, 0), (2.3, 0), (2.34, 0.12), (2.42, 0.6), (4.6, 0.6), (5.6, 0.62),
+                                      (6.6, 0.85)]
+
+    /// Width of the deck to the outside of its beam: where the posts and rails stand.
+    static let boardwalkEdge = 2.3
+
+    static func right(_ surface: RoadSurface, lane: Bool = false) -> [Column] {
         switch surface {
-        case .asphalt, .worn, .bricks: paved
-        case .cobbles: cobbled
+        case .asphalt, .worn: lane ? lanePaved : paved
+        case .bricks: lane ? laneKerbed : paved
+        case .cobbles: lane ? laneKerbed : cobbled
         case .gravel: gravel
         case .boardwalk: boardwalk
         }
     }
 
     /// The whole cross-section, left edge to right edge through the centre.
-    static func across(_ surface: RoadSurface) -> [Column] {
-        let right = right(surface)
+    static func across(_ surface: RoadSurface, lane: Bool = false) -> [Column] {
+        let right = right(surface, lane: lane)
         return right.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right
     }
 
-    /// Cross-sections averaged over a few metres either side, so the kerbs rise and the deck lifts as a ramp rather than a step.
+    /// Cross-sections averaged over 20 m either side, so the road narrows, the kerbs rise and the deck lifts as a ramp
+    /// rather than a step.
     static func blended(_ road: Road, at along: Double) -> [Column] {
-        let samples = [-3.0, 0, 3.0].map { across(road.surface(at: along + $0)) }
+        let lane = isLane(road)
+        let samples = [-20.0, -10, 0, 10, 20].map { across(road.surface(at: along + $0), lane: lane) }
+        let n = Double(samples.count)
         return samples[0].indices.map { c in
-            (samples.map(\.[c].offset).reduce(0, +) / 3, samples.map(\.[c].drop).reduce(0, +) / 3)
+            (samples.map(\.[c].offset).reduce(0, +) / n, samples.map(\.[c].drop).reduce(0, +) / n)
         }
     }
 
-    /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface.
-    static func packedU(offset: Double, surface: RoadSurface) -> Float {
-        Float(max(-7.2, min(7.2, offset)) + 20 * Double(surface.rawValue))
+    static func isLane(_ road: Road) -> Bool { road.halfWidth < WorldMap.roadHalfWidth - 0.5 }
+
+    /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface, and 160 more on a lane.
+    static func packedU(offset: Double, surface: RoadSurface, lane: Bool = false) -> Float {
+        Float(max(-7.2, min(7.2, offset)) + 20 * Double(Int(surface.rawValue) + (lane ? 8 : 0)))
     }
 
     /// The inverse of `packedU`, as the shaders do it.
-    static func unpack(_ u: Float) -> (offset: Float, surface: RoadSurface) {
+    // swiftlint:disable:next large_tuple
+    static func unpack(_ u: Float) -> (offset: Float, surface: RoadSurface, lane: Bool) {
         let index = Int(((u + 10) / 20).rounded(.down))
-        return (u - 20 * Float(index), RoadSurface(rawValue: UInt8(max(0, index))) ?? .asphalt)
+        return (u - 20 * Float(index), RoadSurface(rawValue: UInt8(max(0, index % 8))) ?? .asphalt, index >= 8)
     }
 }

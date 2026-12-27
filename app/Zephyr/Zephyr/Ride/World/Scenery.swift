@@ -10,7 +10,7 @@ import ZephyrKit
 
 /// What a placed piece of scenery is, so another renderer can draw its own model in its place.
 nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
-    case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall
+    case broadleaf, shrub, conifer, poplar, rock, house, windmill, lighthouse, lampPost, stoneWall, railing
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -87,7 +87,10 @@ nonisolated enum Scenery {
             }
         }
         villages(key, map: map, rng: &rng, into: &out)
-        if key.level <= 1 { streetFurniture(key, map: map, into: &out) }
+        if key.level <= 1 {
+            streetFurniture(key, map: map, into: &out)
+            boardwalkRails(key, map: map, into: &out)
+        }
         landmarks(key, map: map, into: &out)
         return out
     }
@@ -110,7 +113,7 @@ nonisolated enum Scenery {
     /// What, if anything, grows at a spot: woods where the forest is, poplars along polder roads, rocks on steep ground.
     static func choose(x: Double, y: Double, roll: Double, pick: Double, map: WorldMap) -> Choice? {
         let road = map.nearestRoad(x: x, y: y)
-        let roadside = road?.distanceM ?? 999
+        let roadside = road?.roadsideM ?? 999
         guard roadside > 7.5 else { return nil }
         let h = IslandTerrain.height(x: x, y: y)
         guard h > 3.5 else { return nil }
@@ -162,10 +165,10 @@ nonisolated enum Scenery {
             for i in 0..<count {
                 let x = key.minX + (Double(i) + 0.5) * cell, y = key.minY + (Double(j) + 0.5) * cell
                 let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<houses.count, using: &rng)
-                guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.distanceM > 14, road.distanceM < 24,
+                guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.roadsideM > 14, road.roadsideM < 24,
                       map.junctions.contains(where: { hypot($0.x - x, $0.y - y) < 420 }) else { continue }
                 let h = IslandTerrain.height(x: x, y: y)
-                guard h > 3.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
+                guard h > 1.5, slopeAt(x: x, y: y, h: h) < 0.18 else { continue }
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
                 out.place(.house, variant: pick, houses[pick], transform: transform)
             }
@@ -174,26 +177,49 @@ nonisolated enum Scenery {
 
     /// Lamp posts and low stone walls along the village roads, on alternate sides, so the streets read as streets.
     static func streetFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        let hw = Float(WorldMap.roadHalfWidth)
         for road in map.roads {
             let s = road.samples
             for i in stride(from: 1, to: s.count - 1, by: 3) {
                 let a = s[i], b = s[i + 1]
-                guard a.x >= key.minX, a.x < key.minX + key.size, a.y >= key.minY, a.y < key.minY + key.size, a.elevationM > 3.5,
+                guard a.x >= key.minX, a.x < key.minX + key.size, a.y >= key.minY, a.y < key.minY + key.size, a.elevationM > 1.5,
                       map.junctions.contains(where: { hypot($0.x - a.x, $0.y - a.y) < 380 && hypot($0.x - a.x, $0.y - a.y) > 30 })
                 else { continue }
                 let heading = Float(atan2(b.y - a.y, b.x - a.x))
+                // Lanes have no footpath: the posts and walls stand closer in.
+                let hw = Float(road.halfWidth(at: Double(i) * Route.spacing)), lane = hw < 4
                 let side: Float = (i / 3) % 2 == 0 ? 1 : -1
                 // Right of the heading, in world x/-z.
                 let right = SIMD3(sin(heading), 0, cos(heading)) * side
                 let base = SIMD3(Float(a.x), Float(a.elevationM), Float(-a.y))
                 let turn = heading + side * .pi / 2
                 var post = place(0, 0, 0, turn: turn, scale: 1)
-                post.columns.3 = SIMD4(base + right * (hw + 2.55), 1)
+                post.columns.3 = SIMD4(base + right * (hw + (lane ? 1.1 : 2.55)), 1)
                 out.place(.lampPost, lampPost, transform: post)
                 var wall = place(0, 0, 0, turn: heading, scale: 1)
-                wall.columns.3 = SIMD4(base - right * (hw + 3.3), 1)
+                wall.columns.3 = SIMD4(base - right * (hw + (lane ? 1.9 : 3.3)), 1)
                 out.place(.stoneWall, stoneWall, transform: wall)
+            }
+        }
+    }
+
+    /// Posts and rails down both sides of the boardwalk, a 5 m bay at a time.
+    static func boardwalkRails(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        for road in map.roads {
+            for stretch in road.surfaces where stretch.surface == .boardwalk {
+                for metres in stride(from: stretch.startM + 2.5, to: stretch.endM - 2.5, by: 5) {
+                    let i = min(road.samples.count - 2, Int(metres / Route.spacing)), t = metres / Route.spacing - Double(i)
+                    let a = road.samples[i], b = road.samples[i + 1]
+                    let x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+                    guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size else { continue }
+                    let heading = Float(atan2(b.y - a.y, b.x - a.x))
+                    let right = SIMD3(sin(heading), 0, cos(heading)) * Float(RoadProfile.boardwalkEdge)
+                    let base = SIMD3(Float(x), Float(a.elevationM + (b.elevationM - a.elevationM) * t), Float(-y))
+                    for side: Float in [1, -1] {
+                        var rail = place(0, 0, 0, turn: heading, scale: 1)
+                        rail.columns.3 = SIMD4(base + right * side, 1)
+                        out.place(.railing, railing, transform: rail)
+                    }
+                }
             }
         }
     }

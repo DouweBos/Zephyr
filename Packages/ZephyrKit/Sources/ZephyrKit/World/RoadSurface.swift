@@ -28,6 +28,27 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     }
   }
 
+  /// Gravel tracks and the boardwalk are narrower than any road they're laid on: half their width, metres.
+  public var narrowHalfWidth: Double? {
+    switch self {
+    case .gravel: 2.1
+    case .boardwalk: 2.2
+    default: nil
+    }
+  }
+
+  /// Metres from the centre line to where the verge begins on a road of this half-width: past a main road's footpath,
+  /// a lane's tarmac or a village lane's footpath, a gravel track's loose edge, or the marsh beside the boardwalk.
+  public func vergeM(halfWidth: Double) -> Double {
+    let lane = halfWidth < WorldMap.roadHalfWidth - 0.5
+    switch self {
+    case .gravel: return 2.6
+    case .boardwalk: return 6.0
+    case .asphalt, .worn: return lane ? 3.3 : halfWidth + 2.7
+    case .cobbles, .bricks: return lane ? 4.8 : halfWidth + 2.7
+    }
+  }
+
   /// Coefficient of rolling resistance for 25–28 mm road tyres (spec/engine/ride-simulation.md, Parameters).
   public var crr: Double {
     switch self {
@@ -48,12 +69,16 @@ nonisolated public struct SurfaceStretch: Hashable, Sendable {
   public let surface: RoadSurface
   /// A sector's own name, as famous cobbled climbs and gravel sectors have.
   public let name: String?
+  /// Half the width of the road here, metres: a main road, a lane, or the narrower gravel track or boardwalk.
+  public let halfWidth: Double
 
-  public init(startM: Double, endM: Double, surface: RoadSurface, name: String? = nil) {
+  public init(startM: Double, endM: Double, surface: RoadSurface, name: String? = nil,
+              halfWidth: Double = WorldMap.roadHalfWidth) {
     self.startM = startM
     self.endM = endM
     self.surface = surface
     self.name = name
+    self.halfWidth = halfWidth
   }
 
   public var lengthM: Double { endM - startM }
@@ -96,6 +121,13 @@ nonisolated enum SurfaceLayout {
 
   /// A road's surfaces from its `from` end, covering it end to end with no gaps.
   static func stretches(for road: Road) -> [SurfaceStretch] {
+    cover(laid(on: road), length: road.lengthM).map {
+      SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
+                     halfWidth: min(road.halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
+    }
+  }
+
+  static func laid(on road: Road) -> [SurfaceStretch] {
     let length = road.lengthM
     var laid: [SurfaceStretch] = []
     if patchedRoads.contains(road.name) {
@@ -117,7 +149,7 @@ nonisolated enum SurfaceLayout {
     if let centre = villageCentres[road.to] {
       laid.append(SurfaceStretch(startM: max(length / 2, length - centre.metres), endM: length, surface: centre.surface))
     }
-    return cover(laid, length: length)
+    return laid
   }
 
   /// Later stretches win where they overlap; asphalt fills the rest.
@@ -127,11 +159,11 @@ nonisolated enum SurfaceLayout {
     for (a, b) in zip(cuts, cuts.dropFirst()) where b - a > 0.01 {
       let mid = (a + b) / 2
       let top = laid.last { $0.startM <= mid && mid < $0.endM }
-      let surface = top?.surface ?? .asphalt, name = top?.name
-      if let last = out.last, last.surface == surface, last.name == name {
-        out[out.count - 1] = SurfaceStretch(startM: last.startM, endM: b, surface: surface, name: name)
+      let surface = top?.surface ?? .asphalt, name = top?.name, width = top?.halfWidth ?? WorldMap.roadHalfWidth
+      if let last = out.last, last.surface == surface, last.name == name, last.halfWidth == width {
+        out[out.count - 1] = SurfaceStretch(startM: last.startM, endM: b, surface: surface, name: name, halfWidth: width)
       } else {
-        out.append(SurfaceStretch(startM: a, endM: b, surface: surface, name: name))
+        out.append(SurfaceStretch(startM: a, endM: b, surface: surface, name: name, halfWidth: width))
       }
     }
     return out
@@ -139,6 +171,9 @@ nonisolated enum SurfaceLayout {
 }
 
 extension Road {
+  /// Half the width at `metres` from the road's `from` end.
+  public func halfWidth(at metres: Double) -> Double { stretch(at: metres)?.halfWidth ?? halfWidth }
+
   /// The surface at `metres` from the road's `from` end.
   public func surface(at metres: Double) -> RoadSurface { stretch(at: metres)?.surface ?? .asphalt }
 
@@ -160,6 +195,18 @@ extension Route {
   }
 
   public func surface(at distanceM: Double) -> RoadSurface { stretch(at: distanceM)?.surface ?? .asphalt }
+
+  /// Half the road's width, eased over 40 m either side of a change so the road narrows rather than steps.
+  public func halfWidth(at distanceM: Double) -> Double {
+    let sides = stride(from: -Self.widthEaseM, through: Self.widthEaseM, by: Self.widthEaseM / 2)
+    return sides.map { stretch(at: distanceM + $0)?.halfWidth ?? WorldMap.roadHalfWidth }.reduce(0, +) / 5
+  }
+
+  /// How far the riders' lanes move towards the centre line where the road is narrower than a main road, so the
+  /// group stays on a lane or a gravel track.
+  public func laneShift(at distanceM: Double) -> Double { max(0, WorldMap.roadHalfWidth - halfWidth(at: distanceM)) * 0.95 }
+
+  static let widthEaseM = 40.0
 
   /// Metres of each surface round the route, roughest first; asphalt left out.
   public var surfaceShares: [(surface: RoadSurface, metres: Double)] {

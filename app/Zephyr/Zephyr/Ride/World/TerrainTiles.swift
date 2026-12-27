@@ -78,7 +78,7 @@ nonisolated enum TerrainTiles {
     static func groundHeight(_ x: Double, _ y: Double, level: Int, map: WorldMap) -> (height: Double, road: RoadHit?) {
         let road = map.nearestRoad(x: x, y: y)
         var h = map.height(x: x, y: y)
-        if level > 0, let road { h -= 1.2 * smoothstep(26, 10, road.distanceM) }
+        if level > 0, let road { h -= 1.2 * smoothstep(26, 10, road.roadsideM) }
         return (h, road)
     }
 
@@ -96,7 +96,7 @@ nonisolated enum TerrainTiles {
                 let polder = IslandTerrain.polder(x: x, y: y)
                 let forest = key.level >= 2 ? IslandTerrain.forest(x: x, y: y, elevationM: ground.height) : 0
                 // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
-                let roadside = min(99.0, ground.road?.distanceM ?? 99)
+                let roadside = min(99.0, max(0, ground.road?.roadsideM ?? 99))
                 uvs[j * n + i] = SIMD2(Float((forest * 9).rounded() * 100 + roadside), Float(polder))
             }
         }
@@ -189,6 +189,7 @@ nonisolated enum TerrainTiles {
             return RoadSample(x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y),
                               elevationM: p1.elevationM + (p2.elevationM - p1.elevationM) * t)
         }
+        let lane = RoadProfile.isLane(road)
         var previousRow: [UInt32] = []
         var previousSurface: RoadSurface?
         let steps = (start...end).flatMap { i in (0..<(i == end ? 1 : ribbonSteps)).map { (i, Double($0) / Double(ribbonSteps)) } }
@@ -205,7 +206,7 @@ nonisolated enum TerrainTiles {
                 columns.map { column -> UInt32 in
                     let x = here.x + rx * column.offset, y = here.y + ry * column.offset
                     return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
-                                       SIMD2(RoadProfile.packedU(offset: column.offset, surface: surface), Float(along)))
+                                       SIMD2(RoadProfile.packedU(offset: column.offset, surface: surface, lane: lane), Float(along)))
                 }
             }
             // Where the surface changes the row is laid twice, so no triangle blends two surfaces' ids.

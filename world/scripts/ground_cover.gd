@@ -198,6 +198,9 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		var patch := patches.get_noise_2d(x, z)
 		var row := Row.MEADOW
 		var size := rng.randf_range(0.9, 1.5)
+		# Verges by lanes and tracks come right up to the eye: thinner there keeps the overdraw down.
+		if roadside < 10.5 and rng.randf() < 0.45:
+			continue
 		if roadside < 10.5 and detail.get_noise_2d(x, z) > -0.2:
 			row = Row.VERGE if rng.randf() < 0.55 else Row.TALL
 			size = rng.randf_range(1.1, 1.8)

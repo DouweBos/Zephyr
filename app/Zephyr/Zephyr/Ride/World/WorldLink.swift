@@ -61,7 +61,8 @@ nonisolated enum WorldLink {
         let sets: [(SceneryKind, [SceneryMeshes])] = [
             (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
             (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
-            (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall])
+            (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall]),
+            (.railing, [Scenery.railing])
         ]
         return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }

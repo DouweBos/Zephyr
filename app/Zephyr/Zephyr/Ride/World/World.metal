@@ -147,10 +147,11 @@ void terrainSurface(realitykit::surface_parameters params) {
 
 /// The other surfaces over the carriageway, from the palette: setts and klinkers in their bonds with dark joints, gravel
 /// with wheel tracks fading into grass, and deck planks over the marsh.
-static void roadMaterial(int kind, float2 uv, float3 wp, float near, float grain, realitykit::surface_parameters params,
-                         thread half3 &color, thread half &roughness, thread float3 &relief) {
+static void roadMaterial(int kind, float hw, float2 uv, float3 wp, float near, float grain,
+                         realitykit::surface_parameters params, thread half3 &color, thread half &roughness,
+                         thread float3 &relief) {
     float across = abs(uv.x), along = uv.y;
-    if ((kind == 2 || kind == 4) && across < 4.54) {
+    if ((kind == 2 || kind == 4) && across < hw - 0.06) {
         // Setts 18 x 13 cm or klinkers 20 x 10 cm, each row offset by half, each stone its own shade.
         float2 size = kind == 2 ? float2(0.13, 0.18) : float2(0.1, 0.2);
         float row = floor(along / size.x);
@@ -166,21 +167,27 @@ static void roadMaterial(int kind, float2 uv, float3 wp, float near, float grain
         float2 bulge = (inCell - 0.5) * (1.0 - joint);
         relief = normalize(float3(bulge.x * 0.5 * near, bulge.y * 0.5 * near, 1.0));
     } else if (kind == 3) {
-        float ruts = max(exp(-pow((across - 1.4) / 0.35, 2.0)), exp(-pow((across - 3.6) / 0.4, 2.0)));
-        half3 gravel = paint(params, Paint::dirt) * half(1.25 + 0.35 * grain - 0.15 * ruts) + paint(params, Paint::sand) * 0.2h;
-        float shoulder = smoothstep(4.3, 5.1, across + (fbm(wp.xz * 0.4) - 0.5) * 0.8);
-        color = mix(gravel, paint(params, Paint::grass) * half(0.8 + 0.3 * grain), half(shoulder));
+        // A pale crushed-stone track 4.2 m wide: two wheel tracks, grass up the crown and into the verge.
+        float ruts = exp(-pow((across - 0.85) / 0.3, 2.0));
+        half3 gravel = paint(params, Paint::sand) * half(1.05 + 0.3 * grain - 0.12 * ruts) + paint(params, Paint::dirt) * 0.25h;
+        float shoulder = smoothstep(2.0, 2.7, across + (fbm(wp.xz * 0.4) - 0.5) * 0.7);
+        float crown = smoothstep(0.35, 0.1, across) * step(0.5, fbm(wp.xz * 0.8));
+        color = mix(gravel, paint(params, Paint::grass) * half(0.8 + 0.3 * grain), half(max(shoulder, crown * 0.8)));
         roughness = 0.95h;
         relief = float3(0, 0, 1);
     } else if (kind == 5) {
         // Planks 15 cm wide across the deck with dark gaps; the edge beam and the marsh beyond.
         float plank = floor(along / 0.15);
-        float gap = smoothstep(0.08, 0.02, fract(along / 0.15)) * step(across, 4.46);
+        // Planks across a 4.4 m deck, the edge beam, then marsh water below rising to mud at the reeds.
+        float gap = smoothstep(0.08, 0.02, fract(along / 0.15)) * step(across, 2.12);
         half3 wood = paint(params, Paint::dirt) * half(1.5 + 0.5 * hash21(float2(plank, 3.0))) * half(0.9 + 0.2 * grain);
         color = mix(wood, wood * 0.3h, half(gap));
-        color = mix(color, wood * 0.5h, half(smoothstep(4.46, 4.5, across)));
-        color = mix(color, paint(params, Paint::dirt) * 0.6h, half(smoothstep(4.72, 4.85, across)));
-        roughness = 0.8h;
+        color = mix(color, wood * 0.5h, half(smoothstep(2.12, 2.16, across)));
+        float water = smoothstep(2.33, 2.37, across);
+        half3 marsh = mix(paint(params, Paint::water) * 0.5h, paint(params, Paint::dirt) * 0.6h,
+                          half(smoothstep(4.8, 5.9, across)));
+        color = mix(color, marsh, half(water));
+        roughness = half(mix(0.8, 0.15, water * (1.0 - smoothstep(4.8, 5.9, across))));
         relief = float3(0, 0, 1);
     }
 }
@@ -192,13 +199,16 @@ static void roadMaterial(int kind, float2 uv, float3 wp, float near, float grain
 void roadSurface(realitykit::surface_parameters params) {
     float2 packed = params.geometry().uv0();
     float kindF = floor((packed.x + 10.0) / 20.0);
-    int kind = int(kindF + 0.5);
+    // 160 more on a country lane: 3 m half-width, no cycle lanes, kerbs only through villages.
+    bool laneRoad = kindF > 7.5;
+    int kind = int(fmod(kindF, 8.0) + 0.5);
+    float hw = laneRoad ? 3.0 : 4.6;
     float2 uv = float2(packed.x - 20.0 * kindF, packed.y);
     float3 wp = params.geometry().world_position();
     float across = abs(uv.x), along = uv.y;
     // Lanes, paint, kerbs and footpaths belong to the paved surfaces and cobbles.
-    float kerbed = (kind == 3 || kind == 5) ? 0.0 : 1.0;
-    float painted = (kind == 0 || kind == 1) ? 1.0 : 0.0;
+    float kerbed = (kind == 3 || kind == 5 || (laneRoad && (kind == 0 || kind == 1))) ? 0.0 : 1.0;
+    float painted = (kind == 0 || kind == 1) && !laneRoad ? 1.0 : 0.0;
     float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
     // Fine detail fades out with distance before it shimmers.
     float near = exp(-length(vp.xyz) / 35.0);
@@ -239,27 +249,31 @@ void roadSurface(realitykit::surface_parameters params) {
     roughness = mix(roughness, 0.6h, half(lines));
 
     // Kerb: precast concrete in 1 m blocks.
-    float kerb = smoothstep(4.52, 4.54, across) * smoothstep(4.86, 4.84, across) * kerbed;
+    float kerb = smoothstep(hw - 0.08, hw - 0.06, across) * smoothstep(hw + 0.26, hw + 0.24, across) * kerbed;
     float joint = smoothstep(0.485, 0.495, abs(fract(along) - 0.5)) * (0.4 + 0.6 * near);
     float weather = fbm(wp.xz * 1.3 + 3.1);
     half3 concrete = paint(params, Paint::roadLine) * half(0.6 + 0.08 * grain + 0.08 * weather) * half(1.0 - 0.55 * joint);
     color = mix(color, concrete, half(kerb));
     // Footpath: clay pavers in stretcher bond, each brick its own shade, dark sand in the joints, moss toward the verge.
-    float path = smoothstep(4.86, 4.88, across) * smoothstep(6.9, 6.86, across) * kerbed;
-    float2 paverUV = float2(along, across - 4.88) / 2.4;
+    float pathEnd = laneRoad ? 4.4 : 6.9;
+    float path = smoothstep(hw + 0.26, hw + 0.28, across) * smoothstep(pathEnd, pathEnd - 0.04, across) * kerbed;
+    float2 paverUV = float2(along, across - hw - 0.28) / 2.4;
     half3 clay = params.textures().emissive_color().sample(photoSampler, paverUV).rgb * paint(params, Paint::brick) /
                  half3(0.151h, 0.058h, 0.034h) * 0.55h + params.textures().emissive_color().sample(photoSampler, paverUV).rgb * 0.45h;
-    float moss = smoothstep(6.2, 6.9, across) * smoothstep(0.45, 0.7, fbm(wp.xz * 0.7));
+    float moss = smoothstep(pathEnd - 0.7, pathEnd, across) * smoothstep(0.45, 0.7, fbm(wp.xz * 0.7));
     clay = mix(clay, paint(params, Paint::grass) * 0.7h, half(moss * 0.6));
     color = mix(color, clay, half(path));
     roughness = mix(roughness, 0.9h, half(path));
-    color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(6.9, 6.95, across)));
+    color = mix(color, paint(params, Paint::dirt) * half(0.8 + 0.3 * grain), half(smoothstep(pathEnd, pathEnd + 0.05, across)));
+    // A lane's tarmac frays into a grass verge.
+    float verge = laneRoad && (kind == 0 || kind == 1) ? smoothstep(2.9, 3.4, across + (fbm(wp.xz * 0.7) - 0.5) * 0.4) : 0.0;
+    color = mix(color, paint(params, Paint::grass) * half(0.75 + 0.3 * grain), half(verge));
 
     // Relief from the photos' normal maps: the asphalt's aggregate and the pavers' joints catch the low sun.
     float3 relief = unpackNormal(params.textures().normal(), asphaltUV);
     relief = mix(relief, unpackNormal(params.textures().ambient_occlusion(), paverUV), path);
     relief = normalize(mix(float3(0, 0, 1), relief, kerb > 0.5 ? 0.0 : 0.6 + 0.4 * near));
-    if (kind >= 2) roadMaterial(kind, uv, wp, near, grain, params, color, roughness, relief);
+    if (kind >= 2) roadMaterial(kind, hw, uv, wp, near, grain, params, color, roughness, relief);
     params.surface().set_normal(relief);
     finish(params, color, roughness);
 }

@@ -108,7 +108,7 @@ final class WorldScene {
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
         let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
         let ahead = route.position(at: distance + 2.5)
-        let lane = Float(group.you.lane)
+        let lane = Float(group.you.lane - route.laneShift(at: distance))
         let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
         let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
         let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane

@@ -164,6 +164,17 @@ nonisolated extension Scenery {
         return out
     }()
 
+    /// One 5 m bay of the boardwalk's rail: a post standing in the marsh at each end, a top rail and a mid rail; along +x.
+    static let railing: SceneryMeshes = {
+        var out = SceneryMeshes()
+        for x: Float in [-2.5, 0] {
+            out.trunk.append(.box([x, 0.05, 0], size: [0.14, 1.9, 0.14]))
+        }
+        out.trunk.append(.box([0, 1.0, 0], size: [5.0, 0.1, 0.08]))
+        out.trunk.append(.box([0, 0.55, 0], size: [5.0, 0.07, 0.05]))
+        return out
+    }()
+
     /// A low dry-stone wall along the road, 9 m of it in two rough courses.
     static let stoneWall: SceneryMeshes = {
         var out = SceneryMeshes()

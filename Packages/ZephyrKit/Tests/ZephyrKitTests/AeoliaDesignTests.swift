@@ -40,6 +40,30 @@ struct AeoliaDesignTests {
     #expect(Double(straight) > Double(headings.count) * 0.8)
   }
 
+  @Test func lanesAndTracksAreNarrowAndTheGroupStaysOnThem() throws {
+    let lane = try #require(world.roads.first { $0.name == "Vine Lane" })
+    #expect(lane.halfWidth == 3.0)
+    let route = try #require(RouteLibrary.route(id: "pinewood-gravel"))
+    let gravel = try #require(route.surfaces.first { $0.surface == .gravel && $0.lengthM > 500 })
+    let middle = (gravel.startM + gravel.endM) / 2
+    #expect(route.halfWidth(at: middle) == RoadSurface.gravel.narrowHalfWidth)
+    // Every lane the group rides in lands on the track once shifted towards the centre.
+    let shift = route.laneShift(at: middle), hw = route.halfWidth(at: middle)
+    #expect(GroupRide.laneRange.lowerBound - shift > -hw && GroupRide.laneRange.upperBound - shift < hw)
+    // The road narrows over tens of metres, not in a step.
+    #expect(abs(route.halfWidth(at: gravel.startM) - route.halfWidth(at: gravel.startM - 10)) < 0.6)
+  }
+
+  @Test func theMarshLiesBelowTheBoardwalk() throws {
+    let road = try #require(world.roads.first { $0.name == "Saltmarsh Lane" })
+    let deck = try #require(road.surfaces.first { $0.surface == .boardwalk })
+    let i = Int((deck.startM + deck.endM) / 2 / Route.spacing)
+    let a = road.samples[i], b = road.samples[i + 1]
+    let length = hypot(b.x - a.x, b.y - a.y), rx = (b.y - a.y) / length, ry = -(b.x - a.x) / length
+    #expect(world.height(x: a.x + rx * 4, y: a.y + ry * 4) < a.elevationM - 0.6)
+    #expect(world.nearestRoad(x: a.x + rx * 4, y: a.y + ry * 4)?.surface == .boardwalk)
+  }
+
   @Test func thePortfolioHasARouteForEveryTaste() {
     let routes = RouteLibrary.all
     #expect(routes.count >= 22)

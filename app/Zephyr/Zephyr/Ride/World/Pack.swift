@@ -53,8 +53,9 @@ final class Pack {
             let here = route.position(at: bot.distance), ahead = route.position(at: bot.distance + 2.5)
             let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
             let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
-            let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * Float(bot.lane)
-            let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * Float(bot.lane)
+            let lane = Float(bot.lane - route.laneShift(at: bot.distance))
+            let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
+            let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane
             rider.avatar.root.look(at: target, from: position, relativeTo: nil)
             riders[k].lean.update(speed: bot.speed, curvature: route.curvature(at: bot.distance), dt: Double(dt))
             rider.avatar.lean(riders[k].lean.angle)
