@@ -27,6 +27,8 @@ final class AppSession {
     var zephyrRide: ZephyrRideSession?
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
     var opensZephyrRideWorkout = false
+    /// What the plan changed because of the last ride saved, for its summary.
+    private(set) var lastRideChanges: [ReplanChange] = []
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
@@ -292,7 +294,9 @@ final class AppSession {
     }
 
     func finishRide(_ activity: Activity) {
+        let before = training.lastChanges
         _ = training.addActivities([activity])
+        lastRideChanges = training.lastChanges != before ? training.lastChanges : []
         Haptics.play(.success)
         show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
     }

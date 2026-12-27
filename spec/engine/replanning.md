@@ -9,7 +9,8 @@ How the current week reshuffles after missed sessions, extra rides and tired day
 
 Status: observed
 
-- Each activity completes at most one planned session on its day: rides match rides, strength matches strength.
+- Each activity completes at most one planned session: the one it was ridden for (a Zephyr ride carries its planned session) on any day of the week, otherwise one on its day; rides match rides, strength matches strength.
+- A planned ride far off its plan moves the week as an unplanned one would (convention: Zephyr; cut-offs unreviewed): ridden at 1.5× its planned load or more and hard or long enough to need recovery (the extra-ride rule below), tomorrow becomes easy; a quality session ridden at under half its planned load stays completed but is ridden again on the next free day this week, once, by the missed-session rule. A ride within those bounds changes nothing else. (observed)
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
 - A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
 - Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
@@ -21,6 +22,8 @@ Status: observed
 | Parameter | Value | Basis |
 | --------- | ----- | ----- |
 | Extra ride that eases tomorrow | IF ≥ 0.85 and ≥ 30 TSS, or ≥ 100 TSS | [E1]: recovery depends on intensity (≤ 24 h easy, 24–48 h threshold, ≥ 48 h high intensity); convention: Zephyr for the cut-offs |
+| Planned ride overdone | ≥ 1.5× planned TSS and needing recovery | convention: Zephyr; unreviewed |
+| Quality session cut short | < 50% of planned TSS | convention: Zephyr; unreviewed |
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 
@@ -29,6 +32,10 @@ Status: observed
 Status: observed
 
 - [Engine] Given an activity on a planned day, when the week replans, then the session is completed and linked. test `PlanningTests.swift#completedActivityMarksSessionDone`
+- [Engine] Given a ride carrying the session it was ridden for, when the week replans, then that session is completed even on another day, and that day's own session isn't. test `ReplanFromRidesTests.swift#aRideCompletesTheSessionItWasRiddenForOnAnyDay` (observed)
+- [Engine] Given a planned ride ridden at twice its load, when the week replans, then tomorrow's quality session becomes easy. test `ReplanFromRidesTests.swift#aPlannedRideRiddenMuchHarderEasesTomorrow` (observed)
+- [Engine] Given a planned session ridden as planned, when the week replans, then nothing else changes. test `ReplanFromRidesTests.swift#aRideAsPlannedChangesNothingElse` (observed)
+- [Engine] Given a quality session ridden at a quarter of its load, when the week replans, then it's completed and ridden again once later in the week. test `ReplanFromRidesTests.swift#aQualitySessionCutShortIsRiddenAgainLaterOnce` (observed)
 - [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `PlanningTests.swift#missedKeySessionMovesLaterInTheWeek`
 - [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`
 - [Engine] Given an extra ride, when it's judged, then a hard half hour or a long ride eases tomorrow, an easy hour or a short burst doesn't. test `PlanningTests.swift#onlyHardOrLongExtraRidesEaseTomorrow`
@@ -53,6 +60,8 @@ Disagreements and gaps:
 - Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
+
+- A planned ride far off its plan: are 1.5× load (overdone) and half the load (cut short) the right cut-offs, and should a cut-short session be repeated or simply counted? Owner: Douwe.
 
 - Good days: autoregulation that also adds load when the rider checks in fresh, as the studied programmes did [E4] [E5]. Owner: Douwe.
 

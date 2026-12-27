@@ -22,7 +22,7 @@ struct RideScreen: View {
                           cameraCycle: cameraCycle, title: ride.title, isRide: true)
                 .ignoresSafeArea()
             if ride.phase == .finished {
-                RideSummaryCard(ride: ride) { app.closeZephyrRide() }
+                RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) { app.closeZephyrRide() }
             } else {
                 overlay
             }
@@ -187,6 +187,8 @@ struct RideNumbers: View {
 /// After the ride: what it was, saved or too short to keep.
 struct RideSummaryCard: View {
     let ride: ZephyrRideSession
+    /// What the plan changed because of this ride.
+    var planChanges: [String] = []
     let done: () -> Void
 
     var body: some View {
@@ -205,6 +207,9 @@ struct RideSummaryCard: View {
                     Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
                         .font(.subheadline)
                         .foregroundStyle(Theme.success)
+                }
+                ForEach(planChanges, id: \.self) { change in
+                    Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
                 }
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)

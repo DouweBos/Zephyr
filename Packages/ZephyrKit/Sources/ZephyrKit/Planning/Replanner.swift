@@ -17,18 +17,23 @@ public enum Replanner {
     let todayStart = calendar.startOfDay(for: today)
     let inWeek = activities.filter { week.contains($0.startDate, calendar: calendar) }
 
-    // Match each activity to at most one planned session that day: rides to rides, strength to strength.
+    // Match each activity to at most one planned session: the one it was ridden for (any day this week), else one
+    // that day; rides to rides, strength to strength.
     var unmatched: [Activity] = []
+    var matched: [(activity: Activity, session: PlannedSession)] = []
     for activity in inWeek.sorted(by: { $0.startDate < $1.startDate }) {
-      let candidates = week.sessions.indices.filter { index in
+      let open = week.sessions.indices.filter { index in
         let s = week.sessions[index]
-        return s.activityID == nil && s.status != .completed && calendar.isDate(s.date, inSameDayAs: activity.startDate)
-          && (activity.sport == .strength ? s.kind.isStrength : s.kind.isRide)
+        return s.activityID == nil && s.status != .completed && (activity.sport == .strength ? s.kind.isStrength : s.kind.isRide)
       }
-      if let index = candidates.first(where: { week.sessions[$0].activityID == activity.id }) ?? candidates.first {
+      let planned = open.first { week.sessions[$0].id == activity.plannedSessionID }
+      if let index = planned ?? open.first(where: { calendar.isDate(week.sessions[$0].date, inSameDayAs: activity.startDate) }) {
         week.sessions[index].status = .completed
         week.sessions[index].activityID = activity.id
-      } else if !week.sessions.contains(where: { $0.activityID == activity.id }) {
+        matched.append((activity, week.sessions[index]))
+      } else if let session = week.sessions.first(where: { $0.activityID == activity.id }) {
+        matched.append((activity, session))
+      } else {
         unmatched.append(activity)
       }
     }
@@ -38,18 +43,34 @@ public enum Replanner {
       week.sessions[index].status = .missed
     }
 
+    // A planned ride far off its plan: ridden much harder it takes tomorrow's load like an extra ride; a quality session
+    // cut well short is ridden again later in the week if there's room.
+    var overdone: [Activity] = []
+    for (activity, session) in matched where session.kind.isRide && activity.strength == nil {
+      let tss = activity.tss ?? 0
+      if tss >= session.plannedTSS * overdoneShare, needsRecovery(activity) {
+        overdone.append(activity)
+      } else if session.isKey, tss < session.plannedTSS * cutShortShare, session.note?.hasPrefix(cutShortNote) != true,
+                let moved = reschedule(session, in: &week, after: calendar.startOfDay(for: activity.startDate), profile: profile,
+                                       calendar: calendar) {
+        if let index = week.sessions.firstIndex(where: { $0.id == session.id }) { week.sessions[index].note = cutShortNote }
+        changes.append(ReplanChange(sessionID: moved, message: "\(name(of: session)) was cut short, so it's on again later this week."))
+      }
+    }
+
     // A hard or very long unplanned ride takes tomorrow's load: tomorrow becomes easy. Easy riding recovers overnight.
-    for extra in unmatched where needsRecovery(extra) {
+    let heavy = unmatched.filter(needsRecovery).map { ($0, "extra ride") } + overdone.map { ($0, "hard ride") }
+    for (extra, what) in heavy {
       let day = calendar.startOfDay(for: extra.startDate)
       guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day), tomorrow >= todayStart else { continue }
       for index in week.sessions.indices where calendar.isDate(week.sessions[index].date, inSameDayAs: tomorrow)
         && week.sessions[index].status == .planned && week.sessions[index].kind.isRide {
         let session = week.sessions[index]
         if session.isKey, let moved = reschedule(session, in: &week, after: tomorrow, profile: profile, calendar: calendar) {
-          changes.append(ReplanChange(sessionID: moved, message: "Moved \(name(of: session)) after your extra ride."))
+          changes.append(ReplanChange(sessionID: moved, message: "Moved \(name(of: session)) after your \(what)."))
         }
-        makeEasy(&week.sessions[index], note: "Easier after your extra ride")
-        changes.append(ReplanChange(sessionID: session.id, message: "Tomorrow is easier after your extra ride."))
+        makeEasy(&week.sessions[index], note: "Easier after your \(what)")
+        changes.append(ReplanChange(sessionID: session.id, message: "Tomorrow is easier after your \(what)."))
       }
     }
 
@@ -112,6 +133,12 @@ public enum Replanner {
     }
     return nil
   }
+
+  /// A planned ride at this share of its planned load or more, hard or long enough to need recovery, eases tomorrow.
+  public static let overdoneShare = 1.5
+  /// A quality session ridden at under this share of its planned load is ridden again later in the week.
+  public static let cutShortShare = 0.5
+  static let cutShortNote = "Cut short"
 
   /// Threshold work and above needs 24–48 h; easy riding is back within a day unless it was a very long one.
   static func needsRecovery(_ activity: Activity) -> Bool {
