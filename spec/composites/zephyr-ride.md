@@ -74,6 +74,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Route choice | Hard sessions: climbs under the intervals; easy ones: flat, no walls; three offered with why | Same | Any route, or roam |
 | Junctions | Routes ride their loop | Same | The rider turns |
 | End of the workout | Rides on along the road (SIM) until the rider ends | Same | — |
+| Landmarks and arches | Scenery only, no load; arches at the foot and top of each signature climb and both ends of the sprint mark where an interval can start and end | Same | Same |
 | Segments (later) | Must declare: timed but no resistance change, as for climbs | Timed | Timed |
 
 **From plan to ride and back (audit, 2026-12-27).** What each path did before this work and what it does now:
