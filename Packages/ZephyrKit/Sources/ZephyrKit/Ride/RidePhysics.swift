@@ -17,34 +17,40 @@ nonisolated public struct RidePhysics: Hashable, Sendable {
 
   public var massKg: Double { riderKg + bikeKg }
 
-  /// Resisting force in newtons at a speed (m/s) on a grade (rise over run).
-  public func resistance(speed: Double, grade: Double) -> Double {
+  /// Resisting force in newtons at a speed (m/s) on a grade (rise over run); `draft` is the share of air drag another
+  /// rider's slipstream takes away (see `Drafting`).
+  public func resistance(speed: Double, grade: Double, draft: Double = 0) -> Double {
     let angle = atan(grade)
     let rolling = massKg * Self.gravity * crr * cos(angle)
     let climbing = massKg * Self.gravity * sin(angle)
-    let drag = 0.5 * airDensity * cda * speed * abs(speed)
+    let drag = 0.5 * airDensity * cda * (1 - draft) * speed * abs(speed)
     return rolling + climbing + drag
   }
 
   /// The speed (m/s) a steady power holds on a grade. Bisection: resistance × speed rises with speed above zero.
-  public func steadySpeed(power: Double, grade: Double) -> Double {
+  public func steadySpeed(power: Double, grade: Double, draft: Double = 0) -> Double {
     let wheel = max(0, power) * drivetrainEfficiency
     var low = 0.0, high = 40.0
     // Downhill with no power still rolls: find where gravity balances drag and rolling.
-    if resistance(speed: 0.01, grade: grade) < 0 { low = 0.01 }
+    if resistance(speed: 0.01, grade: grade, draft: draft) < 0 { low = 0.01 }
     for _ in 0..<60 {
       let mid = (low + high) / 2
-      if resistance(speed: mid, grade: grade) * mid < wheel { low = mid } else { high = mid }
+      if resistance(speed: mid, grade: grade, draft: draft) * mid < wheel { low = mid } else { high = mid }
     }
     return (low + high) / 2
   }
 
+  /// The power (W at the pedals) that holds a steady speed on a grade; zero where the road alone carries it.
+  public func steadyPower(speed: Double, grade: Double, draft: Double = 0) -> Double {
+    max(0, resistance(speed: speed, grade: grade, draft: draft) * speed / drivetrainEfficiency)
+  }
+
   /// One step of `dt` seconds: net force accelerates the bike and rider; speed never goes below zero.
-  public func advance(speed: Double, power: Double, grade: Double, dt: Double) -> Double {
+  public func advance(speed: Double, power: Double, grade: Double, draft: Double = 0, dt: Double) -> Double {
     // Below walking pace propulsion is force-limited; 1 m/s keeps power / speed finite from a standstill.
     let propulsion = max(0, power) * drivetrainEfficiency / max(speed, 1)
     // Wheels add rotational inertia worth about 1 kg of extra mass (convention: Zephyr).
-    let acceleration = (propulsion - resistance(speed: speed, grade: grade)) / (massKg + 1)
+    let acceleration = (propulsion - resistance(speed: speed, grade: grade, draft: draft)) / (massKg + 1)
     return max(0, speed + acceleration * dt)
   }
 }
