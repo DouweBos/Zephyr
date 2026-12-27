@@ -2,7 +2,8 @@ class_name RiderPose
 extends RefCounted
 # Moves a rider each frame from the riding pose its body was baked in: the legs to the app's pedals, the hips rocking
 # a little with the stroke, and out of the saddle on climbs, the bike swinging under the rider while the hips come
-# forward over the cranks, the hands stay on the hoods and the head stays level on the road.
+# forward over the cranks, the hands stay on the hoods and the head stays level on the road; sprinting, lower and
+# further forward, the bike thrown wider.
 
 const FIRST_LEG := 4
 const SHIN_LENGTH := 0.44
@@ -10,10 +11,17 @@ const BOTTOM_BRACKET := Vector3(0, 0.27, 0.09)
 ## Out of the saddle the hips come up off the saddle and forward toward the cranks, the back staying low.
 const STAND_SHIFT := Vector3(0, 0.09, -0.2)
 const STAND_PITCH := deg_to_rad(-4.0)
-## The bike swings this far each side under a standing rider, away from the pedal being pushed; the body follows a
-## quarter of it.
+## Sprinting the hips stay lower and come further over the bars, the chest dropping toward them.
+const SPRINT_SHIFT := Vector3(0, 0.06, -0.27)
+const SPRINT_PITCH := deg_to_rad(-16.0)
+## The bike swings this far each side under a standing rider, away from the pedal being pushed (further sprinting);
+## the body follows a quarter of it.
 const ROCK := deg_to_rad(8.0)
+const SPRINT_ROCK := deg_to_rad(15.0)
 const FOLLOW := 0.25
+## Sprinting the hands go from the hoods to the drops, the palms rolled in to wrap them.
+const DROPS := Vector3(0, -0.15, 0.06)
+const DROP_ROLL := deg_to_rad(55.0)
 ## Seated, the hips rock this much with the stroke.
 const SWAY := deg_to_rad(1.5)
 const ARMS := ["upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
@@ -47,17 +55,18 @@ func crank(pieces: Array) -> float:
 	return atan2(d.z, -d.y)
 
 
-func pose(pieces: Array, standing: float) -> void:
+func pose(pieces: Array, standing: float, sprint := 0.0) -> void:
 	var s := smoothstep(0.0, 1.0, standing)
+	var k := smoothstep(0.0, 1.0, sprint)
 	var a := crank(pieces)
 	# The bike leans away from the leg pushing down, most at mid-stroke.
-	var roll := -sin(a) * ROCK * s
+	var roll := -sin(a) * lerpf(ROCK, SPRINT_ROCK, k) * s
 	_rock(pieces, roll)
 	var hips: Transform3D = rest["pelvis"]
 	var pivot: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) / 2
-	var pitch := Transform3D(Basis(Vector3.RIGHT, STAND_PITCH * s), Vector3.ZERO)
+	var pitch := Transform3D(Basis(Vector3.RIGHT, lerpf(STAND_PITCH, SPRINT_PITCH, k) * s), Vector3.ZERO)
 	hips = Transform3D(Basis.IDENTITY, pivot) * pitch * Transform3D(Basis.IDENTITY, -pivot) * hips
-	hips.origin += STAND_SHIFT * s
+	hips.origin += STAND_SHIFT.lerp(SPRINT_SHIFT, k) * s
 	var lean := -roll * (1.0 - FOLLOW) + -sin(a) * SWAY * (1.0 - s)
 	hips = Transform3D(Basis(Vector3.BACK, lean), Vector3.ZERO) * hips
 	skeleton.set_bone_global_pose(bones["pelvis"], hips)
@@ -65,7 +74,7 @@ func pose(pieces: Array, standing: float) -> void:
 	var head := skeleton.get_bone_global_pose(bones["head"])
 	skeleton.set_bone_global_pose(bones["head"], Transform3D(Basis(Vector3.BACK, -roll) * rest["head"].basis, head.origin))
 	for side in ["l", "r"]:
-		_arm(side)
+		_arm(side, k * s)
 	for leg in 2:
 		_leg(pieces, leg)
 
@@ -82,10 +91,13 @@ func _rock(pieces: Array, roll: float) -> void:
 		piece.global_transform = about * piece.global_transform
 
 
-## Shoulder to the hood it holds, the elbow bending out and down as it was baked.
-func _arm(side: String) -> void:
+## Shoulder to the hood it holds (or the drop, by `drops`), the elbow bending out and down as it was baked.
+func _arm(side: String, drops := 0.0) -> void:
 	var shoulder := skeleton.get_bone_global_pose(bones["upperarm_" + side]).origin
 	var hand: Transform3D = rest["hand_" + side]
+	if drops > 0.0:
+		var roll := DROP_ROLL * drops * (-1.0 if side == "l" else 1.0)
+		hand = Transform3D(Basis(Vector3.BACK, roll) * hand.basis, hand.origin + DROPS * drops)
 	var mid: Vector3 = (rest["upperarm_" + side].origin + hand.origin) / 2
 	var elbow := _two_bone(shoulder, hand.origin, lengths["upperarm_" + side], lengths["lowerarm_" + side],
 		rest["lowerarm_" + side].origin - mid)

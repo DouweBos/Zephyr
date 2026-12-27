@@ -22,12 +22,16 @@ final class Pack {
         let cadence: Double
         var crank: Float
         var posture: SaddlePosture
+        /// Seconds before they answer your surge, so the group doesn't jump as one.
+        let reaction: Double
         var lean = CorneringLean()
     }
 
     let root = Entity()
     private(set) var riders: [Rider] = []
     private var time = 0.0
+    /// Your power over the last couple of seconds, for each rider to answer a surge after their reaction.
+    private var recentPower: [(time: Double, watts: Double)] = []
 
     init(count: Int = 7) {
         let kits = Theme.World.kits, skins = Theme.World.skins, frames = Theme.World.frames
@@ -40,15 +44,18 @@ final class Pack {
                                       frame: frames[(k * 3 + 1) % frames.count])
             let rider = Rider(avatar: RiderAvatar(kit: kit), gap: gaps[k], lane: lanes[k], drift: 2 + Double(k % 3) * 1.5,
                               phase: Double(k) * 1.7, cadence: 0.94 + Double((k * 7) % 5) * 0.03, crank: Float(k) * 0.9,
-                              posture: SaddlePosture(seed: Double(k) * 7.3))
+                              posture: SaddlePosture(seed: Double(k) * 7.3), reaction: 0.2 + Double((k * 5) % 7) * 0.15)
             root.addChild(rider.avatar.root)
             riders.append(rider)
         }
     }
 
-    /// Places the group around `distance` on the route; they pedal at about your cadence.
-    func update(route: Route, distance: Double, cadence: Double, speed: Double, dt: Float) {
+    /// Places the group around `distance` on the route; they pedal at about your cadence and sprint when you do.
+    func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, ftp: Double? = nil,
+                dt: Float) {
         time += Double(dt)
+        if let power { recentPower.append((time, power)) }
+        recentPower.removeAll { $0.time < time - 2 }
         for k in riders.indices {
             let rider = riders[k]
             let at = distance + rider.gap + rider.drift * sin(time * 0.05 + rider.phase)
@@ -62,7 +69,9 @@ final class Pack {
             rider.avatar.lean(riders[k].lean.angle)
             riders[k].crank += Float(cadence * rider.cadence / 60 * 2 * .pi) * dt
             rider.avatar.pedal(crank: riders[k].crank, speed: Float(speed), dt: dt)
-            riders[k].posture.update(grade: route.smoothedGrade(at: at, ahead: 30), cadence: cadence, dt: Double(dt))
+            let answering = recentPower.last { $0.time <= time - rider.reaction }?.watts ?? recentPower.first?.watts
+            riders[k].posture.update(grade: route.smoothedGrade(at: at, ahead: 30), cadence: cadence,
+                                     power: power == nil ? nil : answering, ftp: ftp, dt: Double(dt))
         }
     }
 }

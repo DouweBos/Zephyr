@@ -167,6 +167,7 @@ static func _plain(colour: Color, roughness: float, metallic: float) -> Standard
 	return m
 
 
-## Moves the body for this frame: legs to the app's pedals, and out of the saddle by `standing` (0 to 1).
-func pose(pieces: Array, standing := 0.0) -> void:
-	motion.pose(pieces, standing)
+## Moves the body for this frame: legs to the app's pedals, out of the saddle by `standing` (0 to 1), `sprint` of
+## it sprinting.
+func pose(pieces: Array, standing := 0.0, sprint := 0.0) -> void:
+	motion.pose(pieces, standing, sprint)

@@ -13,6 +13,9 @@ struct RideWorldView: View {
     let distance: () -> Double
     let cadence: () -> Double
     let speed: () -> Double
+    /// The rider's power and FTP, so the riders get out of the saddle to sprint when they do.
+    var power: () -> Double? = { nil }
+    var ftp: Double?
     var cameraCycle = 0
     var title = "Zephyr Ride"
     /// The ride itself, rather than a still: on the Mac it also drives Zephyr World when that's available.
@@ -28,13 +31,14 @@ struct RideWorldView: View {
     var body: some View {
         RealityView { content in
             let scene = WorldScene()
+            scene.ftp = ftp
             content.add(scene.root)
             content.camera = .virtual
             content.renderingEffects.antialiasing = .multisample4X
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), dt: 1)
             subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 MainActor.assumeIsolated {
-                    scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(),
+                    scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
                                  dt: Float(event.deltaTime))
                     #if os(macOS)
                     let here = route().position(at: distance())

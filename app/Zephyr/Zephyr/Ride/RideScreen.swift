@@ -18,6 +18,7 @@ struct RideScreen: View {
         ZStack {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
+                          power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp,
                           cameraCycle: cameraCycle, title: ride.title, isRide: true)
                 .ignoresSafeArea()
             if ride.phase == .finished {

@@ -22,13 +22,14 @@ struct WorldLinkTests {
 
     @Test func framesCarryEachRidersStanding() {
         let frame = WorldLink.Frame(camera: matrix_identity_float4x4, fieldOfView: 50,
-                                    riders: [[matrix_identity_float4x4], []], standing: [0.75, 0])
+                                    riders: [[matrix_identity_float4x4], []], standing: [0.75, 0], sprint: [0.5, 0])
         let data = WorldLink.frame(frame)
-        // Type, length, camera, field of view, rider count; then pieces, transforms and standing per rider.
+        // Type, length, camera, field of view, rider count; then pieces, transforms, standing and sprint per rider.
         let first = 1 + 4 + 48 + 4 + 1
-        #expect(data.count == first + (1 + 48 + 4) + (1 + 4))
-        let standing = data.subdata(in: (first + 49)..<(first + 53)).withUnsafeBytes { $0.loadUnaligned(as: Float.self) }
-        #expect(standing == 0.75)
+        #expect(data.count == first + (1 + 48 + 8) + (1 + 8))
+        let float = { (at: Int) in data.subdata(in: at..<(at + 4)).withUnsafeBytes { $0.loadUnaligned(as: Float.self) } }
+        #expect(float(first + 49) == 0.75)
+        #expect(float(first + 53) == 0.5)
     }
 
     @Test func meshesPackTight() {

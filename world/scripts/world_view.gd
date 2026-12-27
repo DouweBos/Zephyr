@@ -36,6 +36,8 @@ var bodies := {}
 var link_version := 0
 ## --standing=<0..1> holds every rider at that much out of the saddle, to look at the pose in a still frame.
 var standing_override := -1.0
+## --sprint=<0..1> holds every rider out of the saddle sprinting by that much.
+var sprint_override := -1.0
 var bikes := {}
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
@@ -59,6 +61,8 @@ func _ready() -> void:
 			shot_path = arg.substr(7)
 		elif arg.begins_with("--standing="):
 			standing_override = float(arg.substr(11))
+		elif arg.begins_with("--sprint="):
+			sprint_override = float(arg.substr(9))
 		elif arg.begins_with("--replay="):
 			replay = arg.substr(9)
 		elif arg.begins_with("--closeup"):
@@ -126,10 +130,14 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 					if r < riders.size() and k < riders[r].size():
 						riders[r][k].transform = at
 				var standing := p.f32() if link_version >= 3 else 0.0
+				var sprint := p.f32() if link_version >= 4 else 0.0
 				if standing_override >= 0.0:
 					standing = standing_override
+				if sprint_override >= 0.0:
+					standing = maxf(standing, sprint_override)
+					sprint = sprint_override
 				if bodies.has(r):
-					bodies[r].pose(riders[r], standing)
+					bodies[r].pose(riders[r], standing, sprint)
 			sea.position.x = camera.position.x
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():

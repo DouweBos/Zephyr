@@ -20,6 +20,8 @@ final class WorldScene {
     let pack = Pack()
     let materials = WorldMaterials()
     var cameraMode: CameraMode = .chase
+    /// The rider's FTP, for telling a sprint from a hard effort; without it riders only stand on climbs.
+    var ftp: Double?
     private(set) var environment: EnvironmentResource?
 
     private let map = WorldMap.aeolia
@@ -97,7 +99,7 @@ final class WorldScene {
     static let skyLight: Float = -1.6
 
     /// Moves everything to the rider's place on the road; `dt` smooths the camera.
-    func update(route: Route, distance: Double, cadence: Double, speed: Double, dt: Float) {
+    func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, dt: Float) {
         let here = route.position(at: distance)
         stream(around: here.x, here.y)
 
@@ -112,8 +114,9 @@ final class WorldScene {
         avatar.lean(lean.angle)
         crank += Float(cadence / 60 * 2 * .pi) * dt
         avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
-        posture.update(grade: route.smoothedGrade(at: distance, ahead: 30), cadence: cadence, dt: Double(dt))
-        pack.update(route: route, distance: distance, cadence: cadence, speed: speed, dt: dt)
+        let grade = route.smoothedGrade(at: distance, ahead: 30)
+        posture.update(grade: grade, cadence: cadence, power: power, ftp: ftp, dt: Double(dt))
+        pack.update(route: route, distance: distance, cadence: cadence, speed: speed, power: power, ftp: ftp, dt: dt)
 
         let up = SIMD3<Float>(0, 1, 0)
         let goal: SIMD3<Float>, look: SIMD3<Float>
@@ -224,7 +227,8 @@ final class WorldScene {
     var linkFrame: WorldLink.Frame {
         WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: camera.camera.fieldOfViewInDegrees,
                         riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } },
-                        standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) })
+                        standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
+                        sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) })
     }
 
     func cycleCamera() {
