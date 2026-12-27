@@ -1,7 +1,7 @@
 import Foundation
 
 /// One thing a ride tells the trainer.
-nonisolated public enum TrainerCommand: Hashable, Sendable {
+public enum TrainerCommand: Hashable, Sendable {
   /// ERG target in watts; nil releases the trainer.
   case targetPower(Int?)
   /// Ride the road: grade (already scaled by trainer difficulty) and the surface's Crr.
@@ -14,7 +14,7 @@ nonisolated public enum TrainerCommand: Hashable, Sendable {
 
 /// Decides what the trainer hears, in one place, so a held ERG target never hears the road's gradient, surface or
 /// draft; and writes only what changed enough to matter.
-nonisolated public struct TrainerDirector: Hashable, Sendable {
+public struct TrainerDirector: Hashable, Sendable {
   public enum Control: Hashable, Sendable {
     case erg(Int)
     case road(grade: Double, crr: Double, draft: Double)

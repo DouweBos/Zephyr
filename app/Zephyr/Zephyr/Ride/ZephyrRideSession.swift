@@ -38,6 +38,9 @@ final class ZephyrRideSession {
     private(set) var recorder = RideRecorder()
     private(set) var displayPower: Int?
     private(set) var savedActivity: Activity?
+    /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
+    private(set) var tracker = ComplianceTracker()
+    private(set) var compliance: WorkoutCompliance?
     /// Share of the real gradient the trainer simulates.
     private(set) var difficulty = 0.5
     @ObservationIgnored let trainer: any TrainerControlling
@@ -137,6 +140,7 @@ final class ZephyrRideSession {
         draftTicks = 0
         standings = group.standings()
         if var player {
+            tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
             player.observe(power: metrics.power, cadence: metrics.cadence)
             player.advance()
             self.player = player
@@ -196,6 +200,9 @@ final class ZephyrRideSession {
         var activity = recorder.activity(name: title, sessionID: plannedSession?.id, ftp: ftp, profile: profile)
         activity.distanceM = ridden
         activity.elevationM = climbed
+        if let template {
+            compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: plannedSession?.plannedTSS ?? template.tss(for: .indoor))
+        }
         savedActivity = activity
         onFinish(activity)
     }

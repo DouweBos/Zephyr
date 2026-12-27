@@ -91,7 +91,10 @@ struct RideScreen: View {
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
             }
-            if let player = ride.player { RideIntervalCard(player: player) }
+            if let player = ride.player, let template = ride.template {
+                RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
+                                intervalAverage: player.currentIndex.flatMap { ride.tracker.averageWatts(in: $0) })
+            }
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack {
                     Text(ride.title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
@@ -181,49 +184,6 @@ struct RideNumbers: View {
     }
 }
 
-/// The current interval of a workout ride: target, countdown, what's next.
-struct RideIntervalCard: View {
-    let player: WorkoutPlayer
-
-    var body: some View {
-        HStack(spacing: Theme.Spacing.xl) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.current?.label ?? "Done").font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                Text(player.targetWatts.map { "\($0) W" } ?? "All out")
-                    .font(.metricLarge)
-                    .foregroundStyle(Theme.textPrimary)
-                if let note = Self.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Left").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-                Text(Format.clock(player.timeLeftInInterval)).font(.metric).foregroundStyle(Theme.textPrimary)
-            }
-            if let next = player.next {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Next").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-                    Text(next.label).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                    Text(player.nextTargetWatts.map { "\($0) W" } ?? "All out").font(.monoCaption).foregroundStyle(Theme.textSecondary)
-                }
-            }
-        }
-        .padding(Theme.Spacing.md)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension RideIntervalCard {
-    /// Why the trainer isn't holding the target: the world's road takes over.
-    static func note(_ status: WorkoutPlayer.ErgStatus) -> String? {
-        switch status {
-        case .holding, .paused: nil
-        case .off: "Riding the road"
-        case .allOut: "All out: riding the road"
-        case .eased: "Cadence low: ERG eased, riding the road"
-        }
-    }
-}
-
 /// After the ride: what it was, saved or too short to keep.
 struct RideSummaryCard: View {
     let ride: ZephyrRideSession
@@ -239,6 +199,12 @@ struct RideSummaryCard: View {
                     MetricTile(label: "Climbed", value: "\(Int(activity.elevationM ?? 0)) m")
                     MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
+                }
+                if let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
+                if let session = ride.plannedSession {
+                    Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.success)
                 }
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)

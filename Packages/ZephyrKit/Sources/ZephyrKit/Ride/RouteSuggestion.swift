@@ -16,7 +16,7 @@ nonisolated public struct RouteSuggestion: Hashable, Sendable, Identifiable {
   public var route: Route { workout.route }
 }
 
-extension RouteWorkout {
+nonisolated extension RouteWorkout {
   /// A workout wants climbs when it has at least this much hard time (sweet spot and up, or all out); less, and it's an
   /// easy ride that wants flat roads, however short its sprints.
   public static let climbingHardSec = 180

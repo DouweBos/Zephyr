@@ -19,6 +19,9 @@ final class RideViewModel {
     private(set) var recorder = RideRecorder()
     private(set) var phase: Phase = .ready
     private(set) var savedActivity: Activity?
+    /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
+    private(set) var tracker = ComplianceTracker()
+    private(set) var compliance: WorkoutCompliance?
     /// Power over the last few seconds, smoothed for display (3 s, as head units show it).
     private(set) var displayPower: Int?
     /// What a test ride measured, shown on the summary.
@@ -69,6 +72,7 @@ final class RideViewModel {
             recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
             recent = (recent + [metrics.power ?? 0]).suffix(3)
             displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
+            tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
         }
         player.observe(power: metrics.power, cadence: metrics.cadence)
         player.advance()
@@ -107,6 +111,7 @@ final class RideViewModel {
             suggestedFTP = test.ftp(from: recorder.power)
         }
         let activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
+        compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: session?.plannedTSS ?? template.tss(for: .indoor))
         savedActivity = activity
         onFinish(activity)
     }

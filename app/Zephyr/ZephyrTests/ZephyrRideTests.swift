@@ -203,6 +203,26 @@ struct ZephyrRideTests {
         #expect(app.zephyrRide?.workout != nil)
     }
 
+    @Test func aFinishedWorkoutCompletesTheSessionAndFeedsTheLoad() async throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let session = try #require(app.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned })
+        let fatigue = app.training.today?.fatigue ?? 0
+        await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
+        let ride = try #require(app.zephyrRide)
+        trainer.simulate(power: 240)
+        ride.start()
+        let start = Date.now
+        for k in 1...9000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        let activity = try #require(ride.savedActivity)
+        #expect(activity.plannedSessionID == session.id)
+        #expect(ride.compliance != nil)
+        let done = try #require(app.training.session(id: session.id))
+        #expect(done.status == .completed && done.activityID == activity.id)
+        #expect((app.training.today?.fatigue ?? 0) > fatigue)
+    }
+
     @Test func theRouteSaysWhyItFitsTheWorkout() {
         #expect(RouteDetailView.headline(.climbs(share: 0.82)) == "Climbs for the efforts")
         #expect(RouteDetailView.reason(.climbs(share: 0.82)).hasPrefix("82% of the hard work lands on climbs"))

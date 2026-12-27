@@ -14,7 +14,7 @@ Status: observed
 - Ready: workout name, duration, load and FTP, the indoor profile, trainer pairing, Start (or Start without ERG).
 - Riding: name with elapsed and remaining time and a PAUSED / ERG OFF flag; Target and Power in hero numbers, heart rate and cadence; the interval's name, cadence cue and countdown; the next interval; the profile with a playhead; a glass control bar.
 - Control bar: −5%, intensity, +5%, pause/resume, ERG off/on, skip interval, end.
-- Finished: saved (time, load, NP, heart rate) or discarded, and Done. After a fitness test, a card with its results (FTP with its typical error, "279 W ± 14"), any notes, and, for FTP tests, Set FTP to N W.
+- Finished: saved (time, load, NP, heart rate) or discarded, and Done. A workout (not a test) adds its compliance: intervals hit, load against plan and one bar per work interval (observed). After a fitness test, a card with its results (FTP with its typical error, "279 W ± 14"), any notes, and, for FTP tests, Set FTP to N W.
 
 ## States
 
@@ -84,5 +84,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`
+- Mac: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`, `app/Zephyr/Zephyr/Components/ComplianceSummaryView.swift`
 - iPhone/iPad: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`

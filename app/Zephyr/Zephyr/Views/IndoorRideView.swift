@@ -66,6 +66,7 @@ struct IndoorRideView: View {
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                     MetricTile(label: "Avg HR", value: activity.avgHeartRate.map { "\(Int($0))" } ?? "–")
                 }
+                if ride.template.test == nil, let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
                 if !ride.testResults.isEmpty { testResults }
             } else {
                 Text("Rides under a minute aren't saved.").foregroundStyle(Theme.textSecondary)
