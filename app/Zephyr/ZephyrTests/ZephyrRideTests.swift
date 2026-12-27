@@ -19,8 +19,10 @@ struct ZephyrRideTests {
             let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                        route: route, startM: 0)
             app.startZephyrRide(route: route, workout: matched)
+            app.zephyrRide?.worldLoading(.ready)
         } else {
             app.startZephyrRide(route: route)
+            app.zephyrRide?.worldLoading(.ready)
         }
         return Setup(app: app, ride: try #require(app.zephyrRide), trainer: trainer)
     }
@@ -35,6 +37,35 @@ struct ZephyrRideTests {
         #expect(ride.ridden > 400)
         #expect(ride.speed * 3.6 > 25)
         #expect(ride.recorder.seconds >= 59)
+    }
+
+    @Test func startWaitsForTheWorldAndGoesAsSoonAsItsIn() throws {
+        let app = AppSession.mock()
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        #expect(!ride.isWorldReady)
+        ride.start()
+        #expect(ride.phase == .ready)
+        #expect(ride.startsWhenReady)
+        ride.worldLoading(.building(0.5))
+        #expect(ride.phase == .ready)
+        ride.worldLoading(.ready)
+        #expect(ride.phase == .riding)
+        #expect(!ride.startsWhenReady)
+    }
+
+    @Test func pedallingStartsTheRideOnlyOnceTheWorldIsIn() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        trainer.simulate(power: 180)
+        ride.noticePedalling()
+        #expect(ride.phase == .ready)
+        ride.worldLoading(.ready)
+        #expect(ride.phase == .ready)
+        ride.noticePedalling()
+        #expect(ride.phase == .riding)
     }
 
     @Test func theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt() throws {
@@ -146,6 +177,7 @@ struct ZephyrRideTests {
         let before = app.training.activities.count
         app.openZephyrRide(template: template)
         app.startZephyrRide(route: alpe, workout: matched)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 230)
         ride.start()
@@ -164,6 +196,7 @@ struct ZephyrRideTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: AppSession.freeRideStart.route)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         let first = try #require(ride.freeRide?.traversals.first)
         #expect(!ride.route.isLoop)
@@ -199,6 +232,7 @@ struct ZephyrRideTests {
         #expect(app.zephyrRideWorkout?.session?.id == session.id)
         // Straight onto the best route, carrying the planned session to the saved ride.
         await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
+        app.zephyrRide?.worldLoading(.ready)
         #expect(app.zephyrRide?.plannedSession?.id == session.id)
         #expect(app.zephyrRide?.workout != nil)
     }
@@ -209,6 +243,7 @@ struct ZephyrRideTests {
         let session = try #require(app.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned })
         let fatigue = app.training.today?.fatigue ?? 0
         await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 240)
         ride.start()

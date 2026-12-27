@@ -9,6 +9,14 @@ import Foundation
 import Observation
 import ZephyrKit
 
+/// How far the world a ride draws has got: Zephyr World starting, then building the tiles round the rider; the
+/// built-in world is ready at once.
+enum WorldLoad: Equatable {
+    case starting
+    case building(Double)
+    case ready
+}
+
 @MainActor
 @Observable
 final class ZephyrRideSession {
@@ -23,6 +31,10 @@ final class ZephyrRideSession {
     let ftp: Double
     private(set) var phase: Phase = .ready
     private(set) var isPaused = false
+    /// The ride waits for its world: the clock, the recording and the trainer start once it's in.
+    private(set) var world: WorldLoad
+    /// Start was asked for while the world loaded: it starts the moment the world is in.
+    private(set) var startsWhenReady = false
     // The world reads these every frame; views refresh with the once-a-second readout, so the HUD doesn't re-render at 20 Hz.
     /// Metres ridden since the start, laps included.
     @ObservationIgnored private(set) var distance: Double
@@ -66,7 +78,8 @@ final class ZephyrRideSession {
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
-         trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: [])) {
+         trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
+         world: WorldLoad = .ready) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -76,6 +89,7 @@ final class ZephyrRideSession {
         self.profile = profile
         self.trainer = trainer
         self.history = history
+        self.world = world
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
@@ -107,8 +121,29 @@ final class ZephyrRideSession {
     /// The rider has ERG on (it may still let go for an all-out step or a collapsing cadence); off, the trainer rides the road.
     var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
 
+    var isWorldReady: Bool { world == .ready }
+
+    /// The world's progress; once it's in, a start asked for while it loaded goes ahead.
+    func worldLoading(_ load: WorldLoad) {
+        guard load != world else { return }
+        world = load
+        guard load == .ready, startsWhenReady else { return }
+        startsWhenReady = false
+        start()
+    }
+
+    /// Once the world is in, turning the pedals starts the ride, as setting off on the road does.
+    func noticePedalling() {
+        guard phase == .ready, isWorldReady, (metrics.power ?? 0) > 0 || (metrics.cadence ?? 0) > 0 else { return }
+        start()
+    }
+
     func start() {
         guard phase == .ready else { return }
+        guard isWorldReady else {
+            startsWhenReady = true
+            return
+        }
         recorder = RideRecorder(startDate: .now)
         phase = .riding
         lastSecond = .now

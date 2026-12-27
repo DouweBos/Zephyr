@@ -19,10 +19,13 @@ struct RideScreen: View {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                           power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                          cameraCycle: cameraCycle, title: ride.title, isRide: true)
+                          cameraCycle: cameraCycle, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) })
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) { app.closeZephyrRide() }
+            } else if !ride.isWorldReady {
+                LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
+                                 start: { ride.start() }, close: { app.closeZephyrRide() })
             } else {
                 overlay
             }
@@ -40,6 +43,8 @@ struct RideScreen: View {
         .onKeyPress("c") { cameraCycle += 1; return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
+        .onChange(of: ride.metrics.cadence) { ride.noticePedalling() }
+        .onChange(of: ride.metrics.power) { ride.noticePedalling() }
         .onContinuousHover { _ in
             lastActivity = .now
             withAnimation { showsControls = true }

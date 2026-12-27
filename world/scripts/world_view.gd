@@ -5,6 +5,7 @@ extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
 const Scatter := preload("res://scripts/ground_cover.gd")
+const FilmScript := preload("res://scripts/film.gd")
 
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING,
@@ -54,6 +55,9 @@ var last_tile := 0
 ## Started by Zephyr to draw into its window: the native extension hides this one and shares the layer it draws into.
 var embedded := OS.get_environment("ZEPHYR_WORLD_EMBED") == "1"
 var surface_sent := false
+## Tiles built since the ride began, reported to Zephyr as they change for its loading progress.
+var tiles_built := 0
+var tiles_reported := 0
 
 
 func _ready() -> void:
@@ -121,6 +125,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.TILE:
 			_add_tile(p)
 			last_tile = frames
+			tiles_built += 1
 		LinkReaderScript.VIEW:
 			# Points and Zephyr's scale; the hidden window's own screen scale turns them into the pixels drawn.
 			var size := Vector2(p.f32(), p.f32())
@@ -329,9 +334,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 			var finish := p.u8()
 			var cover := p.u8()
 			_finish(m, finish, sheen, coat)
+			# A renderer that dresses the riders itself is sent their parts' paint without the meshes.
 			var arrays := p.mesh()
-			if arrays.is_empty():
-				continue
 			# The generated body wears the kit itself, with a helmet and glasses grown to its own head.
 			if dressed and cover in RiderBody.DRESSED:
 				kit[cover] = m
@@ -348,7 +352,7 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 				elif finish == Finish.PLAIN:
 					bottle = m.albedo_color
 				continue
-			if bike and k in [1, 2, 3]:
+			if bike and k in [1, 2, 3] or arrays.is_empty():
 				continue
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
@@ -430,7 +434,12 @@ func _send_surface() -> void:
 		get_window().mode = Window.MODE_MAXIMIZED
 	var payload := PackedByteArray([0, 0, 0, 0])
 	payload.encode_u32(0, int(context))
-	link.put_data(LinkReaderScript.reply(LinkReaderScript.Reply.SURFACE, payload))
+	_reply(LinkReaderScript.Reply.SURFACE, payload)
+
+
+func _reply(type: int, payload: PackedByteArray) -> void:
+	if link.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+		link.put_data(LinkReaderScript.reply(type, payload))
 
 
 func _add_veil() -> void:
@@ -449,10 +458,14 @@ func _process(_delta: float) -> void:
 	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
 		create_tween().tween_property(veil, "color:a", 0.0, 0.6).finished.connect(veil.get_parent().queue_free)
 		veil = null
+		_reply(LinkReaderScript.Reply.READY, PackedByteArray())
 	if link.get_status() != StreamPeerTCP.STATUS_NONE:
 		link.poll()
 		var status := link.get_status()
 		if status == StreamPeerTCP.STATUS_CONNECTED:
+			if not linked:
+				var dresses := RiderBody.available() and BikeModel.available()
+				_reply(LinkReaderScript.Reply.DRESSING, PackedByteArray([1 if dresses else 0]))
 			linked = true
 			if not surface_sent:
 				_send_surface()
@@ -460,49 +473,16 @@ func _process(_delta: float) -> void:
 			if available > 0:
 				reader.feed(link.get_data(available)[1])
 				_drain()
+			if tiles_built != tiles_reported:
+				tiles_reported = tiles_built
+				var count := PackedByteArray([0, 0, 0, 0])
+				count.encode_u32(0, tiles_built)
+				_reply(LinkReaderScript.Reply.PROGRESS, count)
 		elif linked or status == StreamPeerTCP.STATUS_ERROR:
 			# Zephyr has gone (the ride ended or the app quit): so does the renderer.
 			get_tree().quit()
-	if film != "" and frames == 300:
-		var stats := {}
-		for n in find_children("*", "GeometryInstance3D", true, false):
-			var key: String = n.get_class() + ":" + str(n.get_parent().name).left(18)
-			var surf := 0
-			if n is MeshInstance3D and n.mesh:
-				surf = n.mesh.get_surface_count()
-			elif n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
-				surf = n.multimesh.mesh.get_surface_count()
-				var verts := 0
-				for i in n.multimesh.mesh.get_surface_count():
-					verts += n.multimesh.mesh.surface_get_array_len(i)
-				var vk: String = "verts:" + n.multimesh.mesh.resource_name + str(verts)
-				if not stats.has(vk):
-					stats[vk] = [0, 0, 0]
-				stats[vk][0] += n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
-				stats[vk][1] = verts
-				stats[vk][2] += (n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count) * verts
-			if not stats.has(key):
-				stats[key] = [0, 0, 0]
-			stats[key][0] += 1
-			stats[key][1] += surf
-			stats[key][2] += 1 if n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 0
-		var out := FileAccess.open(film.path_join("stats.txt"), FileAccess.WRITE)
-		for k in stats:
-			out.store_line("%s %s" % [k, str(stats[k])])
-		out.close()
-	if film != "" and frames % 120 == 0:
-		var log := FileAccess.open(film.path_join("fps.txt"), FileAccess.READ_WRITE if FileAccess.file_exists(film.path_join("fps.txt")) else FileAccess.WRITE)
-		log.seek_end()
-		var vp := get_viewport().get_viewport_rid()
-		RenderingServer.viewport_set_measure_render_time(vp, true)
-		log.store_line("%d %.1f %d cpu %.1f gpu %.1f prims %d" % [frames, Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vp),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-		log.close()
-	if film != "" and linked and frames % 6 == 0 and OS.get_environment("ZEPHYR_WORLD_FILM_STILLS") != "0":
-		var still := get_viewport().get_texture().get_image()
-		still.resize(960, 540)
-		still.save_jpg(film.path_join("%06d.jpg" % frames), 0.85)
+	if film != "":
+		FilmScript.record(self, film, frames, linked)
 	if shot_path != "" and frames == shot_frame:
 		get_viewport().get_texture().get_image().save_png(shot_path)
 		get_tree().quit()

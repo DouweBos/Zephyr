@@ -43,6 +43,7 @@ struct RemoteTests {
         let app = AppSession.mock()
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
         await app.rideWorkoutNow(template: template, session: nil)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         let (hub, outbox) = hub(app)
         await hub.receive("H")

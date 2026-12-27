@@ -21,6 +21,13 @@ nonisolated enum WorldLink {
     enum Reply: UInt8 {
         /// The id of the layer it draws into, for a `CALayerHost`; 0 when it draws in a window of its own.
         case surface = 1
+        /// Straight after connecting: 1 when it dresses the riders with its own bodies and bikes, so their parts' meshes
+        /// needn't be sent, only how each is painted.
+        case dressing
+        /// How many tiles it has built since the ride began (u32), as they change.
+        case progress
+        /// The tiles round the rider are in and its cover is lifting: the ride can begin.
+        case ready
     }
 
     /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
@@ -94,9 +101,10 @@ nonisolated enum WorldLink {
     }
 
     /// A rider and their bike, piece by piece, each with its painted parts, after their build and frame size (its pieces'
-    /// transforms already carry that scale); sent once per rider.
+    /// transforms already carry that scale); sent once per rider. Without `meshes`, for a renderer that dresses the
+    /// riders itself, the parts go empty: the meshes are most of a ride's stream.
     @MainActor
-    static func rider(_ index: Int, _ avatar: RiderAvatar) -> Data {
+    static func rider(_ index: Int, _ avatar: RiderAvatar, meshes: Bool = true) -> Data {
         var out = Writer()
         out.u8(UInt8(index))
         out.u8(UInt8(avatar.build.rawValue))
@@ -111,7 +119,7 @@ nonisolated enum WorldLink {
                 out.u8(surface.sheen ? 1 : 0)
                 out.u8(surface.finish.rawValue)
                 out.u8(UInt8(surface.cover?.rawValue ?? 255))
-                out.mesh(mesh)
+                out.mesh(meshes ? mesh : WorldMesh())
             }
         }
         return out.message(.rider)

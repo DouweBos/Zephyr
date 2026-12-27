@@ -22,10 +22,13 @@ struct RideWorldView: View {
     var title = "Zephyr Ride"
     /// The ride itself, rather than a still: on the Mac it also drives Zephyr World when that's available.
     var isRide = false
+    /// How far the world has got, as it changes: Zephyr World loading, or the built-in world ready at once.
+    var onLoad: (WorldLoad) -> Void = { _ in }
     @State private var scene: WorldScene?
     #if os(macOS)
     @State private var zephyrWorld: ZephyrWorld?
     @State private var worldPhase: ZephyrWorld.Phase?
+    @State private var worldLoad: WorldLoad?
     #endif
     /// Zephyr World is drawing the ride, so this view stops drawing it too and only keeps the island streaming.
     @State private var handedOff = false
@@ -53,6 +56,10 @@ struct RideWorldView: View {
                         scene.root.isEnabled = !drawn
                     }
                     if phase != worldPhase { worldPhase = phase }
+                    if let load = zephyrWorld?.load.rounded, load != worldLoad {
+                        worldLoad = load
+                        onLoad(load)
+                    }
                     #endif
                 }
             }
@@ -68,13 +75,18 @@ struct RideWorldView: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
-        #if os(macOS)
         .onAppear {
-            guard isRide, ZephyrWorld.isAvailable else { return }
-            let world = ZephyrWorld()
-            world.start()
-            zephyrWorld = world
+            #if os(macOS)
+            if isRide, ZephyrWorld.isAvailable {
+                let world = ZephyrWorld()
+                world.start()
+                zephyrWorld = world
+                return
+            }
+            #endif
+            onLoad(.ready)
         }
+        #if os(macOS)
         .onDisappear {
             zephyrWorld?.stop()
             zephyrWorld = nil
@@ -113,15 +125,18 @@ extension RideWorldView {
     }
 }
 
-/// What the ride screen shows under the HUD while Zephyr World starts, as dark as the renderer's own cover.
+/// What the ride screen shows under the loading card while Zephyr World starts, as dark as the renderer's own cover.
 struct OpeningWorldCover: View {
     var body: some View {
-        ZStack {
-            Theme.World.cover
-            ProgressView()
-                .controlSize(.large)
-                .accessibilityLabel("Opening Zephyr World")
-        }
+        Theme.World.cover.accessibilityHidden(true)
+    }
+}
+
+extension WorldLoad {
+    /// To the percent, so the loading card redraws as it moves rather than every frame.
+    var rounded: WorldLoad {
+        if case let .building(fraction) = self { return .building((fraction * 100).rounded() / 100) }
+        return self
     }
 }
 

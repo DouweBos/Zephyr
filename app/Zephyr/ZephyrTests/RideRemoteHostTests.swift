@@ -16,6 +16,7 @@ struct RideRemoteHostTests {
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                    route: route, startM: 0)
         app.startZephyrRide(route: route, workout: matched)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         #expect(ride.remoteStatus.phase == .ready)
 
@@ -49,6 +50,7 @@ struct RideRemoteHostTests {
     @Test func turnsFromThePhoneSteerAFreeRide() throws {
         let app = AppSession.mock()
         app.startZephyrRide(route: AppSession.freeRideStart.route)
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         ride.perform(.turn(.left))
         let junction = try #require(ride.remoteStatus.junction)
@@ -60,6 +62,7 @@ struct RideRemoteHostTests {
         let app = AppSession.mock()
         #expect(app.rideRemoteMessage == .idle)
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.zephyrRide?.worldLoading(.ready)
         guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(status.title == "Polder Loop")
     }

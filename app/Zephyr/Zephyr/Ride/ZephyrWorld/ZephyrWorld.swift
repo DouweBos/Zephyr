@@ -23,6 +23,9 @@ final class ZephyrWorld {
     }
 
     private(set) var phase = Phase.starting
+    /// Tiles the renderer has built, and whether it has said the road round the rider is in.
+    private var tilesBuilt = 0
+    private var isReady = false
     private var listener: NWListener?
     private var connection: NWConnection?
     private var process: Process?
@@ -32,9 +35,19 @@ final class ZephyrWorld {
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrWorld")
 
     static let godot = URL(fileURLWithPath: "/Applications/Godot.app/Contents/MacOS/Godot")
-    /// The renderer connects once its models are loaded and its impostors baked, about 20 s on an M4 Pro; a slower Mac
-    /// or a cold disk gets three times that before the ride falls back to the built-in world.
+    /// The renderer connects once its models are loaded, about a second; a cold first launch gets a minute before the
+    /// ride falls back to the built-in world.
     static let connectTimeout: Duration = .seconds(60)
+    /// Connected but never saying the road is in (a stalled stream): the ride goes ahead on whatever it shows.
+    static let readyTimeout: Duration = .seconds(90)
+
+    /// How far the world has got, for the ride's loading card: starting until the renderer connects, then the tiles
+    /// built of those wanted round the rider, ready once it says so (or the built-in world takes over).
+    var load: WorldLoad {
+        if isReady || phase == .gone { return .ready }
+        guard isConnected, let wanted = streamer?.wantedCount, wanted > 0 else { return .starting }
+        return .building(min(0.99, Double(tilesBuilt) / Double(wanted)))
+    }
 
     /// Godot running the project `-ZephyrWorldProject` names, else the helper bundled in the app.
     static var command: (executable: URL, arguments: [String])? {
@@ -78,6 +91,12 @@ final class ZephyrWorld {
             log.error("Zephyr World didn't connect")
             stop()
         }
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.readyTimeout)
+            guard let self, !isReady, listener === self.listener else { return }
+            log.error("Zephyr World didn't say it was ready")
+            isReady = true
+        }
     }
 
     func stop() {
@@ -111,6 +130,8 @@ final class ZephyrWorld {
         connection?.cancel()
         connection = new
         received = Data()
+        tilesBuilt = 0
+        isReady = false
         streamer?.reset()
         new.start(queue: .main)
         if let viewSize { resize(width: viewSize.size.width, height: viewSize.size.height, scale: viewSize.scale) }
@@ -123,10 +144,7 @@ final class ZephyrWorld {
             Task { @MainActor in
                 guard let self = world, connection === self.connection else { return }
                 if let data { self.received.append(data) }
-                for (type, payload) in WorldLink.replies(&self.received) where type == .surface && payload.count >= 4 {
-                    let id = payload.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
-                    self.phase = id == 0 ? .ownWindow : .surface(id)
-                }
+                for (type, payload) in WorldLink.replies(&self.received) { self.handle(type, payload) }
                 if isComplete || error != nil {
                     self.log.info("Zephyr World disconnected")
                     self.stop()
@@ -134,6 +152,20 @@ final class ZephyrWorld {
                     self.receive(on: connection)
                 }
             }
+        }
+    }
+
+    private func handle(_ type: WorldLink.Reply, _ payload: Data) {
+        let word = payload.count >= 4 ? payload.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian : nil
+        switch type {
+        case .surface:
+            if let id = word { phase = id == 0 ? .ownWindow : .surface(id) }
+        case .dressing:
+            streamer?.dresses(payload.first == 1)
+        case .progress:
+            if let count = word { tilesBuilt = Int(count) }
+        case .ready:
+            isReady = true
         }
     }
 

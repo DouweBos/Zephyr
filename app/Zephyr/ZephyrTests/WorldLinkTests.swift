@@ -34,6 +34,23 @@ struct WorldLinkTests {
         #expect(buffer == Data([1, 4]))
     }
 
+    @Test func repliesTellTheLoadingStages() {
+        var buffer = Data([2, 1, 0, 0, 0, 1, 3, 4, 0, 0, 0, 12, 0, 0, 0, 4, 0, 0, 0, 0])
+        let replies = WorldLink.replies(&buffer)
+        #expect(replies.map(\.0) == [.dressing, .progress, .ready])
+        #expect(replies[0].1 == Data([1]))
+        #expect(replies[1].1.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) } == 12)
+        #expect(buffer.isEmpty)
+    }
+
+    @Test func aRendererThatDressesItsRidersGetsThemLean() {
+        let avatar = RiderAvatar(kit: RiderAvatar.Kit(build: .rouleur))
+        let full = WorldLink.rider(0, avatar), lean = WorldLink.rider(0, avatar, meshes: false)
+        // Same header and parts, no geometry: the paint still goes so the kit is right.
+        #expect(lean[5] == 0 && lean[6] == full[6])
+        #expect(lean.count * 20 < full.count)
+    }
+
     @Test func framesCarryEachRidersStanding() {
         let frame = WorldLink.Frame(camera: matrix_identity_float4x4, fieldOfView: 50,
                                     riders: [[matrix_identity_float4x4], []], standing: [0.75, 0], sprint: [0.5, 0])

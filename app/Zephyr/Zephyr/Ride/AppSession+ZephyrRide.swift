@@ -49,7 +49,7 @@ extension AppSession {
                                      workout: workout, template: workout == nil ? nil : pending?.template,
                                      session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
                                      profile: training.profile, trainer: trainer,
-                                     history: SegmentHistory(activities: training.activities))
+                                     history: SegmentHistory(activities: training.activities), world: .starting)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         zephyrRide = ride
     }

@@ -10,6 +10,7 @@ struct ZephyrRideSegmentTests {
     private func rideTheSprint(_ app: AppSession, power: Double) throws -> ZephyrRideSession {
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "harbour-crit")))
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: power)
         ride.start()
@@ -52,6 +53,7 @@ struct ZephyrRideSegmentTests {
         app.openZephyrRide(template: template)
         app.startZephyrRide(route: route, workout: RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp,
                                                                 physics: app.ridePhysics, route: route, startM: 0))
+        app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 200)
         ride.start()

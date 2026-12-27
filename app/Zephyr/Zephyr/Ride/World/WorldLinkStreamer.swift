@@ -1,8 +1,9 @@
 // Ride/World/WorldLinkStreamer.swift
 // Zephyr
 //
-// Feeds Zephyr World as the ride goes: the models and riders when it connects, the tiles round the rider as they come
-// into range (built off the main actor), removals for those left behind, and a frame per update.
+// Feeds Zephyr World as the ride goes: the models when it connects, the riders once it says how it dresses them, the
+// tiles round the rider as they come into range (built off the main actor), removals for those left behind, and a
+// frame per update.
 
 import Foundation
 import ZephyrKit
@@ -13,8 +14,14 @@ final class WorldLinkStreamer {
     private var sent: Set<TileKey> = []
     private var building: Set<TileKey> = []
     private var introduced = false
+    /// Whether the renderer dresses the riders itself, once it has said; the riders wait for it.
+    private var dressing: Bool?
+    private var ridersSent = false
+    /// The tiles wanted round the rider at the last update, for the loading progress.
+    private(set) var wantedCount = 0
 
-    static let maxBuilds = 3
+    /// Tiles build in parallel on all but two of the cores: at the start of a ride the whole ring round the rider is due.
+    static let maxBuilds = max(3, ProcessInfo.processInfo.activeProcessorCount - 2)
 
     init(send: @escaping (Data) -> Void) {
         self.send = send
@@ -24,6 +31,13 @@ final class WorldLinkStreamer {
     func reset() {
         sent = []
         introduced = false
+        dressing = nil
+        ridersSent = false
+    }
+
+    /// The renderer's word on the riders: with its own bodies and bikes it needs only their paint.
+    func dresses(_ itself: Bool) {
+        dressing = itself
     }
 
     func update(_ scene: WorldScene, x: Double, y: Double) {
@@ -31,9 +45,13 @@ final class WorldLinkStreamer {
             introduced = true
             send(WorldLink.hello())
             WorldLink.models.forEach(send)
-            for (k, rider) in scene.riders.enumerated() { send(WorldLink.rider(k, rider)) }
+        }
+        if !ridersSent, let dressing {
+            ridersSent = true
+            for (k, rider) in scene.riders.enumerated() { send(WorldLink.rider(k, rider, meshes: !dressing)) }
         }
         let wanted = TileKey.wanted(around: x, y)
+        wantedCount = wanted.count
         let missing = wanted.subtracting(sent).subtracting(building)
             .sorted { ($0.level, hypot($0.center.x - x, $0.center.y - y)) < ($1.level, hypot($1.center.x - x, $1.center.y - y)) }
         for key in missing.prefix(max(0, Self.maxBuilds - building.count)) {

@@ -1,0 +1,80 @@
+// Ride/LoadingWorldCard.swift
+// Zephyr
+//
+// What a ride shows while its world loads: how far Aeolia has got, and a start that waits for it.
+
+import SwiftUI
+
+struct LoadingWorldCard: View {
+    let load: WorldLoad
+    let title: String
+    let startsWhenReady: Bool
+    let start: () -> Void
+    let close: () -> Void
+
+    private var stage: String {
+        switch load {
+        case .starting: "Starting Zephyr World"
+        case .building: "Building the island round you"
+        case .ready: "Ready"
+        }
+    }
+
+    private var fraction: Double? {
+        if case let .building(value) = load { return value }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text("Loading Aeolia").font(.title2.bold()).foregroundStyle(Theme.textPrimary)
+                Text(title).font(.rowTitle).foregroundStyle(Theme.textSecondary)
+            }
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                if let fraction {
+                    ProgressView(value: fraction).tint(Theme.accent)
+                } else {
+                    ProgressView().progressViewStyle(.linear).tint(Theme.accent)
+                }
+                HStack {
+                    Text(stage).font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    if let fraction { Text("\(Int(fraction * 100))%").font(.monoCaption).foregroundStyle(Theme.textSecondary) }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(stage), \(Int((fraction ?? 0) * 100)) percent")
+            Text(startsWhenReady ? "Your ride starts as soon as the road is in."
+                 : "The clock starts when you do: press Start or start pedalling once the road is in.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Spacing.md) {
+                Button(action: start) {
+                    Label(startsWhenReady ? "Starting when ready" : "Start when ready", systemImage: "play.fill")
+                        .padding(.horizontal, Theme.Spacing.sm)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(startsWhenReady)
+                Spacer()
+                GlassIconButton(symbol: "xmark", label: "Close", action: close)
+            }
+        }
+        .padding(Theme.Spacing.xl)
+        .frame(maxWidth: 420)
+        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+    }
+}
+
+#Preview("Loading Aeolia, building") {
+    LoadingWorldCard(load: .building(0.42), title: "Col du Vent", startsWhenReady: false, start: {}, close: {})
+        .padding(40)
+        .background(Theme.World.cover)
+}
+
+#Preview("Loading Aeolia, starting when ready") {
+    LoadingWorldCard(load: .starting, title: "Free ride", startsWhenReady: true, start: {}, close: {})
+        .padding(40)
+        .background(Theme.World.cover)
+}
