@@ -106,12 +106,13 @@ struct RideRemoteSnapshotTests {
         let card = RideWorkoutCard(player: try #require(ride.player), steps: try #require(ride.template).steps(for: .indoor),
                                    ftp: ride.ftp, intervalAverage: 231)
         ride.finish()
-        let views: [(String, AnyView, CGSize)] = [
-            ("ride-workout-card", AnyView(card.padding().background(Theme.World.sky)), CGSize(width: 820, height: 200)),
-            ("ride-summary-workout", AnyView(RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) {}
-                .padding().background(Theme.World.sky)), CGSize(width: 760, height: 420))
+        let summary = RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) {}
+        let views: [String: AnyView] = [
+            "ride-workout-card": AnyView(card.padding().background(Theme.World.sky)),
+            "ride-summary-workout": AnyView(summary.padding().background(Theme.World.sky))
         ]
-        for (name, view, size) in views {
+        for (name, view) in views {
+            let size = name == "ride-workout-card" ? CGSize(width: 820, height: 200) : CGSize(width: 760, height: 420)
             let host = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
             host.frame = CGRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()
