@@ -134,7 +134,7 @@ Status: observed
 | Town variety: house types, church, market square, harbour | planned |
 | Landmarks: the Seven Mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, sprint and climb arches, harbour boats | built |
 | Vineyards ground cover | planned |
-| Climb islands and bridges | ground, roads, bridges and routes built; bridge structures and island scenery in progress |
+| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery (forest to the tree line, kilometre stones, hairpin signs, summit stations), training on steady stretches; a kerbless lane for the Koppenberg still to come |
 | Bridges, viaduct, tunnel on Aeolia | planned |
 
 ## Rules
