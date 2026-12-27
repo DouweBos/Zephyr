@@ -113,6 +113,20 @@ static func road_material() -> ShaderMaterial:
 		"pavers_rough": "red_brick_floor/red_brick_floor_rough_2k.jpg",
 		"concrete_albedo": "concrete_floor_02/concrete_floor_02_diff_1k.jpg",
 		"concrete_normal": "concrete_floor_02/concrete_floor_02_nor_gl_1k.jpg",
+		"cobble_albedo": "cobblestone_floor_001/cobblestone_floor_001_diff_2k.jpg",
+		"cobble_normal": "cobblestone_floor_001/cobblestone_floor_001_nor_gl_2k.jpg",
+		"cobble_rough": "cobblestone_floor_001/cobblestone_floor_001_rough_2k.jpg",
+		"cobble_height": "cobblestone_floor_001/cobblestone_floor_001_disp_2k.jpg",
+		"gravel_albedo": "rocky_trail_02/rocky_trail_02_diff_2k.jpg",
+		"gravel_normal": "rocky_trail_02/rocky_trail_02_nor_gl_2k.jpg",
+		"gravel_height": "rocky_trail_02/rocky_trail_02_disp_2k.jpg",
+		"plank_albedo": "weathered_planks/weathered_planks_diff_2k.jpg",
+		"plank_normal": "weathered_planks/weathered_planks_nor_gl_2k.jpg",
+		"plank_rough": "weathered_planks/weathered_planks_rough_2k.jpg",
+		"plank_height": "weathered_planks/weathered_planks_disp_2k.jpg",
+		"brick_albedo": "brick_pavement/brick_pavement_diff_2k.jpg",
+		"brick_normal": "brick_pavement/brick_pavement_nor_gl_2k.jpg",
+		"brick_height": "brick_pavement/brick_pavement_disp_2k.jpg",
 	})
 
 

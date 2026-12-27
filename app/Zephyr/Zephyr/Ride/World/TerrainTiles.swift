@@ -145,14 +145,8 @@ nonisolated enum TerrainTiles {
         return mesh
     }
 
-    /// Road surface across, metres from the centre: the bevel down to the verge, a low concrete kerb outside each cycle
-    /// lane (drop below zero is raised), the lanes' edges and the centre line.
-    static let across: [(offset: Double, drop: Double)] = {
-        let hw = WorldMap.roadHalfWidth
-        let right: [(offset: Double, drop: Double)] = [(3, 0), (hw - 0.07, 0), (hw - 0.05, -0.1), (hw + 0.22, -0.1),
-                                                       (hw + 0.25, -0.07), (hw + 2.28, -0.07), (hw + 2.32, 0.05), (hw + 2.7, 0.3)]
-        return right.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right
-    }()
+    /// The asphalt road's cross-section, for scenery that lines it.
+    static let across = RoadProfile.across(.asphalt)
 
     /// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
     static func roads(_ key: TileKey, map: WorldMap) -> WorldMesh {
@@ -196,6 +190,7 @@ nonisolated enum TerrainTiles {
                               elevationM: p1.elevationM + (p2.elevationM - p1.elevationM) * t)
         }
         var previousRow: [UInt32] = []
+        var previousSurface: RoadSurface?
         let steps = (start...end).flatMap { i in (0..<(i == end ? 1 : ribbonSteps)).map { (i, Double($0) / Double(ribbonSteps)) } }
         for step in steps {
             let here = point(step.0, step.1)
@@ -205,11 +200,25 @@ nonisolated enum TerrainTiles {
             // Right of travel in island coordinates: (dy, -dx).
             let rx = dy / length, ry = -dx / length
             let along = (Double(step.0) + step.1) * Route.spacing
-            let row = across.map { column -> UInt32 in
-                let x = here.x + rx * column.offset, y = here.y + ry * column.offset
-                return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
-                                   SIMD2(Float(max(-7.2, min(7.2, column.offset))), Float(along)))
+            let surface = road.surface(at: along), columns = RoadProfile.blended(road, at: along)
+            func row(_ surface: RoadSurface) -> [UInt32] {
+                columns.map { column -> UInt32 in
+                    let x = here.x + rx * column.offset, y = here.y + ry * column.offset
+                    return mesh.vertex(world(x, y, here.elevationM + layer - column.drop), [0, 1, 0],
+                                       SIMD2(RoadProfile.packedU(offset: column.offset, surface: surface), Float(along)))
+                }
             }
+            // Where the surface changes the row is laid twice, so no triangle blends two surfaces' ids.
+            if let previousSurface, previousSurface != surface, !previousRow.isEmpty {
+                let closing = row(previousSurface)
+                for c in 0..<(closing.count - 1) {
+                    mesh.triangle(previousRow[c], previousRow[c + 1], closing[c + 1])
+                    mesh.triangle(previousRow[c], closing[c + 1], closing[c])
+                }
+                previousRow = []
+            }
+            previousSurface = surface
+            let row = row(surface)
             if !previousRow.isEmpty {
                 for c in 0..<(row.count - 1) {
                     let p0 = previousRow[c], p1 = previousRow[c + 1], q0 = row[c], q1 = row[c + 1]

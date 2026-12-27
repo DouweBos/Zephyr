@@ -29,7 +29,12 @@ struct WorldRenderSnapshotTests {
         View("alpine-climb", "col-du-vent", 11_000, .chase),
         View("coast", "lighthouse-loop", 9000, .chase),
         View("village", "harbour-loop", 200, .side),
-        View("hairpin", "col-du-vent", 9500, .chase)
+        View("hairpin", "col-du-vent", 9500, .chase),
+        View("cobbles", "polder-classic", 2900, .chase),
+        View("bricks", "polder-classic", 900, .chase),
+        View("boardwalk", "polder-classic", 24_700, .chase),
+        View("gravel", "pinewood-gravel", 4200, .chase),
+        View("gravel-side", "pinewood-gravel", 4200, .side)
     ]
 
     @Test(arguments: views.map(\.name))
