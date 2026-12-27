@@ -19,7 +19,8 @@ let package = Package(
     .library(name: "ZephyrKit", targets: ["ZephyrKit"]),
   ],
   targets: [
-    .target(name: "ZephyrKit", path: "Sources/ZephyrKit", swiftSettings: swiftSettings),
+    .target(name: "ZephyrKit", path: "Sources/ZephyrKit", resources: [.copy("Resources/Climbs")],
+            swiftSettings: swiftSettings),
     .testTarget(
       name: "ZephyrKitTests",
       dependencies: ["ZephyrKit"],

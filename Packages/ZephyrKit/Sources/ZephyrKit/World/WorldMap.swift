@@ -14,6 +14,8 @@ nonisolated public struct RoadHit: Sendable {
   public let side: Double
   /// The road's direction there, radians counter-clockwise from east.
   public let heading: Double
+  /// Which road, by id.
+  public let road: Int
 }
 
 /// Aeolia: the island's ground, roads and junctions, generated on the device the same way every time.
@@ -22,6 +24,10 @@ nonisolated public final class WorldMap: Sendable {
 
   public let junctions: [Junction]
   public let roads: [Road]
+  /// The classic climbs' islands off the coast, each joined to a coast junction by its bridge.
+  public let islands: [ClimbIsland]
+  /// Bridges carried in the air, by road id: the ground isn't raised to them.
+  public let decks: [Int: BridgeKind]
   private let index: [Int64: [SegmentRef]]
 
   struct SegmentRef: Sendable {
@@ -37,8 +43,13 @@ nonisolated public final class WorldMap: Sendable {
   static let cellM = 64.0
 
   init() {
-    junctions = RoadBuilder.junctions()
-    roads = RoadBuilder.roads(junctions: junctions)
+    let aeolia = RoadBuilder.junctions()
+    islands = ClimbIsland.all
+    junctions = aeolia + islands.flatMap(\.junctions)
+    let local = RoadBuilder.roads(junctions: aeolia)
+    let links = ClimbIsland.roads(islands, junctions: junctions, firstID: local.count)
+    roads = local + links.roads
+    decks = links.decks
     var index: [Int64: [SegmentRef]] = [:]
     for road in roads {
       for i in 0..<(road.samples.count - 1) {
@@ -73,7 +84,7 @@ nonisolated public final class WorldMap: Sendable {
       if distance < (best?.distanceM ?? Self.reachM) {
         let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
         best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
-                       heading: atan2(ey, ex))
+                       heading: atan2(ey, ex), road: ref.road)
       }
     }
     return best
@@ -81,11 +92,25 @@ nonisolated public final class WorldMap: Sendable {
 
   /// The ground with the roads cut in: level beside them, then easing back to the hillside like a cutting or bank.
   public func height(x: Double, y: Double) -> Double {
-    let raw = IslandTerrain.height(x: x, y: y)
+    let raw = terrain(x: x, y: y)
     guard let road = nearestRoad(x: x, y: y) else { return raw }
+    // Under a bridge deck the sea or the valley floor stays where it is.
+    if decks[road.road] != nil, raw < road.elevationM - 2 { return raw }
     let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, 12 + abs(raw - road.elevationM) * 1.6)
     let w = smoothstep(bank, Self.shoulderM, road.distanceM)
     return raw + (road.elevationM - 0.12 - raw) * w
+  }
+
+  /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
+  public func terrain(x: Double, y: Double) -> Double {
+    var h = IslandTerrain.height(x: x, y: y)
+    for island in islands { if let ih = island.height(x: x, y: y), ih > h { h = ih } }
+    return h
+  }
+
+  /// The climb island a point is on, if any.
+  public func island(x: Double, y: Double) -> ClimbIsland? {
+    islands.first { $0.contains(x: x, y: y) && ($0.height(x: x, y: y) ?? -1) > IslandTerrain.height(x: x, y: y) }
   }
 
   // MARK: - Getting around

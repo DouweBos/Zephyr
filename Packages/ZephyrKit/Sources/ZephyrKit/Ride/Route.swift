@@ -2,7 +2,7 @@ import Foundation
 
 /// The kind of country a route runs through, for picking one.
 nonisolated public enum RouteStyle: String, Codable, CaseIterable, Sendable, Identifiable {
-  case flats, coast, hills, alpine
+  case flats, coast, hills, alpine, classic
 
   public var id: String { rawValue }
 
@@ -12,6 +12,7 @@ nonisolated public enum RouteStyle: String, Codable, CaseIterable, Sendable, Ide
     case .coast: "Coast"
     case .hills: "Hills"
     case .alpine: "Alpine"
+    case .classic: "Classic climbs"
     }
   }
 
@@ -21,6 +22,7 @@ nonisolated public enum RouteStyle: String, Codable, CaseIterable, Sendable, Ide
     case .coast: "water.waves"
     case .hills: "mountain.2"
     case .alpine: "mountain.2.fill"
+    case .classic: "flag.pattern.checkered"
     }
   }
 }

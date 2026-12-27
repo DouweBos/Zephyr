@@ -1,0 +1,77 @@
+import Foundation
+
+/// The climb islands' junctions and roads, joined to Aeolia's network: a bridge from the bridgehead to the climb's
+/// foot, then the climb itself to its top, a dead end where free rides turn round.
+nonisolated extension ClimbIsland {
+  public var footJunction: String { "\(id)-foot" }
+  public var topJunction: String { "\(id)-top" }
+  /// The town or hamlet the climb starts from, as its side is named.
+  public var footName: String {
+    climb.side.hasPrefix("from ") ? String(climb.side.dropFirst(5)) : climb.side
+  }
+
+  var junctions: [Junction] {
+    let r = road
+    return [
+      Junction(id: footJunction, name: footName, x: r[0].x, y: r[0].y, elevationM: r[0].elevationM),
+      Junction(id: topJunction, name: climb.name, x: r[r.count - 1].x, y: r[r.count - 1].y,
+               elevationM: r[r.count - 1].elevationM),
+    ]
+  }
+
+  /// Bridges and climbs for every island, numbered on from `firstID`, with which roads are decks in the air.
+  static func roads(_ islands: [ClimbIsland], junctions: [Junction], firstID: Int) -> (roads: [Road], decks: [Int: BridgeKind]) {
+    var roads: [Road] = [], decks: [Int: BridgeKind] = [:]
+    for island in islands {
+      guard let head = junctions.first(where: { $0.id == island.bridgehead }) else { continue }
+      let climb = island.road
+      let bridgeID = firstID + roads.count
+      roads.append(island.bridge(from: head, to: climb, id: bridgeID))
+      if island.bridge.isDeck { decks[bridgeID] = island.bridge }
+      var up = Road(id: firstID + roads.count, name: "\(island.climb.name) \(island.climb.side)", from: island.footJunction,
+                    to: island.topJunction, samples: Self.even(climb))
+      let scale = up.lengthM / max(1, Self.length(climb))
+      let laid = island.climb.surfaces.map { s in
+        SurfaceStretch(startM: s.startM * scale, endM: s.endM * scale, surface: s.surface,
+                       name: s.surface == .cobbles && s.endM > Self.length(climb) * 0.4 ? island.climb.name : nil)
+      }
+      up.surfaces = SurfaceLayout.cover(laid, length: up.lengthM)
+      roads.append(up)
+    }
+    return (roads, decks)
+  }
+
+  /// The bridge: out from the bridgehead, curving to arrive in line with the climb's first metres, at an even grade.
+  func bridge(from head: Junction, to climb: [RoadSample], id: Int) -> Road {
+    let foot = climb[0], ahead = climb[min(climb.count - 1, 40)]
+    let dx = ahead.x - foot.x, dy = ahead.y - foot.y, d = max(1, hypot(dx, dy))
+    let approach = (foot.x - dx / d * 700, foot.y - dy / d * 700)
+    let middle = ((head.x + approach.0) / 2, (head.y + approach.1) / 2)
+    let line = RoadBuilder.resample(RoadBuilder.spline([(head.x, head.y), middle, approach, (foot.x, foot.y)]),
+                                    spacing: Route.spacing)
+    let heights = RoadBuilder.steadyProfile(line, start: head.elevationM, end: foot.elevationM)
+    let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
+    var road = Road(id: id, name: bridgeName, from: bridgehead, to: footJunction, samples: samples)
+    road.surfaces = SurfaceLayout.cover([], length: road.lengthM)
+    return road
+  }
+
+  static func length(_ samples: [RoadSample]) -> Double {
+    zip(samples, samples.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+  }
+
+  /// The surveyed road respaced every `Route.spacing` metres, heights following along.
+  static func even(_ samples: [RoadSample]) -> [RoadSample] {
+    let line = RoadBuilder.resample(samples.map { ($0.x, $0.y) }, spacing: Route.spacing)
+    var walked = [0.0]
+    for (a, b) in zip(samples, samples.dropFirst()) { walked.append(walked[walked.count - 1] + hypot(b.x - a.x, b.y - a.y)) }
+    let total = walked[walked.count - 1], step = total / Double(max(1, line.count - 1))
+    var k = 0
+    return line.enumerated().map { i, p in
+      let target = Double(i) * step
+      while k < walked.count - 2, walked[k + 1] < target { k += 1 }
+      let span = max(1e-9, walked[k + 1] - walked[k]), w = min(1, max(0, (target - walked[k]) / span))
+      return RoadSample(x: p.0, y: p.1, elevationM: samples[k].elevationM + (samples[k + 1].elevationM - samples[k].elevationM) * w)
+    }
+  }
+}

@@ -58,10 +58,12 @@ Classic climbs are built as islands of their own in the sea off Aeolia, one cont
 
 | Bridgehead | Direction | Bridge | Island |
 | ---------- | --------- | ------ | ------ |
-| East Bay (on the cliffs, about 560 m) | north-east | a high stone viaduct off the cliffs | a long, steady giant's climb |
-| East Cross (about 130 m) | east | a long cable-stayed bridge | an alpine climb with stacked hairpins |
-| North Bay (harbour, sea level) | north | a long bridge from the harbour mouth | a high pass with switchbacks |
-| Saltpans (tidal flats, sea level) | south-west | a causeway across the tidal flats | a short cobbled Flemish-style hill |
+| East Bay (on the cliffs, about 560 m) | north-east | the Vent Viaduct, a high stone viaduct off the cliffs, about 7 km | Mont Ventoux from Bédoin: 21.7 km at 7.5%, real heights |
+| East Cross (about 130 m) | east | the Oisans Bridge, cable-stayed, about 7.4 km | Alpe d'Huez: 13.5 km at 8.3% through 21 hairpins |
+| North Bay (harbour, sea level) | north | the North Bay Bridge from the harbour mouth, about 6.4 km | Passo dello Stelvio from Prato: 25.1 km at 7.4% through 48 hairpins |
+| Saltpans (tidal flats, sea level) | south-west | the Saltpans Causeway across the tidal flats, about 5 km | the Koppenberg: Flemish lanes, then 500 m of cobbles at 12.6% |
+
+Each island is the climb's real road and ground from OpenStreetMap and the Copernicus DEM, turned to set off away from Aeolia, fading to the seabed about 2 km from the road ([Ride simulation](../engine/ride-simulation.md), Climb islands).
 
 The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast. The streamed tiles and the snapshot map's extent grow to take in the islands.
 
@@ -116,7 +118,7 @@ Status: observed
 | Landmarks: Seven Mills, lighthouse | built (four mills, the lighthouse) |
 | Landmarks: belfry, chapel, beacon, fort, sprint banners, refuge | planned |
 | Vineyards ground cover | planned |
-| Climb islands and bridges | planned (classic climbs) |
+| Climb islands and bridges | ground, roads, bridges and routes built; bridge structures and island scenery in progress |
 | Bridges, viaduct, tunnel on Aeolia | planned |
 
 ## Rules

@@ -20,7 +20,10 @@ struct AeoliaDesignTests {
 
   @Test func theChapelWallIsTheSteepestRoad() throws {
     let wall = try #require(world.roads.first { $0.name == "Chapel Wall" })
-    let steepest = world.roads.map { road in (road.name, Self.steepest(road)) }.max { $0.1 < $1.1 }
+    // On Aeolia itself: the classic climbs off the coast keep their real, steeper ramps.
+    let islandRoads = Set(world.islands.flatMap { [$0.footJunction, $0.topJunction] })
+    let steepest = world.roads.filter { !islandRoads.contains($0.to) }.map { road in (road.name, Self.steepest(road)) }
+      .max { $0.1 < $1.1 }
     #expect(steepest?.0 == "Chapel Wall")
     #expect(Self.steepest(wall) > 0.11)
     #expect(wall.surface(at: wall.lengthM - 50) == .cobbles)

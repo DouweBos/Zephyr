@@ -22,7 +22,9 @@ struct WorldTests {
   }
 
   @Test func roadsStayRideable() {
-    for road in world.roads {
+    // Classic climbs keep their real gradients and bridges cross the sea: ClimbIslandTests covers them.
+    let islandJunctions = Set(world.islands.flatMap { [$0.footJunction, $0.topJunction] })
+    for road in world.roads where !islandJunctions.contains(road.to) {
       let grades = zip(road.samples, road.samples.dropFirst()).map { a, b in
         abs(b.elevationM - a.elevationM) / max(1, hypot(b.x - a.x, b.y - a.y))
       }
@@ -55,7 +57,7 @@ struct WorldTests {
   }
 
   @Test func everyRouteIsAClosedLoopThroughTheNetwork() throws {
-    #expect(RouteLibrary.all.count == RouteLibrary.plans.count)
+    #expect(RouteLibrary.all.count == RouteLibrary.plans.count + ClimbRoutes.all.count)
     for route in RouteLibrary.all {
       let first = try #require(route.points.first), last = try #require(route.points.last)
       #expect(route.isLoop)
@@ -95,7 +97,9 @@ struct WorldTests {
   }
 
   @Test func everyJunctionHasAWayOn() {
-    for junction in world.junctions {
+    // A classic climb's top is the one dead end: free rides turn round there.
+    let tops = Set(world.islands.map(\.topJunction))
+    for junction in world.junctions where !tops.contains(junction.id) {
       #expect(world.departures(from: junction.id).count >= 2, "\(junction.name) is a dead end")
     }
   }
