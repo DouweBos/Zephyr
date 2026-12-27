@@ -72,6 +72,22 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 23 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
+### Training in the world
+
+Every part of the world serves the training plan as well as the ride. The world is where a planned workout is ridden, so its terrain is designed and labelled for the efforts a plan prescribes ([Zephyr Ride](zephyr-ride.md), Training in the world, matches workouts to routes).
+
+| Terrain | Where on Aeolia | Serves |
+| ------- | --------------- | ------ |
+| Flat and steady, no stops | Polders, Long Dyke, Windmill Run, Mills and Marsh, the coast roads | recovery, endurance, tempo and sweet spot held at an even power |
+| Rolling | Downs, Beech Hills, Valley Circuit, Vineyard Lanes | endurance with variety, unstructured over-unders |
+| Short steep walls, 0.5–1.5 km | Cobbler's Wall, Chapel Wall, Fort Street, the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
+| Sustained climbs, 2.5–12 km | Beacon Hill (2.5 km), Col du Vent south (9 km) and north (12 km), the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
+| Flat sprint, 500 m | the Havenmouth Sprint on the Promenade | neuromuscular sprints |
+
+- **Routes carry their terrain:** each route's style, length, climbs (`Route.climbs`) and surfaces are data in ZephyrKit, so a workout can be matched to a route by terrain character and duration. New routes keep a clear character rather than mixing everything.
+- **Banners mark the efforts:** arches stand at the foot and top of each signature climb and at both ends of the sprint, so a rider can line an interval up with the terrain.
+- **ERG wins:** in a workout held in ERG the resistance comes from the workout's target, never from the gradient or the surface. Gradient and rolling resistance then only set the speed the world moves at; the road feel's vibration still plays on rough surfaces, as it adds no load. In SIM (free ride, or a workout with ERG off) the gradient and surface set the resistance.
+
 ## States
 
 Status: observed
