@@ -2,8 +2,8 @@
 // Zephyr
 //
 // The ride's sound: ZephyrKit's synth (freewheel, drivetrain, tyres by surface, wind, the country, crowds, chimes)
-// played through an AVAudioEngine, its levels read from the ride ten times a second. Plays on the device riding;
-// the iPhone remote stays silent.
+// with the CC0 recordings in Ride/Sounds layered in, played through an AVAudioEngine, its levels read from the ride
+// ten times a second. Plays on the device riding; the iPhone remote stays silent.
 
 import AVFoundation
 import SwiftUI
@@ -32,6 +32,19 @@ final class RideSound {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         try? engine.start()
+        // Decoded off the main actor; each layer stays synthesized until its recording is in.
+        Task.detached(priority: .utility) { [synth] in Self.loadRecordings(into: synth) }
+    }
+
+    nonisolated private static func loadRecordings(into synth: SoundSynth) {
+        for recording in SoundRecording.allCases {
+            let url = ["m4a", "caf"].lazy.compactMap { Bundle.main.url(forResource: recording.fileName, withExtension: $0) }.first
+            guard let url, let file = try? AVAudioFile(forReading: url),
+                  let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                  (try? file.read(into: buffer)) != nil, let channels = buffer.floatChannelData else { continue }
+            let samples = Array(UnsafeBufferPointer(start: channels[0], count: Int(buffer.frameLength)))
+            synth.load(SoundClip(samples: samples, sampleRate: file.processingFormat.sampleRate), as: recording)
+        }
     }
 
     func stop() {

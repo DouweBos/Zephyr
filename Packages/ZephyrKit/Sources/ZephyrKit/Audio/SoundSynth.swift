@@ -1,9 +1,10 @@
 import Foundation
 import Synchronization
 
-/// The ride's sound, synthesized sample by sample from `SoundLevels`: nothing recorded, so nothing to license, and
-/// every tick, stone and plank follows the speed exactly. The app's audio engine pulls stereo blocks from `render`
-/// on its audio thread while the ride sets levels and cues from the main actor.
+/// The ride's sound, rendered sample by sample from `SoundLevels`: synthesized where following the ride matters (wind
+/// rush, the chain, every tick, stone and plank at the speed), with CC0 recordings layered in for the crowds, the
+/// country, the weather, the tyres' body on rough roads and the freewheel's clicks once the app has `load`ed them. The
+/// app's audio engine pulls stereo blocks from `render` on its audio thread while the ride sets levels and cues.
 nonisolated public final class SoundSynth: Sendable {
   private struct Inbox {
     var levels = SoundLevels()
@@ -29,6 +30,12 @@ nonisolated public final class SoundSynth: Sendable {
     inbox.withLock { $0.volume = Float(min(max(volume, 0), 1)) }
   }
 
+  /// Hands over a decoded recording; from then on it plays in place of (or under) that layer's synthesized voice.
+  public func load(_ clip: SoundClip, as recording: SoundRecording) {
+    let storage = ClipStorage(clip.samples)
+    state.withLock { $0.recorded.load(storage, sampleRate: clip.sampleRate, as: recording) }
+  }
+
   public func cue(_ cue: SoundCue) {
     inbox.withLock { if $0.cues.count < 8 { $0.cues.append(cue) } }
   }
@@ -42,14 +49,22 @@ nonisolated public final class SoundSynth: Sendable {
     }
     state.withLock { synth in
       for cue in cues { synth.ring(cue) }
-      synth.render(frames: frames, levels: levels, volume: volume, left: left, right: right)
+      // In blocks no longer than the recordings' buffers.
+      var done = 0
+      while done < frames {
+        let n = min(SynthState.maxBlock, frames - done)
+        synth.render(frames: n, levels: levels, volume: volume, left: left + done, right: right + done)
+        done += n
+      }
     }
   }
 }
 
 /// Everything the synth keeps between blocks; touched only under `SoundSynth`'s lock, on the audio thread.
 nonisolated struct SynthState {
+  static let maxBlock = 512
   let rate: Float
+  var recorded: Recordings
   var noise = Noise32(seed: 0x5EED)
   // Gains, eased so changes never click.
   var freewheelGain, drivetrainGain, tyreGain, windGain, rainGain, gustGain, crowdGain, masterGain: Smoothed
@@ -79,6 +94,7 @@ nonisolated struct SynthState {
 
   init(sampleRate: Float) {
     rate = sampleRate
+    recorded = Recordings(maxFrames: Self.maxBlock, outputRate: Double(sampleRate))
     func ease(_ s: Float) -> Smoothed { Smoothed(seconds: s, sampleRate: sampleRate) }
     func filter(_ hz: Float, _ q: Float) -> SVF { SVF(cutoff: hz, q: q, sampleRate: sampleRate) }
     func strike(_ s: Float) -> Strike { Strike(seconds: s, sampleRate: sampleRate) }
@@ -126,6 +142,7 @@ nonisolated struct SynthState {
     let surface = Int(l.surface.rawValue), ambience = Int(l.ambience.rawValue)
     let stonePitch: Float = l.surface == .bricks ? 0.1 : 0.15
     let daylight = Float(l.daylight)
+    let has = fillRecordings(frames: frames, levels: l)
     for i in 0..<frames {
       let fw = freewheelGain.toward(Float(l.freewheel)), dt = drivetrainGain.toward(Float(l.drivetrain))
       let ty = tyreGain.toward(Float(l.tyres)), wi = windGain.toward(Float(l.wind))
@@ -136,9 +153,15 @@ nonisolated struct SynthState {
 
       // Freewheel: each pawl clicks on the ratchet, a short ring of steel.
       if fw > 0.0005 {
-        if pawls.tick(rate: Float(l.freewheelRate), sampleRate: rate, jitter: 0.15, noise: &noise) { pawlStrike.hit() }
-        let x = pawlStrike.next() * noise.next()
-        mono += (pawlRing.run(x).band * 0.5 + pawlRing2.run(x).band * 0.35) * fw
+        if pawls.tick(rate: Float(l.freewheelRate), sampleRate: rate, jitter: 0.15, noise: &noise) {
+          if has.clicks { recorded.click(&noise, gain: 0.6 + 0.4 * noise.unit()) } else { pawlStrike.hit() }
+        }
+        if has.clicks {
+          mono += recorded.clicks() * fw * RecordedMix.freewheel
+        } else {
+          let x = pawlStrike.next() * noise.next()
+          mono += (pawlRing.run(x).band * 0.5 + pawlRing2.run(x).band * 0.35) * fw
+        }
       }
       // Chain over the teeth: a whir pulsing with the tooth mesh, louder on each downstroke.
       if dt > 0.0005 {
@@ -163,11 +186,16 @@ nonisolated struct SynthState {
           if noise.unit() < 0.35 { rattleStrike.hit(noise.unit()) }
         }
         let stone = stoneStrike.next()
+        // Recorded cobbles and gravel give the body; the synth's strikes keep time with the speed over them.
+        let strikes = has.cobbles ? RecordedMix.cobbleStrikes : 1
         tyre += (stoneThump.run(stone * noise.next()).band * 3.2 + rattleBand.run(rattleStrike.next() * noise.next()).band * 2.2)
-          * (w2 + w4 * 0.55)
+          * (w2 * strikes + w4 * 0.55)
+        if has.cobbles { tyre += recorded.left(.cobbles, i) * RecordedMix.cobbles * w2 }
         if w3 > 0.01 {
           let c = noise.next() * (noise.unit() < 0.08 + 0.02 * min(speed, 12) ? 1 : 0.1)
-          tyre += (crunch.run(c).band * 1.2 + crunchHigh.run(c).high * 0.45) * w3
+          let crunchy = has.gravel ? RecordedMix.gravelCrunch : 1
+          tyre += (crunch.run(c).band * 1.2 + crunchHigh.run(c).high * 0.45) * w3 * crunchy
+          if has.gravel { tyre += recorded.left(.gravel, i) * RecordedMix.gravel * w3 }
         }
         if w5 > 0.01, planks.tick(rate: speed / 0.18, sampleRate: rate, jitter: 0.05, noise: &noise) { plankStrike.hit() }
         let plank = plankStrike.next() * (0.6 + 0.4 * noise.next())
@@ -199,31 +227,54 @@ nonisolated struct SynthState {
           if coast > 0.05, daylight > 0.3 { gull.gullCall(&noise) }
         }
       }
-      let song = (fields + woods * 1.3 + coast * 0.4 + pass * 0.15) * (1 - night) * 0.8
+      // Synthesized birds sing only where there's no recording of them.
+      let song = has.birds ? 0 : (fields + woods * 1.3 + coast * 0.4 + pass * 0.15) * (1 - night) * 0.8
+      if has.birds {
+        let meadow = (fields + pass * 0.2) * (1 - night) * RecordedMix.fields, wood = woods * (1 - night) * RecordedMix.woods
+        sideL += recorded.left(.fields, i) * meadow + recorded.left(.woods, i) * wood
+        sideR += recorded.right(.fields, i) * meadow + recorded.right(.woods, i) * wood
+      }
       for b in birds.indices where birds[b].isSinging {
         let s = birds[b].next(sampleRate: rate) * song
         sideL += s * (1 - birds[b].pan)
         sideR += s * birds[b].pan
       }
-      if gull.isSinging {
+      if gull.isSinging, !has.coast {
         let s = gull.next(sampleRate: rate) * coast * 0.25
         sideL += s * (1 - gull.pan)
         sideR += s * gull.pan
       }
-      if night > 0.01, fields + woods > 0.01 {
+      if night > 0.01, fields + woods > 0.01, has.night {
+        let g = night * (fields + woods) * RecordedMix.night
+        sideL += recorded.left(.night, i) * g
+        sideR += recorded.right(.night, i) * g
+      } else if night > 0.01, fields + woods > 0.01 {
         cricketPhase = (cricketPhase + 4_600 / rate).truncatingRemainder(dividingBy: 1)
         cricketGate = (cricketGate + 1.3 / rate).truncatingRemainder(dividingBy: 1)
         let chirp = cricketGate < 0.3 ? max(0, sin(cricketGate * 30 * 2 * .pi)) : 0
         mono += sin(cricketPhase * 2 * .pi) * chirp * night * (fields + woods) * 0.2
       }
       brown = brown * 0.996 + noise.next() * 0.04
-      if coast > 0.001 {
+      if coast > 0.001, has.coast {
+        sideL += recorded.left(.coast, i) * coast * RecordedMix.coast
+        sideR += recorded.right(.coast, i) * coast * RecordedMix.coast
+      } else if coast > 0.001 {
         swellPhase = (swellPhase + 0.11 / rate).truncatingRemainder(dividingBy: 1)
         let swell = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(swellPhase * 2 * .pi), 2)
         mono += sea.run(brown + noise.next() * 0.15).low * swell * coast * 0.55
       }
-      if pass > 0.001 { mono += howl.run(noise.next()).band * pass * 0.3 + brown * pass * 0.35 }
-      if woods + fields > 0.001 {
+      if pass > 0.001, has.pass {
+        sideL += recorded.left(.pass, i) * pass * RecordedMix.pass
+        sideR += recorded.right(.pass, i) * pass * RecordedMix.pass
+      } else if pass > 0.001 {
+        mono += howl.run(noise.next()).band * pass * 0.3 + brown * pass * 0.35
+      }
+      if woods + fields > 0.001, has.leaves {
+        // The recording has its own gusts; the weather's wind turns it up.
+        let g = (woods + fields * 0.35) * (0.35 + gu) * RecordedMix.leaves
+        sideL += recorded.left(.leaves, i) * g
+        sideR += recorded.right(.leaves, i) * g
+      } else if woods + fields > 0.001 {
         gustPhase = (gustPhase + 0.07 / rate).truncatingRemainder(dividingBy: 1)
         let rustle = (0.3 + 0.7 * pow(0.5 + 0.5 * sin(gustPhase * 2 * .pi), 3)) * (0.3 + gu)
         sideL += leaves.run(noise.next()).high * rustle * (woods * 0.12 + fields * 0.04)
@@ -234,14 +285,22 @@ nonisolated struct SynthState {
         mono += gustBand.run(noise.next()).low * gu * swell * 0.85
       }
       if rn > 0.001 {
-        let hiss = rainHigh.run(noise.next()).high * rn * 0.11
+        // A recorded shower in place of the hiss, with a few synthesized drops close by.
+        let hiss = has.rain ? 0 : rainHigh.run(noise.next()).high * rn * 0.11
+        if has.rain {
+          sideL += recorded.left(.rain, i) * rn * RecordedMix.rain
+          sideR += recorded.right(.rain, i) * rn * RecordedMix.rain
+        }
         if drops.tick(rate: 60 * rn, sampleRate: rate, jitter: 0.95, noise: &noise) { dropStrike.hit(noise.unit()) }
-        let drop = dropBand.run(dropStrike.next() * noise.next()).band * rn * 0.75
+        let drop = dropBand.run(dropStrike.next() * noise.next()).band * rn * 0.75 * (has.rain ? RecordedMix.drops : 1)
         sideL += hiss + drop
         sideR += hiss * 0.9 + drop * 0.3
       }
       // Crowds: many voices through the vowels' formants, swelling and falling, with clapping.
-      if cr > 0.001 {
+      if cr > 0.001, has.crowd {
+        sideL += recorded.left(.crowd, i) * cr * RecordedMix.crowd
+        sideR += recorded.right(.crowd, i) * cr * RecordedMix.crowd
+      } else if cr > 0.001 {
         if counter % 256 == 0 {
           for v in babble.indices { babble[v] = max(0, min(1, babble[v] + noise.next() * 0.25)) }
         }

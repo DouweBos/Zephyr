@@ -107,7 +107,8 @@ struct SoundscapeTests {
     #expect(woods)
   }
 
-  /// ZEPHYR_SOUND_WAVS=<folder> swift test --filter rendersScenesToListenTo: eight seconds of each scene as a wav.
+  /// ZEPHYR_SOUND_WAVS=<folder> swift test --filter rendersScenesToListenTo: eight seconds of each scene as a wav, with
+  /// the recordings in ZEPHYR_SOUND_CLIPS (see `SoundRecordingsTests.recording`) when it's set.
   @Test(.enabled(if: ProcessInfo.processInfo.environment["ZEPHYR_SOUND_WAVS"] != nil))
   func rendersScenesToListenTo() throws {
     let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["ZEPHYR_SOUND_WAVS"]))
@@ -125,6 +126,7 @@ struct SoundscapeTests {
     ]
     for (name, scene, cue) in scenes {
       let synth = SoundSynth(sampleRate: 48_000)
+      for r in SoundRecording.allCases { if let clip = SoundRecordingsTests.recording(r) { synth.load(clip, as: r) } }
       synth.set(Soundscape.levels(scene))
       var pcm = Data()
       let block = 480
