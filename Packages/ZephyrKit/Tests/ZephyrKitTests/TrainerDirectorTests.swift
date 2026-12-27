@@ -79,6 +79,26 @@ struct TrainerDirectorTests {
     #expect(player.ergWatts == target)
   }
 
+  @Test func aLowCadenceStepComesBackToErgJustUnderItsCadence() throws {
+    var player = WorkoutPlayer(template: try #require(WorkoutLibrary.template(id: "torque-3x1")), ftp: 250)
+    while player.current?.cadence != 60 { player.skipInterval() }
+    #expect(player.resumeCadence == 55)
+    for _ in 0..<3 { player.observe(power: 150, cadence: 35); player.advance() }
+    #expect(player.ergStatus == .eased)
+    // 54 rpm is short of it; 55 rpm held for 2 s brings ERG back.
+    player.observe(power: 200, cadence: 54)
+    player.observe(power: 200, cadence: 55)
+    #expect(player.ergStatus == .eased)
+    player.observe(power: 200, cadence: 55)
+    #expect(player.ergStatus == .holding)
+  }
+
+  @Test func aStepWithoutACadenceComesBackAt65() throws {
+    var player = try vo2Player()
+    #expect(player.current?.cadence == nil)
+    #expect(player.resumeCadence == WorkoutPlayer.recoverCadence)
+  }
+
   @Test func aRampTestIsNeverEased() throws {
     var player = WorkoutPlayer(template: try #require(WorkoutLibrary.template(id: "test-ramp")), ftp: 250)
     while player.current?.kind != .interval { player.skipInterval() }

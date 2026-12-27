@@ -66,11 +66,20 @@ public struct WorkoutPlayer: Sendable {
   public private(set) var isErgEased = false
   private var spiralSec = 0
   private var spinSec = 0
-  /// Under `spiralCadence` for `spiralSec` seconds eases ERG; `recoverCadence` for `recoverSec` seconds brings it back.
+  /// Under `spiralCadence` for `spiralSec` seconds eases ERG; `resumeCadence` for `recoverSec` seconds brings it back.
   public static let spiralCadence = 45.0
   public static let spiralSeconds = 3
   public static let recoverCadence = 65.0
   public static let recoverSeconds = 2
+  /// How far under a prescribed cadence the legs may spin and still bring ERG back.
+  public static let recoverMargin = 5.0
+
+  /// The cadence that brings ERG back: `recoverCadence`, or just under the step's own when it asks for less (60 rpm
+  /// torque work), so a rider spinning as prescribed isn't left off ERG.
+  public var resumeCadence: Double {
+    guard let prescribed = current?.cadence else { return Self.recoverCadence }
+    return min(Self.recoverCadence, Double(prescribed) - Self.recoverMargin)
+  }
 
   /// Feeds the last second's power and cadence: guards against the ERG spiral, and on a test that ends on failure,
   /// jumps to the cool-down once the rider cracks.
@@ -119,7 +128,7 @@ public struct WorkoutPlayer: Sendable {
   private mutating func guardSpiral(cadence: Double?) {
     guard !endsOnFailure, !isPaused, let cadence else { return }
     if isErgEased {
-      spinSec = cadence >= Self.recoverCadence ? spinSec + 1 : 0
+      spinSec = cadence >= resumeCadence ? spinSec + 1 : 0
       if spinSec >= Self.recoverSeconds { isErgEased = false; spinSec = 0 }
     } else if !isErgPaused, targetWatts != nil {
       spiralSec = cadence < Self.spiralCadence ? spiralSec + 1 : 0
