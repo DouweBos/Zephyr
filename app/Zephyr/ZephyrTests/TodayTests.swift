@@ -22,7 +22,9 @@ struct TodayTests {
         let app = AppSession.mock()
         await app.weather.refresh()
         let candidates = app.training.todaysSessions + app.training.upcoming
-        let (session, _) = try #require(app.weather.flagged(in: candidates, thresholds: app.training.profile.weather).first)
+        // A week ahead always reaches the fixture's wet weekend ride, whatever weekday the tests run on.
+        let flagged = app.weather.flagged(in: candidates, thresholds: app.training.profile.weather, days: 7)
+        let (session, _) = try #require(flagged.first)
         let week = try #require(app.training.week(containing: session))
         let options = SwapAdvisor.options(for: session, in: week, profile: app.training.profile,
                                           forecast: app.weather.forecast, today: .now)
@@ -33,6 +35,18 @@ struct TodayTests {
         let reverted = try #require(app.training.session(id: session.id))
         #expect(reverted.swap == nil)
         #expect(reverted.kind == session.kind)
+    }
+
+    @Test func weatherFlagsOnlyTheNextFourDays() async {
+        let app = AppSession.mock()
+        await app.weather.refresh()
+        let candidates = app.training.todaysSessions + app.training.upcoming
+        let thresholds = app.training.profile.weather
+        let horizon = Calendar.training.startOfDay(for: .now).addingTimeInterval(4 * 86_400)
+        let soon = app.weather.flagged(in: candidates, thresholds: thresholds)
+        let week = app.weather.flagged(in: candidates, thresholds: thresholds, days: 7)
+        #expect(soon.allSatisfy { $0.0.date < horizon })
+        #expect(week.filter { $0.0.date < horizon }.map(\.0.id) == soon.map(\.0.id))
     }
 
     @Test func tiredReplanReportsChangesOrKeepsAnEasyWeek() async {

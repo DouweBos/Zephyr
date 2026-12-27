@@ -44,7 +44,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given a planned session today, when Today shows, then its card and a start button that fits the session show at the top. preview `Today`
-- [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`
+- [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, `TodayTests.swift#weatherFlagsOnlyTheNextFourDays`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`
 - [Mac] [iPhone] Given two weeks of history, when Today shows, then readiness, the fitness trend and the block's progress are filled. test `DashboardAppTests.swift#fixtureRiderHasReadinessTrendAndTotals`
 

@@ -108,16 +108,17 @@ public enum Fixtures {
     return activity
   }
 
-  /// Hourly forecast for the next ten days: rain and wind on the coming Saturday morning and tomorrow evening.
+  /// Hourly forecast for the next ten days: rain and wind on the weekend mornings of the first week (today's included,
+  /// so whatever the weekday there's a wet weekend ride ahead) and tomorrow evening.
   public static func forecast(from start: Date = .now, calendar: Calendar = .training) -> [HourlyForecast] {
     var rng = Random(state: 7)
     let first = calendar.startOfDay(for: start)
-    let saturday = calendar.nextDate(after: first, matching: DateComponents(weekday: 7), matchingPolicy: .nextTime) ?? first
+    let firstWeek = first.addingTimeInterval(7 * 86_400)
     let tomorrow = calendar.date(byAdding: .day, value: 1, to: first) ?? first
     return (0..<(24 * 10)).compactMap { hour in
       guard let date = calendar.date(byAdding: .hour, value: hour, to: first) else { return nil }
       let h = Double(calendar.component(.hour, from: date))
-      let wet = calendar.isDate(date, inSameDayAs: saturday) && (6...14).contains(h)
+      let wet = date < firstWeek && [.saturday, .sunday].contains(Weekday(date: date, calendar: calendar)) && (6...14).contains(h)
         || calendar.isDate(date, inSameDayAs: tomorrow) && (15...21).contains(h)
       let temp = 9 + 6 * sin((h - 9) / 24 * 2 * .pi) + rng.range(-1, 1)
       return HourlyForecast(
