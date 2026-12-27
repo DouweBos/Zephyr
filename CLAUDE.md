@@ -2,7 +2,7 @@
 
 A cycling coach for macOS, iPhone and iPad, built with SwiftUI: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
 
-**Agent brief.** One multiplatform target (macOS 15, iOS 18). Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+**Agent brief.** One multiplatform target (macOS 15, iOS 18). Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
 
 ## Repository layout
 

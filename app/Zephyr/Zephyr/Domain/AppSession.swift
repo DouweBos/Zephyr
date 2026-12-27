@@ -88,7 +88,10 @@ final class AppSession {
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
                      transport: any HTTPTransport = OfflineTransport()) -> AppSession {
         let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
-        let catalog = CatalogStore(api: api, cacheURL: nil, cached: MockCatalog.catalog)
+        guard let mockCatalog = MockCatalog.catalog else {
+            fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
+        }
+        let catalog = CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
         let providers: [ProviderConnection] = [
             MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
