@@ -17,6 +17,8 @@ nonisolated enum WorldLink {
         case hello = 1, model, tile, tileRemove, frame, rider, view
         /// A rider's Garage look, before their `rider`: what Zephyr World prints and paints that the parts' colours don't say.
         case look
+        /// The names over the riders, about once a second: whether they show, then each rider's name and w/kg.
+        case tags
     }
 
     /// What the renderer sends back, framed the same way.
@@ -143,6 +145,24 @@ nonisolated enum WorldLink {
         out.u8(UInt8(look.rims.millimetres))
         out.u8(look.tanWalls ? 1 : 0)
         return out.message(.look)
+    }
+
+    struct Tag: Equatable, Sendable {
+        var index: Int
+        var name: String
+        var wattsPerKg: Double
+    }
+
+    static func tags(_ tags: [Tag], shown: Bool) -> Data {
+        var out = Writer()
+        out.u8(shown ? 1 : 0)
+        out.u8(UInt8(tags.count))
+        for tag in tags {
+            out.u8(UInt8(tag.index))
+            out.string(String(tag.name.prefix(40)))
+            out.f32(Float(tag.wattsPerKg))
+        }
+        return out.message(.tags)
     }
 
     /// The size, in points, of the view the world fills, and its scale.

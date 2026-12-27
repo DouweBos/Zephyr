@@ -106,6 +106,28 @@ struct WorldLinkTests {
         try write(scene, around: route.position(at: 3000), name: "garage-rider")
     }
 
+    @Test func tagsCarryEachBotsNameAndWattsPerKg() throws {
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let scene = WorldScene()
+        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        let tags = scene.linkTags
+        #expect(tags.map(\.index) == Array(1...scene.pack.riders.count))
+        #expect(!tags.contains { $0.name.isEmpty })
+        let data = WorldLink.tags(tags, shown: false)
+        #expect(data[0] == WorldLink.Message.tags.rawValue)
+        // Shown, count, then index, name and w/kg each.
+        #expect(data[5] == 0 && data[6] == UInt8(tags.count) && data[7] == 1)
+        #expect(data.count == 7 + tags.reduce(0) { $0 + 1 + 1 + $1.name.utf8.count + 4 })
+    }
+
+    /// The group ahead with their names over them, as Zephyr World draws them from the chase camera.
+    @Test func nameTagsRecording() throws {
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let scene = WorldScene()
+        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        try write(scene, around: route.position(at: 3000), name: "name-tags", tags: true)
+    }
+
     @Test func meshesPackTight() {
         var mesh = WorldMesh()
         let a = mesh.vertex([0, 0, 0], [0, 1, 0]), b = mesh.vertex([1, 0, 0], [0, 1, 0]), c = mesh.vertex([0, 0, 1], [0, 1, 0])
@@ -159,7 +181,7 @@ struct WorldLinkTests {
         try write(scene, around: route.position(at: view.distance), name: name)
     }
 
-    private func write(_ scene: WorldScene, around here: RoutePosition, name: String) throws {
+    private func write(_ scene: WorldScene, around here: RoutePosition, name: String, tags: Bool = false) throws {
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
         for (k, rider) in scene.riders.enumerated() {
@@ -170,6 +192,7 @@ struct WorldLinkTests {
             data += WorldLink.tile(TerrainTiles.build(key))
         }
         data += WorldLink.frame(scene.linkFrame)
+        if tags { data += WorldLink.tags(scene.linkTags, shown: true) }
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try data.write(to: Self.folder.appendingPathComponent("\(name).zwl"))
     }

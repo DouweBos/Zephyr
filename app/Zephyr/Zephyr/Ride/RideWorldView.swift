@@ -21,6 +21,7 @@ struct RideWorldView: View {
     var cameraCycle = 0
     /// The rider's Garage look.
     var look: RiderLook?
+    var showsNameTags = true
     var title = "Zephyr Ride"
     /// The ride itself, rather than a still: on the Mac it also drives Zephyr World when that's available.
     var isRide = false
@@ -40,6 +41,7 @@ struct RideWorldView: View {
         RealityView { content in
             let scene = WorldScene(look: look)
             scene.ftp = ftp
+            scene.showsNameTags = showsNameTags
             content.add(scene.root)
             content.camera = .virtual
             content.renderingEffects.antialiasing = .multisample4X
@@ -77,6 +79,7 @@ struct RideWorldView: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
+        .onChange(of: showsNameTags) { scene?.showsNameTags = showsNameTags }
         .onAppear {
             #if os(macOS)
             if isRide, ZephyrWorld.isAvailable {

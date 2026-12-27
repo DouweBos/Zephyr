@@ -13,6 +13,7 @@ struct RideScreen: View {
     @State private var showsControls = true
     @State private var lastActivity = Date.now
     @State private var isFullScreen = false
+    @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -20,8 +21,8 @@ struct RideScreen: View {
             RideWorldView(route: { ride.route }, distance: { ride.distance },
                           cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                           power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                          cameraCycle: cameraCycle, look: app.training.profile.riderLook, title: ride.title, isRide: true,
-                          onLoad: { ride.worldLoading($0) })
+                          cameraCycle: cameraCycle, look: app.training.profile.riderLook, showsNameTags: showsNameTags, title: ride.title,
+                          isRide: true, onLoad: { ride.worldLoading($0) })
                 .ignoresSafeArea()
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) { app.closeZephyrRide() }
@@ -192,6 +193,8 @@ struct RideScreen: View {
                     GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
                 }
                 GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
+                GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
+                                isOn: showsNameTags) { showsNameTags.toggle() }
                 #if os(macOS)
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                 label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }

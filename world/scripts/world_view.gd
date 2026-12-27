@@ -47,6 +47,7 @@ var sprint_override := -1.0
 var bikes := {}
 ## The rider's Garage look by rider index (the app's WorldLink.look), sent before their rider; bots have none.
 var looks := {}
+var tags := NameTags.new()
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
@@ -92,6 +93,7 @@ func _ready() -> void:
 	camera.current = true
 	add_child(_sea())
 	add_child(grass)
+	add_child(tags)
 	_own_models()
 	if OS.get_environment("ZEPHYR_WORLD_DEBUG") == "terrain":
 		terrain_material.set_shader_parameter("debug_view", 1)
@@ -133,6 +135,8 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
 				"hair": p.colour(), "fade": p.colour(), "rims": p.u8(), "tan_walls": p.u8() == 1}
+		LinkReaderScript.TAGS:
+			tags.apply(p)
 		LinkReaderScript.RIDER:
 			_add_rider(p)
 		LinkReaderScript.TILE:
@@ -479,6 +483,7 @@ func _add_veil() -> void:
 func _process(_delta: float) -> void:
 	frames += 1
 	RenderingServer.global_shader_parameter_set("view_position", camera.global_position)
+	tags.follow(riders, camera, _delta)
 	# Lifted once the stream has gone quiet for half a second: the first burst of tiles round the rider is in.
 	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
 		create_tween().tween_property(veil, "color:a", 0.0, 0.6).finished.connect(veil.get_parent().queue_free)

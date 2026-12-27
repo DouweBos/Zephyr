@@ -27,7 +27,7 @@ Settings, a grouped form:
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
 3. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 4. Appearance: System, Light, Dark.
-5. Mac: Zephyr Ride, with the [Garage](garage.md) (observed) and "Full screen while riding" (on by default) and a footer saying a ride takes the whole screen and Esc leaves it.
+5. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed) and a footer saying a ride takes the whole screen, Esc leaves it, and names show each nearby rider's name and w/kg.
 6. Mac: Updates, with beta channel and Check for Updates.
 7. Show onboarding again, and the version.
 

@@ -114,15 +114,18 @@ private struct AccountSection: View {
 #if os(macOS)
 private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.ridesFullScreen) private var fullScreen = true
+    @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
 
     var body: some View {
         Section {
             NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
             Toggle("Full screen while riding", isOn: $fullScreen)
+            Toggle("Names over riders", isOn: $showsNameTags)
         } header: {
             Text("Zephyr Ride")
         } footer: {
-            Text("A ride takes the whole screen when it opens and gives it back when it ends. Esc leaves full screen.")
+            Text("A ride takes the whole screen when it opens and gives it back when it ends. Esc leaves full screen. "
+                + "Names show each nearby rider's name and w/kg over their head.")
         }
     }
 }

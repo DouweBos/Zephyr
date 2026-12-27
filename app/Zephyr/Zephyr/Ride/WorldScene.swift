@@ -18,6 +18,11 @@ final class WorldScene {
     let camera = PerspectiveCamera()
     let avatar: RiderAvatar
     let pack = Pack()
+    let nameTags = NameTags()
+    /// Names and w/kg over the riders round you (Settings and the ride's controls turn them off).
+    var showsNameTags = true
+    /// The group as last drawn, for the names Zephyr World puts over it.
+    private(set) var group: GroupRide?
     let materials = WorldMaterials()
     var cameraMode: CameraMode = .chase
     /// The rider's FTP, for telling a sprint from a hard effort; without it riders only stand on climbs.
@@ -58,6 +63,7 @@ final class WorldScene {
         root.addChild(camera)
         root.addChild(avatar.root)
         root.addChild(pack.root)
+        root.addChild(nameTags.root)
         root.addChild(sea())
         paintSky()
     }
@@ -125,6 +131,7 @@ final class WorldScene {
         let grade = route.smoothedGrade(at: distance, ahead: 30)
         posture.update(grade: grade, cadence: cadence, power: power, ftp: ftp, dt: Double(dt))
         pack.update(route: route, group: group, dt: dt)
+        self.group = group
 
         let up = SIMD3<Float>(0, 1, 0)
         let goal: SIMD3<Float>, look: SIMD3<Float>
@@ -150,6 +157,11 @@ final class WorldScene {
         current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
         camera.look(at: look + shake * 0.6, from: current + shake * 1.4, relativeTo: nil)
         pack.fade(from: current + shake * 1.4)
+        // Zephyr World draws its own; the built-in world's are only built while it's the one on screen.
+        if root.isEnabled {
+            nameTags.update(group: group, avatars: pack.riders.map(\.avatar), camera: camera.transformMatrix(relativeTo: nil),
+                            shown: showsNameTags, dt: dt)
+        }
         sky.position = current
         sun.position = position
     }
@@ -231,6 +243,12 @@ final class WorldScene {
 
     /// You first, then the pack.
     var riders: [RiderAvatar] { [avatar] + pack.riders.map(\.avatar) }
+
+    /// The bots' names and w/kg for Zephyr World, by their place in `riders`.
+    var linkTags: [WorldLink.Tag] {
+        guard let group else { return [] }
+        return group.bots.enumerated().map { k, bot in WorldLink.Tag(index: k + 1, name: bot.name, wattsPerKg: bot.wattsPerKg) }
+    }
 
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
