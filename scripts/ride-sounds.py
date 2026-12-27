@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds Zephyr Ride's recorded sounds from CC0 Freesound recordings: fetches each source's preview (checking the page
-still says CC0), cuts the window, cross-fades it into a seamless loop, normalises its loudness and encodes it small.
+"""Builds Zephyr Ride's recorded sounds from CC0 Freesound recordings: fetches each source's HQ preview (checking the page
+still says CC0; originals need a Freesound sign-in), cuts the window, cross-fades it into a seamless loop, normalises its loudness and encodes it small.
 
     python3 -I scripts/ride-sounds.py <downloads dir>
 
@@ -26,12 +26,19 @@ SOURCES = [
     ("rain", "jmbphilmes/200273", 2.0, 24.0, 2.0, -22, "Rain"),
     ("pass", "felix.blume/167684", 75.0, 28.0, 2.0, -20, "Wind over the pass"),
     ("gravel", "Garuda1982/524115", 10.0, 24.0, 0.4, -20, "Tyres on gravel"),
-    ("cobbles", "gecop/528158", 1.0, 20.0, 0.4, -20, "Tyres on cobbles"),
+    ("cobbles", "kalhan/482723", 165.0, 20.0, 0.4, -20, "Tyres clattering over pavers"),
     ("freewheel", "donkpow/161966", 0.0, 15.0, 0.0, -6, "Freewheel clicks (12 single pawl clicks)"),
 ]
 # Rumble (wind on the microphone, distant traffic) is cut below these at 12 dB an octave; the pass keeps its roar.
 HIGH_PASS = {"crowd": 100, "coast": 50, "fields": 150, "woods": 120, "night": 200, "leaves": 120, "rain": 80, "pass": 25,
              "gravel": 50, "cobbles": 40}
+# Second recordings mixed under a layer: source, window start (s), level against the main one (dB), what it is. The
+# pavers clatter but lack the stones' thump, which the cobble ride carries.
+BEDS = {"cobbles": ("gecop/528158", 1.0, -8, "The stones' thump under the clatter")}
+# Softens the frame's metal rattle above this (6 dB an octave) so the stones lead.
+LOW_PASS = {"cobbles": 6000}
+# Limiter knee and ceiling for layers of sharp transients, which AAC would otherwise push over 0 dBFS.
+LIMIT = {"cobbles": (0.35, 0.6)}
 CLICKS, CLICK_S = 12, 0.03
 
 
@@ -49,10 +56,10 @@ def get(url, binary=False):
 
 
 def fetch(source, downloads):
-    sid = source.split("/")[1]
+    user, sid = source.split("/")
     path, meta_path = os.path.join(downloads, sid + ".mp3"), os.path.join(downloads, sid + ".json")
     if not os.path.exists(meta_path):
-        page = get(f"https://freesound.org/people/{source}/sounds/{sid}/")
+        page = get(f"https://freesound.org/people/{user}/sounds/{sid}/")
         licences = set(re.findall(r"creativecommons\.org/[a-z/]+/[0-9.]+", page))
         if licences != {CC0}:
             raise SystemExit(f"{source} is not CC0: {licences}")
@@ -79,6 +86,20 @@ def high_pass(x, hz):
         prev_x = v
         y[i] = prev_y
     return y
+
+
+def low_pass(x, hz):
+    a = np.exp(-2 * np.pi * hz / RATE)
+    y = np.empty_like(x)
+    prev = 0.0
+    for i, v in enumerate(x):
+        prev = (1 - a) * v + a * prev
+        y[i] = prev
+    return y
+
+
+def rms(x):
+    return np.sqrt(np.mean(x ** 2))
 
 
 def loop(x, start, length, fade):
@@ -109,11 +130,11 @@ def clicks(x, start, length):
     return np.concatenate(bank)
 
 
-def normalise(x, rms_db):
+def normalise(x, rms_db, knee=0.89, ceiling=0.99):
     x = x * (10 ** (rms_db / 20) / np.sqrt(np.mean(x ** 2)))
-    # A gentle limit over -1 dBFS for the odd shout or gust.
-    over = np.abs(x) > 0.89
-    x[over] = np.sign(x[over]) * (0.89 + 0.1 * np.tanh((np.abs(x[over]) - 0.89) / 0.1))
+    # A gentle limit for the odd shout or gust.
+    over = np.abs(x) > knee
+    x[over] = np.sign(x[over]) * (knee + (ceiling - knee) * np.tanh((np.abs(x[over]) - knee) / (ceiling - knee)))
     return x
 
 
@@ -136,9 +157,10 @@ def main():
     credits = ["# Zephyr Ride's recorded sounds", "",
                "Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under "
                "[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by "
-               "`scripts/ride-sounds.py`; credited here though CC0 asks for none.", "",
+               "`scripts/ride-sounds.py` from each recording's HQ preview (128 kbps MP3), since Freesound serves originals only "
+               "after sign-in; credited here though CC0 asks for none.", "",
                "| File | What | Source | Author | Licence |", "| --- | --- | --- | --- | --- |"]
-    for layer, source, start, length, fade, rms, what in SOURCES:
+    for layer, source, start, length, fade, rms_db, what in SOURCES:
         path, meta = fetch(source, downloads)
         x = decode(path)
         if layer == "freewheel":
@@ -146,11 +168,21 @@ def main():
             file = "ride-freewheel.caf"
         else:
             x = high_pass(high_pass(x, HIGH_PASS[layer]), HIGH_PASS[layer])
-            write("ride-" + layer, normalise(loop(x, start, length, fade), rms), compressed=True)
+            if layer in LOW_PASS:
+                x = low_pass(x, LOW_PASS[layer])
+            out = loop(x, start, length, fade)
+            if layer in BEDS:
+                bed_source, bed_start, bed_db, _ = BEDS[layer]
+                bed = decode(fetch(bed_source, downloads)[0])
+                bed = loop(high_pass(high_pass(bed, HIGH_PASS[layer]), HIGH_PASS[layer]), bed_start, length, fade)
+                out = out + bed * (rms(out) / rms(bed) * 10 ** (bed_db / 20))
+            write("ride-" + layer, normalise(out, rms_db, *LIMIT.get(layer, (0.89, 0.99))), compressed=True)
             file = f"ride-{layer}.m4a"
-        user, sid = source.split("/")
-        credits.append(f"| `{file}` | {what} | [{meta['title']}](https://freesound.org/people/{user}/sounds/{sid}/) | "
-                       f"{user} | CC0 1.0 |")
+        for credited, about in [(source, what)] + ([(BEDS[layer][0], BEDS[layer][3])] if layer in BEDS else []):
+            user, sid = credited.split("/")
+            title = fetch(credited, downloads)[1]["title"]
+            credits.append(f"| `{file}` | {about} | [{title}](https://freesound.org/people/{user}/sounds/{sid}/) | "
+                           f"{user} | CC0 1.0 |")
         print(layer, "done")
     open(os.path.join(OUT, "CREDITS.md"), "w").write("\n".join(credits) + "\n")
 

@@ -1,6 +1,6 @@
 # Zephyr Ride's recorded sounds
 
-Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by `scripts/ride-sounds.py`; credited here though CC0 asks for none.
+Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by `scripts/ride-sounds.py` from each recording's HQ preview (128 kbps MP3), since Freesound serves originals only after sign-in; credited here though CC0 asks for none.
 
 | File | What | Source | Author | Licence |
 | --- | --- | --- | --- | --- |
@@ -13,5 +13,6 @@ Field recordings from [Freesound](https://freesound.org), each dedicated to the 
 | `ride-rain.m4a` | Rain | [Rain light 2 (rural)](https://freesound.org/people/jmbphilmes/sounds/200273/) | jmbphilmes | CC0 1.0 |
 | `ride-pass.m4a` | Wind over the pass | [Strong wind blowing in the plain in Anatolia (Turkey)](https://freesound.org/people/felix.blume/sounds/167684/) | felix.blume | CC0 1.0 |
 | `ride-gravel.m4a` | Tyres on gravel | [bicycle tires on dirt road or gravel](https://freesound.org/people/Garuda1982/sounds/524115/) | Garuda1982 | CC0 1.0 |
-| `ride-cobbles.m4a` | Tyres on cobbles | [cobblestones.wav](https://freesound.org/people/gecop/sounds/528158/) | gecop | CC0 1.0 |
+| `ride-cobbles.m4a` | Tyres clattering over pavers | [Rickety Fixie Bicycle Ride](https://freesound.org/people/kalhan/sounds/482723/) | kalhan | CC0 1.0 |
+| `ride-cobbles.m4a` | The stones' thump under the clatter | [cobblestones.wav](https://freesound.org/people/gecop/sounds/528158/) | gecop | CC0 1.0 |
 | `ride-freewheel.caf` | Freewheel clicks (12 single pawl clicks) | [Bike freewheel 1.wav](https://freesound.org/people/donkpow/sounds/161966/) | donkpow | CC0 1.0 |
