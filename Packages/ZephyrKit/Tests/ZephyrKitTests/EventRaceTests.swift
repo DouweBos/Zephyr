@@ -122,7 +122,9 @@ struct EventRaceTests {
     let event = RideEvent(id: "summit", kind: .race, name: "Summit Showdown", start: .now, routeID: route.id, laps: 1, fieldSize: 20,
                           finish: .summit)
     #expect(event.isSummitFinish && abs(event.distanceM - top) < 1)
-    let group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: 230, at: 0, seed: 5)
+    // Joined as the app joins it: the pen behind the route's start, so the line is at the top.
+    let pen = GroupRide.penAheadM(count: event.fieldSize)
+    let group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: 230, at: -pen, seed: 5)
     #expect(group.run?.isSummitFinish == true && abs((group.run?.finishM ?? 0) - top) < 1)
     // Its load: the climb raced to the top by the duration curve, about an hour for a C rider.
     let load = try #require(EventLoadEstimate.estimate(event, ftp: 230, kg: 72))

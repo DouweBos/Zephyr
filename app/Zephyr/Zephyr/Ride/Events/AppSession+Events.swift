@@ -50,7 +50,9 @@ extension AppSession {
         zephyrRidePartner = nil
         zephyrRideWorkout = template.map { ($0, fit.session) }
         select(.zephyrRide)
-        startZephyrRide(route: route, workout: workout, template: template, session: fit.session, startM: 0, event: event)
+        // A race's pen stands behind the route's start, so the line, and a summit finish, fall where the route puts them.
+        let pen = event.kind == .race ? GroupRide.penAheadM(count: event.fieldSize) : 0
+        startZephyrRide(route: route, workout: workout, template: template, session: fit.session, startM: -pen, event: event)
         let toStart = event.start.timeIntervalSince(.now)
         zephyrRide?.openPen(seconds: penSeconds ?? max(0, toStart), session: event.kind == .groupWorkout ? nil : fit.session)
     }

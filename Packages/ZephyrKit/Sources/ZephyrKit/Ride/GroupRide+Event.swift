@@ -73,6 +73,8 @@ nonisolated extension GroupRide {
   public static let finaleShare = 1.1
   public static let chaseShare = 1.08
   public static let leadOutM = 400.0
+  /// Over the last 400 m the front rider sits up to this share, so the line is the sprinters' or the break's.
+  public static let leadOutShare = 0.7
   /// The neutral roll-out: the first kilometre (or 10% of a short race) at 30 km/h, as behind a race director's car, up
   /// to 80% of the field's median FTP per kilo on a climb, so nobody's dropped before the flag.
   public static let rollOutM = 1000.0
@@ -81,6 +83,7 @@ nonisolated extension GroupRide {
   /// A race's pen: rows this far apart, riders this far apart across the right half of the road, you halfway back.
   public static let penRowM = 2.0
   public static let penSpacingM = 0.9
+  static let penColumns = 3
   /// Climbers attack over the last 500 m of a KOM, sprinters go from 300–150 m out, and everyone left with a quarter of
   /// their reserve sprints from 450 m before the finish.
   static let komAttackM = 500.0
@@ -144,7 +147,7 @@ nonisolated extension GroupRide {
       bots[index].distance = distance + Double(places[k]) * Self.rowM
     }
     if event.kind == .race, let lead = bots.firstIndex(where: { $0.role == .pacePartner }) {
-      let spots = Self.pen(count: bots.count, route: route, at: distance)
+      let spots = Self.pen(count: bots.count, at: distance)
       for (spot, index) in zip(spots, [lead] + group) {
         bots[index].distance = spot.distance
         bots[index].lane = spot.lane
@@ -157,9 +160,10 @@ nonisolated extension GroupRide {
     riders = [riders[0]] + bots
     partnerIndex = riders.firstIndex { $0.role == .pacePartner }
     ridesYourWorkout = event.kind == .groupWorkout
-    let finish = distance + event.distanceM
-    run = EventRun(kind: event.kind, name: event.name, startM: distance, rollOutM: distance + min(Self.rollOutM, event.distanceM * 0.1),
-                   finishM: finish, fieldWkg: median)
+    // A race's line is at the pen's front, ahead of you; other events start where you are.
+    let line = distance + (event.kind == .race ? Self.penAheadM(count: bots.count) : 0)
+    run = EventRun(kind: event.kind, name: event.name, startM: line, rollOutM: line + min(Self.rollOutM, event.distanceM * 0.1),
+                   finishM: line + event.distanceM, fieldWkg: median)
     run?.isSummitFinish = event.isSummitFinish
     // The pace is tuned on a half-hour race; longer ones are ridden easier, as their load curve says.
     if let minutes = EventLoadEstimate.estimate(event, ftp: median * 75, kg: 75)?.minutes {
@@ -168,12 +172,11 @@ nonisolated extension GroupRide {
     drawnSlots = Array(1...min(Self.maxBots, riders.count - 1))
   }
 
-  /// The pen's spots front to back for `count` riders round you at `distance`: rows across the right half of the road,
+  /// The pen's spots front to back for `count` riders round you at `distance`: rows of three across the right half of the road,
   /// as many ahead of you as behind, you at your own line.
-  static func pen(count: Int, route: Route, at distance: Double) -> [(distance: Double, lane: Double)] {
-    let columns = route.halfWidth(at: distance) >= Self.twoAbreastHalfWidthM ? 3 : 2
+  static func pen(count: Int, at distance: Double) -> [(distance: Double, lane: Double)] {
+    let (columns, yourRow) = penShape(count: count)
     let rows = (count + columns) / columns
-    let yourRow = rows / 2
     var spots: [(distance: Double, lane: Double)] = []
     for row in 0..<(rows + 1) {
       for column in 0..<columns where !(row == yourRow && column == 0) {
@@ -181,6 +184,16 @@ nonisolated extension GroupRide {
       }
     }
     return Array(spots.prefix(count))
+  }
+
+  /// The pen's columns and your row (0 the front) for `count` riders.
+  static func penShape(count: Int) -> (columns: Int, yourRow: Int) {
+    (Self.penColumns, (count + Self.penColumns) / Self.penColumns / 2)
+  }
+
+  /// How far the line is ahead of you in a pen of `count` riders: your rows to the front, and one more.
+  public static func penAheadM(count: Int) -> Double {
+    Double(penShape(count: max(4, count)).yourRow + 1) * penRowM
   }
 
   /// More invented riders, for fields bigger than a free ride's group.
@@ -246,7 +259,7 @@ nonisolated extension GroupRide {
       run.nextSurgeAt = time + Self.surgeGapS.lowerBound + roll(0, Int(time), 12) * (Self.surgeGapS.upperBound - Self.surgeGapS.lowerBound)
     }
     // Inside the last 400 m the front rider has done their work and leaves the line to the sprinters.
-    if run.finishM - distance < Self.leadOutM { return run.fieldWkg * 0.9 }
+    if run.finishM - distance < Self.leadOutM { return run.fieldWkg * Self.leadOutShare }
     var share = (time < run.surgeUntil ? Self.raceSurgeShare : Self.racePaceShare) * run.paceScale
     if run.finishM - distance < Self.finaleM { share *= Self.finaleShare }
     let away = riders.contains { $0.isAway && $0.role == .group && $0.distance - distance > max(you.speed, 8) * 8 && !$0.sitsUp }
