@@ -75,6 +75,7 @@ nonisolated enum TerrainTiles {
         } else {
             tile.scenery = Scenery.farScatter(key, map: map)
             Scenery.summitStations(key, map: map, into: &tile.scenery)
+            Scenery.glaciers(key, map: map, into: &tile.scenery)
         }
         return tile
     }

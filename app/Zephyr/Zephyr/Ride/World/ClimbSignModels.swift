@@ -69,10 +69,11 @@ nonisolated extension Scenery {
     static let kilometreFace = (km: (centre: SIMD3<Float>(-0.142, 0.98, 0), height: Float(0.3)),
                                 grade: (centre: SIMD3<Float>(-0.142, 0.45, 0), height: Float(0.2)))
 
-    /// A hairpin plate on two posts: white inside a red border, its number in the middle.
+    /// A hairpin plate on two posts: white inside a red border, its number in the middle, big enough to read from the
+    /// chase camera as the real ones are from the saddle.
     static let hairpinPlate: SceneryMeshes = {
         var out = SceneryMeshes()
-        let width: Float = 1.25, height: Float = 1.0, y: Float = 1.95, band: Float = 0.09
+        let width: Float = 1.7, height: Float = 1.3, y: Float = 2.1, band: Float = 0.11
         for z in [-width * 0.38, width * 0.38] { out.iron.append(.tube([0.04, -0.3, z], [0.04, y + height / 2 + 0.05, z], radius: 0.05, sides: 6)) }
         out.paint.append(.box([0, y, 0], size: [0.04, height, width]))
         for dy in [-1, 1] as [Float] { out.climbPaint.append(.box([-0.005, y + dy * (height - band) / 2, 0], size: [0.05, band, width])) }
@@ -80,5 +81,5 @@ nonisolated extension Scenery {
         return out
     }()
 
-    static let hairpinFace = (centre: SIMD3<Float>(-0.022, 1.95, 0), height: Float(0.56))
+    static let hairpinFace = (centre: SIMD3<Float>(-0.022, 2.1, 0), height: Float(0.85))
 }

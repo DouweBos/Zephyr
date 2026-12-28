@@ -26,9 +26,17 @@ nonisolated extension Scenery {
     static let villageStretches: [VillageStretch] = [
         VillageStretch(island: "ventoux-bedoin", altitudes: 0...340, mix: [.stoneHouse, .tallStoneHouse, .plasterHouse, .stoneHouse],
                        spacing: 17, forced: true),
-        VillageStretch(island: "alpe-dhuez", altitudes: 0...1700, mix: [.chalet, .chalet, .plasterHouse]),
+        // La Garde's hamlet round the sixteenth hairpin and Huez village between the sixth and fifth, built whatever the
+        // map says; elsewhere chalets stand where it says village.
+        VillageStretch(island: "alpe-dhuez", altitudes: 0...1009, mix: [.chalet, .chalet, .plasterHouse]),
+        VillageStretch(island: "alpe-dhuez", altitudes: 1010...1060, mix: [.chalet, .plasterHouse], spacing: 30, forced: true),
+        VillageStretch(island: "alpe-dhuez", altitudes: 1061...1479, mix: [.chalet, .chalet, .plasterHouse]),
+        VillageStretch(island: "alpe-dhuez", altitudes: 1480...1600, mix: [.chalet, .plasterHouse, .chalet], spacing: 20, forced: true),
+        VillageStretch(island: "alpe-dhuez", altitudes: 1601...1699, mix: [.chalet, .chalet, .plasterHouse]),
         VillageStretch(island: "alpe-dhuez", altitudes: 1700...1900, mix: [.apartments, .chalet, .apartments, .chalet], spacing: 38),
-        VillageStretch(island: "stelvio-prato", altitudes: 0...2600, mix: [.chalet, .plasterHouse]),
+        // Prato's street at the foot, then chalets where the map says village.
+        VillageStretch(island: "stelvio-prato", altitudes: 0...935, mix: [.plasterHouse, .chalet, .plasterHouse], spacing: 20, forced: true),
+        VillageStretch(island: "stelvio-prato", altitudes: 961...2600, mix: [.chalet, .plasterHouse]),
         VillageStretch(island: "stelvio-prato", altitudes: 2680...2800, mix: [.passHotel], spacing: 30, forced: true),
         VillageStretch(island: "koppenberg", altitudes: -50...200, mix: [.farmhouse, .barn], spacing: 230, forced: true)
     ]
@@ -51,6 +59,8 @@ nonisolated extension Scenery {
     private static func houses(_ stretch: VillageStretch, island: ClimbIsland, road: Road, key: TileKey, map: WorldMap,
                                into out: inout SceneryMeshes) {
         let s = road.samples, hw = road.halfWidth
+        // Houses keep clear of the chapel and the other one-offs.
+        let clearOf = oneOffs(island, road: road).filter { $0.feature != .terrace }.map { Double($0.at.i) * Route.spacing }
         for side in [1.0, -1.0] {
             var metres = 40.0 + (side > 0 ? 0 : stretch.spacing / 2), count = 0
             while metres < road.lengthM - 20 {
@@ -59,6 +69,7 @@ nonisolated extension Scenery {
                 let house = stretch.mix[pick % stretch.mix.count], size = house.size
                 defer { metres += stretch.spacing * (0.85 + Double(pick % 7) * 0.05) + Double(size.z) * (stretch.forced ? 0 : 1) }
                 count += 1
+                guard clearOf.allSatisfy({ abs($0 - metres) > 35 }) else { continue }
                 let altitude = s[i].elevationM - island.elevationShift
                 guard stretch.altitudes.contains(altitude) else { continue }
                 // The Koppenberg's farms stand back across their fields, one side then the other.
@@ -116,31 +127,42 @@ nonisolated extension Scenery {
         out.place(.broadleaf, variant: 1, broadleaf[1], transform: place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(i), scale: 1.55))
     }
 
-    /// Bédoin's café terrace, the Alpe's chapel at the sixteenth hairpin and the Stelvio's pass sign.
-    private static func climbFeatures(_ island: ClimbIsland, road: Road, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+    /// Each one-off by the sample it stands at and how far off the road's centre: Bédoin's café terrace, the Alpe's
+    /// chapel at the sixteenth hairpin and the Stelvio's pass sign. The chapel's offset is signed: it stands out on the
+    /// bend's outside, as La Garde's church does.
+    private static func oneOffs(_ island: ClimbIsland, road: Road) -> [(feature: ClimbFeature, at: (i: Int, offset: Double))] {
         let s = road.samples, hw = road.halfWidth
-        // Each one-off by the sample it stands at and how far off the road's centre.
         var spots: [(feature: ClimbFeature, at: (i: Int, offset: Double))] = []
         switch island.id {
         case "ventoux-bedoin": spots.append((.terrace, (14, hw + 4.5)))
         case "alpe-dhuez":
             if let bend = island.numberedHairpins(on: road).first(where: { $0.number == 16 }) {
-                spots.append((.chapel, (bend.hairpin.index - 4, hw + 12)))
+                spots.append((.chapel, (bend.hairpin.index, bend.hairpin.turn * (hw + 13))))
             }
         case "stelvio-prato": spots.append((.passSign, (s.count - 4, hw + 3)))
         default: break
         }
-        for (feature, (i, offset)) in spots where s.indices.contains(i) {
+        return spots
+    }
+
+    private static func climbFeatures(_ island: ClimbIsland, road: Road, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        let s = road.samples
+        for (feature, (i, offset)) in oneOffs(island, road: road) where s.indices.contains(i) {
             let p = s[i]
             guard p.x >= key.minX, p.x < key.minX + key.size, p.y >= key.minY, p.y < key.minY + key.size else { continue }
-            // On whichever side the ground lies nearest the road's height, down onto it.
+            // On whichever side the ground lies nearest the road's height and doesn't rise behind to bury it, down onto it.
             let sides = [1.0, -1.0].map { side -> (face: simd_float4x4, step: Double) in
-                let face = facingRiders(s, i, offset: side * offset)
+                let face = facingRiders(s, i, offset: side * offset), behind = facingRiders(s, i, offset: side * (offset + 6))
                 let ground = map.height(x: Double(face.columns.3.x), y: -Double(face.columns.3.z))
-                return (face, abs(ground - p.elevationM))
+                let back = map.height(x: Double(behind.columns.3.x), y: -Double(behind.columns.3.z))
+                return (face, abs(ground - p.elevationM) + max(0, back - p.elevationM - 1) * 3)
             }
-            guard var face = sides.min(by: { $0.step < $1.step })?.face else { continue }
-            if feature != .passSign {
+            guard var face = feature == .chapel ? facingRiders(s, i, offset: offset) : sides.min(by: { $0.step < $1.step })?.face
+            else { continue }
+            if feature == .chapel {
+                // On its own terrace at the road's height, its stone base built down to the slope.
+                face.columns.3.y = Float(p.elevationM - 0.2)
+            } else if feature != .passSign {
                 face.columns.3.y = Float(map.height(x: Double(face.columns.3.x), y: -Double(face.columns.3.z)) - 0.3)
             }
             out.place(.climbFeature, variant: feature.rawValue, climbFeatures[feature.rawValue], transform: face)

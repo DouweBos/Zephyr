@@ -154,7 +154,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			atmos.hello_sun(Vector3(p.f32(), p.f32(), p.f32()))
 		LinkReaderScript.MODEL:
 			var key := "%d:%d" % [p.u8(), p.u8()]
-			app_models[key] = _app_model(p, int(key.get_slice(":", 0)))
+			app_models[key] = _app_model(p, key)
 		LinkReaderScript.LOOK:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
@@ -227,7 +227,7 @@ func _own_models() -> void:
 		horizon_kinds.append(own_models[kind].map(func(m: Mesh) -> Mesh: return far_models[m]))
 
 
-func _app_model(p: LinkReaderScript.Payload, kind: int) -> ArrayMesh:
+func _app_model(p: LinkReaderScript.Payload, key: String) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for i in p.u8():
 		var part := p.text()
@@ -235,7 +235,7 @@ func _app_model(p: LinkReaderScript.Payload, kind: int) -> ArrayMesh:
 		if arrays.is_empty():
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, Climbs.material(kind, part, kind == Kind.LAMP_POST))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, Climbs.material(key, part))
 	return mesh
 
 

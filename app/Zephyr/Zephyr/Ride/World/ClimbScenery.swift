@@ -48,18 +48,19 @@ nonisolated extension Scenery {
             let s = road.samples, hw = road.halfWidth
             for (bend, number) in island.numberedHairpins(on: road) {
                 // On the outside of the bend as riders come into it, facing them.
-                let at = max(0, bend.index - 2)
+                let at = max(0, bend.index - 3)
                 guard inTile(s[at]) else { continue }
-                let face = facingRiders(s, at, offset: bend.turn * (hw + 2.0))
+                let face = facingRiders(s, at, offset: bend.turn * (hw + 1.4))
                 out.place(.hairpinSign, hairpinPlate, transform: face)
                 placeGlyphs(String(number), centre: hairpinFace.centre, height: hairpinFace.height, face: face, into: &out)
             }
         }
         snowWalls(key, map: map, into: &out)
         summitStations(key, map: map, into: &out)
+        glaciers(key, map: map, into: &out)
     }
 
-    /// Old snow ploughed back into walls on the uphill side of the Stelvio's road above 2600 m, in broken stretches.
+    /// Old snow ploughed back into walls on the uphill side of the Stelvio's road above 2550 m, nearly unbroken.
     static func snowWalls(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         guard let island = map.islands.first(where: { $0.id == "stelvio-prato" }), key.minX < island.maxX, key.minX + key.size > island.minX,
               key.minY < island.maxY, key.minY + key.size > island.minY,
@@ -68,8 +69,8 @@ nonisolated extension Scenery {
         for metres in stride(from: 0, to: road.lengthM - 60, by: 3.2) {
             let i = Int(metres / Route.spacing), s = road.samples[i]
             guard s.x >= key.minX, s.x < key.minX + key.size, s.y >= key.minY, s.y < key.minY + key.size,
-                  s.elevationM - island.elevationShift > 2600,
-                  Noise.fbm(metres / 90, 0.5, octaves: 2, seed: 0x5B) > -0.1 else { continue }
+                  s.elevationM - island.elevationShift > 2550,
+                  Noise.fbm(metres / 90, 0.5, octaves: 2, seed: 0x5B) > -0.45 else { continue }
             let next = road.samples[min(road.samples.count - 1, i + 1)], heading = atan2(next.y - s.y, next.x - s.x)
             let right = (x: sin(heading), y: -cos(heading))
             func ground(_ side: Double) -> Double { map.height(x: s.x + right.x * (hw + 8) * side, y: s.y + right.y * (hw + 8) * side) }

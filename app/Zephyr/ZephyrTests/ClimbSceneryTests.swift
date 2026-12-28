@@ -120,19 +120,62 @@ struct ClimbDressingTests {
         #expect(try features("stelvio-prato") == [Scenery.ClimbFeature.passSign.rawValue])
     }
 
+    @Test func theAlpesChapelStandsClearOnHairpinSixteenAtTheRoadsHeight() throws {
+        let (alpe, road) = try island("alpe-dhuez")
+        let bend = try #require(alpe.numberedHairpins(on: road).first { $0.number == 16 })
+        let apex = road.samples[bend.hairpin.index]
+        let placed = scenery(along: road, wide: true)
+        let chapel = try #require(placed.first { $0.kind == .climbFeature })
+        let at = SIMD2(Double(chapel.transform.columns.3.x), -Double(chapel.transform.columns.3.z))
+        #expect(hypot(at.x - apex.x, at.y - apex.y) < 30, "on the bend")
+        #expect(abs(Double(chapel.transform.columns.3.y) - apex.elevationM) < 1, "at the road's height")
+        let houses = placed.filter { $0.kind == .climbHouse }.map { SIMD2(Double($0.transform.columns.3.x), -Double($0.transform.columns.3.z)) }
+        #expect(!houses.contains { simd_distance($0, at) < 30 }, "no house over it")
+    }
+
     @Test func theStelvioHasLowParapetsAndSnowWallsUpTop() throws {
         let (stelvio, road) = try island("stelvio-prato")
         let placed = scenery(along: road, from: 0.85, to: 1)
         let parapets = placed.filter { $0.kind == .parapet }
         #expect(!parapets.isEmpty && parapets.allSatisfy { $0.variant == 3 || $0.variant == 1 }, "knee-high stone")
         let banks = placed.filter { $0.kind == .snowBank }
-        #expect(banks.count > 20)
-        #expect(banks.allSatisfy { Double($0.transform.columns.3.y) - stelvio.elevationShift > 2590 })
+        #expect(banks.count > 150, "nearly unbroken along the top hairpins")
+        #expect(banks.allSatisfy { Double($0.transform.columns.3.y) - stelvio.elevationShift > 2540 })
+    }
+
+    @Test func theStelviosGlaciersComeDownBesideThePass() throws {
+        let tongues = ClimbGlaciers.tongues
+        #expect(tongues.count >= 2)
+        #expect(tongues.allSatisfy { $0.count >= 10 && $0[0].z > $0[$0.count - 1].z }, "narrowing to a snout")
+        let head = try #require(tongues.first?.first)
+        #expect(ClimbGlaciers.onIce(x: head.x, y: head.y))
+        let far = TileKey(level: 3, x: Int(floor(head.x / 4096)), y: Int(floor(head.y / 4096)))
+        var out = SceneryMeshes()
+        Scenery.glaciers(far, map: map, into: &out)
+        #expect(out.instances.filter { $0.kind == .serac }.count > 20, "seen from afar")
+    }
+
+    @Test func snowLiesOnTheStelviosNorthSlopesWithASharpEdge() throws {
+        let (stelvio, road) = try island("stelvio-prato")
+        let top = road.samples[road.samples.count - 1]
+        var shares: [Double] = [], north = 0.0, south = 0.0, northCount = 0.0, southCount = 0.0
+        for dx in stride(from: -1200.0, through: 1200, by: 40) {
+            for dy in stride(from: -1200.0, through: 1200, by: 40) {
+                let x = top.x + dx, y = top.y + dy, altitude = map.height(x: x, y: y) - stelvio.elevationShift
+                guard (2500...2800).contains(altitude) else { continue }
+                let share = ClimbGlaciers.snow(x: x, y: y, altitude: altitude, map: map)
+                shares.append(share)
+                let fall = map.height(x: x, y: y - 10) - map.height(x: x, y: y + 10)
+                if fall > 4 { north += share; northCount += 1 } else if fall < -4 { south += share; southCount += 1 }
+            }
+        }
+        #expect(north / max(northCount, 1) > 0.5 && north / max(northCount, 1) > 2 * south / max(southCount, 1))
+        #expect(Double(shares.filter { $0 > 0.05 && $0 < 0.95 }.count) < Double(shares.count) * 0.1, "a sharp edge")
     }
 
     @Test func theVentouxSummitRoadIsWalledBothSides() throws {
         let (_, road) = try island("ventoux-bedoin")
-        let walls = scenery(along: road, from: 0.975, to: 0.995).filter { $0.kind == .parapet && $0.variant == 3 }
+        let walls = scenery(along: road, from: 0.975, to: 0.995).filter { $0.kind == .parapet && $0.variant == 4 }
         #expect(walls.count > 100)
     }
 }

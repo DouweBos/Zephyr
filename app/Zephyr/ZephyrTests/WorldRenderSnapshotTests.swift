@@ -88,21 +88,25 @@ struct WorldRenderSnapshotTests {
         View("alpe-foot", "alpe-dhuez", up("alpe-dhuez", 0.3), .chase),
         View("alpe-hairpin-sign", "alpe-dhuez", up("alpe-dhuez", 1.095), .chase),
         View("alpe-la-garde", "alpe-dhuez", up("alpe-dhuez", 3.36), .chase),
-        View("alpe-huez", "alpe-dhuez", up("alpe-dhuez", 8.8), .chase),
+        View("alpe-huez", "alpe-dhuez", up("alpe-dhuez", 9.25), .chase),
+        View("alpe-chapel", "alpe-dhuez", up("alpe-dhuez", 3.47), .high),
         View("alpe-top", "alpe-dhuez", up("alpe-dhuez", 13.2), .chase),
         View("stelvio-foot", "stelvio-prato", up("stelvio-prato", 0.5), .chase),
         View("stelvio-snow", "stelvio-prato", up("stelvio-prato", 23.6), .high),
+        View("stelvio-glacier", "stelvio-prato", up("stelvio-prato", 22.41), .chase),
         View("koppenberg-lane", "koppenberg", up("koppenberg", 0.6), .chase),
         View("koppenberg-steep", "koppenberg", up("koppenberg", 1.25), .chase)
     ]
 
-    /// Route metres `km` up a classic climb from its foot (negative: back toward the bridgehead), where its route first
-    /// reaches the foot.
+    /// Route metres `km` up a classic climb's road from its foot (negative: back toward the bridgehead), where its route
+    /// first passes that point of the road.
     static func up(_ id: String, _ km: Double) -> Double {
-        guard let island = WorldMap.aeolia.islands.first(where: { $0.id == id }), let route = RouteLibrary.route(id: id) else { return 0 }
-        let foot = island.road[0]
-        let reached = route.points.first { hypot($0.x - foot.x, $0.y - foot.y) < 15 }?.distanceM ?? 0
-        return reached + km * 1000
+        let map = WorldMap.aeolia
+        guard let island = map.islands.first(where: { $0.id == id }), let route = RouteLibrary.route(id: id),
+              let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { return 0 }
+        let target = road.samples[min(road.samples.count - 1, Int(max(0, km) * 1000 / Route.spacing))]
+        let reached = route.points.first { hypot($0.x - target.x, $0.y - target.y) < 15 }?.distanceM ?? 0
+        return reached + min(0, km) * 1000
     }
 
     @Test(arguments: views.map(\.name))

@@ -15,12 +15,12 @@ Status: observed
 2. **Summit arches:** climb segment arches are a fuller original summit finish: two lattice towers wrapped in white with red dots, a lattice gantry carrying a deep white banner with red dots and bands, a red roundel with a white peak on each face, between the arch's flags. Sprint arches keep their green banner.
 3. **Climb villages** (`ClimbVillages.swift`): houses of the climb's own country along stretches of its road, set square to it, their corners clear of every road:
    - **Ventoux:** Bédoin's first 340 m, stone and plastered houses with tiled roofs and shutters close along both sides, a plane tree beside every other one, and a café terrace (umbrellas and tables) on the street.
-   - **Alpe d'Huez:** chalets (stone ground floor, timber storey with a balcony, broad roof) round Huez in the first 1.7 km, then the ski station's apartment blocks and chalets near the top; a stone chapel with its bell tower above hairpin 16, as La Garde's church stands.
-   - **Stelvio:** chalets and plastered houses at Prato, then the pass: big stone-based hotels at the top and beyond it, and an original pass sign at the top with its height.
+   - **Alpe d'Huez:** chalets (stone ground floor, timber storey with a balcony, broad roof) round the foot in the first 1 km, La Garde's chalets and plastered houses close along both sides at 1.01–1.06 km, Huez's at 1.48–1.6 km, then the ski station's apartment blocks and chalets near the top; a stone chapel with its bell tower on the outside of hairpin 16, at the road's height on its own stone terrace with no house within 35 m, as La Garde's church stands.
+   - **Stelvio:** Prato's chalets and plastered houses close along both sides for the first 935 m, then the pass: big stone-based hotels at the top and beyond it, and an original pass sign at the top with its height.
    - **Koppenberg:** Flemish brick farmhouses and barns set back among the fields.
-4. **Ventoux:** the forest middle as before; above Chalet Reynard (1,400 m) the ground is bare white limestone scree, the ground cover nearly gone (96% of grass, flowers and shrubs skipped on the island's rock); the last 650 m walled both sides in knee-high dry stone; past the top an original weather station: a two-storey block, a white drum tower with a gallery and dome, and a red-and-white banded mast with dishes and an antenna. The wind strengthens above Chalet Reynard to 11 m/s more at the top (`SummitWind`), so trees sway, flags stream and the wind sounds harder.
-5. **Alpe d'Huez:** the 21 hairpins numbered 21 at the foot down to 1 at the top (`ClimbIsland.numberedHairpins`), each with an original plate on the outside of the bend before it: white with a red border, the number in black. The hairpin crowds stay.
-6. **Stelvio:** low dry-stone parapets along the pass's drops; snow walls (cut banks 1.7–2.6 m high) along the uphill side of the top hairpins above 2,600 m; snow patches on the ground from 2,550 m, thickening toward the top, and the island's glaciers and snowfields white.
+4. **Ventoux:** the forest middle as before; above Chalet Reynard (1,400 m) the ground is bare white limestone scree, the ground cover nearly gone (96% of grass, flowers and shrubs skipped on the island's rock); the last 650 m walled both sides in knee-high pale limestone blocks; past the top an original weather station: a two-storey block, a white drum tower with a gallery and dome, and a red-and-white banded mast with dishes and an antenna. The wind strengthens above Chalet Reynard to 11 m/s more at the top (`SummitWind`), so trees sway, flags stream and the wind sounds harder.
+5. **Alpe d'Huez:** the 21 hairpins numbered 21 at the foot down to 1 at the top (`ClimbIsland.numberedHairpins`), each with an original plate on the outside of the bend just before it, readable from the chase camera: 1.7 × 1.3 m on two posts, its centre 2.1 m up, white with a red border, the number in black. The hairpin crowds stay.
+6. **Stelvio:** low grey granite-block parapets along the pass's drops; snow walls (cut banks 1.2–1.9 m high), bright and a touch blue, nearly unbroken along the uphill side of the top hairpins above 2,550 m; old snow on the ground from about 2,350 m on north-facing slopes and most of it above 2,800 m, south faces barer, with a sharp edge against the rock and off faces steeper than about 55° (`ClimbGlaciers.snow`); up to three glacier tongues (`ClimbGlaciers.tongues`) from the summits 450–1,400 m off the upper road, each following the fall line down to about 2,400 m and narrowing to a snout, chosen so riders see their lower ice from the road, white underfoot and broken into blue seracs 10–30 m high, drawn out to the far tiles.
 7. **Koppenberg:** a narrow kerbless lane (`RoadClass.lane`) between hedges and fields; its cobbles as before; both verges of its steepest 180 m packed with fans, knots every 30 m, heard as the hairpin crowds are.
 8. **The HUD** reads the kilometre boards: on a climb kilometre, the profile's line says "5 km to the top, this km 9%".
 
@@ -33,7 +33,7 @@ Status: observed
 | Below a climb's first board | The HUD's climb line as before ("Climb: 2.4 km at 6%") |
 | On a climb kilometre | "5 km to the top, this km 9%"; the next board ahead reads the same |
 | Ventoux above Chalet Reynard | White scree, no trees, wind rising |
-| Stelvio above 2,600 m | Snow walls and snow on the ground |
+| Stelvio above 2,550 m | Snow walls, snow on the north slopes, glacier tongues and seracs on the skyline |
 | Far away (bridges, other islands) | Villages as painted blocks, the weather station in its place |
 
 ## Rules
@@ -46,13 +46,16 @@ Status: observed
 - [Mac] Given a kilometre stone, when it's dressed, then its numbers stand on its face. test `ClimbSceneryTests.swift#kilometreStonesReadTheirNumbers`
 - [Mac] Given each climb island, when its tiles are built, then its own village stands on it (stone houses at Bédoin, chalets and blocks on the Alpe, chalets and hotels on the Stelvio, farms on the Koppenberg). test `ClimbSceneryTests.swift#eachClimbHasItsOwnVillage`
 - [Mac] Given the one-offs (Bédoin's terrace, the Alpe's chapel, the Stelvio's pass sign), when the islands are built, then each stands on its own climb. test `ClimbSceneryTests.swift#theOneOffsStandOnTheirClimbs`
+- [Mac] Given the Alpe's chapel, when it's placed, then it stands on hairpin 16 at the road's height with no house over it. test `ClimbSceneryTests.swift#theAlpesChapelStandsClearOnHairpinSixteenAtTheRoadsHeight`
 - [Mac] Given the Ventoux, when its top is built, then the weather station stands just past it, on the Ventoux only, and the last of the road is walled both sides. test `ClimbSceneryTests.swift#theVentouxsWeatherStationStandsJustPastItsTop`, test `ClimbSceneryTests.swift#theVentouxSummitRoadIsWalledBothSides`
-- [Mac] Given the Stelvio, when its edges are built, then the pass has low stone parapets and snow walls stand above 2,590 m. test `ClimbSceneryTests.swift#theStelvioHasLowParapetsAndSnowWallsUpTop`
+- [Mac] Given the Stelvio, when its edges are built, then the pass has low stone parapets and nearly unbroken snow walls stand above 2,550 m. test `ClimbSceneryTests.swift#theStelvioHasLowParapetsAndSnowWallsUpTop`
+- [Mac] Given the Stelvio, when its glaciers are traced, then at least two tongues narrow down to a snout, their heads on the ice, with seracs out to the far tiles. test `ClimbSceneryTests.swift#theStelviosGlaciersComeDownBesideThePass`
+- [Mac] Given the Stelvio's ground at 2,500–2,800 m, when its snow is laid, then the north slopes are mostly snow, more than twice the south's, with hardly any ground half-covered. test `ClimbSceneryTests.swift#snowLiesOnTheStelviosNorthSlopesWithASharpEdge`
 - [Mac] Given the Koppenberg, when its road is laid, then it's a lane and the mountain climbs two-lane passes. test `LandmarkTests.swift#theKoppenbergIsAKerblessLaneAndThePassesTwoLaneRoads`
 - [Mac] Given the Koppenberg's steepest 180 m, when life is placed, then six knots of fans pack both verges and play as crowds. test `LifeTests.swift#theKoppenbergsSteepestCobblesArePackedWithFans`
 - [Mac] Given the Ventoux, when the rider climbs past Chalet Reynard, then the wind rises to 11 m/s more at the top, and nowhere else. test `LandmarkTests.swift#theWindRisesAboveChaletReynardOnTheVentouxOnly`
 - [Mac] Given SIM or ERG, when the summit wind rises, then resistance doesn't change: the wind is seen and heard only (the trainer is never sent wind), SIM still following the gradient and ERG the workout. no coverage: the trainer has no wind path (observed)
-- [Mac] Given Zephyr World, when it draws the climbs, then Bédoin's stone houses are photographed stone (`old_stone_wall`), the brick farms brick, roofs tiled, the snow walls snow, the Ventoux's top pale limestone scree and the Stelvio's top snow. no coverage: checked by hand with `WorldRenderSnapshotTests` and `WorldLinkTests.swift#chosenRecordings` stills (observed)
+- [Mac] Given Zephyr World, when it draws the climbs, then Bédoin's stone houses are photographed stone (`old_stone_wall`), the brick farms brick, roofs tiled, the parapets and summit walls photographed stone blocks (`white_sandstone_blocks_02`, pale limestone on the Ventoux, grey granite on the Stelvio), the snow walls and snowfields blue-white snow, the seracs bluer, glossier ice, the Ventoux's top pale limestone scree, and steep faces textured from the side by the face's own normal with no stripes down them. no coverage: checked by hand with `WorldRenderSnapshotTests` and `WorldLinkTests.swift#chosenRecordings` stills (observed)
 
 ### Decided
 
@@ -84,7 +87,6 @@ Status: observed
 
 ## Open questions
 
-- Real glacier geometry in the Stelvio's backdrop, rather than snow painted on the ground? Owner: Douwe.
 - Modelled assets (Blender) for the chapel, chalets and weather station in Zephyr World, in place of the app's models? Owner: Douwe.
 
 ## Implementations
@@ -98,5 +100,8 @@ Status: observed
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbVillages.swift`
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbScenery.swift`
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbGround.swift`
+- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbGlaciers.swift`
+- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/RoadEdges.swift`
 - Mac: `world/scripts/climbs.gd`
 - Mac: `world/shaders/clay.gdshader`
+- Mac: `world/shaders/terrain.gdshader`

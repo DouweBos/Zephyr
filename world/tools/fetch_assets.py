@@ -36,6 +36,7 @@ TEXTURES = [
     ("castle_brick_07", "1k", ["Diffuse", "nor_gl", "Rough"]),
     # The classic climbs' rubble-stone houses, chapel and pass hotels.
     ("old_stone_wall", "1k", ["Diffuse", "nor_gl", "Rough"]),
+    ("white_sandstone_blocks_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
     # Road surfaces: setts for the cobbled sectors, compacted gravel with loose stones for gravel tracks, weathered
     # deck planks, clay klinkers; each with its height map for parallax.
     ("cobblestone_floor_001", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),

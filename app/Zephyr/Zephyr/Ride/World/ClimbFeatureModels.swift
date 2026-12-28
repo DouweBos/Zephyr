@@ -15,12 +15,14 @@ nonisolated extension Scenery {
 
     static let climbFeatures: [SceneryMeshes] = [alpineChapel(), cafeTerrace(), passSign()]
     /// Two heights of snow bank, 3 m along x, its cut face toward the road at -z.
-    static let snowBanks: [SceneryMeshes] = [snowBank(height: 1.7), snowBank(height: 2.6)]
+    static let snowBanks: [SceneryMeshes] = [snowBank(height: 1.2), snowBank(height: 1.9)]
 
     /// A stone nave along x under a clay roof, a square bell tower at its -x end with a slated spire.
     private static func alpineChapel() -> SceneryMeshes {
         var out = SceneryMeshes()
         out.rock.append(.box([1.5, 2.2, 0], size: [12, 5.4, 7]))
+        // The terrace it stands on, walled down to the slope below.
+        out.rock.append(.box([-0.5, -5.6, 0], size: [17, 11, 10]))
         out.roof.append(roofAlongX([1.5, 4.9, 0], width: 7, length: 12, rise: 3.0))
         for end: Float in [-1, 1] {
             var gable = WorldMesh()

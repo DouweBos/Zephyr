@@ -19,6 +19,8 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case digit
     /// The classic climbs' houses (Scenery.ClimbHouse), near and far, their one-offs and the Stelvio's snow banks.
     case climbHouse, farClimbHouse, climbFeature, snowBank
+    /// The Stelvio glaciers' broken ice (Scenery.seracs).
+    case serac
 }
 
 nonisolated struct SceneryInstance: Sendable {

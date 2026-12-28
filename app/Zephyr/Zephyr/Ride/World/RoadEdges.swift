@@ -9,8 +9,9 @@ import simd
 import ZephyrKit
 
 nonisolated extension Scenery {
-    /// Along +x: a stone parapet block, a wooden barrier bay, a low coast wall, a low stone parapet.
-    static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall(), lowParapet()]
+    /// Along +x: a stone parapet block, a wooden barrier bay, a low coast wall, a low stone parapet (grey granite), and the
+    /// same in white limestone (Zephyr World tells them apart by variant).
+    static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall(), lowParapet(), lowParapet()]
     static let snowPole = makeSnowPole()
 
     /// 2.4 m of mortared stone with a capping course, a 0.6 m gap to the next so water drains off the road.
@@ -116,7 +117,8 @@ nonisolated extension Scenery {
             let hairpin = bends.first { abs($0.metres - metres) < 35 }
             for side in [1.0, -1.0] {
                 if metres > summitWall || hairpin?.outside == side {
-                    put(.parapet, variant: metres > summitWall ? 3 : stone, parapets[metres > summitWall ? 3 : stone], e,
+                    let v = metres > summitWall ? 4 : stone
+                    put(.parapet, variant: v, parapets[v], e,
                         offset: hw + 0.55, side: side, into: &out)
                     continue
                 }
