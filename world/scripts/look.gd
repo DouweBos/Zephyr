@@ -43,7 +43,7 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 2.4
 	env.ambient_light_energy = 0.8
-	env.ssil_enabled = true
+	# No SSIL: SDFGI carries the bounce light, and SSIL added a millisecond for no visible change.
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
 	# Cells fine enough to resolve a narrow street: its shaded side then gets the sky above and the sunlit facade opposite.
