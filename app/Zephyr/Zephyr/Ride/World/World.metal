@@ -506,7 +506,13 @@ void photoSolidSurface(realitykit::surface_parameters params) {
 void plasterSurface(realitykit::surface_parameters params) {
     float4 c = params.uniforms().custom_parameter();
     half lum = clamp(dot(triplanarPhoto(params, 2.6), half3(0.3h, 0.59h, 0.11h)), 0.2h, 0.45h);
-    finish(params, half3(c.rgb) * lum, half(c.a));
+    // Houses' fronts in Zephyr World's limewashes (look.gd's FACADES), multiplying the wall colour; uv.y 1 marks them.
+    const half3 washes[8] = {half3(1.12h, 1.12h, 1.1h), half3(1.08h, 1.0h, 0.82h), half3(1.1h, 0.86h, 0.56h),
+                             half3(1.08h, 0.83h, 0.78h), half3(0.8h, 0.9h, 1.0h), half3(0.86h, 0.96h, 0.76h),
+                             half3(1.02h, 0.72h, 0.56h), half3(0.76h, 0.74h, 0.71h)};
+    float2 uv = params.geometry().uv0();
+    half3 wash = uv.y > 0.5 ? washes[clamp(int(uv.x + 0.5), 0, 7)] : half3(1.0h);
+    finish(params, half3(c.rgb) * wash * lum, half(c.a));
 }
 
 /// Clay tiles down the roof's slopes (uv in metres: u along the ridge, v down the slope); trim without uv is plain.

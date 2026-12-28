@@ -68,8 +68,19 @@ nonisolated struct SceneryMeshes: Sendable {
 
     /// A model placed in the world: its meshes merged in, and the placement recorded.
     mutating func place(_ kind: SceneryKind, variant: Int = 0, _ model: SceneryMeshes, transform: simd_float4x4) {
+        let walls = wall.positions.count
         append(model, transform: transform)
+        if kind == .house || kind == .farHouse {
+            // uv.y 1 marks a limewashed front, uv.x picks its wash; the plaster shader reads walls by world position.
+            let wash = SIMD2(Float(Self.facade(transform)), 1)
+            for i in walls..<wall.uvs.count { wall.uvs[i] = wash }
+        }
         instances.append(SceneryInstance(kind: kind, variant: UInt8(variant), transform: transform))
+    }
+
+    /// Which of Zephyr World's limewashes a house wears (look.gd's FACADES), by where it stands.
+    static func facade(_ transform: simd_float4x4) -> Int {
+        abs(Int(transform.columns.3.x * 0.37) * 31 + Int(transform.columns.3.z * 0.29) * 17) % 8
     }
 
     /// The parts by name, for renderers that take them one at a time.

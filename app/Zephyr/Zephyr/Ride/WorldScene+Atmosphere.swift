@@ -25,16 +25,18 @@ extension WorldScene {
         let air = AirAndWeather(atmosphere, air: Self.air(atmosphere))
         materials.apply(air)
         effects.apply(air)
+        let dark = Float(max(0, min(1, (0.25 - atmosphere.daylight) / 0.2)))
+        effects.showStars(dark * Float(max(0, 1 - atmosphere.weather.clouds * 1.4 - atmosphere.weather.fog * 2)))
         if var material = skyMaterial {
             material.color.tint = .init(Self.skyTint(atmosphere))
             sky.model?.materials = [material]
         }
         if environment != nil {
-            // The sky still lights the land for a while after sunset, with no sun to cast shadows; at night it stays at
-            // about Zephyr World's night exposure, so the moonlit land reads round the lamps.
+            // The sky still lights the land for a while after sunset, with no sun to cast shadows; at night it stays a
+            // stop above Zephyr World's night exposure, so the moonlit land reads round the lamps on a phone's screen.
             let d = atmosphere.daylight
             let twilight = 4 * d * (1 - d)
-            let dim = Float(log2(max(0.1, d * (1 - 0.3 * atmosphere.weather.clouds))) + 1.2 * twilight)
+            let dim = Float(log2(max(0.2, d * (1 - 0.3 * atmosphere.weather.clouds))) + 1.2 * twilight)
             root.components[ImageBasedLightComponent.self]?.intensityExponent = Self.skyLight + dim
         }
     }

@@ -71,8 +71,8 @@ struct WorldBudgetTests {
     /// A phone's budget for what the camera draws at 60 fps on an A17-class iPhone.
     static let drawCallBudget = 600
     static let triangleBudget = 1_500_000
-    /// The world's share of it, riders aside.
-    static let sceneryTriangleBudget = 1_200_000
+    /// The riders' share of it: the pack near the camera in Zephyr World's bodies, the rest distant.
+    static let riderTriangleBudget = 150_000
     nonisolated static let views = ["polder", "hills", "village", "alpine-climb", "ventoux-forest", "alpe-hairpins", "fort-street"]
 
     @Test func distantRidersAreAQuarterTheTrianglesInADozenDrawCalls() {
@@ -111,7 +111,7 @@ struct WorldBudgetTests {
         let file = SnapshotWriter.folder.appendingPathComponent("budget-\(name).txt")
         try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
         #expect(cost.drawCalls <= Self.drawCallBudget)
-        #expect(scenery <= Self.sceneryTriangleBudget)
+        #expect(riders <= Self.riderTriangleBudget)
         #expect(cost.triangles <= Self.triangleBudget)
     }
 }

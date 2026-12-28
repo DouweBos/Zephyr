@@ -26,6 +26,7 @@ extension Theme {
         static let lamp = Color(.worldLamp)
         static let headlight = Color(.worldHeadlight)
         static let rearLight = Color(.worldRearLight)
+        static let star = Color(.worldStar)
         static let jersey = Color(.worldJersey)
         static let skin = Color(.worldSkin)
         static let bibs = Color(.worldBibs)

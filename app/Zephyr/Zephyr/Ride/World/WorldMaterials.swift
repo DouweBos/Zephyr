@@ -134,6 +134,7 @@ final class WorldMaterials {
 
     /// A photo texture from the app bundle (`Ride/World/Textures`).
     static func photo(_ name: String, semantic: TextureResource.Semantic = .color) -> CustomMaterial.Texture? {
+        if let compressed = CompressedTexture.load(name, semantic: semantic) { return .init(compressed) }
         guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),

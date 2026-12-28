@@ -14,6 +14,9 @@ import ZephyrKit
 final class WeatherEffects {
     let root = Entity()
     private let rain = ModelEntity()
+    /// Stars on a dome round the camera, fading in as the sky darkens and clears.
+    private let stars = ModelEntity()
+    private(set) var starlight: Float = 0
     private var lampPool: [PointLight] = []
     private let headlight = SpotLight()
     private(set) var lights: Float = 0
@@ -47,6 +50,41 @@ final class WeatherEffects {
         rain.components.set(DynamicLightShadowComponent(castsShadow: false))
         rain.isEnabled = false
         root.addChild(rain)
+        if let mesh = Self.starField().resource(named: "stars") {
+            stars.model = ModelComponent(mesh: mesh, materials: [UnlitMaterial(color: .init(Theme.World.star))])
+        }
+        stars.components.set(DynamicLightShadowComponent(castsShadow: false))
+        stars.isEnabled = false
+        root.addChild(stars)
+    }
+
+    /// Shows the stars at `amount` (0 by day or under cloud, 1 on a clear night).
+    func showStars(_ amount: Float) {
+        guard abs(amount - starlight) > 0.01 || (amount == 0) != (starlight == 0) else { return }
+        starlight = amount
+        stars.isEnabled = amount > 0.02
+        var material = UnlitMaterial(color: .init(Theme.World.star))
+        material.blending = .transparent(opacity: .init(floatLiteral: amount))
+        stars.model?.materials = [material]
+    }
+
+    /// 1500 small squares facing the camera from 20 km, inside the sky dome, above the horizon's haze.
+    static func starField() -> WorldMesh {
+        var mesh = WorldMesh()
+        var rng = SeededRandom(seed: 0x57A25)
+        for _ in 0..<1500 {
+            let lon = Float.random(in: 0..<(2 * .pi), using: &rng), sinLat = Float.random(in: 0.06..<1, using: &rng)
+            let lat = asin(sinLat)
+            let dir = SIMD3(cos(lon) * cos(lat), sinLat, sin(lon) * cos(lat))
+            // Most stars faint and small, a few bright.
+            let size = 20_000 * 0.0007 * (Float.random(in: 0..<1, using: &rng) < 0.08 ? 2.2 : Float.random(in: 0.7...1.3, using: &rng))
+            let right = simd_normalize(simd_cross(dir, [0, 1, 0])) * size, up = simd_normalize(simd_cross(right, dir)) * size
+            let c = dir * 20_000
+            let ids = [c - right - up, c + right - up, c + right + up, c - right + up].map { mesh.vertex($0, -dir) }
+            mesh.triangle(ids[0], ids[1], ids[2])
+            mesh.triangle(ids[0], ids[2], ids[3])
+        }
+        return mesh
     }
 
     /// Takes the hour's lamps (0 by day, 1 at night), the rain and the wind (0–1).
@@ -64,6 +102,7 @@ final class WeatherEffects {
     /// Follows the camera: rain round it, the lamps nearest it lit, and the rider's own front light on.
     func update(camera: SIMD3<Float>, forward: SIMD3<Float>, lamps: [SIMD3<Float>], rider: Entity) {
         rain.position = camera + forward * 6 - [0, 4, 0]
+        stars.position = camera
         let lit = lights > 0.01
         var near: [(Float, SIMD3<Float>)] = []
         if lit {
