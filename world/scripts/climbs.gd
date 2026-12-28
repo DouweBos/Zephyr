@@ -1,5 +1,6 @@
 # The classic climbs' own materials for the app's models: stone masonry, timber, fired clay (brick walls, tiled roofs)
-# on their houses and one-offs, dressed stone on the parapets, layered snow on the Stelvio's ploughed walls, ice on its seracs; every other part as Look.part_material makes it.
+# on their houses and one-offs, dressed stone on the parapets, layered snow on the Stelvio's ploughed walls, faceted ice
+# blocks for its seracs; every other part as Look.part_material makes it.
 class_name Climbs
 extends RefCounted
 
@@ -13,6 +14,69 @@ const PARAPET := 32
 const SERAC := 50
 
 static var _materials := {}
+## The app's serac heights by variant (Scenery.seracs), about a metre across, placed scaled up 10 to 40 times.
+const SERAC_TALL := [1.4, 1.0, 0.7]
+
+
+## The renderer's own serac in place of the app's leaning cylinders: a few broken ice blocks split by crevasses, each
+## face a flat facet, sized to the app's model so its placements fit.
+static func serac(variant: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 * (variant + 1)
+	var tall: float = SERAC_TALL[variant % SERAC_TALL.size()]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blocks := 2 + variant % 2
+	var x := -0.6
+	for b in blocks:
+		var w := rng.randf_range(0.45, 0.62) * (1.0 if blocks == 2 else 0.68)
+		var d := rng.randf_range(0.7, 1.05)
+		var h := tall * rng.randf_range(0.55, 1.0) * (1.0 if b == blocks / 2 else 0.8)
+		var lean := rng.randf_range(-0.12, 0.12)
+		var shift := rng.randf_range(-0.15, 0.15)
+		# Foot a little wider than the top, the top cut at a slant where it broke off.
+		var foot := [Vector3(x, 0, shift - d / 2), Vector3(x + w, 0, shift - d / 2), Vector3(x + w, 0, shift + d / 2), Vector3(x, 0, shift + d / 2)]
+		var crown: Array[Vector3] = []
+		var slant := rng.randf_range(-0.25, 0.25) * h
+		for k in 4:
+			var c: Vector3 = foot[k]
+			var inward := Vector3(x + w / 2 - c.x, 0, shift - c.z) * rng.randf_range(0.12, 0.3)
+			var y := h + slant * (1.0 if k < 2 else -1.0) * 0.5 + rng.randf_range(-0.08, 0.08) * h
+			crown.append(c + inward + Vector3(lean * h, maxf(y, 0.3 * h), 0))
+		# A ring part way up, pushed in and out, so each side breaks into two rows of facets and the outline is jagged.
+		var waist: Array[Vector3] = []
+		var at := rng.randf_range(0.4, 0.6)
+		for k in 4:
+			var jag := Vector3(rng.randf_range(-0.07, 0.07), rng.randf_range(-0.06, 0.06) * h, rng.randf_range(-0.07, 0.07))
+			waist.append((foot[k] as Vector3).lerp(crown[k], at) + jag)
+		for k in 4:
+			var j := (k + 1) % 4
+			# Faces toward a neighbour (x sides between blocks) are crevasse walls: dark ice.
+			var between := (k == 1 and b < blocks - 1) or (k == 3 and b > 0)
+			var low := 0.15 if between else 0.55
+			var high := 0.35 if between else 1.0
+			_facets(st, rng, [foot[k], foot[j], waist[j], waist[k]], low, (low + high) / 2.0)
+			_facets(st, rng, [waist[k], waist[j], crown[j], crown[k]], (low + high) / 2.0, high)
+		_facets(st, rng, [crown[3], crown[2], crown[1], crown[0]], 1.0, 1.0)
+		x += w + rng.randf_range(0.04, 0.09)
+	st.generate_normals()
+	return st.commit()
+
+
+## A quad as four flat triangles round a centre pushed in or out, so each face breaks into facets; `low` and `high`
+## are how open the ice is at its foot and its top (the vertex colour the ice shader deepens).
+static func _facets(st: SurfaceTool, rng: RandomNumberGenerator, q: Array, low: float, high: float) -> void:
+	var centre: Vector3 = (q[0] + q[1] + q[2] + q[3]) / 4.0
+	var normal: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+	centre += normal * rng.randf_range(0.0, 0.045) * (q[0] as Vector3).distance_to(q[2])
+	var mid := (low + high) / 2.0
+	for k in 4:
+		var a: Vector3 = q[k]
+		var b: Vector3 = q[(k + 1) % 4]
+		for v in [[a, low if a.y < 0.01 else high], [b, low if b.y < 0.01 else high], [centre, mid]]:
+			st.set_color(Color(v[1], 0, 0))
+			st.set_smooth_group(0xFFFFFFFF)
+			st.add_vertex(v[0])
 
 
 static func material(model: String, part: String) -> Material:
@@ -51,11 +115,12 @@ static func _make(key: String) -> Material:
 			wall.set_shader_parameter("snow_normal", load(Look.PH + "textures/snow_02/snow_02_nor_gl_1k.jpg"))
 			return wall
 		"ice":
-			# Glacier ice: clearly bluer and darker than the snow it breaks through, glossier, a little light getting in.
-			var ice := Look.pbr("snow_02", "1k", 6.0, true, Color(0.32, 0.52, 0.78))
-			ice.roughness = 0.35
-			ice.subsurf_scatter_enabled = true
-			ice.subsurf_scatter_strength = 0.4
+			var ice := ShaderMaterial.new()
+			ice.shader = load("res://shaders/ice.gdshader")
+			ice.set_shader_parameter("snow_albedo", load(Look.PH + "textures/snow_02/snow_02_diff_1k.jpg"))
+			ice.set_shader_parameter("snow_normal", load(Look.PH + "textures/snow_02/snow_02_nor_gl_1k.jpg"))
+			ice.set_shader_parameter("crack_albedo", load(Look.PH + "textures/rock_face_03/rock_face_03_diff_2k.jpg"))
+			ice.set_shader_parameter("crack_normal", load(Look.PH + "textures/rock_face_03/rock_face_03_nor_gl_2k.jpg"))
 			return ice
 	var clay := ShaderMaterial.new()
 	clay.shader = load("res://shaders/clay.gdshader")

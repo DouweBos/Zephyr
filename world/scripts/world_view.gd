@@ -171,6 +171,10 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.MODEL:
 			var key := "%d:%d" % [p.u8(), p.u8()]
 			app_models[key] = _app_model(p, key)
+			if key.begins_with("%d:" % Climbs.SERAC):
+				var ice := Climbs.serac(int(key.get_slice(":", 1)))
+				ice.surface_set_material(0, Climbs.material(key, "paint"))
+				app_models[key] = ice
 		LinkReaderScript.LOOK:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
