@@ -65,6 +65,35 @@ struct RideRemoteTests {
     #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: stripped) == .status(older))
   }
 
+  @Test func theRaceCardAndResultCrossAndAnOlderPhoneReadsPastThem() throws {
+    var status = RideRemoteStatus(title: "Harbour Crit City", phase: .riding, distance: 8_000, elapsedSec: 900)
+    let position = RacePosition(place: 4, fieldSize: 31, gapToLeaderSeconds: 6, metresToGo: 12_000,
+                                groups: [.init(label: .breakaway, riders: 2, gapSeconds: 6, hasYou: false),
+                                         .init(label: .bunch, riders: 24, gapSeconds: 0, hasYou: true)],
+                                droppedSeconds: nil, sprintPoints: 8, komPoints: 0, finished: false)
+    let line = LineResult(key: "sprint-1", name: "Harbour sprint", kind: .sprint, lap: 1,
+                          top: [.init(name: "You", points: 8, isYou: true)])
+    let result = EventResult(eventID: "e", kind: .race, name: "Harbour Crit City", place: 4, fieldSize: 31, sprintPoints: 8)
+    status.event = .init(name: "Harbour Crit City", kind: .race, distanceM: 20_000, position: position, line: line, finish: result)
+    status.summary = .init(isSaved: true, durationSec: 1_800, distanceM: 20_000, eventResult: result)
+    var deframer = RideRemoteCodec.Deframer()
+    #expect(try deframer.push(RideRemoteCodec.frame(.status(status))) == [.status(status)])
+    // A phone from before events reads past both fields: they're added, not a new version.
+    let json = try JSONEncoder().encode(RideRemoteMessage.status(status))
+    var object = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+    var inner = try #require((object["status"] as? [String: Any])?["_0"] as? [String: Any])
+    var summary = try #require(inner["summary"] as? [String: Any])
+    inner["event"] = nil
+    summary["eventResult"] = nil
+    inner["summary"] = summary
+    object["status"] = ["_0": inner]
+    var older = status
+    older.event = nil
+    older.summary?.eventResult = nil
+    let stripped = try JSONSerialization.data(withJSONObject: object)
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: stripped) == .status(older))
+  }
+
   @Test func theNextSegmentComesRoundALoop() throws {
     let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
     let first = route.segments[0], last = try #require(route.segments.last)

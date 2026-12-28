@@ -104,6 +104,7 @@ struct RideRemoteView: View {
 
     @ViewBuilder private func riding(_ status: RideRemoteStatus) -> some View {
         CompanionNowCard(status: status)
+        if let event = status.event { CompanionEventCard(event: event) }
         CompanionMapCard(course: course, status: status)
         CompanionNumbers(status: status)
         if let interval = status.interval {

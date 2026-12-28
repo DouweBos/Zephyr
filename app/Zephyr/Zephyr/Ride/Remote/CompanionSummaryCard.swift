@@ -26,6 +26,7 @@ struct CompanionSummaryCard: View {
                 if let planLine = summary.planLine {
                     Label(planLine, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(Theme.success)
                 }
+                if let result = summary.eventResult { EventResultCard(result: result) }
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
             }
@@ -57,6 +58,8 @@ struct CompanionReconnecting: View {
         CompanionSummaryCard(summary: .init(isSaved: true, durationSec: 3_720, distanceM: 34_200, climbedM: 410, tss: 71,
                                             normalizedPower: 214,
                                             planLine: "Threshold 3×10 is done in your plan; the ride counts toward your fitness."))
+        CompanionSummaryCard(summary: .init(isSaved: true, durationSec: 1_460, distanceM: 12_600, climbedM: 60, tss: 41,
+                                            normalizedPower: 262, eventResult: RideRemoteStatus.EventStatus.resultPreview))
         CompanionSummaryCard(summary: .init(isSaved: false))
         CompanionReconnecting(macName: "Douwe's MacBook Pro")
     }

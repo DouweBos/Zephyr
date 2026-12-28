@@ -46,6 +46,33 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var canChangePartner: Bool?
   /// Once finished: what was saved, or that it was too short to keep.
   public var summary: Summary?
+  /// Riding an event: the pen's countdown, your race position, the newest line's points and your result. Optional, so a
+  /// phone from before events still reads the status, and one talking to an older Mac just has no race card.
+  public var event: EventStatus?
+
+  public struct EventStatus: Codable, Hashable, Sendable {
+    public var name: String
+    public var kind: RideEvent.Kind
+    /// Metres from the gun to the line.
+    public var distanceM: Double
+    public var penSeconds: Double?
+    public var position: RacePosition?
+    /// A sprint or KOM line while the Mac's banner shows it.
+    public var line: LineResult?
+    /// Over your line: your place and the results so far, while the Mac's finish card shows.
+    public var finish: EventResult?
+
+    public init(name: String, kind: RideEvent.Kind, distanceM: Double, penSeconds: Double? = nil, position: RacePosition? = nil,
+                line: LineResult? = nil, finish: EventResult? = nil) {
+      self.name = name
+      self.kind = kind
+      self.distanceM = distanceM
+      self.penSeconds = penSeconds
+      self.position = position
+      self.line = line
+      self.finish = finish
+    }
+  }
 
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool
@@ -56,9 +83,11 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var normalizedPower: Double?
     /// What the plan made of it: today's session done, or cut short.
     public var planLine: String?
+    /// The event's result saved with it.
+    public var eventResult: EventResult?
 
     public init(isSaved: Bool, durationSec: Int = 0, distanceM: Double = 0, climbedM: Double = 0, tss: Double? = nil,
-                normalizedPower: Double? = nil, planLine: String? = nil) {
+                normalizedPower: Double? = nil, planLine: String? = nil, eventResult: EventResult? = nil) {
       self.isSaved = isSaved
       self.durationSec = durationSec
       self.distanceM = distanceM
@@ -66,6 +95,7 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
       self.tss = tss
       self.normalizedPower = normalizedPower
       self.planLine = planLine
+      self.eventResult = eventResult
     }
   }
 

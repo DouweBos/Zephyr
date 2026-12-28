@@ -8,6 +8,7 @@ import ZephyrKit
 /// pen and a summit finish for `world/tools/render-recordings.sh event-*`.
 @MainActor
 struct EventCourseTests {
+    // swiftlint:disable large_tuple
     /// A race as the app joins it: you in the pen behind the route's start.
     private func race(_ routeID: String, finish: RideEvent.Finish? = nil) throws -> (RideEvent, Route, GroupRide) {
         let route = try #require(RouteLibrary.route(id: routeID))
@@ -16,6 +17,7 @@ struct EventCourseTests {
         let pen = GroupRide.penAheadM(count: event.fieldSize)
         return (event, route, GroupRide(event: event, route: route, yourKg: 72, yourFTP: 230, at: -pen, seed: 7))
     }
+    // swiftlint:enable large_tuple
 
     @Test func aLoopRaceSharesOneArchAndLinesItsPenWithBarriers() throws {
         let (_, route, group) = try race("harbour-crit")

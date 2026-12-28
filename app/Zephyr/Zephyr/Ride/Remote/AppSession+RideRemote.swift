@@ -33,7 +33,7 @@ extension AppSession {
         }
         return .init(isSaved: true, durationSec: activity.durationSec, distanceM: activity.distanceM ?? 0,
                      climbedM: activity.elevationM ?? 0, tss: activity.tss, normalizedPower: activity.normalizedPower,
-                     planLine: planLine)
+                     planLine: planLine, eventResult: activity.eventResult)
     }
 
     func performRideRemote(_ command: RideRemoteCommand) {

@@ -73,7 +73,7 @@ Status: observed
 
 Status: observed
 
-- **iPhone:** no Zephyr Ride of its own, so no joining. Today's card shows the same calendar read-only, worked out on the phone from the day and its plan, with no change to the companion's protocol. During an event ridden on the Mac, the companion shows the ride as any other (its rider list and numbers); the race card, pen and results aren't on the phone yet.
+- **iPhone:** no Zephyr Ride of its own, so no joining. Today's card shows the same calendar read-only, worked out on the phone from the day and its plan, with no change to the companion's protocol. During an event ridden on the Mac, the [companion](ride-companion.md) shows the pen's countdown, the race card, line banners, the finish card and the result in its summary, as the Mac does.
 
 ## Conformance
 
@@ -82,14 +82,13 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Calendar, joining, the pen, the race HUD, finish and results |
-| iPhone   | Drift      | Today's events card only, read-only; the companion doesn't show the pen, race card or results yet |
+| iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event |
 
 ## Open questions
 
 - The arches, lines and pen are drawn in Zephyr World only; the flat ride view and the iPhone's RealityKit world don't draw them yet. Owner: Douwe.
-- The companion's protocol could carry the race position and results so the phone shows the race card during an event. Owner: Douwe.
 
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
-- iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`, `app/Zephyr/Zephyr/Ride/Remote/CompanionEventCard.swift`

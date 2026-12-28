@@ -30,7 +30,7 @@ nonisolated public struct EventRun: Hashable, Sendable {
 }
 
 /// One sprint or KOM line crossed: its name, the lap, and the points given so far.
-nonisolated public struct LineResult: Hashable, Sendable, Identifiable {
+nonisolated public struct LineResult: Hashable, Sendable, Identifiable, Codable {
   public let key: String
   public let name: String
   public let kind: Segment.Kind
@@ -46,7 +46,7 @@ nonisolated public struct LineResult: Hashable, Sendable, Identifiable {
     self.top = top
   }
 
-  public struct Scorer: Hashable, Sendable {
+  public struct Scorer: Hashable, Sendable, Codable {
     public let name: String
     public let points: Int
     public let isYou: Bool

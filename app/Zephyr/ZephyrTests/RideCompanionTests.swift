@@ -193,6 +193,36 @@ struct RideCompanionTests {
         try render(app, free, name: "companion-finished")
     }
 
+    @Test func aRaceGoesToThePhoneFromThePenToTheResult() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let event = RideEvent(id: "companion-race", kind: .race, name: "Harbour Crit City", start: .now.addingTimeInterval(300),
+                              routeID: "harbour-crit", laps: 1, fieldSize: 12)
+        app.joinEvent(event, penSeconds: 20)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        guard case .status(let pen) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(pen.event?.penSeconds == 20 && pen.event?.name == event.name && pen.event?.distanceM == event.distanceM)
+        try render(app, ride, name: "companion-race-pen", height: 900)
+        ride.penSeconds = 0
+        ride.start()
+        trainer.simulate(power: app.training.ftp * 1.1)
+        var clock = Date.now
+        tick(ride, seconds: 240, from: &clock)
+        let racing = ride.remoteStatus.event
+        #expect(racing?.penSeconds == 0 && racing?.position != nil && racing?.position == ride.racePosition && racing?.finish == nil)
+        try render(app, ride, name: "companion-race")
+        while ride.eventFinishedSec == nil, ride.recorder.seconds < 1_200 { tick(ride, seconds: 1, from: &clock) }
+        tick(ride, seconds: 3, from: &clock)
+        // Over the line the phone shows your finish, as the Mac's HUD does, then the result in the summary.
+        #expect(ride.remoteStatus.event?.finish == ride.eventResult() && ride.remoteStatus.event?.finish != nil)
+        ride.finish()
+        guard case .status(let done) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(done.summary?.eventResult != nil && done.summary?.eventResult == ride.savedActivity?.eventResult)
+        try render(app, ride, name: "companion-race-finished")
+        app.closeZephyrRide()
+    }
+
     /// The phone's screen for the Mac's ride as the Mac would send it, at an iPhone's width.
     private func render(_ app: AppSession, _ ride: ZephyrRideSession, name: String, typeSize: DynamicTypeSize = .large,
                         height: CGFloat = 1500) throws {

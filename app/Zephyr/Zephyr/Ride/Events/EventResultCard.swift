@@ -13,7 +13,9 @@ struct EventResultCard: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label(result.name, systemImage: result.kind.symbol).font(.headline).foregroundStyle(Theme.textPrimary)
             if result.kind == .race {
-                HStack(spacing: Theme.Spacing.xl) {
+                // Wraps on the companion's width; one row on the Mac's summary.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: Theme.Spacing.lg, alignment: .leading)], alignment: .leading,
+                          spacing: Theme.Spacing.md) {
                     MetricTile(label: "Place", value: result.placeLine ?? "Not finished")
                     if let line = result.categoryLine { MetricTile(label: "Category", value: line) }
                     if let gap = result.gapSeconds { MetricTile(label: "Behind the winner", value: gap < 0.5 ? "Won" : "+\(Int(gap.rounded())) s") }

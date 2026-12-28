@@ -17,12 +17,15 @@ struct CompanionControlBar: View {
     var body: some View {
         Group {
             if status.phase == .ready {
-                Button { tap(.start, .success) } label: {
-                    Label("Start riding", systemImage: "play.fill").frame(maxWidth: .infinity)
+                // In the pen the gun starts the ride, not the rider.
+                if (status.event?.penSeconds ?? 0) <= 0 {
+                    Button { tap(.start, .success) } label: {
+                        Label("Start riding", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(Theme.Spacing.sm)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding(Theme.Spacing.sm)
             } else {
                 HStack(spacing: Theme.Spacing.sm) {
                     GlassIconButton(symbol: status.phase == .paused ? "play.fill" : "pause.fill",

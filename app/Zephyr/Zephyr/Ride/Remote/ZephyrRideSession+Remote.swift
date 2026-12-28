@@ -46,6 +46,10 @@ extension ZephyrRideSession {
         status.pack = group.bots.filter(\.isOnRoad).map(\.distance)
         status.workoutSec = player?.position
         status.canChangePartner = canChangePartner
+        status.event = event.map {
+            .init(name: $0.name, kind: $0.kind, distanceM: $0.distanceM, penSeconds: penSeconds, position: racePosition,
+                  line: lineBanner, finish: showsFinishCard ? eventResult() : nil)
+        }
         return status
     }
 

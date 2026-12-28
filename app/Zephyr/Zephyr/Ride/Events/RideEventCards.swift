@@ -54,6 +54,8 @@ struct EventPenCard: View {
 struct RacePositionCard: View {
     let position: RacePosition
     let distanceM: Double
+    /// Fixed in the HUD's column; nil fills the companion's width.
+    var width: CGFloat? = 280
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -98,7 +100,8 @@ struct RacePositionCard: View {
             }
         }
         .padding(Theme.Spacing.md)
-        .frame(width: 280)
+        .frame(width: width)
+        .frame(maxWidth: width ?? .infinity, alignment: .leading)
         .rideSurface()
     }
 }
@@ -133,6 +136,7 @@ struct LineBanner: View {
 /// Over the line: your place, your category's, the time and the gap, the points, and the top five so far.
 struct EventFinishCard: View {
     let result: EventResult
+    var width: CGFloat? = 300
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -149,7 +153,8 @@ struct EventFinishCard: View {
             ForEach(result.rows.prefix(5)) { row in EventResultRow(row: row) }
         }
         .padding(Theme.Spacing.md)
-        .frame(width: 300)
+        .frame(width: width)
+        .frame(maxWidth: width ?? .infinity, alignment: .leading)
         .rideSurface()
     }
 }

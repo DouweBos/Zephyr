@@ -30,7 +30,8 @@ struct LoadingWorldCard: View {
 
     private var note: String {
         if let penSeconds, penSeconds > 0 {
-            return "The pen's countdown (\(Format.clock(Int(penSeconds.rounded(.up))))) waits for the road, so the race never starts before it's drawn."
+            let clock = Format.clock(Int(penSeconds.rounded(.up)))
+            return "The pen's countdown (\(clock)) waits for the road, so the race never starts before it's drawn."
         }
         return startsWhenReady ? "Your ride starts as soon as the road is in."
             : "The clock starts when you do: press Start or start pedalling once the road is in."
