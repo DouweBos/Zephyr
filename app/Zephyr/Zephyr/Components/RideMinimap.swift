@@ -115,11 +115,16 @@ struct RideMinimap: View {
     }
 
     var body: some View {
+        // Read as the body runs, so the map redraws as its ground lands even while nothing it shows has moved: the
+        // tiles and backdrop paint off the main actor, and a rider standing in a pen never moves the map to pick them up.
+        let ground = MinimapTiles.revision.count
         Canvas { context, size in
+            _ = ground
             draw(in: &context, frame: mapFrame(in: size), here: route.position(at: distance))
         }
         // Neutral until the land and sea are painted, rather than all sea.
         .background(Theme.surfaceRaised)
+        .onAppear { MinimapBackdrop.warm() }
         .accessibilityElement()
         .accessibilityLabel("Map")
         .accessibilityValue(accessibilityValue)

@@ -6,7 +6,17 @@
 
 import CoreGraphics
 import Foundation
+import Observation
 import ZephyrKit
+
+/// Counts the ground landing (a tile, the backdrop). The maps read it as they draw, so one whose inputs haven't moved
+/// (a rider waiting in a race's pen, a ride's summary) still redraws once its ground is painted.
+@MainActor
+@Observable
+final class MinimapGroundRevision {
+    private(set) var count = 0
+    func bump() { count += 1 }
+}
 
 @MainActor
 enum MinimapTiles {
@@ -26,6 +36,7 @@ enum MinimapTiles {
     /// Kept by pixels, so a big card's fine tiles and a whole route's coarse ones both fit: about 24 MB.
     static let keptPixels = 6_000_000
 
+    static let revision = MinimapGroundRevision()
     private(set) static var images: [Key: CGImage] = [:]
     private static var painting: Set<Key> = []
     private static var used: [Key] = []
@@ -91,6 +102,7 @@ enum MinimapTiles {
             let old = used.removeFirst()
             if images.removeValue(forKey: old) != nil { total -= old.pixels * old.pixels }
         }
+        revision.bump()
     }
 
     nonisolated static func paint(_ key: Key, _ palette: MinimapBackdrop.Palette) -> CGImage? {

@@ -28,13 +28,16 @@ enum MinimapBackdrop {
             await MainActor.run {
                 image = painted
                 painting = false
+                MinimapTiles.revision.bump()
             }
         }
     }
 
     /// Paints it now, for previews and snapshots that draw a single frame.
     static func prepare() {
-        if image == nil { image = paint(Palette()) }
+        guard image == nil else { return }
+        image = paint(Palette())
+        MinimapTiles.revision.bump()
     }
 
     nonisolated struct Palette: Sendable {
