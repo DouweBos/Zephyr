@@ -36,6 +36,11 @@ nonisolated public enum IslandTerrain {
     land.forest(x: x, y: y, elevationM: elevationM)
   }
 
+  /// Metres out from the nearest lake's edge (negative in the lake), up to `beyond`.
+  public static func lakeDistance(x: Double, y: Double, beyond: Double = 400) -> Double {
+    land.lakeDistance(x: x, y: y, beyond: beyond)
+  }
+
   /// The surface of a river, canal or lake at a point, metres; nil on dry land or at sea.
   public static func waterLevel(x: Double, y: Double) -> Double? { land.waterLevel(x: x, y: y) }
 

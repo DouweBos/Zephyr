@@ -101,8 +101,8 @@ nonisolated struct Shaper: Sendable {
       if d > 0 {
         h = min(h, lake.level - 1 - 6 * smoothstep(0, 220, d))
       } else {
-        // A shore that rises from the water, holding it in.
-        h = min(max(h, lake.level + 0.5 - d * 0.02), lake.level + 0.8 - d * 0.16)
+        // A shore that rises from the water, holding it in, steepening away from it so the lake shows from the land above.
+        h = min(max(h, lake.level + 0.5 - d * 0.02), lake.level + 0.8 + d * d * 0.0011)
       }
     }
     let wander = 1 + Noise.fbm(x / 770, y / 770, octaves: 3, seed: 0xBA75) * 0.35

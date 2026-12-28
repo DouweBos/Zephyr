@@ -163,6 +163,10 @@ nonisolated enum Scenery {
         if slope > 0.5 || h > 1150 {
             return roll < 0.06 ? .rock(Int(pick * 3), scale: 1.6) : nil
         }
+        // The lakeshore is open grazing, so the water shows from its road: a lone tree now and then.
+        if IslandTerrain.lakeDistance(x: x, y: y, beyond: 200) < LandCover.shoreM {
+            return roll < 0.004 ? .broadleaf(Int(pick * 997) % 3) : nil
+        }
         // Clumps and clearings rather than an even spread, and hedges that come and go along the road.
         let clump = Noise.fbm(x * 0.006, y * 0.006, octaves: 3, seed: 19)
         let patch = Noise.fbm(x * 0.02, y * 0.02, octaves: 2, seed: 23)

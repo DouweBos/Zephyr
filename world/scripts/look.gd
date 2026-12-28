@@ -145,6 +145,7 @@ static func terrain_material() -> ShaderMaterial:
 
 
 static var land_cover_image: Image
+static var lakeshore_image: Image
 static var land_cover_rect := Vector4.ZERO
 
 
@@ -162,6 +163,11 @@ static func land_cover(material: ShaderMaterial, p: RefCounted) -> void:
 	land_cover_rect = Vector4(origin.x - step * 0.5, origin.y - step * 0.5, w * step, h * step)
 	material.set_shader_parameter("land_cover_rect", land_cover_rect)
 	land_cover_image = image
+	# The lakeshore picture follows, where the link has it.
+	if p.at + w * h * 4 <= p.bytes.size():
+		lakeshore_image = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, p.bytes.slice(p.at, p.at + w * h * 4))
+		p.at += w * h * 4
+		material.set_shader_parameter("lakeshore", ImageTexture.create_from_image(lakeshore_image))
 
 
 ## The regions' weights at a point (dunes, marsh, heath, vineyard), for the ground cover to follow the shader.
@@ -174,6 +180,18 @@ static func region_at(x: float, z: float) -> Color:
 	if i < 0 or j < 0 or i >= size.x or j >= size.y:
 		return Color(0, 0, 0, 0)
 	return land_cover_image.get_pixel(i, j)
+
+
+## How much a point is open lakeshore (0 to 1), kept to short grass so the lake shows from its road.
+static func lakeshore_at(x: float, z: float) -> float:
+	if lakeshore_image == null:
+		return 0.0
+	var size := lakeshore_image.get_size()
+	var i := int((x - land_cover_rect.x) / land_cover_rect.z * size.x)
+	var j := int((-z - land_cover_rect.y) / land_cover_rect.w * size.y)
+	if i < 0 or j < 0 or i >= size.x or j >= size.y:
+		return 0.0
+	return lakeshore_image.get_pixel(i, j).r
 
 
 ## A photographed surface from Poly Haven: albedo, normal and roughness, laid on by UV or projected from the sides.

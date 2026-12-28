@@ -220,7 +220,13 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		if maxf(region.r, region.g) > 0.4:
 			row = Row.TALL
 			dryness = clampf(dryness + 0.35, 0.0, 1.0)
-		var lush := 0.0
+		# The open lakeshore is grazed short, so the water shows over it from the road.
+		var shore := Look.lakeshore_at(x, z)
+		if shore > 0.3:
+			row = Row.FLOWERS if row == Row.FLOWERS else Row.MEADOW
+			size *= lerpf(1.0, 0.6, shore)
+			dryness *= 1.0 - shore
+		var lush := shore
 		if s[4] > 0.5:
 			var crop := _parcel(x, z)
 			if crop.is_empty():
@@ -301,6 +307,8 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		var roadside: float = s[3]
 		if s[4] > 0.5 and _in_ditch(x, z):
 			continue
+		if Look.lakeshore_at(x, z) > 0.3:
+			continue
 		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
 		var by_road := roadside > 9.0 and roadside < 16.0 and hedge > 0.05
 		if by_road or (patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
@@ -326,7 +334,7 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if wood < 0.12 and rng.randf() > 0.07:
 			continue
 		var s := _ground(x, z, rng)
-		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78:
+		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78 or Look.lakeshore_at(x, z) > 0.3:
 			continue
 		var height: float = s[0]
 		# A climb island packs uv.y as -(1 + rock ninths + alpine share): woods only where its map has forest.

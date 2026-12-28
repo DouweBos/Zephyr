@@ -21,6 +21,13 @@ struct LandCoverTests {
     @Test func itGoesOverTheLinkWhole() throws {
         let message = WorldLink.landCover(cover)
         #expect(message.first == WorldLink.Message.landCover.rawValue)
-        #expect(message.count == 5 + 20 + cover.width * cover.height * 4)
+        #expect(message.count == 5 + 20 + cover.width * cover.height * 8)
+    }
+
+    @Test func theStillmeresShoreIsMarkedAlongLakesideRoad() throws {
+        let road = try #require(WorldMap.aeolia.roads.first { $0.name == "Lakeside Road" })
+        let middle = road.samples[road.samples.count / 2]
+        #expect(cover.lakeshore(x: middle.x, y: middle.y) > 0.9, "the road runs on the open shore")
+        #expect(cover.lakeshore(x: 0, y: -2500) == 0, "Market Square is nowhere near it")
     }
 }

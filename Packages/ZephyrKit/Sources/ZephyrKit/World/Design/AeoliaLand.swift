@@ -178,6 +178,11 @@ nonisolated final class AeoliaLand: Sendable {
     return h
   }
 
+  /// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
+  func lakeDistance(x: Double, y: Double, beyond: Double) -> Double {
+    lakes.map { -$0.shape.distance(x, y, beyond: beyond) }.min() ?? beyond
+  }
+
   /// The water's surface where a river, canal or lake lies, metres; nil on dry land and at sea.
   func waterLevel(x: Double, y: Double) -> Double? {
     for lake in lakes where lake.shape.distance(x, y, beyond: 60) > -40 { return lake.level }

@@ -28,6 +28,8 @@ const vec2 PASTURE_TROUGH = vec2(52.0, 14.0);
 // Aeolia's regions from Zephyr (Look.land_cover): dunes, marsh, heath and vineyard weights over the rect's x, -z.
 uniform sampler2D land_cover : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward.
+uniform sampler2D lakeshore : hint_default_black, filter_linear, repeat_disable;
 uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
 uniform vec3 reed : source_color = vec3(0.44, 0.43, 0.2);
 uniform vec3 heather : source_color = vec3(0.34, 0.22, 0.27);
@@ -103,7 +105,9 @@ void fragment() {
 	color *= mix(0.62, 1.05, tufts) * mix(1.0, luma(aerial) / 0.13, 0.45);
 	color = mix(color, vec3(luma(color)), 0.12);
 	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
-	// Pastures: a lush grazed sward, clover in drifts flowering white, worn to mud at the gate and the trough.
+	// Where a point reads the land cover (world x, -z), frayed so no grid cell shows.
+	vec2 lc_uv = (vec2(p.x, -p.y) - land_cover_rect.xy + (vec2(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0) / land_cover_rect.zw;
+	// Pastures and the open lakeshore: a lush grazed sward, clover in drifts flowering white, worn to mud at the gate and the trough.
 	vec3 grazed = sward * clamp(detail, 0.75, 1.3) * mix(0.86, 1.04, tufts) * mix(0.92, 1.06, noise(p * 0.05));
 	float clover_drift = smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3);
 	grazed = mix(grazed, clover * clamp(detail, 0.85, 1.2), clover_drift * 0.75);
@@ -113,12 +117,12 @@ void fragment() {
 	float fray = (noise(p * 0.6) - 0.5) * 2.5;
 	float worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
 	vec3 mud = texture(dirt_albedo, p / 3.0).rgb * vec3(0.62, 0.55, 0.45);
-	grazed = mix(grazed, mud, worn * 0.9);
-	color = mix(color, grazed, pasture);
+	grazed = mix(grazed, mud, worn * 0.9 * pasture);
+	float shore = island ? 0.0 : smoothstep(0.2, 0.7, texture(lakeshore, lc_uv).r);
+	color = mix(color, grazed, max(pasture, shore));
 	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, worn * pasture);
 
 	// Each region's own ground under its scenery, edges frayed so no grid cell shows.
-	vec2 lc_uv = (vec2(p.x, -p.y) - land_cover_rect.xy + (vec2(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0) / land_cover_rect.zw;
 	vec4 lc = island ? vec4(0.0) : texture(land_cover, lc_uv);
 	float dunes = smoothstep(0.25, 0.65, lc.r), marsh = smoothstep(0.25, 0.65, lc.g);
 	float heath = smoothstep(0.25, 0.65, lc.b), vines = smoothstep(0.3, 0.7, lc.a);
