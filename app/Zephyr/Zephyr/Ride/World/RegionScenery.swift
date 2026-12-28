@@ -9,7 +9,7 @@ import simd
 import ZephyrKit
 
 nonisolated extension Scenery {
-    /// A 10 m square of vineyard: four rows 2.5 m apart, each a trained canopy on its posts.
+    /// A 10 m square of vineyard: four rows 2.5 m apart of vines trained on posts and wires.
     static let vineBlock = makeVineBlock()
     /// Still water lying in the marsh, 3–6 m across: a dark mirror the sky shows in.
     static let pools: [SceneryMeshes] = ([3, 4.5, 6] as [Float]).map { r in
@@ -21,14 +21,28 @@ nonisolated extension Scenery {
     static let tussocks: [SceneryMeshes] = [makeTussock(blades: 26, height: 2.1, spread: 1.1),
                                             makeTussock(blades: 10, height: 0.8, spread: 0.6)]
 
+    /// Rows run along x, 2.5 m apart on the world's 1.25 m offset so blocks join up and the terrain shader's alleys fall
+    /// between them: posts every 5 m carrying two wires, and a vine every 1.25 m, its gnarled stem bare under a leafy head.
     private static func makeVineBlock() -> SceneryMeshes {
         var out = SceneryMeshes()
         for row in 0..<4 {
             let z = Float(row) * 2.5 - 3.75
-            for post in [-4.5, 0, 4.5] as [Float] {
-                out.trunk.append(.box([post, 0.7, z], size: [0.08, 1.6, 0.08]))
+            for post in [-2.5, 2.5] as [Float] {
+                out.trunk.append(.box([post, 0.75, z], size: [0.08, 1.7, 0.08]))
             }
-            out.foliage.append(.loft([[-4.6, 1.05, z], [4.6, 1.05, z]], radii: [[0.32, 0.42], [0.32, 0.42]], sides: 6))
+            for wire in [0.78, 1.3] as [Float] {
+                out.iron.append(.box([0, wire, z], size: [10, 0.012, 0.012]))
+            }
+            for vine in 0..<8 {
+                let x = Float(vine) * 1.25 - 4.375, lean = Float((vine * 5 + row * 3) % 7) / 7 - 0.5
+                out.trunk.append(.loft([[x, -0.1, z], [x + lean * 0.08, 0.45, z + lean * 0.05], [x, 0.78, z]],
+                                       radii: [[0.045, 0.045], [0.035, 0.035], [0.03, 0.03]], sides: 4))
+                out.trunk.append(.loft([[x - 0.45, 0.8, z], [x + 0.45, 0.8, z]], radii: [[0.018, 0.018], [0.018, 0.018]], sides: 3))
+                let head = SIMD3<Float>(x + lean * 0.1, 1.12, z)
+                out.leaves.append(Leaves.canopy([.init(center: head, radii: [0.48, 0.32, 0.24], tint: 0.6 + lean * 0.4)],
+                                                middle: head - [0, 0.2, 0], cardsPerSquareMetre: 8, size: 0.32...0.5,
+                                                seed: UInt64(row * 8 + vine + 1)))
+            }
         }
         return out
     }

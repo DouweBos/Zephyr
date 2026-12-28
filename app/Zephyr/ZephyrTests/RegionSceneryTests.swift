@@ -45,4 +45,16 @@ struct RegionSceneryTests {
         let lined = rows.values.filter { $0.count >= 8 }.reduce(0) { $0 + $1.count }
         #expect(Double(lined) > Double(hedges.count) * 0.3)
     }
+
+    @Test func vinesStandInRowsOnPostsAndWires() {
+        let block = Scenery.vineBlock
+        // Two posts and two wires a row, a stem and an arm per vine, and a head of leaf cards on each of the 32 vines.
+        #expect(block.iron.triangleCount == 4 * 2 * 12)
+        #expect(block.leaves.triangleCount >= 32 * 4 * 6, "\(block.leaves.triangleCount) leaf triangles")
+        let heads = block.leaves.positions.map(\.y)
+        #expect((heads.min() ?? 0) > 0.4, "the stems stand bare under the leaves")
+        // The rows fall on the world's 1.25 m lines, so the terrain's alleys run between them.
+        let rows = Set(block.trunk.positions.filter { $0.y > 1.5 }.map { (($0.z + 1.25) / 2.5).rounded() })
+        #expect(rows.count == 4)
+    }
 }

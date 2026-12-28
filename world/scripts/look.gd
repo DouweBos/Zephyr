@@ -313,6 +313,17 @@ static func part_material(part: String, lamp: bool) -> Material:
 	match part:
 		"trunk":
 			return Look.pbr("pine_bark", "2k", 1.5, true)
+		"leaves":
+			# Leaf-cluster cards (Leaves.swift): uv's whole part packs a tint and height the repeat drops.
+			var leaf := ShaderMaterial.new()
+			leaf.shader = load("res://shaders/foliage.gdshader")
+			leaf.set_shader_parameter("albedo_tex", load(GEN + "foliage/broadleaf_color.webp"))
+			leaf.set_shader_parameter("normal_tex", load(GEN + "foliage/broadleaf_normal.webp"))
+			leaf.set_shader_parameter("tint", Color(0.66, 0.8, 0.4))
+			leaf.set_shader_parameter("alpha_cut", 0.45)
+			leaf.set_shader_parameter("sway", 0.03)
+			leaf.set_shader_parameter("sway_height", 1.5)
+			return leaf
 		"rock":
 			return Look.pbr("rock_face_03", "2k", 4.0, true)
 		"wall":
