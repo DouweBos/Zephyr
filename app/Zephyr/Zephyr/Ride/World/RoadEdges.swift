@@ -134,10 +134,11 @@ nonisolated extension Scenery {
                         put(.parapet, variant: v, parapets[v], e, offset: hw + 0.55, side: side, into: &out)
                     }
                 } else if rise > 3, tick % 4 == (side > 0 ? 0 : 2) {
-                    // The cut above the road: rock breaking through the slope.
-                    let p = e.at(hw + 2.6 + Double(tick % 3) * 0.7, side: side)
-                    out.place(.rock, variant: tick % rocks.count, rocks[tick % rocks.count],
-                              transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.6, turn: Float(metres), scale: 1.2 + Float(tick % 5) * 0.15))
+                    // The cut above the road: rock breaking through the slope, its whole spread clear of the tarmac.
+                    let v = tick % rocks.count, scale = 1.2 + Float(tick % 5) * 0.15
+                    let p = e.at(hw + 1.0 + rockSpreadM(v) * Double(scale) + Double(tick % 3) * 0.7, side: side)
+                    out.place(.rock, variant: v, rocks[v],
+                              transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.6, turn: Float(metres), scale: scale))
                 }
                 if e.elevation - shift > snowLine, tick % 8 == 0 {
                     put(.snowPole, snowPole, e, offset: hw + 0.9, side: side, into: &out)

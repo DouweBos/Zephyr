@@ -180,6 +180,9 @@ nonisolated extension Scenery {
         return out
     }
 
+    /// How far a boulder reaches from its centre at scale 1, its lumps included.
+    static func rockSpreadM(_ variant: Int) -> Double { 1.65 + Double(variant) * 0.3 }
+
     static func rock(_ variant: Int, detailed: Bool = true) -> SceneryMeshes {
         var out = SceneryMeshes()
         let v = Float(variant)
@@ -223,8 +226,8 @@ nonisolated extension Scenery {
                 let half = 0.17 + 0.1 * wobble - c * 0.015
                 let y = c * 0.2 + 0.1 + sin(seed * 2.1) * 0.015
                 out.rock.append(.ellipsoid([x + half, y, sin(seed * 0.7) * 0.03],
-                                           radii: [half, 0.11 + 0.02 * sin(seed * 3.1), 0.25 - c * 0.03],
-                                           rings: 4, segments: 6, displace: lumps(seed: seed * 0.37 + 1, amount: 0.05)))
+                                           radii: [half, 0.1 + 0.02 * sin(seed * 3.1), 0.24 - c * 0.03],
+                                           rings: 3, segments: 5, displace: lumps(seed: seed * 0.37 + 1, amount: 0.07)))
                 x += half * 2 + 0.02
                 k += 1
             }

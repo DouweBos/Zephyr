@@ -153,7 +153,7 @@ nonisolated enum Scenery {
         var spreadM: Double {
             switch kind {
             case .shrub: 1.6
-            case .rock: 1.7
+            case .rock: Scenery.rockSpreadM(variant)
             default: 0
             }
         }
