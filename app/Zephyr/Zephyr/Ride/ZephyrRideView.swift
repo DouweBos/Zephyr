@@ -75,7 +75,7 @@ struct RoutePickerView: View {
                 ForEach(ClimbRoutes.all) { route in
                     if let island = ClimbRoutes.island(for: route) {
                         NavigationLink { RouteDetailView(route: route) } label: {
-                            ClassicClimbCard(route: route, island: island)
+                            ClassicClimbCard(route: route, island: island, badge: app.training.progression.badge(for: route.id))
                         }
                         .buttonStyle(.plain)
                     }
@@ -184,6 +184,7 @@ struct RouteCard: View {
                     .font(.sectionLabel)
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
+                RouteBadgeSeal(badge: app.training.progression.badge(for: route.id))
                 Text(Format.minutes(Int(app.ridePhysics.estimatedSeconds(for: route, power: app.training.ftp * 0.7) / 60)))
                     .font(.monoCaption)
                     .foregroundStyle(Theme.textSecondary)

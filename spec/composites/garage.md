@@ -1,24 +1,25 @@
 # Garage
 
-Where the rider makes their Zephyr Ride rider their own: body, skin, hair, kit, helmet, glasses and bike, on a live 3D rider turning on a stand. It's for looks only: no choice here changes the rider's speed or the trainer.
+Where the rider makes their Zephyr Ride rider their own: body, skin, hair, kit, helmet, glasses and bike, on a live 3D rider turning on a stand. It's for looks only: no choice here changes the rider's speed or the trainer. Levels earned by training unlock kits, paints, lenses and wheels ([Progression](../engine/progression.md)).
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Zephyr World](zephyr-world.md)<br>
-**Used by:** [Zephyr Ride](zephyr-ride.md), [Settings and onboarding](settings-onboarding.md)
+**Uses:** [Zephyr World](zephyr-world.md), [Progression](../engine/progression.md)<br>
+**Used by:** [Zephyr Ride](zephyr-ride.md), [Settings and onboarding](settings-onboarding.md), [Achievements and levels](achievements.md)
 
 ## Anatomy
 
 Status: observed
 
-1. **Entry:** on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone and iPad (signed in) a Garage row in Settings' Zephyr Ride section.
+1. **Entry:** from the Achievements page's Garage unlocks row on every platform (observed); on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone and iPad (signed in) a Garage row in Settings' Zephyr Ride section.
 2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. It's drawn by the built-in world (RealityKit), on every platform. Beside the options on the Mac and iPad, above them on the iPhone (300 pt).
-3. **Options**, in a grouped form, each choice taking effect on the stage at once:
+3. **Unlocks** (observed), first in the form: "Level 4" with "3 of 19 unlocked", the next unlock ("Next: 80 mm rims at level 5") and a footer: "XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most."
+4. **Options**, in a grouped form, each choice taking effect on the stage at once:
    - **Rider:** body (Climber, Rouleur, Woman, Sprinter: Zephyr World's four bodies, each on a bike sized to their legs), skin (five tones), hair colour (six).
    - **Kit:** design (Side panels, Sash, Chest hoop, Halftone, Chevron, Yoke), sponsor (Polderwind, Klimmer, Noordkaap, Dijkzicht: invented names, chest and back), jersey and accent colours, socks, shoes (twelve paints each).
    - **Helmet and glasses:** helmet colour, lens tint (smoke, or blue, fire, gold or violet mirror).
    - **Bike:** frame colour and the colour it fades into toward the back, rims (30, 50 or 80 mm deep), tan walls; a footer saying it's looks only, and that Zephyr World shows the design, sponsor, rims and fade while the built-in world shows the colours.
-4. **Swatches:** each colour choice is a row of round swatches with its title and the chosen colour's name; the chosen swatch is ringed in the accent.
+5. **Swatches:** each colour choice is a row of round swatches with its title and the chosen colour's name; the chosen swatch is ringed in the accent. A swatch the rider's level hasn't unlocked is faded with a lock and can't be picked; its help and VoiceOver say "Locked until level N". Locked designs, sponsors and rims read "<name>, level N" with a lock in their menus and can't be chosen; Tan walls reads "Tan walls, level 10" and its switch is off and disabled. (observed)
 
 ## States
 
@@ -27,6 +28,9 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | Never visited | The standard look: a climber in a mint kit with white side panels, white helmet, blue mirror lenses, a black frame fading to navy on 50 mm rims |
+| Level 1 | The standard look's choices (six paints, side panels, Polderwind, smoke and blue lenses, 30 and 50 mm rims) and every body, skin and hair; the rest locked (observed) |
+| Wearing a locked choice | It stays chosen and shows unlocked, so a look kept from before levels, or synced from another device, is never stripped (observed) |
+| Top level | Everything unlocked, no next unlock (observed) |
 | A choice made | The stage re-dresses the rider where the turntable has got to; the profile saves and syncs |
 | Signed out (Mac) | The Garage still works from the route picker; the look stays on this Mac until the rider signs in |
 
@@ -39,6 +43,8 @@ Status: observed
 - [Mac] [iPhone] Given a look, when the stage or a ride dresses the rider, then their body, skin, hair, jersey, accent, helmet, lenses, socks, shoes and frame take its colours, the bots keeping their own. test `GarageTests.swift#theLookDressesTheRider`, test `WorldLinkTests.swift#aGarageLookGoesWithYourRiderAndNotTheBots`
 - [Mac] Given a look, when Zephyr World draws the rider, then it prints the chosen kit design and sponsor (chest and back), paints the helmet, lenses and hair, fades the frame into the chosen colour and fits the chosen rims and tan walls; riders of the group keep the renderer's own variety. test `WorldLinkTests.swift#garageRecording`
 - [Mac] [iPhone] Given the stage and the options, when the snapshot tests run, then they render to `build/snapshots/world/` (`garage-stage`, `garage-stage-woman`, `garage-options`). test `GarageTests.swift#theStageRenders`, test `GarageTests.swift#theOptionsRender`, preview `Garage`, preview `Garage options`
+- [Mac] [iPhone] Given the rider's level, when the Garage shows, then the choices above it are locked with the level that unlocks them, the worn ones stay choosable, and the unlocks row says how many are open and what's next. preview `Garage options, level 4`, preview `Swatch picker`, test `ProgressionAppTests.swift#theGarageUnlocksRender`, test `ProgressionAppTests.swift#levelsLockGarageChoicesUntilTheyreReached`; renders to `build/snapshots/progression/garage-options-level-4` (observed)
+- [Mac] [iPhone] Given the standard look, when levels are read, then all of it is open at level 1. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree` (observed)
 - [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
 
 
@@ -78,5 +84,5 @@ Status: observed
 
 ## Implementations
 
-- Mac, iPhone/iPad: `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
+- Mac, iPhone/iPad: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
 - Mac: `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`

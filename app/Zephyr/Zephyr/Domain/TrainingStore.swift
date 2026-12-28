@@ -20,6 +20,8 @@ final class TrainingStore {
     private(set) var lastChanges: [ReplanChange] = []
     private(set) var fitnessSeries: [FitnessPoint] = []
     private(set) var estimate: CriticalPowerEstimate
+    /// XP, level, achievements and badges, derived from the history and the plan after every change.
+    private(set) var progression = Progression.empty
     @ObservationIgnored var changes: [String: Date]
     /// Called after every change made on this device, so the session can schedule a sync.
     @ObservationIgnored var onLocalChange: (() -> Void)?
@@ -151,10 +153,18 @@ final class TrainingStore {
             }
             if !changes.isEmpty { lastChanges = changes }
         }
+        refreshProgression()
         persist()
     }
 
     func replanTired() { refreshPlan(tired: true) }
+
+    func refreshProgression() {
+        progression = Progression.compute(activities: activities, plan: plan, now: now())
+    }
+
+    /// Whether the rider's level has unlocked a Garage choice.
+    func isUnlocked(_ item: GarageItem) -> Bool { GarageUnlocks.isUnlocked(item, at: progression.level.number) }
     func dismissChanges() { lastChanges = [] }
 
     // MARK: - Swaps
@@ -303,6 +313,7 @@ final class TrainingStore {
         if let activities { self.activities = activities.sorted { $0.startDate < $1.startDate } }
         if let onboarded { self.onboarded = onboarded }
         recompute()
+        refreshProgression()
         persist()
     }
 }

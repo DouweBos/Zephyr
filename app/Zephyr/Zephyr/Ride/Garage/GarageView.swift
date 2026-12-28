@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The Garage: the rider's body, skin, hair, kit, helmet, glasses and bike for Zephyr Ride, with the rider turning on
-// a live 3D stage as they change. Each choice saves straight to the profile, which syncs.
+// a live 3D stage as they change. Each choice saves straight to the profile, which syncs. Levels unlock kits, paints,
+// lenses and wheels; what the rider already wears stays theirs.
 
 import RealityKit
 import SwiftUI
@@ -13,18 +14,19 @@ struct GarageView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var look: RiderLook { app.training.profile.riderLook }
+    private var level: Int { app.training.progression.level.number }
 
     var body: some View {
         Group {
             if sizeClass == .compact {
                 VStack(spacing: 0) {
                     GaragePreview(look: look).frame(height: 300)
-                    GarageOptions(look: look, change: change)
+                    GarageOptions(look: look, level: level, change: change)
                 }
             } else {
                 HStack(spacing: 0) {
                     GaragePreview(look: look).frame(minWidth: 320, maxWidth: .infinity)
-                    GarageOptions(look: look, change: change).frame(width: 380)
+                    GarageOptions(look: look, level: level, change: change).frame(width: 380)
                 }
             }
         }
@@ -71,10 +73,13 @@ struct GaragePreview: View {
 /// Every choice, grouped as a rider gets dressed: body, kit, head, bike.
 struct GarageOptions: View {
     let look: RiderLook
+    /// The rider's level, which decides what's unlocked.
+    var level = Level.maximum
     let change: ((inout RiderLook) -> Void) -> Void
 
     var body: some View {
         Form {
+            unlocksSection
             Section("Rider") {
                 Picker("Body", selection: bind(\.build)) {
                     ForEach(RiderLook.Build.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -84,27 +89,28 @@ struct GarageOptions: View {
             }
             Section("Kit") {
                 Picker("Design", selection: bind(\.design)) {
-                    ForEach(RiderLook.KitDesign.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(RiderLook.KitDesign.allCases, id: \.self) { option($0.title, .design($0), worn: look.design == $0).tag($0) }
                 }
                 Picker("Sponsor", selection: bind(\.sponsor)) {
-                    ForEach(RiderLook.Sponsor.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(RiderLook.Sponsor.allCases, id: \.self) { option($0.title, .sponsor($0), worn: look.sponsor == $0).tag($0) }
                 }
-                swatches("Jersey", \.jersey, Theme.World.kit, \.title)
-                swatches("Accent", \.accent, Theme.World.kit, \.title)
-                swatches("Socks", \.socks, Theme.World.kit, \.title)
-                swatches("Shoes", \.shoes, Theme.World.kit, \.title)
+                swatches("Jersey", \.jersey, Theme.World.kit, \.title, lock: GarageItem.paint)
+                swatches("Accent", \.accent, Theme.World.kit, \.title, lock: GarageItem.paint)
+                swatches("Socks", \.socks, Theme.World.kit, \.title, lock: GarageItem.paint)
+                swatches("Shoes", \.shoes, Theme.World.kit, \.title, lock: GarageItem.paint)
             }
             Section("Helmet and glasses") {
-                swatches("Helmet", \.helmet, Theme.World.kit, \.title)
-                swatches("Lenses", \.lens, Theme.World.lens, \.title)
+                swatches("Helmet", \.helmet, Theme.World.kit, \.title, lock: GarageItem.paint)
+                swatches("Lenses", \.lens, Theme.World.lens, \.title, lock: GarageItem.lens)
             }
             Section {
-                swatches("Frame", \.frame, Theme.World.kit, \.title)
-                swatches("Fade", \.fade, Theme.World.kit, \.title)
+                swatches("Frame", \.frame, Theme.World.kit, \.title, lock: GarageItem.paint)
+                swatches("Fade", \.fade, Theme.World.kit, \.title, lock: GarageItem.paint)
                 Picker("Rims", selection: bind(\.rims)) {
-                    ForEach(RiderLook.Rims.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(RiderLook.Rims.allCases, id: \.self) { option($0.title, .rims($0), worn: look.rims == $0).tag($0) }
                 }
-                Toggle("Tan walls", isOn: bind(\.tanWalls))
+                Toggle(isOn: bind(\.tanWalls)) { option("Tan walls", .tanWalls, worn: look.tanWalls) }
+                    .disabled(lockedUntil(.tanWalls) != nil && !look.tanWalls)
             } header: {
                 Text("Bike")
             } footer: {
@@ -121,9 +127,45 @@ struct GarageOptions: View {
 
     private func swatches<Value: CaseIterable & Hashable>(_ title: String, _ path: WritableKeyPath<RiderLook, Value>,
                                                           _ color: @escaping (Value) -> Color,
-                                                          _ name: KeyPath<Value, String>) -> some View
+                                                          _ name: KeyPath<Value, String>,
+                                                          lock: ((Value) -> GarageItem)? = nil) -> some View
         where Value.AllCases == [Value] {
-        SwatchPicker(title: title, options: Value.allCases, selection: bind(path), color: color, name: { $0[keyPath: name] })
+        SwatchPicker(title: title, options: Value.allCases, selection: bind(path), color: color, name: { $0[keyPath: name] },
+                     lockedUntil: { value in lock.flatMap { lockedUntil($0(value)) } })
+    }
+
+    /// The level an item unlocks at, while the rider is below it.
+    private func lockedUntil(_ item: GarageItem) -> Int? {
+        GarageUnlocks.isUnlocked(item, at: level) ? nil : GarageUnlocks.level(for: item)
+    }
+
+    /// A picker option, marked with its level and not selectable while locked (unless it's already worn).
+    private func option(_ title: String, _ item: GarageItem, worn: Bool) -> some View {
+        let locked = worn ? nil : lockedUntil(item)
+        return Group {
+            if let locked {
+                Label("\(title), level \(locked)", systemImage: "lock.fill")
+            } else {
+                Text(title)
+            }
+        }
+        .selectionDisabled(locked != nil)
+    }
+
+    /// Where the rider's level has got them, and the next thing it unlocks.
+    private var unlocksSection: some View {
+        let count = GarageUnlocks.count(at: level)
+        return Section {
+            LabeledContent("Level \(level)", value: "\(count.unlocked) of \(count.total) unlocked")
+                .font(.rowTitle)
+            if let next = GarageUnlocks.next(after: level) {
+                Label("Next: \(next.item.title) at level \(next.level)", systemImage: "lock.open")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        } footer: {
+            Text("XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most.")
+        }
     }
 }
 
@@ -135,5 +177,10 @@ struct GarageOptions: View {
 
 #Preview("Garage options") {
     GarageOptions(look: RiderLook(build: .woman, jersey: .orange, accent: .navy, design: .chevron, rims: .deep, tanWalls: true)) { _ in }
+        .frame(width: 380, height: 900)
+}
+
+#Preview("Garage options, level 4") {
+    GarageOptions(look: .standard, level: 4) { _ in }
         .frame(width: 380, height: 900)
 }

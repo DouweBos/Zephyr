@@ -11,6 +11,8 @@ import ZephyrKit
 struct ClassicClimbCard: View {
     let route: Route
     let island: ClimbIsland
+    /// The route's badge, sealed on the card once earned.
+    var badge: RouteBadge?
 
     var body: some View {
         let stats = island.climb.published
@@ -24,7 +26,11 @@ struct ClassicClimbCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
-            Text(island.climb.name).font(.headline).foregroundStyle(Theme.textPrimary)
+            HStack {
+                Text(island.climb.name).font(.headline).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                RouteBadgeSeal(badge: badge)
+            }
             ElevationProfileView(route: route, height: 56)
             SurfaceStripView(route: route, height: 4)
             HStack(spacing: Theme.Spacing.lg) {
@@ -118,7 +124,8 @@ struct ClassicClimbDetailCard: View {
 
 #Preview("Classic climb card") {
     let route = RouteLibrary.route(id: "alpe-dhuez")!
-    ClassicClimbCard(route: route, island: ClimbRoutes.island(for: route)!)
+    ClassicClimbCard(route: route, island: ClimbRoutes.island(for: route)!,
+                     badge: RouteBadge(id: route.id, name: route.name, isClassicClimb: true, completions: [.now]))
         .padding()
         .frame(width: 360)
         .background(Theme.background)

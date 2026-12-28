@@ -93,6 +93,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var sessionTSS: Double?
   /// How the planned workout was followed, interval by interval, when it was ridden in Zephyr.
   public var compliance: WorkoutCompliance?
+  /// The Zephyr Ride route it was ridden on, for its badge; nil riding free or off Zephyr.
+  public var routeID: String?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -100,7 +102,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     normalizedPower: Double? = nil, avgHeartRate: Double? = nil, maxHeartRate: Double? = nil, avgCadence: Double? = nil,
     kilojoules: Double? = nil, streams: ActivityStreams? = nil, laps: [Lap] = [], tss: Double? = nil,
     meanMax: [Int: Double]? = nil, strength: StrengthLog? = nil, plannedSessionID: String? = nil,
-    segmentEfforts: [SegmentEffort]? = nil, sessionTSS: Double? = nil, compliance: WorkoutCompliance? = nil
+    segmentEfforts: [SegmentEffort]? = nil, sessionTSS: Double? = nil, compliance: WorkoutCompliance? = nil, routeID: String? = nil
   ) {
     self.id = id
     self.source = source
@@ -127,12 +129,13 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     self.segmentEfforts = segmentEfforts
     self.sessionTSS = sessionTSS
     self.compliance = compliance
+    self.routeID = routeID
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID, segmentEfforts, sessionTSS, compliance
+    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID
   }
 
   public init(from decoder: Decoder) throws {
@@ -162,6 +165,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     segmentEfforts = try c.decodeIfPresent([SegmentEffort].self, forKey: .segmentEfforts)
     sessionTSS = try c.decodeIfPresent(Double.self, forKey: .sessionTSS)
     compliance = try c.decodeIfPresent(WorkoutCompliance.self, forKey: .compliance)
+    routeID = try c.decodeIfPresent(String.self, forKey: .routeID)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

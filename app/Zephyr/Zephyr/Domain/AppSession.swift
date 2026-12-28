@@ -149,10 +149,12 @@ final class AppSession {
     }
 
     private static func mockSnapshot(onboarded: Bool) -> LocalSnapshot {
-        var activities = Fixtures.activities()
+        let routes = ["polder-ring", "harbour-crit", "beech-hills", "alpe-dhuez"].compactMap(RouteLibrary.route(id:))
+        var activities = Fixtures.zephyrRouteRides(Fixtures.activities(), routes: routes)
         // The fixture import ride arrives through the mock Strava connection instead.
         activities.removeAll { Calendar.training.isDateInToday($0.startDate) }
-        return LocalSnapshot(profile: Fixtures.athlete, onboarded: onboarded, plan: nil,
+        return LocalSnapshot(profile: Fixtures.athlete, onboarded: onboarded,
+                             plan: onboarded ? Fixtures.planHistory(activities: activities) : nil,
                              activities: onboarded ? activities : [], changes: [:])
     }
 

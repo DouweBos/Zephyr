@@ -27,14 +27,20 @@ public enum FitnessTest: String, Codable, Sendable, CaseIterable {
 
   /// The FTP the test points to, or nil for tests that don't estimate it.
   public func ftp(from power: [Double]) -> Double? {
+    ftp(curve: PowerCurve.meanMax(power, durations: [60, 180, 720, 1200]))
+  }
+
+  /// The same from a ride's best powers, which every activity keeps after its streams are gone.
+  public func ftp(curve: [Int: Double]) -> Double? {
+    func best(_ seconds: Int) -> Double? { curve[seconds].flatMap { $0 > 0 ? $0 : nil } }
     switch self {
     case .ramp:
-      return best(power, 60).map { ($0 * 0.75).rounded() }
+      return best(60).map { ($0 * 0.75).rounded() }
     case .ftp20:
-      return best(power, 1200).map { ($0 * Self.twentyMinuteFactor).rounded() }
+      return best(1200).map { ($0 * Self.twentyMinuteFactor).rounded() }
     case .criticalPower:
       // Two-point critical power from the 3- and 12-minute efforts: the slope of work against time.
-      guard let three = best(power, 180), let twelve = best(power, 720), twelve < three else { return nil }
+      guard let three = best(180), let twelve = best(720), twelve < three else { return nil }
       let cp = (twelve * 720 - three * 180) / 540
       return cp > 0 ? (cp * Self.criticalPowerFactor).rounded() : nil
     default:

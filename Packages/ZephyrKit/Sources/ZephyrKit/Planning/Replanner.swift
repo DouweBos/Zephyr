@@ -223,7 +223,7 @@ public enum PlanGenerator {
       // Fitness moves about a sixth of the way to the week's daily load each week.
       projected += (target / 7 - projected) * (1 - pow(1 - 1 / FitnessModel.fitnessDays, 7))
     }
-    plan.weeks.removeAll { calendar.days(from: $0.start, to: currentStart) > 7 * 12 }
+    // Past weeks stay: progression reads them, and a week is a couple of kilobytes.
     plan.updatedAt = .now
     return plan
   }

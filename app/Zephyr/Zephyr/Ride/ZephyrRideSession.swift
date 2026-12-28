@@ -303,6 +303,7 @@ final class ZephyrRideSession {
                                          profile: profile)
         activity.distanceM = ridden
         activity.elevationM = climbed
+        if freeRide == nil { activity.routeID = route.id }
         activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
         if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
         if let part = workoutPart {

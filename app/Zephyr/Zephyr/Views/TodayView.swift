@@ -1,7 +1,7 @@
 // Views/TodayView.swift
 // Zephyr
 //
-// Today: readiness, the workout to do, what the weather means for the next days, the block, form, what's coming and what's done.
+// Today: readiness, the workout to do, what the weather means for the next days, the block, form, the level, what's coming and what's done.
 
 import SwiftUI
 import ZephyrKit
@@ -26,6 +26,10 @@ struct TodayView: View {
                     WeekProgressCard(week: training.currentWeek, activities: training.activities,
                                      restDays: Set(Weekday.allCases.filter { training.profile.minutes(on: $0) == 0 }))
                     FormCard(point: training.today, ftp: training.ftp, weightKg: training.profile.weightKg)
+                    NavigationLink { AchievementsView() } label: {
+                        LevelCard(progression: training.progression, opensAchievements: true)
+                    }
+                    .buttonStyle(.plain)
                     upcomingSection
                     recentSection
                     tiredButton

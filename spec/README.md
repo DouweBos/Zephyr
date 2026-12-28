@@ -113,6 +113,7 @@ Close gaps continuously:
 - [Zephyr World](composites/zephyr-world.md)
 - [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)
+- [Achievements and levels](composites/achievements.md)
 - [Aeolia world design](composites/aeolia-world-design.md)
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
@@ -137,6 +138,7 @@ Close gaps continuously:
 - [Training summary](engine/training-summary.md)
 - [Ride simulation](engine/ride-simulation.md)
 - [Segments](engine/segments.md)
+- [Progression](engine/progression.md)
 
 ### Components
 

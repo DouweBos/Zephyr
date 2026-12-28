@@ -1,7 +1,8 @@
 // Views/ProgressScreen.swift
 // Zephyr
 //
-// Progress: fitness and form, the power curve and eFTP, weekly load, totals, time in zones, records and recent activities.
+// Progress: the level and its achievements, fitness and form, the power curve and eFTP, weekly load, totals, time in
+// zones, records and recent activities.
 
 import Charts
 import SwiftUI
@@ -17,6 +18,10 @@ struct ProgressScreen: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    NavigationLink { AchievementsView() } label: {
+                        LevelCard(progression: training.progression, opensAchievements: true)
+                    }
+                    .buttonStyle(.plain)
                     Picker("Range", selection: $range) {
                         Text("6 weeks").tag(42)
                         Text("3 months").tag(90)

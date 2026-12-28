@@ -134,6 +134,12 @@ struct PlanningTests {
     #expect(again.weeks.first == plan.weeks.first)
   }
 
+  @Test func pastWeeksAreKeptAsThePlanRollsOn() {
+    let plan = PlanGenerator.extend(nil, profile: Fixtures.athlete, fitness: 55, today: monday)
+    let later = PlanGenerator.extend(plan, profile: Fixtures.athlete, fitness: 55, today: monday.addingTimeInterval(20 * 7 * 86_400))
+    #expect(later.weeks.first == plan.weeks.first)
+  }
+
   @Test func missedKeySessionMovesLaterInTheWeek() throws {
     let week = WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
     let firstKey = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })

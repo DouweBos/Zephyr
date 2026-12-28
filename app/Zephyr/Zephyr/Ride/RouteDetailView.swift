@@ -97,6 +97,7 @@ struct RouteDetailView: View {
                     MetricTile(label: "Hard on climbs", value: "\(Int((matched.hardOnClimbs * 100).rounded()))%")
                 }
             }
+            if let badge = app.training.progression.badge(for: route.id) { RouteBadgeLine(badge: badge) }
             if let matched {
                 Text("\(route.name), starting \(Format.km(matched.startM)) in.")
                     .font(.subheadline)

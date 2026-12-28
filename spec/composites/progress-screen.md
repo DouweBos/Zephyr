@@ -1,6 +1,6 @@
 # Progress screen
 
-How the rider is developing: fitness, fatigue and form, the power curve with critical power, eFTP by week, weekly load against plan, and recent activities.
+How the rider is developing: their level, fitness, fatigue and form, the power curve with critical power, eFTP by week, weekly load against plan, and recent activities.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -11,15 +11,16 @@ How the rider is developing: fitness, fatigue and form, the power curve with cri
 
 Status: observed
 
-1. Range picker: 6 weeks, 3 months, 6 months.
-2. Fitness chart.
-3. Power curve chart.
-4. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
-5. Weekly load: done bars over planned bars for the last nine weeks and the next three.
-6. Totals card.
-7. Time in zones card.
-8. New bests card.
-9. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
+1. Level card, opening Achievements and badges ([Achievements and levels](achievements.md); observed).
+2. Range picker: 6 weeks, 3 months, 6 months.
+3. Fitness chart.
+4. Power curve chart.
+5. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
+6. Weekly load: done bars over planned bars for the last nine weeks and the next three.
+7. Totals card.
+8. Time in zones card.
+9. New bests card.
+10. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
 
 ## States
 
@@ -35,6 +36,7 @@ Status: observed
 
 Status: observed
 
+- [Mac] [iPhone] Given the rider's history and plan, when Progress shows, then the level card leads and opens the Achievements page. preview `Progress`, test `ProgressionAppTests.swift#theAchievementsPageRenders` (observed)
 - [Mac] [iPhone] Given enough power data, when Progress shows, then eFTP comes from a critical-power fit of 3–20 minute bests. test `ProgressTests.swift#eftpComesFromCriticalPower`
 - [Mac] [iPhone] Given an FTP set in settings, when Progress shows, then that FTP is used everywhere. test `ProgressTests.swift#ftpOverrideWins`
 - [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
@@ -75,5 +77,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`
 - iPhone/iPad: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
