@@ -5,12 +5,14 @@ extends RefCounted
 const PH := "res://assets/polyhaven/"
 const GEN := "res://assets/generated/"
 ## Each tree gives way to its lighter mid model LOD_NEAR out and to its impostor LOD_DISTANCE out, crossing over in
-## dithered bands LOD_MARGIN deep; impostors and their shadow cards are grouped in cells of LOD_CELL metres, the full and
-## mid models in cells of NEAR_CELL, each only drawn while it could hold a tree within its reach.
+## dithered bands LOD_MARGIN deep; impostors and their shadow cards are grouped in cells of IMPOSTOR_CELL metres (cheap
+## cards, so fewer, bigger draws beat finer culling), the full and mid models in cells of NEAR_CELL, each only drawn while
+## it could hold a tree within its reach.
 const LOD_NEAR := 24.0
 const LOD_DISTANCE := 60.0
 const LOD_MARGIN := 12.0
 const LOD_CELL := 64.0
+const IMPOSTOR_CELL := 256.0
 const NEAR_CELL := 24.0
 ## Vine rows by the thousand: past this the terrain's painted rows stand in for them.
 const VINE_RANGE := 160.0
@@ -306,7 +308,7 @@ static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, 
 				mmi.visibility_range_end = range_end + mmi.multimesh.get_aabb().size.length() / 2.0
 			parent.add_child(mmi)
 		return
-	for cell in _cells(placed, LOD_CELL).values():
+	for cell in _cells(placed, IMPOSTOR_CELL).values():
 		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
 		if shadows:
 			var shade := _multimesh(far.get_meta("shade", far), cell, true)
