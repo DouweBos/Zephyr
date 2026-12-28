@@ -102,7 +102,7 @@ extension RiderAvatar {
 
     static func bodyMaterial(_ name: String, kit: Kit, surfaces: [RiderCover: Surface]) -> any RealityKit.Material {
         let cover = name.replacingOccurrences(of: "kit_", with: "")
-        if cover == "skin" { return skinMaterial(kit.skin, female: kit.build == .woman) }
+        if cover == "skin" { return skinMaterial(kit) }
         if cover.hasPrefix("hair_") || cover.hasPrefix("brows_") {
             return cardMaterial("rider_" + cover, tint: kit.hair)
         }
@@ -130,23 +130,25 @@ extension RiderAvatar {
         }
     }
 
-    /// The photographed skin nearest the rider's tone, tinted to it (rider_body.gd's skin).
-    static func skinMaterial(_ tone: Color, female: Bool) -> any RealityKit.Material {
-        let c = tone.resolve(in: EnvironmentValues())
+    /// The photographed skin nearest the rider's tone, tinted to it with its face map's marks (rider_body.gd's skin).
+    static func skinMaterial(_ kit: Kit) -> any RealityKit.Material {
+        let female = kit.build == .woman
+        let c = kit.skin.resolve(in: EnvironmentValues())
         func srgb(_ v: Float) -> Float { v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055 }
         let wanted = SIMD3(srgb(c.red), srgb(c.green), srgb(c.blue))
         let pick = skins.filter { $0.female == female }
             .min { abs(luminance($0.mean) - luminance(wanted)) < abs(luminance($1.mean) - luminance(wanted)) }
         var material = PhysicallyBasedMaterial()
         material.roughness = 0.55
-        guard let pick, let texture = texture("rider_skin_" + pick.name, ext: "jpg") else {
-            material.baseColor = .init(tint: .init(tone))
+        let hair = kit.hair.resolve(in: EnvironmentValues())
+        let marks = RiderSkin.Marks(face: bodyIndex(kit.build), stubble: female ? 0 : RiderSkin.stubble(kit.index),
+                                    stubbleColour: SIMD3(srgb(hair.red), srgb(hair.green), srgb(hair.blue)) * 0.4)
+        // skins.json's means are sRGB, as the photographs are.
+        guard let pick, let texture = RiderSkin.texture(pick.name, tint: wanted / pick.mean, marks: marks) else {
+            material.baseColor = .init(tint: .init(kit.skin))
             return material
         }
-        // skins.json's means are sRGB, as the photographs are.
-        let tint = wanted / pick.mean
-        material.baseColor = .init(tint: .init(red: CGFloat(min(tint.x, 1)), green: CGFloat(min(tint.y, 1)),
-                                               blue: CGFloat(min(tint.z, 1)), alpha: 1), texture: .init(texture))
+        material.baseColor = .init(texture: .init(texture))
         return material
     }
 

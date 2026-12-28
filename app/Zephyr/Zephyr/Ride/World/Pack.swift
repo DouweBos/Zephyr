@@ -34,7 +34,7 @@ final class Pack {
             let kit = RiderAvatar.Kit(jersey: kits[k % kits.count], accent: accents[k % accents.count],
                                       skin: skins[(k * 2 + 1) % skins.count], hair: k % 2 == 0 ? Theme.World.trunk : Theme.World.tyre,
                                       frame: frames[(k * 3 + 1) % frames.count],
-                                      build: RiderAvatar.Build.allCases[(k + 1) % RiderAvatar.Build.allCases.count])
+                                      build: RiderAvatar.Build.allCases[(k + 1) % RiderAvatar.Build.allCases.count], index: k + 1)
             let rider = Rider(avatar: RiderAvatar(kit: kit), crank: Float(k) * 0.9, posture: SaddlePosture(seed: Double(k) * 7.3))
             root.addChild(rider.avatar.root)
             riders.append(rider)

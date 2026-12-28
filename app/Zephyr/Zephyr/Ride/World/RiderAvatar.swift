@@ -56,6 +56,8 @@ final class RiderAvatar {
         var shoes = Theme.World.helmet
         /// Which of the riders' builds this is (`Build`), and so the size of their bike.
         var build = Build.climber
+        /// The rider's place in Zephyr World's bunch (you first), which picks how much stubble a man wears.
+        var index = 0
         /// The Garage's choices this kit was dressed from, for renderers that print designs of their own (Zephyr World).
         var look: RiderLook?
     }
