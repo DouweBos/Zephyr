@@ -103,6 +103,15 @@ nonisolated public struct FreeRide: Hashable, Sendable {
     route.traversals = traversals
   }
 
+  /// The road a free ride had taken when its checkpoint was written, to resume it at the same place.
+  public init(traversals: [Traversal], world: WorldMap = .aeolia) {
+    self.init(start: traversals.first ?? Traversal(road: world.roads[0].id, forward: true), world: world)
+    guard traversals.count > 1 else { return }
+    self.traversals = traversals
+    route = world.route(id: Self.routeID, name: "Free ride", style: .hills, through: traversals, isLoop: false)
+    route.traversals = traversals
+  }
+
   /// Where the road ahead ends, so the HUD can count down to the junction.
   public func metresToJunction(from distanceM: Double) -> Double { route.lengthM - distanceM }
 

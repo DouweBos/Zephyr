@@ -1,7 +1,7 @@
 import Foundation
 
 /// One interval of a session with absolute targets for the rider's FTP.
-public struct ResolvedInterval: Hashable, Sendable, Identifiable {
+public struct ResolvedInterval: Codable, Hashable, Sendable, Identifiable {
   public let index: Int
   public let startSec: Int
   public let durationSec: Int
@@ -53,8 +53,9 @@ public struct ResolvedInterval: Hashable, Sendable, Identifiable {
 }
 
 /// The state of an indoor ride: where in the workout we are, ERG paused or not, intensity scaling, skips.
-/// Time advances only through `advance(by:)`, so it's deterministic in tests.
-public struct WorkoutPlayer: Sendable {
+/// Time advances only through `advance(by:)`, so it's deterministic in tests. Codable, so a ride's checkpoint resumes it
+/// at the same step.
+public struct WorkoutPlayer: Codable, Sendable {
   public private(set) var intervals: [ResolvedInterval]
   public private(set) var elapsed = 0
   /// Seconds of workout time; skipping jumps it ahead without adding ride time.
@@ -210,8 +211,11 @@ public struct WorkoutPlayer: Sendable {
   }
 }
 
-/// Collects per-second samples during a ride and turns them into an `Activity`.
-public struct RideRecorder: Sendable {
+/// Collects per-second samples during a ride and turns them into an `Activity`. A ride resumed after the app closed
+/// carries on in the same recorder, its clock jumping the gap, so it saves as one ride with a pause.
+public struct RideRecorder: Codable, Sendable {
+  /// Seconds since `startDate` of each sample: 0, 1, 2… until a resume skips the time the app was closed.
+  public private(set) var time: [Int] = []
   public private(set) var power: [Double] = []
   public private(set) var heartRate: [Double] = []
   public private(set) var cadence: [Double] = []
@@ -226,6 +230,8 @@ public struct RideRecorder: Sendable {
   }
 
   public mutating func record(power: Double?, heartRate: Double?, cadence: Double?, source: PowerSource? = nil) {
+    time.append((time.last ?? -1) + 1 + pendingGap)
+    pendingGap = 0
     self.power.append(power ?? 0)
     self.heartRate.append(heartRate ?? 0)
     self.cadence.append(cadence ?? 0)
@@ -246,17 +252,25 @@ public struct RideRecorder: Sendable {
   }
 
   public var seconds: Int { power.count }
+  /// Seconds from the start to the last sample, the pauses of a resumed ride included.
+  public var elapsedSec: Int { (time.last ?? -1) + 1 }
+  private var pendingGap = 0
+
+  /// Picks the ride up again at `date` after the app closed mid-ride: the next sample is stamped then, leaving a pause.
+  public mutating func resume(at date: Date) {
+    pendingGap = max(0, Int(date.timeIntervalSince(startDate)) - elapsedSec)
+  }
 
   public func activity(name: String, sessionID: String?, ftp: Double, profile: AthleteProfile) -> Activity {
     let hasHR = heartRate.contains { $0 > 0 }
     let hasCadence = cadence.contains { $0 > 0 }
     let streams = ActivityStreams(
-      time: Array(0..<power.count), power: power, heartRate: hasHR ? heartRate : nil, cadence: hasCadence ? cadence : nil,
+      time: time.count == power.count ? time : Array(0..<power.count), power: power, heartRate: hasHR ? heartRate : nil, cadence: hasCadence ? cadence : nil,
       distance: distance.count == power.count && !distance.isEmpty ? distance : nil,
       altitude: altitude.count == power.count && !altitude.isEmpty ? altitude : nil)
     let base = Activity(
       id: "zephyr-\(UUID().uuidString)", source: .zephyr, name: name, sport: .virtualRide, startDate: startDate,
-      durationSec: power.count,
+      durationSec: max(power.count, elapsedSec), movingSec: elapsedSec > power.count ? power.count : nil,
       avgHeartRate: hasHR ? average(heartRate.filter { $0 > 0 }) : nil,
       maxHeartRate: hasHR ? heartRate.max() : nil,
       avgCadence: hasCadence ? average(cadence.filter { $0 > 0 }) : nil,

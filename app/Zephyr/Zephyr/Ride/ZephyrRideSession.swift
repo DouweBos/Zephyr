@@ -102,6 +102,12 @@ final class ZephyrRideSession {
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
+    @ObservationIgnored var onCheckpoint: (RideCheckpoint?) -> Void = { _ in }
+    /// Restored from a checkpoint: the next start carries on its recording after the gap.
+    @ObservationIgnored var resumes = false
+    /// The pace partner ridden with now, for the checkpoint.
+    @ObservationIgnored var partnerChoice: PacePartner?
     /// The world's hour, weather and sound; scenery only, never resistance or speed.
     let conditions: RideConditions
     /// The event this ride is (its pen, field and results), and the planned session a race or group ride stands in for.
@@ -128,6 +134,7 @@ final class ZephyrRideSession {
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
     static let tickRate = 20.0
+    static let checkpointSeconds = 10
     /// Ride seconds per real second: 1, unless sped up for testing (`-ZephyrRideSpeed`).
     @ObservationIgnored var timeScale = 1
 
@@ -149,6 +156,7 @@ final class ZephyrRideSession {
         self.world = world
         self.conditions = conditions ?? RideConditions()
         partnerIsSessionTarget = partner?.isWorkoutTarget == true
+        partnerChoice = partner
         physics = RidePhysics(riderKg: profile.weightKg)
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
@@ -231,7 +239,8 @@ final class ZephyrRideSession {
             startsWhenReady = true
             return
         }
-        recorder = RideRecorder(startDate: .now)
+        if resumes { recorder.resume(at: .now) } else { recorder = RideRecorder(startDate: .now) }
+        resumes = false
         phase = .riding
         lastSecond = .now
         pushTrainer()
@@ -304,6 +313,22 @@ final class ZephyrRideSession {
         if handover?.isDone == true { handover = nil }
         gearCadence.add(metrics.cadence)
         pushTrainer()
+        if recorder.seconds >= 60, recorder.seconds % Self.checkpointSeconds == 0 { onCheckpoint(checkpoint()) }
+    }
+
+    /// Puts back what a checkpoint recorded; the rest (the workout, laps, the event) follows in `restore(_:)`.
+    func restoreRecording(_ checkpoint: RideCheckpoint) {
+        recorder = checkpoint.recorder
+        distance = checkpoint.distance
+        climbed = checkpoint.climbed
+        resumes = true
+    }
+
+    /// Saves a checkpointed ride as it stood, without riding on.
+    func saveAsRidden() {
+        guard phase == .ready, resumes else { return }
+        phase = .riding
+        finish()
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
@@ -361,6 +386,7 @@ final class ZephyrRideSession {
         ticker?.cancel()
         release()
         phase = .finished
+        onCheckpoint(nil)
         guard recorder.seconds >= 60 else { return }
         var activity = recorder.activity(name: event?.name ?? workoutPart?.template.name ?? route.name,
                                          sessionID: plannedSession?.id ?? eventSession?.id, ftp: ftp, profile: profile)
@@ -404,6 +430,7 @@ final class ZephyrRideSession {
         ticker?.cancel()
         release()
         phase = .finished
+        onCheckpoint(nil)
     }
 
     private func release() {

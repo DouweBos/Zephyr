@@ -4,7 +4,8 @@ import Foundation
 /// intervals.icu take as an upload. One record a second with power, heart rate, cadence, distance and altitude when
 /// recorded, a lap per lap marked (one for the whole ride otherwise), a cycling session and the activity. Virtual gear
 /// changes go in as rear gear change events, the gear as the rear gear number with no tooth count (virtual gears have none).
-/// The power source is a device info message: a Bluetooth bike trainer or bike power meter, by name.
+/// The power source is a device info message: a Bluetooth bike trainer or bike power meter, by name. A ride resumed after
+/// the app closed is one file: its timer stops at the last sample before the gap and starts again at the first after it.
 public enum FITEncoder {
   /// FIT time counts from 1989-12-31 00:00 UTC.
   static let epochOffset: TimeInterval = 631_065_600
@@ -13,8 +14,15 @@ public enum FITEncoder {
     var writer = Writer()
     let start = timestamp(activity.startDate)
     let streams = activity.streams
-    let seconds = max(activity.durationSec, streams?.time.count ?? 0)
+    let time = streams?.time ?? []
+    let seconds = max(activity.durationSec, (time.last ?? -1) + 1, time.count)
+    let timer = activity.movingSec ?? seconds
     let end = start + UInt32(seconds)
+    // Sample index to seconds since the start: the same until a resumed ride's gap.
+    func clock(_ index: Int) -> UInt32 {
+      guard !time.isEmpty else { return UInt32(max(0, index)) }
+      return index < time.count ? UInt32(time[max(0, index)]) : UInt32(time[time.count - 1] + 1 + index - time.count)
+    }
     let distance = streams?.distance
     let totalDistance = activity.distanceM ?? distance?.last
 
@@ -33,12 +41,16 @@ public enum FITEncoder {
     // Event 43 (rear_gear_change), type 3 (marker); data packs rear_gear_num in its low byte, the other gear bytes 0 (invalid).
     let gears = Dictionary((activity.gearChanges ?? []).map { ($0.second, $0.gear) }, uniquingKeysWith: { _, last in last })
     if !gears.isEmpty { writer.define(.event, [(253, .uint32), (0, .enumeration), (1, .enumeration), (3, .uint32)], local: gearLocal) }
-    for second in 0..<(streams?.time.count ?? 0) {
+    for second in 0..<time.count {
+      if second > 0, time[second] - time[second - 1] > 1 {
+        writer.data(.event, [.u32(start + UInt32(time[second - 1] + 1)), .u8(0), .u8(4)])
+        writer.data(.event, [.u32(start + UInt32(time[second])), .u8(0), .u8(0)])
+      }
       if let gear = gears[second] {
-        writer.data(.event, [.u32(start + UInt32(second)), .u8(43), .u8(3), .u32(UInt32(min(255, max(1, gear))))], local: gearLocal)
+        writer.data(.event, [.u32(start + clock(second)), .u8(43), .u8(3), .u32(UInt32(min(255, max(1, gear))))], local: gearLocal)
       }
       writer.data(.record, [
-        .u32(start + UInt32(streams?.time[second] ?? second)),
+        .u32(start + UInt32(time[second])),
         .u16(value(streams?.power, second)),
         .u8(value(streams?.heartRate, second)),
         .u8(value(streams?.cadence, second)),
@@ -48,15 +60,16 @@ public enum FITEncoder {
     }
     writer.data(.event, [.u32(end), .u8(0), .u8(4)])
 
-    let laps = activity.laps.isEmpty ? [Lap(startSec: 0, durationSec: seconds, avgPower: activity.avgPower,
+    let laps = activity.laps.isEmpty ? [Lap(startSec: 0, durationSec: max(time.count, timer), avgPower: activity.avgPower,
                                             avgHeartRate: activity.avgHeartRate)] : activity.laps
     writer.define(.lap, [(254, .uint16), (253, .uint32), (2, .uint32), (7, .uint32), (8, .uint32), (9, .uint32), (19, .uint16),
                          (15, .uint8), (0, .enumeration), (1, .enumeration), (25, .enumeration)])
     for (index, lap) in laps.enumerated() {
       let lapEnd = lap.startSec + lap.durationSec
       let metres = distance.map { lapDistance($0, from: lap.startSec, to: lapEnd) } ?? (laps.count == 1 ? totalDistance : nil)
-      writer.data(.lap, [.u16(UInt16(index)), .u32(start + UInt32(lapEnd)), .u32(start + UInt32(lap.startSec)),
-                         .u32(UInt32(lap.durationSec * 1000)), .u32(UInt32(lap.durationSec * 1000)),
+      let lapStart = clock(lap.startSec), lapStop = lapEnd > 0 ? clock(lapEnd - 1) + 1 : lapStart
+      writer.data(.lap, [.u16(UInt16(index)), .u32(start + lapStop), .u32(start + lapStart),
+                         .u32((lapStop - lapStart) * 1000), .u32(UInt32(lap.durationSec * 1000)),
                          .u32(scaled(metres, by: 100)), .u16(scaled(lap.avgPower)), .u8(scaled(lap.avgHeartRate)),
                          .u8(9), .u8(1), .u8(2)])
     }
@@ -67,7 +80,7 @@ public enum FITEncoder {
                              (1, .enumeration)])
     let average = activity.avgPower ?? streams?.power.map { $0.reduce(0, +) / Double(max($0.count, 1)) }
     writer.data(.session, [
-      .u16(0), .u32(end), .u32(start), .u32(UInt32(seconds * 1000)), .u32(UInt32((activity.movingSec ?? seconds) * 1000)),
+      .u16(0), .u32(end), .u32(start), .u32(UInt32(seconds * 1000)), .u32(UInt32(timer * 1000)),
       .u32(scaled(totalDistance, by: 100)), .u8(2), .u8(activity.sport == .virtualRide ? 58 : 0),
       .u16(scaled(average)), .u16(scaled(activity.normalizedPower)), .u16(scaled(activity.tss, by: 10)),
       .u8(scaled(activity.avgHeartRate)), .u8(scaled(activity.maxHeartRate)), .u8(scaled(activity.avgCadence)),
@@ -77,7 +90,7 @@ public enum FITEncoder {
     writer.define(.activity, [(253, .uint32), (0, .uint32), (1, .uint16), (2, .enumeration), (3, .enumeration), (4, .enumeration),
                               (5, .uint32)])
     let local = end &+ UInt32(bitPattern: Int32(TimeZone.current.secondsFromGMT(for: activity.startDate)))
-    writer.data(.activity, [.u32(end), .u32(UInt32(seconds * 1000)), .u16(1), .u8(0), .u8(26), .u8(1), .u32(local)])
+    writer.data(.activity, [.u32(end), .u32(UInt32(timer * 1000)), .u16(1), .u8(0), .u8(26), .u8(1), .u32(local)])
     return writer.file()
   }
 

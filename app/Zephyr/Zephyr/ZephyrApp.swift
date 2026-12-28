@@ -17,7 +17,7 @@ struct ZephyrApp: App {
     #endif
 
     init() {
-        let app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+        let app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock(checkpoints: FileRideCheckpointStore.mock) : .live()
         _app = State(initialValue: app)
         RiderAvatar.prewarm()
         #if os(macOS)

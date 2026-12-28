@@ -69,8 +69,8 @@ public struct WorkoutCompliance: Codable, Hashable, Sendable {
 
 /// Collects each second's power against the interval it was ridden in, so skips and intensity changes are judged as
 /// ridden; the ride's live views read the current interval's average from it.
-public struct ComplianceTracker: Hashable, Sendable {
-  private struct Entry: Hashable, Sendable {
+public struct ComplianceTracker: Codable, Hashable, Sendable {
+  private struct Entry: Codable, Hashable, Sendable {
     var seconds = 0
     var power = 0.0
     var target = 0.0

@@ -49,7 +49,7 @@ nonisolated public struct TrainerFeel: Codable, Hashable, Sendable {
 
 /// Virtual gears, as Zwift's: 24 ratios from 0.75 to 5.49. The trainer's grade is set so pedalling at a cadence feels
 /// as the virtual gear would on the road, with the bike left in one real gear on the trainer.
-nonisolated public struct VirtualGears: Hashable, Sendable {
+nonisolated public struct VirtualGears: Codable, Hashable, Sendable {
   public static let ratios: [Double] = [
     0.75, 0.87, 0.99, 1.11, 1.23, 1.38, 1.53, 1.68, 1.86, 2.04, 2.22, 2.40,
     2.61, 2.82, 3.03, 3.24, 3.49, 3.74, 3.99, 4.24, 4.54, 4.84, 5.14, 5.49

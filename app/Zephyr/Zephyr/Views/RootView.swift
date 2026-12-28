@@ -46,6 +46,13 @@ struct RootView: View {
         .rideCover(isPresented: Binding(get: { app.ride != nil }, set: { if !$0 { app.closeRide() } })) {
             if let ride = app.ride { IndoorRideView(ride: ride) }
         }
+        .sheet(isPresented: Binding(get: { app.unfinishedRide != nil }, set: { _ in })) {
+            if let checkpoint = app.unfinishedRide {
+                UnfinishedRideCard(summary: checkpoint.summary, resume: app.resumeUnfinishedRide, save: app.saveUnfinishedRide,
+                                   discard: app.discardUnfinishedRide)
+                    .interactiveDismissDisabled()
+            }
+        }
         .sheet(isPresented: $app.showsSignIn) { SignInView() }
         .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
     }

@@ -102,6 +102,17 @@ final class MockTrainer: TrainerControlling {
         }
     }
 
+    var connectedDevices: [TrainerDevice] {
+        guard case .connected = state else { return [] }
+        return [Self.kickr] + (connectedPowerMeter != nil ? [Self.powerMeter] : []) + (connectedCadence != nil ? [Self.cadence] : [])
+    }
+
+    /// The mock's devices get new ids each launch, so they're found again by kind.
+    func reconnect(_ devices: [TrainerDevice]) {
+        let mine = [Self.kickr, Self.powerMeter, Self.cadence, Self.strap]
+        for device in devices { mine.first { $0.kind == device.kind }.map(connect) }
+    }
+
     func disconnect() {
         task?.cancel()
         task = nil

@@ -18,6 +18,8 @@ struct RideScript: Equatable {
         case end
         case fit(URL)
         case done
+        /// Quits at once without saving, as a crash would: the last checkpoint is what the next launch offers.
+        case crash
         /// The mock rider's effort on the flat off ERG, to sit in a race's bunch, sprint or sit up.
         case watts(Double)
         /// The trainer feel for this ride only (not kept): a virtual shift, difficulty or descent feel in percent,
@@ -62,6 +64,7 @@ struct RideScript: Equatable {
             case "end": .end
             case "fit": argument.isEmpty ? nil : .fit(URL(fileURLWithPath: argument))
             case "done": .done
+            case "crash": .crash
             case "watts": Double(argument).map(Action.watts)
             case "shift": ["up", "down"].contains(argument) ? .shift(up: argument == "up") : nil
             case "difficulty": Double(argument).map { .difficulty($0 / 100) }
@@ -118,6 +121,7 @@ extension AppSession {
             guard let activity = ride.savedActivity else { return }
             try? FITEncoder.encode(activity).write(to: url, options: .atomic)
         case .done: closeZephyrRide()
+        case .crash: exit(0)
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
         case .shift(let up): ride.shift(up: up)
         case .bottle: ride.takeBottle()

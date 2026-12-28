@@ -58,6 +58,11 @@ nonisolated public struct SegmentTimer: Hashable, Sendable {
   private var fields: [String: [FieldTime]] = [:]
   private var effortKeys: [String: Int] = [:]
 
+  /// A resumed ride's efforts so far; passes under way when the app closed don't count, as a pass starting part-way doesn't.
+  public mutating func restore(efforts: [SegmentEffort]) {
+    self.efforts = efforts
+  }
+
   public init() {}
 
   /// Moves the clock on `dt` seconds with everyone where they are now; returns the efforts you finished in it.

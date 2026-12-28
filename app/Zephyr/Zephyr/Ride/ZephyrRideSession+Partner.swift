@@ -18,6 +18,7 @@ extension ZephyrRideSession {
     func changePartner(to pace: PacePartner.Pace) {
         guard canChangePartner, let partner = partnersOnOffer.first(where: { $0.pace == pace }) else { return }
         group.changePartner(to: partner)
+        partnerChoice = partner
         self.partner = group.partnerStatus
         standings = group.standings()
     }

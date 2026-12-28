@@ -8,8 +8,8 @@ import Foundation
 import Observation
 import ZephyrKit
 
-struct TrainerDevice: Identifiable, Hashable {
-    enum Kind: Hashable { case trainer, powerMeter, cadence, heartRate }
+struct TrainerDevice: Identifiable, Hashable, Codable {
+    enum Kind: Hashable, Codable { case trainer, powerMeter, cadence, heartRate }
     let id: UUID
     let name: String
     let kind: Kind
@@ -60,6 +60,10 @@ protocol TrainerControlling: AnyObject {
     func stopScan()
     func connect(_ device: TrainerDevice)
     func disconnect()
+    /// The trainer and sensors connected now, so a resumed ride can find them again.
+    var connectedDevices: [TrainerDevice] { get }
+    /// Connects these devices again as soon as they're seen: a ride resumed after the app closed.
+    func reconnect(_ devices: [TrainerDevice])
     /// ERG target in watts; nil releases the trainer (free ride).
     func setTargetPower(_ watts: Int?)
     /// Free ride on a road: the trainer resists like this grade (a fraction, already scaled by trainer difficulty) on a

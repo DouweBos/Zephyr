@@ -32,6 +32,9 @@ final class AppSession {
     /// The pace partner picked for the next ride: one of your zones' partners for a route or free ride, or the steady
     /// session's target instead of ERG.
     var zephyrRidePartner: PacePartner?
+    /// A Zephyr Ride in progress, written as it goes; one found at launch was interrupted and waits for the rider's choice.
+    @ObservationIgnored let checkpoints: any RideCheckpointStoring
+    var unfinishedRide: RideCheckpoint?
     /// What the plan changed because of the last ride saved, for its summary.
     private(set) var lastRideChanges: [ReplanChange] = []
     /// Power bests the last ride set against every earlier ride.
@@ -68,7 +71,9 @@ final class AppSession {
     }
 
     init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore,
-         account: AccountStore, trainer: any TrainerControlling, isMock: Bool) {
+         account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
+         checkpoints: (any RideCheckpointStoring)? = nil) {
+        self.checkpoints = checkpoints ?? MemoryRideCheckpointStore()
         self.catalog = catalog
         self.training = training
         self.connections = connections
@@ -101,12 +106,13 @@ final class AppSession {
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
             account: AccountStore(auth: auth, api: api, fitDirectory: AccountStore.livePendingFITDirectory),
             trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter),
-            isMock: false)
+            isMock: false, checkpoints: FileRideCheckpointStore())
     }
 
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
-                     transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil) -> AppSession {
+                     transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
+                     checkpoints: (any RideCheckpointStoring)? = nil) -> AppSession {
         let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
         guard let mockCatalog = MockCatalog.catalog else {
             fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
@@ -126,7 +132,7 @@ final class AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
                                   fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            isMock: true)
+            isMock: true, checkpoints: checkpoints)
         session.account.readSession()
         session.accountChanged()
         return session
@@ -179,6 +185,7 @@ final class AppSession {
         await catalog.refresh()
         await account.load()
         accountChanged()
+        await offerUnfinishedRide()
         if let id = LaunchOptions.route {
             if id == "workout" {
                 await launchRide(on: nil)

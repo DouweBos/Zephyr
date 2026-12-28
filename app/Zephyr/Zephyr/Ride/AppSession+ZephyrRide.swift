@@ -64,14 +64,22 @@ extension AppSession {
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
                                      partner: partner, event: event, feel: ZephyrPreferences.trainerFeel())
+        wire(ride)
+        zephyrRide = ride
+    }
+
+    /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up.
+    func wire(_ ride: ZephyrRideSession) {
         ride.onFeelChange = { ZephyrPreferences.save($0) }
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onCheckpoint = { [weak self] checkpoint in
+            if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }
+        }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         ride.timeScale = LaunchOptions.rideSpeed
         let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
         ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,
-                                               routeID: route.id == FreeRide.routeID ? nil : route.id)
-        zephyrRide = ride
+                                               routeID: ride.freeRide == nil ? ride.route.id : nil)
     }
 
     /// Today's planned ride, for starting it part-way through a ride; it counts in the plan as that session.
@@ -103,6 +111,8 @@ extension AppSession {
 
     func closeZephyrRide() {
         if zephyrRide?.phase == .riding { zephyrRide?.discard() }
+        // A resumed ride closed before it rode on is still on disk: offer it again.
+        if let ride = zephyrRide, ride.resumes, ride.phase == .ready { unfinishedRide = checkpoints.load() }
         zephyrRide = nil
         zephyrRideWorkout = nil
     }

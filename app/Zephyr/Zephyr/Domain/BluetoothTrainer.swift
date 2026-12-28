@@ -39,6 +39,9 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     var supportsRoadFeel: Bool { roadFeelWrite != nil }
     @ObservationIgnored private var draft = 0.0
     @ObservationIgnored private var wantsScan = false
+    /// What a resumed ride asked to get back, connected the moment each is seen.
+    @ObservationIgnored private var wanted: [TrainerDevice] = []
+    private(set) var connectedDevices: [TrainerDevice] = []
 
     private static let services = [FTMS.service, FTMS.heartRateService, CyclingPower.service, CyclingSpeedCadence.service]
         .map { CBUUID(string: $0) }
@@ -71,8 +74,18 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         if state == .scanning { state = .idle }
     }
 
+    func reconnect(_ devices: [TrainerDevice]) {
+        wanted = devices.filter { wanted in !connectedDevices.contains { $0.id == wanted.id } }
+        guard !wanted.isEmpty else { return }
+        startScan()
+        for device in wanted where peripherals[device.id] != nil { connect(device) }
+    }
+
     func connect(_ device: TrainerDevice) {
         guard let peripheral = peripherals[device.id] else { return }
+        wanted.removeAll { $0.id == device.id }
+        connectedDevices.removeAll { $0.kind == device.kind && device.kind != .heartRate }
+        connectedDevices.append(device)
         switch device.kind {
         case .trainer:
             trainer = peripheral
@@ -92,6 +105,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
 
     func disconnect() {
         peripherals.values.forEach { central?.cancelPeripheralConnection($0) }
+        connectedDevices = []
+        wanted = []
         trainer = nil
         powerMeter = nil
         cadenceSensor = nil
@@ -236,6 +251,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     }
 
     fileprivate func lost(_ peripheral: CBPeripheral) {
+        connectedDevices.removeAll { $0.id == peripheral.identifier }
         if peripheral == trainer {
             controlPoint = nil
             roadFeelWrite = nil
@@ -282,6 +298,7 @@ extension BluetoothTrainer: CBCentralManagerDelegate, CBPeripheralDelegate {
         let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? "Unnamed"
         Task { @MainActor in
             self.peripherals[peripheral.identifier] = peripheral
+            if let device = self.wanted.first(where: { $0.id == peripheral.identifier }) { self.connect(device) }
             guard !self.devices.contains(where: { $0.id == peripheral.identifier }) else { return }
             self.devices.append(TrainerDevice(id: peripheral.identifier, name: name, kind: kind))
         }
