@@ -155,7 +155,7 @@ nonisolated extension Scenery {
                 switch block % 5 {
                 case 0, 1, 2:
                     let v = (tick &+ block) % shrubs.count
-                    out.place(.shrub, variant: v, shrubs[v],
+                    out.place(.shrub, variant: v, key.level > 0 ? shrubFar : shrubs[v],
                               transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.3, turn: Float(tick) * 1.7,
                                                scale: 0.55 + Float((tick &* 13) % 5) * 0.05))
                 case 3 where tick % 4 == 0:

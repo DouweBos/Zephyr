@@ -94,7 +94,11 @@ nonisolated enum Scenery {
                 let scale = Float.random(in: 0.6...1.45, using: &rng), turn = Float.random(in: 0..<(2 * .pi), using: &rng)
                 guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map) else { continue }
                 let h = (ground?.sample(x, y).height ?? map.height(x: x, y: y)) - 0.35
-                let prototype = near ? item.near : item.far
+                let prototype = switch detail(key, x: x, y: y, map: map) {
+                case .full: item.near
+                case .mid: item.mid ?? item.near
+                case .far: item.far
+                }
                 let transform = place(x, y, h, turn: turn, scale: scale * item.scale)
                 out.place(item.kind, variant: item.variant, prototype, transform: transform)
             }
@@ -121,12 +125,16 @@ nonisolated enum Scenery {
         let near: SceneryMeshes
         let far: SceneryMeshes
         var scale: Float = 1
+        /// Its lighter model for the nearest tiles away from the roads.
+        var mid: SceneryMeshes?
 
-        static func broadleaf(_ v: Int) -> Choice { Choice(kind: .broadleaf, variant: v, near: Scenery.broadleaf[v], far: broadleafFar) }
-        static func conifer(_ v: Int) -> Choice { Choice(kind: .conifer, variant: v, near: conifers[v], far: coniferFar) }
-        static func shrub(_ v: Int) -> Choice { Choice(kind: .shrub, variant: v, near: shrubs[v], far: SceneryMeshes()) }
+        static func broadleaf(_ v: Int) -> Choice {
+            Choice(kind: .broadleaf, variant: v, near: Scenery.broadleaf[v], far: broadleafFar, mid: broadleafMid[v])
+        }
+        static func conifer(_ v: Int) -> Choice { Choice(kind: .conifer, variant: v, near: conifers[v], far: coniferFar, mid: conifersMid[v]) }
+        static func shrub(_ v: Int) -> Choice { Choice(kind: .shrub, variant: v, near: shrubs[v], far: SceneryMeshes(), mid: shrubsMid[v]) }
         static func rock(_ v: Int, scale: Float = 1) -> Choice {
-            Choice(kind: .rock, variant: v, near: rocks[v], far: rocks[v], scale: scale)
+            Choice(kind: .rock, variant: v, near: rocks[v], far: rocksFar[v], scale: scale, mid: rocksFar[v])
         }
     }
 
@@ -145,7 +153,7 @@ nonisolated enum Scenery {
         let polder = IslandTerrain.polder(x: x, y: y)
         if polder > 0.5 {
             // Poplars in rows along the roads, every other cell.
-            if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(kind: .poplar, near: poplar, far: poplarFar) }
+            if roadside > 10, roadside < 13.5, roll < 0.55 { return Choice(kind: .poplar, near: poplar, far: poplarFar, mid: poplarMid) }
             // Tree lines along every fourth ditch between the parcels, and the odd tree out in the fields.
             let ditch = (x / 70).rounded()
             if abs(x - ditch * 70) < 5, Int(ditch) % 4 == 0, roll < 0.6 { return .broadleaf(Int(pick * 997) % 3) }
@@ -167,6 +175,21 @@ nonisolated enum Scenery {
         let coniferShare = smoothstep(350, 700, h)
         if pick < coniferShare { return .conifer(Int(pick * 997) % 2) }
         return .broadleaf(Int(pick * 997) % 3)
+    }
+
+    /// Full trees, every leaf card, stand within this of a road: the rider is always on one, so anything further is at
+    /// least this far from the camera and draws from its lighter model.
+    /// Every leaf within `fullReach` of a road, lighter models to `midReach`, and the lightest past that and in level 1.
+    static let fullReach = 40.0, midReach = 100.0
+
+    /// How much detail planting gets at a spot: the rider is always on a road, so distance from one stands in for distance
+    /// from the camera inside a tile that never changes.
+    enum Detail { case full, mid, far }
+
+    static func detail(_ key: TileKey, x: Double, y: Double, map: WorldMap) -> Detail {
+        guard key.level == 0 else { return .far }
+        let roadside = map.nearestRoad(x: x, y: y)?.roadsideM ?? .infinity
+        return roadside < fullReach ? .full : roadside < midReach ? .mid : .far
     }
 
     /// On a landmark's ground, kept clear of houses.

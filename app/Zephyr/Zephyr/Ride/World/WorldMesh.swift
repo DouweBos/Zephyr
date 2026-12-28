@@ -195,6 +195,21 @@ nonisolated extension WorldMesh {
         return mesh
     }
 
+    /// Two faces leaning together along x at `z`: a row of hedge or vines from afar in four triangles.
+    static func ridge(z: Float, length: Float, width: Float, height: Float) -> WorldMesh {
+        var mesh = WorldMesh()
+        let l = length / 2, w = width / 2
+        for side: Float in [1, -1] {
+            let normal = simd_normalize(SIMD3<Float>(0, w, side * height))
+            let corners: [SIMD3<Float>] = [[-l, 0, z + side * w], [l, 0, z + side * w], [l, height, z], [-l, height, z]]
+            let ids = corners.map { mesh.vertex($0, normal, [0.6, 0.8]) }
+            let facing = simd_dot(simd_cross(corners[1] - corners[0], corners[2] - corners[0]), normal) > 0
+            mesh.triangle(ids[0], facing ? ids[1] : ids[2], facing ? ids[2] : ids[1])
+            mesh.triangle(ids[0], facing ? ids[2] : ids[3], facing ? ids[3] : ids[2])
+        }
+        return mesh
+    }
+
     /// A pitched roof over a `width` by `length` footprint, ridge along z, eaves overhanging.
     static func roof(_ center: SIMD3<Float>, width: Float, length: Float, rise: Float) -> WorldMesh {
         var mesh = WorldMesh()
