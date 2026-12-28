@@ -73,6 +73,8 @@ nonisolated extension GroupRide {
   /// The neutral roll-out: the first kilometre (or 10% of a short race) at 2 W/kg or 60% of the field's, whichever is less.
   public static let rollOutM = 1000.0
   public static let rollOutWkg = 2.0
+  /// How far you may sit ahead of the front rider in the roll-out before it follows you.
+  public static let neutralLeadM = 10.0
   /// Climbers attack over the last 500 m of a KOM, sprinters go from 300–150 m out, and everyone left with a quarter of
   /// their reserve sprints from 450 m before the finish.
   static let komAttackM = 500.0
@@ -190,7 +192,12 @@ nonisolated extension GroupRide {
   }
 
   func racePace(_ run: inout EventRun, at distance: Double) -> Double {
-    if distance < run.rollOutM { return min(Self.rollOutWkg, run.fieldWkg * 0.6) }
+    if distance < run.rollOutM {
+      let neutral = min(Self.rollOutWkg, run.fieldWkg * 0.6)
+      // Nobody goes clear before the flag: the front follows you while you're ahead of it.
+      guard you.distance > distance + Self.neutralLeadM, you.kg > 0 else { return neutral }
+      return min(max(neutral, you.power / you.kg), run.fieldWkg * 2)
+    }
     if time >= run.nextSurgeAt {
       run.surgeUntil = time + Self.surgeS.lowerBound + roll(0, Int(time), 11) * (Self.surgeS.upperBound - Self.surgeS.lowerBound)
       run.nextSurgeAt = time + Self.surgeGapS.lowerBound + roll(0, Int(time), 12) * (Self.surgeGapS.upperBound - Self.surgeGapS.lowerBound)

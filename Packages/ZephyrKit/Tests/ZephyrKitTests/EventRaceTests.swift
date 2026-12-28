@@ -72,8 +72,8 @@ struct EventRaceTests {
 
   @Test func theRollOutIsNeutralAndTheBunchRacesAtAboutFTP() throws {
     let race = Self.bunchRace
-    // The first seconds behind the front rider at 2 W/kg at most, then the race's pace and its surges.
-    #expect(race.pace.prefix(20).allSatisfy { $0 <= GroupRide.rollOutWkg + 0.001 })
+    // The roll-out at 2 W/kg, or your pace if you're ahead, then the race's pace and its surges.
+    #expect(race.pace.prefix(20).allSatisfy { $0 <= max(GroupRide.rollOutWkg, 230 * 0.97 / 72) + 0.001 })
     #expect((race.pace.max() ?? 0) > (race.pace.dropFirst(120).min() ?? 0) * 1.2)
     // The riders who finished in the bunch rode it near FTP by NP: what a half-hour race costs [Events E1].
     let run = try #require(race.group.run)
@@ -81,6 +81,20 @@ struct EventRaceTests {
     let intensity = finishers.compactMap { bot in TrainingLoad.normalizedPower(race.power[bot.id] ?? []).map { $0 / bot.ftp } }.sorted()
     let median = intensity[intensity.count / 2]
     #expect(median > 0.9 && median < 1.12)
+  }
+
+  @Test func attackingInTheRollOutDoesNotGoClear() throws {
+    var held = Race(laps: 1)
+    let rollOut = try #require(held.group.run?.rollOutM)
+    while held.distance < rollOut {
+      let grade = held.route.smoothedGrade(at: held.distance)
+      held.group.step(route: held.route, distance: held.distance, speed: held.speed, power: 400, dt: 0.1)
+      held.speed = held.physics.advance(speed: held.speed, power: 400, grade: grade, draft: held.group.you.draft, dt: 0.1)
+      held.distance += held.speed * 0.1
+    }
+    let front = try #require(held.group.pacePartner)
+    // Without the hold the front would sit at 2 W/kg and you'd be away by the flag.
+    #expect(held.distance - front.distance < held.speed * 5)
   }
 
   @Test func theWeakerRidersAreDroppedAndTheFinishRanksEveryone() throws {
