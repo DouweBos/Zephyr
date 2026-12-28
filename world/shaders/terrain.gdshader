@@ -29,7 +29,7 @@ const vec2 PASTURE_TROUGH = vec2(52.0, 14.0);
 // Aeolia's regions from Zephyr (Look.land_cover): dunes, marsh, heath and vineyard weights over the rect's x, -z.
 uniform sampler2D land_cover : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
-// The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward; harbour quaysides in green, paved.
+// The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward.
 uniform sampler2D lakeshore : hint_default_black, filter_linear, repeat_disable;
 uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
 uniform vec3 reed : source_color = vec3(0.37, 0.42, 0.19);
@@ -255,19 +255,6 @@ void fragment() {
 	beach *= (1.0 - marsh) * (1.0 - polder);
 	color = mix(color, texture(sand_albedo, p / 4.0).rgb, beach);
 	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, beach);
-	// Harbour quaysides: granite setts in courses with dark joints, worn and stained.
-	vec2 plain_uv = (vec2(p.x, -p.y) - land_cover_rect.xy) / land_cover_rect.zw;
-	float quay = island ? 0.0 : smoothstep(0.3, 0.6, texture(lakeshore, plain_uv).g);
-	vec2 sett = p / vec2(0.55, 0.32);
-	sett.x += step(1.0, mod(floor(sett.y), 2.0)) * 0.5;
-	vec2 sf = abs(fract(sett) - 0.5);
-	float sharp = clamp(1.0 - length(fwidth(sett)) * 1.2, 0.0, 1.0);
-	float joint = mix(0.2, smoothstep(0.44, 0.47, max(sf.x * 0.92, sf.y)), sharp);
-	vec3 setts = vec3(0.25, 0.235, 0.215) * (0.75 + 0.45 * hash(floor(sett))) * clamp(luma(texture(dirt_albedo, p / 3.0).rgb) / 0.3, 0.7, 1.3);
-	setts = mix(setts, vec3(0.1, 0.095, 0.09), joint * 0.85);
-	color = mix(color, setts, quay);
-	nmap = mix(nmap, mix(vec3(0.5, 0.5, 1.0), texture(rock_normal, p / 2.0).rgb, 0.4), quay);
-
 	// Bare earth against the road's edge, then worn grass.
 	float roadside = mod(UV.x, 100.0);
 	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach) * (1.0 - rockiness * 0.7);
@@ -284,7 +271,7 @@ void fragment() {
 	float ripple = noise(vec2(p.x * 3.0, p.y * 0.8 + TIME * 0.4));
 	nmap = mix(nmap, vec3(0.5 + (ripple - 0.5) * 0.04, 0.5, 1.0), water);
 
-	float rough = mix(mix(mix(mix(0.95, 0.7, snow), 0.6, marsh * 0.6), 0.8, quay), 0.04, water);
+	float rough = mix(mix(mix(0.95, 0.7, snow), 0.6, marsh * 0.6), 0.04, water);
 	wet_ground(p, 1.0 - water, TIME, color, rough, nmap);
 	ALBEDO = color;
 	if (debug_view == 1) {

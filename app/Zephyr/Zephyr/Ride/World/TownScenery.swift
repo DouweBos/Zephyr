@@ -125,8 +125,10 @@ nonisolated extension Scenery {
                   !map.junctions.contains(where: { hypot($0.x - p.x, $0.y - p.y) < 26 }) else { continue }
             // Clear of every other street, front and back.
             let back = (x: x + right.x * depth / 2 * side, y: y + right.y * depth / 2 * side)
+            // On dry land: a harbour's basin comes to its quay, and the street's seaward side is open to the water.
             guard let hit = map.nearestRoad(x: x, y: y), hit.road == road.id,
-                  (map.nearestRoad(x: back.x, y: back.y)?.distanceM ?? 99) > offset else { continue }
+                  (map.nearestRoad(x: back.x, y: back.y)?.distanceM ?? 99) > offset,
+                  map.height(x: back.x, y: back.y) > IslandTerrain.seaLevel + 0.5 else { continue }
             // Fronts (local +x) face the street on both sides.
             let turn = Float(p.heading) + .pi / 2 + (side > 0 ? 0 : .pi)
             let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: turn, scale: 1)

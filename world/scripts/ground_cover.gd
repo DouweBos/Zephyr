@@ -108,6 +108,27 @@ func add_road(arrays: Array) -> void:
 				road_cells[key][posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] = 1
 
 
+## Marks the cells a paved slab covers (a quay's wall and apron), `lo` to `hi` in its own x and z, as road.
+func add_slab(at: Transform3D, lo: Vector2, hi: Vector2) -> void:
+	var inverse := at.affine_inverse()
+	var corners := [Vector3(lo.x, 0, lo.y), Vector3(hi.x, 0, lo.y), Vector3(lo.x, 0, hi.y), Vector3(hi.x, 0, hi.y)].map(
+		func(c: Vector3) -> Vector3: return at * c)
+	var x0: float = corners.reduce(func(m: float, c: Vector3) -> float: return minf(m, c.x), INF)
+	var x1: float = corners.reduce(func(m: float, c: Vector3) -> float: return maxf(m, c.x), -INF)
+	var z0: float = corners.reduce(func(m: float, c: Vector3) -> float: return minf(m, c.z), INF)
+	var z1: float = corners.reduce(func(m: float, c: Vector3) -> float: return maxf(m, c.z), -INF)
+	for i in range(floori(x0 / ROAD_CELL), floori(x1 / ROAD_CELL) + 1):
+		for j in range(floori(z0 / ROAD_CELL), floori(z1 / ROAD_CELL) + 1):
+			var local := inverse * Vector3((i + 0.5) * ROAD_CELL, at.origin.y, (j + 0.5) * ROAD_CELL)
+			if local.x < lo.x or local.x > hi.x or local.z < lo.y or local.z > hi.y:
+				continue
+			var key := Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK))
+			if not road_cells.has(key):
+				road_cells[key] = PackedByteArray()
+				road_cells[key].resize(ROAD_CHUNK * ROAD_CHUNK)
+			road_cells[key][posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] = 1
+
+
 ## A level 0 tile has come in with its fine ground and road: chunks built over it from the coarse ground before it
 ## (which can put a shrub in a lane) are built again.
 func refresh(tile: Vector2i) -> void:

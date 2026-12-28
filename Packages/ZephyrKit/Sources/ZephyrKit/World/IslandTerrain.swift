@@ -41,9 +41,6 @@ nonisolated public enum IslandTerrain {
     land.lakeDistance(x: x, y: y, beyond: beyond)
   }
 
-  /// How much a point is a harbour's paved quayside (0 to 1).
-  public static func quayside(x: Double, y: Double) -> Double { land.quayside(x: x, y: y) }
-
   /// The surface of a river, canal or lake at a point, metres; nil on dry land or at sea.
   public static func waterLevel(x: Double, y: Double) -> Double? { land.waterLevel(x: x, y: y) }
 

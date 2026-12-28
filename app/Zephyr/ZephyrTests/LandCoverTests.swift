@@ -30,20 +30,4 @@ struct LandCoverTests {
         #expect(cover.lakeshore(x: middle.x, y: middle.y) > 0.9, "the road runs on the open shore")
         #expect(cover.lakeshore(x: 0, y: -2500) == 0, "Market Square is nowhere near it")
     }
-
-    @Test func harboursArePavedBehindTheirQuays() throws {
-        let map = WorldMap.aeolia
-        for id in ["havenmouth", "quay", "north-bay"] {
-            let town = try #require(map.junction(id))
-            // Somewhere round the town, just behind the wall where the apron runs.
-            var paved = 0.0
-            for a in stride(from: 0.0, to: 2 * Double.pi, by: Double.pi / 36) {
-                for r in stride(from: 40.0, to: 400.0, by: 40.0) {
-                    paved = max(paved, cover.quayside(x: town.x + cos(a) * r, y: town.y + sin(a) * r))
-                }
-            }
-            #expect(paved > 0.5, "\(id)'s quayside")
-        }
-        #expect(cover.quayside(x: 0, y: -2500) == 0, "no paving in Market Square's fields")
-    }
 }

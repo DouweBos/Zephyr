@@ -288,8 +288,6 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		tile.add_child(mi)
 		if key.x == 0:
 			grass.add_road(road)
-	if key.x == 0 and not terrain.is_empty():
-		grass.refresh(Vector2i(key.y, key.z))
 	if not water.is_empty():
 		var mi := MeshInstance3D.new()
 		var mesh := ArrayMesh.new()
@@ -309,6 +307,11 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		if not groups.has(group):
 			groups[group] = []
 		groups[group].append(at)
+		if kind == Kind.QUAY and key.x == 0:
+			# Grass stays off the quay's paving (QuayScenery: wall and apron behind its face).
+			grass.add_slab(at, Vector2(-9.3, -3.3), Vector2(0.1, 3.3))
+	if key.x == 0 and not terrain.is_empty():
+		grass.refresh(Vector2i(key.y, key.z))
 	for group: String in groups.keys().filter(func(g: String) -> bool: return not Life.of(self).take(tile, g, groups[g], app_models)):
 		_instances(tile, group, groups[group])
 	atmos.add_lamps(key, groups.get("%d:0" % Kind.LAMP_POST, []))

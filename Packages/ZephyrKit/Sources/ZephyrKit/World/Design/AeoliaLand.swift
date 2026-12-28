@@ -146,21 +146,11 @@ nonisolated final class AeoliaLand: Sendable {
       // The wall stands where the flat shore met the sea (Shaper.shore), so the waterline stays put.
       let d = inland(x: x, y: y) - Self.quayInland
       if d >= 0 {
-        return h + (max(h, Self.apronLevel) - h) * w * smoothstep(-1, 3, d) * smoothstep(130, 60, d)
+        return h + (max(h, Self.apronLevel) - h) * w * smoothstep(-1, 3, d) * smoothstep(45, 15, d)
       }
       return h + (min(h, Self.basinDepth) - h) * w * smoothstep(-1, -9, d) * smoothstep(-240, -140, d)
     }
     return h
-  }
-
-  /// How much a point is a harbour's paved apron (0 to 1): the flat quayside harbourFront raises behind the wall.
-  func quayside(x: Double, y: Double) -> Double {
-    let reach = Self.harbourReach
-    for town in harbours where abs(town.x - x) < reach && abs(town.y - y) < reach {
-      let d = inland(x: x, y: y) - Self.quayInland
-      return smoothstep(reach, reach * 0.6, hypot(town.x - x, town.y - y)) * smoothstep(-1, 3, d) * smoothstep(130, 60, d)
-    }
-    return 0
   }
 
   /// The grid's shape and its fine detail, before the channels.

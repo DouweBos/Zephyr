@@ -120,7 +120,8 @@ nonisolated public final class WorldMap: Sendable {
     let w = smoothstep(bank, Self.shoulderM, road.roadsideM)
     // Beside the boardwalk the ground sinks under the marsh water.
     let sink = road.surface == .boardwalk ? 0.85 : 0.12
-    return raw + (road.elevationM - sink - raw) * w
+    // The harbours' basins again, so their wall stands at the quay's edge rather than down the road's bank.
+    return harbourBasin(x: x, y: y, ground: raw + (road.elevationM - sink - raw) * w)
   }
 
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
@@ -128,7 +129,7 @@ nonisolated public final class WorldMap: Sendable {
     let land = AeoliaLand.shared
     var h = land.harbourFront(x, y, land.channels(x, y, fit.fit(x, y, ground: land.ground(x: x, y: y))))
     for island in islands { if let ih = island.height(x: x, y: y), ih > h { h = ih } }
-    return h
+    return harbourBasin(x: x, y: y, ground: h)
   }
 
   /// The climb island a point is on, if any.

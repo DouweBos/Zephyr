@@ -26,32 +26,23 @@ struct AeoliaDesignTests {
     #expect(worst < 12, "the road \(worst) m above the ground")
   }
 
-  @Test func harboursHaveAnApronAndADeepBasin() throws {
+  @Test func harbourBasinsComeToANarrowQuayAtTheirStreets() throws {
     for id in ["havenmouth", "quay", "north-bay"] {
       let town = try #require(world.junction(id))
-      // Out from the town the way the open sea lies nearest.
-      let angle = try #require(stride(from: 0.0, to: 2 * .pi, by: .pi / 32).min { a, b in
-        Self.reach(town, a, inland: 0) < Self.reach(town, b, inland: 0)
-      })
-      // The wall stands 22 m inland of the coast line, where the flat shore met the sea.
-      let behind = Self.point(town, angle, Self.reach(town, angle, inland: 22 + 12))
-      let before = Self.point(town, angle, Self.reach(town, angle, inland: 22 - 14))
-      let apron = world.terrain(x: behind.x, y: behind.y), basin = world.terrain(x: before.x, y: before.y)
-      #expect(apron > 1.1, "\(id): the apron at \(apron) m")
-      #expect(basin < -2.8, "\(id): the basin at \(basin) m")
+      // Metres of street within the town fronting the water: dry quay a few metres past the kerb, deep water past it.
+      var frontage = 0.0
+      for road in world.roads where world.decks[road.id] == nil {
+        for (k, s) in road.samples.enumerated().dropLast() where hypot(s.x - town.x, s.y - town.y) < 250 {
+          let next = road.samples[k + 1], heading = atan2(next.y - s.y, next.x - s.x)
+          let edge = road.halfWidth(at: Double(k) * Route.spacing)
+          for side in [1.0, -1.0] {
+            let at = { (d: Double) in world.height(x: s.x + sin(heading) * side * d, y: s.y - cos(heading) * side * d) }
+            if at(edge + WorldMap.quayWidthM - 3) > 1, at(edge + WorldMap.quayWidthM + 6) < -2.8 { frontage += Route.spacing }
+          }
+        }
+      }
+      #expect(frontage > 150, "\(id): \(frontage) m of street on the water")
     }
-  }
-
-  private static func point(_ town: Junction, _ angle: Double, _ r: Double) -> (x: Double, y: Double) {
-    (town.x + cos(angle) * r, town.y + sin(angle) * r)
-  }
-
-  /// How far along a bearing from a town the shore distance first falls to `inland` metres, within 700 m.
-  private static func reach(_ town: Junction, _ angle: Double, inland: Double) -> Double {
-    stride(from: 0.0, through: 700, by: 1).first { r in
-      let p = point(town, angle, r)
-      return IslandTerrain.inland(x: p.x, y: p.y) <= inland
-    } ?? .infinity
   }
 
   @Test func theChapelWallIsTheSteepestRoad() throws {
