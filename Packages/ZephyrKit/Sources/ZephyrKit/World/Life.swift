@@ -38,7 +38,8 @@ nonisolated public struct LifeSpot: Hashable, Sendable {
 /// Where Aeolia's life goes. Fans stand only where `Soundscape` plays the crowd, so the crowd heard is the crowd seen.
 public enum WorldLife {
   /// Everything but the animals, placed once.
-  public static let aeolia = LifeLayout.place(on: .aeolia)
+  public static var aeolia: [LifeSpot] { memo.value(for: .aeolia, build: LifeLayout.place(on:)) }
+  private static let memo = WorldMemo<[LifeSpot]>()
 
   /// What stands in a square of ground, `size` metres from (`minX`, `minY`); animals only where `animals`.
   public static func spots(minX: Double, minY: Double, size: Double, map: WorldMap = .aeolia, animals: Bool) -> [LifeSpot] {

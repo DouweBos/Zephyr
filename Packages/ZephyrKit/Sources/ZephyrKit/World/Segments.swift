@@ -100,6 +100,15 @@ nonisolated enum SegmentLayout {
     }
     for island in islands {
       guard let road = roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { continue }
+      // An imported route times each climb its gradient finds.
+      if island.climb.isImported {
+        let climbs = ImportedClimbs.detect(road.samples)
+        for (k, climb) in climbs.enumerated() {
+          out.append(segment(id: "\(island.id)-climb-\(k + 1)", name: ImportedClimbs.name(k, of: climbs.count, route: island.climb.name), kind: .climb,
+                             road: road, from: climb.startM, to: climb.endM))
+        }
+        continue
+      }
       // A cobbled climb (the Koppenberg) is timed over its named cobbles, not along the lanes either side.
       let cobbles = road.surfaces.first { $0.surface == .cobbles && $0.name != nil }
       out.append(segment(id: island.id, name: island.climb.name, kind: .climb, road: road, from: cobbles?.startM ?? 0,

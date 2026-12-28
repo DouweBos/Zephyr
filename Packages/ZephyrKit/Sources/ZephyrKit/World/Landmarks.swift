@@ -44,8 +44,9 @@ nonisolated public struct Landmark: Hashable, Sendable {
 }
 
 extension Landmark {
-  /// Every landmark on Aeolia.
-  public static let aeolia = LandmarkLayout.place(on: .aeolia)
+  /// Every landmark on Aeolia and the islands off it, imported routes' included.
+  public static var aeolia: [Landmark] { memo.value(for: .aeolia, build: LandmarkLayout.place(on:)) }
+  private static let memo = WorldMemo<[Landmark]>()
   /// Segment boards stand this far before a finish, where the segment is long enough to read them.
   public static let boardMetres = [1000, 500, 200, 100]
 }

@@ -39,7 +39,7 @@ nonisolated extension RouteWorkout {
   /// The routes that fit a workout best, best first: for hard workouts the most hard time on climbs (then on their
   /// steady stretches, then one that fits in a lap); for easy ones the least climbing per kilometre, ridden or round the whole loop, so the power and the group stay even.
   public static func suggestions(for template: WorkoutTemplate, ftp: Double, physics: RidePhysics,
-                                 routes: [Route] = RouteLibrary.all, limit: Int = 3) -> [RouteSuggestion] {
+                                 routes: [Route] = RouteLibrary.rideable, limit: Int = 3) -> [RouteSuggestion] {
     let steps = template.steps(for: .indoor)
     let climbs = hardSeconds(steps) >= climbingHardSec
     // An easy ride never meets a wall (no climb averaging `easyWallGrade` or more, no cobbled climb), unless the

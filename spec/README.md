@@ -141,6 +141,7 @@ Close gaps continuously:
 - [Progression](engine/progression.md)
 - [Events](engine/events.md)
 - [Power match and sensors](engine/power-match.md)
+- [Route import](engine/route-import.md)
 
 ### Components
 

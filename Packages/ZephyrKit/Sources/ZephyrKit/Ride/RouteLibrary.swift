@@ -80,7 +80,10 @@ nonisolated public enum RouteLibrary {
     return route
   }
 
-  public static func route(id: String) -> Route? { all.first { $0.id == id } }
+  /// Every route there is to ride: Aeolia's, the classic climbs and the imported routes.
+  public static var rideable: [Route] { all + ImportedRoutes.all() }
+
+  public static func route(id: String) -> Route? { all.first { $0.id == id } ?? ImportedRoutes.all().first { $0.id == id } }
 }
 
 /// A free ride: an open road that grows at each junction the way the rider chose to turn.

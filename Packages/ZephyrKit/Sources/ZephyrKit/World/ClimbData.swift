@@ -30,6 +30,12 @@ nonisolated public struct ClimbData: Sendable {
   public let road: [RoadSample]
   let ground: Grid<Float>
   let cover: Grid<UInt8>
+  /// Built on the device from a GPX file (`IslandBuilder`) rather than bundled.
+  public let isImported: Bool
+  /// An imported route that ends where it starts.
+  public let isLoop: Bool
+  /// The road's class, for an imported route; the bundled climbs are passes (the Koppenberg a lane).
+  public let roadClass: RoadClass?
 
   /// The bundled climb, or nil if it isn't bundled.
   public static func load(_ id: String) -> ClimbData? {
@@ -41,6 +47,11 @@ nonisolated public struct ClimbData: Sendable {
     return ClimbData(file)
   }
 
+  /// A climb file written by `IslandBuilder`, or nil if it can't be read.
+  public static func read(_ data: Data) -> ClimbData? {
+    (try? JSONDecoder().decode(ClimbFile.self, from: data)).flatMap(ClimbData.init)
+  }
+
   init?(_ file: ClimbFile) {
     guard let heights = Self.inflate(file.grid.decimetres), let classes = Self.inflate(file.cover.classes) else { return nil }
     id = file.id
@@ -50,6 +61,9 @@ nonisolated public struct ClimbData: Sendable {
     published = file.published
     simulated = file.simulated
     attribution = file.attribution
+    isImported = file.source == "gpx"
+    isLoop = file.loop ?? false
+    roadClass = file.roadClass.flatMap(RoadClass.init(rawValue:))
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }
@@ -133,30 +147,47 @@ extension RoadSurface {
   }
 }
 
-/// The JSON `make_climbs.py` writes.
-nonisolated struct ClimbFile: Decodable, Sendable {
-  struct Line: Decodable, Sendable { let x: [Double], y: [Double], h: [Double] }
-  struct HeightGrid: Decodable, Sendable {
+/// The JSON `make_climbs.py` writes, and `IslandBuilder` too for an imported route.
+nonisolated struct ClimbFile: Codable, Sendable {
+  struct Line: Codable, Sendable { let x: [Double], y: [Double], h: [Double] }
+  struct HeightGrid: Codable, Sendable {
     let minX: Double, minY: Double, step: Double, nx: Int, ny: Int, decimetres: String
   }
-  struct CoverGrid: Decodable, Sendable {
+  struct CoverGrid: Codable, Sendable {
     let minX: Double, minY: Double, step: Double, nx: Int, ny: Int, classes: String
   }
-  struct Stretch: Decodable, Sendable {
+  struct Origin: Codable, Sendable { let lat: Double, lon: Double }
+  struct Stretch: Codable, Sendable {
     let start: Double, end: Double, surface: String
+    init(start: Double, end: Double, surface: String) {
+      self.start = start
+      self.end = end
+      self.surface = surface
+    }
     init(from decoder: Decoder) throws {
       var c = try decoder.unkeyedContainer()
       start = try c.decode(Double.self)
       end = try c.decode(Double.self)
       surface = try c.decode(String.self)
     }
+    func encode(to encoder: Encoder) throws {
+      var c = encoder.unkeyedContainer()
+      try c.encode(start)
+      try c.encode(end)
+      try c.encode(surface)
+    }
   }
 
   let id: String, name: String, side: String, country: String
   let published: ClimbStats, simulated: ClimbStats
+  var origin: Origin?
   let attribution: [String]
   let surfaces: [Stretch]
   let road: Line
   let grid: HeightGrid
   let cover: CoverGrid
+  /// "gpx" for an imported route; absent for the bundled climbs.
+  var source: String?
+  var loop: Bool?
+  var roadClass: String?
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Which way to go at the next junction when riding free.
 nonisolated public enum Turn: String, Codable, CaseIterable, Sendable {
@@ -30,9 +31,30 @@ nonisolated public struct RoadHit: Sendable {
   }
 }
 
-/// Aeolia: the island's ground, roads and junctions, generated on the device the same way every time.
+/// Aeolia: the island's ground, roads and junctions, generated on the device the same way every time, with the
+/// rider's imported routes moored off it.
 nonisolated public final class WorldMap: Sendable {
-  public static let aeolia = WorldMap()
+  /// The world rides happen in, built on first use with the imported routes it was given.
+  public static var aeolia: WorldMap {
+    shared.withLock { state in
+      if let world = state.world { return world }
+      let world = WorldMap(imported: state.imported)
+      state.world = world
+      return world
+    }
+  }
+
+  private static let shared = Mutex<(world: WorldMap?, imported: [ClimbData])>((nil, []))
+
+  /// Moors these imported routes off Aeolia: the world is rebuilt with them on its next use. Rides under way keep the
+  /// world they started in.
+  public static func moor(_ imported: [ClimbData]) {
+    shared.withLock { state in
+      guard state.imported.map(\.id) != imported.map(\.id) else { return }
+      state.imported = imported
+      state.world = nil
+    }
+  }
 
   public let junctions: [Junction]
   public let roads: [Road]
@@ -58,9 +80,9 @@ nonisolated public final class WorldMap: Sendable {
   static let reachM = 90.0
   static let cellM = 64.0
 
-  init() {
+  init(imported: [ClimbData] = []) {
     let aeolia = RoadBuilder.junctions()
-    islands = ClimbIsland.all
+    islands = ClimbIsland.all + ClimbIsland.moored(imported, clearOf: ClimbIsland.all)
     junctions = aeolia + islands.flatMap(\.junctions)
     let local = RoadBuilder.roads(junctions: aeolia)
     fit = RoadFit(roads: local)

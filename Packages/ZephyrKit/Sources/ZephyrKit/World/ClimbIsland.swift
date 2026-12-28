@@ -58,6 +58,8 @@ nonisolated public struct ClimbIsland: Sendable, Identifiable {
     /// Which way the climb sets off on Aeolia's map, degrees counter-clockwise from east: away from the bridge.
     let heading: Double
     let footElevationM: Double?
+    /// Ground behind the foot falls away to the sea the bridge crosses; an imported island has no bridge.
+    var fadesBehind = true
   }
 
   /// The islands and their bridges, at the bridgeheads `spec/composites/aeolia-world-design.md` reserves.
@@ -89,8 +91,8 @@ nonisolated public struct ClimbIsland: Sendable, Identifiable {
     // The climb's first kilometre sets off along `heading`.
     let ahead = road[min(road.count - 1, 100)]
     let real = atan2(ahead.y - road[0].y, ahead.x - road[0].x)
-    setOffX = cos(real)
-    setOffY = sin(real)
+    setOffX = p.fadesBehind ? cos(real) : 0
+    setOffY = p.fadesBehind ? sin(real) : 0
     let rotation = p.heading * .pi / 180 - real
     cosR = cos(rotation)
     sinR = sin(rotation)

@@ -23,20 +23,24 @@ nonisolated extension ClimbIsland {
   static func roads(_ islands: [ClimbIsland], junctions: [Junction], firstID: Int) -> (roads: [Road], decks: [Int: BridgeKind]) {
     var roads: [Road] = [], decks: [Int: BridgeKind] = [:]
     for island in islands {
-      guard let head = junctions.first(where: { $0.id == island.bridgehead }) else { continue }
       let climb = island.road
-      let bridgeID = firstID + roads.count
-      roads.append(island.bridge(from: head, to: climb, id: bridgeID))
-      if island.bridge.isDeck { decks[bridgeID] = island.bridge }
+      // Imported routes' islands have no bridge: the climb road is all there is.
+      if let head = junctions.first(where: { $0.id == island.bridgehead }) {
+        let bridgeID = firstID + roads.count
+        roads.append(island.bridge(from: head, to: climb, id: bridgeID))
+        if island.bridge.isDeck { decks[bridgeID] = island.bridge }
+      } else if !island.climb.isImported {
+        continue
+      }
       var up = Road(id: firstID + roads.count, name: "\(island.climb.name) \(island.climb.side)", from: island.footJunction,
                     to: island.topJunction, samples: Self.even(climb))
       let scale = up.lengthM / max(1, Self.length(climb))
       let laid = island.climb.surfaces.map { s in
         SurfaceStretch(startM: s.startM * scale, endM: s.endM * scale, surface: s.surface,
-                       name: s.surface == .cobbles && s.endM > Self.length(climb) * 0.4 ? island.climb.name : nil)
+                       name: s.surface == .cobbles && s.endM > Self.length(climb) * 0.4 && !island.climb.isImported ? island.climb.name : nil)
       }
       // The Flemish climbs are kerbless lanes between the fields; the mountains are passes.
-      up.lay(laid, as: island.climb.country == "Belgium" ? .lane : .pass)
+      up.lay(laid, as: island.climb.roadClass ?? (island.climb.country == "Belgium" ? .lane : .pass))
       roads.append(up)
     }
     return (roads, decks)

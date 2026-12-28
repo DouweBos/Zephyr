@@ -1,0 +1,88 @@
+# Route import
+
+How a GPX file becomes an island in Zephyr Ride's world, on the device: the route read and cleaned up, its road snapped to the map, its heights checked against the terrain, the ground and land cover round it from open map and terrain tiles, and its climbs found by gradient, so it rides, trains and looks like the classic climbs.
+
+**Level:** engine<br>
+**Used by:** [Ride simulation](ride-simulation.md), [Segments](segments.md)
+
+## Model
+
+Status: observed
+
+- **Reading the file:** a GPX file's track points, or its route points when it has no track, with heights where it has them; its first name is the route's name, else the file's. A route shorter than 500 m or longer than 200 km isn't imported. One ending within 150 m of its start rides as a loop (convention: Zephyr).
+- **Cleaning up:** the line is laid out in metres east and north of its first point, as `make_climbs.py` lays the classic climbs, and respaced every 10 m. A loop whose way back runs within 25 m of its way out for 90% of it is an out-and-back: only the way out is kept, ridden there and back, so the island carries one road rather than two on top of each other (convention: Zephyr).
+- **The map:** OpenFreeMap's vector tiles in the OpenMapTiles schema: roads at zoom 14 along the route; land cover, land use and water at zoom 13 over the island. Each point moves onto a mapped road within 18 m that runs within 40° of its way (motorways left out, paths only where they're cycleways); elsewhere the GPX's own line stays, so a road the map lacks still rides. A light three-point smoothing joins snapped and kept stretches, then the line is respaced every 10 m. The road's class is the mapped classes' by length: main roads (trunk to tertiary) country roads, the rest lanes; a country road with a climb of 4 km or more at 5% or more is a pass. Unpaved stretches of 30 m or more are gravel (convention: Zephyr).
+- **Heights:** Terrarium terrain tiles at zoom 12 (about 25–38 m a pixel). Where the file has heights for 80% of its points, they're shifted by their median gap to the terrain (a barometer or GPS altitude is off by a constant), any point still more than 30 m off the terrain takes the terrain's height (a tunnel, a spike), then they're smoothed over 110 m twice. Without heights the road takes the terrain's lowest within 70 m (stripping trees and walls from the surface model), smoothed over 290 m twice, as `make_climbs.py` does (convention: Zephyr).
+- **The island:** ground posts every 30 m, land cover every 60 m, within 2.6 km of the road, the same climb file the bundled islands use, so the world grounds, dresses and rides it the same way ([Ride simulation](ride-simulation.md), Climb islands). Cover: OpenMapTiles' grass, farmland and wetland as grass, wood as forest, rock and sand as rock, ice and water as water, residential, commercial and retail land use as village, and any cell with two or more buildings in it as village; later classes paint over earlier ones. The route's foot is named after the nearest city, town, village or hamlet within 5 km ("from Huy").
+- **Mooring:** imported islands lie in the sea 5 km south of Aeolia and the classic climbs, west to east in the order imported, 5 km apart, real north kept up, with no bridge: a ride starts on the route. Their heights stay real, raised only so the lowest road stands 6 m above the sea. The ground behind the foot doesn't fall away, as there's no bridge to arrive over water (convention: Zephyr).
+- **Routes:** a loop rides round; anything else out to its end and back, so every lap is the whole route, as the classic climbs ride. Its style is by climbing per kilometre: Flats under 5 m, Hills under 15 m, Alpine above (convention: Zephyr).
+- **Climbs:** a stretch whose grade, averaged over 110 m, holds at 3% or more (ending under 1.8%), merged across dips shorter than 200 m that don't lose the height gained, counts when it's at least 500 m long, gains 25 m and averages 3%. Each is a timed climb segment named after the route ("Col du Tourmalet", or "… climb 2" when there are several), with arches and, from 2 km, kilometre boards ([Segments](segments.md)).
+- **Downloads:** tiles download at most four at a time, as OpenFreeMap asks, with a generic client name and nothing personal, and are kept on the device so rebuilding or a nearby route reads them from disk; a tile the server doesn't have (open sea) is remembered as empty. One import fetches at most 3,000 tiles, OpenFreeMap's limit for one download a user starts. OpenFreeMap's TileJSON is read each time, as the planet is re-cut weekly under a new path.
+
+## Parameters
+
+Status: observed
+
+| Parameter | Value | Basis |
+| --------- | ----- | ----- |
+| Route length | 500 m to 200 km | unreviewed |
+| Loop | ends within 150 m of its start | unreviewed |
+| Out-and-back | 90% of the way back within 25 m of the way out | unreviewed |
+| Snapping | a mapped road within 18 m, within 40° of the route's way | unreviewed |
+| File heights | trusted within 30 m of the terrain after the median offset | unreviewed |
+| Road smoothing | 110 m twice with file heights, 290 m twice from the terrain | convention: `make_climbs.py` for the terrain |
+| Island survey | 2.6 km either side, 30 m posts, 60 m cover | convention: `make_climbs.py` |
+| Tile zooms | roads 14, cover 13, terrain 12 | unreviewed |
+| Climb | 3% over 110 m to start, under 1.8% to end, at least 500 m, 25 m and 3% average, merged over dips under 200 m | convention: Garmin ClimbPro's 3% over 500 m, sourced in [Ride simulation](ride-simulation.md) |
+| Mooring | 5 km south of everything, 5 km apart, lowest road 6 m above the sea | convention: Zephyr |
+| Downloads | four at a time, at most 3,000 tiles | convention: OpenFreeMap's terms |
+
+## Rules
+
+Status: observed
+
+- [Engine] Given a GPX loop of route points without heights, when it's read, then its name, points and loop are kept and it has no heights. test `GPXImportTests.swift#aLoopReadsItsRoutePointsAndName`
+- [Engine] Given a GPX track with heights, when it's respaced, then a point lies every 10 m along the way and the heights are smoothed. test `GPXImportTests.swift#aTrackReadsItsHeightsAndSmoothsThemEveryTenMetres`
+- [Engine] Given a file that isn't a route, or a route under 500 m, when it's imported, then it's refused with a sentence saying why. test `GPXImportTests.swift#filesThatArentRoutesAreRefused`
+- [Engine] Given an OpenFreeMap tile, when it's decoded, then its roads, buildings, places and land cover come out with their classes and geometry. test `GPXImportTests.swift#vectorTilesDecodeTheirRoadsBuildingsAndCover`
+- [Engine] Given a Terrarium tile, when it's decoded, then it reads the real heights of the ground. test `GPXImportTests.swift#terrainTilesDecodeToHeights`
+- [Engine] Given an imported route, when its island is built, then the road lies inside valid ground at its own height. test `IslandBuilderTests.swift#theIslandHasValidGroundRoundItsRoad`
+- [Engine] Given a jittery GPS track, when it's snapped, then the road lies on the map's roads and carries their class. test `IslandBuilderTests.swift#theRoadSnapsToTheMappedRoadsAndCarriesTheirClass`
+- [Engine] Given an out-and-back and a loop, when they're built, then the out-and-back keeps its way out only and the loop stays a loop. test `IslandBuilderTests.swift#anOutAndBackKeepsItsWayOutAndALoopStaysALoop`
+- [Engine] Given heights off by a constant with a spike, when they're corrected, then the road follows the terrain within 15 m. test `IslandBuilderTests.swift#theFilesHeightsAreLevelledOntoTheTerrain`
+- [Engine] Given an imported road, when its climbs are found, then the Mur de Huy is one climb of 700 m or more at 8–13%, and a gentle road has none. test `IslandBuilderTests.swift#climbsAreFoundByGradient`
+- [Engine] Given tiles already downloaded, when a route is built again, then only the tile index is fetched and the island is the same. test `IslandBuilderTests.swift#tilesAreDownloadedOnceAndKept`
+- [Engine] Given a built island, when its file is read back, then it's the same climb. test `IslandBuilderTests.swift#theIslandFileReadsBackAsTheSameClimb`
+- [Engine] Given a build, when it runs, then its progress goes from the map to the terrain to a finished island. test `IslandBuilderTests.swift#progressRunsFromTheMapToAFinishedIsland`
+- [Engine] Given imported routes, when the world is built, then each island lies in its own sea south of everything else, no bridge reaching it, its road out of the water on its own ground. test `ImportedRouteTests.swift#importedIslandsAreMooredClearOfEverythingElse`
+- [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `ImportedRouteTests.swift#aLoopRidesRoundAndAnOutAndBackRidesThereAndBack`
+- [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
+- [Engine] Given an imported climb, when the world's landmarks are placed, then its arches stand on its island. test `ImportedRouteTests.swift#theImportedClimbGetsItsLandmarks`
+
+## Evidence
+
+Status: observed
+
+Last reviewed: never
+
+Nothing here is a training claim; the parameters are engineering choices, checked against the Mur de Huy (built 0.84 km at 10.7% from an out-and-back up its steepest part) and the Col du Tourmalet from Luz-Saint-Sauveur (built 18.9 km, 1,383 m, 7.4%, against the published 19 km, 1,404 m, 7.4%).
+
+## Open questions
+
+- The route builder: tap points on a map and follow the roads between them, then build the island the same way. Next phase. Owner: Douwe.
+- Strava's starred segments on imported routes, after the route builder (check Strava's API agreement on showing segment data first). Owner: Douwe.
+- Syncing imported routes between Macs through the Worker. Out of scope for now: they stay on the Mac that imported them. Owner: Douwe.
+- Terrain at zoom 13 along the road for a finer profile on tight hairpins? Owner: Douwe.
+
+## Implementations
+
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/GPXTrack.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/GeoFrame.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/VectorTile.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/TerrainTile.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/MapTileSource.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/MapFeatures.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder+File.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/ImportedIslands.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/ImportedRoutes.swift`
