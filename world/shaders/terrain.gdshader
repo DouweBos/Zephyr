@@ -33,7 +33,7 @@ uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform sampler2D lakeshore : hint_default_black, filter_linear, repeat_disable;
 uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
 uniform vec3 reed : source_color = vec3(0.37, 0.42, 0.19);
-uniform vec3 heather : source_color = vec3(0.34, 0.22, 0.27);
+uniform vec3 heather : source_color = vec3(0.23, 0.23, 0.15);
 uniform vec3 bracken : source_color = vec3(0.4, 0.29, 0.15);
 uniform vec3 vine_soil : source_color = vec3(0.47, 0.37, 0.26);
 // 1 shows the packed inputs: red metres to road / 100, green polder, blue forest share.
@@ -161,8 +161,13 @@ void fragment() {
 	vec3 dune = mix(sand * 1.05, vec3(0.5, 0.52, 0.36) * clamp(detail, 0.6, 1.4), smoothstep(0.45, 0.7, mid + fine * 0.15) * 0.7);
 	// Marsh: dark wet peat under reed-green and straw, in broad soft swathes.
 	vec3 fen = mix(peat, reed, smoothstep(0.4, 0.75, fbm(p * 0.02) + fine * 0.1)) * clamp(detail, 0.6, 1.5);
-	// Heath: heather purple-brown, bracken rust and the odd dark gorse clump.
-	vec3 moor = mix(heather, bracken, smoothstep(0.4, 0.7, fbm(p * 0.03 + 2.0))) * clamp(detail, 0.6, 1.5);
+	// Heath: dark olive ling flowering muted mauve in drifts, moor grass, bracken rust and the odd dark gorse clump,
+	// mottled at tuft scale like the meadow so it never reads as a flat wash.
+	vec3 ling = mix(heather, vec3(0.37, 0.27, 0.31), smoothstep(0.5, 0.8, fbm(p * 0.05 + 7.0)) * 0.6);
+	vec3 moor = mix(ling, bracken, smoothstep(0.4, 0.7, fbm(p * 0.03 + 2.0)));
+	moor = mix(moor, vec3(0.38, 0.38, 0.22), smoothstep(0.45, 0.75, noise(p * 0.12) * 0.7 + fine * 0.3) * 0.55);
+	// Each ling bush a darker knot with lit tops.
+	moor *= clamp(detail, 0.6, 1.5) * mix(0.62, 1.08, tufts) * mix(0.7, 1.12, noise(p * 1.6)) * mix(1.0, luma(aerial) / 0.13, 0.35);
 	moor = mix(moor, woods * 1.2, smoothstep(0.72, 0.8, noise(p * 0.2)) * 0.8);
 	// Vineyard: tilled stony soil, grass coming through in the alleys.
 	vec3 soil = texture(dirt_albedo, p / 2.5).rgb;
