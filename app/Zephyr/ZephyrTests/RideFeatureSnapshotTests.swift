@@ -45,4 +45,21 @@ struct RideFeatureSnapshotTests {
         let view = LevelUpMoment(level: 18, unlock: "Violet mirror lenses", settled: true).padding(40).background(Theme.World.sky)
         try Self.render(view, name: "ride-level-up", size: CGSize(width: 520, height: 360), settle: 2)
     }
+
+    @Test func theSummaryShowsTheRouteAndTheTrace() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 210)
+        ride.start()
+        let start = Date.now
+        for k in 1...12_000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        #expect(ride.savedActivity?.streams != nil)
+        MinimapBackdrop.prepare()
+        let view = RideSummaryCard(ride: ride) {}.environment(app).padding().background(Theme.World.sky)
+        try Self.render(view, name: "ride-summary-map-trace", size: CGSize(width: 780, height: 620), settle: 1)
+    }
 }

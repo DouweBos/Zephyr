@@ -29,6 +29,7 @@ struct RideSummaryCard: View {
                     MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
+                routeAndTrace(activity)
                 // A test is judged by what it measured, not by intervals hit, as indoors.
                 if ride.workoutPart?.template.test == nil, let compliance = ride.compliance {
                     ComplianceSummaryView(compliance: compliance)
@@ -74,6 +75,20 @@ struct RideSummaryCard: View {
 }
 
 extension RideSummaryCard {
+    /// Where it went and how: the route on the island's map beside power, heart rate and elevation over the ride.
+    @ViewBuilder func routeAndTrace(_ activity: Activity) -> some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.lg) {
+            RideMinimap(route: ride.route, distance: ride.distance, zoom: .route)
+                .frame(width: 170, height: 170)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
+                .accessibilityLabel("Map of the ride")
+            if let streams = activity.streams {
+                RideTraceChart(streams: streams, height: 140)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
     /// Cut short, the session isn't "done": the plan rides it again, so the summary mustn't say both.
     static func isCutShort(_ activity: Activity, for session: PlannedSession) -> Bool {
         Replanner.verdict(activity, for: session) == .cutShort

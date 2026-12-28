@@ -39,6 +39,18 @@ struct ZephyrRideFlowTests {
         #expect(!ride.endNeedsConfirmation && ride.savedActivity != nil)
     }
 
+    @Test func theSummarysTraceAveragesTheStreamsAndLeavesOutAnEmptyStrap() {
+        let seconds = Array(0..<3600)
+        let streams = ActivityStreams(time: seconds, power: seconds.map { $0 < 1800 ? 150 : 250 },
+                                      heartRate: Array(repeating: 0, count: 3600), altitude: seconds.map { Double($0) / 36 })
+        let points = RideTraceChart.points(streams, buckets: 240)
+        #expect(points.count == 240)
+        #expect(points.first?.power == 150 && points.last?.power == 250)
+        #expect(points.allSatisfy { $0.heartRate == nil }, "no strap, no heart-rate line")
+        #expect(abs((points.last?.altitude ?? 0) - 99.8) < 0.5)
+        #expect(RideTraceChart.points(ActivityStreams(time: [0])).isEmpty)
+    }
+
     @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
