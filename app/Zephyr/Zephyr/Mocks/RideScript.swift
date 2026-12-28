@@ -33,6 +33,8 @@ struct RideScript: Equatable {
         case rival(String)
         /// The mock power meter sends or goes quiet (a dropout).
         case meter(Bool)
+        /// A hardware shifter's button pressed, through the rider's bindings, by its name (`rightShoulder`, `a`).
+        case press(ControllerButton)
     }
 
     struct Step: Equatable {
@@ -69,6 +71,7 @@ struct RideScript: Equatable {
             case "bottle": .bottle
             case "rival": argument.isEmpty ? nil : .rival(argument)
             case "meter": ["on", "off"].contains(argument) ? .meter(argument == "on") : nil
+            case "press": ControllerButton(rawValue: argument).map(Action.press)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -120,6 +123,7 @@ extension AppSession {
         case .bottle: ride.takeBottle()
         case .rival(let who): pickRival(who, in: ride)
         case .meter(let on): (trainer as? MockTrainer)?.meterSends = on
+        case .press(let button): shifters.press(button)
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
     }

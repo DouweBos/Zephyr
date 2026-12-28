@@ -31,7 +31,7 @@ struct TrainerFeelSection: View {
         + "recorded, ERG targets and training load never change. Trainer difficulty is the share of each climb you feel, "
         + "0% to 100%. Descent feel is the share of a descent kept, never steeper than −2%, so there's always something "
         + "to push. Steady climb evens out short spikes over about 200 m. Virtual shifting gives 24 gears for trainers "
-        + "without a real gear change: shift with - and = or the ride's controls."
+        + "without a real gear change: shift with - and =, the ride's controls or a controller (Trainer and sensors)."
 }
 
 /// A 0–100% setting in 5% steps, saying its value and its default.

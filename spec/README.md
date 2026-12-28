@@ -150,6 +150,7 @@ Close gaps continuously:
 - [Form card](components/form-card.md)
 - [Week progress card](components/week-progress-card.md)
 - [Trainer pairing](components/trainer-pairing.md)
+- [Hardware shifters](components/hardware-shifters.md)
 - [Fitness chart](components/fitness-chart.md)
 - [Power curve chart](components/power-curve-chart.md)
 - [Profile fields](components/profile-fields.md)

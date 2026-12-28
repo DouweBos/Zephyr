@@ -17,6 +17,8 @@ final class AppSession {
     let weather: WeatherStore
     let account: AccountStore
     @ObservationIgnored let trainer: any TrainerControlling
+    /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
+    let shifters: HardwareShifters
     let isMock: Bool
 
     var selectedTab: AppTab = .today
@@ -74,6 +76,8 @@ final class AppSession {
         self.account = account
         self.trainer = trainer
         self.isMock = isMock
+        shifters = HardwareShifters(defaults: isMock ? nil : .standard)
+        shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
@@ -169,6 +173,7 @@ final class AppSession {
     // MARK: - Lifecycle
 
     func start() async {
+        shifters.start()
         if let tab = LaunchOptions.tab { selectedTab = tab }
         if LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
         await catalog.refresh()

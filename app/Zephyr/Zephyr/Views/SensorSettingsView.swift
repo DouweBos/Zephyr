@@ -1,7 +1,7 @@
 // Views/SensorSettingsView.swift
 // Zephyr
 //
-// Settings' trainer and sensors page: pairing, each sensor's role, and the power source.
+// Settings' trainer and sensors page: pairing, each sensor's role, the power source, and hardware shifters.
 
 import SwiftUI
 
@@ -10,8 +10,11 @@ struct SensorSettingsView: View {
 
     var body: some View {
         ScrollView {
-            TrainerPairingView(trainer: app.trainer)
-                .padding()
+            VStack(spacing: Theme.Spacing.lg) {
+                TrainerPairingView(trainer: app.trainer)
+                ShifterSettingsView(shifters: app.shifters)
+            }
+            .padding()
         }
         .background(Theme.background)
         .navigationTitle("Trainer and sensors")

@@ -109,6 +109,8 @@ enum ZephyrPreferences {
         static let virtualShifting = "ZephyrVirtualShifting"
         /// A paired power meter supplies ride power (on unless turned off).
         static let usesPowerMeter = "ZephyrUsesPowerMeter"
+        /// Which shifter button does what (`ShifterBindings`, JSON).
+        static let shifterBindings = "ZephyrShifterBindings"
     }
 
     static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
