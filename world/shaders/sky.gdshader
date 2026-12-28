@@ -38,8 +38,9 @@ float fog_amount(vec3 v) {
 	return fog * (1.0 - smoothstep(0.0, 0.6, v.y) * 0.6);
 }
 
-// Cloud density at `p` (metres, y up from the ground): a drifting weather map decides where cumulus stand and how
-// tall, each tower has a flat base and a rounded top, and billowy detail erodes its edges.
+// Cloud density at `p` (metres, y up from the ground): a drifting weather map decides where cumulus gather and how
+// high they heap, the billow noise read squashed (cells wider than tall) at two scales turned against each other gives
+// clouds of many sizes on flat bases, and finer billows erode them: cauliflower at the top, wisps at the base and edges.
 float density(vec3 p, float c, bool detail) {
 	// Mips by distance, not the screen's derivatives: those jump where neighbouring rays part at a cloud's edge.
 	float foot = log2(max(length(p) * 0.0023, 1.0));
@@ -54,15 +55,24 @@ float density(vec3 p, float c, bool detail) {
 	if (cover <= 0.0) {
 		return 0.0;
 	}
-	float top = 0.25 + 0.75 * cover;
-	float profile = smoothstep(0.0, 0.06, h) * smoothstep(top, top * 0.45, h);
-	vec3 q = p / 2400.0 + vec3(cloud_drift.x, 0.0, cloud_drift.y) * 6.7;
-	float shape = textureLod(cloud_detail, q, foot - 5.23).r;
+	// Fair-weather cumulus are wider than tall, heaped higher as the sky fills.
+	float top = mix(0.16, 0.7, cover);
+	float profile = smoothstep(0.0, 0.03, h) * smoothstep(top, top * 0.35, h);
+	vec3 m = p + vec3(cloud_drift.x, 0.0, cloud_drift.y) * 16000.0;
+	float big = textureLod(cloud_detail, m / vec3(5200.0, 2600.0, 5200.0), foot - 6.3).r;
+	float shape = big;
+	// The light's march through the cloud does without the small cells: it only needs the broad mass.
+	if (detail) {
+		vec3 r = vec3(0.8 * m.x + 0.6 * m.z, m.y, -0.6 * m.x + 0.8 * m.z);
+		shape = max(big, textureLod(cloud_detail, r / vec3(2100.0, 1050.0, 2100.0) + 0.41, foot - 5.04).r * 0.9);
+	}
 	float d = clamp((shape * profile - (1.0 - cover)) / max(cover, 0.05), 0.0, 1.0);
 	if (detail && d > 0.0) {
-		float billow = textureLod(cloud_detail, q * 3.7 + 0.5, foot - 3.34).r;
-		// Wispy at the base, cauliflower at the top.
-		d = clamp((d - (1.0 - billow) * mix(0.4, 0.25, h)) / 0.7, 0.0, 1.0);
+		vec3 q = m / 900.0;
+		float billow = textureLod(cloud_detail, q, foot - 3.81).r * 0.65
+			+ textureLod(cloud_detail, q.zxy * 2.6 + 0.37, foot - 2.43).r * 0.35;
+		float up = clamp(h / top, 0.0, 1.0);
+		d = clamp((d - (1.0 - billow) * mix(0.5, 0.3, up)) / 0.5, 0.0, 1.0);
 	}
 	return d;
 }
@@ -86,11 +96,11 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 	float phase = mix(hg(cosang, -0.2), hg(cosang, 0.8), 0.5) * 4.0 + 0.3;
 	// Cumulus are near opaque a few tens of metres in; light inside them, scattered on and on, carries much further.
 	float sigma = 0.04;
-	float sigma_light = 0.005;
+	float sigma_light = 0.009;
 	float trans = 1.0;
 	vec3 light = vec3(0.0);
 	// Far clouds are a few pixels across: two steps toward the light are enough there.
-	int light_steps = t0 > 12000.0 ? 2 : 4;
+	int light_steps = t0 > 8000.0 ? 2 : 4;
 	float t = t0 + dt * jitter;
 	for (int i = 0; i < steps; i++) {
 		vec3 p = vec3(v.x * t, length(o + v * t) - EARTH, v.z * t);
@@ -107,12 +117,12 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 			}
 			float beer = max(exp(-od * sigma_light), 0.25 * exp(-od * sigma_light * 0.25));
 			float powder = 1.0 - exp(-d * 2.0);
-			float hgt = (p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE);
+			float hgt = clamp((p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE) / 0.45, 0.0, 1.0);
 			vec3 lum = key_light * beer * phase * mix(0.5, 1.0, powder) + ambient * mix(0.3, 1.0, hgt);
 			float step_t = exp(-d * sigma * dt);
 			light += trans * lum * (1.0 - step_t);
 			trans *= step_t;
-			if (trans < 0.04) {
+			if (trans < 0.06) {
 				break;
 			}
 		}
