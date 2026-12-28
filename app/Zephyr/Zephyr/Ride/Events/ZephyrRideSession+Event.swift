@@ -26,11 +26,17 @@ extension ZephyrRideSession {
         Task { [weak self] in
             while let left = self?.penSeconds, left > 0 {
                 try? await Task.sleep(for: .milliseconds(250))
-                self?.penSeconds = max(0, left - 0.25 * speed)
+                self?.countDownPen(0.25 * speed)
             }
             self?.penSeconds = nil
             self?.start()
         }
+    }
+
+    /// The pen's clock runs only once the world is in, so a short pen never ends before the road and the field are drawn.
+    func countDownPen(_ seconds: Double) {
+        guard let left = penSeconds, isWorldReady else { return }
+        penSeconds = max(0, left - seconds)
     }
 
     /// Once a second: your race position, a line's points while they're fresh, and laps at the roll-out's end, each lap

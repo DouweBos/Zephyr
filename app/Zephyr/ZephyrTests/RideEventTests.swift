@@ -37,6 +37,29 @@ struct RideEventTests {
         app.closeZephyrRide()
     }
 
+    @Test func thePensCountdownWaitsForTheWorld() throws {
+        let app = AppSession.mock()
+        app.joinEvent(race(), penSeconds: 20)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.building(0.3))
+        // Still building the island: the countdown holds.
+        ride.countDownPen(15)
+        #expect(ride.penSeconds == 20)
+        ride.worldLoading(.ready)
+        ride.countDownPen(15)
+        #expect(ride.penSeconds == 5)
+        app.closeZephyrRide()
+    }
+
+    @Test func thePenStartsInTheMiddleOfTheField() throws {
+        let app = AppSession.mock()
+        app.joinEvent(race(field: 30), penSeconds: 20)
+        let ride = try #require(app.zephyrRide)
+        let ahead = ride.group.bots.filter { $0.distance > ride.group.you.distance }.count
+        #expect(ahead >= 12 && ahead <= 18)
+        app.closeZephyrRide()
+    }
+
     @Test func aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

@@ -9,6 +9,8 @@ struct LoadingWorldCard: View {
     let load: WorldLoad
     let title: String
     let startsWhenReady: Bool
+    /// An event's pen, its countdown held until the road is in.
+    var penSeconds: Double?
     let start: () -> Void
     let close: () -> Void
 
@@ -24,6 +26,14 @@ struct LoadingWorldCard: View {
     var percent: Int? {
         if case let .building(value) = load { return Int((min(max(value, 0), 1) * 100).rounded(.down)) }
         return nil
+    }
+
+    private var note: String {
+        if let penSeconds, penSeconds > 0 {
+            return "The pen's countdown (\(Format.clock(Int(penSeconds.rounded(.up))))) waits for the road, so the race never starts before it's drawn."
+        }
+        return startsWhenReady ? "Your ride starts as soon as the road is in."
+            : "The clock starts when you do: press Start or start pedalling once the road is in."
     }
 
     var body: some View {
@@ -46,18 +56,19 @@ struct LoadingWorldCard: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("\(stage), \(percent ?? 0) percent")
-            Text(startsWhenReady ? "Your ride starts as soon as the road is in."
-                 : "The clock starts when you do: press Start or start pedalling once the road is in.")
+            Text(note)
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Theme.Spacing.md) {
-                Button(action: start) {
-                    Label(startsWhenReady ? "Starting when ready" : "Start when ready", systemImage: "play.fill")
-                        .padding(.horizontal, Theme.Spacing.sm)
+                if penSeconds == nil {
+                    Button(action: start) {
+                        Label(startsWhenReady ? "Starting when ready" : "Start when ready", systemImage: "play.fill")
+                            .padding(.horizontal, Theme.Spacing.sm)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(startsWhenReady)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(startsWhenReady)
                 Spacer()
                 GlassIconButton(symbol: "xmark", label: "Close", action: close)
             }
@@ -86,6 +97,12 @@ struct LoadBar: View {
 
 #Preview("Loading Aeolia, building") {
     LoadingWorldCard(load: .building(0.72), title: "Col du Vent", startsWhenReady: false, start: {}, close: {})
+        .padding(40)
+        .background(Theme.World.cover)
+}
+
+#Preview("Loading Aeolia, pen held") {
+    LoadingWorldCard(load: .building(0.4), title: "Harbour Crit City", startsWhenReady: false, penSeconds: 20, start: {}, close: {})
         .padding(40)
         .background(Theme.World.cover)
 }

@@ -29,7 +29,7 @@ struct RideScreen: View {
                 FlatRideView(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
-                                 start: { ride.start() }, close: { app.closeZephyrRide() })
+                                 penSeconds: ride.penSeconds, start: { ride.start() }, close: { app.closeZephyrRide() })
             } else {
                 overlay
             }
