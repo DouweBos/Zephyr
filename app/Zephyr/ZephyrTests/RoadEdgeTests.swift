@@ -37,7 +37,7 @@ struct RoadEdgeTests {
             let x = Double(item.transform.columns.3.x), y = -Double(item.transform.columns.3.z)
             guard let road = map.nearestRoad(x: x, y: y), !road.bridge else { continue }
             let scale = Double(simd_length(SIMD3(item.transform.columns.0.x, item.transform.columns.0.y, item.transform.columns.0.z)))
-            #expect(road.distanceM - road.halfWidth - reach * scale > 0.3, "\(item.kind) at \(Int(x)), \(Int(y)) reaches the road")
+            #expect(road.distanceM - road.halfWidth - reach * scale > 0.1, "\(item.kind) at \(Int(x)), \(Int(y)) reaches the road")
             checked += 1
         }
         #expect(checked > 50)

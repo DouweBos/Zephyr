@@ -273,6 +273,7 @@ nonisolated extension Scenery {
             let px = x + (unit(hash, k + 1) - 0.5) * 9, py = y + (unit(hash, k + 4) - 0.5) * 9
             let v = Int(unit(hash, k + 2) * 2.99)
             let size = stones == 1 ? 1.1 + unit(hash, 7) * 0.6 : 0.3 + unit(hash, 7) * 0.35
+            guard (map.nearestRoad(x: px, y: py)?.roadsideM ?? .infinity) - rockSpreadM(v) * size > clearM else { continue }
             let model = detail == .full ? rocks[v] : rocksFar[v]
             out.place(.rock, variant: v, model, transform: place(px, py, map.height(x: px, y: py) - 0.2, turn: Float(unit(hash, k) * 6.28),
                                                                  scale: Float(size)))

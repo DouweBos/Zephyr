@@ -223,11 +223,11 @@ nonisolated extension Scenery {
             var k = 0
             while x < 4.4 {
                 let seed = Float(k * 7 + course * 31), wobble = sin(seed * 1.3) * 0.5 + 0.5
-                let half = 0.17 + 0.1 * wobble - c * 0.015
+                let half = 0.22 + 0.1 * wobble - c * 0.015
                 let y = c * 0.2 + 0.1 + sin(seed * 2.1) * 0.015
                 out.rock.append(.ellipsoid([x + half, y, sin(seed * 0.7) * 0.03],
                                            radii: [half, 0.1 + 0.02 * sin(seed * 3.1), 0.24 - c * 0.03],
-                                           rings: 3, segments: 5, displace: lumps(seed: seed * 0.37 + 1, amount: 0.07)))
+                                           rings: 3, segments: 4, displace: lumps(seed: seed * 0.37 + 1, amount: 0.07)))
                 x += half * 2 + 0.02
                 k += 1
             }
