@@ -1,6 +1,7 @@
 // Cows, sheep and horses (Quaternius, CC0, baked by make_animals.py): each corner carries how far it moves into the
 // second pose in its uvs (head down grazing, or lying, the head turned to look round) and its colour code plus tail
-// swish in the second uvs, v flipped as glTF stores them. INSTANCE_CUSTOM: breed, phase, shade, lying.
+// swish in the second uvs, v flipped as glTF stores them, and its normal in the second pose in its colour.
+// INSTANCE_CUSTOM: breed, phase, shade, lying.
 shader_type spatial;
 
 // 0 cow, 1 sheep, 2 horse.
@@ -23,6 +24,7 @@ void vertex() {
 		? smoothstep(0.6, 0.85, cycle)
 		: 1.0 - smoothstep(0.75, 0.9, cycle) + sin(TIME * 2.4 + phase) * 0.04;
 	VERTEX += move * amount;
+	NORMAL = normalize(mix(NORMAL, COLOR.rgb * 2.0 - 1.0, amount));
 	VERTEX.x += sin(TIME * 1.9 + phase * 3.0) * 0.14 * tail * tail;
 	VERTEX.x *= 1.0 + 0.01 * sin(TIME * 1.3 + phase);
 	local = VERTEX;
@@ -47,8 +49,8 @@ vec3 coat(int breed, int c) {
 	}
 	if (species == 2) {
 		// Bay, chestnut, grey, black; the mane, tail and hooves.
-		vec3 body[4] = vec3[](vec3(0.3, 0.14, 0.06), vec3(0.48, 0.22, 0.08), vec3(0.62, 0.61, 0.58), vec3(0.05, 0.045, 0.04));
-		vec3 mane[4] = vec3[](vec3(0.03), vec3(0.42, 0.26, 0.14), vec3(0.22, 0.21, 0.2), vec3(0.03));
+		vec3 body[4] = vec3[](vec3(0.25, 0.15, 0.09), vec3(0.34, 0.21, 0.13), vec3(0.6, 0.59, 0.56), vec3(0.06, 0.05, 0.045));
+		vec3 mane[4] = vec3[](vec3(0.03), vec3(0.34, 0.22, 0.13), vec3(0.22, 0.21, 0.2), vec3(0.03));
 		return c == 0 ? body[breed] : mane[breed];
 	}
 	// Holstein twice, brown, red and white.
@@ -58,14 +60,16 @@ vec3 coat(int breed, int c) {
 }
 
 void fragment() {
-	// Flat faces from the moved corners, so a lowered head is lit as it now lies.
-	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	int c = int(code + 0.5);
 	vec3 colour = coat(int(pick.r * 4.0 + 0.01) % 4, c) * (0.92 + 0.16 * pick.b);
 	bool wool = species == 1 && c == 0;
 	if (wool) {
 		float n = noise3(local * 14.0) * 0.6 + noise3(local * 31.0) * 0.4;
 		colour *= 0.82 + 0.3 * n;
+	} else {
+		// A hide: hair lying in soft drifts, a little lighter along the back and darker under the belly.
+		float hair = noise3(local * vec3(5.0, 9.0, 5.0)) * 0.6 + noise3(local * 37.0) * 0.4;
+		colour *= (0.9 + 0.16 * hair) * mix(0.86, 1.04, smoothstep(0.3, 1.2, local.y));
 	}
 	// The palette is written as sRGB.
 	ALBEDO = pow(colour, vec3(2.2));

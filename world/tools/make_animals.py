@@ -2,8 +2,9 @@
 # into .cache/quaternius-farm), each standing and lying down, to assets/generated/life/, and the same bodies for the
 # built-in world to app/Zephyr/Zephyr/Ride/World/Models/farm_animals.bin.
 # Bones are baked out: each corner carries how far it moves into a second pose (head down grazing; lying, the head
-# turned to look round) in its uvs, as glTF stores them (v flipped, so the shader reads 1 - v), and its colour code
-# plus how much it swishes with the tail in the second uvs, so hundreds graze without a skeleton.
+# turned to look round) in its uvs, as glTF stores them (v flipped, so the shader reads 1 - v), its colour code
+# plus how much it swishes with the tail in the second uvs, and its normal in that pose in its colour, so hundreds graze
+# without a skeleton. Faces are smooth-shaded, split only along creases sharper than SHARP.
 # Run: BLENDER_USER_RESOURCES=world/.cache/blender blender -b --disable-autoexec -P world/tools/make_animals.py
 import math
 import os
@@ -23,6 +24,13 @@ ANIMALS = {
     "cow": dict(file="Cow", height=1.5, codes={"White": 0, "Black": 1, "Pink": 2}),
     "sheep": dict(file="Sheep", height=1.0, codes={"White": 0, "Black": 1}),
     "horse": dict(file="Horse", height=2.15, codes={"Material.003": 0, "Material.006": 1}),
+}
+SHARP = math.radians(65)
+# How each kind folds its legs lying down (upper and lower fore, upper and lower hind), radians about the bone's x.
+FOLDS = {
+    "cow": (-0.5, 2.5, -1.25, 2.3),
+    "sheep": (-0.5, 2.5, -1.25, 2.3),
+    "horse": (-1.0, 2.6, 0.8, -2.2),
 }
 LEGS = ("FrontUpLeg", "FrontLowLeg", "BackUpLeg", "BackLowLeg", "FrontFoot", "BackFoot")
 
@@ -80,14 +88,12 @@ def graze(rig, mesh):
     return positions(mesh)
 
 
-def lie(rig, mesh, groups):
+def lie(rig, mesh, groups, folds):
     """Lying in the grass: legs folded under, the body let down until its belly touches."""
     rest(rig)
     for side in ("L", "R"):
-        turn(rig, "FrontUpLeg." + side, -0.5)
-        turn(rig, "FrontLowLeg." + side, 2.5)
-        turn(rig, "BackUpLeg." + side, -1.25)
-        turn(rig, "BackLowLeg." + side, 2.3)
+        for bone, angle in zip(("FrontUpLeg", "FrontLowLeg", "BackUpLeg", "BackLowLeg"), folds):
+            turn(rig, bone + "." + side, angle)
     turn(rig, "Neck", -0.15)
     p = positions(mesh)
     body = [p[v.index].z for v in mesh.data.vertices if leg_weight(v, groups) < 0.3]
@@ -109,30 +115,35 @@ def tail_weight(v, groups):
 
 
 def build(name, mesh, base, moved, codes, scale, tails):
-    """A mesh of flat triangles, head along +y, its corners carrying their move and colour code in the uvs."""
-    data = bpy.data.meshes.new(name)
+    """A smooth mesh, head along +y, its corners carrying their move and colour code in the uvs and their normal in
+    the second pose in their colour."""
     # The pack's animals face -y; turned round, and scaled to metres.
     place = lambda p: Vector((-p.x, -p.y, p.z)) * scale
-    verts, faces = [], []
-    for poly in mesh.data.polygons:
-        faces.append(range(len(verts), len(verts) + len(poly.vertices)))
-        verts += [place(base[k]) for k in poly.vertices]
-    data.from_pydata(verts, [], faces)
+    faces = [list(poly.vertices) for poly in mesh.data.polygons]
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([place(p) for p in base], [], faces)
+    posed = bpy.data.meshes.new(name + "_posed")
+    posed.from_pydata([place(p) for p in moved], [], faces)
+    for m in (data, posed):
+        for poly in m.polygons:
+            poly.use_smooth = True
+        m.update()
     obj = bpy.data.objects.new(name, data)
     bpy.context.collection.objects.link(obj)
     move = data.uv_layers.new(name="move")
     code = data.uv_layers.new(name="code")
-    loop = 0
-    for poly in mesh.data.polygons:
-        c = codes[mesh.material_slots[poly.material_index].material.name]
-        for k in poly.vertices:
+    turned = data.color_attributes.new(name="turned", type="FLOAT_COLOR", domain="CORNER")
+    data.color_attributes.active_color = turned
+    for poly in data.polygons:
+        c = codes[mesh.material_slots[mesh.data.polygons[poly.index].material_index].material.name]
+        for loop in poly.loop_indices:
+            k = data.loops[loop].vertex_index
             d = place(moved[k]) - place(base[k])
             # In Zephyr World's frame (x, height, -y): x and height here, the depth below with the code.
             move.data[loop].uv = (d.x, d.z)
             code.data[loop].uv = (-d.y, c + 0.9 * tails[k])
-            loop += 1
-    for poly in data.polygons:
-        poly.use_smooth = False
+            n = posed.vertex_normals[k].vector
+            turned.data[loop].color = (n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, -n.y * 0.5 + 0.5, 1.0)
     return obj, [(place(base[k]), place(moved[k])) for k in range(len(base))]
 
 
@@ -143,7 +154,7 @@ def export(obj, name):
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_skins=False, export_animations=False,
                               export_morph=False, export_yup=True, export_materials="NONE", export_normals=True,
-                              export_texcoords=True)
+                              export_texcoords=True, export_vertex_color="ACTIVE")
     print("WROTE", path, len(obj.data.polygons), "faces")
 
 
@@ -166,6 +177,7 @@ def animal(name, spec):
     bm = bmesh.new()
     bm.from_mesh(mesh.data)
     bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if e.is_manifold and e.calc_face_angle(0) > SHARP])
     bm.to_mesh(mesh.data)
     bm.free()
     groups = {g.index: g.name for g in mesh.vertex_groups}
@@ -174,7 +186,7 @@ def animal(name, spec):
     stand = positions(mesh)
     scale = spec["height"] / max(p.z for p in stand)
     down = graze(rig, mesh)
-    lying = lie(rig, mesh, groups)
+    lying = lie(rig, mesh, groups, FOLDS[name])
     look_round(rig)
     looking = positions(mesh)
     obj, standing = build(name, mesh, stand, down, spec["codes"], scale, tails)
