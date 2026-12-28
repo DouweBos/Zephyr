@@ -175,6 +175,13 @@ struct WorldLinkTests {
         try record(name)
     }
 
+    /// Just the views named in `TEST_RUNNER_ZEPHYR_WORLD_VIEWS` (comma-separated), so a look at a few costs a few.
+    @Test(.enabled(if: recordsWorld && !chosenViews.isEmpty)) func chosenRecordings() throws {
+        for name in Self.chosenViews { try record(name) }
+    }
+
+    static let chosenViews = ProcessInfo.processInfo.environment["ZEPHYR_WORLD_VIEWS"]?.split(separator: ",").map(String.init) ?? []
+
     /// A rider of the group 1.4 m behind yours in your wheel, between you and the chase camera: Zephyr World fades them.
     @Test(.enabled(if: recordsWorld)) func packCloseRecording() throws {
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
