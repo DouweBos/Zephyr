@@ -111,6 +111,7 @@ final class ZephyrRideSession {
     var racePosition: RacePosition?
     var lineBanner: LineResult?
     @ObservationIgnored var lineShownAt = 0.0
+    @ObservationIgnored var lineShownKey: String?
     @ObservationIgnored var eventLapsMarked = 0
     /// When you crossed the event's line, on the ride's clock.
     var eventFinishedSec: Int?

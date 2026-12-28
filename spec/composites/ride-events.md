@@ -55,7 +55,7 @@ Status: observed
 - [Mac] Given an event's pen while Zephyr World loads, when the countdown ticks, then it holds until the world is ready. test `RideEventTests.swift#thePensCountdownWaitsForTheWorld`, preview `Loading Aeolia, pen held`
 - [Mac] Given a race joined, when its pen fills, then you're in the middle of the field. test `RideEventTests.swift#thePenStartsInTheMiddleOfTheField`
 - [Mac] Given a race under way, when the HUD refreshes, then the race card shows your place, the gaps, the groups and your points. preview `Race position`
-- [Mac] Given a sprint or KOM line crossed, when its points are given, then the line banner shows them for 8 s. preview `Line and finish`
+- [Mac] Given a sprint or KOM line crossed, when its points are given, then the line banner shows them for 8 s, once. preview `Line and finish`, test `RideEventTests.swift#aLinesBannerShowsOnceAndGoes`
 - [Mac] Given a race ridden over the line, when the ride is saved, then the activity carries the event's name and result and laps for the roll-out and the race, and the FIT file has them. test `RideEventTests.swift#aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps`, preview `Event result`
 - [Mac] Given a race or group ride standing in for a planned session, when it's saved, then it counts as that session. test `RideEventTests.swift#aStandInRideCountsAsItsPlannedSession`
 - [Mac] Given a group workout, when it's joined, then the workout rides in ERG with the whole field riding it, the world drawing the fifteen nearest. test `RideEventTests.swift#aGroupWorkoutRidesItsWorkoutInERGWithABigField`

@@ -84,6 +84,29 @@ struct RideEventTests {
         #expect(app.training.progression.achievements.first { $0.id == "first-race" }?.isEarned == true)
     }
 
+    @Test func aLinesBannerShowsOnceAndGoes() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.joinEvent(race(laps: 2), penSeconds: 0)
+        let session = try #require(app.zephyrRide)
+        session.worldLoading(.ready)
+        session.start()
+        trainer.simulate(power: app.training.ftp * 1.1)
+        var clock = Date.now
+        func tick(_ seconds: Double) {
+            for _ in 0..<Int(seconds * 20) {
+                clock = clock.addingTimeInterval(0.05)
+                session.tick(dt: 0.05, now: clock)
+            }
+        }
+        while session.lineBanner == nil, session.recorder.seconds < 1_500 { tick(1) }
+        let shown = try #require(session.lineBanner)
+        tick(ZephyrRideSession.lineBannerSeconds + 3)
+        // Gone after its time, never back for the same line.
+        #expect(session.lineBanner == nil || session.lineBanner?.key != shown.key)
+        app.closeZephyrRide()
+    }
+
     @Test func aStandInRideCountsAsItsPlannedSession() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

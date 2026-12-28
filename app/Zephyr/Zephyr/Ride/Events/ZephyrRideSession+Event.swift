@@ -44,9 +44,15 @@ extension ZephyrRideSession {
     func refreshEvent() {
         guard let run = group.run else { return }
         racePosition = group.racePosition()
-        if let newest = run.lines.last, newest.top.contains(where: \.isYou) || lineBanner?.key != newest.key {
-            if lineBanner?.key != newest.key { lineShownAt = group.time }
-            lineBanner = newest
+        // Each line shows once, its points filling in while it's up.
+        if let newest = run.lines.last {
+            if newest.key != lineShownKey {
+                lineShownKey = newest.key
+                lineShownAt = group.time
+                lineBanner = newest
+            } else if lineBanner != nil {
+                lineBanner = newest
+            }
         }
         if lineBanner != nil, group.time - lineShownAt > Self.lineBannerSeconds { lineBanner = nil }
         let lapM = route.lengthM
