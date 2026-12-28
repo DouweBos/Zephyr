@@ -48,12 +48,21 @@ static void share_layer(void) {
 		if (![window isKindOfClass:NSClassFromString(@"GodotWindow")] || layer == nil) {
 			continue;
 		}
-		context = [CAContext contextWithCGSConnection:CGSMainConnectionID() options:@{ kCAContextCIFilterBehavior : @"ignore" }];
-		context.layer = layer;
-		setenv("ZEPHYR_WORLD_CONTEXT", [NSString stringWithFormat:@"%u", context.contextId].UTF8String, 1);
-		return;
+		if (context == nil) {
+			context = [CAContext contextWithCGSConnection:CGSMainConnectionID() options:@{ kCAContextCIFilterBehavior : @"ignore" }];
+			setenv("ZEPHYR_WORLD_CONTEXT", [NSString stringWithFormat:@"%u", context.contextId].UTF8String, 1);
+		}
+		// Godot may give its view a new layer after the first one is shared (as it sets the window up): the context
+		// follows it under the same id, or Zephyr would show the old, empty layer and the ride would go black.
+		if (context.layer != layer) {
+			if (context.layer != nil) {
+				NSLog(@"Zephyr World: the window's layer changed; sharing the new one");
+			}
+			context.layer = layer;
+		}
+		break;
 	}
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ share_layer(); });
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (context == nil ? 20 : 250) * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ share_layer(); });
 }
 
 static void initialize(void *userdata, int level) {
