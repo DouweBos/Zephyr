@@ -48,6 +48,7 @@ struct SettingsView: View {
                 }
                 #if os(macOS)
                 RideSection()
+                TrainerFeelSection()
                 UpdatesSection()
                 #endif
                 Section {

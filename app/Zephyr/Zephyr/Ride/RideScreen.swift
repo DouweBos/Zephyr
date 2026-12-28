@@ -52,6 +52,10 @@ struct RideScreen: View {
         .onKeyPress("e") { ride.extendInterval(); return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
+        .onKeyPress(characters: CharacterSet(charactersIn: "-=+")) { press in
+            ride.shift(up: press.characters != "-")
+            return ride.canShift ? .handled : .ignored
+        }
         .onChange(of: ride.metrics.cadence) { ride.noticePedalling() }
         .onChange(of: ride.metrics.power) { ride.noticePedalling() }
         .onContinuousHover { _ in
@@ -116,6 +120,11 @@ struct RideScreen: View {
         return .handled
     }
 
+    /// The virtual gear under the speed, while it sets the trainer.
+    private var gearItem: [RideNumbers.Item] {
+        ride.shownGear.map { [.init(label: "Gear", value: "\($0)", unit: "/ \(VirtualGears.count)")] } ?? []
+    }
+
     private var overlay: some View {
         VStack(spacing: Theme.Spacing.md) {
             HStack(alignment: .top) {
@@ -124,7 +133,7 @@ struct RideScreen: View {
                     .init(label: "Heart rate", value: ride.metrics.heartRate.map { "\(Int($0))" } ?? "–", unit: "bpm"),
                     .init(label: "Cadence", value: ride.metrics.cadence.map { "\(Int($0))" } ?? "–", unit: "rpm"),
                     .init(label: "Speed", value: String(format: "%.1f", ride.speed * 3.6), unit: "km/h")
-                ])
+                ] + gearItem)
                 Spacer()
                 // The group beside the numbers, so the road ahead stays clear.
                 if !ride.standings.isEmpty { RiderListCard(standings: ride.standings, draft: ride.draft, partner: ride.partner) }

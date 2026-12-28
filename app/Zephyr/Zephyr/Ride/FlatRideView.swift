@@ -84,6 +84,7 @@ struct FlatRideNumbers: View {
             metric("Heart rate", ride.metrics.heartRate.map { "\(Int($0))" } ?? "–", "bpm", font: .metricLarge)
             metric("Cadence", ride.metrics.cadence.map { "\(Int($0))" } ?? "–", "rpm", font: .metricLarge)
             metric("Speed", String(format: "%.1f", ride.speed * 3.6), "km/h", font: .metricLarge)
+            if let gear = ride.shownGear { metric("Gear", "\(gear)", "/ \(VirtualGears.count)", font: .metricLarge) }
             Spacer(minLength: 0)
             Grid(alignment: .leading, horizontalSpacing: Theme.Spacing.lg, verticalSpacing: Theme.Spacing.sm) {
                 GridRow {

@@ -1,0 +1,39 @@
+// Ride/ZephyrRideSession+Feel.swift
+// Zephyr
+//
+// The trainer feel layer mid-ride: difficulty, descent feel, steady climb and virtual gears. Only the grade sent to the
+// trainer in SIM changes; the world's physics, the recording, an ERG target and the load never do.
+
+import Foundation
+import ZephyrKit
+
+extension ZephyrRideSession {
+    /// The trainer rides the road (SIM): no ERG target held, not paused, not finished.
+    var ridesTheRoad: Bool { phase != .finished && !isPaused && player?.ergWatts == nil }
+    /// Virtual gears shift the trainer only while it rides the road; in ERG the workout sets the power.
+    var canShift: Bool { feel.virtualShifting && ridesTheRoad }
+    /// The gear for the HUD and the phone, while shifting applies.
+    var shownGear: Int? { canShift ? gears.gear : nil }
+    /// Kept for the ride's tests and readouts: the share of the grade the trainer simulates.
+    var difficulty: Double { feel.difficulty }
+
+    /// A new feel from the ride's controls or the phone, kept for the next ride unless `keep` is false (a test script).
+    func setFeel(_ feel: TrainerFeel, keep: Bool = true) {
+        self.feel = feel
+        if keep { onFeelChange(feel) }
+        pushTrainer()
+    }
+
+    func setDifficulty(_ value: Double) {
+        var feel = feel
+        feel.difficulty = min(1, max(0, value))
+        setFeel(feel)
+    }
+
+    /// One virtual gear harder or easier, felt at once.
+    func shift(up: Bool) {
+        guard canShift else { return }
+        gears.shift(by: up ? 1 : -1)
+        pushTrainer()
+    }
+}

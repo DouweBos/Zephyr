@@ -28,8 +28,9 @@ Settings, a grouped form:
 3. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 4. Appearance: System, Light, Dark.
 5. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
-6. Mac: Updates, with beta channel and Check for Updates.
-7. Show onboarding again, and the version.
+6. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
+7. Mac: Updates, with beta channel and Check for Updates.
+8. Show onboarding again, and the version.
 
 ## States
 
@@ -62,6 +63,7 @@ Status: observed
 
 - [Mac] [iPhone] Given signed in, when the user taps Sign out, then the session ends and sync stops. test `SettingsTests.swift#signOutEndsTheSession`
 - [Mac] Given the Mac, when the user turns off "Full screen while riding", then the next ride opens in the window as it is, its sidebar still folded away (see [Zephyr Ride](zephyr-ride.md)). no coverage: full screen isn't driven in unit tests
+- [Mac] Given the Mac, when the user drags Trainer difficulty or Descent feel, then it moves in 5% steps from 0% to 100% showing its value and its default, and the next ride starts with it. preview `Trainer feel settings`, test `TrainerFeelRideTests.swift#theFeelNeverChangesTheWorldTheRecordingOrTheLoad` (observed)
 - [Mac] Given the Mac, when the user turns on beta updates, then Sparkle also offers beta builds. no coverage: Sparkle is off in debug builds
 - [Mac] Given an update from one of the last two releases, when Sparkle installs it, then it downloads a delta of what changed (the app and the world's scripts, not the unchanged Poly Haven pack) rather than the whole app, falling back to the full archive otherwise. no coverage: only a published release exercises it (observed)
 
@@ -87,5 +89,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`
 - iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`

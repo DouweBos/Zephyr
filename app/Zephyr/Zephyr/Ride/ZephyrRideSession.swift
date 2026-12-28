@@ -74,8 +74,10 @@ final class ZephyrRideSession {
     var liveSegment: SegmentTimer.Live?
     var segmentResult: SegmentEffort?
     @ObservationIgnored var resultShownAt = 0.0
-    /// Share of the real gradient the trainer simulates.
-    private(set) var difficulty = 0.5
+    /// How the trainer feels the road in SIM (difficulty, descents, steady climb, virtual shifting); never the world.
+    var feel: TrainerFeel
+    var gears = VirtualGears()
+    @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored let physics: RidePhysics
     @ObservationIgnored let profile: AthleteProfile
@@ -121,8 +123,9 @@ final class ZephyrRideSession {
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
          world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
-         event: RideEvent? = nil) {
+         event: RideEvent? = nil, feel: TrainerFeel = .standard) {
         self.route = freeRide?.route ?? route
+        self.feel = feel
         self.freeRide = freeRide
         self.workout = workout
         self.template = template
@@ -338,11 +341,6 @@ final class ZephyrRideSession {
         pushTrainer()
     }
 
-    func setDifficulty(_ value: Double) {
-        difficulty = min(1, max(0, value))
-        pushTrainer()
-    }
-
     func finish() {
         guard phase == .riding else { return }
         ticker?.cancel()
@@ -395,7 +393,8 @@ final class ZephyrRideSession {
     /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
     /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
     func pushTrainer() {
-        let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, feel: TrainerFeel(difficulty: difficulty))
+        let road = TrainerDirector.Road(grade: feel.roadGrade(on: route, at: distance), crr: surface.crr, draft: draft, feel: feel,
+                                        gear: gears.gear, cadence: metrics.cadence, massKg: physics.massKg)
         let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
         let control = handover?.shape(wanted) ?? wanted
         apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))

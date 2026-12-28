@@ -31,7 +31,8 @@ final class MockTrainer: TrainerControlling {
         if connected { connect(Self.kickr) }
     }
 
-    /// Mode changes only (ERG target changes, ERG to SIM), so a live ride's handover reads in `log stream`.
+    /// ERG target changes and every SIM grade written (the director sends only real changes), so a live ride's handover
+    /// and trainer feel read in `log stream`.
     private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "MockTrainer")
 
     static let kickr = TrainerDevice(id: UUID(), name: "KICKR CORE 5A1B", kind: .trainer)
@@ -77,9 +78,7 @@ final class MockTrainer: TrainerControlling {
 
     /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
     func setSimulation(grade: Double, crr: Double) {
-        if target != nil || self.grade == nil {
-            Self.log.notice("sim \(String(format: "%.1f", grade * 100), privacy: .public)% crr \(crr, privacy: .public)")
-        }
+        Self.log.notice("sim \(String(format: "%.1f", grade * 100), privacy: .public)% crr \(crr, privacy: .public)")
         target = nil
         self.grade = grade
         self.crr = crr

@@ -75,6 +75,8 @@ struct RideControls: View {
                     GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
                                     isOn: showsNameTags) { showsNameTags.toggle() }
                 }
+                if let gear = ride.shownGear { GearShifter(gear: gear) { ride.shift(up: $0) } }
+                TrainerFeelMenu(ride: ride)
                 RideConditionsMenu(conditions: ride.conditions)
                 #if os(macOS)
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",

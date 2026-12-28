@@ -63,7 +63,8 @@ extension AppSession {
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
-                                     partner: partner, event: event)
+                                     partner: partner, event: event, feel: ZephyrPreferences.trainerFeel())
+        ride.onFeelChange = { ZephyrPreferences.save($0) }
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         ride.timeScale = LaunchOptions.rideSpeed

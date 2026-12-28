@@ -13,7 +13,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 In cards on the background, filling the ride window:
 
-1. **Numbers:** power in the hero numerals, then heart rate, cadence and speed large; distance, time, gradient and climbed smaller under them.
+1. **Numbers:** power in the hero numerals, then heart rate, cadence and speed large, and the virtual gear ("12 / 24") while it sets the trainer (observed); distance, time, gradient and climbed smaller under them.
 2. **Map:** the HUD's minimap, large, at Nearby or the whole route, with the riders round you.
 3. **Beside the map:** the group card (the riders round you and your pace partner), then the segment under way or its result.
 4. **Workout** (in a workout): the HUD's workout card, its interval chart with a playhead, the target in its zone's colour and why the trainer rides the road when it does.

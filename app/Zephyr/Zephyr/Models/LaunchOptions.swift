@@ -98,6 +98,24 @@ enum ZephyrPreferences {
         static let worldWeather = "ZephyrWorldWeather"
         static let rideVolume = "ZephyrRideVolume"
         static let rideMuted = "ZephyrRideMuted"
+        /// The trainer feel (`TrainerFeel`), kept between rides on this Mac; also launch flags, e.g. `-ZephyrTrainerDifficulty 1`.
+        static let trainerDifficulty = "ZephyrTrainerDifficulty"
+        static let descentFeel = "ZephyrDescentFeel"
+        static let steadyClimb = "ZephyrSteadyClimb"
+        static let virtualShifting = "ZephyrVirtualShifting"
+    }
+
+    static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
+        TrainerFeel(difficulty: defaults.object(forKey: Key.trainerDifficulty) as? Double ?? TrainerFeel.defaultDifficulty,
+                    descentShare: defaults.object(forKey: Key.descentFeel) as? Double ?? TrainerFeel.defaultDescentShare,
+                    steadyClimb: defaults.bool(forKey: Key.steadyClimb), virtualShifting: defaults.bool(forKey: Key.virtualShifting))
+    }
+
+    static func save(_ feel: TrainerFeel, in defaults: UserDefaults = .standard) {
+        defaults.set(feel.difficulty, forKey: Key.trainerDifficulty)
+        defaults.set(feel.descentShare, forKey: Key.descentFeel)
+        defaults.set(feel.steadyClimb, forKey: Key.steadyClimb)
+        defaults.set(feel.virtualShifting, forKey: Key.virtualShifting)
     }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }

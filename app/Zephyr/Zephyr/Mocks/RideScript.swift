@@ -20,6 +20,13 @@ struct RideScript: Equatable {
         case done
         /// The mock rider's effort on the flat off ERG, to sit in a race's bunch, sprint or sit up.
         case watts(Double)
+        /// The trainer feel for this ride only (not kept): a virtual shift, difficulty or descent feel in percent,
+        /// steady climb or virtual shifting on or off.
+        case shift(up: Bool)
+        case difficulty(Double)
+        case descents(Double)
+        case steady(Bool)
+        case gears(Bool)
     }
 
     struct Step: Equatable {
@@ -48,6 +55,11 @@ struct RideScript: Equatable {
             case "fit": argument.isEmpty ? nil : .fit(URL(fileURLWithPath: argument))
             case "done": .done
             case "watts": Double(argument).map(Action.watts)
+            case "shift": ["up", "down"].contains(argument) ? .shift(up: argument == "up") : nil
+            case "difficulty": Double(argument).map { .difficulty($0 / 100) }
+            case "descents": Double(argument).map { .descents($0 / 100) }
+            case "steady": ["on", "off"].contains(argument) ? .steady(argument == "on") : nil
+            case "gears": ["on", "off"].contains(argument) ? .gears(argument == "on") : nil
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -95,7 +107,21 @@ extension AppSession {
             try? FITEncoder.encode(activity).write(to: url, options: .atomic)
         case .done: closeZephyrRide()
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
+        case .shift(let up): ride.shift(up: up)
+        case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
+    }
+
+    private func perform(feel action: RideScript.Action, in ride: ZephyrRideSession) {
+        var feel = ride.feel
+        switch action {
+        case .difficulty(let share): feel.difficulty = share
+        case .descents(let share): feel.descentShare = share
+        case .steady(let on): feel.steadyClimb = on
+        case .gears(let on): feel.virtualShifting = on
+        default: return
+        }
+        ride.setFeel(feel, keep: false)
     }
 }
 #endif
