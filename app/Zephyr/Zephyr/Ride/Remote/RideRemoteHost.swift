@@ -61,7 +61,13 @@ final class RideRemoteHost {
         ticker = nil
         listener?.cancel()
         listener = nil
-        for link in links.values { link.connection.cancel() }
+        // Saying the ride closed lets a phone close its companion now rather than wait out a dropped link.
+        let idle = try? RideRemoteCodec.frame(.idle)
+        for link in links.values {
+            let connection = link.connection
+            connection.stateUpdateHandler = nil
+            connection.send(content: idle, completion: .contentProcessed { _ in connection.cancel() })
+        }
         links = [:]
         phones = 0
     }

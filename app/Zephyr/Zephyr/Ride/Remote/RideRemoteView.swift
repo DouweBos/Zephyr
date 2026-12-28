@@ -12,9 +12,11 @@ struct RideRemoteView: View {
     var course: RideRemoteCourse?
     /// The protocol the Mac said hello with, to say which side to update when they differ.
     var macVersion: Int?
+    /// The link has dropped and these are the last numbers the Mac sent.
+    var isReconnecting = false
+    var macName: String?
     let send: (RideRemoteCommand) -> Void
     let close: () -> Void
-    @State private var confirmsFinish = false
     @State private var showsWorkouts = false
 
     var body: some View {
@@ -70,23 +72,12 @@ struct RideRemoteView: View {
                         .accessibilityLabel(progress.headline)
                         .onAppear { Haptics.play(.success) }
                 }
-                CompanionNowCard(status: status)
-                if status.phase != .finished { CompanionMapCard(course: course, status: status) }
-                CompanionNumbers(status: status)
-                if let interval = status.interval {
-                    RemoteIntervalCard(interval: interval, isErg: status.isErg, steps: course?.setup.steps, position: status.workoutSec)
-                }
-                if status.phase != .finished { CompanionProfileCard(course: course, status: status) }
-                if let riders = status.riders, !riders.isEmpty {
-                    RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
-                }
-                if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
-                    RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
-                }
-                if let junction = status.junction {
-                    JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
-                        tap(.turn(turn == junction.turn ? .straight : turn))
-                    }
+                if isReconnecting { CompanionReconnecting(macName: macName) }
+                if status.phase == .finished {
+                    // The ride's numbers, not the trainer's: the rider has stopped.
+                    if let summary = status.summary { CompanionSummaryCard(summary: summary) }
+                } else {
+                    riding(status)
                 }
             }
             .padding(Theme.Spacing.lg)
@@ -94,7 +85,8 @@ struct RideRemoteView: View {
         .safeAreaInset(edge: .bottom) {
             if status.phase != .finished {
                 CompanionControlBar(status: status, partners: course?.setup.partners ?? [], tap: tap,
-                                    end: { confirmsFinish = true }, workouts: { showsWorkouts = true })
+                                    workouts: { showsWorkouts = true })
+                    .disabled(isReconnecting)
                     .padding(.horizontal, Theme.Spacing.lg)
                     .padding(.bottom, Theme.Spacing.sm)
             }
@@ -102,11 +94,26 @@ struct RideRemoteView: View {
         .sheet(isPresented: $showsWorkouts) {
             CompanionWorkoutPicker(todaysWorkout: status.todaysWorkout, inWorkout: status.inWorkout == true) { tap($0, haptic: .step) }
         }
-        .confirmationDialog("End this ride?", isPresented: $confirmsFinish, titleVisibility: .visible) {
-            Button("End ride", role: .destructive) { tap(.finish, haptic: .success) }
-            Button("Keep riding", role: .cancel) {}
-        } message: {
-            Text("The Mac saves it once it's longer than a minute.")
+    }
+
+    @ViewBuilder private func riding(_ status: RideRemoteStatus) -> some View {
+        CompanionNowCard(status: status)
+        CompanionMapCard(course: course, status: status)
+        CompanionNumbers(status: status)
+        if let interval = status.interval {
+            RemoteIntervalCard(interval: interval, isErg: status.isErg, steps: course?.setup.steps, position: status.workoutSec)
+        }
+        CompanionProfileCard(course: course, status: status)
+        if let riders = status.riders, !riders.isEmpty {
+            RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
+        }
+        if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
+            RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
+        }
+        if let junction = status.junction {
+            JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
+                tap(.turn(turn == junction.turn ? .straight : turn))
+            }
         }
     }
 
@@ -195,6 +202,7 @@ extension RideRemoteStatus {
 #Preview("Ride remote, level up") {
     var status = RideRemoteStatus(title: "Polder Ring", phase: .finished, power: nil, speed: 0, distance: 24_300, elapsedSec: 2_700)
     status.progress = .preview
+    status.summary = .init(isSaved: true, durationSec: 2_700, distanceM: 24_300, climbedM: 40, tss: 38, normalizedPower: 182)
     return RideRemoteView(status: status, send: { _ in }, close: {})
 }
 
@@ -237,6 +245,11 @@ extension RideRemoteCourse {
 
 #Preview("Ride companion, waiting for the road") {
     RideRemoteView(status: .companionPreview, send: { _ in }, close: {})
+}
+
+#Preview("Ride companion, reconnecting") {
+    RideRemoteView(status: .companionPreview, course: .preview, isReconnecting: true, macName: "Douwe's MacBook Pro", send: { _ in },
+                   close: {})
 }
 
 #Preview("Ride companion, older Mac") {

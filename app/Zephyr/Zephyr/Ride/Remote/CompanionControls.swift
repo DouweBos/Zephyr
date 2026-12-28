@@ -11,8 +11,8 @@ struct CompanionControlBar: View {
     let status: RideRemoteStatus
     let partners: [PacePartner]
     let tap: (RideRemoteCommand, Haptics.Kind) -> Void
-    let end: () -> Void
     let workouts: () -> Void
+    @State private var confirmsFinish = false
 
     var body: some View {
         Group {
@@ -35,7 +35,14 @@ struct CompanionControlBar: View {
                                         isOn: status.isErg) { tap(.toggleErg, .tap) }
                     }
                     more
-                    GlassIconButton(symbol: "stop.fill", label: "End ride", tint: Theme.danger.opacity(0.25), action: end)
+                    // Asked from the button, so the question points at what was tapped.
+                    GlassIconButton(symbol: "stop.fill", label: "End ride", tint: Theme.danger.opacity(0.25)) { confirmsFinish = true }
+                        .confirmationDialog("End this ride?", isPresented: $confirmsFinish, titleVisibility: .visible) {
+                            Button("End ride", role: .destructive) { tap(.finish, .success) }
+                            Button("Keep riding", role: .cancel) {}
+                        } message: {
+                            Text("The Mac saves it once it's longer than a minute.")
+                        }
                 }
                 .padding(Theme.Spacing.xs)
             }
@@ -141,9 +148,9 @@ struct CompanionWorkoutPicker: View {
 #Preview("Companion control bar") {
     VStack(spacing: Theme.Spacing.lg) {
         CompanionControlBar(status: .companionPreview, partners: PacePartner.partners(ftp: 250, kg: 70),
-                            tap: { _, _ in }, end: {}, workouts: {})
+                            tap: { _, _ in }, workouts: {})
         CompanionControlBar(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), partners: [],
-                            tap: { _, _ in }, end: {}, workouts: {})
+                            tap: { _, _ in }, workouts: {})
     }
     .padding()
     .background(Theme.background)

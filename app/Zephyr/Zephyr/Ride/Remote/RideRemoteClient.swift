@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The iPhone's side of the companion: finds a Mac running Zephyr Ride on the local network, keeps the road it sends
-// once and the latest numbers, and sends back what the rider taps.
+// once and the latest numbers, and sends back what the rider taps. A dropped link or a trip to the background holds the
+// ride for a few seconds while it reconnects, so the companion doesn't close under the rider.
 
 import Foundation
 import Network
@@ -19,30 +20,50 @@ final class RideRemoteClient {
     private(set) var course: RideRemoteCourse?
     /// The protocol the Mac said hello with; nil from a Mac that hasn't said.
     private(set) var macVersion: Int?
+    /// Whether the Mac's messages are arriving; false while a held ride waits for the link to come back.
+    private(set) var isLive = false
     /// Told when the Mac opens a ride (its id) or closes it (nil).
     @ObservationIgnored var rideChanged: (String?) -> Void = { _ in }
+    /// How long a ride is held after the link drops before the companion lets it go.
+    @ObservationIgnored var grace: Duration = .seconds(6)
     @ObservationIgnored private var browser: NWBrowser?
+    @ObservationIgnored private var endpoints: [NWEndpoint] = []
+    @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var connection: NWConnection?
     @ObservationIgnored private var deframer = RideRemoteCodec.Deframer()
+    @ObservationIgnored private var holding: Task<Void, Never>?
+    @ObservationIgnored private var retrying: Task<Void, Never>?
 
     var isConnected: Bool { connection != nil }
     var isIncompatible: Bool { macVersion.map { $0 != RideRemoteCodec.version } ?? false }
+    /// A ride shown from before the link dropped, waiting for it to come back.
+    var isReconnecting: Bool { status != nil && !isLive }
 
     func start() {
         guard browser == nil else { return }
         let browser = NWBrowser(for: .bonjour(type: RideRemoteCodec.serviceType, domain: nil), using: .tcp)
         browser.browseResultsChangedHandler = { [weak self] results, _ in
-            let endpoint = results.first?.endpoint
-            MainActor.assumeIsolated { self?.found(endpoint) }
+            let endpoints = results.map(\.endpoint)
+            MainActor.assumeIsolated { self?.found(endpoints) }
         }
         browser.start(queue: .main)
         self.browser = browser
+        if status != nil { hold() }
+    }
+
+    /// Off to the background: the link goes, the ride stays on screen until the phone is back and has caught up.
+    func suspend() {
+        browser?.cancel()
+        browser = nil
+        endpoints = []
+        holding?.cancel()
+        retrying?.cancel()
+        closeConnection()
     }
 
     func stop() {
-        browser?.cancel()
-        browser = nil
-        disconnect()
+        suspend()
+        release()
     }
 
     func send(_ command: RideRemoteCommand) {
@@ -53,6 +74,8 @@ final class RideRemoteClient {
     /// Fed by the connection, and by previews and tests.
     func receive(_ message: RideRemoteMessage) {
         let rideBefore = status?.rideID
+        isLive = true
+        holding?.cancel()
         switch message {
         case .status(let status): self.status = status
         case .idle:
@@ -65,14 +88,58 @@ final class RideRemoteClient {
         if status?.rideID != rideBefore { rideChanged(status?.rideID) }
     }
 
-    private func found(_ endpoint: NWEndpoint?) {
-        guard let endpoint else { return disconnect() }
-        guard connection == nil else { return }
+    /// The link went without the Mac saying its ride closed: hold the ride a moment and look for the Mac again.
+    func linkLost() {
+        closeConnection()
+        if status != nil { hold() }
+        retrying?.cancel()
+        retrying = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !Task.isCancelled, self.browser != nil else { return }
+            self.attempt += 1
+            self.connectIfNeeded()
+        }
+    }
+
+    private func hold() {
+        holding?.cancel()
+        holding = Task { [weak self, grace] in
+            try? await Task.sleep(for: grace)
+            guard let self, !Task.isCancelled, !self.isLive else { return }
+            self.release()
+        }
+    }
+
+    /// Lets the held ride go: the companion and its banner close.
+    func release() {
+        let hadRide = status?.rideID != nil
+        status = nil
+        course = nil
+        macVersion = nil
+        isLive = false
+        if hadRide { rideChanged(nil) }
+    }
+
+    private func found(_ endpoints: [NWEndpoint]) {
+        self.endpoints = endpoints
+        attempt = 0
+        if endpoints.isEmpty, connection != nil { return linkLost() }
+        connectIfNeeded()
+    }
+
+    private func connectIfNeeded() {
+        guard connection == nil, !endpoints.isEmpty else { return }
+        // A Mac shows up once per interface; a failed one moves on to the next.
+        let endpoint = endpoints[attempt % endpoints.count]
         if case .service(let name, _, _, _) = endpoint { macName = name }
         let connection = NWConnection(to: endpoint, using: .tcp)
-        connection.stateUpdateHandler = { [weak self] state in
+        connection.stateUpdateHandler = { [weak self, weak connection] state in
             switch state {
-            case .failed, .cancelled: MainActor.assumeIsolated { self?.disconnect() }
+            case .failed, .cancelled:
+                MainActor.assumeIsolated {
+                    guard let self, let connection, self.connection === connection else { return }
+                    self.linkLost()
+                }
             default: break
             }
         }
@@ -88,21 +155,18 @@ final class RideRemoteClient {
             MainActor.assumeIsolated {
                 guard let self, self.connection === connection else { return }
                 if let data, !data.isEmpty {
-                    guard let messages = try? self.deframer.push(data) else { return self.disconnect() }
+                    guard let messages = try? self.deframer.push(data) else { return self.linkLost() }
                     messages.forEach(self.receive)
                 }
-                if isComplete || error != nil { self.disconnect() } else { self.read(connection) }
+                if isComplete || error != nil { self.linkLost() } else { self.read(connection) }
             }
         }
     }
 
-    private func disconnect() {
+    private func closeConnection() {
+        let connection = self.connection
+        self.connection = nil
         connection?.cancel()
-        connection = nil
-        let hadRide = status?.rideID != nil
-        status = nil
-        course = nil
-        macVersion = nil
-        if hadRide { rideChanged(nil) }
+        isLive = false
     }
 }

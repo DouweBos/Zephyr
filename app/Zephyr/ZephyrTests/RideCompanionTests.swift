@@ -84,6 +84,54 @@ struct RideCompanionTests {
         #expect(client.isIncompatible)
     }
 
+    @Test func aDroppedLinkHoldsTheRideWhileItReconnectsThenLetsItGo() async throws {
+        let mac = AppSession.mock(), phone = AppSession.mock()
+        _ = try riding(mac)
+        let client = phone.rideRemoteClient
+        client.grace = .milliseconds(100)
+        client.receive(.hello(RideRemoteHello()))
+        client.receive(mac.rideRemoteMessage)
+        #expect(phone.showsRideRemote && !client.isReconnecting)
+        // The phone went to the background: the companion stays up, waiting to catch up.
+        client.suspend()
+        #expect(phone.showsRideRemote && client.status != nil && client.isReconnecting)
+        client.receive(mac.rideRemoteMessage)
+        #expect(phone.showsRideRemote && !client.isReconnecting)
+        // A dropped link the Mac doesn't come back on lets the ride go after the grace.
+        client.linkLost()
+        #expect(phone.showsRideRemote && client.isReconnecting)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!phone.showsRideRemote && client.status == nil)
+        // The Mac saying its ride closed closes the companion at once.
+        client.receive(mac.rideRemoteMessage)
+        #expect(client.status != nil)
+        client.receive(.idle)
+        #expect(!phone.showsRideRemote && client.status == nil)
+    }
+
+    @Test func theFinishedRideGoesToThePhoneAsTheMacsSummary() throws {
+        let app = AppSession.mock()
+        let short = try riding(app)
+        var clock = Date.now
+        tick(short, seconds: 20, from: &clock)
+        short.finish()
+        guard case .status(let tooShort) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(tooShort.summary == .init(isSaved: false))
+        app.closeZephyrRide()
+        let ride = try riding(app)
+        tick(ride, seconds: 200, from: &clock)
+        ride.finish()
+        guard case .status(let saved) = app.rideRemoteMessage, let summary = saved.summary else { Issue.record("no summary"); return }
+        let activity = try #require(ride.savedActivity)
+        #expect(summary.isSaved && summary.durationSec == activity.durationSec && summary.distanceM == activity.distanceM)
+        #expect(summary.tss == activity.tss && summary.normalizedPower == activity.normalizedPower)
+        // Riding, there's no summary.
+        app.closeZephyrRide()
+        _ = try riding(app)
+        guard case .status(let riding) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(riding.summary == nil)
+    }
+
     @Test func workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

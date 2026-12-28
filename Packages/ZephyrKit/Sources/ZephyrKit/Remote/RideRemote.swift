@@ -44,6 +44,30 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var workoutSec: Int?
   /// Whether the pace partner can be changed from here (a steady session's partner holds its target).
   public var canChangePartner: Bool?
+  /// Once finished: what was saved, or that it was too short to keep.
+  public var summary: Summary?
+
+  public struct Summary: Codable, Hashable, Sendable {
+    public var isSaved: Bool
+    public var durationSec: Int
+    public var distanceM: Double
+    public var climbedM: Double
+    public var tss: Double?
+    public var normalizedPower: Double?
+    /// What the plan made of it: today's session done, or cut short.
+    public var planLine: String?
+
+    public init(isSaved: Bool, durationSec: Int = 0, distanceM: Double = 0, climbedM: Double = 0, tss: Double? = nil,
+                normalizedPower: Double? = nil, planLine: String? = nil) {
+      self.isSaved = isSaved
+      self.durationSec = durationSec
+      self.distanceM = distanceM
+      self.climbedM = climbedM
+      self.tss = tss
+      self.normalizedPower = normalizedPower
+      self.planLine = planLine
+    }
+  }
 
   public struct SegmentLive: Codable, Hashable, Sendable {
     public var name: String

@@ -39,20 +39,26 @@ struct CompanionNowCard: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text(interval.targetWatts.map { "\($0) W" } ?? "All out").font(.metric)
                         .foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
-                    Text(status.isErg ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
-                        .accessibilityLabel(status.isErg ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
+                    // Paused, the trainer is let go either way.
+                    if status.phase != .paused {
+                        Text(status.isErg ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                            .accessibilityLabel(status.isErg ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
+                    }
                 }
             }
         }
     }
 
     private var phase: String {
-        switch status.phase {
+        let phase = switch status.phase {
         case .ready: "Ready to ride"
         case .riding: "Riding"
         case .paused: "Paused"
         case .finished: "Ride finished"
         }
+        // The lap count, once the rider has started a second, so a tapped Lap shows it landed.
+        guard let laps = status.laps, laps > 1, status.phase != .ready else { return phase }
+        return "\(phase) · Lap \(laps)"
     }
 }
 

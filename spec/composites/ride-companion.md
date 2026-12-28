@@ -14,14 +14,15 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 1. **Finding the Mac:** while the iPhone app is in the foreground it browses for Zephyr's Bonjour service (`_zephyr-ride._tcp`) and connects to the first Mac it finds; the Mac advertises while its ride screen shows. Peer to peer over the Network framework: no server, no account. The first look asks for local network access.
 2. **Coming up:** when the Mac opens a ride the phone hasn't shown yet, the companion covers the tabs full screen. Close goes back to the tabs and a glass banner at the top ("Control your ride on the Mac", the ride's name and power) brings it back; when the Mac closes the ride the companion and the banner go by themselves.
 3. **The screen**, top to bottom in cards on the background, scrolling under a floating control bar:
-   - **Now:** power in the hero numerals with the phase (ready, paused, finished); in a workout, beside it, the interval's name, its time left and its target in its zone's colour, with ERG or SIM under it.
+   - **Now:** power in the hero numerals with the phase (ready, paused, finished) and, from the second lap, the lap; in a workout, beside it, the interval's name, its time left and its target in its zone's colour, with ERG or SIM under it (not while paused, when the trainer is let go). (observed)
    - **Map:** the minimap as the Mac's HUD draws it (the island, the route with its climbs and the workout's hard intervals, the riders round you as dots, you as the arrow), Nearby or the whole route.
    - **Numbers:** heart rate, cadence, speed, gradient, distance and time.
    - **Workout** (in a workout): the workout's interval chart with a playhead, the interval's average against its target (green within 10%), the next interval and, when the trainer isn't holding the target, why.
    - **Profile ahead:** the road just ahead as the Mac's HUD draws it (the next 3 km coloured by gradient, your dot), the workout's intervals laid on it, and the next climb.
    - **Group:** the riders round you as on the Mac, two either side, with your pace partner's line.
    - **Segment** and **junction** cards when the Mac shows them (a free ride's junction card picks the turn).
-   - **Finished:** a toast for a level or badge the saved ride earned, over the ride's numbers.
+   - **Finished:** the Mac's summary in place of the live cards: "Ride saved" with its time, distance, climbing, load and NP and what the plan made of it, or "Ride not saved" for one under a minute; a toast for a level or badge it earned over it. (observed)
+   - **Reconnecting:** while the link is down, a quiet "Reconnecting to <the Mac>" line over the last numbers it sent. (observed)
 4. **Control bar**, in glass at the bottom: ready, Start riding; riding, Pause or Resume, Lap, Skip interval and ERG/SIM (in a workout), End (asked first), and More: harder and easier, a minute more on the interval, the workout picker and the pace partners.
 5. **Workout picker** (a sheet): today's planned ride first, then the library's workouts by category, each with its indoor length; in a workout, Back to free ride.
 6. **Pace partners** (a menu): one per zone with their name and W/kg, the one you ride with ticked; not offered when a steady session's partner is holding its target.
@@ -42,9 +43,10 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | Free ride | No interval or workout card; the junction card with its turns; no ERG/SIM button |
 | With a pace partner | The group card's "In <name>'s group" line, or their gap and the easing-up note |
 | Setup not yet in | The map and profile cards show a quiet placeholder until the road arrives |
-| Finished | The ride's numbers, and the toast for a level or badge once it's saved |
+| Finished | The Mac's summary (saved with its numbers, or not saved), and the toast for a level or badge once it's saved; no map, group, junction or controls |
 | Closed by the rider | The tabs, with the banner at the top while the Mac rides |
-| The Mac closes the ride, or the network drops | The companion and the banner go; the tabs |
+| The Mac closes the ride | The companion and the banner go at once; the tabs |
+| The link drops (the phone in the background, a network blip, the Mac gone) | The companion stays on the last numbers with "Reconnecting to <the Mac>" and its controls off; back within a few seconds it carries on, otherwise it goes |
 | A Mac on another protocol version | "Update Zephyr" saying which side is older, and no controls |
 
 ## Rules
@@ -67,6 +69,9 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given the Mac's ride over a segment, when the phone reads it, then it sees the next segment and how far, the pass under way with its time, distance to go and gap to your PR, then its result (time, against your PR, place in the group) while the Mac shows it; and the laps, whether a workout is under way, and riding free today's planned ride to start. test `RideRemoteHostTests.swift#thePhoneSeesSegmentsAndLapsAndSwitchesWorkouts`, test `RideRemoteTests.swift#segmentsAndTheNewActionsCrossTheStream`, preview `Ride remote, segment`, preview `Remote segment, live and next`, preview `Remote segment, result`; it renders to `build/snapshots/world/remote-segment.png` (observed)
 - [iPhone] Given the Mac's saved ride earned a level or a badge, when the remote shows the finished ride, then it leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up` (observed)
 - [iPhone] Given the remote, when messages cross the network, then each is length-prefixed JSON, split or joined however the bytes arrive, and an oversized one closes the connection. test `RideRemoteTests.swift#messagesSurviveTheStreamInAnyPieces`, test `RideRemoteTests.swift#aBrokenStreamIsRefused` (observed)
+- [iPhone] Given the companion up, when the phone goes to the background and comes back, or the link drops, then it holds the ride with "Reconnecting" and comes back on the Mac's next message; a link that stays down for a few seconds lets it go, and the Mac saying its ride closed closes it at once. test `RideCompanionTests.swift#aDroppedLinkHoldsTheRideWhileItReconnectsThenLetsItGo`, preview `Ride companion, reconnecting` (observed)
+- [Mac] Given the Mac stops hosting (its ride screen closes), when phones are connected, then it tells them the ride closed before it lets them go. no coverage: needs two devices on a network (observed)
+- [iPhone] Given the Mac's ride finished, when the phone shows it, then it shows the Mac's summary (saved with time, distance, climbing, load, NP and the plan's verdict, or not saved), not the trainer's live numbers. test `RideCompanionTests.swift#theFinishedRideGoesToThePhoneAsTheMacsSummary`, test `RideRemoteTests.swift#theFinishedSummaryCrossesAndAnOlderPhoneReadsPastIt`, preview `Companion summary` (observed)
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network (observed)
 
 ## Interactions
@@ -74,7 +79,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - [iPhone] Given the companion, when the rider taps Lap, Skip interval, ERG/SIM, Pause or Resume, then the Mac's ride does the same as its keys and buttons, with a haptic on the phone. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, preview `Companion control bar`
-- [iPhone] Given the companion, when the rider taps End, then it asks first ("End ride" or keep riding) and only then ends the Mac's ride. no coverage: dialogs aren't driven in unit tests
+- [iPhone] Given the companion, when the rider taps End, then it asks first, from the End button ("End ride" or keep riding), and only then ends the Mac's ride. no coverage: dialogs aren't driven in unit tests
 - [iPhone] Given More, when the rider picks Workout, then the picker opens; a workout tapped there starts on the Mac from here, Back to free ride drops the workout. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`, preview `Companion workout picker`
 - [iPhone] Given More, when the rider picks a pace partner, then the Mac's group re-forms round them. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`
 - [iPhone] Given the map, when the rider taps its zoom, then it switches between Nearby and the whole route. no coverage: button presses aren't driven in unit tests; preview `Companion cards` shows it

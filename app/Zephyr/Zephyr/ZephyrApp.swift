@@ -56,8 +56,8 @@ struct ZephyrApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { Task { await app.didBecomeActive() } }
                 #if os(iOS)
-                // Look for a Mac riding Zephyr Ride only while in the foreground.
-                if phase == .active { app.findRideRemote() } else { app.stopFindingRideRemote() }
+                // Look for a Mac riding Zephyr Ride only while in the foreground; inactive (Control Center) keeps the link.
+                if phase == .active { app.findRideRemote() } else if phase == .background { app.suspendRideRemote() }
                 #endif
             }
     }

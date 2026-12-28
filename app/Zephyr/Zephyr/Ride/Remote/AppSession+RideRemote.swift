@@ -21,7 +21,19 @@ extension AppSession {
         if !ride.isRidingWorkout, ride.phase != .finished { status.todaysWorkout = todaysRideToStart?.template.name }
         // The phone's toast for a level-up or a badge, once the ride is saved.
         if ride.phase == .finished, ride.savedActivity != nil { status.progress = lastRideProgress }
+        if ride.phase == .finished { status.summary = Self.remoteSummary(ride) }
         return .status(status)
+    }
+
+    /// The finished ride as the Mac's summary shows it: saved with its numbers, or too short to keep.
+    static func remoteSummary(_ ride: ZephyrRideSession) -> RideRemoteStatus.Summary {
+        guard let activity = ride.savedActivity else { return .init(isSaved: false) }
+        let planLine = ride.plannedSession.map {
+            RideSummaryCard.planLine($0.title, cutShort: RideSummaryCard.isCutShort(activity, for: $0))
+        }
+        return .init(isSaved: true, durationSec: activity.durationSec, distanceM: activity.distanceM ?? 0,
+                     climbedM: activity.elevationM ?? 0, tss: activity.tss, normalizedPower: activity.normalizedPower,
+                     planLine: planLine)
     }
 
     func performRideRemote(_ command: RideRemoteCommand) {
@@ -53,8 +65,9 @@ extension AppSession {
         showsRideRemote = true
     }
 
-    func stopFindingRideRemote() {
-        rideRemoteClient.stop()
+    /// In the background the link goes; the companion holds the ride until the phone is back and has caught up.
+    func suspendRideRemote() {
+        rideRemoteClient.suspend()
     }
 
     func openRideRemote() {

@@ -46,6 +46,25 @@ struct RideRemoteTests {
     #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: old) == .status(RideRemoteStatus(title: "Old", phase: .riding)))
   }
 
+  @Test func theFinishedSummaryCrossesAndAnOlderPhoneReadsPastIt() throws {
+    var status = RideRemoteStatus(title: "Polder Ring", phase: .finished, distance: 24_300, elapsedSec: 2_700)
+    status.summary = .init(isSaved: true, durationSec: 2_700, distanceM: 24_300, climbedM: 40, tss: 38, normalizedPower: 182,
+                           planLine: "Endurance 60 is done in your plan; the ride counts toward your fitness.")
+    var deframer = RideRemoteCodec.Deframer()
+    #expect(try deframer.push(RideRemoteCodec.frame(.status(status))) == [.status(status)])
+    // A phone without the summary still reads the status: it's an added field, not a new version.
+    let json = try JSONEncoder().encode(RideRemoteMessage.status(status))
+    var object = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+    var inner = try #require((object["status"] as? [String: Any])?["_0"] as? [String: Any])
+    #expect(inner["summary"] != nil)
+    inner["summary"] = nil
+    object["status"] = ["_0": inner]
+    var older = status
+    older.summary = nil
+    let stripped = try JSONSerialization.data(withJSONObject: object)
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: stripped) == .status(older))
+  }
+
   @Test func theNextSegmentComesRoundALoop() throws {
     let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
     let first = route.segments[0], last = try #require(route.segments.last)
