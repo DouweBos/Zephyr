@@ -23,8 +23,8 @@ nonisolated extension GroupRide {
   /// wheel; then it's `bottleCooldownS` before the next (convention: JOIN Ride's sticky bottle; unreviewed for the values).
   /// It moves you, never your power: the trainer, ERG and the ride's load never hear it.
   public static let bottleFromM = 20.0
-  public static let towS = 20.0
-  public static let towCloseMax = 3.0
+  public static let towS = 30.0
+  public static let towCloseMax = 4.0
   public static let towDoneM = 3.0
   public static let bottleCooldownS = 180.0
 

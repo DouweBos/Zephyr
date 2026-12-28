@@ -100,22 +100,24 @@ struct RivalGapRows: View {
     }
 }
 
-/// "You beat Ines Duarte: 4th to 9th", or "Ines Duarte beat you: 2nd to 4th".
+/// "You beat Ines Duarte: 4th to 9th", or "Ines Duarte beat you: 2nd to 4th"; only once you're over the line.
 struct RivalOutcomeRows: View {
     let result: EventResult
 
     var body: some View {
-        ForEach(Array((result.rivals ?? []).enumerated()), id: \.offset) { _, rival in
-            Label(Self.line(rival, yourPlace: result.place), systemImage: rival.beaten ? "star.fill" : "star")
-                .font(.subheadline.weight(rival.beaten ? .semibold : .regular))
-                .foregroundStyle(rival.beaten ? Theme.accent : Theme.textSecondary)
+        if let place = result.place {
+            ForEach(Array((result.rivals ?? []).enumerated()), id: \.offset) { _, rival in
+                Label(Self.line(rival, yourPlace: place), systemImage: rival.beaten ? "star.fill" : "star")
+                    .font(.subheadline.weight(rival.beaten ? .semibold : .regular))
+                    .foregroundStyle(rival.beaten ? Theme.accent : Theme.textSecondary)
+            }
         }
     }
 
-    static func line(_ rival: EventResult.Rival, yourPlace: Int?) -> String {
-        let places = [yourPlace, rival.place].map { $0.map(EventResult.ordinal) ?? "out" }
-        return rival.beaten ? "You beat \(rival.name): \(places[0]) to \(places[1])"
-            : "\(rival.name) beat you: \(places[1]) to \(places[0])"
+    static func line(_ rival: EventResult.Rival, yourPlace: Int) -> String {
+        let yours = EventResult.ordinal(yourPlace)
+        guard let theirs = rival.place.map(EventResult.ordinal) else { return "You beat \(rival.name) to the line: \(yours)" }
+        return rival.beaten ? "You beat \(rival.name): \(yours) to \(theirs)" : "\(rival.name) beat you: \(theirs) to \(yours)"
     }
 }
 
