@@ -5,7 +5,7 @@ import ZephyrKit
 @testable import Zephyr
 
 /// The island's life in the tiles, and recordings of it for Zephyr World to replay (`life-*.zwl.gz` beside the others in
-/// `build/snapshots/world-godot/`): a summit crowd, a sprint finish, a village, grazing cows, the harbour, a mill.
+/// `build/snapshots/world-godot/`): a summit crowd close up and its runner, a sprint finish, a village, grazing cows, the harbour, a mill.
 @MainActor
 @Suite(.serialized)
 struct LifeRecordingTests {
@@ -38,7 +38,7 @@ struct LifeRecordingTests {
     @Test(.enabled(if: WorldLinkTests.recordsWorld)) func recordings() throws {
         let climb = try #require(RouteLibrary.route(id: "ventoux-bedoin"))
         let top = try #require(climb.segments.first { $0.segment.kind == .climb })
-        try record(climb, at: top.endM - 35, name: "life-summit", camera: .chase)
+        try summit(climb, top: top.endM)
         let crit = try #require(RouteLibrary.route(id: "harbour-crit"))
         if let sprint = crit.segments.first(where: { $0.segment.kind == .sprint }) {
             try record(crit, at: sprint.endM - 60, name: "life-sprint", camera: .chase)
@@ -77,6 +77,25 @@ struct LifeRecordingTests {
         }
     }
 
+    /// Ventoux's top from the rider's wheel, a front row close up, and its runner setting off beside the rider.
+    private func summit(_ climb: Route, top topM: Double) throws {
+        try record(climb, at: topM - 35, name: "life-summit", camera: .chase)
+        let ventoux = WorldLife.aeolia.filter {
+            $0.kind == .fan && WorldMap.aeolia.island(x: $0.x, y: $0.y)?.id == "ventoux-bedoin"
+        }
+        // On the way up: the route comes back down past them.
+        let up = (topM - 400)...topM
+        if let fan = ventoux.first(where: { $0.crowd > 0.9 && $0.pose == .film }), let at = closest(climb, x: fan.x, y: fan.y, in: up) {
+            let row = look(at: (fan.x, fan.y), lift: 1.3, back: 4.5, up: 1.7, from: fan.heading + 0.35)
+            try record(climb, at: at - 40, name: "life-fans", camera: .chase, look: row)
+        }
+        if let runner = ventoux.first(where: { $0.pose == .run }), let at = closest(climb, x: runner.x, y: runner.y, in: up) {
+            let ahead = (runner.x + cos(runner.heading) * 5, runner.y + sin(runner.heading) * 5)
+            try record(climb, at: at + 3, name: "life-runner", camera: .chase,
+                       look: look(at: ahead, lift: 1.1, back: 7, up: 1.8, from: runner.heading + 1.0))
+        }
+    }
+
     /// A still's camera for Zephyr World (`--life-look`): `back` metres off a spot (south-west, or `from` an angle), `up` above it,
     /// looking at it `lift` metres up; in Zephyr World's frame (x, height, -y).
     private func look(at spot: (x: Double, y: Double), lift: Double, back: Double, up: Double, from angle: Double = -3 * .pi / 4) -> String {
@@ -96,8 +115,9 @@ struct LifeRecordingTests {
         return nil
     }
 
-    private func closest(_ route: Route, x: Double, y: Double) -> Double? {
-        stride(from: 0.0, to: route.lengthM, by: 10).min { a, b in
+    private func closest(_ route: Route, x: Double, y: Double, in range: ClosedRange<Double>? = nil) -> Double? {
+        let span = range ?? 0...route.lengthM
+        return stride(from: span.lowerBound, to: span.upperBound, by: 2).min { a, b in
             let p = route.position(at: a), q = route.position(at: b)
             return hypot(p.x - x, p.y - y) < hypot(q.x - x, q.y - y)
         }

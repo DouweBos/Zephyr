@@ -1,5 +1,5 @@
 # The island life's small procedural models: a flag on its pole, a string of bunting and a bird. The people, animals
-# and yachts come from make_life.py.
+# and yachts come from make_people.py, make_animals.py and make_boats.py.
 class_name LifeMeshes
 extends RefCounted
 

@@ -15,7 +15,8 @@ Status: observed
 - **In the tiles:** each spot is a scenery placement of its own kind (fan, cow, sheep, horse, sailboat, flag, bunting; an animal's variant its breed, plus 4 lying down) out to the 256 m tiles' second ring, animals on the nearest tiles only, and each windmill's sails a placement of their own at its hub.
 - **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under, for both worlds.
 - **Boats:** `world/tools/make_boats.py` lofts the hulls from stations (curved sections from keel to sheer, a raked stem, a transom, antifouling under a white boot stripe): a 9 m fishing boat with its wheelhouse, mast, derrick, stern gantry, fish boxes, net and tyre fenders, and a 10 m yacht with coachroof, sprayhood, fin keel, mast, spreaders, shrouds, stays and guard wires, moored with its main under a cover and its jib rolled, or under main and jib offshore.
-- **Zephyr World:** MakeHuman people in eight builds from `world/tools/make_life.py`, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
+- **Spectators:** MakeHuman bodies (CC0) in eight builds, men and women, a child, young and old, slight and heavy, dressed by `world/tools/make_people.py`: garments as shells over the body ending in straight, turned hems (T-shirts and vests, jackets with long sleeves, a cycling jersey with bib shorts; shorts, trousers and jeans), MakeHuman's hair made solid (crops, bobs, a ponytail; grey on the old), eyes with irises and brows, a cap, a sun hat and a beanie of which each fan wears one or none, a daypack on some, and shoes. Skin from fair to deep (mostly fair to olive), clothes from everyday palettes, jerseys in team colours with a chest band and side panels. Each adult also comes with arms crossed, filming on a phone and shouting through cupped hands; a parent carries a child on its shoulders; a runner in kit.
+- **Zephyr World:** the spectators, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
 - **Built-in world:** low-poly still stand-ins in the tile's own materials (`LifeScenery.swift`), the farm animals from `Models/farm_animals.bin` (`FarmAnimals.swift`): Holstein black and white, sheep white with dark faces, horses bay.
 
 ## States
@@ -26,7 +27,8 @@ Status: observed
 | ----- | ---------- |
 | Rider far from a crowd | Fans idle, now and then clapping or waving, looking about |
 | Rider coming (within 60 m) | The crowd claps, waves and cheers harder, turning to watch the rider by (flag bearers less) |
-| Rider passing (within 25 m) | Cheering fans jump; flag bearers wave their flags |
+| Rider passing (within 25 m) | Cheering fans jump; flag bearers wave their flags; those filming, arms crossed or carrying a child hold still |
+| Rider reaching a summit's runner | The runner sets off up the verge beside the rider, keeping just ahead for 40 m, then stops and watches them go |
 | Calm | Flags droop and ripple slowly, the sails idle round |
 | Windy | Flags stream downwind and snap, bunting swings out, sails turn faster |
 | Over the polder or low ground | A flock of small birds wheels low over the ground near the rider |
@@ -40,6 +42,8 @@ Status: observed
 
 - [Mac] Given a climb or sprint segment, when its line is near, then fans stand in up to three rows on both sides from `Soundscape.leadM` (300 m) before the line to `trailM` (60 m) past it, thickest at the line and thinning as the crowd's sound does, so the crowd seen is the crowd heard; the classic climbs' tops (Ventoux, Stelvio, Koppenberg, the Alpe) included. test `LifeTests.swift#fansStandWhereTheCrowdIsHeard`, test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`
 - [Mac] Given the Alpe d'Huez, when its hairpins are found (the road swinging over 120 degrees within 60 m), then each has a knot of fans on the outside of the bend, and the soundscape plays its crowd as the rider nears it. test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`, test `SoundscapeTests.swift#theAlpesHairpinCrowdsAreHeard`
+- [Mac] Given a fan, when its gesture is picked, then most clap, cheer or wave, some hold a flag (more where the crowd's thick), cross their arms, film on a phone or shout through cupped hands, and now and then a parent carries a child on its shoulders; the child build only claps, cheers or waves. test `LifeTests.swift#fansStrikeEveryGestureAndChildrenOnlySimpleOnes`
+- [Mac] Given a climb, when its top is near, then a runner in kit waits each side in the front row where the verge runs straight for `WorldLife.runM` (40 m) up the road, so running alongside the rider they stay on the verge and never step into the road. test `LifeTests.swift#runnersWaitOnTheVergeNearTheTopOfEveryClimb`
 - [Mac] Given any person placed, when they stand, then it's off the road, beside it within its verge or pavement, clear of every other road and of bridges. test `LifeTests.swift#peopleStandOffTheRoadBesideIt`
 - [Mac] Given the polder, when its pastures are placed, then four in ten carry a herd (4–9 cows; a fifth of herds 8–16 sheep, an eighth 2–5 horses) grazing together inside the parcel, 7 m clear of its ditch and fence and 25 m from any road, by Zephyr World's own parcel pick so they stand inside its fences. test `LifeTests.swift#herdsGrazeInsideThePastures`, test `LifeTests.swift#parcelPickMatchesZephyrWorld`
 - [Mac] Given a herd or flock, when its animals are placed, then some lie down in the grass (a quarter of cows, a fifth of sheep, one horse in twelve) and the rest stand grazing. test `LifeTests.swift#someOfTheAnimalsLieDown`
@@ -48,14 +52,15 @@ Status: observed
 - [Mac] Given each harbour, when yachts are placed, then up to three sail offshore, each from its spot along its heading round a 160 m circle that stays on water at least 4 m deep. test `LifeTests.swift#sailboatsAreOnOpenWater`
 - [Mac] Given a sprint or climb arch, when it stands, then two flags fly each side of it (green at sprints, red dots on white at climbs); towns that aren't hamlets have bunting across their streets every 30 m in the core and harbour and market corners carry flags. test `LifeTests.swift#flagsFlankEveryArchAndBuntingCrossesTownStreets`
 - [Mac] Given a tile, when Zephyr builds it, then it carries the life WorldLife places in it, and each windmill's sails apart from the mill at its hub. test `LifeRecordingTests.swift#tilesCarryTheLifeWorldLifePlaces`, test `LifeRecordingTests.swift#millsCarryTheirSailsApart`
-- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored fishing boats and yachts bob; yachts sail their circles heeled over, their sails fluttering at the leech with the wind; gulls (grey wings, black tips, 1.6 m) circle low over each harbour, banked, and a flock of lapwing-sized birds sweeps the open ground ahead; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
-- [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1080p, then it holds 60 fps with the GPU at about 13 ms, the life adding under half a millisecond over still stand-ins. no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` on a contended machine (observed)
+- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping, or stand modelled with arms crossed, filming or shouting; a summit's runner runs beside the rider with a stride and arm swing, leaning in; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored fishing boats and yachts bob; yachts sail their circles heeled over, their sails fluttering at the leech with the wind; gulls (grey wings, black tips, 1.6 m) circle low over each harbour, banked, and a flock of lapwing-sized birds sweeps the open ground ahead; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
+- [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1600x900, then it holds 60 fps with the GPU at about 11.3 ms, the spectators adding under 1 ms (about 0.75 ms; people models of 2,500 triangles near, 260–500 far). no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` (observed)
 - [Mac] Given an ERG workout, when the rider passes a crowd, then it cheers the same: it's scenery and never changes resistance. no coverage: life has no path to the trainer (observed)
 
 ### Decided
 
 - Fans only where the crowd sounds: the segment lines and the Alpe's hairpins (`WorldLife.hairpinCrowd`).
-- People's clothes are painted masks on a MakeHuman body, no cloth; at riding distance that reads, close up it's tight.
+- People's clothes are shells over the body with hems, not simulated cloth; they don't move in the wind.
+- Gestures that need hands in a place (crossed, filming, shouting, carrying) are baked into models of their own; the far models stand them in a rough shape in the shader.
 
 ## Interactions
 
@@ -67,7 +72,7 @@ Status: observed
 
 Status: observed
 
-- **Mac (built-in world), iPad:** the still subset: fans, animals, yachts, flags and bunting (its moored boats stay the simple landmark model) as low-poly models merged into the tile's meshes (no extra entities, a few hundred triangles each), no birds, no motion; sails stand at rest.
+- **Mac (built-in world), iPad:** the still subset: fans (as before: simple stand-ins without the gestures, the child on its parent's shoulders or the runner's run), animals, yachts, flags and bunting (its moored boats stay the simple landmark model) as low-poly models merged into the tile's meshes (no extra entities, a few hundred triangles each), no birds, no motion; sails stand at rest.
 - **iPhone:** not applicable; it's the remote.
 
 ## Conformance
@@ -101,6 +106,7 @@ Status: observed
 - Mac: `world/shaders/life/bird.gdshader`
 - Mac: `world/shaders/life/boat.gdshader`
 - Mac: `world/tools/make_boats.py`
-- Mac: `world/tools/make_life.py`
+- Mac: `world/tools/make_people.py`
+- Mac: `world/tools/people_dress.py`
 - Mac, iPad: `world/tools/make_animals.py`
 - Mac, iPad: `world/tools/fetch_animals.py`

@@ -42,6 +42,31 @@ struct LifeTests {
     }
   }
 
+  @Test func runnersWaitOnTheVergeNearTheTopOfEveryClimb() throws {
+    let climbs = map.segments.filter { $0.kind == .climb }
+    let runners = climbs.flatMap { LifeLayout.runners(for: $0, on: map) }
+    #expect(runners.count >= climbs.count, "\(runners.count) runners on \(climbs.count) climbs")
+    for runner in runners {
+      #expect(runner.variant == LifeSpot.runnerVariant && runner.pose == .run)
+      // Every metre of the run stays on the verge.
+      for step in stride(from: 0.0, through: WorldLife.runM, by: 1) {
+        let hit = try #require(map.nearestRoad(x: runner.x + cos(runner.heading) * step, y: runner.y + sin(runner.heading) * step))
+        #expect(hit.distanceM > hit.halfWidth + 0.25 && hit.distanceM < hit.halfWidth + 1.8)
+      }
+    }
+    let sprints = map.segments.filter { $0.kind == .sprint }
+    #expect(sprints.flatMap { LifeLayout.fans(for: $0, on: map) }.allSatisfy { $0.spot.pose != .run })
+  }
+
+  @Test func fansStrikeEveryGestureAndChildrenOnlySimpleOnes() {
+    let fans = WorldLife.aeolia.filter { $0.kind == .fan }
+    for pose in LifeSpot.Pose.allCases {
+      #expect(fans.contains { $0.pose == pose }, "nobody strikes \(pose)")
+    }
+    #expect(fans.filter { $0.variant == LifeSpot.childVariant }.allSatisfy { [.clap, .cheer, .wave].contains($0.pose) })
+    #expect(fans.filter { $0.pose == .shoulders }.allSatisfy { $0.variant == LifeSpot.parentVariant })
+  }
+
   @Test func herdsGrazeInsideThePastures() {
     let animals = LifeLayout.animals(minX: -9000, minY: -3000, size: 4000, map: map)
     let herds = animals.filter { IslandTerrain.polder(x: $0.x, y: $0.y) > 0.6 && [.cow, .horse].contains($0.kind) }

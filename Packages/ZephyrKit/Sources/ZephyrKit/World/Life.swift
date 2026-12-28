@@ -7,10 +7,17 @@ nonisolated public struct LifeSpot: Hashable, Sendable {
     case fan, cow, sheep, sailboat, flag, bunting, horse
   }
 
-  /// A fan's gesture, chosen once: renderers animate it.
+  /// A fan's gesture, chosen once: renderers animate it. `shoulders` is a parent with a child up on their shoulders;
+  /// `run` waits at a summit to run alongside the rider on the verge.
   public enum Pose: Int, Sendable, CaseIterable {
-    case clap, wave, cheer, flag
+    case clap, wave, cheer, flag, crossed, film, shout, shoulders, run
   }
+
+  /// The build that carries a child on its shoulders and the one that runs alongside.
+  public static let parentVariant = 0
+  public static let runnerVariant = 3
+  /// The child's build: never posed beyond clapping, cheering and waving.
+  public static let childVariant = 5
 
   public let kind: Kind
   public let x: Double
@@ -42,6 +49,8 @@ public enum WorldLife {
   }
 
   /// Where each of the Alpe's hairpin crowds gathers, so `Soundscape` plays them like the crowds at the lines.
+  /// How far a summit's runners run alongside the rider before they stop.
+  public static let runM = 40.0
   public static let hairpinCrowds = LifeLayout.hairpinKnots(on: .aeolia).map(\.centre)
   /// A hairpin crowd sounds full within `nearM` of its knot and fades out by `farM`.
   public static let nearM = 25.0
@@ -63,6 +72,7 @@ enum LifeLayout {
   static func place(on map: WorldMap) -> [LifeSpot] {
     map.segments.filter { $0.kind != .sector }.flatMap { fans(for: $0, on: map).map(\.spot) }
       + hairpinFans(on: map) + towns(on: map) + archFlags(on: map) + sailboats(on: map)
+      + map.segments.filter { $0.kind == .climb }.flatMap { runners(for: $0, on: map) }
   }
 
   /// A point on a road `metres` from its `from` end, and its heading that way.
@@ -89,11 +99,57 @@ enum LifeLayout {
     SeededRandom(seed: parts.reduce(UInt64(0x11FE)) { ($0 &* 0x100_0000_01B3) ^ UInt64(bitPattern: Int64($1)) })
   }
 
+  /// A fan's gesture: mostly clapping, cheering and waving, some with a flag, arms crossed, filming on a phone or
+  /// shouting through cupped hands, now and then a child on a parent's shoulders (who then takes the parent's build).
   static func pose(_ rng: inout SeededRandom, crowd: Double, child: Bool) -> LifeSpot.Pose {
     let roll = Double.random(in: 0..<1, using: &rng)
-    if !child, roll < 0.12 + 0.12 * crowd { return .flag }
-    if roll < 0.45 { return .clap }
-    return roll < 0.75 ? .cheer : .wave
+    if !child, roll < 0.1 + 0.1 * crowd { return .flag }
+    if roll < 0.36 { return .clap }
+    if roll < 0.56 { return .cheer }
+    if roll < 0.68 || child { return .wave }
+    if roll < 0.78 { return .crossed }
+    if roll < 0.88 { return .film }
+    return roll < 0.97 ? .shout : .shoulders
+  }
+
+  /// A fan of a random build with its gesture, the parent's build when it carries a child.
+  static func fan(_ x: Double, _ y: Double, facing: Double, crowd: Double, _ rng: inout SeededRandom) -> LifeSpot {
+    var fan = LifeSpot(kind: .fan, x: x, y: y, heading: facing)
+    fan.variant = Int.random(in: 0..<8, using: &rng)
+    fan.pose = pose(&rng, crowd: crowd, child: fan.variant == LifeSpot.childVariant)
+    if fan.pose == .shoulders { fan.variant = LifeSpot.parentVariant }
+    fan.crowd = crowd
+    return fan
+  }
+
+  /// A runner each side near a climb's top, in the front row where the verge runs straight for `WorldLife.runM`
+  /// up the road, facing up it: renderers run them along that line beside the rider, never into the road.
+  static func runners(for segment: Segment, on map: WorldMap) -> [LifeSpot] {
+    let road = map.roads[segment.road], way = segment.forward ? 1.0 : -1.0
+    return [1.0, -1.0].compactMap { side in
+      for before in stride(from: 160.0, through: WorldLife.runM + 10, by: -10) {
+        let metres = segment.endM - before * way
+        guard metres > 0, metres < road.lengthM else { continue }
+        let at = beside(road, metres, offset: side * (road.halfWidth(at: metres) + rowsM[0]))
+        let heading = point(road, metres).heading + (way > 0 ? 0 : .pi)
+        guard runway(at.x, at.y, heading: heading, of: road, on: map) else { continue }
+        var runner = LifeSpot(kind: .fan, x: at.x, y: at.y, heading: heading)
+        runner.variant = LifeSpot.runnerVariant
+        runner.pose = .run
+        runner.crowd = 1 - before / Soundscape.leadM
+        return runner
+      }
+      return nil
+    }
+  }
+
+  /// Whether the line `WorldLife.runM` ahead of a spot stays on the verge beside its road the whole way.
+  static func runway(_ x: Double, _ y: Double, heading: Double, of road: Road, on map: WorldMap) -> Bool {
+    stride(from: 0.0, through: WorldLife.runM, by: 4).allSatisfy { step in
+      let px = x + cos(heading) * step, py = y + sin(heading) * step
+      guard let hit = map.nearestRoad(x: px, y: py), clear(px, py, of: road, on: map) else { return false }
+      return hit.distanceM > hit.halfWidth + 0.3 && hit.distanceM < hit.halfWidth + 1.6
+    }
   }
 
   /// The crowd at a climb or sprint's line: from `Soundscape.leadM` before it to `trailM` past, thickest at the line,
@@ -115,12 +171,8 @@ enum LifeLayout {
           let jitter = Double.random(in: -0.6...0.6, using: &rng) * way
           let at = beside(road, metres + jitter, offset: side * (hw + step + Double.random(in: -0.15...0.15, using: &rng)))
           guard clear(at.x, at.y, of: road, on: map) else { continue }
-          let variant = Int.random(in: 0..<8, using: &rng)
-          var fan = LifeSpot(kind: .fan, x: at.x, y: at.y, heading: at.facing + Double.random(in: -0.4...0.4, using: &rng))
-          fan.variant = variant
-          fan.pose = pose(&rng, crowd: crowd, child: variant == 5)
-          fan.crowd = crowd
-          out.append((fan, metres + jitter))
+          let facing = at.facing + Double.random(in: -0.4...0.4, using: &rng)
+          out.append((fan(at.x, at.y, facing: facing, crowd: crowd, &rng), metres + jitter))
         }
       }
     }
@@ -150,10 +202,10 @@ enum LifeLayout {
         let hw = knot.road.halfWidth(at: along)
         let at = beside(knot.road, along, offset: knot.outside * (hw + rowsM.randomElement(using: &rng)!))
         guard clear(at.x, at.y, of: knot.road, on: map) else { continue }
-        var fan = LifeSpot(kind: .fan, x: at.x, y: at.y, heading: at.facing + Double.random(in: -0.5...0.5, using: &rng))
-        fan.variant = Int.random(in: 0..<8, using: &rng)
-        fan.pose = pose(&rng, crowd: 0.6, child: fan.variant == 5)
-        out.append(fan)
+        let facing = at.facing + Double.random(in: -0.5...0.5, using: &rng)
+        var knot = fan(at.x, at.y, facing: facing, crowd: 0.6, &rng)
+        knot.crowd = 0
+        out.append(knot)
       }
     }
     return out

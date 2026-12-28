@@ -16,6 +16,13 @@ const BUNTING := 42
 const SAILS := 43
 const HORSE := 44
 const DIR := "res://assets/generated/life/"
+## WorldLife's gestures that have models of their own, and the child's build, which has none.
+const POSED := {4: "crossed", 5: "film", 6: "shout"}
+const SHOULDERS := 7
+const RUN := 8
+const CHILD := 5
+## How far a summit's runner runs alongside the rider (WorldLife.runM), and from how far behind they set off.
+const RUN_M := 40.0
 ## ZEPHYR_WORLD_LIFE=0 leaves the life out, to measure what it costs.
 static var OFF := OS.get_environment("ZEPHYR_WORLD_LIFE") == "0"
 ## People are drawn whole out to here, then from their far model to FAR; animals likewise to ANIMAL_NEAR.
@@ -29,8 +36,13 @@ const SAIL_RADIUS := 160.0
 const SAIL_SPEED := 2.6
 
 var view: Node3D
+## Each build standing (near and far), the adults also arms crossed, filming and shouting (near; far they stand in the
+## shader); the parent with a child on its shoulders, and the runner (make_people.py).
 var people: Array = []
 var people_far: Array = []
+var posed := {}
+var shoulders: Array = []
+var runner: Mesh
 ## Each build's shoulder (x, height) and arm length, for the flag in a raised hand.
 var builds: Array = []
 ## Each animal's models by kind: standing grazing, lying down (Quaternius's Farm Animals, CC0, by make_animals.py).
@@ -43,7 +55,7 @@ var hand_flag: Mesh
 var buntings: Array = []
 ## Things moved on the CPU each frame: [kind, MultiMesh, base transforms, phases].
 var moving: Array = []
-## Fans waiting for their tile's other groups, by tile: build -> [transforms, customs].
+## Fans waiting for their tile's other groups, by tile and near model: [transforms, customs, build, [near, far]].
 var pending := {}
 var flushing := false
 var birds: LifeBirds
@@ -71,6 +83,11 @@ func _init(parent: Node3D) -> void:
 	for i in 8:
 		people.append(_mesh(DIR + "person_%d.glb" % i, people_shader))
 		people_far.append(_mesh(DIR + "person_%d_far.glb" % i, people_shader))
+		if i != CHILD:
+			for pose: int in POSED:
+				posed[Vector2i(i, pose)] = _mesh(DIR + "person_%d_%s.glb" % [i, POSED[pose]], people_shader)
+	shoulders = [_mesh(DIR + "person_shoulders.glb", people_shader), _mesh(DIR + "person_shoulders_far.glb", people_shader)]
+	runner = _mesh(DIR + "person_runner.glb", people_shader)
 	builds = JSON.parse_string(FileAccess.get_file_as_string(DIR + "people.json"))
 	var shader := load("res://shaders/life/animal.gdshader")
 	for kind: int in [COW, SHEEP, HORSE]:
@@ -157,17 +174,30 @@ func take(tile: Node3D, group: String, placements: Array, app_models: Dictionary
 	return true
 
 
-## A tile's fans come in groups by build and gesture; they're drawn together by build once all are in.
+## A tile's fans come in groups by build and gesture; they're drawn together by model once all are in. Runners
+## move on their own.
 func _queue_fans(tile: Node3D, variant: int, placements: Array) -> void:
-	if not pending.has(tile):
-		pending[tile] = {}
 	var build := variant % 8
 	var pose := variant / 8
-	if not pending[tile].has(build):
-		pending[tile][build] = [[], []]
-	for t: Transform3D in placements:
-		pending[tile][build][0].append(t)
-		pending[tile][build][1].append(Color(pose / 4.0 + 0.01, _hash(t.origin, 7), _hash(t.origin, 8), _hash(t.origin, 9)))
+	var customs := placements.map(func(t: Transform3D) -> Color:
+		return Color((pose + 0.5) / 16.0, _hash(t.origin, 7), _hash(t.origin, 8), _hash(t.origin, 9)))
+	if pose == RUN:
+		var mmi := _multimesh(tile, runner, placements, customs, true, NEAR * 6)
+		var state := placements.map(func(t: Transform3D) -> Vector2: return Vector2(0.0, t.origin.y))
+		moving.append([RUN, mmi, placements, state, customs])
+		return
+	var models: Array = [people[build], people_far[build]]
+	if pose == SHOULDERS:
+		models = shoulders
+	elif posed.has(Vector2i(build, pose)):
+		models = [posed[Vector2i(build, pose)], people_far[build]]
+	if not pending.has(tile):
+		pending[tile] = {}
+	var key: int = models[0].get_instance_id()
+	if not pending[tile].has(key):
+		pending[tile][key] = [[], [], build, models]
+	pending[tile][key][0].append_array(placements)
+	pending[tile][key][1].append_array(customs)
 	if not flushing:
 		flushing = true
 		_flush.call_deferred()
@@ -180,15 +210,15 @@ func _flush() -> void:
 			continue
 		var flags := []
 		var flag_customs := []
-		for build: int in pending[tile]:
-			var group: Array = pending[tile][build]
-			_lod(tile, people[build], people_far[build], group[0], group[1], NEAR, FAR)
-			var info: Dictionary = builds[build]
+		for key: int in pending[tile]:
+			var group: Array = pending[tile][key]
+			_lod(tile, group[3][0], group[3][1], group[0], group[1], NEAR, FAR)
+			var info: Dictionary = builds[group[2]]
 			var arm: float = info["arm"]
 			var hand := Vector3(info["shoulder"][0] + 0.427 * arm, info["shoulder"][1] + 0.904 * arm - 0.35, 0)
 			for k in group[0].size():
 				var c: Color = group[1][k]
-				if int(c.r * 4.0 + 0.01) == 3:
+				if int(c.r * 16.0) == 3:
 					flags.append(group[0][k] * Transform3D(Basis.IDENTITY, hand))
 					flag_customs.append(Color(int(c.a * 6.0) / 8.0 + 0.01, c.g, 0, 0))
 		if not flags.is_empty():
@@ -251,12 +281,16 @@ func _process(delta: float) -> void:
 	var strength := clampf(0.35 + float(view.atmos.now.get("wind", 3.0)) / 5.0, 0.3, 2.5)
 	sail_angle += delta * clampf((strength - 0.5) / 1.5, 0.12, 1.0) * 1.5
 	var kept := []
+	var from: Vector3 = view.camera.global_position
 	for entry: Array in moving:
 		var mmi: MultiMeshInstance3D = entry[1]
 		if not is_instance_valid(mmi):
 			continue
 		kept.append(entry)
-		if not _near(entry[2], view.camera.global_position):
+		if not _near(entry[2], from):
+			continue
+		if entry[0] == RUN:
+			_run(entry, rider)
 			continue
 		var mm := mmi.multimesh
 		var base: Array = entry[2]
@@ -279,6 +313,32 @@ func _process(delta: float) -> void:
 					var heel := Basis(Vector3.BACK, 0.2 + sin(t * 0.5 + ph) * 0.04) * Basis(Vector3.RIGHT, sin(t * 0.8 + ph) * 0.04)
 					mm.set_instance_transform(k, Transform3D(heading * heel, at + Vector3(0, sin(t * 0.9 + ph) * 0.15, 0)))
 	moving = kept
+
+
+## Summit runners: each sets off up its verge as the rider comes level, keeping just ahead beside them for RUN_M,
+## then stops and watches them go; back at its spot once the rider's long gone. WorldLife keeps the line on the verge.
+func _run(entry: Array, rider: Vector3) -> void:
+	var mm: MultiMesh = entry[1].multimesh
+	for k in entry[2].size():
+		var b: Transform3D = entry[2][k]
+		var state: Vector2 = entry[3][k]
+		var ahead := -b.basis.z.normalized()
+		var along := (rider - b.origin).dot(ahead)
+		var running := 0.0
+		if rider.distance_to(b.origin) > 250.0:
+			state = Vector2(0.0, b.origin.y)
+		elif along > -2.5 and state.x < RUN_M and (rider - b.origin).length() < RUN_M + 20.0:
+			var s := clampf(along + 2.5, 0.0, RUN_M)
+			if s > state.x:
+				state = Vector2(s, rider.y)
+				running = 1.0
+		# A still holds the stride of a runner caught alongside.
+		if look.size() == 6 and state.x > 0.0 and state.x < RUN_M:
+			running = 1.0
+		entry[3][k] = state
+		var c: Color = entry[4][k]
+		mm.set_instance_custom_data(k, Color(c.r, running, c.b, c.a))
+		mm.set_instance_transform(k, Transform3D(b.basis, Vector3(b.origin.x, state.y, b.origin.z) + ahead * state.x))
 
 
 ## Within 3 km of the camera, worth moving.
