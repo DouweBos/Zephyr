@@ -1,8 +1,8 @@
 // Components/MinimapTiles.swift
 // Zephyr
 //
-// The minimap's nearby ground, sharp at Nearby's zoom: kilometre tiles at 5 m a pixel with woods, polder fields and
-// inland water, painted off the main actor round the rider as they ride, the last few kept.
+// The minimap's ground, sharper than the backdrop: kilometre tiles with woods, polder fields and inland water, painted
+// off the main actor at the scale the map is drawn at (5 m a pixel for the HUD's Nearby), the last few kept.
 
 import CoreGraphics
 import Foundation
@@ -12,15 +12,19 @@ import ZephyrKit
 enum MinimapTiles {
     struct Key: Hashable, Sendable {
         let x: Int, y: Int
+        var metresPerPixel: Double = MinimapTiles.metresPerPixel
 
         var minX: Double { Double(x) * MinimapTiles.sizeM }
         var maxY: Double { Double(y + 1) * MinimapTiles.sizeM }
+        var pixels: Int { Int(MinimapTiles.sizeM / metresPerPixel) }
     }
 
     nonisolated static let sizeM = 1000.0
     nonisolated static let metresPerPixel = 5.0
-    /// The HUD's Nearby is 1.5 km across, so the 3 × 3 round the rider cover it; the companion's wider one takes the 5 × 5.
-    static let kept = 32
+    /// The scales tiles paint at: the flat view's big card at 2.5 m, its whole route as coarse as 40 m.
+    nonisolated static let scales = [2.5, 5, 10, 20, 40]
+    /// Kept by pixels, so a big card's fine tiles and a whole route's coarse ones both fit: about 24 MB.
+    static let keptPixels = 6_000_000
 
     private(set) static var images: [Key: CGImage] = [:]
     private static var painting: Set<Key> = []
@@ -33,9 +37,27 @@ enum MinimapTiles {
         return ring.sorted { abs($0.x - cx) + abs($0.y - cy) < abs($1.x - cx) + abs($1.y - cy) }
     }
 
+    /// The tiles a frame shows, nearest its centre first.
+    static func covering(_ frame: MinimapFrame, metresPerPixel: Double) -> [Key] {
+        let halfW = frame.size.width / 2 * frame.metresPerPoint, halfH = frame.size.height / 2 * frame.metresPerPoint
+        let xs = Int(floor((frame.centerX - halfW) / sizeM))...Int(floor((frame.centerX + halfW) / sizeM))
+        let ys = Int(floor((frame.centerY - halfH) / sizeM))...Int(floor((frame.centerY + halfH) / sizeM))
+        let cx = frame.centerX / sizeM - 0.5, cy = frame.centerY / sizeM - 0.5
+        return xs.flatMap { x in ys.map { Key(x: x, y: $0, metresPerPixel: metresPerPixel) } }
+            .sorted { hypot(Double($0.x) - cx, Double($0.y) - cy) < hypot(Double($1.x) - cx, Double($1.y) - cy) }
+    }
+
+    /// The coarsest scale at least as sharp as a frame's points, so a big card's ground isn't stretched into a blur.
+    static func scale(for frame: MinimapFrame) -> Double {
+        scales.last { $0 <= frame.metresPerPoint } ?? scales[0]
+    }
+
     /// The painted tiles round a point; the missing ones start painting, two at a time, for the next refresh.
     static func tiles(x: Double, y: Double, ring: Int = 1) -> [(Key, CGImage)] {
-        let wanted = around(x: x, y: y, ring: ring)
+        tiles(around(x: x, y: y, ring: ring))
+    }
+
+    static func tiles(_ wanted: [Key]) -> [(Key, CGImage)] {
         for key in wanted where images[key] == nil && !painting.contains(key) && painting.count < 2 {
             painting.insert(key)
             let palette = MinimapBackdrop.Palette()
@@ -44,14 +66,19 @@ enum MinimapTiles {
                 await MainActor.run { store(key, image) }
             }
         }
-        used.removeAll { wanted.contains($0) }
+        let wantedSet = Set(wanted)
+        used.removeAll { wantedSet.contains($0) }
         used.append(contentsOf: wanted)
         return wanted.compactMap { key in images[key].map { (key, $0) } }
     }
 
     /// Paints the tiles round a point now, for previews and snapshots that draw a single frame.
     static func prepare(x: Double, y: Double, ring: Int = 1) {
-        for key in around(x: x, y: y, ring: ring) where images[key] == nil { store(key, paint(key, MinimapBackdrop.Palette())) }
+        prepare(around(x: x, y: y, ring: ring))
+    }
+
+    static func prepare(_ keys: [Key]) {
+        for key in keys where images[key] == nil { store(key, paint(key, MinimapBackdrop.Palette())) }
     }
 
     private static func store(_ key: Key, _ image: CGImage?) {
@@ -59,12 +86,15 @@ enum MinimapTiles {
         images[key] = image
         used.removeAll { $0 == key }
         used.append(key)
-        while used.count > kept { images[used.removeFirst()] = nil }
+        var total = used.reduce(0) { $0 + (images[$1] == nil ? 0 : $1.pixels * $1.pixels) }
+        while total > keptPixels, used.count > 1 {
+            let old = used.removeFirst()
+            if images.removeValue(forKey: old) != nil { total -= old.pixels * old.pixels }
+        }
     }
 
     nonisolated static func paint(_ key: Key, _ palette: MinimapBackdrop.Palette) -> CGImage? {
-        let pixels = Int(sizeM / metresPerPixel)
-        return MinimapBackdrop.paint(palette, minX: key.minX, maxY: key.maxY, width: pixels, height: pixels,
-                                     metresPerPixel: metresPerPixel, detail: true)
+        MinimapBackdrop.paint(palette, minX: key.minX, maxY: key.maxY, width: key.pixels, height: key.pixels,
+                              metresPerPixel: key.metresPerPixel, detail: true)
     }
 }

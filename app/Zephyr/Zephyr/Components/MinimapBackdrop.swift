@@ -81,7 +81,8 @@ enum MinimapBackdrop {
                 } else if detail, IslandTerrain.waterLevel(x: x, y: y) != nil {
                     c = palette.shallow
                 } else {
-                    let east = map.terrain(x: x + metresPerPixel, y: y)
+                    // Shaded over at least 20 m, so fine tiles show the land's shape rather than its noise.
+                    let reach = max(metresPerPixel, 20), east = map.terrain(x: x + reach, y: y)
                     c = simd_mix(palette.grass, palette.dry, SIMD3(repeating: min(1, h / 600) * 0.6))
                     if detail {
                         c = simd_mix(c, palette.field, SIMD3(repeating: IslandTerrain.polder(x: x, y: y) * 0.5))
@@ -92,7 +93,7 @@ enum MinimapBackdrop {
                     c = simd_mix(c, palette.rock, SIMD3(repeating: min(1, max(0, (h - 900) / 700))))
                     c = simd_mix(c, palette.sand, SIMD3(repeating: max(0, 1 - (h - IslandTerrain.seaLevel) / 3)))
                     // Lit from the west, so ridges read.
-                    c *= 0.85 + max(-0.25, min(0.25, (h - east) / metresPerPixel * 2))
+                    c *= 0.85 + max(-0.25, min(0.25, (h - east) / reach * 2))
                 }
                 let k = (row * width + column) * 4
                 pixels[k] = UInt8(max(0, min(255, c.x * 255)))

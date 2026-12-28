@@ -28,12 +28,14 @@ struct MinimapFrame: Equatable {
     }
 
     /// Nearby in `style`: centred halfway between the rider and the road `lookAheadM` on, so more of what's coming
-    /// shows than of what's been ridden.
+    /// shows than of what's been ridden. A style with its own scale widens past its span on a big card, looking as far
+    /// ahead for its width.
     static func nearby(route: Route, distance: Double, style: RideMinimap.Style, size: CGSize) -> MinimapFrame {
-        let here = route.position(at: distance)
-        guard style.lookAheadM > 0 else { return nearby(x: here.x, y: here.y, size: size, spanM: style.nearbySpanM) }
-        let ahead = route.position(at: route.isLoop ? distance + style.lookAheadM : min(route.lengthM, distance + style.lookAheadM))
-        return nearby(x: (here.x + ahead.x) / 2, y: (here.y + ahead.y) / 2, size: size, spanM: style.nearbySpanM)
+        let here = route.position(at: distance), span = style.spanM(width: size.width)
+        guard style.lookAheadM > 0 else { return nearby(x: here.x, y: here.y, size: size, spanM: span) }
+        let lookAhead = style.lookAheadM * span / style.nearbySpanM
+        let ahead = route.position(at: route.isLoop ? distance + lookAhead : min(route.lengthM, distance + lookAhead))
+        return nearby(x: (here.x + ahead.x) / 2, y: (here.y + ahead.y) / 2, size: size, spanM: span)
     }
 
     /// The whole route with a margin round it.
@@ -73,25 +75,46 @@ struct RideMinimap: View {
     var turnRoad: [RoadSample] = []
     var style = Style.hud
 
-    /// How far Nearby sees and what it marks: the HUD's tight view round the rider, or the companion's wider one up the
-    /// road with the climbs and segments named, on a phone held at arm's length.
+    /// How far Nearby sees and what it marks: the HUD's tight view round the rider, the companion's wider one up the
+    /// road with the climbs and segments named, on a phone held at arm's length, or the flat view's, as wide as its card.
     struct Style: Equatable {
         var nearbySpanM: Double
         var lookAheadM: Double
         /// Rings of 1 km tiles round the view's centre: 1 is the 3×3.
         var tileRing: Int
         var marksAhead: Bool
+        /// Nearby holds this scale on a card wider than its span, rather than stretching the span over it.
+        var metresPerPoint: Double?
+        /// The ground's tiles painted at the scale drawn, at both zooms, so a big card stays sharp.
+        var sharpGround = false
+        var labelFont = Font.caption2
 
         static let hud = Style(nearbySpanM: MinimapFrame.nearbySpanM, lookAheadM: 0, tileRing: 1, marksAhead: false)
         static let companion = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true)
+        static let flat = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true, metresPerPoint: 2.5,
+                                sharpGround: true, labelFont: .callout)
+
+        func spanM(width: CGFloat) -> Double { max(nearbySpanM, (metresPerPoint ?? 0) * width) }
+    }
+
+    func mapFrame(in size: CGSize) -> MinimapFrame {
+        zoom == .nearby ? .nearby(route: route, distance: distance, style: style, size: size) : .route(route, size: size)
+    }
+
+    /// The ground tiles a frame draws: those it covers at its own scale with sharp ground, else Nearby's round its centre.
+    func groundTiles(for frame: MinimapFrame) -> [MinimapTiles.Key] {
+        if style.sharpGround { return MinimapTiles.covering(frame, metresPerPixel: MinimapTiles.scale(for: frame)) }
+        return zoom == .nearby ? MinimapTiles.around(x: frame.centerX, y: frame.centerY, ring: style.tileRing) : []
+    }
+
+    /// Paints the ground for a map of this size now, for previews and snapshots that draw a single frame.
+    func prepareGround(size: CGSize) {
+        MinimapTiles.prepare(groundTiles(for: mapFrame(in: size)))
     }
 
     var body: some View {
         Canvas { context, size in
-            let here = route.position(at: distance)
-            let frame = zoom == .nearby ? MinimapFrame.nearby(route: route, distance: distance, style: style, size: size)
-                : .route(route, size: size)
-            draw(in: &context, frame: frame, here: here)
+            draw(in: &context, frame: mapFrame(in: size), here: route.position(at: distance))
         }
         // Neutral until the land and sea are painted, rather than all sea.
         .background(Theme.surfaceRaised)
@@ -121,13 +144,11 @@ struct RideMinimap: View {
             context.draw(Image(decorative: backdrop, scale: 1).interpolation(.medium),
                          in: CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y))
         }
-        // Nearby, the kilometre tiles round you paint over it at 5 m a pixel, with the woods and fields.
-        if zoom == .nearby {
-            for (key, image) in MinimapTiles.tiles(x: frame.centerX, y: frame.centerY, ring: style.tileRing) {
-                let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
-                context.draw(Image(decorative: image, scale: 1).interpolation(.high),
-                             in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
-            }
+        // The kilometre tiles paint over it finer, with the woods and fields: Nearby's at 5 m a pixel, or at the card's scale.
+        for (key, image) in MinimapTiles.tiles(groundTiles(for: frame)) {
+            let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
+            context.draw(Image(decorative: image, scale: 1).interpolation(.high),
+                         in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
         }
         for town in MinimapPaths.towns {
             let p = frame.point(town.x, town.y), r = max(3, town.radiusM / frame.metresPerPoint)
@@ -204,8 +225,8 @@ struct RideMinimap: View {
         var shadowed = context
         shadowed.addFilter(.shadow(color: Theme.World.cover.opacity(0.9), radius: 1.5))
         for (town, p) in towns {
-            let text = shadowed.resolve(Text(town.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.World.signWhite))
-            let size = text.measure(in: CGSize(width: 200, height: 40))
+            let text = shadowed.resolve(Text(town.name).font(style.labelFont.weight(.semibold)).foregroundStyle(Theme.World.signWhite))
+            let size = text.measure(in: CGSize(width: 320, height: 60))
             let rect = CGRect(x: p.x - size.width / 2, y: p.y - size.height - 4, width: size.width, height: size.height)
             guard frame.contains(CGPoint(x: rect.minX, y: rect.minY)), frame.contains(CGPoint(x: rect.maxX, y: rect.maxY)),
                   !placed.contains(where: { $0.insetBy(dx: -3, dy: -1).intersects(rect) }) else { continue }
@@ -260,5 +281,16 @@ struct RideMinimap: View {
     return RideMinimap(route: route, distance: 2400, zoom: .route, pack: [2380, 2410])
         .frame(width: 220, height: 220)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
+        .padding()
+}
+
+#Preview("Ride minimap, flat") {
+    let route = RouteLibrary.route(id: "polder-classic")!
+    let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040], style: .flat)
+    MinimapBackdrop.prepare()
+    map.prepareGround(size: CGSize(width: 900, height: 480))
+    return map
+        .frame(width: 900, height: 480)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row))
         .padding()
 }

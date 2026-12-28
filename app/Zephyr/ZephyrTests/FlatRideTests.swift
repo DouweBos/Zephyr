@@ -83,6 +83,8 @@ struct FlatRideTests {
             var clock = Date.now
             tick(ride, seconds: 90, from: &clock)
             ride.second()
+            MinimapBackdrop.prepare()
+            RideMinimap(route: ride.route, distance: ride.distance, style: .flat).prepareGround(size: CGSize(width: 1000, height: 600))
             let view = FlatRideView(ride: ride, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false)
             let renderer = ImageRenderer(content: view.environment(app).environment(\.colorScheme, .light).frame(width: 1280, height: 820))
             renderer.scale = 1

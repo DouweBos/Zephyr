@@ -79,6 +79,42 @@ struct RideMinimapTests {
         }.count)
     }
 
+    @Test func theFlatViewsMapLooksUpTheRoadAtItsCardsScaleAndStaysSharp() throws {
+        let route = try #require(RouteLibrary.route(id: "polder-classic"))
+        let style = RideMinimap.Style.flat
+        for size in [CGSize(width: 900, height: 480), CGSize(width: 1700, height: 700)] {
+            let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040, 2900], style: style)
+            let frame = map.mapFrame(in: size)
+            // The companion's 3.5 km on a card up to 1400 pt wide, then 2.5 m a point, looking as far ahead for its width.
+            let span = frame.metresPerPoint * size.width
+            #expect(abs(span - max(3_500, 2.5 * size.width)) < 0.001)
+            let here = route.position(at: 3000), ahead = route.position(at: 3000 + style.lookAheadM * span / style.nearbySpanM)
+            #expect(frame.contains(frame.point(here.x, here.y), inset: 20) && frame.contains(frame.point(ahead.x, ahead.y), inset: 20))
+            // The ground's tiles cover the card at no coarser than a pixel a point, both zooms.
+            for zoom in MinimapFrame.Zoom.allCases {
+                var zoomed = map
+                zoomed.zoom = zoom
+                let zoomedFrame = zoomed.mapFrame(in: size), keys = zoomed.groundTiles(for: zoomedFrame)
+                #expect(keys.allSatisfy { $0.metresPerPixel <= max(MinimapTiles.scales[0], zoomedFrame.metresPerPoint) })
+                for corner in [(0.0, 0.0), (size.width, 0), (0, size.height), (size.width, size.height)] {
+                    let x = zoomedFrame.centerX + (corner.0 - size.width / 2) * zoomedFrame.metresPerPoint
+                    let y = zoomedFrame.centerY - (corner.1 - size.height / 2) * zoomedFrame.metresPerPoint
+                    #expect(keys.contains { Double($0.x) * 1000 <= x && x <= Double($0.x + 1) * 1000 && Double($0.y) * 1000 <= y
+                        && y <= Double($0.y + 1) * 1000 }, "\(zoom) \(size): the corner at \(x), \(y) is covered")
+                }
+            }
+        }
+        // The HUD's and the companion's keep their 5 m tiles round the centre.
+        let hud = RideMinimap(route: route, distance: 3000)
+        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).count == 9)
+        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).allSatisfy { $0.metresPerPixel == MinimapTiles.metresPerPixel })
+        MinimapBackdrop.prepare()
+        let card = CGSize(width: 900, height: 480)
+        let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040, 2900], style: style)
+        map.prepareGround(size: card)
+        try render("ride-minimap-flat", map.frame(width: card.width, height: card.height), CGSize(width: card.width + 32, height: card.height + 32))
+    }
+
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
         let host = NSHostingView(rootView: view.padding().background(Theme.World.sky).environment(\.colorScheme, .dark))
         host.frame = CGRect(origin: .zero, size: size)

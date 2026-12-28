@@ -4,7 +4,7 @@ Zephyr Ride on the Mac when Zephyr World isn't drawing: a calm 2D screen of the 
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Workout profile](../components/workout-profile.md)<br>
+**Uses:** [Workout profile](../components/workout-profile.md), the [ride companion](ride-companion.md)'s map<br>
 **Used by:** [Zephyr Ride](zephyr-ride.md), [Zephyr World](zephyr-world.md)
 
 ## Anatomy
@@ -14,7 +14,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 In cards on the background, filling the ride window:
 
 1. **Numbers:** power in the hero numerals, then heart rate, cadence and speed large, and the virtual gear ("12 / 24") while it sets the trainer (observed); distance, time, gradient and climbed smaller under them.
-2. **Map:** the HUD's minimap, large, at Nearby or the whole route, with the riders round you.
+2. **Map:** the HUD's minimap, large, at Nearby or the whole route, with the riders round you. It's drawn as the companion's map, sized for the card (observed): Nearby is 3.5 km across, or 2.5 m a point on a card wider than 1,400 pt, and looks up the road, centred halfway between you and the road 40% of its width on; the towns, junctions, roads and water round it give context; the segments ahead are drawn over the route in their colours and named at their starts, each climb not timed as a segment is marked at its foot with its length and gradient, nearest first and never overlapping, in callout type; the riders are outlined dots. The ground under it is painted in 1 km tiles at the card's own scale (2.5 m a pixel at Nearby, coarser for the whole route, down to 40 m) over the island's 100 m backdrop, so it stays sharp at any size rather than stretching the HUD's 5 m tiles; they paint in the background, nearest the middle first.
 3. **Beside the map:** the group card (the riders round you and your pace partner), then the segment under way or its result.
 4. **Workout** (in a workout): the HUD's workout card, its interval chart with a playhead, the target in its zone's colour and why the trainer rides the road when it does.
 5. **Profile ahead:** the route's elevation from 1 km behind to 4 km ahead with your position, the workout's intervals and the surface strip, and the next climb.
@@ -38,6 +38,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - [Mac] Given a ride with no 3D view, when it's ridden, then the trainer gets its ERG targets and SIM grades, the workout runs, laps and the FIT recording work, and the ride saves, as with the world. test `FlatRideTests.swift#aRideWithoutTheWorldRidesItsWorkoutAndRecords`, test `FlatRideTests.swift#aStalledWorldGivesWayToTheFlatViewAndTheRideStarts`
 - [Mac] Given the flat view, when it shows, then its content sits in cards on the background with glass only on the floating controls, and its numbers use the metric fonts. preview `Flat ride view, workout`, preview `Ride surface`
+- [Mac] Given the flat view's map, when it frames the road, then Nearby is 3.5 km across up to a 1,400 pt card and 2.5 m a point beyond, the rider and the road ahead both show, its ground tiles cover the whole card at no coarser than a pixel a point at either zoom, and the HUD's minimap keeps its 3×3 of 5 m tiles. test `RideMinimapTests.swift#theFlatViewsMapLooksUpTheRoadAtItsCardsScaleAndStaysSharp`, preview `Ride minimap, flat`; it renders to `build/snapshots/world/ride-minimap-flat.png` (observed)
 - [Mac] Given a mock ride, when the snapshot tests run, then the flat view renders riding a workout and riding free to `build/snapshots/world/flat-ride-*.png`. test `FlatRideTests.swift#theFlatViewRenders`, preview `Flat ride view, free ride`
 
 ## Interactions
@@ -68,4 +69,4 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/FlatRideView.swift`, `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/DesignSystem/RideSurface.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/FlatRideView.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/MinimapTiles.swift`, `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/DesignSystem/RideSurface.swift`

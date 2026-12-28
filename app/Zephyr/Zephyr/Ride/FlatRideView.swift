@@ -60,11 +60,12 @@ struct FlatRideView: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel(zoom == .nearby ? "Show the whole route" : "Show nearby")
             }
-            // The ride's distance isn't observed (it moves at 20 Hz), so the map reads it on its own clock.
+            // The ride's distance isn't observed (it moves at 20 Hz), so the map reads it on its own clock. It's the
+            // companion's map at the card's scale: up the road, the segments and climbs named, the ground painted sharp.
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom,
                             pack: ride.group.bots.filter(\.isOnRoad).map(\.distance), placements: ride.workout?.placements ?? [],
-                            junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide))
+                            junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide), style: .flat)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
             }
             .frame(minHeight: 200, maxHeight: .infinity)

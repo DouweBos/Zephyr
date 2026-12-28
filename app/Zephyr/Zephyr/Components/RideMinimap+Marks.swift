@@ -43,8 +43,8 @@ extension RideMinimap {
         for mark in upcomingMarks {
             let p = frame.point(mark.x, mark.y)
             guard frame.contains(p, inset: 4) else { continue }
-            let text = shadowed.resolve(Text(mark.text).font(.caption2.weight(.bold)).foregroundStyle(mark.color))
-            let size = text.measure(in: CGSize(width: 180, height: 40))
+            let text = shadowed.resolve(Text(mark.text).font(style.labelFont.weight(.bold)).foregroundStyle(mark.color))
+            let size = text.measure(in: CGSize(width: 320, height: 60))
             let rect = CGRect(x: p.x + 7, y: p.y - size.height / 2, width: size.width, height: size.height)
             guard frame.contains(CGPoint(x: rect.maxX, y: rect.minY)), frame.contains(CGPoint(x: rect.maxX, y: rect.maxY)),
                   !placed.contains(where: { $0.insetBy(dx: -3, dy: -1).intersects(rect) }) else { continue }
