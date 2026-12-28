@@ -53,4 +53,26 @@ struct FITUploadTests {
         #expect(url.pathExtension == "fit" && url.lastPathComponent.contains(activity.name))
         #expect(try Data(contentsOf: url) == FITEncoder.encode(activity))
     }
+
+    @Test func aWaitingFITSurvivesARelaunchAndARetry() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "zephyr-pending-fit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let offline = AppSession.mock(signedIn: false, transport: SyncTransport(), fitDirectory: directory)
+        let activity = try rideAndFinish(offline, seconds: 90)
+        let file = directory.appending(path: "\(activity.id).fit")
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        // Relaunched signed in: the file is read back; a failed upload keeps it for the next sync.
+        let transport = SyncTransport()
+        transport.failsFIT = true
+        let app = AppSession.mock(signedIn: true, transport: transport, fitDirectory: directory)
+        #expect(app.account.pendingFIT[activity.id] == FITEncoder.encode(activity))
+        await app.account.sync(app.training)
+        #expect(transport.uploadedFIT[activity.id] == nil)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        transport.failsFIT = false
+        await app.account.sync(app.training)
+        #expect(transport.uploadedFIT[activity.id] == FITEncoder.encode(activity))
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(app.account.pendingFIT.isEmpty)
+    }
 }

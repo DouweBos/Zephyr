@@ -212,6 +212,7 @@ Status: observed
 - [Mac] Given today's planned workout ridden in the world, when it's finished, then the activity carries the session, the session is completed and linked to it, fatigue rises, and the summary shows its compliance. test `ZephyrRideTests.swift#aFinishedWorkoutCompletesTheSessionAndFeedsTheLoad`, preview `Compliance summary` (observed)
 - [Mac] Given a ride with a minute far harder than any before, when it's finished, then the summary lists its new 5 s and 1 min bests with the gain; an easy ride after it lists none. test `RideRecordsTests.swift#aHardMinuteSetsNewBestsOnTheSummaryAndAnEasyRideNone`, preview `Ride new bests`; renders to `build/snapshots/world/ride-new-bests` (observed)
 - [Mac] [iPhone] Given a finished ride, signed in, when the next sync runs, then the ride's record goes up and its FIT (records with distance and altitude from the road, laps, session) follows; signed out it waits, and the summary's Export FIT writes the same file. test `FITUploadTests.swift#aFinishedRideGoesUpAsFITWithTheNextSync`, test `FITUploadTests.swift#signedOutTheFileWaitsAndTheSummaryStillShares`, test `FITEncoderTests.swift#aRideBecomesAValidActivityFileWithItsRecordsLapsAndSession`, test `FITEncoderTests.swift#missingStreamsWriteFITsInvalidValuesAndOneLap` (observed)
+- [Mac] [iPhone] Given a FIT waiting for sign-in or after a failed upload, when Zephyr quits and relaunches, then the file is still on disk in the app's support folder and goes up with the next sync, and only a successful upload removes it. test `FITUploadTests.swift#aWaitingFITSurvivesARelaunchAndARetry` (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
 - [Mac] Given today's workout ridden on target and faded at the end, when the snapshot tests run, then its workout card and finished summary render to `build/snapshots/world/` (`ride-workout-card`, `ride-summary-workout`). test `RideRemoteHostTests.swift#aFinishedWorkoutSummaryRenders` (observed)
 - [Mac] Given a workout riding, when the HUD shows, then the target is in its zone's colour, the interval's average is green within 10% of target, the workout's profile has a playhead, and a note says why when the trainer rides the road. preview `Ride workout card`, preview `Ride workout card, ERG off` (observed)
 - [Mac] Given no network or no account, when the rider opens Zephyr Ride, then every route and every feature works. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
@@ -237,6 +238,7 @@ Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
 - The ride's keys are W (workout), L (laps) and E (extend the interval).
 - Race announcements play in free rides only.
 - The default atmosphere is the day cycle with Clear weather, Today's weather one pick away. Wind is visual only, never a force on the trainer or the speed.
+- A FIT waiting to go up is kept on disk until a successful upload.
 
 ## Interactions
 

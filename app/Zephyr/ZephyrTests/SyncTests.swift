@@ -113,6 +113,13 @@ final class SyncTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var pushed: [[String]] = []
     private var fits: [String: Data] = [:]
+    private var failing = false
+
+    /// FIT uploads answer 500 while set.
+    var failsFIT: Bool {
+        get { lock.withLock { failing } }
+        set { lock.withLock { failing = newValue } }
+    }
 
     var pushes: Int { lock.withLock { pushed.count } }
     var pushedIDs: [String] { lock.withLock { pushed.flatMap(\.self) } }
@@ -121,6 +128,9 @@ final class SyncTransport: HTTPTransport, @unchecked Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
         if url.path.contains("/v1/fit/"), request.httpMethod == "PUT" {
+            if failsFIT {
+                return (Data("{\"error\":\"unavailable\"}".utf8), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)
+            }
             lock.withLock { fits[url.lastPathComponent] = request.httpBody ?? Data() }
             return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }

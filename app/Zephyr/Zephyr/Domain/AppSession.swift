@@ -87,14 +87,14 @@ final class AppSession {
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
-            account: AccountStore(auth: auth, api: api),
+            account: AccountStore(auth: auth, api: api, fitDirectory: AccountStore.livePendingFITDirectory),
             trainer: BluetoothTrainer(),
             isMock: false)
     }
 
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
-                     transport: any HTTPTransport = OfflineTransport()) -> AppSession {
+                     transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil) -> AppSession {
         let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
         guard let mockCatalog = MockCatalog.catalog else {
             fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
@@ -111,7 +111,8 @@ final class AppSession {
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
-            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil),
+            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
+                                  fitDirectory: fitDirectory),
             trainer: MockTrainer(),
             isMock: true)
         session.account.readSession()

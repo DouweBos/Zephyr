@@ -23,19 +23,39 @@ final class AccountStore {
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
-    /// Zephyr rides waiting to go up as FIT once their record has synced; kept until an upload succeeds.
+    /// Zephyr rides waiting to go up as FIT once their record has synced; kept, on disk too, until an upload succeeds.
     @ObservationIgnored private(set) var pendingFIT: [String: Data] = [:]
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
     @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
 
     /// Where sync keeps its cursors; nil (the mock) keeps them in memory, so sessions never read each other's.
     @ObservationIgnored private let syncDefaults: UserDefaults?
+    /// Where waiting FIT files live, so quitting before they're up loses nothing; nil keeps them in memory.
+    @ObservationIgnored private let fitDirectory: URL?
 
-    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard) {
+    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard, fitDirectory: URL? = nil) {
         self.auth = auth
         self.api = api
         self.syncDefaults = syncDefaults
+        self.fitDirectory = fitDirectory
+        pendingFIT = Self.readPendingFIT(in: fitDirectory)
     }
+
+    static var livePendingFITDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Zephyr/PendingFIT", isDirectory: true)
+    }
+
+    private static func readPendingFIT(in directory: URL?) -> [String: Data] {
+        guard let directory, let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [:] }
+        var files: [String: Data] = [:]
+        for name in names where name.hasSuffix(".fit") {
+            files[String(name.dropLast(4))] = try? Data(contentsOf: directory.appendingPathComponent(name))
+        }
+        return files
+    }
+
+    private func fitURL(_ id: String) -> URL? { fitDirectory?.appendingPathComponent("\(id).fit") }
 
     var isSignedIn: Bool { phase == .signedIn }
 
@@ -118,7 +138,12 @@ final class AccountStore {
     /// A ride recorded in Zephyr goes up as FIT with the next sync: the Worker files it beside the ride's record.
     func queueFIT(for activity: Activity) {
         guard activity.source == .zephyr, activity.streams?.power?.isEmpty == false else { return }
-        pendingFIT[activity.id] = FITEncoder.encode(activity)
+        let data = FITEncoder.encode(activity)
+        pendingFIT[activity.id] = data
+        if let fitDirectory, let url = fitURL(activity.id) {
+            try? FileManager.default.createDirectory(at: fitDirectory, withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        }
     }
 
     private func uploadPendingFIT() async {
@@ -126,6 +151,7 @@ final class AccountStore {
             do {
                 try await api.uploadFIT(data, activityID: id)
                 pendingFIT[id] = nil
+                if let url = fitURL(id) { try? FileManager.default.removeItem(at: url) }
             } catch {
                 // Kept for the next sync: the record is already up, the file can follow.
                 return
