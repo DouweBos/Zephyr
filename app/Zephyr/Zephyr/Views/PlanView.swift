@@ -8,7 +8,6 @@ import ZephyrKit
 
 struct PlanView: View {
     @Environment(AppSession.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Namespace private var zoom
 
     private var weeks: [TrainingWeek] {
@@ -38,11 +37,11 @@ struct PlanView: View {
             .background(Theme.background)
             .navigationTitle("Plan")
             .toolbar {
-                if sizeClass == .compact {
-                    ToolbarItem(placement: .secondaryAction) {
-                        NavigationLink { LibraryContent() } label: { Label("Library", systemImage: "books.vertical") }
-                    }
+                #if os(iOS)
+                ToolbarItem(placement: .secondaryAction) {
+                    NavigationLink { LibraryContent() } label: { Label("Library", systemImage: "books.vertical") }
                 }
+                #endif
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }

@@ -310,8 +310,8 @@ struct ZephyrRideTests {
 
     @Test func aWorkoutOpensZephyrRideWithoutAnAccount() throws {
         let app = AppSession.mock(signedIn: false)
-        #expect(AppTab.tabs(signedIn: false, compact: false).contains(.zephyrRide))
-        #expect(AppTab.tabs(signedIn: true, compact: false).contains(.zephyrRide))
+        #expect(AppTab.tabs(signedIn: false).contains(.zephyrRide))
+        #expect(AppTab.tabs(signedIn: true).contains(.zephyrRide))
         let template = try #require(WorkoutLibrary.templates(in: .vo2max).first)
         app.openZephyrRide(template: template)
         #expect(app.selectedTab == .zephyrRide)

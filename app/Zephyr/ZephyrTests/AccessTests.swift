@@ -10,10 +10,10 @@ struct AccessTests {
         #expect(!app.isSignedIn)
         #expect(!app.showsOnboarding)
         #expect(app.selectedTab == .samplePlans)
-        #expect(AppTab.tabs(signedIn: false, compact: true).contains(.samplePlans))
-        #expect(AppTab.tabs(signedIn: false, compact: true).contains(.library))
-        #expect(!AppTab.tabs(signedIn: false, compact: true).contains(.today))
-        #expect(!AppTab.tabs(signedIn: false, compact: false).contains(.plan))
+        #expect(AppTab.tabs(signedIn: false).contains(.samplePlans))
+        #expect(AppTab.tabs(signedIn: false).contains(.library))
+        #expect(!AppTab.tabs(signedIn: false).contains(.today))
+        #expect(!AppTab.tabs(signedIn: false).contains(.plan))
         #expect(!WorkoutLibrary.all.isEmpty)
     }
 
@@ -58,7 +58,7 @@ struct AccessTests {
     }
 
     @Test func signedInRidersKeepSamplePlans() {
-        #expect(AppTab.tabs(signedIn: true, compact: false).contains(.samplePlans))
+        #expect(AppTab.tabs(signedIn: true).contains(.samplePlans))
         let app = AppSession.mock()
         #expect(app.isSignedIn)
         app.select(.samplePlans)

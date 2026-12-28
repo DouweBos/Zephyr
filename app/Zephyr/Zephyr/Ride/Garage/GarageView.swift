@@ -11,24 +11,23 @@ import ZephyrKit
 
 struct GarageView: View {
     @Environment(AppSession.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var look: RiderLook { app.training.profile.riderLook }
     private var level: Int { app.training.progression.level.number }
 
     var body: some View {
         Group {
-            if sizeClass == .compact {
-                VStack(spacing: 0) {
-                    GaragePreview(look: look).frame(height: 300)
-                    GarageOptions(look: look, level: level, change: change)
-                }
-            } else {
-                HStack(spacing: 0) {
-                    GaragePreview(look: look).frame(minWidth: 320, maxWidth: .infinity)
-                    GarageOptions(look: look, level: level, change: change).frame(width: 380)
-                }
+            #if os(iOS)
+            VStack(spacing: 0) {
+                GaragePreview(look: look).frame(height: 300)
+                GarageOptions(look: look, level: level, change: change)
             }
+            #else
+            HStack(spacing: 0) {
+                GaragePreview(look: look).frame(minWidth: 320, maxWidth: .infinity)
+                GarageOptions(look: look, level: level, change: change).frame(width: 380)
+            }
+            #endif
         }
         .background(Theme.background)
         .navigationTitle("Garage")

@@ -31,7 +31,7 @@ private struct HeroModifier: ViewModifier {
 }
 
 extension View {
-    /// The card a pushed screen zooms out of (iPhone and iPad; the Mac pushes without zoom).
+    /// The card a pushed screen zooms out of (iPhone; the Mac pushes without zoom).
     func zoomSource(_ id: String, in namespace: Namespace.ID) -> some View {
         #if os(iOS)
         matchedTransitionSource(id: id, in: namespace)

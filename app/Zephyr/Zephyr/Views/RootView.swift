@@ -1,7 +1,7 @@
 // Views/RootView.swift
 // Zephyr
 //
-// The shell: a tab bar on iPhone, a sidebar on the Mac and iPad, and the sheets every tab can raise.
+// The shell: a tab bar on iPhone, a sidebar on the Mac, and the sheets every tab can raise.
 // Signed out it's read only: sample plans and the catalog.
 
 import SwiftUI
@@ -9,10 +9,11 @@ import ZephyrKit
 
 struct RootView: View {
     @Environment(AppSession.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    #if os(macOS)
     /// The sidebar folds away while Zephyr Ride rides, so the world has the window, and comes back as it was.
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var columnsBeforeRide: NavigationSplitViewVisibility?
+    #endif
 
     var body: some View {
         @Bindable var app = app
@@ -21,10 +22,12 @@ struct RootView: View {
                 ProgressView("Loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.background)
-            } else if sizeClass == .compact {
-                tabs
             } else {
+                #if os(iOS)
+                tabs
+                #else
                 sidebar
+                #endif
             }
         }
         .tint(Theme.accent)
@@ -45,20 +48,22 @@ struct RootView: View {
         .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
     }
 
+    #if os(iOS)
     private var tabs: some View {
         @Bindable var app = app
         return TabView(selection: $app.selectedTab) {
-            ForEach(AppTab.tabs(signedIn: app.isSignedIn, compact: true)) { tab in
+            ForEach(AppTab.tabs(signedIn: app.isSignedIn)) { tab in
                 Tab(tab.title, systemImage: tab.symbol, value: tab) { content(for: tab) }
             }
         }
     }
 
+    #else
     private var sidebar: some View {
         @Bindable var app = app
         return NavigationSplitView(columnVisibility: $columns) {
             List(selection: Binding(get: { app.selectedTab }, set: { if let tab = $0 { app.select(tab) } })) {
-                ForEach(AppTab.tabs(signedIn: app.isSignedIn, compact: false)) { tab in
+                ForEach(AppTab.tabs(signedIn: app.isSignedIn)) { tab in
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
                 }
             }
@@ -79,6 +84,7 @@ struct RootView: View {
             columnsBeforeRide = nil
         }
     }
+    #endif
 
     @ViewBuilder private func content(for tab: AppTab) -> some View {
         switch tab {
@@ -104,18 +110,25 @@ struct RootView: View {
     }
     #endif
 
+    /// Clear of the tab bar on iPhone.
+    #if os(iOS)
+    private static let toastInset: CGFloat = 64
+    #else
+    private static let toastInset = Theme.Spacing.xl
+    #endif
+
     @ViewBuilder private var toast: some View {
         if let message = app.toast {
             GlassToast(symbol: "checkmark.circle", message: message, onDismiss: { app.dismissToast() })
                 .padding(.horizontal, Theme.Spacing.lg)
-                .padding(.bottom, sizeClass == .compact ? 64 : Theme.Spacing.xl)
+                .padding(.bottom, Self.toastInset)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
 
 extension View {
-    /// Full screen on iPhone and iPad; a large sheet on the Mac.
+    /// Full screen on iPhone; a large sheet on the Mac.
     func rideCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         #if os(iOS)
         fullScreenCover(isPresented: isPresented, content: content)

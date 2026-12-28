@@ -265,10 +265,10 @@ final class AppSession {
         shownSignedIn = isSignedIn
         if isSignedIn {
             showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding || pendingSample != nil
-            if justSignedIn || !AppTab.tabs(signedIn: true, compact: false).contains(selectedTab) { selectedTab = .today }
+            if justSignedIn || !AppTab.tabs(signedIn: true).contains(selectedTab) { selectedTab = .today }
         } else {
             showsOnboarding = false
-            if !AppTab.tabs(signedIn: false, compact: false).contains(selectedTab) { selectedTab = .samplePlans }
+            if !AppTab.tabs(signedIn: false).contains(selectedTab) { selectedTab = .samplePlans }
         }
     }
 

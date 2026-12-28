@@ -183,7 +183,7 @@ struct WorkoutTemplateDetail: View {
     }
 }
 
-/// The plain ERG ride is the main action on iPhone and iPad, second to Zephyr Ride on the Mac.
+/// The plain ERG ride is the main action on iPhone, second to Zephyr Ride on the Mac.
 private struct PlainRideStyle: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
