@@ -111,6 +111,7 @@ Close gaps continuously:
 - [Indoor ride](composites/indoor-ride.md)
 - [Zephyr Ride](composites/zephyr-ride.md)
 - [Zephyr World](composites/zephyr-world.md)
+- [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)
 - [Aeolia world design](composites/aeolia-world-design.md)
 - [Strength session](composites/strength-session.md)

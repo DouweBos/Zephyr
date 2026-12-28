@@ -87,7 +87,7 @@ nonisolated enum WorldLink {
             (.quay, Scenery.quays), (.parapet, Scenery.parapets), (.snowPole, [Scenery.snowPole]),
             (.vineBlock, [Scenery.vineBlock]), (.tussock, Scenery.tussocks), (.pool, Scenery.pools)
         ]
-        return sets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
+        return (sets + Scenery.lifeModels).flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }
 
     static func tile(_ tile: TileGeometry) -> Data {

@@ -135,7 +135,7 @@ struct WorldRenderSnapshotTests {
     @Test func sceneryModels() async throws {
         let scene = WorldScene()
         let models: [SceneryMeshes] = Scenery.broadleaf + Scenery.conifers + [Scenery.poplar, Scenery.rocks[0],
-                                                                                Scenery.houses[0], Scenery.windmill,
+                                                                                Scenery.houses[0], Scenery.windmillWithSails,
                                                                                 Scenery.lighthouse]
         // A lineup on a flat lawn by the sea, away from everything else.
         var lineup = SceneryMeshes()

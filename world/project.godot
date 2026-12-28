@@ -62,6 +62,10 @@ night_lights={
 "type": "float",
 "value": 0.0
 }
+life_rider={
+"type": "vec3",
+"value": Vector3(0, -10000, 0)
+}
 
 [importer_defaults]
 

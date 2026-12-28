@@ -4,7 +4,7 @@ The renderer behind [Zephyr Ride](zephyr-ride.md) on the Mac: Aeolia drawn by th
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Zephyr Ride](zephyr-ride.md)<br>
+**Uses:** [Zephyr Ride](zephyr-ride.md), [Island life](world-life.md)<br>
 **Used by:** [Zephyr Ride](zephyr-ride.md)
 
 ## Anatomy

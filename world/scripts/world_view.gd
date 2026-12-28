@@ -282,7 +282,7 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		if not groups.has(group):
 			groups[group] = []
 		groups[group].append(at)
-	for group: String in groups:
+	for group: String in groups.keys().filter(func(g: String) -> bool: return not Life.of(self).take(tile, g, groups[g], app_models)):
 		_instances(tile, group, groups[group])
 	atmos.add_lamps(key, groups.get("%d:0" % Kind.LAMP_POST, []))
 	if tiles.has(key):

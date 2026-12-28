@@ -9,7 +9,7 @@ import simd
 nonisolated extension Scenery {
     static func makeWindmill() -> SceneryMeshes {
         var out = SceneryMeshes()
-        let stage: Float = 6, capBase: Float = 19.5
+        let stage: Float = 6, capBase = windmillCap
         // Brick base, two storeys, with a door and windows in white frames.
         out.rock.append(.loft([[0, -0.6, 0], [0, stage, 0]], radii: [[4.6, 4.6], [4.3, 4.3]], sides: 8))
         for k in 0..<4 {
@@ -40,23 +40,33 @@ nonisolated extension Scenery {
         // The cap: boat-shaped along the windshaft, its back over the tail.
         out.trunk.append(.loft([[0, capBase + 0.3, 2.9], [0, capBase + 0.3, 1.2], [0, capBase + 0.3, -1.4], [0, capBase + 0.3, -3.0]],
                                radii: [[1.3, 1.1], [2.7, 2.3], [2.8, 2.4], [1.9, 1.7]], sides: 12))
-        let hub = SIMD3<Float>(0, capBase + 1.2, -4.0)
+        let hub = windmillHub
         out.iron.append(.tube([0, capBase + 0.9, -2.4], hub, radius: 0.42, sides: 10))
         out.iron.append(.loft([hub + [0, 0, 0.35], hub - [0, 0, 0.35]], radii: [[0.75, 0.75], [0.75, 0.75]], sides: 10))
-        // Sails in the miller's rest position, an X; two clothed, two bare lattice.
-        for k in 0..<4 {
-            let angle = Float(k) * .pi / 2 + .pi / 4
-            let along = SIMD3<Float>(cos(angle), sin(angle), 0), across = SIMD3<Float>(-sin(angle), cos(angle), 0)
-            let face = hub + [0, 0, -0.45]
-            out.iron.append(beam(face, face + along * 13.5, 0.32))
-            out.append(sail(along: along, across: across, length: 11.1, clothed: k % 2 == 0), transform: translation(face + along * 2.2))
-        }
+        // The sails are their own model (`makeWindmillSails`), placed at the hub so a renderer can turn them.
         // The tail pole from the cap's back down to the stage, with its winch wheel, to turn the sails into the wind.
         let foot = SIMD3<Float>(0, stage + 1.4, 7.4)
         out.trunk.append(beam([0, capBase + 0.4, 2.6], foot, 0.36))
         out.trunk.append(beam([-1.6, capBase - 0.4, 1.8], foot + [0, 3.5, -1.2], 0.18))
         out.trunk.append(beam([1.6, capBase - 0.4, 1.8], foot + [0, 3.5, -1.2], 0.18))
         out.trunk.append(.loft([foot + [-0.08, 0, 0], foot + [0.08, 0, 0]], radii: [[1.1, 1.1], [1.1, 1.1]], sides: 12))
+        return out
+    }
+
+    static let windmillCap: Float = 19.5
+    /// Where the windshaft meets the sails, in the mill's frame: the sails turn about z through here.
+    static let windmillHub = SIMD3<Float>(0, windmillCap + 1.2, -4.0)
+
+    /// The four sails round the hub (at the origin), in the miller's rest position, an X; two clothed, two bare lattice.
+    static func makeWindmillSails() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        for k in 0..<4 {
+            let angle = Float(k) * .pi / 2 + .pi / 4
+            let along = SIMD3<Float>(cos(angle), sin(angle), 0), across = SIMD3<Float>(-sin(angle), cos(angle), 0)
+            let face = SIMD3<Float>(0, 0, -0.45)
+            out.iron.append(beam(face, face + along * 13.5, 0.32))
+            out.append(sail(along: along, across: across, length: 11.1, clothed: k % 2 == 0), transform: translation(face + along * 2.2))
+        }
         return out
     }
 

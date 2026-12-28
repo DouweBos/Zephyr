@@ -14,6 +14,7 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
     case segmentBoard, startLine, finishLine, quay, parapet, snowPole, vineBlock, tussock, pool
+    case fan, cow, sheep, sailboat, flag, bunting, sails
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -107,6 +108,7 @@ nonisolated enum Scenery {
             regions(key, map: map, into: &out)
         }
         landmarks(key, map: map, into: &out)
+        life(key, map: map, ground: ground, into: &out)
         climbFurniture(key, map: map, into: &out)
         bridges(key, map: map, into: &out)
         aeoliaBridges(key, map: map, into: &out)
