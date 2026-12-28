@@ -19,6 +19,21 @@ struct LifeRenderSnapshotTests {
         #expect((1.0...1.6).contains(ys.max() ?? 0))
     }
 
+    @Test func farmAnimalsAreSmoothShaded() {
+        // Corners are shared across smooth faces, so far fewer vertices than three per triangle, and neighbouring
+        // faces mostly agree on their corners' normals.
+        let cow = FarmAnimals.meshes("cow", buckets: [\.paint, \.iron, \.paint])
+        for mesh in [cow.paint, cow.iron] {
+            #expect(mesh.positions.count * 2 < mesh.triangleCount * 3)
+            var split = 0
+            for t in stride(from: 0, to: mesh.indices.count, by: 3) {
+                let ns = (0..<3).map { mesh.normals[Int(mesh.indices[t + $0])] }
+                if simd_dot(ns[0], ns[1]) > 0.99999 && simd_dot(ns[1], ns[2]) > 0.99999 { split += 1 }
+            }
+            #expect(split * 4 < mesh.triangleCount, "flat triangles \(split) of \(mesh.triangleCount)")
+        }
+    }
+
     @Test func lifeLineup() async throws {
         let scene = WorldScene()
         let models: [SceneryMeshes] = Scenery.cows + Scenery.sheep + Scenery.horses + Array(Scenery.fans.prefix(4))
