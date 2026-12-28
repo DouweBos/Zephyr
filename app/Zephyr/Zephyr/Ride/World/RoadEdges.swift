@@ -14,19 +14,19 @@ nonisolated extension Scenery {
     static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall(), lowParapet(), lowParapet()]
     static let snowPole = makeSnowPole()
 
-    /// 2.4 m of mortared stone with a capping course, a 0.6 m gap to the next so water drains off the road.
+    /// 3 m of mortared stone with a capping course, a touch longer than the 3 m spacing so bends leave no gap.
     private static func stoneParapet() -> SceneryMeshes {
         var out = SceneryMeshes()
-        out.rock.append(.box([0, 0.2, 0], size: [2.4, 1.0, 0.45]))
-        out.wall.append(.box([0, 0.74, 0], size: [2.5, 0.09, 0.55]))
+        out.rock.append(.box([0, 0.2, 0], size: [3.08, 1.0, 0.45]))
+        out.wall.append(.box([0, 0.74, 0], size: [3.12, 0.09, 0.55]))
         return out
     }
 
-    /// 2.4 m of knee-high dry stone with a flat capping, as lines the Stelvio's bends and the Ventoux's summit road.
+    /// 3 m of knee-high dry stone with a flat capping, as lines the Stelvio's bends and the Ventoux's summit road.
     private static func lowParapet() -> SceneryMeshes {
         var out = SceneryMeshes()
-        out.rock.append(.box([0, 0.05, 0], size: [2.4, 0.6, 0.5]))
-        out.rock.append(.box([0, 0.4, 0], size: [2.5, 0.1, 0.56]))
+        out.rock.append(.box([0, 0.05, 0], size: [3.08, 0.6, 0.5]))
+        out.rock.append(.box([0, 0.4, 0], size: [3.12, 0.1, 0.56]))
         return out
     }
 

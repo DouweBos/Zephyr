@@ -153,7 +153,7 @@ static func material(model: String, part: String) -> Material:
 	elif kind == LIGHTHOUSE and part == "roof":
 		key = "lighthouse_red"
 	elif kind == PARAPET and (part == "rock" or (part == "wall" and variant == 0)):
-		# Dressed stone blocks: limestone at the Ventoux's top (4), grey granite on the Stelvio (3), weathered elsewhere.
+		# Hand-laid stone: limestone at the Ventoux's top (4), grey granite on the Stelvio (3), weathered elsewhere.
 		key = "stone:%d" % variant
 	if key == "":
 		return Look.part_material(part, kind == LAMP_POST)
@@ -164,8 +164,13 @@ static func material(model: String, part: String) -> Material:
 
 static func _make(key: String) -> Material:
 	if key.begins_with("stone:"):
-		var tint: Color = {"4": Color(1.08, 1.06, 1.0), "3": Color(0.72, 0.74, 0.77)}.get(key.get_slice(":", 1), Color(0.86, 0.83, 0.78))
-		return Look.pbr("white_sandstone_blocks_02", "1k", 2.0, true, tint)
+		var tint: Color = {"4": Color(1.12, 1.08, 1.0), "3": Color(0.78, 0.82, 0.88)}.get(key.get_slice(":", 1), Color(0.98, 0.92, 0.84))
+		# Laid by hand: every stone its own size and shade, so a kilometre of wall never repeats.
+		var stone := Look.part_material("rock", false).duplicate() as ShaderMaterial
+		stone.set_shader_parameter("rubble", true)
+		stone.set_shader_parameter("facet", 0.0)
+		stone.set_shader_parameter("tint", tint)
+		return stone
 	match key:
 		"ashlar":
 			var stone := Look.part_material("rock", false).duplicate() as ShaderMaterial
