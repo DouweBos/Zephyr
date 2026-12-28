@@ -67,7 +67,7 @@ Status: observed
 
 - [Mac] Given an event row or offer, when the user clicks it, then its detail opens. preview `Event detail`
 - [Mac] Given an event whose pen is open, when the user clicks Join (or Join anyway), then Zephyr Ride opens in its pen; a group ride or workout under way joins at once. test `RideEventTests.swift#thePenHoldsTheRideUntilTheGun`
-- [Mac] Given `-ZephyrEvent next-race|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort. no coverage: a launch flag, driven by hand and in the live checks
+- [Mac] Given `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort. no coverage: a launch flag, driven by hand and in the live checks
 
 ## Platform notes
 

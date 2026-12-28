@@ -57,7 +57,7 @@ extension AppSession {
         zephyrRide?.openPen(seconds: penSeconds ?? max(0, toStart), session: event.kind == .groupWorkout ? nil : fit.session)
     }
 
-    /// `-ZephyrEvent next-race|next-group-ride|next-group-workout|<event id>`: joins it with the mock, its pen counting
+    /// `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<event id>`: joins it with the mock, its pen counting
     /// down `-ZephyrEventPenS` seconds (20 by default) rather than to its real start.
     func launchEvent(_ pick: String) async {
         let now = training.now()
@@ -68,7 +68,8 @@ extension AppSession {
         default: nil
         }
         let events = eventsToday + EventSchedule.events(on: now.addingTimeInterval(86_400))
-        let event = kind.map { kind in events.first { $0.kind == kind && $0.start > now } } ?? events.first { $0.id == pick }
+        let summit = pick == "next-summit" ? events.first { $0.isSummitFinish && $0.start > now } : nil
+        let event = summit ?? kind.map { kind in events.first { $0.kind == kind && $0.start > now } } ?? events.first { $0.id == pick }
         guard let event else { return }
         joinEvent(event, penSeconds: LaunchOptions.eventPenSeconds)
         guard isMock, let mock = trainer as? MockTrainer else { return }

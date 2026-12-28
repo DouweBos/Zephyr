@@ -33,6 +33,10 @@ struct EventPlanTests {
     #expect(events.allSatisfy { $0.route != nil && $0.laps >= 1 && $0.fieldSize >= 12 })
     #expect(events.filter { $0.kind == .groupRide }.allSatisfy { $0.band != nil })
     #expect(events.filter { $0.kind == .groupWorkout }.allSatisfy { WorkoutLibrary.template(id: $0.workoutID ?? "") != nil })
+    // Summit finishes at 11:00 and 20:00, up a climb with the line at its top.
+    let summits = events.filter(\.isSummitFinish)
+    #expect(summits.map { EventSchedule.hourOfDay($0.start) } == [11, 20])
+    #expect(summits.allSatisfy { $0.route?.summitM != nil && $0.laps == 1 })
     // The same day always gives the same calendar; the next day another.
     #expect(EventSchedule.events(on: monday.addingTimeInterval(3600)) == events)
     let tomorrow = EventSchedule.events(on: calendar.date(byAdding: .day, value: 1, to: monday)!)

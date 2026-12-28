@@ -26,10 +26,12 @@ public enum EventSchedule {
     Series(name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45),
     Series(name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60),
     Series(name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75),
-    // Up the classic climbs and the Col du Vent, the line at the top: one pass, however long the climb.
-    Series(name: "Summit Showdown", routes: ["alpe-dhuez", "ventoux-bedoin", "stelvio-prato", "koppenberg", "col-du-vent",
-                                            "the-long-road"], minutes: 0, finish: .summit),
   ]
+  /// Up the classic climbs and the Col du Vent with the line at the top, one pass however long the climb: the races at
+  /// 11:00 and 20:00, so one comes round before lunch and one after work.
+  static let summitRace = Series(name: "Summit Showdown", routes: ["alpe-dhuez", "ventoux-bedoin", "stelvio-prato", "koppenberg",
+                                                                   "col-du-vent", "the-long-road"], minutes: 0, finish: .summit)
+  static let summitHours = [11, 20]
   /// The day's long race, at 12:30.
   static let longRace = Series(name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia"], minutes: 120)
   static let groupRides = [
@@ -64,7 +66,8 @@ public enum EventSchedule {
       let field = Int.random(in: fieldSizes[kind] ?? 15...30, using: &random)
       switch kind {
       case .race:
-        let series = start == calendar.date(byAdding: .minute, value: 12 * 60 + 30, to: midnight) ? longRace
+        let minute = firstHour * 60 + slot * slotMinutes
+        let series = minute == 12 * 60 + 30 ? longRace : summitHours.contains { $0 * 60 == minute } ? summitRace
           : races[Int.random(in: 0..<races.count, using: &random)]
         let route = series.routes[Int.random(in: 0..<series.routes.count, using: &random)]
         let laps = series.finish == .summit ? 1 : laps(route, minutes: series.minutes, watts: referenceWatts * 1.05)
