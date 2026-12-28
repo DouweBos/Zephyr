@@ -120,6 +120,8 @@ final class ZephyrRideSession {
     /// Off the front of a group ride: the fence's countdown, once a second; and when you left the event for it.
     var fence: FenceStatus?
     var eventLeftSec: Int?
+    /// Dropped from a group ride: the gap to the group and the sticky bottle, once a second.
+    var catchUp: CatchUpStatus?
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
@@ -258,7 +260,8 @@ final class ZephyrRideSession {
         var physics = physics
         physics.crr = surface.crr
         group.step(route: route, distance: distance, speed: speed, power: power, dt: dt)
-        speed = physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt)
+        // The sticky bottle moves you, never your power or the trainer.
+        speed = group.towed(physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt))
         draftSum += group.you.draft
         draftTicks += 1
         distance += speed * dt

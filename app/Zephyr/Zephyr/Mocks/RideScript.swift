@@ -27,6 +27,8 @@ struct RideScript: Equatable {
         case descents(Double)
         case steady(Bool)
         case gears(Bool)
+        /// Takes a group ride's sticky bottle.
+        case bottle
     }
 
     struct Step: Equatable {
@@ -60,6 +62,7 @@ struct RideScript: Equatable {
             case "descents": Double(argument).map { .descents($0 / 100) }
             case "steady": ["on", "off"].contains(argument) ? .steady(argument == "on") : nil
             case "gears": ["on", "off"].contains(argument) ? .gears(argument == "on") : nil
+            case "bottle": .bottle
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -108,6 +111,7 @@ extension AppSession {
         case .done: closeZephyrRide()
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
         case .shift(let up): ride.shift(up: up)
+        case .bottle: ride.takeBottle()
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
     }

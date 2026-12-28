@@ -100,6 +100,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
       reRank(route: route)
       if run?.kind != .race { watchForYou() }
       watchTheFence()
+      watchTheTow()
     }
     if everySecond, run != nil { runEvent(route: route) }
     if everySecond, run == nil, !ridesYourWorkout, partnerIndex == nil { makeMoves(route: route) }

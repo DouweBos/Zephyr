@@ -39,6 +39,12 @@ struct EventResultCard: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
+            if let bottles = result.stickyBottles, bottles > 0 {
+                Label(bottles == 1 ? "Caught back on once with the sticky bottle" : "Caught back on \(bottles) times with the sticky bottle",
+                      systemImage: "waterbottle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
         .padding(Theme.Spacing.md)
         .background(Theme.subtleFill, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
@@ -60,6 +66,7 @@ struct EventResultCard: View {
 #Preview("Event result, left at the fence") {
     var result = EventResult(eventID: "g", kind: .groupRide, name: "Coastal Coffee Ride", place: nil, fieldSize: 24)
     result.leftAfterSeconds = 1_450
+    result.stickyBottles = 1
     return EventResultCard(result: result)
         .padding()
         .frame(width: 720)

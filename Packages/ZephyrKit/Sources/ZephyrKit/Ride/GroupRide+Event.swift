@@ -27,6 +27,10 @@ nonisolated public struct EventRun: Hashable, Sendable {
   /// A group ride's fence: when you went past it, and when you left the event for riding off the front.
   var fenceSince: Double?
   var leftAt: Double?
+  /// The sticky bottle: towing until, ready again at, and how often it was taken.
+  var towUntil: Double?
+  var bottleReadyAt = 0.0
+  var bottles = 0
 
   public var isRace: Bool { kind == .race }
   public var distanceM: Double { finishM - startM }

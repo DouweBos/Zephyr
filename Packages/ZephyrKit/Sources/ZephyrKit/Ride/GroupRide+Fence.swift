@@ -55,6 +55,7 @@ nonisolated extension GroupRide {
     guard run != nil, run?.leftAt == nil else { return }
     run?.leftAt = time
     run?.fenceSince = nil
+    run?.towUntil = nil
     partnerWaits = false
   }
 

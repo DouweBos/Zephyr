@@ -20,8 +20,9 @@ Status: observed
 5. **Line banner:** at each sprint or KOM line, for 8 s at the top: the line's name and lap in its colour, the first three with their points, and "You took 2nd: 8 points" when you scored.
 6. **Finish:** a FINISH arch over a chequered line (one START · FINISH arch on a loop race; at the top of the climb on a summit finish); for 20 s after your line, the race card gives way to a finish card: "Finished", "4th of 31", "3rd of 22 in C", your time, the gap and your points, and the top five so far. A group ride's finish says "Done with the group". The ride rides on until you end it.
 7. **Group ride fence** (observed): off the front of a group ride, past the fence 50 m ahead of the leader, a warning card under the top: "Ahead of the group by 6 s · ease off" with "12 m past the fence"; in the last 10 s "Ease off or you leave the event · 8". Dropping back clears it. Run out, "You left the event · riding on as a free ride" for 8 s; the ride goes on with the field still on the road, and the summary's event card says "Left the event after 24:10, off the front past the fence, and rode on free."
-8. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
-9. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
+8. **Sticky bottle** (observed): dropped from a group ride, a card in the right column: "Too far behind · 85 m to the group", a Sticky bottle button, and "A tow back to the group's tail; your power and the plan's load don't change." Taken, it reads "On the bottle · 34 m to go" until you're on the group's wheel; then the button reads "Again in 2:45", disabled, until it's ready. Group rides only; the summary's event card says "Caught back on once with the sticky bottle".
+9. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
+10. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
 
 ## States
 
@@ -46,6 +47,9 @@ Status: observed
 | Ride | Past a group ride's fence | The fence card with your lead and the distance past it (observed) |
 | Ride | The fence's last 10 s | "Ease off or you leave the event" and the seconds left (observed) |
 | Ride | Left the event | "You left the event" for 8 s, then a free ride; no finish card (observed) |
+| Ride | Dropped from a group ride | "Too far behind" with the gap and the Sticky bottle button (observed) |
+| Ride | On the bottle | "On the bottle" with the metres to go, no button (observed) |
+| Ride | Bottle cooling down | The button reads "Again in …", disabled (observed) |
 | Ride | Group workout | The workout card in ERG, as any workout; the group list shows the nearest of the field |
 
 ## Rules
@@ -64,6 +68,7 @@ Status: observed
 - [Mac] Given a race or group ride standing in for a planned session, when it's saved, then it counts as that session. test `RideEventTests.swift#aStandInRideCountsAsItsPlannedSession`
 - [Mac] Given a group workout, when it's joined, then the workout rides in ERG with the whole field riding it, the world drawing the fifteen nearest. test `RideEventTests.swift#aGroupWorkoutRidesItsWorkoutInERGWithABigField`
 - [Mac] Given a group ride, when you ride off the front past the fence and stay there, then the fence card counts down, you leave the event, a lap closes its part, the result says you left, and a stand-in is judged on the part before. test `RideGroupRideTests.swift#aGroupRideLeftAtTheFenceKeepsItsEventPart`, preview `Group ride fence`, preview `Event result, left at the fence` (observed)
+- [Mac] Given a group ride you're dropped from, when you take the sticky bottle, then you're towed back up the road with your recorded power, NP, load and the trainer's SIM as they'd be without it, and the result counts the bottle. test `RideGroupRideTests.swift#theStickyBottleNeverTouchesPowerTheTrainerOrTheLoad`, preview `Group ride catch-up` (observed)
 - [Mac] [iPhone] Given today's events, when Today shows, then the plan's offers (or the next starts) show in their card; the iPhone's are read-only. preview `Today's events`
 
 ## Interactions
@@ -72,7 +77,7 @@ Status: observed
 
 - [Mac] Given an event row or offer, when the user clicks it, then its detail opens. preview `Event detail`
 - [Mac] Given an event whose pen is open, when the user clicks Join (or Join anyway), then Zephyr Ride opens in its pen; a group ride or workout under way joins at once. test `RideEventTests.swift#thePenHoldsTheRideUntilTheGun`
-- [Mac] Given `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort. no coverage: a launch flag, driven by hand and in the live checks
+- [Mac] Given `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort; `bottle` takes a group ride's sticky bottle. no coverage: a launch flag, driven by hand and in the live checks
 
 ## Platform notes
 
@@ -86,7 +91,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Calendar, joining, the pen, the race HUD, the group ride's fence, finish and results |
+| Mac      | Leads      | Calendar, joining, the pen, the race HUD, the group ride's fence and sticky bottle, finish and results |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event |
 
 ## Open questions

@@ -48,6 +48,8 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
 
   /// Seconds into the event when you left it, riding off the front of a group ride past its fence; nil when you didn't.
   public var leftAfterSeconds: Double?
+  /// Times the sticky bottle pulled you back to a group ride; nil when it never did.
+  public var stickyBottles: Int?
 
   public init(eventID: String, kind: RideEvent.Kind, name: String, place: Int?, fieldSize: Int, category: RaceCategory? = nil,
               categoryPlace: Int? = nil, categorySize: Int? = nil, seconds: Double? = nil, gapSeconds: Double? = nil,

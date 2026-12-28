@@ -112,6 +112,7 @@ nonisolated extension GroupRide {
       var result = EventResult(eventID: eventID, kind: run.kind, name: run.name, place: nil, fieldSize: riders.count,
                                seconds: run.finishTimes[0])
       result.leftAfterSeconds = run.leftAt
+      result.stickyBottles = run.bottles > 0 ? run.bottles : nil
       return result
     }
     let category = you.category

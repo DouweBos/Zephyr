@@ -1,7 +1,8 @@
 // Ride/Events/GroupRideCards.swift
 // Zephyr
 //
-// A group ride's etiquette in the HUD: the fence's countdown off the front, and leaving the event when it runs out.
+// A group ride's etiquette in the HUD: the fence's countdown off the front, leaving the event when it runs out, and the
+// sticky bottle back to the group when you're dropped.
 
 import SwiftUI
 import ZephyrKit
@@ -39,6 +40,53 @@ struct LeftEventCard: View {
             .padding(Theme.Spacing.md)
             .rideSurface()
     }
+}
+
+/// Off the back of a group ride: how far the group is, and the sticky bottle (ready, cooling down, or towing you).
+struct CatchUpCard: View {
+    let status: CatchUpStatus
+    /// Nil where the bottle can't be taken from (a read-only view).
+    var take: (() -> Void)?
+    var width: CGFloat? = 280
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label(status.isTowing ? "On the bottle · \(Int(status.metresToGroup.rounded())) m to go"
+                                  : "Too far behind · \(Int(status.metresToGroup.rounded())) m to the group",
+                  systemImage: status.isTowing ? "arrow.right.to.line" : "exclamationmark.triangle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(status.isTowing ? Theme.accent : Theme.warning)
+                .monospacedDigit()
+            if let take, !status.isTowing {
+                Button(action: take) {
+                    Label(status.isReady ? "Sticky bottle" : "Again in \(Format.clock(status.readyInSeconds))", systemImage: "waterbottle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!status.isReady)
+                .accessibilityLabel(status.isReady ? "Sticky bottle: a tow back to the group"
+                                                   : "Sticky bottle, again in \(status.readyInSeconds) seconds")
+            }
+            Text("A tow back to the group's tail; your power and the plan's load don't change.")
+                .font(.caption2)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Theme.Spacing.md)
+        .frame(width: width)
+        .frame(maxWidth: width ?? .infinity, alignment: .leading)
+        .rideSurface()
+    }
+}
+
+#Preview("Group ride catch-up") {
+    VStack(spacing: Theme.Spacing.md) {
+        CatchUpCard(status: CatchUpStatus(metresToGroup: 85, readyInSeconds: 0, isTowing: false)) {}
+        CatchUpCard(status: CatchUpStatus(metresToGroup: 34, readyInSeconds: 165, isTowing: true)) {}
+        CatchUpCard(status: CatchUpStatus(metresToGroup: 60, readyInSeconds: 95, isTowing: false)) {}
+    }
+    .padding()
+    .environment(\.floatsOverWorld, false)
 }
 
 #Preview("Group ride fence") {

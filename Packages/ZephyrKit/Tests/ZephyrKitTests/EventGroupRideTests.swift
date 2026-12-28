@@ -21,12 +21,16 @@ struct EventGroupRideTests {
       group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: 240, at: 0, seed: seed)
     }
 
-    /// `seconds` at `watts`, calling `each` once a second.
+    /// Your power as the group saw it each tick: what the ride's load is worked out from.
+    var powers: [Double] = []
+
+    /// `seconds` at `watts`, calling `each` once a second; the app's tick, the bottle's tow included.
     mutating func ride(_ seconds: Int, watts: Double, each: (GroupRide) -> Void = { _ in }) {
       for tick in 1...(seconds * 10) {
         let grade = route.smoothedGrade(at: distance)
         group.step(route: route, distance: distance, speed: speed, power: watts, dt: 0.1)
-        speed = physics.advance(speed: speed, power: watts, grade: grade, draft: group.you.draft, dt: 0.1)
+        powers.append(group.you.power)
+        speed = group.towed(physics.advance(speed: speed, power: watts, grade: grade, draft: group.you.draft, dt: 0.1))
         distance += speed * 0.1
         if tick % 10 == 0 { each(group) }
       }
@@ -73,5 +77,48 @@ struct EventGroupRideTests {
     var race = Ride(kind: .race, laps: 2)
     race.ride(200, watts: 420)
     #expect(race.group.fenceStatus == nil && race.group.leftEventAt == nil)
+  }
+
+  @Test func theStickyBottleTowsYouBackWithoutTouchingYourPower() throws {
+    var ride = Ride()
+    ride.ride(120, watts: Self.sitIn)
+    #expect(ride.group.catchUpStatus == nil)
+    let inTheGroup = ride.group.takeBottle()
+    #expect(!inTheGroup)
+    // Sit up and the group rides away: too far behind, the bottle on offer.
+    var status: CatchUpStatus?
+    while status == nil, ride.group.time < 400 {
+      ride.ride(1, watts: 70)
+      status = ride.group.catchUpStatus
+    }
+    let dropped = try #require(status)
+    #expect(dropped.isReady && dropped.metresToGroup > GroupRide.bottleFromM)
+    let taken = ride.group.takeBottle()
+    #expect(taken)
+    #expect(ride.group.catchUpStatus?.isTowing == true)
+    // Towed back onto the group's tail within the tow, still at 70 W.
+    let before = ride.powers.count
+    var gaps: [Double] = []
+    ride.ride(Int(GroupRide.towS) + 2, watts: 70) { group in gaps.append(group.catchUpStatus?.metresToGroup ?? 0) }
+    #expect((gaps.min() ?? 99) < 10)
+    #expect(ride.powers[before...].allSatisfy { $0 == 70 })
+    // Then cooling down: not again until it's ready.
+    let again = ride.group.takeBottle()
+    #expect(!again)
+    ride.ride(30, watts: 70)
+    if let later = ride.group.catchUpStatus { #expect(later.readyInSeconds > 0 && !later.isReady) }
+    #expect(ride.group.bottlesTaken == 1)
+    #expect(ride.group.eventResult(eventID: "test")?.stickyBottles == 1)
+  }
+
+  @Test func theBottleIsOnlyForGroupRides() {
+    var race = Ride(kind: .race, laps: 2)
+    race.ride(200, watts: 60)
+    let racing = race.group.takeBottle()
+    #expect(race.group.catchUpStatus == nil && !racing)
+    var workout = Ride(kind: .groupWorkout, laps: 2)
+    workout.ride(200, watts: 60)
+    let working = workout.group.takeBottle()
+    #expect(workout.group.catchUpStatus == nil && !working)
   }
 }

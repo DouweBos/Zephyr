@@ -186,6 +186,7 @@ struct RideEventSide: View {
             } else if let position = ride.racePosition {
                 RacePositionCard(position: position, distanceM: event.distanceM)
             }
+            if let catchUp = ride.catchUp { CatchUpCard(status: catchUp) { ride.takeBottle() } }
         }
     }
 }

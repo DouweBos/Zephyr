@@ -63,6 +63,7 @@ extension ZephyrRideSession {
             markLap()
         }
         fence = group.fenceStatus
+        catchUp = group.catchUpStatus
         // Left at the fence: a lap closes the event part, and the ride rides on free.
         if eventLeftSec == nil, group.leftEventAt != nil {
             eventLeftSec = recorder.seconds
@@ -75,6 +76,12 @@ extension ZephyrRideSession {
             if !run.isRace { markLap() }
             cue(.segmentFinish)
         }
+    }
+
+    /// Takes the sticky bottle back to a group ride's tail, when it's ready.
+    func takeBottle() {
+        guard phase == .riding, group.takeBottle() else { return }
+        catchUp = group.catchUpStatus
     }
 
     /// "You left the event" shows this long after the fence's countdown runs out.
