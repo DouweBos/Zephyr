@@ -11,8 +11,8 @@ import ZephyrKit
 struct LifeRecordingTests {
     /// world/scripts/life/life.gd keys its models by these raw values.
     @Test func lifeKindsKeepTheRawValuesZephyrWorldReads() {
-        let kinds: [SceneryKind] = [.boat, .quay, .fan, .cow, .sheep, .sailboat, .flag, .bunting, .sails]
-        #expect(kinds.map(\.rawValue) == [26, 31, 37, 38, 39, 40, 41, 42, 43])
+        let kinds: [SceneryKind] = [.boat, .quay, .fan, .cow, .sheep, .sailboat, .flag, .bunting, .sails, .horse]
+        #expect(kinds.map(\.rawValue) == [26, 31, 37, 38, 39, 40, 41, 42, 43, 44])
     }
 
     @Test func tilesCarryTheLifeWorldLifePlaces() throws {
@@ -52,7 +52,7 @@ struct LifeRecordingTests {
             try record(harbour, at: at, name: "life-village", camera: .chase, look: street)
         }
         let polder = try #require(RouteLibrary.route(id: "polder-loop"))
-        for kind in [LifeSpot.Kind.cow, .sheep] {
+        for kind in [LifeSpot.Kind.cow, .sheep, .horse] {
             if let (at, animal) = nearest(polder, to: kind, within: 90) {
                 try record(polder, at: at, name: "life-\(kind)", camera: .high, look: look(at: (animal.x, animal.y), lift: 1, back: 16, up: 4))
             }
@@ -98,6 +98,9 @@ struct LifeRecordingTests {
     }
 
     private func record(_ route: Route, at distance: Double, name: String, camera: WorldScene.CameraMode, look: String? = nil) throws {
+        // TEST_RUNNER_LIFE_RECORDINGS=harbour,cow records only those: each recording is a few hundred MB.
+        if let only = ProcessInfo.processInfo.environment["LIFE_RECORDINGS"]?.split(separator: ","),
+           !only.contains(where: { "life-\($0)" == name }) { return }
         let scene = WorldScene()
         scene.cameraMode = camera
         scene.update(route: route, distance: distance, cadence: 85, speed: 8, dt: 1)

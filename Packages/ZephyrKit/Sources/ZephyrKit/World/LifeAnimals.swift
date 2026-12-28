@@ -1,6 +1,6 @@
 import Foundation
 
-/// Cows and sheep: herds in the polder's fenced pastures, flocks on the meadows and heath. Placed per square of ground
+/// Cows, sheep and horses: herds in the polder's fenced pastures, flocks on the meadows and heath. Placed per square of ground
 /// from its coordinates, so they are the same every ride and never need a list of the whole island.
 extension LifeLayout {
   /// The polder's parcels, as Zephyr World's terrain and fences lay them out: 70 m across, 210 m long, x by -y.
@@ -33,7 +33,11 @@ extension LifeLayout {
       && IslandTerrain.waterLevel(x: x, y: y) == nil && map.terrain(x: x, y: y) > 1
   }
 
-  /// A herd in four pastures out of ten, grazing together somewhere in it, cows mostly, now and then sheep.
+  /// Of each kind, how many in a herd and how many of them lie down.
+  static let herdSizes: [LifeSpot.Kind: ClosedRange<Int>] = [.cow: 4...9, .sheep: 8...16, .horse: 2...5]
+  static let lying: [LifeSpot.Kind: Double] = [.cow: 0.25, .sheep: 0.2, .horse: 0.08]
+
+  /// A herd in four pastures out of ten, grazing together somewhere in it: cows mostly, now and then sheep or horses.
   static func herds(minX: Double, minY: Double, size: Double, map: WorldMap) -> [LifeSpot] {
     var out: [LifeSpot] = []
     let z0 = -(minY + size), z1 = -minY
@@ -47,18 +51,20 @@ extension LifeLayout {
         let near = Double(cz) * parcel.z + parcelMarginM, far = Double(cz + 1) * parcel.z - parcelMarginM
         let centre = (x: Double.random(in: left + 8...right - 8, using: &rng), z: Double.random(in: near + 20...far - 20, using: &rng))
         guard IslandTerrain.polder(x: centre.x, y: -centre.z) > 0.6 else { continue }
-        let kind: LifeSpot.Kind = Double.random(in: 0..<1, using: &rng) < 0.25 ? .sheep : .cow
+        let roll = Double.random(in: 0..<1, using: &rng)
+        let kind: LifeSpot.Kind = roll < 0.2 ? .sheep : roll < 0.32 ? .horse : .cow
         let breed = Int.random(in: 0..<4, using: &rng)
         let facing = Double.random(in: 0..<(2 * .pi), using: &rng)
-        for _ in 0..<Int.random(in: kind == .cow ? 4...9 : 8...16, using: &rng) {
+        for _ in 0..<Int.random(in: herdSizes[kind]!, using: &rng) {
           let x = min(right, max(left, centre.x + Double.random(in: -12...12, using: &rng)))
           let z = min(far, max(near, centre.z + Double.random(in: -26...26, using: &rng)))
           // Most of a herd faces roughly one way, as it grazes along the parcel.
           let y = -z, turn = Double.random(in: -1.1...1.1, using: &rng)
+          let down = Double.random(in: 0..<1, using: &rng) < lying[kind]!
           // Drawn before the bounds check, so every square of ground sees the same herd.
           guard x >= minX, x < minX + size, y >= minY, y < minY + size, grazing(x, y, map: map) else { continue }
           var animal = LifeSpot(kind: kind, x: x, y: y, heading: facing + turn)
-          animal.variant = breed
+          animal.variant = breed + (down ? LifeSpot.lyingVariant : 0)
           out.append(animal)
         }
       }
@@ -81,10 +87,11 @@ extension LifeLayout {
         let facing = Double.random(in: 0..<(2 * .pi), using: &rng)
         for _ in 0..<Int.random(in: 6...14, using: &rng) {
           let x = cx + Double.random(in: -18...18, using: &rng), y = cy + Double.random(in: -18...18, using: &rng)
-          let turn = Double.random(in: -1.4...1.4, using: &rng), variant = Int.random(in: 0..<2, using: &rng)
+          let turn = Double.random(in: -1.4...1.4, using: &rng), breed = Int.random(in: 0..<2, using: &rng)
+          let down = Double.random(in: 0..<1, using: &rng) < lying[.sheep]!
           guard x >= minX, x < minX + size, y >= minY, y < minY + size, grazing(x, y, map: map) else { continue }
           var sheep = LifeSpot(kind: .sheep, x: x, y: y, heading: facing + turn)
-          sheep.variant = variant
+          sheep.variant = breed + (down ? LifeSpot.lyingVariant : 0)
           out.append(sheep)
         }
       }

@@ -1,10 +1,10 @@
 import Foundation
 
 /// Someone or something that makes Aeolia feel lived in: fans along the segment finishes and the Alpe's hairpins,
-/// people in the town squares, flags and bunting, sailing boats offshore, cows and sheep in the fields.
+/// people in the town squares, flags and bunting, sailing boats offshore, cows, sheep and horses in the fields.
 nonisolated public struct LifeSpot: Hashable, Sendable {
   public enum Kind: String, Sendable, CaseIterable {
-    case fan, cow, sheep, sailboat, flag, bunting
+    case fan, cow, sheep, sailboat, flag, bunting, horse
   }
 
   /// A fan's gesture, chosen once: renderers animate it.
@@ -17,8 +17,10 @@ nonisolated public struct LifeSpot: Hashable, Sendable {
   public let y: Double
   /// Radians counter-clockwise from east: the way it faces (a fan toward the road, bunting along it).
   public let heading: Double
-  /// Which of the renderer's models (people, flag colours).
+  /// Which of the renderer's models (people, flag colours); an animal's breed, plus `lyingVariant` lying down.
   public var variant = 0
+  public static let lyingVariant = 4
+  public var isLying: Bool { [.cow, .sheep, .horse].contains(kind) && variant >= Self.lyingVariant }
   public var pose = Pose.clap
   /// Bunting: the width it spans across the street, metres.
   public var spanM = 0.0

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dhskficivqck3"
-path="res://.godot/imported/cow_far.glb-1bf9b6f3bb2d36576785173a2727dbf8.scn"
+uid="uid://d3sp44xskq2dd"
+path="res://.godot/imported/horse_lying.glb-11e80294cc73289dcb11c4c245fb96c3.scn"
 
 [deps]
 
-source_file="res://assets/generated/life/cow_far.glb"
-dest_files=["res://.godot/imported/cow_far.glb-1bf9b6f3bb2d36576785173a2727dbf8.scn"]
+source_file="res://assets/generated/life/horse_lying.glb"
+dest_files=["res://.godot/imported/horse_lying.glb-11e80294cc73289dcb11c4c245fb96c3.scn"]
 
 [params]
 

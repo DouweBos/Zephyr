@@ -1,6 +1,6 @@
 # Island life
 
-What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows and sheep grazing, yachts offshore, the moored boats bobbing, the windmills' sails turning and birds overhead. Zephyr World animates it; the built-in world shows a still, cheaper version.
+What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows, sheep and horses grazing or lying in the grass, yachts offshore, the moored boats bobbing, the windmills' sails turning and birds overhead. Zephyr World animates it; the built-in world shows a still, cheaper version.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -12,9 +12,10 @@ What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lin
 Status: observed
 
 - **Where (ZephyrKit `WorldLife`):** every spot from the island's design, the same every ride: fans along each climb and sprint segment's line, the Alpe d'Huez hairpins' knots of fans, people on the pavements round each town's junction, bunting across its streets and flags at the harbour and market corners, flags beside every sprint and climb arch, yachts off the harbours, and per square of ground the herds in the polder's pastures and flocks on the meadows, heath and dunes.
-- **In the tiles:** each spot is a scenery placement of its own kind (fan, cow, sheep, sailboat, flag, bunting) out to the 256 m tiles' second ring, animals on the nearest tiles only, and each windmill's sails a placement of their own at its hub.
-- **Zephyr World:** MakeHuman people in eight builds, cows, sheep and a yacht from `world/tools/make_life.py`, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
-- **Built-in world:** low-poly still stand-ins in the tile's own materials (`LifeScenery.swift`).
+- **In the tiles:** each spot is a scenery placement of its own kind (fan, cow, sheep, horse, sailboat, flag, bunting; an animal's variant its breed, plus 4 lying down) out to the 256 m tiles' second ring, animals on the nearest tiles only, and each windmill's sails a placement of their own at its hub.
+- **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under, for both worlds.
+- **Zephyr World:** MakeHuman people in eight builds and a yacht from `world/tools/make_life.py`, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
+- **Built-in world:** low-poly still stand-ins in the tile's own materials (`LifeScenery.swift`), the farm animals from `Models/farm_animals.bin` (`FarmAnimals.swift`): Holstein black and white, sheep white with dark faces, horses bay.
 
 ## States
 
@@ -38,12 +39,14 @@ Status: observed
 - [Mac] Given a climb or sprint segment, when its line is near, then fans stand in up to three rows on both sides from `Soundscape.leadM` (300 m) before the line to `trailM` (60 m) past it, thickest at the line and thinning as the crowd's sound does, so the crowd seen is the crowd heard; the classic climbs' tops (Ventoux, Stelvio, Koppenberg, the Alpe) included. test `LifeTests.swift#fansStandWhereTheCrowdIsHeard`, test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`
 - [Mac] Given the Alpe d'Huez, when its hairpins are found (the road swinging over 120 degrees within 60 m), then each has a knot of fans on the outside of the bend, and the soundscape plays its crowd as the rider nears it. test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`, test `SoundscapeTests.swift#theAlpesHairpinCrowdsAreHeard`
 - [Mac] Given any person placed, when they stand, then it's off the road, beside it within its verge or pavement, clear of every other road and of bridges. test `LifeTests.swift#peopleStandOffTheRoadBesideIt`
-- [Mac] Given the polder, when its pastures are placed, then four in ten carry a herd (cows, a quarter of them sheep) grazing together inside the parcel, 7 m clear of its ditch and fence and 25 m from any road, by Zephyr World's own parcel pick so they stand inside its fences. test `LifeTests.swift#herdsGrazeInsideThePastures`, test `LifeTests.swift#parcelPickMatchesZephyrWorld`
+- [Mac] Given the polder, when its pastures are placed, then four in ten carry a herd (4–9 cows; a fifth of herds 8–16 sheep, an eighth 2–5 horses) grazing together inside the parcel, 7 m clear of its ditch and fence and 25 m from any road, by Zephyr World's own parcel pick so they stand inside its fences. test `LifeTests.swift#herdsGrazeInsideThePastures`, test `LifeTests.swift#parcelPickMatchesZephyrWorld`
+- [Mac] Given a herd or flock, when its animals are placed, then some lie down in the grass (a quarter of cows, a fifth of sheep, one horse in twelve) and the rest stand grazing. test `LifeTests.swift#someOfTheAnimalsLieDown`
+- [Mac] Given the built-in world, when it draws the animals, then they're the same Quaternius bodies, standing grazing or lying, about life-size (a cow 1.5 m to the top of its head). test `LifeRenderSnapshotTests.swift#farmAnimalsLoad`, test `LifeRenderSnapshotTests.swift#lifeLineup`
 - [Mac] Given a square of ground, when its life is asked for, then it is the same every time and whatever square asks (a herd is drawn whole before bounds are checked). test `LifeTests.swift#aSquareOfGroundHasTheSameLifeEveryTime`, test `LifeTests.swift#animalsAreTheSameWhicheverSquareAsksForThem`
 - [Mac] Given each harbour, when yachts are placed, then up to three sail offshore, each from its spot along its heading round a 160 m circle that stays on water at least 4 m deep. test `LifeTests.swift#sailboatsAreOnOpenWater`
 - [Mac] Given a sprint or climb arch, when it stands, then two flags fly each side of it (green at sprints, red dots on white at climbs); towns that aren't hamlets have bunting across their streets every 30 m in the core and harbour and market corners carry flags. test `LifeTests.swift#flagsFlankEveryArchAndBuntingCrossesTownStreets`
 - [Mac] Given a tile, when Zephyr builds it, then it carries the life WorldLife places in it, and each windmill's sails apart from the mill at its hub. test `LifeRecordingTests.swift#tilesCarryTheLifeWorldLifePlaces`, test `LifeRecordingTests.swift#millsCarryTheirSailsApart`
-- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping; animals graze with their heads down, looking up now and then; flags turn downwind and ripple with the wind's strength; moored boats bob; yachts sail their circles heeled over; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
+- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored boats bob; yachts sail their circles heeled over; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
 - [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1080p, then it holds 60 fps with the GPU at about 13 ms, the life adding under half a millisecond over still stand-ins. no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` on a contended machine (observed)
 - [Mac] Given an ERG workout, when the rider passes a crowd, then it cheers the same: it's scenery and never changes resistance. no coverage: life has no path to the trainer (observed)
 
@@ -85,6 +88,7 @@ Status: observed
 - Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/Life.swift`
 - Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/World/LifeScenery.swift`
+- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/FarmAnimals.swift`
 - Mac, iPad: `app/Zephyr/Zephyr/Ride/World/WindmillModel.swift`
 - Mac: `world/scripts/life/life.gd`
 - Mac: `world/scripts/life/life_birds.gd`
@@ -95,3 +99,5 @@ Status: observed
 - Mac: `world/shaders/life/bird.gdshader`
 - Mac: `world/shaders/life/sailboat.gdshader`
 - Mac: `world/tools/make_life.py`
+- Mac, iPad: `world/tools/make_animals.py`
+- Mac, iPad: `world/tools/fetch_animals.py`

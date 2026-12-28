@@ -14,6 +14,7 @@ const SAILBOAT := 40
 const FLAG := 41
 const BUNTING := 42
 const SAILS := 43
+const HORSE := 44
 const DIR := "res://assets/generated/life/"
 ## ZEPHYR_WORLD_LIFE=0 leaves the life out, to measure what it costs.
 static var OFF := OS.get_environment("ZEPHYR_WORLD_LIFE") == "0"
@@ -32,8 +33,8 @@ var people: Array = []
 var people_far: Array = []
 ## Each build's shoulder (x, height) and arm length, for the flag in a raised hand.
 var builds: Array = []
-var cow: Array = []
-var sheep: Array = []
+## Each animal's models by kind: standing grazing, lying down (Quaternius's Farm Animals, CC0, by make_animals.py).
+var animals := {}
 var yacht: Mesh
 var flag: Mesh
 var hand_flag: Mesh
@@ -70,15 +71,12 @@ func _init(parent: Node3D) -> void:
 		people_far.append(_mesh(DIR + "person_%d_far.glb" % i, people_shader))
 	builds = JSON.parse_string(FileAccess.get_file_as_string(DIR + "people.json"))
 	var shader := load("res://shaders/life/animal.gdshader")
-	for kind in ["cow", "sheep"]:
+	for kind: int in [COW, SHEEP, HORSE]:
 		var m := ShaderMaterial.new()
 		m.shader = shader
-		m.set_shader_parameter("sheep", kind == "sheep")
-		var pair := [_mesh(DIR + kind + ".glb", m), _mesh(DIR + kind + "_far.glb", m)]
-		if kind == "cow":
-			cow = pair
-		else:
-			sheep = pair
+		m.set_shader_parameter("species", [COW, SHEEP, HORSE].find(kind))
+		var name: String = {COW: "cow", SHEEP: "sheep", HORSE: "horse"}[kind]
+		animals[kind] = [_mesh(DIR + name + ".glb", m), _mesh(DIR + name + "_lying.glb", m)]
 	var boat := ShaderMaterial.new()
 	boat.shader = load("res://shaders/life/sailboat.gdshader")
 	yacht = _mesh(DIR + "sailboat.glb", boat)
@@ -117,11 +115,12 @@ func take(tile: Node3D, group: String, placements: Array, app_models: Dictionary
 	match kind:
 		FAN:
 			_queue_fans(tile, variant, placements)
-		COW, SHEEP:
-			var pair: Array = cow if kind == COW else sheep
+		COW, SHEEP, HORSE:
+			# WorldLife's variant: the breed, plus 4 lying down.
+			var mesh: Mesh = animals[kind][1 if variant >= 4 else 0]
 			var customs := placements.map(func(t: Transform3D) -> Color:
-				return Color(variant / 4.0 + 0.01, _hash(t.origin, 1), _hash(t.origin, 2), 0))
-			_lod(tile, pair[0], pair[1], placements, customs, ANIMAL_NEAR, ANIMAL_FAR)
+				return Color((variant % 4) / 4.0 + 0.01, _hash(t.origin, 1), _hash(t.origin, 2), 1.0 if variant >= 4 else 0.0))
+			_lod(tile, mesh, mesh, placements, customs, ANIMAL_NEAR, ANIMAL_FAR)
 		SAILBOAT:
 			var mmi := _multimesh(tile, yacht, placements, [Color(variant / 3.0 + 0.01, 0, 0, 0)], true)
 			# Each sets off along its heading round a circle on its left (WorldLife's sailingCentre): its angle on it.

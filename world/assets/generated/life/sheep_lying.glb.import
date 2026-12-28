@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://w0fpebcvl6d5"
-path="res://.godot/imported/sheep_far.glb-68e45e9cedf667f462266f1c53d612b1.scn"
+uid="uid://dsjap06vab85e"
+path="res://.godot/imported/sheep_lying.glb-ad14dae6bac81db344c43e418ab59a00.scn"
 
 [deps]
 
-source_file="res://assets/generated/life/sheep_far.glb"
-dest_files=["res://.godot/imported/sheep_far.glb-68e45e9cedf667f462266f1c53d612b1.scn"]
+source_file="res://assets/generated/life/sheep_lying.glb"
+dest_files=["res://.godot/imported/sheep_lying.glb-ad14dae6bac81db344c43e418ab59a00.scn"]
 
 [params]
 

@@ -1,45 +1,74 @@
-// Cows and sheep grazing: make_life.py leaves the neck's pivot in the uvs, and how much a corner moves with the head and
-// its coat (patch plus twice dark) in the second uvs (v flipped, as glTF stores it). Heads go down to graze and come
-// up now and then, each animal on its own time; INSTANCE_CUSTOM carries its breed and phase.
+// Cows, sheep and horses (Quaternius, CC0, baked by make_animals.py): each corner carries how far it moves into the
+// second pose in its uvs (head down grazing, or lying, the head turned to look round) and its colour code plus tail
+// swish in the second uvs, v flipped as glTF stores them. INSTANCE_CUSTOM: breed, phase, shade, lying.
 shader_type spatial;
 
-uniform bool sheep = false;
+// 0 cow, 1 sheep, 2 horse.
+uniform int species = 0;
 
-// Each breed's coat and patches: black and white, red and white, all brown, all black.
-const vec3 COWS[8] = vec3[](vec3(0.9, 0.9, 0.87), vec3(0.04, 0.035, 0.035), vec3(0.9, 0.88, 0.84), vec3(0.32, 0.12, 0.05),
-	vec3(0.2, 0.1, 0.045), vec3(0.16, 0.08, 0.04), vec3(0.05, 0.045, 0.045), vec3(0.08, 0.07, 0.065));
-
-varying vec4 paint;
+varying flat float code;
+varying vec3 local;
 varying flat vec4 pick;
 
 void vertex() {
-	float code = 1.0 - UV2.y;
-	paint = vec4(mod(code, 2.0) > 0.5 ? 1.0 : 0.0, code > 1.5 ? 1.0 : 0.0, 0.0, 0.0);
+	vec3 move = vec3(UV.x, 1.0 - UV.y, UV2.x);
+	float packed = 1.0 - UV2.y;
+	code = floor(packed + 0.05);
+	float tail = clamp((packed - code) / 0.9, 0.0, 1.0);
 	pick = INSTANCE_CUSTOM;
 	float phase = INSTANCE_CUSTOM.g * 6.2832;
-	// Mostly grazing, head up for a look round every half minute or so.
-	float up = smoothstep(0.75, 0.9, sin(TIME * 0.21 + phase) * 0.5 + 0.5);
-	float angle = mix(-0.75, 0.15, up) + sin(TIME * 2.3 + phase) * 0.04 * (1.0 - up);
-	vec3 pivot = vec3(0.0, UV.x, -(1.0 - UV.y));
-	float w = UV2.x;
-	mat3 nod = mat3(vec3(1, 0, 0), vec3(0, cos(angle), sin(angle)), vec3(0, -sin(angle), cos(angle)));
-	VERTEX = mix(VERTEX, pivot + nod * (VERTEX - pivot), w);
-	NORMAL = normalize(mix(NORMAL, nod * NORMAL, w));
-	// Breathing.
-	VERTEX.x *= 1.0 + 0.012 * sin(TIME * 1.4 + phase) * (1.0 - w);
+	float cycle = sin(TIME * 0.19 + phase) * 0.5 + 0.5;
+	// Standing: grazing most of the time, head up for a look round now and then; lying: now and then looking round.
+	float amount = INSTANCE_CUSTOM.a > 0.5
+		? smoothstep(0.6, 0.85, cycle)
+		: 1.0 - smoothstep(0.75, 0.9, cycle) + sin(TIME * 2.4 + phase) * 0.04;
+	VERTEX += move * amount;
+	VERTEX.x += sin(TIME * 1.9 + phase * 3.0) * 0.14 * tail * tail;
+	VERTEX.x *= 1.0 + 0.01 * sin(TIME * 1.3 + phase);
+	local = VERTEX;
+}
+
+float noise3(vec3 p) {
+	vec3 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n = 0.0;
+	for (int k = 0; k < 8; k++) {
+		vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
+		vec3 w = mix(1.0 - f, f, o);
+		n += fract(sin(dot(i + o, vec3(127.1, 311.7, 74.7))) * 43758.5453) * w.x * w.y * w.z;
+	}
+	return n;
+}
+
+vec3 coat(int breed, int c) {
+	if (species == 1) {
+		vec3 wool = breed == 3 ? vec3(0.1, 0.09, 0.085) : vec3(0.84, 0.8, 0.7);
+		return c == 0 ? wool : vec3(0.05, 0.045, 0.045);
+	}
+	if (species == 2) {
+		// Bay, chestnut, grey, black; the mane, tail and hooves.
+		vec3 body[4] = vec3[](vec3(0.3, 0.14, 0.06), vec3(0.48, 0.22, 0.08), vec3(0.62, 0.61, 0.58), vec3(0.05, 0.045, 0.04));
+		vec3 mane[4] = vec3[](vec3(0.03), vec3(0.42, 0.26, 0.14), vec3(0.22, 0.21, 0.2), vec3(0.03));
+		return c == 0 ? body[breed] : mane[breed];
+	}
+	// Holstein twice, brown, red and white.
+	if (breed == 2) return c == 0 ? vec3(0.4, 0.28, 0.18) : c == 1 ? vec3(0.27, 0.17, 0.1) : vec3(0.12, 0.1, 0.09);
+	if (breed == 3) return c == 0 ? vec3(0.86, 0.84, 0.8) : c == 1 ? vec3(0.42, 0.14, 0.05) : vec3(0.72, 0.46, 0.44);
+	return c == 0 ? vec3(0.88, 0.87, 0.84) : c == 1 ? vec3(0.035, 0.033, 0.033) : vec3(0.74, 0.44, 0.44);
 }
 
 void fragment() {
-	int breed = int(pick.r * 4.0 + 0.01);
-	vec3 colour;
-	if (sheep) {
-		vec3 face = breed == 1 ? vec3(0.06, 0.05, 0.05) : vec3(0.78, 0.72, 0.64);
-		colour = mix(face, vec3(0.86, 0.83, 0.74) * (0.9 + 0.1 * pick.b), paint.r);
-	} else {
-		colour = mix(COWS[breed * 2], COWS[breed * 2 + 1], paint.r);
-		colour = mix(colour, vec3(0.2, 0.15, 0.13), paint.g * 0.8);
+	// Flat faces from the moved corners, so a lowered head is lit as it now lies.
+	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+	int c = int(code + 0.5);
+	vec3 colour = coat(int(pick.r * 4.0 + 0.01) % 4, c) * (0.92 + 0.16 * pick.b);
+	bool wool = species == 1 && c == 0;
+	if (wool) {
+		float n = noise3(local * 14.0) * 0.6 + noise3(local * 31.0) * 0.4;
+		colour *= 0.82 + 0.3 * n;
 	}
-	ALBEDO = colour;
-	ROUGHNESS = sheep ? 0.95 : 0.7;
-	SPECULAR = 0.25;
+	// The palette is written as sRGB.
+	ALBEDO = pow(colour, vec3(2.2));
+	ROUGHNESS = wool ? 0.97 : species == 2 && c == 0 ? 0.5 : 0.75;
+	SPECULAR = 0.3;
 }

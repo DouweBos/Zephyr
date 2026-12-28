@@ -1,5 +1,5 @@
 # Builds Zephyr World's island life: spectators (MakeHuman bodies, CC0, through MPFB, standing arms down with their
-# clothes painted by region), cows, sheep and a sailing boat, to assets/generated/life/. Every model carries what its
+# clothes painted by region) and a sailing boat (the animals: make_animals.py), to assets/generated/life/. Every model carries what its
 # shader (shaders/life/) animates and paints it by in its two uv sets, so hundreds move without bones. Uvs, as they come
 # through glTF unconverted (glTF stores v flipped, so the shaders read 1 - v); people's parts are 0/1 masks in their
 # vertex colours, which conversion leaves alone, blended across faces so clothes end on smooth lines.
@@ -200,7 +200,7 @@ def person(i, spec):
     return info
 
 
-# Animals and boats from a skin of edges: (from, to) points with radii, subdivided smooth.
+# Boats from a skin of edges: (from, to) points with radii, subdivided smooth.
 def skinned(name, chains, levels=3):
     mesh = bpy.data.meshes.new(name)
     verts, edges, radii, roots = [], [], [], []
@@ -232,80 +232,6 @@ def skinned(name, chains, levels=3):
     bm.to_mesh(obj.data)
     bm.free()
     return obj
-
-
-def colour_animal(obj, head_from, neck, spots):
-    """Red: the coat's patch, green: dark parts (muzzle, hooves), blue: how much a corner dips with the head."""
-    colours = obj.data.color_attributes.new("life", "FLOAT_COLOR", "POINT")
-    for v in obj.data.vertices:
-        c = v.co
-        head = min(1.0, max(0.0, (c.y - head_from) / 0.35))
-        patch = 1.0 if spots and noise.noise(c * 1.7 + Vector((3.1, 0.7, 1.3))) > 0.0 else 0.0
-        dark = 1.0 if c.z < 0.1 or c.y > neck[1] + 0.55 and c.z < neck[2] - 0.2 else 0.0
-        colours.data[v.index].color = (patch, dark, head, 0.0)
-    obj.data.color_attributes.active_color = colours
-    for uv in list(obj.data.uv_layers):
-        obj.data.uv_layers.remove(uv)
-    pivot = obj.data.uv_layers.new(name="neck")
-    obj.data.uv_layers.new(name="coat")
-    for loop in obj.data.loops:
-        pivot.data[loop.index].uv = (neck[2], neck[1])
-    coat_uvs(obj)
-
-
-def coat_uvs(obj):
-    """The second uv set: how much a corner dips with the head, and its patch plus twice its darkness."""
-    data = obj.data.color_attributes["life"].data
-    coat = obj.data.uv_layers["coat"]
-    for loop in obj.data.loops:
-        patch, dark, head, _ = data[loop.vertex_index].color
-        coat.data[loop.index].uv = (head, patch + 2 * dark)
-
-
-def legs(x, y, top, foot):
-    return [[(Vector((x, y, top)), foot * 1.6), (Vector((x, y + 0.02, top * 0.5)), foot), (Vector((x, y, 0.02)), foot * 1.1)]]
-
-
-def cow():
-    clear()
-    spine = [(Vector((0, -0.95, 1.2)), (0.4, 0.42)), (Vector((0, -0.3, 1.2)), (0.44, 0.5)), (Vector((0, 0.4, 1.22)), (0.42, 0.5)),
-             (Vector((0, 0.8, 1.3)), (0.32, 0.4)), (Vector((0, 1.08, 1.2)), (0.17, 0.25)), (Vector((0, 1.3, 1.12)), (0.14, 0.2)),
-             (Vector((0, 1.48, 0.9)), (0.11, 0.12))]
-    chains = [spine, [(Vector((0, -1.0, 1.2)), 0.05), (Vector((0, -1.08, 0.8)), 0.035), (Vector((0, -1.1, 0.48)), 0.06)],
-              [(Vector((-0.22, 1.28, 1.2)), 0.04), (Vector((0, 1.28, 1.24)), 0.05), (Vector((0.22, 1.28, 1.2)), 0.04)]]
-    for x in (-0.24, 0.24):
-        for y in (-0.72, 0.62):
-            chains += legs(x, y, 0.95, 0.095)
-    obj = skinned("cow", chains)
-    colour_animal(obj, 0.95, (0, 0.95, 1.25), True)
-    # Head (bow) along +y here, which glTF turns into -z.
-    obj.select_set(True)
-    export(decimated(obj, 1400), "cow")
-    export(decimated(obj, 260), "cow_far")
-
-
-def sheep():
-    clear()
-    spine = [(Vector((0, -0.5, 0.62)), (0.3, 0.3)), (Vector((0, -0.1, 0.66)), (0.36, 0.36)), (Vector((0, 0.32, 0.66)), (0.33, 0.34)),
-             (Vector((0, 0.55, 0.7)), (0.18, 0.2)), (Vector((0, 0.72, 0.62)), (0.1, 0.12)), (Vector((0, 0.86, 0.54)), (0.07, 0.08))]
-    chains = [spine, [(Vector((-0.13, 0.66, 0.66)), 0.025), (Vector((0, 0.66, 0.7)), 0.03), (Vector((0.13, 0.66, 0.66)), 0.025)]]
-    for x in (-0.13, 0.13):
-        for y in (-0.36, 0.3):
-            chains += legs(x, y, 0.45, 0.035)
-    obj = skinned("sheep", chains)
-    colours = obj.data.color_attributes
-    colour_animal(obj, 0.5, (0, 0.5, 0.66), False)
-    # Wool on the body; the face and legs bare.
-    data = colours["life"].data
-    for v in obj.data.vertices:
-        r, g, b, a = data[v.index].color
-        wool = 1.0 if (v.co.z > 0.38 and v.co.y < 0.62) else 0.0
-        data[v.index].color = (wool, 1.0 - wool, b, a)
-    coat_uvs(obj)
-    # Head (bow) along +y here, which glTF turns into -z.
-    obj.select_set(True)
-    export(decimated(obj, 900), "sheep")
-    export(decimated(obj, 200), "sheep_far")
 
 
 def sailboat():
@@ -376,15 +302,11 @@ def sailboat():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = os.environ.get("LIFE", "people,cow,sheep,sailboat").split(",")
+    only = os.environ.get("LIFE", "people,sailboat").split(",")
     if "people" in only:
         info = [person(i, spec) for i, spec in enumerate(PEOPLE)]
         with open(os.path.join(OUT, "people.json"), "w") as f:
             json.dump(info, f, indent=1)
-    if "cow" in only:
-        cow()
-    if "sheep" in only:
-        sheep()
     if "sailboat" in only:
         sailboat()
 

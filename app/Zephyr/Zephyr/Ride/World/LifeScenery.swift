@@ -1,7 +1,7 @@
 // Ride/World/LifeScenery.swift
 // Zephyr
 //
-// The island's life as scenery: fans, cows, sheep, sailing boats, flags, bunting and the windmills' sails, where
+// The island's life as scenery: fans, cows, sheep, horses, sailing boats, flags, bunting and the windmills' sails, where
 // ZephyrKit's WorldLife puts them. Here they're cheap, still models in the tile's own materials (the iPhone's 60 fps
 // budget); Zephyr World draws its own animated ones in their places.
 
@@ -12,7 +12,10 @@ import ZephyrKit
 nonisolated extension Scenery {
     /// People in each of the eight builds Zephyr World has, by the clothes' colours the tile materials carry.
     static let fans: [SceneryMeshes] = (0..<8).map(fan)
-    static let cows = [cow(sheep: false), cow(sheep: true)]
+    /// Each animal standing grazing, then lying down (`LifeSpot.isLying`), Holstein, woolly and bay.
+    static let cows = animal("cow", [\.paint, \.iron, \.paint])
+    static let sheep = animal("sheep", [\.paint, \.iron])
+    static let horses = animal("horse", [\.trunk, \.iron])
     static let sailboat = makeSailboat()
     /// Sprint green, climb red and white, then four in the towns' colours.
     static let flags = (0..<6).map(flag)
@@ -30,7 +33,7 @@ nonisolated extension Scenery {
     }
 
     static let lifeModels: [(SceneryKind, [SceneryMeshes])] = [
-        (.fan, fans), (.cow, [cows[0]]), (.sheep, [cows[1]]), (.sailboat, [sailboat]), (.flag, flags), (.bunting, buntings),
+        (.fan, fans), (.cow, cows), (.sheep, sheep), (.horse, horses), (.sailboat, [sailboat]), (.flag, flags), (.bunting, buntings),
         (.sails, [windmillSails])
     ]
 
@@ -45,10 +48,9 @@ nonisolated extension Scenery {
             case .fan:
                 let variant = spot.variant + 8 * spot.pose.rawValue
                 out.place(.fan, variant: variant, fans[spot.variant], transform: place(spot.x, spot.y, h, turn: facing, scale: 1))
-            case .cow:
-                out.place(.cow, variant: spot.variant, cows[0], transform: place(spot.x, spot.y, h, turn: facing, scale: 1))
-            case .sheep:
-                out.place(.sheep, variant: spot.variant, cows[1], transform: place(spot.x, spot.y, h, turn: facing, scale: 1))
+            case .cow, .sheep, .horse:
+                let (kind, models) = animal(spot.kind)
+                out.place(kind, variant: spot.variant, models[spot.isLying ? 1 : 0], transform: place(spot.x, spot.y, h, turn: facing, scale: 1))
             case .sailboat:
                 out.place(.sailboat, variant: spot.variant, sailboat, transform: place(spot.x, spot.y, h, turn: facing, scale: 1))
             case .flag:
@@ -93,21 +95,16 @@ nonisolated extension Scenery {
         return out
     }
 
-    /// A cow (or, smaller and woollier, a sheep) grazing, facing -z.
-    private static func cow(sheep: Bool) -> SceneryMeshes {
-        var out = SceneryMeshes()
-        let s: Float = sheep ? 0.55 : 1
-        var coat = WorldMesh(), dark = WorldMesh()
-        coat.append(.ellipsoid([0, 1.2 * s, 0.1 * s], radii: [0.38 * s, 0.42 * s, 1.05 * s] * (sheep ? 1.15 : 1), rings: 5, segments: 8))
-        let head = WorldMesh.loft([[0, 1.25 * s, -0.8 * s], [0, 1.0 * s, -1.25 * s], [0, 0.8 * s, -1.5 * s]],
-                                  radii: [[0.17 * s, 0.2 * s], [0.13 * s, 0.17 * s], [0.1 * s, 0.11 * s]], sides: 6)
-        if sheep { dark.append(head) } else { coat.append(head) }
-        for x: Float in [-0.24, 0.24] {
-            for z: Float in [-0.62, 0.72] { dark.append(.tube([x * s, 0, z * s], [x * s, 0.95 * s, z * s], radius: 0.07 * s, sides: 5)) }
+    private static func animal(_ kind: LifeSpot.Kind) -> (SceneryKind, [SceneryMeshes]) {
+        switch kind {
+        case .cow: (.cow, cows)
+        case .sheep: (.sheep, sheep)
+        default: (.horse, horses)
         }
-        if sheep { out.paint.append(coat) } else { out.wall.append(coat) }
-        out.iron.append(dark)
-        return out
+    }
+
+    private static func animal(_ name: String, _ buckets: [WritableKeyPath<SceneryMeshes, WorldMesh>]) -> [SceneryMeshes] {
+        [FarmAnimals.meshes(name, buckets: buckets), FarmAnimals.meshes(name + "_lying", buckets: buckets)]
     }
 
     /// A 9 m yacht under sail: white hull, mast and two sails, bow toward -z.

@@ -14,7 +14,7 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case kmMarker, hairpinSign, summitTower, pier, deck, pylon, cable
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
     case segmentBoard, startLine, finishLine, quay, parapet, snowPole, vineBlock, tussock, pool
-    case fan, cow, sheep, sailboat, flag, bunting, sails
+    case fan, cow, sheep, sailboat, flag, bunting, sails, horse
 }
 
 nonisolated struct SceneryInstance: Sendable {

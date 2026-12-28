@@ -44,8 +44,9 @@ struct LifeTests {
 
   @Test func herdsGrazeInsideThePastures() {
     let animals = LifeLayout.animals(minX: -9000, minY: -3000, size: 4000, map: map)
-    let herds = animals.filter { IslandTerrain.polder(x: $0.x, y: $0.y) > 0.6 && $0.kind == .cow }
+    let herds = animals.filter { IslandTerrain.polder(x: $0.x, y: $0.y) > 0.6 && [.cow, .horse].contains($0.kind) }
     #expect(herds.count > 50)
+    #expect(herds.contains { $0.kind == .horse })
     for animal in herds {
       let cx = Int(floor(animal.x / LifeLayout.parcel.x)), cz = Int(floor(-animal.y / LifeLayout.parcel.z))
       #expect((0.35..<0.75).contains(LifeLayout.parcelPick(cx, cz)))
@@ -53,6 +54,14 @@ struct LifeTests {
       #expect(inX >= LifeLayout.parcelMarginM - 1e-9 && inX <= LifeLayout.parcel.x - LifeLayout.parcelMarginM + 1e-9)
       #expect(inZ >= LifeLayout.parcelMarginM - 1e-9 && inZ <= LifeLayout.parcel.z - LifeLayout.parcelMarginM + 1e-9)
       #expect((map.nearestRoad(x: animal.x, y: animal.y)?.distanceM ?? 999) > LifeLayout.animalRoadM)
+    }
+  }
+
+  @Test func someOfTheAnimalsLieDown() {
+    let animals = LifeLayout.animals(minX: -9000, minY: -3000, size: 4000, map: map)
+    for kind in [LifeSpot.Kind.cow, .sheep] {
+      let all = animals.filter { $0.kind == kind }, down = all.filter(\.isLying)
+      #expect(!down.isEmpty && down.count < all.count / 2, "\(kind)")
     }
   }
 
