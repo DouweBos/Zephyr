@@ -51,6 +51,14 @@ float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 #include "res://shaders/weather.gdshaderinc"
 
+// A map laid on from all three axes, blended by the normal, so steep faces don't stretch it into stripes.
+vec3 triplanar(sampler2D t, vec3 wp, vec3 n, float scale, vec2 offset) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	return texture(t, wp.zy / scale + offset).rgb * w.x + texture(t, wp.xz / scale + offset).rgb * w.y
+		+ texture(t, wp.xy / scale + offset).rgb * w.z;
+}
+
 // A parcel's crop pick from its integer cell; ground_cover.gd computes the same, so cards and ground agree.
 float parcel_pick(vec2 cell) {
 	uint h = uint(int(cell.x)) * 73856093u ^ uint(int(cell.y)) * 19349663u;
@@ -63,14 +71,22 @@ float parcel_pick(vec2 cell) {
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	// The maps are laid on by world x and z, so their tangent frame follows those axes.
-	TANGENT = normalize(vec3(1, 0, 0) - NORMAL * NORMAL.x);
-	BINORMAL = normalize(vec3(0, 0, 1) - NORMAL * NORMAL.z);
+	// The maps are laid on by world x and z, so their tangent frame follows those axes; on steep faces, read from the
+	// side, it runs across the face and up it instead, so the bumps don't smear down the fall line.
+	float level_ground = smoothstep(0.5, 0.8, abs(NORMAL.y));
+	vec3 across = cross(vec3(0, 1, 0), NORMAL);
+	TANGENT = normalize(mix(across, vec3(1, 0, 0) - NORMAL * NORMAL.x, level_ground) + vec3(1e-4, 0, 0));
+	BINORMAL = normalize(mix(cross(NORMAL, TANGENT), vec3(0, 0, 1) - NORMAL * NORMAL.z, level_ground) + vec3(0, 0, 1e-4));
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	float slope = 1.0 - world_normal.y;
+	// The face's own normal: the smoothed vertex normals lie flatter than a cliff's long triangles, so projecting or
+	// judging steepness by them would stretch the maps down the face and band it in stripes of turf and rock.
+	vec3 face_n = normalize(cross(dFdy(world_pos), dFdx(world_pos)));
+	face_n *= sign(face_n.y + 1e-4);
+	bool steep = face_n.y < 0.8;
+	float slope = max(1.0 - world_normal.y, 1.0 - face_n.y);
 	float broad = fbm(p * 0.0035), mid = fbm(p * 0.035), fine = noise(p * 0.9);
 
 	// Two photographed grasses at unrelated scales, each over its own mean brightness so they blend as detail.
@@ -87,6 +103,10 @@ void fragment() {
 	float island_rock = island ? mod(floor(packed + 0.001), 10.0) / 9.0 : 0.0;
 	float island_snow = island ? floor(floor(packed + 0.001) / 10.0) / 9.0 : 0.0;
 	float island_alpine = island ? fract(packed + 0.001) : 0.0;
+	// Packed values blend through unrelated ones across a cliff's long triangles, banding it; cliffs take steady ones.
+	float cliff = island ? smoothstep(0.4, 0.6, 1.0 - face_n.y) : 0.0;
+	island_rock = mix(island_rock, 0.6, cliff);
+	island_alpine *= 1.0 - cliff;
 	// Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
 	float polder = smoothstep(0.05, 0.6, UV.y);
 	vec2 parcel = vec2(p.x / 70.0, p.y / 210.0);
@@ -169,7 +189,8 @@ void fragment() {
 	float alpine = island ? smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3)
 		: smoothstep(950.0, 1250.0, world_pos.y + (mid - 0.5) * 160.0);
 	// Alpine pasture: short turf broken by stones, from the aerial photo.
-	vec3 turf = texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb * 1.1;
+	vec3 turf = (steep ? triplanar(alpine_albedo, world_pos, face_n, 21.0, vec2(0.3))
+		: texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb) * 1.1;
 	color = mix(color, turf, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
 	nmap = mix(nmap, texture(alpine_normal, p / 21.0).rgb, alpine);
 	// Scree fans below the massif's crags: grey stone in tongues down the slope.
@@ -179,9 +200,13 @@ void fragment() {
 	vec2 rock_uv = an.x > an.z ? world_pos.zy : world_pos.xy;
 	rock_uv = world_normal.y > 0.75 ? p : rock_uv;
 	vec2 turned = vec2(rock_uv.x * 0.8 - rock_uv.y * 0.6, rock_uv.x * 0.6 + rock_uv.y * 0.8);
-	// Two scales of the photo, turned against each other, and broad light and dark drifts hide its repeat.
-	vec3 rock = mix(texture(rock_albedo, rock_uv / 24.0).rgb, texture(rock_albedo, turned / 83.0 + 0.37).rgb, 0.45);
-	rock *= mix(1.0, luma(texture(rock_albedo, turned / 61.0 + 0.53).rgb) / 0.13, 0.35);
+	// Two scales of the photo, turned against each other, and broad light and dark drifts hide its repeat; steep faces
+	// take the near scale from all three axes, so no seam or stretch shows where the face turns.
+	vec3 near_rock = steep ? triplanar(rock_albedo, world_pos, face_n, 24.0, vec2(0.0)) : texture(rock_albedo, rock_uv / 24.0).rgb;
+	vec3 far_rock = steep ? triplanar(rock_albedo, world_pos, face_n, 83.0, vec2(0.37)) : texture(rock_albedo, turned / 83.0 + 0.37).rgb;
+	vec3 drift = steep ? triplanar(rock_albedo, world_pos, face_n, 61.0, vec2(0.53)) : texture(rock_albedo, turned / 61.0 + 0.53).rgb;
+	vec3 rock = mix(near_rock, far_rock, 0.45);
+	rock *= mix(1.0, luma(drift) / 0.13, 0.35);
 	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
 	rock *= 0.8 + 0.4 * fbm(p * 0.0045 + 11.0);
 	// Scree and bare limestone where the island's map says rock, pale and broken.
@@ -191,13 +216,19 @@ void fragment() {
 		+ alpine * smoothstep(0.15, 0.3, slope) + island_rock * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
 	color = mix(color, rock, rockiness);
 	color = mix(color, vec3(luma(rock)) * vec3(1.45, 1.45, 1.5), scree * (1.0 - rockiness));
-	nmap = mix(nmap, texture(rock_normal, p / 6.0).rgb, max(scree, island_rock * (1.0 - smoothstep(0.3, 0.5, slope))));
-	nmap = mix(nmap, mix(texture(rock_normal, rock_uv / 24.0).rgb, texture(rock_normal, turned / 7.0).rgb, 0.4), rockiness);
+	vec3 scree_bump = steep ? triplanar(rock_normal, world_pos, face_n, 6.0, vec2(0.0)) : texture(rock_normal, p / 6.0).rgb;
+	nmap = mix(nmap, scree_bump, max(scree, island_rock * (1.0 - smoothstep(0.3, 0.5, slope))));
+	vec3 near_bump = steep ? triplanar(rock_normal, world_pos, face_n, 24.0, vec2(0.0)) : texture(rock_normal, rock_uv / 24.0).rgb;
+	vec3 fine_bump = steep ? triplanar(rock_normal, world_pos, face_n, 7.0, vec2(0.0)) : texture(rock_normal, turned / 7.0).rgb;
+	nmap = mix(nmap, mix(near_bump, fine_bump, 0.4), rockiness);
 
-	// A climb island's snow comes packed (glaciers and old patches), ragged at its edges, off the steepest rock.
-	float snow = island ? smoothstep(0.25, 0.55, island_snow + (fine - 0.5) * 0.35) * smoothstep(0.8, 0.5, slope)
+	// A climb island's snow comes packed (glaciers and old patches), ragged at its edges, sliding off faces past ~55°
+	// (by the face, as a cliff's long triangles would smear its vertices' snow into teeth).
+	float snow = island ? smoothstep(0.42, 0.5, island_snow + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, 1.0 - face_n.y)
 		: smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
-	color = mix(color, texture(snow_albedo, p / 4.0).rgb * 1.05, snow);
+	vec3 snow_tex = steep ? triplanar(snow_albedo, world_pos, face_n, 4.0, vec2(0.0)) : texture(snow_albedo, p / 4.0).rgb;
+	// Climb islands' snow lies bright and cold, a touch blue against the rock.
+	color = mix(color, snow_tex * (island ? vec3(1.12, 1.17, 1.27) : vec3(1.05)), snow);
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
 	// The saltmarsh lies as low as a beach but is peat and reed, not sand.
