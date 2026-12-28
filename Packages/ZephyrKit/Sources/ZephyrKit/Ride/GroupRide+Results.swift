@@ -53,6 +53,23 @@ nonisolated public struct RacePosition: Hashable, Sendable, Codable {
   }
 
   public var isInBunch: Bool { groups.contains { $0.label == .bunch && $0.hasYou } }
+
+  /// A rider next to you in the race: who, and seconds ahead of you (positive) or behind.
+  public struct Neighbour: Hashable, Sendable, Codable {
+    public let name: String
+    public let gapSeconds: Double
+
+    public init(name: String, gapSeconds: Double) {
+      self.name = name
+      self.gapSeconds = gapSeconds
+    }
+  }
+
+  /// The riders just ahead of and behind you in race order, and the seconds to your line at your pace so far. Optional,
+  /// so a phone reads a Mac from before them.
+  public var ahead: Neighbour?
+  public var behind: Neighbour?
+  public var etaSeconds: Double?
 }
 
 nonisolated extension GroupRide {
@@ -98,9 +115,39 @@ nonisolated extension GroupRide {
     }
     let yourGroup = clusters.firstIndex { $0.contains { $0.isYou } }
     let dropped = yourGroup.flatMap { $0 > bunchIndex ? ((clusters[bunchIndex].last?.distance ?? you.distance) - you.distance) / pace : nil }
-    return RacePosition(place: place, fieldSize: riders.count, gapToLeaderSeconds: max(0, leaderGap),
-                        metresToGo: max(0, run.finishM - you.distance), groups: groups, droppedSeconds: dropped,
-                        sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0, finished: run.finishTimes[0] != nil)
+    var position = RacePosition(place: place, fieldSize: riders.count, gapToLeaderSeconds: max(0, leaderGap),
+                                metresToGo: max(0, run.finishM - you.distance), groups: groups, droppedSeconds: dropped,
+                                sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0,
+                                finished: run.finishTimes[0] != nil)
+    let mine = place - 1
+    position.ahead = order.indices.contains(mine - 1) ? neighbour(order[mine - 1], run: run) : nil
+    position.behind = order.indices.contains(mine + 1) ? neighbour(order[mine + 1], run: run) : nil
+    position.etaSeconds = run.finishTimes[0] == nil ? position.metresToGo / yourRacePace(run) : nil
+    return position
+  }
+
+  /// Your average speed since the gun (m/s), and your speed now until a minute has gone, for the time to the line.
+  func yourRacePace(_ run: EventRun) -> Double {
+    guard time >= 60 else { return max(you.speed, 4) }
+    return max(4, (you.distance - run.yourStartM) / time)
+  }
+
+  func neighbour(_ rider: GroupRider, run: EventRun) -> RacePosition.Neighbour {
+    RacePosition.Neighbour(name: rider.name, gapSeconds: raceGap(to: rider, run: run))
+  }
+
+  /// Seconds `rider` is ahead of you (positive) or behind: by time over the line where both have crossed, by an
+  /// estimate where one has, and by the road at the speed of whoever's behind where neither has.
+  func raceGap(to rider: GroupRider, run: EventRun) -> Double {
+    let yours = run.finishTimes[0], theirs = run.finishTimes[rider.id]
+    switch (yours, theirs) {
+    case let (mine?, them?): return mine - them
+    case let (mine?, nil): return mine - (time + max(0, run.finishM - rider.distance) / max(rider.speed, 4))
+    case let (nil, them?): return time + max(0, run.finishM - you.distance) / max(you.speed, 4) - them
+    case (nil, nil):
+      let behind = rider.distance > you.distance ? you : rider
+      return (rider.distance - you.distance) / max(behind.speed, 4)
+    }
   }
 
   /// How the event went for you, from the results so far: those over the line by time, the rest by how far they'd got.

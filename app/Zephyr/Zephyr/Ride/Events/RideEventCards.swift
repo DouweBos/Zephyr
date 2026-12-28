@@ -67,13 +67,17 @@ struct RacePositionCard: View {
             HStack {
                 Text(position.place == 1 ? "Leading" : "Leader +\(Int(position.gapToLeaderSeconds.rounded())) s")
                 Spacer()
-                Text(position.finished ? "Finished" : "\(Format.km(position.metresToGo)) to go")
+                if position.finished { Text("Finished") }
             }
             .font(.monoCaption)
             .foregroundStyle(Theme.textSecondary)
+            if !position.finished {
+                Text(Self.toTheFinish(position)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            }
             ProgressView(value: max(0, min(1, 1 - position.metresToGo / max(distanceM, 1))))
                 .tint(Theme.accent)
                 .accessibilityLabel("Race distance done")
+            RaceNeighbours(position: position)
             if let dropped = position.droppedSeconds, dropped > 0 {
                 Label("Dropped: the bunch is \(Int(dropped.rounded())) s up the road", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption.weight(.semibold))
@@ -103,6 +107,40 @@ struct RacePositionCard: View {
         .frame(width: width)
         .frame(maxWidth: width ?? .infinity, alignment: .leading)
         .rideSurface()
+    }
+
+    /// "6.2 km to the finish · about 13 min".
+    static func toTheFinish(_ position: RacePosition) -> String {
+        let distance = "\(Format.km(position.metresToGo)) to the finish"
+        guard let eta = position.etaSeconds else { return distance }
+        let minutes = max(1, Int((eta / 60).rounded()))
+        return distance + " · about " + (minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
+    }
+}
+
+/// The named riders just ahead of and behind you, with their gaps.
+struct RaceNeighbours: View {
+    let position: RacePosition
+
+    var body: some View {
+        if position.ahead != nil || position.behind != nil {
+            VStack(alignment: .leading, spacing: 2) {
+                if let ahead = position.ahead { row("Rider ahead", ahead) }
+                if let behind = position.behind { row("Rider behind", behind) }
+            }
+        }
+    }
+
+    private func row(_ title: String, _ rider: RacePosition.Neighbour) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Text(title).foregroundStyle(Theme.textSecondary)
+            Text(rider.name).foregroundStyle(Theme.textPrimary).lineLimit(1)
+            Spacer(minLength: Theme.Spacing.xs)
+            Text(RiderListCard.gap(rider.gapSeconds)).font(.monoCaption).foregroundStyle(Theme.textPrimary)
+        }
+        .font(.caption)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(rider.name), \(Int(abs(rider.gapSeconds).rounded())) seconds \(rider.gapSeconds >= 0 ? "ahead" : "behind")")
     }
 }
 
@@ -231,7 +269,7 @@ extension View {
         place: 4, fieldSize: 31, gapToLeaderSeconds: 3, metresToGo: 6200,
         groups: [.init(label: .breakaway, riders: 2, gapSeconds: 14, hasYou: false), .init(label: .bunch, riders: 21, gapSeconds: 2, hasYou: true),
                  .init(label: .dropped, riders: 6, gapSeconds: -35, hasYou: false)],
-        droppedSeconds: nil, sprintPoints: 8, komPoints: 4, finished: false), distanceM: 12_600)
+        droppedSeconds: nil, sprintPoints: 8, komPoints: 4, finished: false).withNeighbours, distanceM: 12_600)
         .padding()
         .environment(\.floatsOverWorld, false)
 }
@@ -247,4 +285,15 @@ extension View {
     }
     .padding()
     .environment(\.floatsOverWorld, false)
+}
+
+extension RacePosition {
+    /// The preview's position with riders either side and a time to the line.
+    var withNeighbours: RacePosition {
+        var position = self
+        position.ahead = .init(name: "Ines Duarte", gapSeconds: 1.4)
+        position.behind = .init(name: "Kenji Morita", gapSeconds: -0.6)
+        position.etaSeconds = 760
+        return position
+    }
 }

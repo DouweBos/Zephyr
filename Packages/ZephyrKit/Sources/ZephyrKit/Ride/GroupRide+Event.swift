@@ -31,6 +31,8 @@ nonisolated public struct EventRun: Hashable, Sendable {
   var towUntil: Double?
   var bottleReadyAt = 0.0
   var bottles = 0
+  /// Where you were at the gun, for your average pace to the line.
+  var yourStartM = 0.0
 
   public var isRace: Bool { kind == .race }
   public var distanceM: Double { finishM - startM }
@@ -172,6 +174,7 @@ nonisolated extension GroupRide {
     run = EventRun(kind: event.kind, name: event.name, startM: line, rollOutM: line + min(Self.rollOutM, event.distanceM * 0.1),
                    finishM: line + event.distanceM, fieldWkg: median)
     run?.isSummitFinish = event.isSummitFinish
+    run?.yourStartM = distance
     // The pace is tuned on a half-hour race; longer ones are ridden easier, as their load curve says.
     if let minutes = EventLoadEstimate.estimate(event, ftp: median * 75, kg: 75)?.minutes {
       run?.paceScale = EventLoadEstimate.raceIntensity(minutes: Double(minutes)) / EventLoadEstimate.raceIntensity(minutes: 30)
