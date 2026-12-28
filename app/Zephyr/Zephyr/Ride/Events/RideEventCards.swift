@@ -7,6 +7,14 @@
 import SwiftUI
 import ZephyrKit
 
+extension RideEvent {
+    /// "2 laps of 4.1 km", or for a summit finish the distance to the top.
+    var course: String {
+        isSummitFinish ? "summit finish, \(Format.km(distanceM)) to the top"
+            : "\(laps) \(laps == 1 ? "lap" : "laps") of \(Format.km(route?.lengthM ?? 0))"
+    }
+}
+
 /// The pen: who's racing what, and the countdown to the gun.
 struct EventPenCard: View {
     let event: RideEvent
@@ -34,7 +42,8 @@ struct EventPenCard: View {
     }
 
     private var details: String {
-        var parts = ["\(event.laps) \(event.laps == 1 ? "lap" : "laps")", Format.km(event.distanceM), "\(riders) riders"]
+        var parts = event.isSummitFinish ? [event.course, "\(riders) riders"]
+            : ["\(event.laps) \(event.laps == 1 ? "lap" : "laps")", Format.km(event.distanceM), "\(riders) riders"]
         if let category, event.kind == .race { parts.append("you race in \(category.rawValue)") }
         if let leader = event.leaderWattsPerKg { parts.append(String(format: "leader %.1f W/kg", leader)) }
         return parts.joined(separator: " · ")
@@ -194,6 +203,14 @@ extension View {
     EventPenCard(event: RideEvent(id: "p", kind: .race, name: "Harbour Crit City", start: .now, routeID: "harbour-crit", laps: 3,
                                   fieldSize: 30),
                  seconds: 42, riders: 31, category: .c)
+        .padding()
+        .environment(\.floatsOverWorld, false)
+}
+
+#Preview("Event pen, summit finish") {
+    EventPenCard(event: RideEvent(id: "s", kind: .race, name: "Summit Showdown", start: .now, routeID: "alpe-dhuez", laps: 1,
+                                  fieldSize: 24, finish: .summit),
+                 seconds: 42, riders: 25, category: .c)
         .padding()
         .environment(\.floatsOverWorld, false)
 }

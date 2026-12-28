@@ -80,6 +80,8 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   public static let spacing = 10.0
 
   public var lengthM: Double { Double(isLoop ? points.count : points.count - 1) * Self.spacing }
+  /// Route metres at the top of its last KOM in a lap: where a summit finish puts the line.
+  public var summitM: Double? { segments.filter { $0.segment.kind == .climb }.map(\.endM).max() }
   public var gainM: Double {
     zip(points, points.dropFirst()).reduce(0) { $0 + max(0, $1.1.elevationM - $1.0.elevationM) }
   }

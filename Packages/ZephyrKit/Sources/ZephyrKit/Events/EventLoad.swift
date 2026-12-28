@@ -31,8 +31,16 @@ public enum EventLoadEstimate {
     return last.intensity
   }
 
+  /// A race ridden solo at a steady `power`: its laps, or to a summit finish the laps before and the last to the top.
+  static func raceSeconds(_ event: RideEvent, route: Route, physics: RidePhysics, power: Double) -> Double {
+    let lap = physics.estimatedSeconds(for: route, power: power)
+    guard event.isSummitFinish, let summit = route.summitM else { return lap * Double(event.laps) }
+    return lap * Double(event.laps - 1) + physics.estimatedSeconds(for: route, power: power, to: summit)
+  }
+
   /// The load an event puts on a rider of `ftp` and `kg`:
-  /// - a race at the IF its duration gives, ridden at that NP solo-equivalent speed (bunch draft and surges cancel,
+  /// - a race at the IF its duration gives (a summit finish too: a climb raced to the top is a time trial by its
+  ///   duration, which Coggan puts in the same bands [E1]), ridden at that NP solo-equivalent speed (bunch draft and surges cancel,
   ///   convention: Zephyr), worked out twice so speed and intensity agree;
   /// - a group ride behind a leader at the band's middle W/kg: the leader's solo pace sets the time, and the rider's NP
   ///   is the leader's W/kg at their own weight (draft and surges cancel, convention: Zephyr);
@@ -51,7 +59,7 @@ public enum EventLoadEstimate {
       let physics = RidePhysics(riderKg: kg)
       var intensity = 1.0, seconds = 0.0
       for _ in 0..<3 {
-        seconds = physics.estimatedSeconds(for: route, power: intensity * ftp) * Double(event.laps)
+        seconds = raceSeconds(event, route: route, physics: physics, power: intensity * ftp)
         intensity = raceIntensity(minutes: seconds / 60)
       }
       return EventLoad(minutes: Int((seconds / 60).rounded()), intensityFactor: intensity)

@@ -37,9 +37,15 @@ nonisolated public struct RideEvent: Hashable, Sendable, Identifiable, Codable {
   public let fieldSize: Int
   /// A group workout riding the rider's own planned session.
   public var sessionID: String?
+  /// Where a race ends: the end of its laps, or the top of the route's climb on the last lap.
+  public var finish: Finish?
+
+  public enum Finish: String, Codable, Sendable {
+    case line, summit
+  }
 
   public init(id: String, kind: Kind, name: String, start: Date, routeID: String, laps: Int, band: ClosedRange<Double>? = nil,
-              workoutID: String? = nil, fieldSize: Int, sessionID: String? = nil) {
+              workoutID: String? = nil, fieldSize: Int, sessionID: String? = nil, finish: Finish? = nil) {
     self.id = id
     self.kind = kind
     self.name = name
@@ -50,10 +56,17 @@ nonisolated public struct RideEvent: Hashable, Sendable, Identifiable, Codable {
     self.workoutID = workoutID
     self.fieldSize = fieldSize
     self.sessionID = sessionID
+    self.finish = finish
   }
 
   public var route: Route? { RouteLibrary.route(id: routeID) }
-  public var distanceM: Double { (route?.lengthM ?? 0) * Double(laps) }
+  public var isSummitFinish: Bool { kind == .race && finish == .summit }
+  /// To the line: every lap, or on a summit finish the laps before the last and the last up to the climb's top.
+  public var distanceM: Double {
+    guard let route else { return 0 }
+    guard isSummitFinish, let summit = route.summitM else { return route.lengthM * Double(laps) }
+    return route.lengthM * Double(laps - 1) + summit
+  }
   /// The leader's pace: the band's middle, to a tenth.
   public var leaderWattsPerKg: Double? { band.map { (($0.lowerBound + $0.upperBound) / 2 * 10).rounded() / 10 } }
 

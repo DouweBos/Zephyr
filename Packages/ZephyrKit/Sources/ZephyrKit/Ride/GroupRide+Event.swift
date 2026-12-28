@@ -8,8 +8,11 @@ nonisolated public struct EventRun: Hashable, Sendable {
   public let startM: Double
   public let rollOutM: Double
   public let finishM: Double
-  /// The field's median FTP per kilo, which the race's pace is set from.
+  /// The field's median FTP per kilo, which the race's pace is set from, and the pace's scale for the race's length.
   let fieldWkg: Double
+  var paceScale = 1.0
+  /// The line is at the top of the route's last climb rather than the end of its laps.
+  public var isSummitFinish = false
   public internal(set) var finishTimes: [Int: Double] = [:]
   public internal(set) var finishOrder: [Int] = []
   public internal(set) var sprintPoints: [Int: Int] = [:]
@@ -157,6 +160,11 @@ nonisolated extension GroupRide {
     let finish = distance + event.distanceM
     run = EventRun(kind: event.kind, name: event.name, startM: distance, rollOutM: distance + min(Self.rollOutM, event.distanceM * 0.1),
                    finishM: finish, fieldWkg: median)
+    run?.isSummitFinish = event.isSummitFinish
+    // The pace is tuned on a half-hour race; longer ones are ridden easier, as their load curve says.
+    if let minutes = EventLoadEstimate.estimate(event, ftp: median * 75, kg: 75)?.minutes {
+      run?.paceScale = EventLoadEstimate.raceIntensity(minutes: Double(minutes)) / EventLoadEstimate.raceIntensity(minutes: 30)
+    }
     drawnSlots = Array(1...min(Self.maxBots, riders.count - 1))
   }
 
@@ -239,7 +247,7 @@ nonisolated extension GroupRide {
     }
     // Inside the last 400 m the front rider has done their work and leaves the line to the sprinters.
     if run.finishM - distance < Self.leadOutM { return run.fieldWkg * 0.9 }
-    var share = (time < run.surgeUntil ? Self.raceSurgeShare : Self.racePaceShare)
+    var share = (time < run.surgeUntil ? Self.raceSurgeShare : Self.racePaceShare) * run.paceScale
     if run.finishM - distance < Self.finaleM { share *= Self.finaleShare }
     let away = riders.contains { $0.isAway && $0.role == .group && $0.distance - distance > max(you.speed, 8) * 8 && !$0.sitsUp }
     if away { share *= Self.chaseShare }

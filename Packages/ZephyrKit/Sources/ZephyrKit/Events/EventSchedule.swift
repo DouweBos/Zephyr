@@ -16,6 +16,7 @@ public enum EventSchedule {
     /// Minutes the event aims to last; laps are fitted to it.
     let minutes: Int
     var band: ClosedRange<Double>?
+    var finish: RideEvent.Finish?
   }
 
   static let races = [
@@ -25,6 +26,9 @@ public enum EventSchedule {
     Series(name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45),
     Series(name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60),
     Series(name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75),
+    // Up the classic climbs and the Col du Vent, the line at the top: one pass, however long the climb.
+    Series(name: "Summit Showdown", routes: ["alpe-dhuez", "ventoux-bedoin", "stelvio-prato", "koppenberg", "col-du-vent",
+                                            "the-long-road"], minutes: 0, finish: .summit),
   ]
   /// The day's long race, at 12:30.
   static let longRace = Series(name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia"], minutes: 120)
@@ -63,8 +67,9 @@ public enum EventSchedule {
         let series = start == calendar.date(byAdding: .minute, value: 12 * 60 + 30, to: midnight) ? longRace
           : races[Int.random(in: 0..<races.count, using: &random)]
         let route = series.routes[Int.random(in: 0..<series.routes.count, using: &random)]
-        events.append(RideEvent(id: id, kind: .race, name: series.name, start: start, routeID: route,
-                                laps: laps(route, minutes: series.minutes, watts: referenceWatts * 1.05), fieldSize: field))
+        let laps = series.finish == .summit ? 1 : laps(route, minutes: series.minutes, watts: referenceWatts * 1.05)
+        events.append(RideEvent(id: id, kind: .race, name: series.name, start: start, routeID: route, laps: laps,
+                                fieldSize: field, finish: series.finish))
       case .groupRide:
         let series = groupRides[Int.random(in: 0..<groupRides.count, using: &random)]
         let route = series.routes[Int.random(in: 0..<series.routes.count, using: &random)]

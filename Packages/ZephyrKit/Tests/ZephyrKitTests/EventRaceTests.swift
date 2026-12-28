@@ -17,9 +17,11 @@ struct EventRaceTests {
     var pace: [Double] = []
     var dropped: [Double] = []
 
-    init(routeID: String = "harbour-crit", laps: Int = 2, field: Int = 30, seed: UInt64 = 11, ftp: Double = 230) {
+    init(routeID: String = "harbour-crit", laps: Int = 2, field: Int = 30, seed: UInt64 = 11, ftp: Double = 230,
+         finish: RideEvent.Finish? = nil) {
       route = RouteLibrary.route(id: routeID)!
-      let event = RideEvent(id: "test", kind: .race, name: "Test Race", start: .now, routeID: routeID, laps: laps, fieldSize: field)
+      let event = RideEvent(id: "test", kind: .race, name: "Test Race", start: .now, routeID: routeID, laps: laps, fieldSize: field,
+                            finish: finish)
       group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: ftp, at: 0, seed: seed)
     }
 
@@ -112,6 +114,22 @@ struct EventRaceTests {
     let run = try #require(group.run)
     #expect(climber.power / climber.kg > 2.1)
     #expect(climber.power / climber.kg <= run.fieldWkg * GroupRide.rollOutShare * 1.05)
+  }
+
+  @Test func aSummitFinishEndsAtTheTopOfTheClimb() throws {
+    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let top = try #require(route.summitM)
+    let event = RideEvent(id: "summit", kind: .race, name: "Summit Showdown", start: .now, routeID: route.id, laps: 1, fieldSize: 20,
+                          finish: .summit)
+    #expect(event.isSummitFinish && abs(event.distanceM - top) < 1)
+    let group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: 230, at: 0, seed: 5)
+    #expect(group.run?.isSummitFinish == true && abs((group.run?.finishM ?? 0) - top) < 1)
+    // Its load: the climb raced to the top by the duration curve, about an hour for a C rider.
+    let load = try #require(EventLoadEstimate.estimate(event, ftp: 230, kg: 72))
+    #expect(load.minutes > 45 && load.minutes < 100)
+    #expect(abs(load.intensityFactor - EventLoadEstimate.raceIntensity(minutes: Double(load.minutes))) < 0.01)
+    // A longer race is paced easier than a crit.
+    #expect((group.run?.paceScale ?? 1) < 1)
   }
 
   @Test func attackingInTheRollOutDoesNotGoClear() throws {

@@ -19,7 +19,7 @@ struct EventDetailView: View {
                 header
                 if let route = event.route {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                        Text("\(route.name), \(event.laps) \(event.laps == 1 ? "lap" : "laps") of \(Format.km(route.lengthM))")
+                        Text("\(route.name), \(event.course)")
                             .font(.headline).foregroundStyle(Theme.textPrimary)
                         ElevationProfileView(route: route, height: 90)
                         SurfaceStripView(route: route, height: 4)
@@ -62,7 +62,8 @@ struct EventDetailView: View {
         let category = RaceCategory.of(ftp: app.training.ftp, kg: app.training.profile.weightKg)
         switch event.kind {
         case .race:
-            return "\(event.fieldSize) riders, most in your category (\(category.rawValue)), a neutral roll-out, sprint and KOM points, a finish."
+            let finish = event.isSummitFinish ? "a summit finish at the top of the climb" : "a finish"
+            return "\(event.fieldSize) riders, most in your category (\(category.rawValue)), a neutral roll-out, sprint and KOM points, \(finish)."
         case .groupRide:
             let leader = String(format: "%.1f", event.leaderWattsPerKg ?? 2)
             return "\(event.fieldSize) riders behind a leader at \(leader) W/kg, who waits for anyone dropped."

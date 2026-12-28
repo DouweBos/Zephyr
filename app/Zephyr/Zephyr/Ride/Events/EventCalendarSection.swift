@@ -119,7 +119,7 @@ struct EventRow: View {
 
     static func details(_ fit: EventFit) -> String {
         let event = fit.event
-        var parts = [event.kind.title, "\(event.route?.name ?? event.routeID)", "\(event.laps)× \(Format.km(event.route?.lengthM ?? 0))"]
+        var parts = [event.kind.title, "\(event.route?.name ?? event.routeID)", event.course]
         if let leader = event.leaderWattsPerKg { parts.append(String(format: "%.1f W/kg", leader)) }
         if let load = fit.load { parts.append("\(load.minutes) min · \(Int(load.tss.rounded())) TSS") }
         return parts.joined(separator: " · ")

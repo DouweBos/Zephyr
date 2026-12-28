@@ -62,4 +62,11 @@ extension RidePhysics {
       total + 100 / max(1, steadySpeed(power: power, grade: route.smoothedGrade(at: distance, ahead: 100)))
     }
   }
+
+  /// The first `metres` of a lap at a steady `power`.
+  public func estimatedSeconds(for route: Route, power: Double, to metres: Double) -> Double {
+    stride(from: 0.0, to: metres, by: 100).reduce(0) { total, distance in
+      total + min(100, metres - distance) / max(1, steadySpeed(power: power, grade: route.smoothedGrade(at: distance, ahead: 100)))
+    }
+  }
 }
