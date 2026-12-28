@@ -120,6 +120,8 @@ static func road_material() -> ShaderMaterial:
 		"brick_albedo": "brick_pavement/brick_pavement_diff_2k.jpg",
 		"brick_normal": "brick_pavement/brick_pavement_nor_gl_2k.jpg",
 		"brick_height": "brick_pavement/brick_pavement_disp_2k.jpg",
+		"verge_albedo": "forrest_ground_01/forrest_ground_01_diff_2k.jpg",
+		"verge_normal": "forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
 	})
 
 

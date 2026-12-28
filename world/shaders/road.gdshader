@@ -30,10 +30,20 @@ uniform sampler2D plank_height : hint_default_white, filter_linear_mipmap, repea
 uniform sampler2D brick_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brick_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brick_height : hint_default_white, filter_linear_mipmap, repeat_enable;
+// The terrain's bare earth by the road (terrain.gdshader's dirt at world xz / 3), which a shoulder's outer edge
+// becomes so the two meet without a seam.
+uniform sampler2D verge_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D verge_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 lane_tint : source_color = vec3(0.62, 0.2, 0.14);
 uniform vec3 line_color : source_color = vec3(0.86, 0.86, 0.82);
 // Parallax only this close: beyond it the stones are too small on screen to need it.
 uniform float parallax_range = 24.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -130,15 +140,25 @@ void fragment() {
 		albedo = mix(albedo, line_color, max(centre, edge));
 		rough = mix(rough, 0.55, max(centre, edge));
 		float fray = smoothstep(hw - 0.15, hw + 0.15, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35);
-		vec3 grit = mix(vec3(0.16, 0.14, 0.11), vec3(0.27, 0.25, 0.21), noise(vec2(x, along) * 4.0));
+		vec3 grit = mix(vec3(0.08, 0.07, 0.055), vec3(0.14, 0.13, 0.11), noise(vec2(x, along) * 4.0));
 		float tufts = smoothstep(0.62, 0.8, noise(vec2(x, along) * 0.9)) * smoothstep(hw + 0.4, hw + 1.2, across);
 		// Lanes and dykes run between grass; a pass's shoulder is grey scree.
 		float green = cls == 2 || cls == 5 ? 1.0 : 0.0;
 		tufts = max(tufts, green * smoothstep(hw + 0.1, hw + 0.6, across));
-		grit = mix(grit, vec3(0.3, 0.3, 0.29) * (0.8 + 0.4 * noise(vec2(x, along) * 6.0)), cls == 3 ? 0.6 : 0.0);
-		vec3 verge = mix(grit, vec3(0.24, 0.24, 0.13) * (0.7 + 0.6 * wear), tufts * (0.6 + 0.3 * green));
-		albedo = mix(albedo, verge * (0.8 + 0.4 * noise(vec2(x, along) * 3.0)), fray);
-		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), fray * 0.6);
+		// Passes and coast roads: a shoulder of photographed gravel, dulled to the road's dust.
+		vec2 g_uv = vec2(x, along) / 2.2 + 0.17;
+		vec3 chips = textureGrad(gravel_albedo, g_uv, dFdx(g_uv), dFdy(g_uv)).rgb;
+		grit = mix(grit, chips * vec3(0.4, 0.39, 0.37) * (0.8 + 0.3 * noise(vec2(x, along) * 1.5)), cls == 3 || cls == 4 ? 0.85 : 0.0);
+		// Past the gravel (a pass's or coast road's) or straight off a lane's tarmac, the shoulder turns into the
+		// terrain's own earth, so where the ground rises through it there's no line; dry tufts grow in it.
+		float earth_from = cls == 3 || cls == 4 ? hw + 0.9 : hw + 0.15;
+		float earth = smoothstep(earth_from, earth_from + 0.9, across + (noise(vec2(along * 0.5, x * 1.3)) - 0.5) * 0.7);
+		vec2 e_uv = world_pos.xz / 3.0;
+		vec3 verge = mix(grit, textureGrad(verge_albedo, e_uv, dFdx(e_uv), dFdy(e_uv)).rgb * 0.45, earth);
+		verge = mix(verge, vec3(0.07, 0.08, 0.035) * (0.7 + 0.6 * wear), tufts * (0.35 + 0.3 * green));
+		albedo = mix(albedo, verge, fray);
+		vec3 shoulder_n = mix(textureGrad(gravel_normal, g_uv, dFdx(g_uv), dFdy(g_uv)).rgb, vec3(0.5, 0.5, 1.0), green);
+		nmap = mix(nmap, mix(shoulder_n, textureGrad(verge_normal, e_uv, dFdx(e_uv), dFdy(e_uv)).rgb, earth), fray);
 		rough = mix(rough, 0.95, fray);
 	} else if (paved) {
 		// Red cycle lanes: the same asphalt, coloured through.
