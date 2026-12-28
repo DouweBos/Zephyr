@@ -250,8 +250,27 @@ void fragment() {
 	float snow = island ? smoothstep(0.42, 0.5, island_snow + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, 1.0 - face_n.y)
 		: smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
 	vec3 snow_tex = steep ? triplanar(snow_albedo, world_pos, face_n, 4.0, vec2(0.0)) : texture(snow_albedo, p / 4.0).rgb;
-	// Climb islands' snow lies bright and cold, a touch blue against the rock.
-	color = mix(color, snow_tex * (island ? vec3(1.12, 1.17, 1.27) : vec3(1.05)), snow);
+	// Climb islands' snow lies bright and cold, a touch blue against the rock, worked by the wind: drift ridges with
+	// sharp crests and broad lee hollows across the slope, sastrugi grooved along the wind close by, crust scoured
+	// grey-blue and glazed in patches, and rock breaking through where it lies thin on the steeper ground.
+	vec2 wind_dir = vec2(0.83, 0.56);
+	vec2 wa = vec2(dot(p, wind_dir), dot(p, vec2(-wind_dir.y, wind_dir.x)));
+	float wobble = fbm(p * 0.008) * 9.0;
+	float wave = sin(wa.y * 0.07 + wobble) * 0.5 + 0.5;
+	float snow_drift = wave * wave;
+	float near_eye = 1.0 - smoothstep(40.0, 200.0, length(VERTEX));
+	float sastrugi = noise(vec2(wa.x * 0.22, wa.y * 2.6)) * 0.6 + noise(vec2(wa.x * 0.5, wa.y * 6.5)) * 0.4;
+	float scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
+	float thin = island ? smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4) : 0.0;
+	vec3 snow_col = snow_tex * (island ? vec3(0.97, 1.01, 1.09) : vec3(1.0));
+	snow_col *= mix(0.78, 1.03, snow_drift) * mix(1.0, mix(0.84, 1.06, sastrugi), near_eye);
+	snow_col = mix(snow_col, snow_col * vec3(0.8, 0.86, 0.95), scour * 0.55);
+	float snow_cover = snow * (1.0 - thin * 0.85);
+	color = mix(color, snow_col, snow_cover);
+	// The drifts' faces and the grooves tilt the normal (tangent x and y run along world x and z on open ground).
+	float tilt = wave * cos(wa.y * 0.07 + wobble) * 0.07 * 22.0;
+	vec2 slope_xz = vec2(-wind_dir.y, wind_dir.x) * tilt + vec2(-wind_dir.y, wind_dir.x) * (sastrugi - 0.5) * 0.6 * near_eye;
+	nmap = mix(nmap, vec3(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * (steep ? 0.3 : 1.0));
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
 	// The saltmarsh and the polders lie as low as a beach but are peat, reed and fields, not sand.
@@ -284,7 +303,7 @@ void fragment() {
 	float ripple = noise(vec2(p.x * 3.0, p.y * 0.8 + TIME * 0.4));
 	nmap = mix(nmap, vec3(0.5 + (ripple - 0.5) * 0.04, 0.5, 1.0), water);
 
-	float rough = mix(mix(mix(0.95, 0.7, snow), 0.6, marsh * 0.6), 0.04, water);
+	float rough = mix(mix(mix(0.95, mix(0.7, 0.45, scour), snow_cover), 0.6, marsh * 0.6), 0.04, water);
 	wet_ground(p, 1.0 - water, TIME, color, rough, nmap);
 	ALBEDO = color;
 	if (debug_view == 1) {
