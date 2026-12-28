@@ -70,9 +70,14 @@ nonisolated extension GroupRide {
   public static let finaleShare = 1.1
   public static let chaseShare = 1.08
   public static let leadOutM = 400.0
-  /// The neutral roll-out: the first kilometre (or 10% of a short race) at 2 W/kg or 60% of the field's, whichever is less.
+  /// The neutral roll-out: the first kilometre (or 10% of a short race) at 30 km/h, as behind a race director's car, up
+  /// to 80% of the field's median FTP per kilo on a climb, so nobody's dropped before the flag.
   public static let rollOutM = 1000.0
-  public static let rollOutWkg = 2.0
+  public static let rollOutSpeed = 30 / 3.6
+  public static let rollOutShare = 0.8
+  /// A race's pen: rows this far apart, riders this far apart across the right half of the road, you halfway back.
+  public static let penRowM = 2.0
+  public static let penSpacingM = 0.9
   /// Climbers attack over the last 500 m of a KOM, sprinters go from 300–150 m out, and everyone left with a quarter of
   /// their reserve sprints from 450 m before the finish.
   static let komAttackM = 500.0
@@ -123,7 +128,8 @@ nonisolated extension GroupRide {
     if event.kind != .groupWorkout, !bots.isEmpty {
       let lead = bots.indices.max { bots[$0].ftp / bots[$0].kg < bots[$1].ftp / bots[$1].kg } ?? 0
       bots[lead].role = .pacePartner
-      bots[lead].holdWattsPerKg = event.kind == .race ? min(Self.rollOutWkg, median * 0.6) : event.leaderWattsPerKg ?? 2
+      bots[lead].holdWattsPerKg = event.kind == .race ? median * Self.rollOutShare : event.leaderWattsPerKg ?? 2
+      bots[lead].holdSpeed = event.kind == .race ? Self.rollOutSpeed : nil
       bots[lead].distance = distance + Self.rowM
     }
     let led = bots.contains { $0.role == .pacePartner }
@@ -134,10 +140,12 @@ nonisolated extension GroupRide {
       bots[index].rank = places[k]
       bots[index].distance = distance + Double(places[k]) * Self.rowM
     }
-    // A race's pen puts you a third of the way back, in the bunch rather than on the front.
-    if event.kind == .race {
-      let ahead = Double(group.count / 3) * Self.rowM
-      for k in bots.indices { bots[k].distance += ahead }
+    if event.kind == .race, let lead = bots.firstIndex(where: { $0.role == .pacePartner }) {
+      let spots = Self.pen(count: bots.count, route: route, at: distance)
+      for (spot, index) in zip(spots, [lead] + group) {
+        bots[index].distance = spot.distance
+        bots[index].lane = spot.lane
+      }
     }
     if !isLoop, let rearmost = bots.map(\.distance).min(), rearmost < 0 {
       for k in bots.indices { bots[k].distance -= rearmost }
@@ -150,6 +158,21 @@ nonisolated extension GroupRide {
     run = EventRun(kind: event.kind, name: event.name, startM: distance, rollOutM: distance + min(Self.rollOutM, event.distanceM * 0.1),
                    finishM: finish, fieldWkg: median)
     drawnSlots = Array(1...min(Self.maxBots, riders.count - 1))
+  }
+
+  /// The pen's spots front to back for `count` riders round you at `distance`: rows across the right half of the road,
+  /// as many ahead of you as behind, you at your own line.
+  static func pen(count: Int, route: Route, at distance: Double) -> [(distance: Double, lane: Double)] {
+    let columns = route.halfWidth(at: distance) >= Self.twoAbreastHalfWidthM ? 3 : 2
+    let rows = (count + columns) / columns
+    let yourRow = rows / 2
+    var spots: [(distance: Double, lane: Double)] = []
+    for row in 0..<(rows + 1) {
+      for column in 0..<columns where !(row == yourRow && column == 0) {
+        spots.append((distance + Double(yourRow - row) * Self.penRowM, Self.yourLane - Double(column) * Self.penSpacingM))
+      }
+    }
+    return Array(spots.prefix(count))
   }
 
   /// More invented riders, for fields bigger than a free ride's group.
@@ -188,26 +211,35 @@ nonisolated extension GroupRide {
     guard var run else { return }
     redrawSlots()
     scoreLines(&run, route: route)
-    if let k = partnerIndex, run.isRace { riders[k].holdWattsPerKg = racePace(&run, at: riders[k].distance) }
+    if let k = partnerIndex, run.isRace, !riders[k].sitsUp {
+      let pace = racePace(&run, at: riders[k].distance)
+      riders[k].holdWattsPerKg = pace.wattsPerKg
+      riders[k].holdSpeed = pace.speed
+    }
     if run.isRace { raceMoves(run, route: route) }
     for k in riders.indices { run.last[riders[k].id] = riders[k].distance }
     self.run = run
   }
 
-  func racePace(_ run: inout EventRun, at distance: Double) -> Double {
+  /// The front rider's pace: a W/kg, or in the roll-out a speed with that W/kg its ceiling.
+  func racePace(_ run: inout EventRun, at distance: Double) -> (wattsPerKg: Double, speed: Double?) {
     if distance < run.rollOutM {
-      let neutral = min(Self.rollOutWkg, run.fieldWkg * 0.6)
+      let ceiling = run.fieldWkg * Self.rollOutShare
       // Nobody goes clear before the flag: the front follows you while you're ahead of it.
-      guard you.distance > distance, you.kg > 0 else { return neutral }
-      return min(max(neutral, you.power / you.kg), run.fieldWkg * 2)
+      guard you.distance > distance, you.kg > 0 else { return (ceiling, Self.rollOutSpeed) }
+      return (min(max(ceiling, you.power / you.kg), run.fieldWkg * 2), nil)
     }
+    return (racingPace(&run, at: distance), nil)
+  }
+
+  func racingPace(_ run: inout EventRun, at distance: Double) -> Double {
     if time >= run.nextSurgeAt {
       run.surgeUntil = time + Self.surgeS.lowerBound + roll(0, Int(time), 11) * (Self.surgeS.upperBound - Self.surgeS.lowerBound)
       run.nextSurgeAt = time + Self.surgeGapS.lowerBound + roll(0, Int(time), 12) * (Self.surgeGapS.upperBound - Self.surgeGapS.lowerBound)
     }
     // Inside the last 400 m the front rider has done their work and leaves the line to the sprinters.
     if run.finishM - distance < Self.leadOutM { return run.fieldWkg * 0.9 }
-    var share = time < run.surgeUntil ? Self.raceSurgeShare : Self.racePaceShare
+    var share = (time < run.surgeUntil ? Self.raceSurgeShare : Self.racePaceShare)
     if run.finishM - distance < Self.finaleM { share *= Self.finaleShare }
     let away = riders.contains { $0.isAway && $0.role == .group && $0.distance - distance > max(you.speed, 8) * 8 && !$0.sitsUp }
     if away { share *= Self.chaseShare }
@@ -249,7 +281,10 @@ nonisolated extension GroupRide {
         if !rider.isYou {
           riders[k].sitsUp = true
           riders[k].move = .none
-          if k == partnerIndex { riders[k].holdWattsPerKg = 1.2 }
+          if k == partnerIndex {
+            riders[k].holdWattsPerKg = 1.2
+            riders[k].holdSpeed = nil
+          }
         }
       }
     }

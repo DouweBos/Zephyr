@@ -139,6 +139,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     if let hold = bot.holdWattsPerKg {
       want = hold * bot.kg * PacePartner.shape(grade: grade) * (1 + 0.02 * sin(time * 0.05 + bot.phase))
         * (partnerWaits ? Self.catchUpShare : 1)
+      if let speed = bot.holdSpeed { want = min(hold * bot.kg, physics.steadyPower(speed: speed, grade: grade, draft: bot.draft)) }
       floor = 0
       ceiling = .infinity
     } else if inTouch, !bot.isAway {

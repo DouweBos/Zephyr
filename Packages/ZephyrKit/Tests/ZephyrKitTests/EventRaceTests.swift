@@ -68,15 +68,19 @@ struct EventRaceTests {
     #expect(field.bots.allSatisfy { [.b, .c, .d].contains($0.category) })
     // The worlds draw fifteen of them.
     #expect(field.drawn.count == GroupRide.maxBots)
-    // You start a third of the way back.
+    // The pen lines up round you: as many ahead as behind, rows across the road, nobody far off.
     let ahead = field.bots.filter { $0.distance > field.you.distance }.count
-    #expect(ahead >= 10 && ahead <= 16)
+    let behind = field.bots.filter { $0.distance < field.you.distance }.count
+    #expect(abs(ahead - behind) <= 4)
+    #expect(field.bots.allSatisfy { abs($0.distance - field.you.distance) <= 8 * GroupRide.penRowM })
+    #expect(Set(field.bots.map(\.lane)).count >= 3)
   }
 
   @Test func theRollOutIsNeutralAndTheBunchRacesAtAboutFTP() throws {
     let race = Self.bunchRace
-    // The roll-out at 2 W/kg, or your pace if you're ahead, then the race's pace and its surges.
-    #expect(race.pace.prefix(20).allSatisfy { $0 <= max(GroupRide.rollOutWkg, 230 * 0.97 / 72) + 0.001 })
+    // The roll-out under its ceiling, or your pace if you're ahead, then the race's pace and its surges.
+    let fieldWkg = try #require(race.group.run?.fieldWkg)
+    #expect(race.pace.prefix(20).allSatisfy { $0 <= max(fieldWkg * GroupRide.rollOutShare, 230 * 0.97 / 72) + 0.001 })
     #expect((race.pace.max() ?? 0) > (race.pace.dropFirst(120).min() ?? 0) * 1.2)
     // The riders who finished in the bunch rode it near FTP by NP: what a half-hour race costs [Events E1].
     let run = try #require(race.group.run)
@@ -84,6 +88,30 @@ struct EventRaceTests {
     let intensity = finishers.compactMap { bot in TrainingLoad.normalizedPower(race.power[bot.id] ?? []).map { $0 / bot.ftp } }.sorted()
     let median = intensity[intensity.count / 2]
     #expect(median > 0.9 && median < 1.12)
+  }
+
+  @Test func theRollOutHoldsItsSpeedOnTheFlatAndKeepsMovingUpAClimb() throws {
+    // On the flat the front rolls out at about 30 km/h.
+    var flat = Race(routeID: "polder-loop", laps: 1)
+    flat.ride(limit: 60) { _ in 150 }
+    let front = try #require(flat.group.pacePartner)
+    #expect(abs(front.speed - GroupRide.rollOutSpeed) < 1.5)
+    // Starting on the Alpe's slopes it rides well over the old 2 W/kg, under the field's threshold.
+    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let foot = try #require(route.segments.first { $0.segment.kind == .climb }).startM + 600
+    let event = RideEvent(id: "climb", kind: .race, name: "Test", start: .now, routeID: route.id, laps: 1, fieldSize: 20)
+    var group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: 230, at: foot, seed: 3)
+    var distance = foot, speed = 0.0
+    let physics = RidePhysics(riderKg: 72)
+    for _ in 0..<600 {
+      group.step(route: route, distance: distance, speed: speed, power: 150, dt: 0.1)
+      speed = physics.advance(speed: speed, power: 150, grade: route.smoothedGrade(at: distance), draft: group.you.draft, dt: 0.1)
+      distance += speed * 0.1
+    }
+    let climber = try #require(group.pacePartner)
+    let run = try #require(group.run)
+    #expect(climber.power / climber.kg > 2.1)
+    #expect(climber.power / climber.kg <= run.fieldWkg * GroupRide.rollOutShare * 1.05)
   }
 
   @Test func attackingInTheRollOutDoesNotGoClear() throws {

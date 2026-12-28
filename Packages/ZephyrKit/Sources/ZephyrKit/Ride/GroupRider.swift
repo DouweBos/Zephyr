@@ -40,6 +40,8 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   public internal(set) var reserve: Double
   /// The pace partner's W/kg, held whatever the group does, and the pace they're named for (their kit's colour).
   public internal(set) var holdWattsPerKg: Double?
+  /// A speed held instead (m/s), with `holdWattsPerKg` its ceiling: a race's neutral roll-out.
+  public internal(set) var holdSpeed: Double?
   public internal(set) var partnerPace: PacePartner.Pace?
 
   /// Share of FTP they ride alone on the flat.
