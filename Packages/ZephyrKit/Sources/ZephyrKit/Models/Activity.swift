@@ -101,6 +101,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var eventResult: EventResult?
   /// Zephyr Ride's virtual gears: each second the gear changed, from the first second it set the trainer.
   public var gearChanges: [GearChange]?
+  /// What supplied the power of a ride recorded in Zephyr: the trainer or a power meter.
+  public var powerSource: PowerSource?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -145,6 +147,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
     case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult, gearChanges
+    case powerSource
   }
 
   public init(from decoder: Decoder) throws {
@@ -178,6 +181,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     workoutID = try c.decodeIfPresent(String.self, forKey: .workoutID)
     eventResult = try c.decodeIfPresent(EventResult.self, forKey: .eventResult)
     gearChanges = try c.decodeIfPresent([GearChange].self, forKey: .gearChanges)
+    powerSource = try c.decodeIfPresent(PowerSource.self, forKey: .powerSource)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

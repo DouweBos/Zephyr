@@ -31,7 +31,7 @@ struct ZephyrApp: App {
     var body: some Scene {
         #if os(macOS)
         WindowGroup("Zephyr", id: "main") {
-            main.environment(updater).environment(remote).frame(minWidth: 820, minHeight: 600)
+            main.environment(updater).environment(remote).frame(minWidth: 820, minHeight: 600).modifier(OpensSettingsAtLaunch())
         }
             .defaultSize(width: 1120, height: 780)
             .commands { ZephyrCommands(app: app, updater: updater) }

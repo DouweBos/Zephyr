@@ -96,7 +96,7 @@ final class AppSession {
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
             account: AccountStore(auth: auth, api: api, fitDirectory: AccountStore.livePendingFITDirectory),
-            trainer: BluetoothTrainer(),
+            trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter),
             isMock: false)
     }
 
@@ -121,7 +121,7 @@ final class AppSession {
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
                                   fitDirectory: fitDirectory),
-            trainer: MockTrainer(),
+            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
             isMock: true)
         session.account.readSession()
         session.accountChanged()

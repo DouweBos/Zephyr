@@ -69,7 +69,7 @@ final class RideViewModel {
     func tick() {
         guard phase == .riding else { return }
         if !player.isPaused {
-            recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
+            recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource)
             recent = (recent + [metrics.power ?? 0]).suffix(3)
             displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)

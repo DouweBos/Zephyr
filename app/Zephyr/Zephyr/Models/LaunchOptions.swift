@@ -26,6 +26,10 @@ enum LaunchOptions {
     /// `-ZephyrPacePartner recovery|endurance|tempo|sweetSpot` rides `-ZephyrRoute` with that pace partner.
     static var pacePartner: PacePartner.Pace? { defaults.string(forKey: "ZephyrPacePartner").flatMap(PacePartner.Pace.init(rawValue:)) }
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
+    /// `-ZephyrMockSensors YES`: the mock trainer, power meter and cadence sensor start paired (and every mock ride pairs them).
+    static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }
+    /// `-ZephyrSettingsPage sensors` opens Settings' Trainer and sensors page.
+    static var settingsPage: String? { defaults.string(forKey: "ZephyrSettingsPage") }
     static var rideWorkout: String? { defaults.string(forKey: "ZephyrRideWorkout") }
     /// `-ZephyrRideSpeed <n>` (Debug, mock only) runs Zephyr Ride and the mock trainer n times faster, to ride a whole
     /// workout in minutes.
@@ -103,6 +107,8 @@ enum ZephyrPreferences {
         static let descentFeel = "ZephyrDescentFeel"
         static let steadyClimb = "ZephyrSteadyClimb"
         static let virtualShifting = "ZephyrVirtualShifting"
+        /// A paired power meter supplies ride power (on unless turned off).
+        static let usesPowerMeter = "ZephyrUsesPowerMeter"
     }
 
     static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
@@ -117,6 +123,8 @@ enum ZephyrPreferences {
         defaults.set(feel.steadyClimb, forKey: Key.steadyClimb)
         defaults.set(feel.virtualShifting, forKey: Key.virtualShifting)
     }
+
+    static var usesPowerMeter: Bool { UserDefaults.standard.object(forKey: Key.usesPowerMeter) as? Bool ?? true }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.

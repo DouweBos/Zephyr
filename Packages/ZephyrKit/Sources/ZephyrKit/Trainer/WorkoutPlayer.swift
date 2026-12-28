@@ -217,16 +217,26 @@ public struct RideRecorder: Sendable {
   public private(set) var cadence: [Double] = []
   public private(set) var distance: [Double] = []
   public private(set) var altitude: [Double] = []
+  /// Seconds of power each source supplied; the ride is credited to the one that supplied most.
+  public private(set) var powerSeconds: [PowerSource: Int] = [:]
   public let startDate: Date
 
   public init(startDate: Date = .now) {
     self.startDate = startDate
   }
 
-  public mutating func record(power: Double?, heartRate: Double?, cadence: Double?) {
+  public mutating func record(power: Double?, heartRate: Double?, cadence: Double?, source: PowerSource? = nil) {
     self.power.append(power ?? 0)
     self.heartRate.append(heartRate ?? 0)
     self.cadence.append(cadence ?? 0)
+    if let source, power != nil { powerSeconds[source, default: 0] += 1 }
+  }
+
+  /// The source that supplied most of the ride's power (the trainer on a tie, as the one a meter fell back to).
+  public var powerSource: PowerSource? {
+    powerSeconds.max { a, b in
+      a.value != b.value ? a.value < b.value : (a.key.kind == .trainer ? 1 : 0, a.key.name) < (b.key.kind == .trainer ? 1 : 0, b.key.name)
+    }?.key
   }
 
   /// Where on the road the rider is this second, for rides in a world; recorded alongside `record(power:…)`.
@@ -251,7 +261,9 @@ public struct RideRecorder: Sendable {
       maxHeartRate: hasHR ? heartRate.max() : nil,
       avgCadence: hasCadence ? average(cadence.filter { $0 > 0 }) : nil,
       kilojoules: power.reduce(0, +) / 1000, streams: streams, plannedSessionID: sessionID)
-    return TrainingLoad.score(base, ftp: ftp, profile: profile).0
+    var scored = TrainingLoad.score(base, ftp: ftp, profile: profile).0
+    scored.powerSource = powerSource
+    return scored
   }
 
   /// A lap from each mark (seconds into the ride) to the next, the first from the start, with its average power and

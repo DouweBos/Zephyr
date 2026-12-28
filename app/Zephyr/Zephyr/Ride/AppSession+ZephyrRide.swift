@@ -122,6 +122,10 @@ extension AppSession {
         }
         guard isMock, let mock = trainer as? MockTrainer else { return }
         mock.connect(MockTrainer.kickr)
+        if LaunchOptions.mockSensors {
+            mock.connect(MockTrainer.powerMeter)
+            mock.connect(MockTrainer.cadence)
+        }
         zephyrRide?.start()
         #if DEBUG
         if let script = LaunchOptions.rideScript { await play(script) }

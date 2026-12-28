@@ -97,3 +97,18 @@ struct FITEncoderTests {
     #expect(file.all(19).count == 1 && file.all(19).first?[15] == 0xFF)
   }
 }
+
+extension FITEncoderTests {
+  @Test func thePowerSourceIsWrittenAsADeviceInfo() throws {
+    var activity = ride()
+    activity.powerSource = PowerSource(kind: .powerMeter, name: "Assioma DUO 4C2E")
+    let data = FITEncoder.encode(activity)
+    let device = try #require(try Reader(data).all(23).first)
+    #expect(device[0] == 1 && device[1] == 2 && device[25] == 3, "a Bluetooth bike power meter")
+    #expect(data.range(of: Data("Assioma DUO 4C2E".utf8)) != nil)
+    activity.powerSource = PowerSource(kind: .trainer, name: "KICKR CORE 5A1B")
+    #expect(try Reader(FITEncoder.encode(activity)).all(23).first?[1] == 7, "a Bluetooth bike trainer")
+    #expect(try Reader(FITEncoder.encode(ride())).all(23).isEmpty)
+    #expect(try Reader(data).all(20).count == 600)
+  }
+}

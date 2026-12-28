@@ -4,6 +4,7 @@ import Foundation
 /// intervals.icu take as an upload. One record a second with power, heart rate, cadence, distance and altitude when
 /// recorded, a lap per lap marked (one for the whole ride otherwise), a cycling session and the activity. Virtual gear
 /// changes go in as rear gear change events, the gear as the rear gear number with no tooth count (virtual gears have none).
+/// The power source is a device info message: a Bluetooth bike trainer or bike power meter, by name.
 public enum FITEncoder {
   /// FIT time counts from 1989-12-31 00:00 UTC.
   static let epochOffset: TimeInterval = 631_065_600
@@ -21,6 +22,12 @@ public enum FITEncoder {
     writer.data(.fileID, [.u8(4), .u16(255), .u16(1), .u32(1), .u32(start)])
     writer.define(.event, [(253, .uint32), (0, .enumeration), (1, .enumeration)])
     writer.data(.event, [.u32(start), .u8(0), .u8(0)])
+
+    if let source = activity.powerSource {
+      writer.define(.deviceInfo, [(253, .uint32), (0, .uint8), (1, .uint8), (2, .uint16), (25, .enumeration), (27, .string)])
+      writer.data(.deviceInfo, [.u32(start), .u8(1), .u8(source.kind == .trainer ? 7 : 2), .u16(255), .u8(3),
+                                .text(source.name)])
+    }
 
     writer.define(.record, [(253, .uint32), (7, .uint16), (3, .uint8), (4, .uint8), (5, .uint32), (2, .uint16)])
     // Event 43 (rear_gear_change), type 3 (marker); data packs rear_gear_num in its low byte, the other gear bytes 0 (invalid).
@@ -102,7 +109,7 @@ public enum FITEncoder {
 
 extension FITEncoder {
   enum Message: UInt16 {
-    case fileID = 0, session = 18, lap = 19, record = 20, event = 21, activity = 34
+    case fileID = 0, session = 18, lap = 19, record = 20, event = 21, deviceInfo = 23, activity = 34
     var local: UInt8 {
       switch self {
       case .fileID: 0
@@ -111,14 +118,17 @@ extension FITEncoder {
       case .lap: 3
       case .session: 4
       case .activity: 5
+      case .deviceInfo: 7
       }
     }
   }
 
   enum BaseType: UInt8 {
-    case enumeration = 0x00, uint8 = 0x02, uint16 = 0x84, uint32 = 0x86, uint32z = 0x8C
+    /// Strings are written in a fixed 20 bytes, null-padded.
+    case enumeration = 0x00, uint8 = 0x02, uint16 = 0x84, uint32 = 0x86, uint32z = 0x8C, string = 0x07
     var size: UInt8 {
       switch self {
+      case .string: 20
       case .enumeration, .uint8: 1
       case .uint16: 2
       case .uint32, .uint32z: 4
@@ -127,7 +137,7 @@ extension FITEncoder {
   }
 
   enum Value {
-    case u8(UInt8), u16(UInt16), u32(UInt32)
+    case u8(UInt8), u16(UInt16), u32(UInt32), text(String)
   }
 
   struct Writer {
@@ -148,6 +158,14 @@ extension FITEncoder {
         case .u8(let v): body.append(v)
         case .u16(let v): append(v)
         case .u32(let v): append(v)
+        case .text(let v):
+          // Whole characters only, leaving room for the terminating null.
+          var utf8: [UInt8] = []
+          for character in v {
+            guard utf8.count + character.utf8.count <= 19 else { break }
+            utf8 += Array(character.utf8)
+          }
+          body.append(contentsOf: utf8 + Array(repeating: 0, count: 20 - utf8.count))
         }
       }
     }

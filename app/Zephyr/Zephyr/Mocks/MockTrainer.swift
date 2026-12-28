@@ -1,7 +1,9 @@
 // Mocks/MockTrainer.swift
 // Zephyr
 //
-// A trainer that rides itself: power chases the ERG target with a little noise, heart rate lags behind.
+// A trainer that rides itself: power chases the ERG target with a little noise, heart rate lags behind. A mock power
+// meter reads 3% above the trainer (its drivetrain loss) and a mock cadence sensor counts crank turns, both through
+// ZephyrKit's `RideSensors` as the real ones are, so power match and the sensor roles can be ridden without hardware.
 
 import Foundation
 import Observation
@@ -15,7 +17,12 @@ final class MockTrainer: TrainerControlling {
     private(set) var devices: [TrainerDevice] = []
     private(set) var metrics = TrainerMetrics()
     private(set) var connectedHeartRate: String?
+    private(set) var connectedPowerMeter: String?
+    private(set) var connectedCadence: String?
+    var usesPowerMeter: Bool { sensors.usesPowerMeter }
+    /// The ERG target the ride asked for, and what the trainer was told after power match.
     @ObservationIgnored private(set) var target: Int?
+    @ObservationIgnored private(set) var trainerTarget: Int?
     @ObservationIgnored private(set) var grade: Double?
     @ObservationIgnored private(set) var crr: Double?
     /// The last road feel asked for, so tests can read it; the mock KICKR can't shake, like the real one.
@@ -26,9 +33,21 @@ final class MockTrainer: TrainerControlling {
     @ObservationIgnored private(set) var simulationWrites = 0
     @ObservationIgnored private(set) var draftWrites = 0
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var sensors = RideSensors()
+    /// The mock's own clock, in ride seconds, so a sped-up ride's dropouts and smoothing run at ride pace.
+    @ObservationIgnored private(set) var clock: TimeInterval = 0
+    @ObservationIgnored private var trainerPower = 0.0
+    @ObservationIgnored private var crank = CrankEvent(revolutions: 0, eventTime: 0)
+    /// Off, the power meter stops sending (a flat battery), as `meter off` in a ride script.
+    @ObservationIgnored var meterSends = true
 
-    init(connected: Bool = false) {
+    init(connected: Bool = false, sensors: Bool = false, usesPowerMeter: Bool = true) {
+        self.sensors.usesPowerMeter = usesPowerMeter
         if connected { connect(Self.kickr) }
+        if sensors {
+            connect(Self.powerMeter)
+            connect(Self.cadence)
+        }
     }
 
     /// ERG target changes and every SIM grade written (the director sends only real changes), so a live ride's handover
@@ -37,10 +56,20 @@ final class MockTrainer: TrainerControlling {
 
     static let kickr = TrainerDevice(id: UUID(), name: "KICKR CORE 5A1B", kind: .trainer)
     static let strap = TrainerDevice(id: UUID(), name: "HRM-Pro", kind: .heartRate)
+    static let powerMeter = TrainerDevice(id: UUID(), name: "Assioma DUO 4C2E", kind: .powerMeter)
+    static let cadence = TrainerDevice(id: UUID(), name: "Wahoo CADENCE 81F0", kind: .cadence)
+    /// The mock meter reads this much more than the trainer, as pedals do above a direct-drive trainer.
+    static let drivetrainLoss = 0.03
+
+    func setUsesPowerMeter(_ on: Bool) {
+        sensors.usesPowerMeter = on
+        resend()
+        publish()
+    }
 
     func startScan() {
         state = .scanning
-        devices = [Self.kickr, Self.strap]
+        devices = [Self.kickr, Self.powerMeter, Self.cadence, Self.strap]
     }
 
     func stopScan() {
@@ -48,13 +77,22 @@ final class MockTrainer: TrainerControlling {
     }
 
     func connect(_ device: TrainerDevice) {
-        if device.kind == .heartRate {
+        switch device.kind {
+        case .heartRate:
             connectedHeartRate = device.name
             return
+        case .powerMeter:
+            connectedPowerMeter = device.name
+            if case .connected = state { return }
+        case .cadence:
+            connectedCadence = device.name
+            return
+        case .trainer:
+            break
         }
-        state = .connected(device.name)
+        state = .connected(device.kind == .trainer ? device.name : connectedPowerMeter ?? device.name)
         connectedHeartRate = Self.strap.name
-        metrics = TrainerMetrics(power: 0, cadence: 0, heartRate: 92, speedKph: 0)
+        if task == nil { metrics = TrainerMetrics(power: 0, cadence: 0, heartRate: 92, speedKph: 0) }
         task?.cancel()
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -66,20 +104,29 @@ final class MockTrainer: TrainerControlling {
 
     func disconnect() {
         task?.cancel()
+        task = nil
         state = .idle
         connectedHeartRate = nil
+        connectedPowerMeter = nil
+        connectedCadence = nil
+        sensors = RideSensors(usesPowerMeter: sensors.usesPowerMeter)
     }
 
     func setTargetPower(_ watts: Int?) {
-        if watts != target || grade != nil { Self.log.notice("erg \(watts.map(String.init) ?? "off", privacy: .public) W") }
+        let changed = watts != target || grade != nil
         target = watts
         grade = nil
+        trainerTarget = sensors.setTarget(watts, at: clock)
+        guard changed else { return }
+        let matched = trainerTarget.flatMap { $0 == watts ? nil : " (trainer \($0) W)" } ?? ""
+        Self.log.notice("erg \(watts.map(String.init) ?? "off", privacy: .public) W\(matched, privacy: .public)")
     }
 
     /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
     func setSimulation(grade: Double, crr: Double) {
         Self.log.notice("sim \(String(format: "%.1f", grade * 100), privacy: .public)% crr \(crr, privacy: .public)")
         target = nil
+        trainerTarget = sensors.setTarget(nil, at: clock)
         self.grade = grade
         self.crr = crr
         simulationWrites += 1
@@ -103,11 +150,35 @@ final class MockTrainer: TrainerControlling {
     /// The mock rider's effort on the flat off ERG (`watts <n>` in a ride script).
     var baseWatts = 200.0
 
-    private func step() {
-        let goal = Double(target ?? Int(baseWatts + (grade ?? 0) * 1500))
-        let power = (metrics.power ?? 0) + (goal - (metrics.power ?? 0)) * 0.35 + Double.random(in: -8...8)
-        let hr = (metrics.heartRate ?? 90) + ((95 + power * 0.28) - (metrics.heartRate ?? 90)) / 20
-        metrics = TrainerMetrics(power: max(0, power).rounded(), cadence: (88 + Double.random(in: -3...3)).rounded(),
-                                 heartRate: hr.rounded(), speedKph: (power / 8.5).rounded())
+    /// Half a ride second: the trainer moves toward its target, then each paired sensor reports.
+    func step() {
+        clock += 0.5
+        let goal = Double(trainerTarget ?? Int(baseWatts + (grade ?? 0) * 1500))
+        trainerPower = max(0, trainerPower + (goal - trainerPower) * 0.35 + Double.random(in: -8...8))
+        let rpm = 88 + Double.random(in: -3...3)
+        sensors.trainer(power: trainerPower.rounded(), cadence: rpm.rounded(), at: clock)
+        // One crank turn a report, timed at the cadence ridden.
+        crank = CrankEvent(revolutions: crank.revolutions &+ 1, eventTime: crank.eventTime &+ UInt16((60 / rpm * 1024).rounded()))
+        if connectedPowerMeter != nil, meterSends {
+            let meter = CyclingPower.Measurement(power: (trainerPower * (1 + Self.drivetrainLoss)).rounded(), crank: crank)
+            sensors.powerMeter(meter, at: clock)
+        }
+        if connectedCadence != nil { sensors.cadenceSensor(.init(crank: crank), at: clock) }
+        resend()
+        publish()
+    }
+
+    private func resend() {
+        guard let watts = sensors.resend(at: clock) else { return }
+        trainerTarget = watts
+        Self.log.notice("power match \(self.target ?? 0, privacy: .public) W → trainer \(watts, privacy: .public) W")
+    }
+
+    private func publish() {
+        let hr = metrics.heartRate ?? 90, power = metrics.power ?? trainerPower
+        metrics = TrainerMetrics(sensors, at: clock, trainer: Self.kickr.name, powerMeter: connectedPowerMeter,
+                                 heartRate: (hr + ((95 + power * 0.28) - hr) / 20).rounded(), speedKph: (trainerPower / 8.5).rounded())
+        metrics.power = metrics.power?.rounded()
+        metrics.cadence = metrics.cadence?.rounded()
     }
 }

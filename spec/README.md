@@ -140,6 +140,7 @@ Close gaps continuously:
 - [Segments](engine/segments.md)
 - [Progression](engine/progression.md)
 - [Events](engine/events.md)
+- [Power match and sensors](engine/power-match.md)
 
 ### Components
 

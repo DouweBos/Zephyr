@@ -4,7 +4,7 @@ Onboarding after the first sign-in (focus, time, equipment, the rider) builds th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md)<br>
+**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -26,11 +26,12 @@ Settings, a grouped form:
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
 3. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
-4. Appearance: System, Light, Dark.
-5. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
-6. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
-7. Mac: Updates, with beta channel and Check for Updates.
-8. Show onboarding again, and the version.
+4. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source. (observed)
+5. Appearance: System, Light, Dark.
+6. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
+7. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
+8. Mac: Updates, with beta channel and Check for Updates.
+9. Show onboarding again, and the version.
 
 ## States
 
@@ -55,6 +56,7 @@ Status: observed
 - [Mac] [iPhone] Given signed out, when anything changes, then it stays on this device. test `SyncTests.swift#signedOutChangesStayLocal`
 - [Mac] [iPhone] Given signed in, when Zephyr comes back to the foreground at least 30 seconds after the last sync, then it syncs. no coverage: scene phase isn't driven in unit tests (confirmed by @DouweBos)
 - [Mac] [iPhone] Given Settings, when it shows, then every section is present. preview `Settings`
+- [Mac] [iPhone] Given Trainer and sensors, when it opens, then the pairing card shows on its own page. preview `Trainer and sensors` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 
 ## Interactions
@@ -89,5 +91,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`

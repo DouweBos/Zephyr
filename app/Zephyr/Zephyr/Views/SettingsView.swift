@@ -1,7 +1,8 @@
 // Views/SettingsView.swift
 // Zephyr
 //
-// Account and sync, then (signed in) training, the rider, weather limits, connections (iPhone), appearance and updates (Mac).
+// Account and sync, then (signed in) training, the rider, weather limits, connections (iPhone), trainer and sensors,
+// appearance and updates (Mac).
 
 import SwiftUI
 import ZephyrKit
@@ -9,6 +10,7 @@ import ZephyrKit
 struct SettingsView: View {
     @Environment(AppSession.self) private var app
     @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+    @State private var showsSensors = LaunchOptions.settingsPage == "sensors"
 
     private var profile: Binding<AthleteProfile> {
         Binding(get: { app.training.profile }, set: { new in app.training.updateProfile { $0 = new } })
@@ -39,6 +41,11 @@ struct SettingsView: View {
                     NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
                 } }
                 #endif
+                Section("Trainer and sensors") {
+                    NavigationLink { SensorSettingsView() } label: {
+                        Label("Trainer and sensors", systemImage: "dot.radiowaves.left.and.right")
+                    }
+                }
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
                         Text("System").tag("system")
@@ -59,6 +66,7 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $showsSensors) { SensorSettingsView() }
         }
     }
 }
