@@ -153,6 +153,16 @@ nonisolated final class AeoliaLand: Sendable {
     return h
   }
 
+  /// How much a point lies on a sea cliff's face or brink (0 to 1): near a cliff stretch of the coast.
+  func seaCliff(x: Double, y: Double) -> Double {
+    let inland = inland(x: x, y: y)
+    guard inland < 170, inland > -40 else { return 0 }
+    let (_, edge, t) = coast.shape.signedDistance(x, y)
+    let next = (edge + 1) % coast.kinds.count
+    let steep = (coast.kinds[edge] == .cliff ? 1 - t : 0) + (coast.kinds[next] == .cliff ? t : 0)
+    return steep * smoothstep(170, 100, inland)
+  }
+
   /// The grid's shape and its fine detail, before the channels.
   func ground(x: Double, y: Double) -> Double {
     guard grid.contains(x, y) else { return Self.seabed }

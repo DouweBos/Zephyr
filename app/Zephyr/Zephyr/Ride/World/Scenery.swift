@@ -235,9 +235,12 @@ nonisolated enum Scenery {
         Landmark.aeolia.contains { $0.kind.footprintM > 0 && abs($0.x - x) < $0.kind.footprintM + 9 && abs($0.y - y) < $0.kind.footprintM + 9 }
     }
 
-    /// In the glade round a landmark, kept clear of trees so it can be seen from the road.
+    /// In the glade round a landmark, kept clear of trees so it can be seen from the road; the lighthouse's headland is
+    /// open turf and rock out to its cliff.
     static func inGlade(x: Double, y: Double) -> Bool {
-        Landmark.aeolia.contains { $0.kind.footprintM > 0 && hypot($0.x - x, $0.y - y) < $0.kind.footprintM * 2 + 25 }
+        Landmark.aeolia.contains {
+            $0.kind.footprintM > 0 && hypot($0.x - x, $0.y - y) < ($0.kind == .lighthouse ? 75 : $0.kind.footprintM * 2 + 25)
+        }
     }
 
     static func slopeAt(x: Double, y: Double, h: Double, map: WorldMap) -> Double {
@@ -346,6 +349,25 @@ nonisolated enum Scenery {
             let transform = place(mark.x, mark.y, h, turn: Float(mark.heading), scale: 1)
             out.place(model.kind, variant: variant, model.variants[variant], transform: transform)
             if mark.kind == .kilometreBoard { kilometreNumbers(mark, transform, into: &out) }
+            if mark.kind == .lighthouse { headlandRocks(mark, map: map, into: &out) }
+        }
+    }
+
+    /// Granite breaking through the turf round the lighthouse and down its cliff to boulders in the surf at the foot.
+    static func headlandRocks(_ mark: Landmark, map: WorldMap, into out: inout SceneryMeshes) {
+        var rng = SeededRandom(seed: 0x11_6407)
+        for k in 0..<70 {
+            let angle = Double.random(in: 0..<(2 * .pi), using: &rng)
+            // A few close round the tower's foot, the rest strewn seaward down the slope.
+            let r = k < 10 ? Double.random(in: 5...12, using: &rng) : Double.random(in: 10...140, using: &rng)
+            let x = mark.x + cos(angle) * r, y = mark.y + sin(angle) * r, h = map.height(x: x, y: y)
+            let fall = hypot(map.height(x: x + 4, y: y) - map.height(x: x - 4, y: y), map.height(x: x, y: y + 4) - map.height(x: x, y: y - 4)) / 8
+            // Outcrops where the ground breaks away and on the cliff top, boulders at the waterline; none out at sea.
+            guard h > -0.8, k < 10 || fall > 0.35 || h < 3, (map.nearestRoad(x: x, y: y)?.roadsideM ?? 99) > 10 else { continue }
+            let v = k % rocks.count, size = Float.random(in: h < 3 ? 1.2...3.2 : 1.0...2.6, using: &rng)
+            var m = place(x, y, h - Double(size) * 0.35, turn: Float(angle * 3), scale: size)
+            m.columns.1 *= Float.random(in: 0.6...1.1, using: &rng)
+            out.place(.rock, variant: v, rocks[v], transform: m)
         }
     }
 

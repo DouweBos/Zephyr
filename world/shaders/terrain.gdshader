@@ -29,7 +29,7 @@ const vec2 PASTURE_TROUGH = vec2(52.0, 14.0);
 // Aeolia's regions from Zephyr (Look.land_cover): dunes, marsh, heath and vineyard weights over the rect's x, -z.
 uniform sampler2D land_cover : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
-// The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward.
+// The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward; sea cliffs in green, bare rock.
 uniform sampler2D lakeshore : hint_default_black, filter_linear, repeat_disable;
 uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
 uniform vec3 reed : source_color = vec3(0.37, 0.42, 0.19);
@@ -234,6 +234,9 @@ void fragment() {
 	// Where the map says rock the ground is all broken stone (the Ventoux's moonscape), a few tufts holding on.
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
 		+ alpine * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
+	// Sea cliffs break to bare rock wherever the ground falls away, the turf holding on along their brink.
+	float sea_cliff = island ? 0.0 : texture(lakeshore, lc_uv).g;
+	rockiness = max(rockiness, sea_cliff * smoothstep(0.07, 0.15, slope + (mid - 0.5) * 0.08 + (fine - 0.5) * 0.06));
 	color = mix(color, rock, rockiness);
 	color = mix(color, vec3(luma(rock)) * vec3(1.45, 1.45, 1.5), scree * (1.0 - rockiness));
 	vec3 scree_bump = steep ? triplanar(rock_normal, world_pos, face_n, 6.0, vec2(0.0)) : texture(rock_normal, p / 6.0).rgb;
@@ -255,6 +258,16 @@ void fragment() {
 	beach *= (1.0 - marsh) * (1.0 - polder);
 	color = mix(color, texture(sand_albedo, p / 4.0).rgb, beach);
 	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, beach);
+	// Surf where the sea meets the shore: dark wet ground just above the water, broken white foam washing up and back
+	// over it, highest against rock where the swell breaks; none on the marsh, the polders or a lake's or river's bank.
+	float sea_edge = (1.0 - marsh) * (1.0 - polder) * smoothstep(-0.3, 0.05, world_pos.y);
+	float reach = mix(0.35, 1.3, smoothstep(0.1, 0.5, slope));
+	float swash = (sin(TIME * 0.7 + dot(p, vec2(0.031, 0.047)) + noise(p * 0.05) * 5.0) * 0.5 + 0.5) * reach * 0.6;
+	float wet_band = smoothstep(reach * 1.6, 0.0, world_pos.y) * sea_edge;
+	color *= mix(1.0, 0.55, wet_band * (1.0 - beach * 0.4));
+	float foam_noise = noise(p * vec2(0.9, 0.9) + vec2(TIME * 0.15, 0.0)) * 0.6 + noise(p * 3.1 - TIME * 0.2) * 0.4;
+	float foam = smoothstep(reach * 0.45 + swash, swash * 0.6, world_pos.y) * smoothstep(0.38, 0.62, foam_noise) * sea_edge;
+	color = mix(color, vec3(0.82, 0.85, 0.86), foam * 0.9);
 	// Bare earth against the road's edge, then worn grass.
 	float roadside = mod(UV.x, 100.0);
 	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach) * (1.0 - rockiness * 0.7);

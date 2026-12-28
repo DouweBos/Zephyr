@@ -24,6 +24,13 @@ struct LandCoverTests {
         #expect(message.count == 5 + 20 + cover.width * cover.height * 8)
     }
 
+    @Test func theSeaCliffsAreMarkedForRock() throws {
+        let light = try #require(Landmark.aeolia.first { $0.kind == .lighthouse })
+        #expect(cover.seaCliff(x: light.x, y: light.y - 50) > 0.8, "the cliff under the lighthouse")
+        #expect(cover.seaCliff(x: -10_900, y: -5600) == 0, "the polder's dyke is no cliff")
+        #expect(cover.seaCliff(x: 0, y: -2500) == 0, "Market Square is inland")
+    }
+
     @Test func theStillmeresShoreIsMarkedAlongLakesideRoad() throws {
         let road = try #require(WorldMap.aeolia.roads.first { $0.name == "Lakeside Road" })
         let middle = road.samples[road.samples.count / 2]

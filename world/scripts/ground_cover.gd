@@ -502,6 +502,9 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
 	# Beaches lie below 3 m, but polders are fields down to their ditches.
 	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
+	# A sea cliff's face is bare rock (the terrain shader's sea_cliff), only its brink turfed.
+	if normal.y < 0.93 and uv.y >= 0.0 and Look.sea_cliff_at(x, z) > 0.4:
+		return []
 	# A climb island's rock (the Ventoux's moonscape) grows next to nothing, its snow nothing.
 	if uv.y < 0.0:
 		var zones := floorf(-uv.y - 1.0 + 0.001)

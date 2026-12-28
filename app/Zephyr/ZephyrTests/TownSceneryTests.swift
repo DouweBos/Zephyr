@@ -38,6 +38,21 @@ struct TownSceneryTests {
         #expect(fronts.count >= 6, "the terrace mixes its fronts")
     }
 
+    @Test func theLighthouseStandsAmongRocksOnOpenTurf() throws {
+        let light = try #require(Landmark.aeolia.first { $0.kind == .lighthouse })
+        let near = tiles(round: light.x, light.y, reach: 160).flatMap(\.instances).filter {
+            let p = position($0.transform)
+            return hypot(p.x - light.x, p.y - light.y) < 150
+        }
+        let rocks = near.filter { $0.kind == .rock }.count
+        let trees = near.filter { [.broadleaf, .conifer, .poplar].contains($0.kind) && {
+            let p = position($0.transform)
+            return hypot(p.x - light.x, p.y - light.y) < 70
+        }($0) }.count
+        #expect(rocks >= 12, "\(rocks) rocks on the headland")
+        #expect(trees == 0, "\(trees) trees round the lighthouse")
+    }
+
     @Test func harboursHaveQuays() throws {
         for id in ["havenmouth", "quay", "north-bay"] {
             let town = try #require(map.junction(id))

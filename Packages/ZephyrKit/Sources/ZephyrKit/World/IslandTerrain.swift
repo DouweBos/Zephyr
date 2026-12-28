@@ -41,6 +41,9 @@ nonisolated public enum IslandTerrain {
     land.lakeDistance(x: x, y: y, beyond: beyond)
   }
 
+  /// How much a point lies on a sea cliff's face or brink (0 to 1).
+  public static func seaCliff(x: Double, y: Double) -> Double { land.seaCliff(x: x, y: y) }
+
   /// The surface of a river, canal or lake at a point, metres; nil on dry land or at sea.
   public static func waterLevel(x: Double, y: Double) -> Double? { land.waterLevel(x: x, y: y) }
 

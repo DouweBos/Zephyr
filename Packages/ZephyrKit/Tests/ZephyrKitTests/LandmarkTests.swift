@@ -26,6 +26,13 @@ struct LandmarkTests {
     }
   }
 
+  @Test func theLighthouseStandsOnItsHeadlandOverTheSea() throws {
+    let light = try #require(Landmark.aeolia.first { $0.kind == .lighthouse })
+    #expect(IslandTerrain.inland(x: light.x, y: light.y) < 110, "the sea is right below it")
+    #expect(world.terrain(x: light.x, y: light.y) > 40, "on the cliff top")
+    #expect(IslandTerrain.seaCliff(x: light.x, y: light.y) > 0.5, "at a sea cliff's brink")
+  }
+
   @Test func boatsFloatInTheHarbours() throws {
     for boat in Landmark.aeolia where boat.kind == .boat {
       #expect(world.terrain(x: boat.x, y: boat.y) < IslandTerrain.seaLevel - 1, "\(boat.name) is aground")

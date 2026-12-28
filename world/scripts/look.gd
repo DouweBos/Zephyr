@@ -190,14 +190,23 @@ static func region_at(x: float, z: float) -> Color:
 
 ## How much a point is open lakeshore (0 to 1), kept to short grass so the lake shows from its road.
 static func lakeshore_at(x: float, z: float) -> float:
+	return _shore_at(x, z).r
+
+
+## How much a point is on a sea cliff (0 to 1), its faces bare rock.
+static func sea_cliff_at(x: float, z: float) -> float:
+	return _shore_at(x, z).g
+
+
+static func _shore_at(x: float, z: float) -> Color:
 	if lakeshore_image == null:
-		return 0.0
+		return Color(0, 0, 0, 0)
 	var size := lakeshore_image.get_size()
 	var i := int((x - land_cover_rect.x) / land_cover_rect.z * size.x)
 	var j := int((-z - land_cover_rect.y) / land_cover_rect.w * size.y)
 	if i < 0 or j < 0 or i >= size.x or j >= size.y:
-		return 0.0
-	return lakeshore_image.get_pixel(i, j).r
+		return Color(0, 0, 0, 0)
+	return lakeshore_image.get_pixel(i, j)
 
 
 ## A photographed surface from Poly Haven: albedo, normal and roughness, laid on by UV or projected from the sides.

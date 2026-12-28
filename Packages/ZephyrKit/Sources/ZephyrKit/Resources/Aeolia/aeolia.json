@@ -584,7 +584,7 @@
     {"kind": "windmill", "name": "Polder Cross mill", "point": [-8.12, -0.22], "heading": 3.1416},
     {"kind": "windmill", "name": "Sluice mill", "point": [-10.15, -4.82], "heading": 0.0},
     {"kind": "windmill", "name": "Corner mill", "point": [-6.42, 3.22], "heading": 1.5708},
-    {"kind": "lighthouse", "name": "Lighthouse Point", "point": [6.68, -7.36], "heading": 0},
+    {"kind": "lighthouse", "name": "Lighthouse Point", "point": [6.68, -7.45], "heading": 0},
     {"kind": "belfry", "name": "St Aeolus", "road": "Market Lane", "fraction": 0.96, "side": 28},
     {"kind": "marketHall", "name": "Market Hall", "road": "River Road", "fraction": 0.05, "side": -22},
     {"kind": "chapel", "name": "Chapel Hill chapel", "road": "Chapel Wall", "fraction": 0.985, "side": 16},

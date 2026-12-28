@@ -3,7 +3,7 @@
 //
 // Aeolia's regions as a picture Zephyr World's terrain shader paints from: sand on the dunes, peat and reed in the marsh, heather
 // on the heath and bare soil between the vines; and a second picture of the open lakeshore (red), kept to short grass so
-// the lake shows from its road. One texel per cell of the design's grid,
+// the lake shows from its road, and the sea cliffs (green), bare rock down their faces. One texel per cell of the design's grid,
 // sent once when Zephyr World connects.
 
 import Foundation
@@ -32,6 +32,11 @@ nonisolated enum LandCover {
             return Double(shore[k * 4]) / 255
         }
 
+        func seaCliff(x: Double, y: Double) -> Double {
+            guard let k = index(x, y) else { return 0 }
+            return Double(shore[k * 4 + 1]) / 255
+        }
+
         private func index(_ x: Double, _ y: Double) -> Int? {
             let i = Int(((x - minX) / step).rounded()), j = Int(((y - minY) / step).rounded())
             guard (0..<width).contains(i), (0..<height).contains(j) else { return nil }
@@ -52,6 +57,7 @@ nonisolated enum LandCover {
                 }
                 let out = IslandTerrain.lakeDistance(x: x, y: y, beyond: shoreM + 100)
                 shore[(j * width + i) * 4] = byte(1 - (out - shoreM) / 60)
+                shore[(j * width + i) * 4 + 1] = byte(IslandTerrain.seaCliff(x: x, y: y))
             }
         }
         return Picture(minX: e.minX, minY: e.minY, step: step, width: width, height: height, texels: texels, shore: shore)
