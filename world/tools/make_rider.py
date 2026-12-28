@@ -15,6 +15,7 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rider_check import back_line  # noqa: E402
 from rider_face import BROWS, brows, cavity, masks, shape_face  # noqa: E402
 from rider_hair import fit_hair, hair, hang, write_sway  # noqa: E402
 from rider_headgear import head_fit, headgear  # noqa: E402
@@ -42,10 +43,12 @@ BODY = {"measure-upperarm-length-decr": 0.5, "measure-lowerarm-length-decr": 1.0
 # The men's shoulders narrowed to about 0.17 of height, forearms and hands shortened; the woman's barely (x- is both sides).
 MEN = {"x-lowerarm-scale-horiz-decr": 0.6, "x-hand-scale-decr": 0.8, "measure-shoulder-dist-decr": 1.0,
        "torso-vshape-decr": 0.5, "torso-scale-horiz-decr": 0.5}
+# The woman keeps a cyclist's flat seat and a compressed chest under her jersey, against MakeHuman's fuller female ones.
 BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.1, "x-upperarm-muscle-decr": 0.3}), dict(MEN),
           {"x-hand-scale-decr": 0.4, "measure-shoulder-dist-decr": 0.2, "x-lowerarm-scale-horiz-incr": 0.2,
-           "measure-napetowaist-dist-decr": 1.0, "torso-scale-vert-decr": 0.5, "measure-waisttohip-dist-decr": 0.5,
-           "measure-waist-circ-incr": 0.3, "buttocks-volume-decr": 0.5, "hip-scale-horiz-decr": 0.4,
+           "measure-napetowaist-dist-decr": 1.0, "torso-scale-vert-decr": 0.25, "measure-waisttohip-dist-decr": 0.5,
+           "measure-waist-circ-incr": 0.3, "buttocks-volume-decr": 1.5, "hip-scale-depth-decr": 0.4, "breast-point-decr": 1.0,
+           "breast-volume-vert-up": 0.6, "breast-trans-up": 0.4, "hip-scale-horiz-decr": 0.4,
            "measure-hips-circ-decr": 0.3},
           dict(MEN, **{"torso-vshape-decr": 0.3})]
 
@@ -78,8 +81,10 @@ def foot(pedal, angle):
 
 # How each body's lean is shared, as a commercial reference rider's back runs: the pelvis rolled forward on the saddle,
 # then one smooth arc to the shoulders with the lower back bending most, so it neither stays upright nor humps at the
-# shoulder blades. The woman's pelvis tips less and her lower back more, flattening her deeper lumbar curve.
-LEANS = [(0.4, [0.28, 0.18, 0.14]), (0.4, [0.28, 0.18, 0.14]), (0.25, [0.43, 0.18, 0.14]), (0.4, [0.28, 0.18, 0.14])]
+# shoulder blades. The woman's pelvis rolls as far and her bend sits at the middle of the lower back (spine_02), which
+# alone flattens MakeHuman's deep female lumbar curve: bent lower, at spine_01, it left a hollow under a jutting seat.
+# Every share flexes forward; a back line check (straight or convex from sacrum to C7) keeps it so.
+LEANS = [(0.4, [0.28, 0.18, 0.14]), (0.4, [0.28, 0.18, 0.14]), (0.4, [0.0, 0.4, 0.2]), (0.4, [0.28, 0.18, 0.14])]
 LEAN = [LEANS[0]]
 # The head: the eyes 22 degrees below level, forward down the road; most of the lift at the base of the neck, so the
 # head comes up over the shoulders rather than hanging forward of them; the shoulders roll a little forward to the bars.
@@ -238,7 +243,7 @@ def orient(rig, name, along, across, first, second):
 def pose(rig):
     # The torso leans until the arms reach the hoods at the body's REACHES, so each body finds its own position on the
     # same bike.
-    best = min(range(20, 86), key=lambda deg: (lean(rig, deg), abs(reach(rig) - REACH[0]))[1])
+    best = min(range(20, 111), key=lambda deg: (lean(rig, deg), abs(reach(rig) - REACH[0]))[1])
     lean(rig, best)
     print("LEAN", best, round(reach(rig), 3))
 
@@ -402,6 +407,11 @@ def build(i, variant):
         poly.use_smooth = True
     hang(body)
     write_sway(body)
+    dip, rise = back_line(body, rig)
+    print("BACK dip %.1f mm, rise %.1f mm" % (dip * 1000, rise * 1000))
+    # A rider's back runs straight or rounds from the saddle to the shoulders; a dip is a swayback.
+    if dip < 0:
+        raise ValueError("body %d's back sags %.1f mm below its sacrum-to-C7 line" % (i, -dip * 1000))
     info = measure_head(body, rig)
     info["female"] = variant["gender"] < 0.5
     info["size"] = SIZES[i]
