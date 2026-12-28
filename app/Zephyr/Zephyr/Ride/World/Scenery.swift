@@ -145,7 +145,9 @@ nonisolated enum Scenery {
         guard roadside > 7.5, !inGlade(x: x, y: y) else { return nil }
         let h = map.terrain(x: x, y: y)
         // Dunes, marsh, heath, vines and hedged fields are placed in their own patterns (RegionScenery).
-        guard h > 3.5, !regionClaims(x: x, y: y, h: h) else { return nil }
+        // The lakeshore is open grazing, so the water shows from its road: a lone tree now and then.
+        guard h > 3.5, !regionClaims(x: x, y: y, h: h),
+              roll < 0.004 || IslandTerrain.lakeDistance(x: x, y: y, beyond: 200) >= LandCover.shoreM else { return nil }
         if let island = map.island(x: x, y: y) {
             return chooseOnIsland(island, x: x, y: y, h: h, roll: roll, pick: pick, slope: slopeAt(x: x, y: y, h: h, map: map),
                                   roadside: roadside)
@@ -162,10 +164,6 @@ nonisolated enum Scenery {
         let slope = slopeAt(x: x, y: y, h: h, map: map)
         if slope > 0.5 || h > 1150 {
             return roll < 0.06 ? .rock(Int(pick * 3), scale: 1.6) : nil
-        }
-        // The lakeshore is open grazing, so the water shows from its road: a lone tree now and then.
-        if IslandTerrain.lakeDistance(x: x, y: y, beyond: 200) < LandCover.shoreM {
-            return roll < 0.004 ? .broadleaf(Int(pick * 997) % 3) : nil
         }
         // Clumps and clearings rather than an even spread, and hedges that come and go along the road.
         let clump = Noise.fbm(x * 0.006, y * 0.006, octaves: 3, seed: 19)

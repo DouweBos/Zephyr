@@ -3,7 +3,8 @@
 //
 // Aeolia's regions as a picture the terrain shader paints from: sand on the dunes, peat and reed in the marsh, heather
 // on the heath and bare soil between the vines; and a second picture of the open lakeshore (red), kept to short grass so
-// the lake shows from its road, and the harbours' paved quaysides (green). One texel per cell of the design's grid, sent once when Zephyr World connects.
+// the lake shows from its road, and the harbours' paved quaysides (green). One texel per cell of the design's grid,
+// sent once when Zephyr World connects.
 
 import Foundation
 import ZephyrKit
