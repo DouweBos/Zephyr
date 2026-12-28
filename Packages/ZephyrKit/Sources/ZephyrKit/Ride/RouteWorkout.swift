@@ -16,6 +16,8 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
   public let hardOnClimbs: Double
   /// Share of the hard-interval seconds ridden on a climb's steady stretches, where the power can stay put.
   public let hardOnSteady: Double
+  /// Share of the easier seconds (warm-up, recoveries, cool-down) ridden on climbs, crawling up them in ERG.
+  public let easyOnClimbs: Double
   /// All-out steps, and how many start on a sprint segment.
   public let sprints: Int
   public let sprintsOnSegments: Int
@@ -32,7 +34,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     self.route = route
     self.startM = startM
     var distance = startM, speed = physics.steadySpeed(power: ftp * 0.6, grade: 0)
-    var hard = 0.0, hardOnClimb = 0.0, hardOnSteadyStretch = 0.0
+    var hard = 0.0, hardOnClimb = 0.0, hardOnSteadyStretch = 0.0, easy = 0.0, easyOnClimb = 0.0
     var placements: [Placement] = []
     var sprints = 0, onSegments = 0
     for step in steps {
@@ -48,13 +50,23 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
         let dt = min(5, step.durationSec - t)
         let fraction = Double(t) / Double(max(1, step.durationSec))
         let target = step.allOut ? 1.5 : step.powerLow + (step.powerHigh - step.powerLow) * fraction
-        speed = physics.advance(speed: speed, power: target * ftp, grade: route.smoothedGrade(at: distance), dt: Double(dt))
+        let grade = route.smoothedGrade(at: distance)
+        let onClimb = route.climb(near: distance, within: 0) != nil
+        // One-second physics inside each step: five-second Euler steps oscillate at climbing speeds and overshoot.
+        var covered = 0.0
+        for _ in 0..<dt {
+          speed = physics.advance(speed: speed, power: target * ftp, grade: grade, dt: 1)
+          covered += speed
+        }
         if isHard {
           hard += Double(dt)
-          if route.climb(near: distance, within: 0) != nil { hardOnClimb += Double(dt) }
+          if onClimb { hardOnClimb += Double(dt) }
           if route.steadySection(at: distance) != nil { hardOnSteadyStretch += Double(dt) }
+        } else {
+          easy += Double(dt)
+          if onClimb { easyOnClimb += Double(dt) }
         }
-        distance += speed * Double(dt)
+        distance += covered
         t += dt
       }
       placements.append(Placement(startM: begin, endM: distance, target: step.target, isHard: isHard))
@@ -64,6 +76,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     sprintsOnSegments = onSegments
     hardOnClimbs = hard > 0 ? hardOnClimb / hard : 0
     hardOnSteady = hard > 0 ? hardOnSteadyStretch / hard : 0
+    easyOnClimbs = easy > 0 ? easyOnClimb / easy : 0
   }
 
   /// The route and start that fit the workout best (see `suggestions`).
@@ -75,10 +88,12 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
   public var distanceM: Double { (placements.last?.endM ?? startM) - startM }
   public var fitsOneLap: Bool { distanceM <= route.lengthM }
 
-  /// More hard time on climbs wins; then more of it on steady stretches; then fitting in a lap.
+  /// More hard time on climbs wins; then more of it on steady stretches; then less easy time crawling up climbs; then
+  /// fitting in a lap.
   func isBetter(than other: RouteWorkout) -> Bool {
     if abs(hardOnClimbs - other.hardOnClimbs) > 0.01 { return hardOnClimbs > other.hardOnClimbs }
     if abs(hardOnSteady - other.hardOnSteady) > 0.01 { return hardOnSteady > other.hardOnSteady }
+    if abs(easyOnClimbs - other.easyOnClimbs) > 0.01 { return easyOnClimbs < other.easyOnClimbs }
     return fitsOneLap && !other.fitsOneLap
   }
 }
