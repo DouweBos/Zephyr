@@ -253,24 +253,29 @@ void fragment() {
 	// Climb islands' snow lies bright and cold, a touch blue against the rock, worked by the wind: drift ridges with
 	// sharp crests and broad lee hollows across the slope, sastrugi grooved along the wind close by, crust scoured
 	// grey-blue and glazed in patches, and rock breaking through where it lies thin on the steeper ground.
-	vec2 wind_dir = vec2(0.83, 0.56);
-	vec2 wa = vec2(dot(p, wind_dir), dot(p, vec2(-wind_dir.y, wind_dir.x)));
-	float wobble = fbm(p * 0.008) * 9.0;
-	float wave = sin(wa.y * 0.07 + wobble) * 0.5 + 0.5;
-	float snow_drift = wave * wave;
-	float near_eye = 1.0 - smoothstep(40.0, 200.0, length(VERTEX));
-	float sastrugi = noise(vec2(wa.x * 0.22, wa.y * 2.6)) * 0.6 + noise(vec2(wa.x * 0.5, wa.y * 6.5)) * 0.4;
-	float scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
-	float thin = island ? smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4) : 0.0;
-	vec3 snow_col = snow_tex * (island ? vec3(0.97, 1.01, 1.09) : vec3(1.0));
-	snow_col *= mix(0.78, 1.03, snow_drift) * mix(1.0, mix(0.84, 1.06, sastrugi), near_eye);
-	snow_col = mix(snow_col, snow_col * vec3(0.8, 0.86, 0.95), scour * 0.55);
-	float snow_cover = snow * (1.0 - thin * 0.85);
-	color = mix(color, snow_col, snow_cover);
-	// The drifts' faces and the grooves tilt the normal (tangent x and y run along world x and z on open ground).
-	float tilt = wave * cos(wa.y * 0.07 + wobble) * 0.07 * 22.0;
-	vec2 slope_xz = vec2(-wind_dir.y, wind_dir.x) * tilt + vec2(-wind_dir.y, wind_dir.x) * (sastrugi - 0.5) * 0.6 * near_eye;
-	nmap = mix(nmap, vec3(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * (steep ? 0.3 : 1.0));
+	// Only snowy ground pays for the wind's work; the rest of the island skips it.
+	float snow_cover = 0.0;
+	float scour = 0.0;
+	if (snow > 0.002) {
+		vec2 wind_dir = vec2(0.83, 0.56);
+		vec2 wa = vec2(dot(p, wind_dir), dot(p, vec2(-wind_dir.y, wind_dir.x)));
+		float wobble = fbm(p * 0.008) * 9.0;
+		float wave = sin(wa.y * 0.07 + wobble) * 0.5 + 0.5;
+		float snow_drift = wave * wave;
+		float near_eye = 1.0 - smoothstep(40.0, 200.0, length(VERTEX));
+		float sastrugi = near_eye > 0.0 ? noise(vec2(wa.x * 0.22, wa.y * 2.6)) * 0.6 + noise(vec2(wa.x * 0.5, wa.y * 6.5)) * 0.4 : 0.5;
+		scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
+		float thin = island ? smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4) : 0.0;
+		vec3 snow_col = snow_tex * (island ? vec3(0.97, 1.01, 1.09) : vec3(1.0));
+		snow_col *= mix(0.78, 1.03, snow_drift) * mix(1.0, mix(0.84, 1.06, sastrugi), near_eye);
+		snow_col = mix(snow_col, snow_col * vec3(0.8, 0.86, 0.95), scour * 0.55);
+		snow_cover = snow * (1.0 - thin * 0.85);
+		color = mix(color, snow_col, snow_cover);
+		// The drifts' faces and the grooves tilt the normal (tangent x and y run along world x and z on open ground).
+		float tilt = wave * cos(wa.y * 0.07 + wobble) * 0.07 * 22.0;
+		vec2 slope_xz = vec2(-wind_dir.y, wind_dir.x) * tilt + vec2(-wind_dir.y, wind_dir.x) * (sastrugi - 0.5) * 0.6 * near_eye;
+		nmap = mix(nmap, vec3(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * (steep ? 0.3 : 1.0));
+	}
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
 	// The saltmarsh and the polders lie as low as a beach but are peat, reed and fields, not sand.
@@ -280,13 +285,15 @@ void fragment() {
 	// Surf where the sea meets the shore: dark wet ground just above the water, broken white foam washing up and back
 	// over it, highest against rock where the swell breaks; none on the marsh, the polders or a lake's or river's bank.
 	float sea_edge = (1.0 - marsh) * (1.0 - polder) * smoothstep(-0.3, 0.05, world_pos.y);
-	float reach = mix(0.35, 1.3, smoothstep(0.1, 0.5, slope));
-	float swash = (sin(TIME * 0.7 + dot(p, vec2(0.031, 0.047)) + noise(p * 0.05) * 5.0) * 0.5 + 0.5) * reach * 0.6;
-	float wet_band = smoothstep(reach * 1.6, 0.0, world_pos.y) * sea_edge;
-	color *= mix(1.0, 0.55, wet_band * (1.0 - beach * 0.4));
-	float foam_noise = noise(p * vec2(0.9, 0.9) + vec2(TIME * 0.15, 0.0)) * 0.6 + noise(p * 3.1 - TIME * 0.2) * 0.4;
-	float foam = smoothstep(reach * 0.45 + swash, swash * 0.6, world_pos.y) * smoothstep(0.38, 0.62, foam_noise) * sea_edge;
-	color = mix(color, vec3(0.82, 0.85, 0.86), foam * 0.9);
+	if (sea_edge > 0.0 && world_pos.y < 2.2) {
+		float reach = mix(0.35, 1.3, smoothstep(0.1, 0.5, slope));
+		float swash = (sin(TIME * 0.7 + dot(p, vec2(0.031, 0.047)) + noise(p * 0.05) * 5.0) * 0.5 + 0.5) * reach * 0.6;
+		float wet_band = smoothstep(reach * 1.6, 0.0, world_pos.y) * sea_edge;
+		color *= mix(1.0, 0.55, wet_band * (1.0 - beach * 0.4));
+		float foam_noise = noise(p * vec2(0.9, 0.9) + vec2(TIME * 0.15, 0.0)) * 0.6 + noise(p * 3.1 - TIME * 0.2) * 0.4;
+		float foam = smoothstep(reach * 0.45 + swash, swash * 0.6, world_pos.y) * smoothstep(0.38, 0.62, foam_noise) * sea_edge;
+		color = mix(color, vec3(0.82, 0.85, 0.86), foam * 0.9);
+	}
 	// Bare earth against the road's edge, then worn grass.
 	float roadside = mod(UV.x, 100.0);
 	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach) * (1.0 - rockiness * 0.7);

@@ -55,7 +55,8 @@ enum WorldViews {
         View("col-east", "high-passes", 11_900, .high),
         View("vent-shoulder", "high-passes", 15_000, .chase),
         View("quay", "harbour-crit", 600, .high),
-        View("promenade-side", "harbour-crit", 700, .side)
+        View("promenade-side", "harbour-crit", 700, .side),
+        View("aeolia-77", "tour-of-aeolia", 77_000, .chase)
     ] + climbViews
 
     /// The classic climbs: their bridges, feet, hairpins and tops, by kilometres up the climb (negative: on the bridge).
