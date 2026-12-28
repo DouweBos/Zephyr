@@ -38,6 +38,8 @@ var trees: Array = []
 ## Each tree model's impostor, drawn in its place far off.
 var far_models := {}
 var queue: Array = []
+## Chunks built before all their level 0 ground came in, as (layer, key): built again once it does.
+var coarse := {}
 var card_mesh := _card_mesh()
 var card_material := ShaderMaterial.new()
 var clumps: Array[Mesh] = []
@@ -106,6 +108,39 @@ func add_road(arrays: Array) -> void:
 				road_cells[key][posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] = 1
 
 
+## A level 0 tile has come in with its fine ground and road: chunks built over it from the coarse ground before it
+## (which can put a shrub in a lane) are built again.
+func refresh(tile: Vector2i) -> void:
+	var size: float = LEVELS[0][0]
+	# Island y runs north as z runs south: the tile spans z from -(y + 1) * size to -y * size.
+	var area := Rect2(tile.x * size, -(tile.y + 1) * size, size, size)
+	var requeued := false
+	for id: Vector3i in coarse.keys():
+		var chunk: float = SIZES[id.x]
+		var key := Vector2i(id.y, id.z)
+		if not area.intersects(Rect2(key.x * chunk, key.y * chunk, chunk, chunk)):
+			continue
+		coarse.erase(id)
+		if chunks[id.x].has(key):
+			chunks[id.x][key].queue_free()
+			chunks[id.x].erase(key)
+			queue.append([id.x, key])
+			requeued = true
+	if requeued:
+		queue.sort_custom(func(a: Array, b: Array) -> bool:
+			return _distance(a[1], SIZES[a[0]]) < _distance(b[1], SIZES[b[0]]))
+
+
+## Whether every level 0 tile under a chunk is in, so its road is known.
+func _fine(origin: Vector2, size: float) -> bool:
+	var tile: float = LEVELS[0][0]
+	var e := size - 0.01
+	for corner in [origin, origin + Vector2(e, 0), origin + Vector2(0, e), origin + Vector2(e, e)]:
+		if not ground[0].has(Vector2i(floori(corner.x / tile), floori(-corner.y / tile))):
+			return false
+	return true
+
+
 ## Whether the road covers any point within `reach` metres of x, z (its centre and eight round it).
 func on_road(x: float, z: float, reach := 0.0) -> bool:
 	for d in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
@@ -172,6 +207,7 @@ func follow(at: Vector3) -> void:
 			if not wanted.has(key):
 				chunks[layer][key].queue_free()
 				chunks[layer].erase(key)
+				coarse.erase(Vector3i(layer, key.x, key.y))
 		for key in wanted:
 			if not chunks[layer].has(key):
 				queue.append([layer, key])
@@ -224,6 +260,8 @@ func _build(layer: int, key: Vector2i) -> void:
 	rng.seed = hash([layer, key])
 	var size: float = SIZES[layer]
 	var origin := Vector2(key.x * size, key.y * size)
+	if not _fine(origin, size):
+		coarse[Vector3i(layer, key.x, key.y)] = true
 	match layer:
 		Layer.CARDS:
 			_cards(node, origin, rng, _distance(key))

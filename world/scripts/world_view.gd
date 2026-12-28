@@ -288,6 +288,8 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		tile.add_child(mi)
 		if key.x == 0:
 			grass.add_road(road)
+	if key.x == 0 and not terrain.is_empty():
+		grass.refresh(Vector2i(key.y, key.z))
 	if not water.is_empty():
 		var mi := MeshInstance3D.new()
 		var mesh := ArrayMesh.new()
