@@ -132,6 +132,7 @@ struct LifeRecordingTests {
         scene.update(route: route, distance: distance, cadence: 85, speed: 8, dt: 1)
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
+        data += WorldLink.landCover()
         for (k, rider) in scene.riders.enumerated() { data += WorldLink.rider(k, rider) }
         let here = route.position(at: distance)
         for key in TileKey.wanted(around: here.x, here.y).sorted(by: { $0.level > $1.level }) {

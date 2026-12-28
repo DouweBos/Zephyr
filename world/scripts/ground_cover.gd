@@ -220,6 +220,7 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		if maxf(region.r, region.g) > 0.4:
 			row = Row.TALL
 			dryness = clampf(dryness + 0.35, 0.0, 1.0)
+		var lush := 0.0
 		if s[4] > 0.5:
 			var crop := _parcel(x, z)
 			if crop.is_empty():
@@ -227,10 +228,13 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			row = crop[0]
 			size = rng.randf_range(crop[1], crop[2])
 			dryness = crop[3]
+			lush = crop[4] if crop.size() > 4 else 0.0
 		size *= 1.1
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
-		cards.append([Transform3D(basis, Vector3(x, s[0] - 0.04, z)),
-			Color(row, dryness, rng.randf(), 0)])
+		# Pastures grow a closer sward: a second card beside each.
+		for k in 2 if lush > 0.0 else 1:
+			var at := Vector3(x, s[0] - 0.04, z) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * k
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
+			cards.append([Transform3D(basis, at), Color(row, dryness, rng.randf(), lush)])
 	if not cards.is_empty():
 		_card_instances(node, cards, near)
 
@@ -264,7 +268,9 @@ func _parcel(x: float, z: float) -> Array:
 	if pick < 0.35:
 		return [Row.TALL, 1.4, 1.8, 1.0]
 	if pick < 0.75:
-		return [Row.MEADOW, 0.8, 1.1, 0.2]
+		if Farm.worn(x - cx * 70.0, z - cz * 210.0, detail.get_noise_2d(x, z)):
+			return []
+		return [Row.MEADOW, 0.7, 1.0, 0.0, 1.0]
 	return [Row.MEADOW, 0.6, 0.9, 0.9]
 
 

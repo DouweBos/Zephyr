@@ -1,6 +1,6 @@
 // Grass cards: crossed quads showing a row of the photoscanned grass atlas (tools/make_grass_atlas.py). Lit like the
 // field they stand in (normals lean up), darker at the root, lit through from behind, swaying at the tips.
-// INSTANCE_CUSTOM: r = atlas row (0-3), g = tint variation, b = phase.
+// INSTANCE_CUSTOM: r = atlas row (0-3), g = tint variation, b = phase, a = lush (a grazed pasture's deep green sward).
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -27,6 +27,7 @@ uniform float single_widen = 1.6;
 
 varying float row_v;
 varying float variation;
+varying float lush;
 
 void vertex() {
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -55,6 +56,7 @@ void vertex() {
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.75));
 	row_v = INSTANCE_CUSTOM.r;
 	variation = INSTANCE_CUSTOM.g;
+	lush = INSTANCE_CUSTOM.a;
 }
 
 void fragment() {
@@ -62,7 +64,8 @@ void fragment() {
 	vec2 uv = vec2(UV.x, (row_v + 1.0 - UV.y * crop) / rows);
 	vec4 c = textureLod(atlas, uv, clamp(textureQueryLod(atlas, uv).y - 1.0, 0.0, 2.0));
 	vec3 colour = c.rgb * mix(tint, tint_dry, variation);
-	colour *= mix(0.6, 1.1, smoothstep(0.0, 0.5, UV.y));
+	colour *= mix(mix(0.6, 0.85, lush), 1.1, smoothstep(0.0, 0.5, UV.y));
+	colour *= mix(vec3(1.0), vec3(0.72, 0.82, 0.66), lush);
 	ALBEDO = colour;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;

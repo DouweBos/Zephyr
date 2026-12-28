@@ -10,12 +10,20 @@ const POST_STEP := 3.2
 const WIRES := [0.45, 0.75, 1.02]
 const BALE_RADIUS := 0.62
 const BALE_LENGTH := 1.2
+## Each pasture's gate (on its west bank) and water trough, from the parcel's corner; the terrain wears mud round them.
+const GATE := Vector2(BANK, 10.8)
+const GATE_WIDTH := 3.6
+const TROUGH := Vector2(52.0, 14.0)
 
 var post := CylinderMesh.new()
 var wire := BoxMesh.new()
 var bale := CylinderMesh.new()
 var bale_colours := [Color(0.93, 0.94, 0.91), Color(0.62, 0.72, 0.55), Color(0.12, 0.12, 0.12)]
 var bale_materials: Array[StandardMaterial3D] = []
+var bar := BoxMesh.new()
+var trough := BoxMesh.new()
+var trough_water := BoxMesh.new()
+var thistle := Farm._thistle()
 
 
 func _init() -> void:
@@ -31,6 +39,19 @@ func _init() -> void:
 	steel.metallic = 0.8
 	steel.roughness = 0.5
 	wire.material = steel
+	var galvanised := StandardMaterial3D.new()
+	galvanised.albedo_color = Color(0.55, 0.56, 0.55)
+	galvanised.metallic = 0.7
+	galvanised.roughness = 0.45
+	bar.size = Vector3(0.05, 0.05, GATE_WIDTH)
+	bar.material = galvanised
+	trough.size = Vector3(0.7, 0.55, 2.4)
+	trough.material = galvanised
+	trough_water.size = Vector3(0.62, 0.01, 2.32)
+	var still := StandardMaterial3D.new()
+	still.albedo_color = Color(0.03, 0.04, 0.04)
+	still.roughness = 0.05
+	trough_water.material = still
 	bale.top_radius = BALE_RADIUS
 	bale.bottom_radius = BALE_RADIUS
 	bale.height = BALE_LENGTH
@@ -54,16 +75,24 @@ func build(node: Node3D, origin: Vector2, size: float, cover: Node, shadows: boo
 	var posts: Array = []
 	var wires: Array = []
 	var bales := [[], [], []]
+	var bars: Array = []
+	var troughs: Array = []
+	var thistles: Array = []
 	for cx in range(floori(origin.x / PARCEL.x), floori((origin.x + size) / PARCEL.x) + 1):
 		for cz in range(floori(origin.y / PARCEL.y), floori((origin.y + size) / PARCEL.y) + 1):
 			var pick: float = cover.parcel_pick(cx, cz)
 			if pick >= 0.35 and pick < 0.75:
 				for bank in [cx * PARCEL.x + BANK, (cx + 1) * PARCEL.x - BANK]:
 					_fence(bank, cz, origin, size, cover, posts, wires)
+				_yard(cx, cz, origin, size, cover, posts, bars, troughs, thistles)
 			elif pick >= 0.75:
 				_bales(cx, cz, pick, origin, size, cover, bales)
 	_multimesh(node, post, posts, shadows)
 	_multimesh(node, wire, wires, false)
+	_multimesh(node, bar, bars, shadows)
+	_multimesh(node, trough, troughs, shadows)
+	_multimesh(node, trough_water, troughs.map(func(t: Transform3D) -> Transform3D: return t.translated(Vector3(0, 0.25, 0))), false)
+	_multimesh(node, thistle, thistles, false)
 	for i in bales.size():
 		_multimesh(node, bale, bales[i], shadows, bale_materials[i])
 
@@ -75,9 +104,14 @@ func _fence(x: float, cz: int, origin: Vector2, size: float, cover: Node, posts:
 	var z1 := minf((cz + 1) * PARCEL.y, origin.y + size)
 	var z := ceilf(z0 / POST_STEP) * POST_STEP
 	var last := []
+	var gate := cz * PARCEL.y + GATE.y
+	var west := is_equal_approx(fposmod(x, PARCEL.x), BANK)
 	while z < z1:
 		var g := _ground(x, z, cover)
-		if g.is_empty():
+		# The gate's gap: its own posts and bars hang there.
+		if west and absf(z - gate) < GATE_WIDTH / 2.0 + 0.5:
+			last = []
+		elif g.is_empty():
 			last = []
 		else:
 			var lean := Basis(Vector3(0, 0, 1), sin(z * 1.7 + x) * 0.04)
@@ -90,6 +124,82 @@ func _fence(x: float, cz: int, origin: Vector2, size: float, cover: Node, posts:
 					wires.append(Transform3D(basis, (a + b) * 0.5))
 			last = g
 		z += POST_STEP
+
+
+## A pasture's gate in its west fence, a water trough out in it, and the odd thistle the cattle leave.
+func _yard(cx: int, cz: int, origin: Vector2, size: float, cover: Node, posts: Array, bars: Array, troughs: Array, thistles: Array) -> void:
+	var corner := Vector2(cx * PARCEL.x, cz * PARCEL.y)
+	var gate := corner + GATE
+	if _inside(gate, origin, size):
+		var g := _ground(gate.x, gate.y, cover)
+		if not g.is_empty():
+			for h in [0.3, 0.5, 0.7, 0.9, 1.1]:
+				bars.append(Transform3D(Basis.IDENTITY, Vector3(gate.x, g[0] + h, gate.y)))
+			for end in [-1.0, 1.0]:
+				posts.append(Transform3D(Basis.from_scale(Vector3(1.6, 1.0, 1.6)), Vector3(gate.x, g[0] + 0.5, gate.y + end * (GATE_WIDTH / 2.0 + 0.08))))
+	var at := corner + TROUGH
+	if _inside(at, origin, size):
+		var g := _ground(at.x, at.y, cover)
+		if not g.is_empty():
+			troughs.append(Transform3D(Basis(Vector3.UP, 0.1), Vector3(at.x, g[0] + 0.24, at.y)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([cx, cz, "thistles"])
+	for i in rng.randi_range(4, 14):
+		var p := corner + Vector2(rng.randf_range(6.0, PARCEL.x - 6.0), rng.randf_range(8.0, PARCEL.y - 8.0))
+		var s := rng.randf_range(0.7, 1.2)
+		if not _inside(p, origin, size):
+			continue
+		var g := _ground(p.x, p.y, cover)
+		if not g.is_empty():
+			thistles.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, g[0] - 0.02, p.y)))
+
+
+## Mud round a pasture's gate and trough, `local` from its corner, frayed by `noise` (-1...1).
+static func worn(lx: float, lz: float, noise: float) -> bool:
+	var fray := noise * 1.2
+	return Vector2(lx, lz).distance_to(Vector2(5.0, GATE.y)) + fray < 4.5 or Vector2(lx, lz).distance_to(TROUGH) + fray < 3.5
+
+
+static func _inside(p: Vector2, origin: Vector2, size: float) -> bool:
+	return p.x >= origin.x and p.x < origin.x + size and p.y >= origin.y and p.y < origin.y + size
+
+
+## A spear thistle: a rosette of spiny dark leaves round a stem, a purple head on top; a metre tall at most.
+static func _thistle() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaf := Color(0.16, 0.26, 0.1)
+	var stem := Color(0.22, 0.3, 0.14)
+	var head := Color(0.45, 0.16, 0.42)
+	for k in 7:
+		var a := k * TAU / 7.0
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-sin(a), 0, cos(a))
+		var h := 0.08 + 0.3 * float(k % 3) / 2.0
+		_tri(st, leaf, Vector3(0, h, 0) - side * 0.04, Vector3(0, h, 0) + side * 0.04, out * 0.32 + Vector3(0, h + 0.1, 0))
+	for k in 3:
+		var a := k * TAU / 3.0
+		var o := Vector3(cos(a), 0, sin(a)) * 0.015
+		_tri(st, stem, -o, o, Vector3(0, 0.78, 0))
+	for k in 6:
+		var a := k * TAU / 6.0
+		var b := (k + 1) * TAU / 6.0
+		var top := Vector3(0, 0.86, 0)
+		_tri(st, head, Vector3(cos(a) * 0.035, 0.76, sin(a) * 0.035), Vector3(cos(b) * 0.035, 0.76, sin(b) * 0.035), top)
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.85
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	return mesh
+
+
+static func _tri(st: SurfaceTool, c: Color, a: Vector3, b: Vector3, top: Vector3) -> void:
+	for v in [a, b, top]:
+		st.set_color(c)
+		st.add_vertex(v)
 
 
 ## Half the hay parcels have a row of bales down them, waiting to be collected.

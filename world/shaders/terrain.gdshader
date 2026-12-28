@@ -20,6 +20,11 @@ uniform vec3 meadow : source_color = vec3(0.33, 0.43, 0.15);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
 uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
 uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
+uniform vec3 sward : source_color = vec3(0.25, 0.4, 0.11);
+uniform vec3 clover : source_color = vec3(0.2, 0.36, 0.15);
+// Where cattle wear a pasture to mud, by a parcel's corner (x, z), as farm.gd puts its gate and trough.
+const vec2 PASTURE_GATE = vec2(5.0, 10.8);
+const vec2 PASTURE_TROUGH = vec2(52.0, 14.0);
 // Aeolia's regions from Zephyr (Look.land_cover): dunes, marsh, heath and vineyard weights over the rect's x, -z.
 uniform sampler2D land_cover : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -88,6 +93,7 @@ void fragment() {
 	vec2 edge = abs(fract(parcel) - 0.5) * vec2(70.0, 210.0);
 	field = mix(field, meadow * 0.7, smoothstep(33.5, 34.5, edge.x));
 	base = mix(base, field, polder);
+	float pasture = polder * step(0.35, pick) * step(pick, 0.75);
 
 	vec3 color = base * clamp(detail, 0.3, 1.8) * mix(1.0, broad_photo, 0.3) * mix(0.85, 1.1, noise(p * 0.017));
 	// Beyond the drawn grass a meadow is tufts and their shade: mottle it darker at tuft and clump scales.
@@ -97,6 +103,19 @@ void fragment() {
 	color *= mix(0.62, 1.05, tufts) * mix(1.0, luma(aerial) / 0.13, 0.45);
 	color = mix(color, vec3(luma(color)), 0.12);
 	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
+	// Pastures: a lush grazed sward, clover in drifts flowering white, worn to mud at the gate and the trough.
+	vec3 grazed = sward * clamp(detail, 0.75, 1.3) * mix(0.86, 1.04, tufts) * mix(0.92, 1.06, noise(p * 0.05));
+	float clover_drift = smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3);
+	grazed = mix(grazed, clover * clamp(detail, 0.85, 1.2), clover_drift * 0.75);
+	vec2 floret = fract(p * 4.0) - 0.5;
+	grazed = mix(grazed, vec3(0.8, 0.8, 0.74), step(0.94, hash(floor(p * 4.0))) * step(length(floret), 0.12) * clover_drift);
+	vec2 corner = p - floor(parcel) * vec2(70.0, 210.0);
+	float fray = (noise(p * 0.6) - 0.5) * 2.5;
+	float worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
+	vec3 mud = texture(dirt_albedo, p / 3.0).rgb * vec3(0.62, 0.55, 0.45);
+	grazed = mix(grazed, mud, worn * 0.9);
+	color = mix(color, grazed, pasture);
+	nmap = mix(nmap, texture(dirt_normal, p / 3.0).rgb, worn * pasture);
 
 	// Each region's own ground under its scenery, edges frayed so no grid cell shows.
 	vec2 lc_uv = (vec2(p.x, -p.y) - land_cover_rect.xy + (vec2(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0) / land_cover_rect.zw;
@@ -145,8 +164,8 @@ void fragment() {
 	float alpine = island ? smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3)
 		: smoothstep(950.0, 1250.0, world_pos.y + (mid - 0.5) * 160.0);
 	// Alpine pasture: short turf broken by stones, from the aerial photo.
-	vec3 pasture = texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb * 1.1;
-	color = mix(color, pasture, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
+	vec3 turf = texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb * 1.1;
+	color = mix(color, turf, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
 	nmap = mix(nmap, texture(alpine_normal, p / 21.0).rgb, alpine);
 	// Scree fans below the massif's crags: grey stone in tongues down the slope.
 	float scree = island ? 0.0 : smoothstep(800.0, 880.0, world_pos.y) * smoothstep(1300.0, 1220.0, world_pos.y)
