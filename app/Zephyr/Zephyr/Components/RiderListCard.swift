@@ -10,8 +10,9 @@ import ZephyrKit
 
 struct RiderListCard: View {
     let standings: [GroupStanding]
-    /// Your share of air drag saved; the badge shows from `shownDraft`.
+    /// Your share of air drag saved; the badge shows from `shownDraft`, with the watts it saves at your speed.
     let draft: Double
+    var draftWatts: Double?
     /// Glass over the ride's world; a plain card in the phone remote's scrolling list.
     var floating = true
     /// Riding with a pace partner: in their group, or how far off they are.
@@ -24,7 +25,7 @@ struct RiderListCard: View {
             HStack {
                 Text("GROUP").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                 Spacer(minLength: Theme.Spacing.sm)
-                if draft >= Self.shownDraft { DraftBadge(draft: draft) }
+                if draft >= Self.shownDraft { DraftBadge(draft: draft, watts: draftWatts) }
             }
             if let partner { PartnerHint(status: partner) }
             ForEach(standings) { rider in
@@ -132,15 +133,21 @@ struct PartnerHint: View {
     }
 }
 
-/// You're on a wheel: the slipstream and the share of drag it saves.
+/// You're on a wheel: the slipstream, the share of drag it saves and what that's worth in watts at your speed.
 struct DraftBadge: View {
     let draft: Double
+    var watts: Double?
+
+    private var percent: Int { Int((draft * 100).rounded()) }
+    private var saved: Int? { watts.map { Int($0.rounded()) } }
 
     var body: some View {
-        Label("\(Int((draft * 100).rounded()))%", systemImage: "wind")
+        Label(saved.map { "\(percent)% · \($0) W saved" } ?? "\(percent)%", systemImage: "wind")
             .font(.monoCaption)
             .foregroundStyle(Theme.accent)
-            .accessibilityLabel("Drafting, saving \(Int((draft * 100).rounded())) percent of the drag")
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityLabel("Drafting, saving \(percent) percent of the drag" + (saved.map { ", \($0) watts" } ?? ""))
     }
 }
 
@@ -165,14 +172,14 @@ extension GroupStanding {
 }
 
 #Preview("Rider list, drafting") {
-    RiderListCard(standings: GroupStanding.preview, draft: 0.34)
+    RiderListCard(standings: GroupStanding.preview, draft: 0.34, draftWatts: 94)
         .padding()
         .background(Theme.World.sky)
 }
 
 #Preview("Rider list, with a pace partner") {
     VStack(spacing: Theme.Spacing.md) {
-        RiderListCard(standings: GroupStanding.partnerPreview, draft: 0.31,
+        RiderListCard(standings: GroupStanding.partnerPreview, draft: 0.31, draftWatts: 52,
                       partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 0.4))
         RiderListCard(standings: GroupStanding.partnerPreview, draft: 0.0,
                       partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 12, isWaiting: true))

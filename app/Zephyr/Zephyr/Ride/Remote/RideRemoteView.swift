@@ -113,7 +113,8 @@ struct RideRemoteView: View {
         }
         CompanionProfileCard(course: course, status: status)
         if let riders = status.riders, !riders.isEmpty {
-            RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
+            RiderListCard(standings: riders, draft: status.draft ?? 0, draftWatts: status.draftWatts, floating: false,
+                          partner: status.partner)
         }
         if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
             RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
@@ -263,4 +264,9 @@ extension RideRemoteCourse {
 
 #Preview("Ride companion, older Mac") {
     RideRemoteView(status: .companionPreview, macVersion: 1, send: { _ in }, close: {})
+}
+
+extension RideRemoteStatus {
+    /// The draft's watts at the Mac's speed: only air drag shrinks, so the rider's weight doesn't enter.
+    var draftWatts: Double? { draft.map { RidePhysics(riderKg: 75).draftSaving(speed: speed / 3.6, draft: $0) } }
 }

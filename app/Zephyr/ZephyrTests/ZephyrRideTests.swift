@@ -86,6 +86,19 @@ struct ZephyrRideTests {
         #expect(trainer.draft == (ride.draft * 20).rounded() / 20)
     }
 
+    @Test func theDraftBadgeSaysTheWattsTheDraftSavesAtYourSpeed() throws {
+        let setup = try ride(on: "col-du-vent")
+        let ride = setup.ride
+        setup.trainer.simulate(power: 200)
+        ride.start()
+        let start = Date.now
+        for k in 1...1200 { ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05)) }
+        #expect(ride.draft > 0.05)
+        #expect(abs(ride.draftWatts - ride.physics.draftSaving(speed: ride.speed, draft: ride.draft)) < 0.001 && ride.draftWatts > 5)
+        let remote = RideRemoteStatus(title: "", phase: .riding, speed: 36, distance: 0, elapsedSec: 0, grade: 0, draft: 0.3)
+        #expect(abs((remote.draftWatts ?? 0) - RidePhysics(riderKg: 60).draftSaving(speed: 10, draft: 0.3)) < 0.001)
+    }
+
     @Test func freeRideSimulatesTheGradeAndAWorkoutHoldsItsTarget() throws {
         let setupFree = try ride(on: "col-du-vent")
         let free = setupFree.ride, freeTrainer = setupFree.trainer

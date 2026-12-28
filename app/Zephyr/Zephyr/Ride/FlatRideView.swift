@@ -21,7 +21,8 @@ struct FlatRideView: View {
                 map
                 VStack(alignment: .trailing, spacing: Theme.Spacing.md) {
                     if !ride.standings.isEmpty {
-                        RiderListCard(standings: ride.standings, draft: ride.draft, floating: false, partner: ride.partner)
+                        RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, floating: false,
+                                      partner: ride.partner)
                     }
                     RideEventSide(ride: ride)
                     RideSegmentCards(ride: ride)

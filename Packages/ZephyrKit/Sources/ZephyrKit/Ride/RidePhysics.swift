@@ -45,6 +45,13 @@ nonisolated public struct RidePhysics: Hashable, Sendable {
     max(0, resistance(speed: speed, grade: grade, draft: draft) * speed / drivetrainEfficiency)
   }
 
+  /// Watts at the pedals a draft saves at this speed: only air drag shrinks, by the share `draft` takes off it
+  /// (½ρCdA·s·v³ through the drivetrain), so it's large on the flat and fast and little up a climb. For the HUD.
+  public func draftSaving(speed: Double, draft: Double) -> Double {
+    let share = min(1, max(0, draft)), v = max(0, speed)
+    return 0.5 * airDensity * cda * share * v * v * v / drivetrainEfficiency
+  }
+
   /// One step of `dt` seconds: net force accelerates the bike and rider; speed never goes below zero.
   public func advance(speed: Double, power: Double, grade: Double, draft: Double = 0, dt: Double) -> Double {
     // Below walking pace propulsion is force-limited; 1 m/s keeps power / speed finite from a standstill.

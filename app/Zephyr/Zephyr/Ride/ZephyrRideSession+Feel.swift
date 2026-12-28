@@ -36,6 +36,9 @@ extension ZephyrRideSession {
         gearChanges.append(GearChange(second: max(0, recorder.seconds - 1), gear: gear))
     }
 
+    /// What your draft saves in watts at your speed, for the group card's badge.
+    var draftWatts: Double { physics.draftSaving(speed: speed, draft: draft) }
+
     /// One virtual gear harder or easier, felt at once.
     func shift(up: Bool) {
         guard canShift else { return }

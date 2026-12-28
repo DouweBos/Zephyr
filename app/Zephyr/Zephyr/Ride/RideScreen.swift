@@ -136,7 +136,9 @@ struct RideScreen: View {
                 ] + gearItem)
                 Spacer()
                 // The group beside the numbers, so the road ahead stays clear.
-                if !ride.standings.isEmpty { RiderListCard(standings: ride.standings, draft: ride.draft, partner: ride.partner) }
+                if !ride.standings.isEmpty {
+                    RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, partner: ride.partner)
+                }
                 RideNumbers(items: [
                     .init(label: "Distance", value: String(format: "%.1f", ride.ridden / 1000), unit: "km"),
                     .init(label: "Climbed", value: "\(Int(ride.climbed))", unit: "m"),
