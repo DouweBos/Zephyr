@@ -88,3 +88,20 @@ nonisolated public struct VirtualGears: Hashable, Sendable {
     return min(maxGrade, max(TrainerFeel.descentFloor, grade))
   }
 }
+
+/// The cadence a virtual gear is reckoned at: the last few seconds' average, so a pedal stroke's few rpm of wobble don't
+/// move a high gear's grade past the resend step every second and set the trainer hunting.
+nonisolated public struct CadenceAverage: Hashable, Sendable {
+  public static let windowS = 3
+  private var samples: [Double] = []
+
+  public init() {}
+
+  /// One second's cadence; none (no sensor) forgets the window.
+  public mutating func add(_ cadence: Double?) {
+    guard let cadence else { return samples.removeAll() }
+    samples = Array((samples + [cadence]).suffix(Self.windowS))
+  }
+
+  public var value: Double? { samples.isEmpty ? nil : samples.reduce(0, +) / Double(samples.count) }
+}

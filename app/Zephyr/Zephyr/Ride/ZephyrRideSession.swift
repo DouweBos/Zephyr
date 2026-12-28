@@ -77,6 +77,8 @@ final class ZephyrRideSession {
     /// How the trainer feels the road in SIM (difficulty, descents, steady climb, virtual shifting); never the world.
     var feel: TrainerFeel
     var gears = VirtualGears()
+    /// The cadence the gear is reckoned at, averaged so the trainer doesn't hunt.
+    @ObservationIgnored var gearCadence = CadenceAverage()
     /// Each second the gear setting the trainer changed, for the saved ride and its FIT.
     @ObservationIgnored var gearChanges: [GearChange] = []
     @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
@@ -292,6 +294,7 @@ final class ZephyrRideSession {
         }
         handover?.step()
         if handover?.isDone == true { handover = nil }
+        gearCadence.add(metrics.cadence)
         pushTrainer()
     }
 
@@ -399,7 +402,7 @@ final class ZephyrRideSession {
     /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
     func pushTrainer() {
         let road = TrainerDirector.Road(grade: feel.roadGrade(on: route, at: distance), crr: surface.crr, draft: draft, feel: feel,
-                                        gear: gears.gear, cadence: metrics.cadence, massKg: physics.massKg)
+                                        gear: gears.gear, cadence: gearCadence.value ?? metrics.cadence, massKg: physics.massKg)
         let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
         let control = handover?.shape(wanted) ?? wanted
         apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))

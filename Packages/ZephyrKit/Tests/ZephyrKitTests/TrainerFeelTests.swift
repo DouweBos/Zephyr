@@ -119,4 +119,35 @@ struct TrainerFeelTests {
     plain.feel.virtualShifting = false
     #expect(TrainerDirector.control(player: nil, road: plain) == .road(grade: 0.05, crr: RoadSurface.gravel.crr, draft: 0.35))
   }
+
+  @Test func aHighGearHoldsItsGradeThroughCadenceWobble() {
+    let feel = TrainerFeel(virtualShifting: true)
+    // 88 rpm ± 3, as a steady rider's power meter reads it second to second.
+    let wobble: [Double] = [88, 91, 85, 89, 86, 90, 91, 85, 87, 88, 85, 91, 89, 86, 90, 85, 88, 91, 86, 89]
+    func resends(averaged: Bool) -> (sent: Int, spread: Double) {
+      var director = TrainerDirector(), average = CadenceAverage(), sent = 0, grades: [Double] = []
+      for cadence in wobble + wobble + wobble {
+        average.add(cadence)
+        let road = TrainerDirector.Road(grade: 0.01, crr: 0.004, draft: 0, feel: feel, gear: 22,
+                                        cadence: averaged ? average.value : cadence)
+        let control = TrainerDirector.control(player: nil, road: road)
+        if case .road(let grade, _, _) = control { grades.append(grade) }
+        sent += director.commands(for: control).filter { if case .simulation = $0 { true } else { false } }.count
+      }
+      return (sent, grades.dropFirst(CadenceAverage.windowS).max()! - grades.dropFirst(CadenceAverage.windowS).min()!)
+    }
+    let raw = resends(averaged: false), smoothed = resends(averaged: true)
+    #expect(raw.sent > wobble.count * 2, "unsmoothed, the grade goes out most seconds: \(raw.sent)")
+    #expect(smoothed.sent * 2 < raw.sent, "averaged, under half as often: \(smoothed.sent) vs \(raw.sent)")
+    #expect(smoothed.spread < raw.spread / 2, "and swings under half as far: \(smoothed.spread) vs \(raw.spread)")
+  }
+
+  @Test func theCadenceAverageCoversThreeSecondsAndForgetsALostSensor() {
+    var average = CadenceAverage()
+    #expect(average.value == nil)
+    for cadence in [60.0, 90, 90, 90] { average.add(cadence) }
+    #expect(average.value == 90, "the last 3 s only")
+    average.add(nil)
+    #expect(average.value == nil)
+  }
 }
