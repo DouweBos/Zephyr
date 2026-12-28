@@ -73,8 +73,6 @@ nonisolated extension GroupRide {
   /// The neutral roll-out: the first kilometre (or 10% of a short race) at 2 W/kg or 60% of the field's, whichever is less.
   public static let rollOutM = 1000.0
   public static let rollOutWkg = 2.0
-  /// How far you may sit ahead of the front rider in the roll-out before it follows you.
-  public static let neutralLeadM = 10.0
   /// Climbers attack over the last 500 m of a KOM, sprinters go from 300–150 m out, and everyone left with a quarter of
   /// their reserve sprints from 450 m before the finish.
   static let komAttackM = 500.0
@@ -136,6 +134,11 @@ nonisolated extension GroupRide {
       bots[index].rank = places[k]
       bots[index].distance = distance + Double(places[k]) * Self.rowM
     }
+    // A race's pen puts you a third of the way back, in the bunch rather than on the front.
+    if event.kind == .race {
+      let ahead = Double(group.count / 3) * Self.rowM
+      for k in bots.indices { bots[k].distance += ahead }
+    }
     if !isLoop, let rearmost = bots.map(\.distance).min(), rearmost < 0 {
       for k in bots.indices { bots[k].distance -= rearmost }
     }
@@ -195,7 +198,7 @@ nonisolated extension GroupRide {
     if distance < run.rollOutM {
       let neutral = min(Self.rollOutWkg, run.fieldWkg * 0.6)
       // Nobody goes clear before the flag: the front follows you while you're ahead of it.
-      guard you.distance > distance + Self.neutralLeadM, you.kg > 0 else { return neutral }
+      guard you.distance > distance, you.kg > 0 else { return neutral }
       return min(max(neutral, you.power / you.kg), run.fieldWkg * 2)
     }
     if time >= run.nextSurgeAt {

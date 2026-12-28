@@ -68,6 +68,9 @@ struct EventRaceTests {
     #expect(field.bots.allSatisfy { [.b, .c, .d].contains($0.category) })
     // The worlds draw fifteen of them.
     #expect(field.drawn.count == GroupRide.maxBots)
+    // You start a third of the way back.
+    let ahead = field.bots.filter { $0.distance > field.you.distance }.count
+    #expect(ahead >= 10 && ahead <= 16)
   }
 
   @Test func theRollOutIsNeutralAndTheBunchRacesAtAboutFTP() throws {
