@@ -386,7 +386,14 @@ static func part_material(part: String, lamp: bool) -> Material:
 			return leaf
 		"rock":
 			# Cooled to a weathered grey: the photo's tan reads pink in the sun on walls, quays and parapets.
-			return Look.pbr("rock_face_03", "2k", 2.0, true, Color(0.86, 0.97, 1.16))
+			var stone := ShaderMaterial.new()
+			stone.shader = load("res://shaders/stone.gdshader")
+			var base := PH + "textures/rock_face_03/rock_face_03_"
+			stone.set_shader_parameter("albedo_tex", load(base + "diff_2k.jpg"))
+			stone.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
+			stone.set_shader_parameter("rough_tex", load(base + "rough_2k.jpg"))
+			stone.set_shader_parameter("tint", Color(0.86, 0.97, 1.16))
+			return stone
 		"wall":
 			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
 			plaster.vertex_color_use_as_albedo = true
