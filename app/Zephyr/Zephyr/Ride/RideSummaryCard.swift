@@ -40,9 +40,11 @@ struct RideSummaryCard: View {
                 if !records.isEmpty { RideRecordsRow(records: records) }
                 if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
                 if let session = ride.plannedSession {
-                    Label("\(session.title) is done in your plan; the ride counts toward your fitness.", systemImage: "checkmark.circle.fill")
+                    let cutShort = Self.isCutShort(activity, for: session)
+                    Label(Self.planLine(session.title, cutShort: cutShort),
+                          systemImage: cutShort ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(Theme.success)
+                        .foregroundStyle(cutShort ? Theme.warning : Theme.success)
                 }
                 ForEach(planChanges, id: \.self) { change in
                     Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
@@ -65,7 +67,21 @@ struct RideSummaryCard: View {
             }
         }
         .padding(Theme.Spacing.xl)
+        // A card in the middle of the road, not a band across a wide window.
+        .frame(maxWidth: 720, alignment: .leading)
         .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+    }
+}
+
+extension RideSummaryCard {
+    /// Cut short, the session isn't "done": the plan rides it again, so the summary mustn't say both.
+    static func isCutShort(_ activity: Activity, for session: PlannedSession) -> Bool {
+        Replanner.verdict(activity, for: session) == .cutShort
+    }
+
+    static func planLine(_ title: String, cutShort: Bool) -> String {
+        cutShort ? "\(title) was cut short; the ride still counts toward your fitness."
+            : "\(title) is done in your plan; the ride counts toward your fitness."
     }
 }
 

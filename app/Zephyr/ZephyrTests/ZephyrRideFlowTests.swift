@@ -28,6 +28,26 @@ struct ZephyrRideFlowTests {
         #expect(ride.acceptedFTP && app.training.profile.ftpOverride == 225)
     }
 
+    @Test func aPlannedSessionCutShortIsNotCalledDoneOnTheSummary() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let session = try #require(app.plannedRideThisWeek)
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 150)
+        ride.start()
+        app.startWorkoutInRide(try #require(session.rideTemplate), session: session)
+        let start = Date.now
+        for k in 1...3000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.dropWorkout()
+        for k in 3001...4000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        let activity = try #require(ride.savedActivity)
+        #expect(RideSummaryCard.isCutShort(activity, for: session))
+        #expect(RideSummaryCard.planLine(session.title, cutShort: true).contains("cut short"))
+    }
+
     @Test func aRestDaysRideAnywayOpensZephyrRideWhereTheWorldRenders() {
         let app = AppSession.mock()
         app.rideAnyway()
