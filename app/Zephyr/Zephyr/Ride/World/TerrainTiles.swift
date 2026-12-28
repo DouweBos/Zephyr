@@ -49,6 +49,16 @@ nonisolated struct TileKey: Hashable, Sendable {
         for far in farTiles where abs(far.x - x3) > 1 || abs(far.y - y3) > 1 { out.insert(far) }
         return out
     }
+
+    func overlaps(_ other: TileKey) -> Bool {
+        minX < other.minX + other.size && other.minX < minX + size && minY < other.minY + other.size && other.minY < minY + size
+    }
+
+    /// Whether a tile no longer wanted can go: only once every wanted tile over its ground, at any level, is in, so a
+    /// rider outrunning the near tiles never sees the sea through a hole.
+    static func canDrop(_ key: TileKey, wanted: Set<TileKey>, delivered: Set<TileKey>) -> Bool {
+        !wanted.contains(key) && wanted.allSatisfy { !$0.overlaps(key) || delivered.contains($0) }
+    }
 }
 
 /// A tile's meshes, by what they're painted with.

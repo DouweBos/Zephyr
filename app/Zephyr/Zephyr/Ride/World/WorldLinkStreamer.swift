@@ -75,8 +75,8 @@ final class WorldLinkStreamer {
                 await MainActor.run { [weak self] in self?.deliver(key, message) }
             }
         }
-        // Old tiles stay until their level's replacements are in, so the ground never opens up.
-        for key in sent where !wanted.contains(key) && !building.contains(where: { $0.level == key.level }) {
+        // Old tiles stay until whatever replaces their ground is in, so the ground never opens up.
+        for key in sent where TileKey.canDrop(key, wanted: wanted, delivered: sent) {
             sent.remove(key)
             send(WorldLink.tileRemove(key))
         }

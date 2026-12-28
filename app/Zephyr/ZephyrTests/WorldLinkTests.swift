@@ -21,6 +21,20 @@ struct WorldLinkTests {
         #expect(remove[5] == 2)
     }
 
+    @Test func aTileLeftBehindStaysUntilItsGroundIsCovered() {
+        // Down the Downs Road towards Windmill Corner, one near tile on: the level-1 tile there gives way to level 0.
+        let before = TileKey.wanted(around: -5900, 2750), after = TileKey.wanted(around: -5900 - 256, 2750)
+        let leaving = before.subtracting(after)
+        #expect(leaving.contains { $0.level == 1 })
+        // Only the old ring is in: nothing over the new ground may go yet.
+        for key in leaving where after.contains(where: { $0.overlaps(key) }) {
+            #expect(!TileKey.canDrop(key, wanted: after, delivered: before), "\(key) would leave a hole")
+        }
+        // With everything new in, every tile left behind goes.
+        for key in leaving { #expect(TileKey.canDrop(key, wanted: after, delivered: before.union(after))) }
+        #expect(!after.contains { TileKey.canDrop($0, wanted: after, delivered: after) })
+    }
+
     @Test func viewAndSurfaceRoundTrip() {
         let view = WorldLink.view(width: 1280, height: 720, scale: 2)
         #expect(view.first == WorldLink.Message.view.rawValue)
