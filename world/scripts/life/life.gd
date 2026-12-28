@@ -205,13 +205,15 @@ func _queue_fans(tile: Node3D, variant: int, placements: Array) -> void:
 
 func _flush() -> void:
 	flushing = false
-	for tile: Node3D in pending:
-		if not is_instance_valid(tile):
+	# Untyped until checked: a typed variable can't hold a tile freed while it waited.
+	for key_tile: Variant in pending:
+		if not is_instance_valid(key_tile):
 			continue
+		var tile: Node3D = key_tile
 		var flags := []
 		var flag_customs := []
-		for key: int in pending[tile]:
-			var group: Array = pending[tile][key]
+		for key: int in pending[key_tile]:
+			var group: Array = pending[key_tile][key]
 			_lod(tile, group[3][0], group[3][1], group[0], group[1], NEAR, FAR)
 			var info: Dictionary = builds[group[2]]
 			var arm: float = info["arm"]
@@ -283,9 +285,9 @@ func _process(delta: float) -> void:
 	var kept := []
 	var from: Vector3 = view.camera.global_position
 	for entry: Array in moving:
-		var mmi: MultiMeshInstance3D = entry[1]
-		if not is_instance_valid(mmi):
+		if not is_instance_valid(entry[1]):
 			continue
+		var mmi: MultiMeshInstance3D = entry[1]
 		kept.append(entry)
 		if not _near(entry[2], from):
 			continue

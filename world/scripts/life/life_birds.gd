@@ -52,7 +52,7 @@ func _process(_delta: float) -> void:
 	var n := 0
 	# The two nearest harbours in reach.
 	var near := []
-	for tile: Node3D in harbours.keys():
+	for tile: Variant in harbours.keys():
 		if not is_instance_valid(tile):
 			harbours.erase(tile)
 			continue
