@@ -153,6 +153,16 @@ nonisolated final class AeoliaLand: Sendable {
     return h
   }
 
+  /// How much a point is a harbour's paved apron (0 to 1): the flat quayside harbourFront raises behind the wall.
+  func quayside(x: Double, y: Double) -> Double {
+    let reach = Self.harbourReach
+    for town in harbours where abs(town.x - x) < reach && abs(town.y - y) < reach {
+      let d = inland(x: x, y: y) - Self.quayInland
+      return smoothstep(reach, reach * 0.6, hypot(town.x - x, town.y - y)) * smoothstep(-1, 3, d) * smoothstep(130, 60, d)
+    }
+    return 0
+  }
+
   /// The grid's shape and its fine detail, before the channels.
   func ground(x: Double, y: Double) -> Double {
     guard grid.contains(x, y) else { return Self.seabed }
