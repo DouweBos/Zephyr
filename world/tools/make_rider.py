@@ -33,16 +33,18 @@ VARIANTS = [
 
 # Proportions measured from a commercial reference rider (spec/composites/zephyr-world.md): MakeHuman's arms, shoulders and
 # chest run long and broad for a cyclist, so every body is cut to its arm length (shoulder to wrist about 0.245 of
-# height), slimmed through the chest, hips and upper arms, and its thighs trimmed so the knee opens to 150 degrees.
+# height), slimmed through the chest, hips and upper arms, its neck shortened and its thighs trimmed so the knee opens
+# to 150 degrees.
 BODY = {"measure-upperarm-length-decr": 0.5, "measure-lowerarm-length-decr": 1.0, "measure-bust-circ-decr": 0.5,
         "measure-waist-circ-decr": 0.2, "measure-hips-circ-decr": 0.6, "hip-scale-horiz-decr": 0.5,
         "measure-upperarm-circ-decr": 1.0, "x-upperarm-muscle-decr": 0.3, "x-lowerarm-muscle-decr": 0.3,
-        "measure-upperleg-height-decr": 0.1}
+        "measure-upperleg-height-decr": 0.1, "measure-neck-height-decr": 0.5}
 # The men's shoulders narrowed to about 0.17 of height, forearms and hands shortened; the woman's barely (x- is both sides).
 MEN = {"x-lowerarm-scale-horiz-decr": 0.6, "x-hand-scale-decr": 0.8, "measure-shoulder-dist-decr": 1.0,
        "torso-vshape-decr": 0.5, "torso-scale-horiz-decr": 0.6}
 BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.2}), dict(MEN),
-          {"x-hand-scale-decr": 0.4, "measure-shoulder-dist-decr": 0.2, "x-lowerarm-scale-horiz-incr": 0.2},
+          {"x-hand-scale-decr": 0.4, "measure-shoulder-dist-decr": 0.2, "x-lowerarm-scale-horiz-incr": 0.2,
+           "measure-napetowaist-dist-decr": 1.0, "torso-scale-vert-decr": 0.5, "measure-waisttohip-dist-decr": 0.5},
           dict(MEN, **{"torso-vshape-decr": 0.3})]
 
 # Each body's hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
@@ -72,19 +74,20 @@ def foot(pedal, angle):
     return shoe + turn @ ANKLE_IN_SHOE, shoe + turn @ BALL_IN_SHOE
 
 
-# How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounding most at the top.
-PELVIS = 0.5
-# The head: eyes 30 degrees below level, looking up the road from under the helmet, most of the lift at the skull so
-# the neck stays short; the shoulders shrug up toward the ears and roll forward to the bars, so the head sits low
-# between them, as riders' do on the hoods.
-DOWN = 30
-NECK = 0.3
-SHRUG = 12
-PROTRACT = 25
+# How each body's lean is shared, as a commercial reference rider's back runs: the pelvis rolled forward on the saddle,
+# then one smooth arc to the shoulders with the lower back bending most, so it neither stays upright nor humps at the
+# shoulder blades. The woman's pelvis tips less and her lower back more, flattening her deeper lumbar curve.
+LEANS = [(0.4, [0.28, 0.18, 0.14]), (0.4, [0.28, 0.18, 0.14]), (0.25, [0.43, 0.18, 0.14]), (0.4, [0.28, 0.18, 0.14])]
+LEAN = [LEANS[0]]
+# The head: the eyes 22 degrees below level, forward down the road; most of the lift at the base of the neck, so the
+# head comes up over the shoulders rather than hanging forward of them; the shoulders roll a little forward to the bars.
+DOWN = 22
+NECK = 0.6
+SHRUG = 0
+PROTRACT = 18
 # How far each body's arms reach to the hoods, of their length: near straight with soft elbows (about 140 degrees).
 REACHES = [0.95, 0.95, 0.91, 0.94]
 REACH = [REACHES[0]]
-SPINE = [0.05, 0.15, 0.3]
 
 
 def sized(p):
@@ -180,8 +183,9 @@ def lean(rig, total):
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     update()
-    rotate(rig, "pelvis", Vector((1, 0, 0)), total * PELVIS)
-    for name, share in zip(["spine_01", "spine_02", "spine_03"], SPINE):
+    pelvis, spine = LEAN[0]
+    rotate(rig, "pelvis", Vector((1, 0, 0)), total * pelvis)
+    for name, share in zip(["spine_01", "spine_02", "spine_03"], spine):
         rotate(rig, name, Vector((1, 0, 0)), total * share)
     lift = total - DOWN
     rotate(rig, "neck_01", Vector((1, 0, 0)), -lift * NECK)
@@ -372,6 +376,7 @@ def measure_head(body, rig):
 def build(i, variant):
     SIZE[0] = SIZES[i]
     REACH[0] = REACHES[i]
+    LEAN[0] = LEANS[i]
     clear()
     body, rig = human(i, variant)
     # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.

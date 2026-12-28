@@ -2,4 +2,4 @@
 "zephyr": patch
 ---
 
-Riders in Zephyr World have a cyclist's proportions: shorter arms near straight to the hoods with the elbows tucked in, narrower shoulders, a slimmer chest and hips, and the head low between the shoulders instead of craned up.
+Riders in Zephyr World have a cyclist's proportions and position: shorter arms near straight to the hoods with the elbows tucked in, narrower shoulders, a shorter neck, the head carried up with the eyes forward down the road, and the back one smooth arc from the saddle to the shoulders.
