@@ -16,6 +16,7 @@ struct RideControls: View {
     /// Over the world; the flat ride view has no camera or names over riders to change.
     var overWorld = true
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
+    @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @State private var barHeight: CGFloat = 60
     @State private var confirmsEnd = false
 
@@ -75,6 +76,8 @@ struct RideControls: View {
                     GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
                                     isOn: showsNameTags) { showsNameTags.toggle() }
                 }
+                GlassIconButton(symbol: layout == .simple ? "rectangle.grid.2x2" : "rectangle",
+                                label: layout == .simple ? "Advanced layout" : "Simple layout") { layout = layout.toggled }
                 if let gear = ride.shownGear { GearShifter(gear: gear) { ride.shift(up: $0) } }
                 TrainerFeelMenu(ride: ride)
                 RideConditionsMenu(conditions: ride.conditions)

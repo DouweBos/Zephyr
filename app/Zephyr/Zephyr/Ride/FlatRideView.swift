@@ -12,11 +12,49 @@ struct FlatRideView: View {
     @Binding var cameraCycle: Int
     @Binding var showsWorkouts: Bool
     let isFullScreen: Bool
+    var layout = RideHUDLayout.standard
     @AppStorage("rideMinimapZoom") private var zoom = MinimapFrame.Zoom.nearby
 
     var body: some View {
+        Group {
+            switch layout {
+            case .simple: simple
+            case .advanced: advanced
+            }
+        }
+        .padding(Theme.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
+        .environment(\.floatsOverWorld, false)
+        .rideAnnouncements(ride)
+        .rideEventOverlays(ride)
+    }
+
+    /// Simple: the big numbers and the ride's averages, the event's card, the workout, the junction and the controls.
+    private var simple: some View {
         VStack(spacing: Theme.Spacing.md) {
-            FlatRideNumbers(ride: ride)
+            SimpleRideNumbers(ride: ride).frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Spacer()
+                RideEventSide(ride: ride)
+            }
+            Spacer(minLength: 0)
+            RideWorkoutSection(ride: ride)
+            if let junction = ride.junctionAhead {
+                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
+            }
+            controls
+        }
+    }
+
+    private var controls: some View {
+        RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, overWorld: false)
+            .environment(\.floatsOverWorld, true)
+    }
+
+    private var advanced: some View {
+        VStack(spacing: Theme.Spacing.md) {
+            FlatRideNumbers(ride: ride, showsGraph: true)
             HStack(alignment: .top, spacing: Theme.Spacing.md) {
                 map
                 VStack(alignment: .trailing, spacing: Theme.Spacing.md) {
@@ -36,15 +74,8 @@ struct FlatRideView: View {
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
             }
-            RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, overWorld: false)
-                .environment(\.floatsOverWorld, true)
+            controls
         }
-        .padding(Theme.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
-        .environment(\.floatsOverWorld, false)
-        .rideAnnouncements(ride)
-        .rideEventOverlays(ride)
     }
 
     private var map: some View {
@@ -80,6 +111,8 @@ struct FlatRideView: View {
 /// The ride's numbers, big: power first in the hero numerals, then heart rate, cadence and speed, and the ride so far.
 struct FlatRideNumbers: View {
     let ride: ZephyrRideSession
+    /// Advanced: the whole ride so far, drawn small between the live numbers and the ride's totals.
+    var showsGraph = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Spacing.xl) {
@@ -89,6 +122,11 @@ struct FlatRideNumbers: View {
             metric("Speed", String(format: "%.1f", ride.speed * 3.6), "km/h", font: .metricLarge)
             if let gear = ride.shownGear { metric("Gear", "\(gear)", "/ \(VirtualGears.count)", font: .metricLarge) }
             Spacer(minLength: 0)
+            if showsGraph, ride.recorder.seconds > 1 {
+                RideTraceChart(streams: ride.streamsSoFar, height: 52)
+                    .frame(minWidth: 180, maxWidth: 360)
+                    .layoutPriority(-1)
+            }
             Grid(alignment: .leading, horizontalSpacing: Theme.Spacing.lg, verticalSpacing: Theme.Spacing.sm) {
                 GridRow {
                     metric("Distance", String(format: "%.1f", ride.ridden / 1000), "km", font: .metric)
@@ -121,6 +159,16 @@ struct FlatRideNumbers: View {
     app.startZephyrRide(route: RouteLibrary.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
     return FlatRideView(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false)
+        .environment(app)
+        .frame(width: 1200, height: 800)
+}
+
+#Preview("Flat ride view, simple") {
+    let app = AppSession.preview()
+    app.startZephyrRide(route: RouteLibrary.all[7])
+    if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
+    return FlatRideView(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false,
+                        layout: .simple)
         .environment(app)
         .frame(width: 1200, height: 800)
 }

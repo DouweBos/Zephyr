@@ -15,6 +15,7 @@ struct RideScreen: View {
     @State private var isFullScreen = false
     @State private var showsWorkouts = false
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
+    @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @FocusState private var focused: Bool
     /// Zephyr World draws the ride; without it, or once it's gone, the flat ride view does.
     @State private var showsWorld = RideScreen.worldAvailable
@@ -26,7 +27,7 @@ struct RideScreen: View {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
                                 progress: app.lastRideProgress) { app.closeZephyrRide() }
             } else if !showsWorld {
-                FlatRideView(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
+                FlatRideView(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, layout: layout)
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
                                  penSeconds: ride.penSeconds, start: { ride.start() }, close: { app.closeZephyrRide() })
@@ -49,6 +50,7 @@ struct RideScreen: View {
         .onKeyPress("c") { cameraCycle += 1; return .handled }
         .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
         .onKeyPress("l") { ride.markLap(); return .handled }
+        .onKeyPress("v") { layout = layout.toggled; return .handled }
         .onKeyPress("e") { ride.extendInterval(); return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }
@@ -125,7 +127,26 @@ struct RideScreen: View {
         ride.shownGear.map { [.init(label: "Gear", value: "\($0)", unit: "/ \(VirtualGears.count)")] } ?? []
     }
 
-    private var overlay: some View {
+    @ViewBuilder private var overlay: some View {
+        switch layout {
+        case .simple:
+            SimpleRideOverlay(ride: ride) { controls }
+                .padding(Theme.Spacing.lg)
+                .rideAnnouncements(ride)
+                .rideEventOverlays(ride)
+        case .advanced:
+            advancedOverlay
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        if showsControls || ride.phase == .ready || showsWorkouts {
+            RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
+                .transition(.opacity)
+        }
+    }
+
+    private var advancedOverlay: some View {
         VStack(spacing: Theme.Spacing.md) {
             HStack(alignment: .top) {
                 RideNumbers(items: [
@@ -147,7 +168,10 @@ struct RideScreen: View {
                 ])
             }
             HStack(alignment: .top) {
-                SurfaceAnnouncer { ride.stretch }
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    RideGraphPanel(streams: ride.streamsSoFar)
+                    SurfaceAnnouncer { ride.stretch }
+                }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
                     RideEventSide(ride: ride)
@@ -161,10 +185,7 @@ struct RideScreen: View {
             }
             RideWorkoutSection(ride: ride)
             RideProfileCard(ride: ride)
-            if showsControls || ride.phase == .ready || showsWorkouts {
-                RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
-                    .transition(.opacity)
-            }
+            controls
         }
         .padding(Theme.Spacing.lg)
         .rideAnnouncements(ride)

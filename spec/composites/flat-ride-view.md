@@ -18,7 +18,8 @@ In cards on the background, filling the ride window:
 3. **Beside the map:** the group card (the riders round you and your pace partner), then the segment under way or its result.
 4. **Workout** (in a workout): the HUD's workout card, its interval chart with a playhead, the target in its zone's colour and why the trainer rides the road when it does.
 5. **Profile ahead:** the route's elevation from 1 km behind to 4 km ahead with your position, the workout's intervals and the surface strip, and the next climb.
-6. **Junction card** in a free ride, the ride's announcements, and the HUD's control bar floating in glass at the bottom; the summary at the finish, as over the world.
+6. **Layout:** the ride's Simple or Advanced layout ([Zephyr Ride](zephyr-ride.md)): Simple shows only the numbers and averages card, the event's card, the workout, the junction and the controls; Advanced is the above with the ride so far (power and heart rate over the elevation) drawn small in the numbers card, between the live numbers and the ride's totals, so it takes no height from the map (observed).
+7. **Junction card** in a free ride, the ride's announcements, and the HUD's control bar floating in glass at the bottom; the summary at the finish, as over the world.
 
 ## States
 
@@ -39,7 +40,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [Mac] Given a ride with no 3D view, when it's ridden, then the trainer gets its ERG targets and SIM grades, the workout runs, laps and the FIT recording work, and the ride saves, as with the world. test `FlatRideTests.swift#aRideWithoutTheWorldRidesItsWorkoutAndRecords`, test `FlatRideTests.swift#aStalledWorldGivesWayToTheFlatViewAndTheRideStarts`
 - [Mac] Given the flat view, when it shows, then its content sits in cards on the background with glass only on the floating controls, and its numbers use the metric fonts. preview `Flat ride view, workout`, preview `Ride surface`
 - [Mac] Given the flat view's map, when it frames the road, then Nearby is 3.5 km across up to a 1,400 pt card and 2.5 m a point beyond, the rider and the road ahead both show, its ground tiles cover the whole card at no coarser than a pixel a point at either zoom, and the HUD's minimap keeps its 3×3 of 5 m tiles. test `RideMinimapTests.swift#theFlatViewsMapLooksUpTheRoadAtItsCardsScaleAndStaysSharp`, preview `Ride minimap, flat`; it renders to `build/snapshots/world/ride-minimap-flat.png` (observed)
-- [Mac] Given a mock ride, when the snapshot tests run, then the flat view renders riding a workout and riding free to `build/snapshots/world/flat-ride-*.png`. test `FlatRideTests.swift#theFlatViewRenders`, preview `Flat ride view, free ride`
+- [Mac] Given a mock ride, when the snapshot tests run, then the flat view renders riding a workout and riding free (Advanced) and a workout in the Simple layout to `build/snapshots/world/flat-ride-*.png` (observed for Simple). test `FlatRideTests.swift#theFlatViewRenders`, preview `Flat ride view, free ride`
 
 ## Interactions
 

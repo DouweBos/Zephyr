@@ -71,7 +71,8 @@ struct FlatRideTests {
     }
 
     @Test func theFlatViewRenders() throws {
-        for (name, workout) in [("flat-ride-workout", true), ("flat-ride-free", false)] {
+        for (name, workout, layout) in [("flat-ride-workout", true, RideHUDLayout.advanced), ("flat-ride-free", false, .advanced),
+                                        ("flat-ride-simple", true, .simple)] {
             let app = AppSession.mock()
             let trainer = try #require(app.trainer as? MockTrainer)
             app.startZephyrRide(route: AppSession.freeRideStart.route)
@@ -85,7 +86,8 @@ struct FlatRideTests {
             ride.second()
             MinimapBackdrop.prepare()
             RideMinimap(route: ride.route, distance: ride.distance, style: .flat).prepareGround(size: CGSize(width: 1000, height: 600))
-            let view = FlatRideView(ride: ride, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false)
+            let view = FlatRideView(ride: ride, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false,
+                                    layout: layout)
             let renderer = ImageRenderer(content: view.environment(app).environment(\.colorScheme, .light).frame(width: 1280, height: 820))
             renderer.scale = 1
             RunLoop.main.run(until: .now.addingTimeInterval(0.3))

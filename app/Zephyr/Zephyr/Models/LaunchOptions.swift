@@ -99,6 +99,7 @@ enum ZephyrPreferences {
         static let autoSendGarmin = "ZephyrAutoSendGarmin"
         static let ridesFullScreen = "ZephyrRidesFullScreen"
         static let showsNameTags = "ZephyrShowsNameTags"
+        static let rideHUDLayout = "ZephyrRideHUDLayout"
         /// Zephyr Ride's time of day and weather (`WorldClock`, `WorldWeather` raw values; also launch flags, e.g.
         /// `-ZephyrWorldClock night -ZephyrWorldWeather rain`), and its sound.
         static let worldClock = "ZephyrWorldClock"
