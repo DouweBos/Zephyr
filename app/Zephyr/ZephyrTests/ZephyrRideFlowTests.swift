@@ -13,6 +13,14 @@ struct ZephyrRideFlowTests {
         #expect(Format.indoorLength(threshold) == Format.minutes(threshold.durationMinutes()))
     }
 
+    @Test func routeBadgesShowOnlyWhenSignedIn() throws {
+        let signedIn = AppSession.mock(signedIn: true)
+        let earned = try #require(signedIn.training.progression.routeBadges.first { $0.isEarned })
+        #expect(signedIn.routeBadge(for: earned.id)?.isEarned == true)
+        let signedOut = AppSession.mock(signedIn: false)
+        #expect(signedOut.routeBadge(for: earned.id) == nil)
+    }
+
     @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

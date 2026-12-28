@@ -142,6 +142,11 @@ extension AppSession {
         return FreeRide(start: Traversal(road: road.id, forward: road.from == "market"))
     }
 
+    /// A route's badge, only when signed in: signed out, whatever history is on the Mac isn't the rider's to show.
+    func routeBadge(for routeID: String) -> RouteBadge? {
+        isSignedIn ? training.progression.badge(for: routeID) : nil
+    }
+
     /// Minutes already earning XP today, so a ride's live level-up keeps the daily cap.
     var minutesTrainedToday: Int {
         training.activities.filter { Calendar.training.isDateInToday($0.startDate) && ($0.sport.isRide || $0.sport == .strength) }
