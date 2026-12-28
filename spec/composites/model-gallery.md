@@ -15,6 +15,7 @@ Status: observed
 2. **The gallery scene** (`world/scenes/gallery.tscn`): every model of a recording standing on a plain grey ground in shelves left to right, rows going back, in the world's own materials and light (sky, sun, global illumination, the climbs' stone, timber and clay, house fronts in a limewash). Each model's other levels stand beside it: a house's and a climb house's far model, the renderer's own ice beside the app's serac. Over each level a label: its name (`kind-variant`, then `far` or `drawn`), triangles and vertices.
 3. **The report:** printed as the gallery opens, a row per model and level with triangles, vertices and size in metres, then the total and the eight heaviest.
 4. **Exported files** (`app/Zephyr/build/snapshots/models/`, with `TEST_RUNNER_ZEPHYR_MODELS`): each model and level as `<kind>-<variant>[-mid|-far].usdz` (Finder's Quick Look turns it round) and `.glb` (Blender), every part its own material coloured roughly as Zephyr World paints it; the trees' and rocks' lighter mid and far models, and, when asked for by name, each rider build with their bike at rest (`rider-<build>`); `counts.tsv` with every file's triangles and vertices.
+5. **Snapshots** (`world/tools/gallery-snapshots.sh`): a few representative models at the three-quarter angle, compared with references in `world/tests/gallery/`.
 
 ## States
 
@@ -37,6 +38,7 @@ Status: observed
 - [Mac] Given every model and level, when exported, then each part's triangles index its own vertices. test `ModelGalleryTests.swift#everyModelHasGeometry`
 - [Mac] Given `TEST_RUNNER_ZEPHYR_MODELS=1` (or a list of kinds such as `house,windmill,rider`), when the tests run, then each model and level of those kinds is written as `.usdz` and `.glb`. test `ModelGalleryTests.swift#exportModels`
 - [Mac] Given the gallery opens, when its models are laid out, then each label and the report give the triangles and vertices the world draws for that level. no coverage: Godot scenes aren't run by the unit tests
+- [Mac] Given a change to a snapshotted model, when `gallery-snapshots.sh` runs, then its mean pixel difference from the reference passes 0.5% and the script fails naming it; `--update` takes the new pictures as references. no coverage: rendering needs a window, so it runs by hand
 
 ## Interactions
 
@@ -63,11 +65,12 @@ Status: observed
 
 ## Open questions
 
-- Should the gallery's pictures be kept as snapshot tests, so a changed model shows as an image diff? (@DouweBos)
+- Should the snapshots run in CI? They need a GPU and a window. (@DouweBos)
 
 ## Implementations
 
 - Mac: `world/scripts/gallery.gd`
 - Mac: `world/scenes/gallery.tscn`
+- Mac: `world/tools/gallery-snapshots.sh`
 - Mac: `app/Zephyr/ZephyrTests/ModelGalleryTests.swift`
 - Mac: `app/Zephyr/ZephyrTests/ModelExport.swift`

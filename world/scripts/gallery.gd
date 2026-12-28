@@ -1,9 +1,9 @@
 # Zephyr World's model gallery: every model the app sends (its models message, from a recording) on its own, in a
 # labelled grid under the world's own materials and light, far models beside their near ones.
 #   Godot --path world res://scenes/gallery.tscn -- [--models=<file.zwl[.gz]>] [--model=<kind|kind-variant|raw kind>]
-#         [--shot=<png> [--angle=front|three-quarter|side|top]] [--atmosphere=<file.zwl>]
+#         [--shot=<png> [--angle=front|three-quarter|side|top] [--compare=<dir>]] [--atmosphere=<file.zwl>]
 # Without --models it reads app/Zephyr/build/snapshots/models/models.zwl.gz (ModelGalleryTests). --shot saves one
-# picture per angle (<png> with -<angle> before .png) and quits.
+# picture per angle (<png> with -<angle> before .png) and quits; --compare checks each against the one in <dir>.
 extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
@@ -17,6 +17,8 @@ const PAINTED := ["house", "farHouse", "climbHouse", "farClimbHouse"]
 const ANGLES := {"front": Vector2(0, 6), "three-quarter": Vector2(-38, 22), "side": Vector2(-90, 6), "top": Vector2(0, 82)}
 ## Frames a shot waits for the light (SDFGI, TAA, the volumetric air) to settle.
 const SETTLE := 50
+## A shot whose mean pixel difference from its reference passes this has drifted.
+const DRIFT := 0.005
 const GAP := 1.6
 
 var camera := Camera3D.new()
@@ -39,7 +41,9 @@ var shot_path := ""
 var angles: Array = []
 ## --angle= given: the shot goes to --shot's path as it is.
 var one_angle := false
+var compare := ""
 var frames := 0
+var drifted := false
 
 
 func _ready() -> void:
@@ -56,6 +60,8 @@ func _ready() -> void:
 		elif arg.begins_with("--angle="):
 			angles = [arg.substr(8)]
 			one_angle = true
+		elif arg.begins_with("--compare="):
+			compare = arg.substr(10)
 		elif arg.begins_with("--atmosphere="):
 			atmosphere_file = arg.substr(13)
 	var environment := Look.environment(self)
@@ -373,8 +379,35 @@ func _process(delta: float) -> void:
 	var image := get_viewport().get_texture().get_image()
 	image.save_png(out)
 	print(out)
+	if compare != "":
+		_compare(image, compare.path_join(out.get_file()))
 	if angles.is_empty():
-		get_tree().quit()
+		get_tree().quit(1 if drifted else 0)
 	else:
 		_look(angles[0])
 
+
+## Mean difference from the reference over every pixel, 0 to 1; a missing reference is reported, not failed.
+func _compare(image: Image, reference_path: String) -> void:
+	if not FileAccess.file_exists(reference_path):
+		print("NEW %s (no reference)" % reference_path)
+		return
+	var reference := Image.load_from_file(reference_path)
+	if reference.get_size() != image.get_size():
+		print("DRIFT %s: %s, reference %s" % [reference_path.get_file(), image.get_size(), reference.get_size()])
+		drifted = true
+		return
+	var small := Vector2i(image.get_width() / 4, image.get_height() / 4)
+	var a := image.duplicate() as Image
+	var b := reference.duplicate() as Image
+	for i: Image in [a, b]:
+		i.convert(Image.FORMAT_RGB8)
+		i.resize(small.x, small.y, Image.INTERPOLATE_BILINEAR)
+	var pa := a.get_data()
+	var pb := b.get_data()
+	var sum := 0
+	for i in pa.size():
+		sum += absi(pa[i] - pb[i])
+	var diff := sum / (255.0 * pa.size())
+	print("%s %s: %.4f" % ["DRIFT" if diff > DRIFT else "same", reference_path.get_file(), diff])
+	drifted = drifted or diff > DRIFT
