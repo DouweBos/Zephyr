@@ -44,6 +44,8 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.ssil_enabled = true
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
+	# Cells fine enough to resolve a narrow street: its shaded side then gets the sky above and the sunlit facade opposite.
+	env.sdfgi_min_cell_size = 0.1
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	# Only highlights past 1.5 glow: a lower threshold or any bloom haloes sunlit white kit against the scenery.
