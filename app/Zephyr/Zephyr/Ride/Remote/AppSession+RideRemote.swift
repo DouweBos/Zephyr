@@ -18,6 +18,8 @@ extension AppSession {
         var status = ride.remoteStatus
         // Riding free, the phone can start today's planned ride from here, as the controls can.
         if !ride.isRidingWorkout, ride.phase != .finished { status.todaysWorkout = todaysRideToStart?.template.name }
+        // The phone's toast for a level-up or a badge, once the ride is saved.
+        if ride.phase == .finished, ride.savedActivity != nil { status.progress = lastRideProgress }
         return .status(status)
     }
 

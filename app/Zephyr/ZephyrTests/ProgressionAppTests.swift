@@ -5,8 +5,8 @@ import Testing
 import ZephyrKit
 @testable import Zephyr
 
-/// XP, levels and badges in the app: derived from the store after every change, locking Garage choices, and rendering
-/// to `build/snapshots/progression/`.
+/// XP, levels and badges in the app: derived from the store after every change, shown after a ride and on the phone,
+/// locking Garage choices, and rendering to `build/snapshots/progression/`.
 @MainActor
 @Suite(.serialized)
 struct ProgressionAppTests {
@@ -16,6 +16,39 @@ struct ProgressionAppTests {
         #expect(progression.level.number > 1)
         #expect(progression.earnedBadges > 0)
         #expect(app.training.plan.weeks.contains { $0.start < Calendar.training.startOfWeek(for: .now) })
+    }
+
+    @Test func aSavedRideComesBackWithItsXPAndBadge() throws {
+        let app = AppSession.mock()
+        let route = try #require(RouteLibrary.route(id: "harbour-loop"))
+        let before = app.training.progression
+        #expect(before.badge(for: route.id)?.isEarned == false)
+        var ride = Activity(id: "zephyr-new", source: .zephyr, name: route.name, sport: .virtualRide,
+                            startDate: .now.addingTimeInterval(-3600), durationSec: 3000, distanceM: route.lengthM + 10, tss: 45)
+        ride.routeID = route.id
+        app.finishRide(ride)
+        let moment = try #require(app.lastRideProgress)
+        #expect(moment.xp == 500)
+        #expect(moment.routeBadges.map(\.title) == [route.name])
+        #expect(app.training.progression.xp == before.xp + 500)
+    }
+
+    @Test func theFinishedRidesProgressGoesToThePhone() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        trainer.connect(MockTrainer.kickr)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 200)
+        ride.start()
+        let start = Date.now
+        for k in 1...750 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(status.phase == .finished)
+        #expect(status.progress == app.lastRideProgress)
+        #expect((status.progress?.xp ?? 0) > 0)
     }
 
     @Test func levelsLockGarageChoicesUntilTheyreReached() {
@@ -48,5 +81,16 @@ struct ProgressionAppTests {
 
     @Test func theGarageUnlocksRender() throws {
         try render(GarageOptions(look: .standard, level: 4) { _ in }, "garage-options-level-4", width: 380, height: 1600)
+    }
+
+    @Test func theRideMomentRendersOnTheSummaryAndThePhone() throws {
+        let moment = VStack { ProgressMomentView(moment: .preview) }
+            .padding(Theme.Spacing.xl)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+            .padding()
+        try render(moment, "ride-summary-moment", width: 560, height: 300)
+        var status = RideRemoteStatus(title: "Polder Ring", phase: .finished, speed: 0, distance: 24_300, elapsedSec: 2_700)
+        status.progress = .preview
+        try render(RideRemoteView(status: status, send: { _ in }, close: {}), "remote-level-up-iphone", width: 390, height: 844)
     }
 }

@@ -1,6 +1,6 @@
 # Achievements and levels
 
-The rider's level, achievements and route badges: a level card on Today and Progress and an Achievements page under Progress. All of it rewards training well and riding the plan ([Progression](../engine/progression.md)).
+The rider's level, achievements and route badges: a level card on Today and Progress, an Achievements page under Progress, and a calm moment on the ride summary and the phone when a ride earns something. All of it rewards training well and riding the plan ([Progression](../engine/progression.md)).
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -18,6 +18,9 @@ Status: observed
    - a **Garage unlocks** row ("14 of 19 kits, paints, lenses and wheels unlocked. Looks only.") opening the [Garage](garage.md);
    - **Training**, **Consistency** and **Challenges**, each with how many are earned ("2 of 4") and a tile per achievement: its symbol in a circle, title, how it's earned, then the date it was earned (with ×N and "Last …" when earned more than once), or a progress bar and count ("3 of 5", "Best 6, next tier 7", "6,240 of 8,848 m") when there's something to count;
    - **Route badges** (Aeolia's routes) and **Classic climbs**, each with "3 of 26" and a grid of seals with the route's name (×N when ridden end to end more than once), and "Ride a whole lap of a route in Zephyr Ride to earn its badge."
+3. **Ride moment** on the finished ride's summary ([Zephyr Ride](zephyr-ride.md)), after what the plan made of it: the level ring, "+1,140 XP" with the bonus ("Nailed it, +570" or "On plan, +300") when there is one, the level bar and "Level 11, 5,500 XP to level 12"; then, only when they happened, "Level 11", each unlock ("Gold mirror lenses"), each new route badge and each new achievement, one line each with its symbol.
+4. **Phone toast**: on the iPhone remote, once the Mac's ride is saved with a level-up or a badge, a glass toast leads the finished screen: "Level 11: Gold mirror lenses unlocked · Polder Ring and 1 more", with a success haptic.
+
 ## States
 
 Status: observed
@@ -30,6 +33,9 @@ Status: observed
 | Earned several times | ×N beside the title and "Last <date>" |
 | Not earned, countable | A bar and its count |
 | Not earned, nothing to count | The title and how to earn it |
+| Ride with no bonus | "+600 XP" alone |
+| Ride with nothing new | The XP line and level bar only; the phone shows no toast |
+| Ride not saved (under a minute) | No moment, no toast |
 
 ## Rules
 
@@ -38,6 +44,8 @@ Status: observed
 - [Mac] [iPhone] Given the history and plan, when Progress or Today shows, then the level card shows the level, XP to the next, the streak, earned counts and the next unlock. preview `Level card`, test `ProgressionAppTests.swift#theAchievementsPageRenders`; renders to `build/snapshots/progression/level-card-iphone`
 - [Mac] [iPhone] Given the Achievements page, when it shows, then it has the level card, how XP works, the Garage unlocks row, the three achievement groups and both badge grids. preview `Achievements`, preview `Achievement tiles`, preview `Route badges`, test `ProgressionAppTests.swift#theAchievementsPageRenders`; renders to `build/snapshots/progression/achievements-mac` and `achievements-iphone`
 - [Mac] [iPhone] Given any change to activities or the plan (a ride, an import, a sync, a delete), when it lands, then the level, achievements and badges are recomputed from them; nothing is stored. test `ProgressionAppTests.swift#theMockHasALevelAPlanPastAndRouteBadges`, test `ProgressTests.swift`
+- [Mac] Given a saved Zephyr Ride, when the summary shows, then the ride moment shows its XP and bonus, the level bar, and any level-up, unlock, route badge or achievement it earned. test `ProgressionAppTests.swift#aSavedRideComesBackWithItsXPAndBadge`, preview `Progress moment`, test `ProgressionAppTests.swift#theRideMomentRendersOnTheSummaryAndThePhone`; renders to `build/snapshots/progression/ride-summary-moment`
+- [iPhone] Given the Mac's saved ride earned a level or a badge, when the phone reads the finished ride, then the remote leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up`; renders to `build/snapshots/progression/remote-level-up-iphone`
 - [Mac] [iPhone] Given every achievement, when it's read, then none rewards riding more days in a row, more hours or harder than planned. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`, test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
 - [Mac] [iPhone] Given VoiceOver, when a tile, seal or the level card is read, then it says its title, whether it's earned (and how often or how far along) and how to earn it. preview `Achievement tiles`
 
@@ -52,9 +60,9 @@ Status: observed
 
 Status: observed
 
-- **Mac:** the page is 820 pt wide with tiles two or three across.
-- **iPhone:** tiles one across.
-- **iPad:** as the Mac in regular width (tiles in a grid), as the iPhone in compact.
+- **Mac:** the page is 820 pt wide with tiles two or three across; the ride moment sits inside the glass summary card over the world.
+- **iPhone:** tiles one across; the ride moment is the Mac's (Zephyr Ride is on the Mac), so the phone has the toast on the remote.
+- **iPad:** as the Mac in regular width (tiles in a grid), as the iPhone in compact; it gets the remote's toast like the iPhone.
 
 ## Conformance
 
@@ -62,14 +70,17 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Level card, page |
-| iPhone   | Leads      | Level card, page |
+| Mac      | Leads      | Level card, page, ride moment |
+| iPhone   | Leads      | Level card, page, remote toast |
 | iPad     | Unverified | Same views, adaptive grid |
 
 ## Open questions
 
-- The XP and achievement rules' open questions are in [Progression](../engine/progression.md). Owner: Douwe.
+- Should a level-up also show on the Mac during the ride (a calm toast in the HUD), rather than only on the summary? Owner: Douwe.
+- Should the toast show on the phone outside the remote (a notification) when the ride finished while the app was closed? Owner: Douwe.
 
 ## Implementations
 
-- Mac, iPhone/iPad: `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/LevelCard.swift`, `app/Zephyr/Zephyr/Components/AchievementViews.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore.swift`
+- Mac, iPhone/iPad: `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/LevelCard.swift`, `app/Zephyr/Zephyr/Components/AchievementViews.swift`, `app/Zephyr/Zephyr/Components/ProgressMomentView.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/RideSummaryCard.swift`
+- iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/RideRemoteView.swift`

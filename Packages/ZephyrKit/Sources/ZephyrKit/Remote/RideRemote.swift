@@ -32,6 +32,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// Riding a workout that can be dropped back to free riding; or, riding free, today's planned ride to start from here.
   public var inWorkout: Bool?
   public var todaysWorkout: String?
+  /// What the finished ride earned: XP, a level-up and its unlocks, badges.
+  public var progress: ProgressMoment?
 
   public struct SegmentLive: Codable, Hashable, Sendable {
     public var name: String

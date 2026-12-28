@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The iPhone as Zephyr Ride's remote: the Mac's numbers big enough to read from the saddle, and the buttons the
-// keyboard has on the Mac (start and pause, the next turn, harder and easier, skip, ERG, end).
+// keyboard has on the Mac (start and pause, the next turn, harder and easier, skip, ERG, end), and a toast for a
+// level-up or badge once the ride is saved.
 
 import SwiftUI
 import ZephyrKit
@@ -44,6 +45,12 @@ struct RideRemoteView: View {
     private func content(_ status: RideRemoteStatus) -> some View {
         ScrollView {
             VStack(spacing: Theme.Spacing.lg) {
+                if status.phase == .finished, let progress = status.progress, progress.isNotable {
+                    GlassToast(symbol: progress.symbol, message: progress.headline)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(progress.headline)
+                        .onAppear { Haptics.play(.success) }
+                }
                 power(status)
                 numbers(status)
                 if let riders = status.riders, !riders.isEmpty {
@@ -246,6 +253,12 @@ extension RideRemoteStatus {
 
 #Preview("Ride remote, ready") {
     RideRemoteView(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), send: { _ in }, close: {})
+}
+
+#Preview("Ride remote, level up") {
+    var status = RideRemoteStatus(title: "Polder Ring", phase: .finished, power: nil, speed: 0, distance: 24_300, elapsedSec: 2_700)
+    status.progress = .preview
+    return RideRemoteView(status: status, send: { _ in }, close: {})
 }
 
 #Preview("Ride remote, no Mac") {

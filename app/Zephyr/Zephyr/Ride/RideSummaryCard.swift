@@ -1,7 +1,8 @@
 // Ride/RideSummaryCard.swift
 // Zephyr
 //
-// After a Zephyr Ride: what it was, how the workout went, the segments, and what the plan made of it.
+// After a Zephyr Ride: what it was, how the workout went, the segments, what the plan made of it, and the XP, level and
+// badges it earned.
 
 import SwiftUI
 import ZephyrKit
@@ -13,6 +14,8 @@ struct RideSummaryCard: View {
     var planChanges: [String] = []
     /// Power bests this ride set.
     var records: [PowerRecord] = []
+    /// The XP, level-up and badges this ride earned.
+    var progress: ProgressMoment?
     let done: () -> Void
 
     var body: some View {
@@ -37,6 +40,7 @@ struct RideSummaryCard: View {
                 ForEach(planChanges, id: \.self) { change in
                     Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
                 }
+                if let progress { ProgressMomentView(moment: progress) }
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
             }

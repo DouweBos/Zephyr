@@ -26,7 +26,8 @@ struct RideScreen: View {
                           showsNameTags: showsNameTags, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) })
                 .ignoresSafeArea()
             if ride.phase == .finished {
-                RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords) { app.closeZephyrRide() }
+                RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
+                                progress: app.lastRideProgress) { app.closeZephyrRide() }
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
                                  start: { ride.start() }, close: { app.closeZephyrRide() })

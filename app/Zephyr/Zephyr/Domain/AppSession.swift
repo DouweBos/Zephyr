@@ -34,6 +34,8 @@ final class AppSession {
     private(set) var lastRideChanges: [ReplanChange] = []
     /// Power bests the last ride set against every earlier ride.
     private(set) var lastRideRecords: [PowerRecord] = []
+    /// The XP, level-up and badges the last ride earned.
+    private(set) var lastRideProgress: ProgressMoment?
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
@@ -310,7 +312,9 @@ final class AppSession {
     func finishRide(_ activity: Activity) {
         account.queueFIT(for: activity)
         let before = training.lastChanges
+        let progressBefore = training.progression
         _ = training.addActivities([activity])
+        lastRideProgress = training.progression.moment(since: progressBefore, activityID: activity.id)
         lastRideChanges = training.lastChanges != before ? training.lastChanges : []
         lastRideRecords = TrainingSummary.records(training.activities.filter { $0.id == activity.id || $0.endDate <= activity.startDate },
                                                   since: activity.startDate)
