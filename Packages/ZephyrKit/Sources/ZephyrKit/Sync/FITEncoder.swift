@@ -2,7 +2,8 @@ import Foundation
 
 /// Writes a ride as a FIT activity file (Garmin's FIT protocol 2.0): what Strava, Garmin Connect, TrainingPeaks and
 /// intervals.icu take as an upload. One record a second with power, heart rate, cadence, distance and altitude when
-/// recorded, a lap per lap marked (one for the whole ride otherwise), a cycling session and the activity.
+/// recorded, a lap per lap marked (one for the whole ride otherwise), a cycling session and the activity. Virtual gear
+/// changes go in as rear gear change events, the gear as the rear gear number with no tooth count (virtual gears have none).
 public enum FITEncoder {
   /// FIT time counts from 1989-12-31 00:00 UTC.
   static let epochOffset: TimeInterval = 631_065_600
@@ -22,7 +23,13 @@ public enum FITEncoder {
     writer.data(.event, [.u32(start), .u8(0), .u8(0)])
 
     writer.define(.record, [(253, .uint32), (7, .uint16), (3, .uint8), (4, .uint8), (5, .uint32), (2, .uint16)])
+    // Event 43 (rear_gear_change), type 3 (marker); data packs rear_gear_num in its low byte, the other gear bytes 0 (invalid).
+    let gears = Dictionary((activity.gearChanges ?? []).map { ($0.second, $0.gear) }, uniquingKeysWith: { _, last in last })
+    if !gears.isEmpty { writer.define(.event, [(253, .uint32), (0, .enumeration), (1, .enumeration), (3, .uint32)], local: gearLocal) }
     for second in 0..<(streams?.time.count ?? 0) {
+      if let gear = gears[second] {
+        writer.data(.event, [.u32(start + UInt32(second)), .u8(43), .u8(3), .u32(UInt32(min(255, max(1, gear))))], local: gearLocal)
+      }
       writer.data(.record, [
         .u32(start + UInt32(streams?.time[second] ?? second)),
         .u16(value(streams?.power, second)),
@@ -66,6 +73,9 @@ public enum FITEncoder {
     writer.data(.activity, [.u32(end), .u32(UInt32(seconds * 1000)), .u16(1), .u8(0), .u8(26), .u8(1), .u32(local)])
     return writer.file()
   }
+
+  /// The local message type gear events are defined under, beside the plain start and stop events.
+  static let gearLocal: UInt8 = 6
 
   static func timestamp(_ date: Date) -> UInt32 { UInt32(max(0, date.timeIntervalSince1970 - epochOffset)) }
 
@@ -123,16 +133,16 @@ extension FITEncoder {
   struct Writer {
     private var body = Data()
 
-    mutating func define(_ message: Message, _ fields: [(number: UInt8, type: BaseType)]) {
-      body.append(0x40 | message.local)
+    mutating func define(_ message: Message, _ fields: [(number: UInt8, type: BaseType)], local: UInt8? = nil) {
+      body.append(0x40 | (local ?? message.local))
       body.append(contentsOf: [0, 0])
       append(message.rawValue)
       body.append(UInt8(fields.count))
       for field in fields { body.append(contentsOf: [field.number, field.type.size, field.type.rawValue]) }
     }
 
-    mutating func data(_ message: Message, _ values: [Value]) {
-      body.append(message.local)
+    mutating func data(_ message: Message, _ values: [Value], local: UInt8? = nil) {
+      body.append(local ?? message.local)
       for value in values {
         switch value {
         case .u8(let v): body.append(v)

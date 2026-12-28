@@ -77,6 +77,8 @@ final class ZephyrRideSession {
     /// How the trainer feels the road in SIM (difficulty, descents, steady climb, virtual shifting); never the world.
     var feel: TrainerFeel
     var gears = VirtualGears()
+    /// Each second the gear setting the trainer changed, for the saved ride and its FIT.
+    @ObservationIgnored var gearChanges: [GearChange] = []
     @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored let physics: RidePhysics
@@ -266,6 +268,7 @@ final class ZephyrRideSession {
     func second() {
         recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence)
         recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
+        recordGear()
         recent = (recent + [metrics.power ?? 0]).suffix(3)
         displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
         draft = draftTicks > 0 ? draftSum / Double(draftTicks) : group.you.draft
@@ -356,6 +359,7 @@ final class ZephyrRideSession {
         activity.workoutID = workoutPart?.template.id
         activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
         if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
+        if !gearChanges.isEmpty { activity.gearChanges = gearChanges }
         if let part = workoutPart {
             let span = part.startSec..<(part.endSec ?? recorder.seconds)
             // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.

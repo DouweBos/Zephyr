@@ -83,6 +83,23 @@ struct TrainerFeelRideTests {
         #expect((trainer.grade ?? 0) < neutral)
     }
 
+    @Test func theGearsRiddenGoInTheSavedRideAndItsFIT() throws {
+        let (ride, _) = try start("polder-loop", feel: TrainerFeel(virtualShifting: true), watts: 200)
+        var clock = Date.now
+        self.ride(seconds: 30, ride, from: &clock)
+        ride.shift(up: true)
+        ride.shift(up: true)
+        self.ride(seconds: 40, ride, from: &clock)
+        ride.shift(up: false)
+        self.ride(seconds: 30, ride, from: &clock)
+        ride.finish()
+        let activity = try #require(ride.savedActivity)
+        #expect(activity.gearChanges?.map(\.gear) == [12, 14, 13])
+        #expect(activity.gearChanges?.first?.second == 0)
+        #expect(activity.gearChanges?.map(\.second) == [0, 30, 70])
+        #expect(!FITEncoder.encode(activity).isEmpty)
+    }
+
     @Test func theScriptChangesTheFeelForThisRideOnly() {
         var script = RideScript("10 shift up; 20 shift down; 30 difficulty 75; 40 shift sideways")
         #expect(script.due(at: 30) == [.shift(up: true), .shift(up: false), .difficulty(0.75)])

@@ -30,6 +30,12 @@ extension ZephyrRideSession {
         setFeel(feel)
     }
 
+    /// Notes the gear each second it differs from the last noted, while it sets the trainer: the second just recorded.
+    func recordGear() {
+        guard let gear = shownGear, gear != gearChanges.last?.gear else { return }
+        gearChanges.append(GearChange(second: max(0, recorder.seconds - 1), gear: gear))
+    }
+
     /// One virtual gear harder or easier, felt at once.
     func shift(up: Bool) {
         guard canShift else { return }

@@ -99,6 +99,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var workoutID: String?
   /// The Zephyr Ride event it was ridden in, and how it went.
   public var eventResult: EventResult?
+  /// Zephyr Ride's virtual gears: each second the gear changed, from the first second it set the trainer.
+  public var gearChanges: [GearChange]?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -142,7 +144,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult
+    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult, gearChanges
   }
 
   public init(from decoder: Decoder) throws {
@@ -175,10 +177,22 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     routeID = try c.decodeIfPresent(String.self, forKey: .routeID)
     workoutID = try c.decodeIfPresent(String.self, forKey: .workoutID)
     eventResult = try c.decodeIfPresent(EventResult.self, forKey: .eventResult)
+    gearChanges = try c.decodeIfPresent([GearChange].self, forKey: .gearChanges)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }
   public var hasPower: Bool { (streams?.power?.isEmpty == false) || avgPower != nil || meanMax != nil }
+}
+
+/// A virtual gear shifted into, at a second of the ride.
+nonisolated public struct GearChange: Codable, Hashable, Sendable {
+  public var second: Int
+  public var gear: Int
+
+  public init(second: Int, gear: Int) {
+    self.second = second
+    self.gear = gear
+  }
 }
 
 extension JSONDecoder {

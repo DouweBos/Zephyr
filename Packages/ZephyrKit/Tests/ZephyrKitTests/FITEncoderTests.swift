@@ -71,6 +71,22 @@ struct FITEncoderTests {
     #expect(session[26] == 2 && file.all(34).first?[1] == 1)
   }
 
+  @Test func virtualGearChangesBecomeRearGearEvents() throws {
+    var activity = ride()
+    activity.gearChanges = [GearChange(second: 0, gear: 12), GearChange(second: 95, gear: 14), GearChange(second: 300, gear: 9)]
+    let file = try Reader(FITEncoder.encode(activity))
+    let start = UInt64(FITEncoder.timestamp(activity.startDate))
+    let gears = file.all(21).filter { $0[0] == 43 }
+    #expect(gears.map { $0[253] } == [start, start + 95, start + 300])
+    #expect(gears.map { $0[3] } == [12, 14, 9], "the gear as rear_gear_num, no teeth")
+    #expect(gears.allSatisfy { $0[1] == 3 })
+    // The start and stop events and every record are still there; a ride without gears writes none.
+    #expect(file.all(21).filter { $0[0] == 0 }.count == 2 && file.all(20).count == 600)
+    #expect(try Reader(FITEncoder.encode(ride())).all(21).allSatisfy { $0[0] == 0 })
+    let decoded = try JSONDecoder().decode(Activity.self, from: JSONEncoder().encode(activity))
+    #expect(decoded.gearChanges == activity.gearChanges)
+  }
+
   @Test func missingStreamsWriteFITsInvalidValuesAndOneLap() throws {
     var activity = ride()
     activity.streams = ActivityStreams(time: Array(0..<120), power: Array(repeating: 200, count: 120))
