@@ -1,0 +1,97 @@
+// Mocks/RideScript.swift
+// Zephyr
+//
+// `-ZephyrRideScript`: a mock ride driven end to end without a pointer, so agents can ride every switch and screen.
+
+import Foundation
+import ZephyrKit
+
+/// Timed ride actions, `"<ride second> <action> [argument]"` separated by `;`. Actions after `end` need no second.
+struct RideScript: Equatable {
+    enum Action: Equatable {
+        case workout(String)
+        case freeRide
+        case partner(PacePartner.Pace)
+        case erg
+        case lap
+        case skip
+        case end
+        case fit(URL)
+        case done
+    }
+
+    struct Step: Equatable {
+        let second: Int
+        let action: Action
+    }
+
+    private(set) var steps: [Step]
+
+    // swiftlint:disable:next cyclomatic_complexity
+    init(_ text: String) {
+        steps = text.split(separator: ";").compactMap { entry in
+            var words = entry.split(separator: " ").map(String.init)
+            let second = words.first.flatMap(Int.init)
+            if second != nil { words.removeFirst() }
+            guard let name = words.first else { return nil }
+            let argument = words.dropFirst().joined(separator: " ")
+            let action: Action? = switch name {
+            case "workout": .workout(argument.isEmpty ? "today" : argument)
+            case "free": .freeRide
+            case "partner": PacePartner.Pace(rawValue: argument).map(Action.partner)
+            case "erg": .erg
+            case "lap": .lap
+            case "skip": .skip
+            case "end": .end
+            case "fit": argument.isEmpty ? nil : .fit(URL(fileURLWithPath: argument))
+            case "done": .done
+            default: nil
+            }
+            return action.map { Step(second: second ?? 0, action: $0) }
+        }
+    }
+
+    /// The actions due by `second`, taken off the script.
+    mutating func due(at second: Int) -> [Action] {
+        let due = steps.prefix { $0.second <= second }
+        steps.removeFirst(due.count)
+        return due.map(\.action)
+    }
+
+    var isEmpty: Bool { steps.isEmpty }
+}
+
+#if DEBUG
+extension AppSession {
+    /// Plays `script` against the ride under way, once a (ride) second, until it runs out or the ride closes.
+    func play(_ script: RideScript) async {
+        var script = script
+        while !script.isEmpty, let ride = zephyrRide {
+            for action in script.due(at: ride.recorder.seconds) { perform(action, in: ride) }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity
+    private func perform(_ action: RideScript.Action, in ride: ZephyrRideSession) {
+        switch action {
+        case .workout(let id):
+            if id == "today", let session = plannedRideThisWeek, let template = session.rideTemplate {
+                startWorkoutInRide(template, session: session)
+            } else if let template = WorkoutLibrary.template(id: id) {
+                startWorkoutInRide(template)
+            }
+        case .freeRide: ride.dropWorkout()
+        case .partner(let pace): ride.changePartner(to: pace)
+        case .erg: ride.toggleErg()
+        case .lap: ride.markLap()
+        case .skip: ride.skipInterval()
+        case .end: ride.finish()
+        case .fit(let url):
+            guard let activity = ride.savedActivity else { return }
+            try? FITEncoder.encode(activity).write(to: url, options: .atomic)
+        case .done: closeZephyrRide()
+        }
+    }
+}
+#endif

@@ -14,6 +14,13 @@ nonisolated public struct Progression: Hashable, Sendable {
   public static let empty = Progression(awards: [], level: Level(xp: 0), achievements: [], routeBadges: [], streak: 0, bestStreak: 0)
 
   public var xp: Int { level.xp }
+
+  /// The same rider this many minutes of riding short of the next level, so a level-up can be seen live in development.
+  public func minutesShortOfNextLevel(_ minutes: Int) -> Progression {
+    let next = Level.threshold(level.number + 1)
+    return Progression(awards: awards, level: Level(xp: max(level.startXP, next - minutes * XPRules.perMinute)),
+                       achievements: achievements, routeBadges: routeBadges, streak: streak, bestStreak: bestStreak)
+  }
   public func award(for activityID: String) -> XPAward? { awards.first { $0.activityID == activityID } }
   public func badge(for routeID: String) -> RouteBadge? { routeBadges.first { $0.id == routeID } }
   public var earnedAchievements: Int { achievements.filter(\.isEarned).count }

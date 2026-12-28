@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import os
 import ZephyrKit
 
 @MainActor
@@ -30,6 +31,9 @@ final class MockTrainer: TrainerControlling {
         if connected { connect(Self.kickr) }
     }
 
+    /// Mode changes only (ERG target changes, ERG to SIM), so a live ride's handover reads in `log stream`.
+    private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "MockTrainer")
+
     static let kickr = TrainerDevice(id: UUID(), name: "KICKR CORE 5A1B", kind: .trainer)
     static let strap = TrainerDevice(id: UUID(), name: "HRM-Pro", kind: .heartRate)
 
@@ -53,7 +57,7 @@ final class MockTrainer: TrainerControlling {
         task?.cancel()
         task = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(500 / LaunchOptions.rideSpeed))
                 self?.step()
             }
         }
@@ -66,12 +70,16 @@ final class MockTrainer: TrainerControlling {
     }
 
     func setTargetPower(_ watts: Int?) {
+        if watts != target || grade != nil { Self.log.notice("erg \(watts.map(String.init) ?? "off", privacy: .public) W") }
         target = watts
         grade = nil
     }
 
     /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
     func setSimulation(grade: Double, crr: Double) {
+        if target != nil || self.grade == nil {
+            Self.log.notice("sim \(String(format: "%.1f", grade * 100), privacy: .public)% crr \(crr, privacy: .public)")
+        }
         target = nil
         self.grade = grade
         self.crr = crr

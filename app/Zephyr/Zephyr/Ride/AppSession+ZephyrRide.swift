@@ -65,7 +65,9 @@ extension AppSession {
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
                                      partner: partner)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
-        ride.progressWatch = RideProgressWatch(progression: training.progression, minutesToday: minutesTrainedToday,
+        ride.timeScale = LaunchOptions.rideSpeed
+        let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
+        ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,
                                                routeID: route.id == FreeRide.routeID ? nil : route.id)
         zephyrRide = ride
     }
@@ -75,6 +77,13 @@ extension AppSession {
         guard isSignedIn, let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }),
               let template = session.rideTemplate else { return nil }
         return (template, session)
+    }
+
+    /// Today's planned ride or, on a rest day, the next one still planned this week: for `-ZephyrRoute workout` and
+    /// tests, so they don't depend on the day they run.
+    var plannedRideThisWeek: PlannedSession? {
+        (training.todaysSessions + (training.currentWeek?.sessions ?? []))
+            .first { $0.kind.isRide && $0.status == .planned && $0.rideTemplate != nil }
     }
 
     /// A workout started from the ride's controls (or the phone): from here, in ERG, the trainer easing across.
@@ -96,7 +105,7 @@ extension AppSession {
             if let pace = LaunchOptions.pacePartner { choosePacePartner(pacePartners(for: nil).first { $0.pace == pace }) }
             startZephyrRide(route: route, startM: LaunchOptions.routeKm.map { $0 * 1000 })
         } else {
-            let session = training.todaysSessions.first { $0.kind.isRide }
+            let session = plannedRideThisWeek
             let template = session?.rideTemplate ?? WorkoutLibrary.templates(in: .threshold).first
             guard let template else { return }
             await rideWorkoutNow(template: template, session: session)
@@ -104,6 +113,9 @@ extension AppSession {
         guard isMock, let mock = trainer as? MockTrainer else { return }
         mock.connect(MockTrainer.kickr)
         zephyrRide?.start()
+        #if DEBUG
+        if let script = LaunchOptions.rideScript { await play(script) }
+        #endif
         // `-ZephyrRideWorkout today|<template id>`: that workout starts part-way through, after half a minute of riding.
         guard let id = LaunchOptions.rideWorkout else { return }
         try? await Task.sleep(for: .seconds(30))

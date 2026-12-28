@@ -95,6 +95,8 @@ final class ZephyrRideSession {
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
     static let tickRate = 20.0
+    /// Ride seconds per real second: 1, unless sped up for testing (`-ZephyrRideSpeed`).
+    @ObservationIgnored var timeScale = 1
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
@@ -192,10 +194,20 @@ final class ZephyrRideSession {
         phase = .riding
         lastSecond = .now
         pushTrainer()
+        let speed = timeScale, dt = 1 / Self.tickRate
         ticker = Task { [weak self] in
+            var clock = Date.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(Int(1000 / Self.tickRate)))
-                self?.tick(dt: 1 / Self.tickRate)
+                guard speed > 1 else {
+                    self?.tick(dt: dt)
+                    continue
+                }
+                // Sped up for testing: several ticks per wake on a clock of their own, so the ride's seconds keep pace.
+                for _ in 0..<speed {
+                    clock += dt
+                    self?.tick(dt: dt, now: clock)
+                }
             }
         }
     }
@@ -216,7 +228,8 @@ final class ZephyrRideSession {
         growRoad()
         timeSegments(power: power, dt: dt)
         climbed += max(0, route.elevation(at: distance) - before)
-        guard now.timeIntervalSince(lastSecond) >= 1 else { return }
+        // A hair under a second, so a sped-up clock's rounding never stretches a ride second to 21 ticks.
+        guard now.timeIntervalSince(lastSecond) >= 0.999 else { return }
         lastSecond = now
         second()
     }

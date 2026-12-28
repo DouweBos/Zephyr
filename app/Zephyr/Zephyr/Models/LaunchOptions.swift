@@ -27,6 +27,32 @@ enum LaunchOptions {
     static var pacePartner: PacePartner.Pace? { defaults.string(forKey: "ZephyrPacePartner").flatMap(PacePartner.Pace.init(rawValue:)) }
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
     static var rideWorkout: String? { defaults.string(forKey: "ZephyrRideWorkout") }
+    /// `-ZephyrRideSpeed <n>` (Debug, mock only) runs Zephyr Ride and the mock trainer n times faster, to ride a whole
+    /// workout in minutes.
+    static var rideSpeed: Int {
+        #if DEBUG
+        isMock ? min(60, max(1, defaults.integer(forKey: "ZephyrRideSpeed"))) : 1
+        #else
+        1
+        #endif
+    }
+    /// `-ZephyrRideScript "30 workout today; 600 free; 900 end; fit /tmp/ride.fit; done"` (Debug, mock only) plays
+    /// timed actions against a `-ZephyrRoute` ride, as the controls would.
+    static var rideScript: RideScript? {
+        #if DEBUG
+        isMock ? defaults.string(forKey: "ZephyrRideScript").map(RideScript.init) : nil
+        #else
+        nil
+        #endif
+    }
+    /// `-ZephyrLevelUpIn <minutes>` (Debug, mock only) starts Zephyr Ride that many minutes of riding short of a level.
+    static var levelUpIn: Int? {
+        #if DEBUG
+        isMock && defaults.object(forKey: "ZephyrLevelUpIn") != nil ? defaults.integer(forKey: "ZephyrLevelUpIn") : nil
+        #else
+        nil
+        #endif
+    }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.

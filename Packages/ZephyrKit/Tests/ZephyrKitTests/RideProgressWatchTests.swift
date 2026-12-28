@@ -23,6 +23,14 @@ struct RideProgressWatchTests {
     #expect(watch.update(seconds: 62, riddenM: 410, climbedM: 0, segmentIDs: []).isEmpty, "said once")
   }
 
+  @Test func aRiderSetMinutesShortOfALevelReachesItAfterThatLongRiding() {
+    let near = progression(minutes: 400).minutesShortOfNextLevel(3)
+    #expect(near.level.xpToNext == 30)
+    var watch = RideProgressWatch(progression: near, minutesToday: 0, routeID: nil, world: world)
+    #expect(watch.update(seconds: 150, riddenM: 1000, climbedM: 0, segmentIDs: []).isEmpty)
+    #expect(watch.update(seconds: 180, riddenM: 1200, climbedM: 0, segmentIDs: []).map(\.kind) == [.levelUp])
+  }
+
   @Test func theDailyCapHoldsDuringTheRide() {
     var watch = RideProgressWatch(progression: progression(minutes: 99), minutesToday: XPRules.dailyMinutesCap, routeID: nil, world: world)
     #expect(watch.update(seconds: 3600, riddenM: 30_000, climbedM: 0, segmentIDs: []).isEmpty)
