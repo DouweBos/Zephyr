@@ -395,7 +395,7 @@ final class ZephyrRideSession {
     /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
     /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
     func pushTrainer() {
-        let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, difficulty: difficulty)
+        let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, feel: TrainerFeel(difficulty: difficulty))
         let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
         let control = handover?.shape(wanted) ?? wanted
         apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))

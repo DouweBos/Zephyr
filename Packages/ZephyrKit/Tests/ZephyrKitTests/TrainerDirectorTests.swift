@@ -19,7 +19,7 @@ struct TrainerDirectorTests {
     for grade in stride(from: -0.1, through: 0.14, by: 0.01) {
       for surface in RoadSurface.allCases {
         for draft in [0.0, 0.2, 0.45] {
-          let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft, difficulty: 0.5)
+          let road = TrainerDirector.Road(grade: grade, crr: surface.crr, draft: draft)
           let control = TrainerDirector.control(player: player, road: road)
           sent += director.commands(for: control, feel: RoadFeel.on(surface, speed: 9))
         }
@@ -34,7 +34,7 @@ struct TrainerDirectorTests {
 
   @Test func offErgAllOutAndEasedRideTheRoadInTheWorld() throws {
     var player = try vo2Player()
-    let road = TrainerDirector.Road(grade: 0.06, crr: RoadSurface.cobbles.crr, draft: 0.31, difficulty: 0.5)
+    let road = TrainerDirector.Road(grade: 0.06, crr: RoadSurface.cobbles.crr, draft: 0.31)
     player.toggleErg()
     #expect(TrainerDirector.control(player: player, road: road) == .road(grade: 0.03, crr: RoadSurface.cobbles.crr, draft: 0.3))
     // Indoors there's no road: off ERG the trainer is released.
@@ -50,11 +50,11 @@ struct TrainerDirectorTests {
 
   @Test func descentsEaseFurtherAndStopAtAFloor() {
     func grade(_ road: Double) -> Double {
-      TrainerDirector.trainerGrade(.init(grade: road, crr: 0.004, draft: 0, difficulty: 0.5))
+      TrainerDirector.trainerGrade(.init(grade: road, crr: 0.004, draft: 0))
     }
     #expect(grade(0.08) == 0.04, "climbs: the difficulty alone")
     #expect(abs(grade(-0.04) - -0.01) < 1e-9, "a quarter of a gentle descent")
-    #expect(grade(-0.12) == TrainerDirector.descentFloor, "never steeper than the floor")
+    #expect(grade(-0.12) == TrainerFeel.descentFloor, "never steeper than the floor")
   }
 
   @Test func theRoadIsResentOnlyWhenItChanges() {

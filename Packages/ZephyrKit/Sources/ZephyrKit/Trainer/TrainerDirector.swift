@@ -4,7 +4,7 @@ import Foundation
 public enum TrainerCommand: Hashable, Sendable {
   /// ERG target in watts; nil releases the trainer.
   case targetPower(Int?)
-  /// Ride the road: grade (already scaled by trainer difficulty) and the surface's Crr.
+  /// Ride the road: grade (already as felt: difficulty, descents, the virtual gear) and the surface's Crr.
   case simulation(grade: Double, crr: Double)
   /// The share of air drag the draft takes off a simulated road.
   case draft(Double)
@@ -21,38 +21,47 @@ public struct TrainerDirector: Hashable, Sendable {
     case released
   }
 
-  /// The road under the rider in the world, before trainer difficulty.
+  /// The road under the rider in the world, and how the trainer should feel it.
   public struct Road: Hashable, Sendable {
     public var grade: Double
     public var crr: Double
     public var draft: Double
-    public var difficulty: Double
+    public var feel: TrainerFeel
+    /// The virtual gear and the cadence it's turned at, used only with virtual shifting on.
+    public var gear: Int
+    public var cadence: Double?
+    /// Rider and bike, for the force a virtual gear asks.
+    public var massKg: Double
 
-    public init(grade: Double, crr: Double, draft: Double, difficulty: Double) {
+    public init(grade: Double, crr: Double, draft: Double, feel: TrainerFeel = .standard, gear: Int = VirtualGears.neutral,
+                cadence: Double? = nil, massKg: Double = 80) {
       self.grade = grade
       self.crr = crr
       self.draft = draft
-      self.difficulty = difficulty
+      self.feel = feel
+      self.gear = gear
+      self.cadence = cadence
+      self.massKg = massKg
     }
   }
 
   /// ERG while the workout holds a target; otherwise the road in the world, or a released trainer indoors and when paused.
+  /// A held target never reads the road, so no feel setting or gear can reach it.
   public static func control(player: WorkoutPlayer?, road: Road?, paused: Bool = false) -> Control {
     if paused { return .released }
     if let watts = player?.ergWatts { return .erg(watts) }
-    guard let road else { return .released }
-    return .road(grade: (trainerGrade(road) * 1000).rounded() / 1000, crr: road.crr, draft: (road.draft * 20).rounded() / 20)
+    guard var road else { return .released }
+    // The trainer hears the draft in 5% steps; a virtual gear reckons with the same.
+    road.draft = (road.draft * 20).rounded() / 20
+    return .road(grade: (trainerGrade(road) * 1000).rounded() / 1000, crr: road.crr, draft: road.draft)
   }
 
-  /// Descents ease by half again and stop at a floor, so indoors, where nothing coasts, the legs keep something to push.
-  public static let descentShare = 0.5
-  public static let descentFloor = -0.02
-
-  /// The grade the trainer resists with: climbs scaled by difficulty, descents eased further.
+  /// The grade the trainer resists with: the road as felt (difficulty, descents), then the virtual gear when shifting.
   public static func trainerGrade(_ road: Road) -> Double {
-    let scaled = road.grade * road.difficulty
-    guard scaled < 0 else { return scaled }
-    return max(scaled * descentShare, descentFloor)
+    let felt = road.feel.feltGrade(road.grade)
+    guard road.feel.virtualShifting else { return felt }
+    return VirtualGears.trainerGrade(felt: felt, gear: road.gear, cadence: road.cadence, crr: road.crr, draft: road.draft,
+                                     massKg: road.massKg)
   }
 
   /// The grade is resent when it moves this much.
