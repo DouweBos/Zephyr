@@ -6,6 +6,28 @@ import ZephyrKit
 /// Zephyr Ride's flows as a rider meets them in the app: tests ridden in the world, a rest day's ride, the dev script.
 @MainActor
 struct ZephyrRideFlowTests {
+    @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let template = try #require(WorkoutLibrary.template(id: "test-ramp"))
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
+                                   route: route, startM: 0)
+        app.startZephyrRide(route: route, workout: matched, template: template)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 300)
+        ride.start()
+        let start = Date.now
+        for k in 1...6000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        ride.finish()
+        // The ramp's FTP is three quarters of the best minute.
+        #expect(ride.suggestedFTP == 225)
+        #expect(ride.testResults.map(\.label) == ["FTP"])
+        ride.acceptSuggestedFTP()
+        #expect(ride.acceptedFTP && app.training.profile.ftpOverride == 225)
+    }
+
     @Test func aRestDaysRideAnywayOpensZephyrRideWhereTheWorldRenders() {
         let app = AppSession.mock()
         app.rideAnyway()

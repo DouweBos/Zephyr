@@ -60,6 +60,11 @@ final class ZephyrRideSession {
     /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
     var tracker = ComplianceTracker()
     var compliance: WorkoutCompliance?
+    /// A fitness test's numbers from its part of the ride, and the FTP it points to, for the summary.
+    private(set) var testResults: [TestResult] = []
+    private(set) var suggestedFTP: Double?
+    private(set) var acceptedFTP = false
+    @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
     /// You and the group timed over the route's segments; your records from earlier rides.
     @ObservationIgnored var segments = SegmentTimer()
     let history: SegmentHistory
@@ -335,6 +340,10 @@ final class ZephyrRideSession {
             // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.
             if span != 0..<recorder.seconds { activity.sessionTSS = recorder.load(over: span, ftp: ftp, profile: profile) }
             let power = recorder.power[span.clamped(to: 0..<recorder.power.count)]
+            if let test = part.template.test {
+                testResults = test.results(from: Array(power), weightKg: profile.weightKg)
+                suggestedFTP = test.ftp(from: Array(power))
+            }
             compliance = tracker.compliance(actualTSS: activity.sessionTSS ?? activity.tss,
                                             plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor),
                                             timeInZone: TrainingSummary.timeInZones(power: power, ftp: ftp))
@@ -342,6 +351,12 @@ final class ZephyrRideSession {
         }
         savedActivity = activity
         onFinish(activity)
+    }
+
+    func acceptSuggestedFTP() {
+        guard let suggestedFTP, !acceptedFTP else { return }
+        acceptedFTP = true
+        onAcceptFTP(suggestedFTP)
     }
 
     func discard() {

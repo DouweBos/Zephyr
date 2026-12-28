@@ -29,7 +29,14 @@ struct RideSummaryCard: View {
                     MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
-                if let compliance = ride.compliance { ComplianceSummaryView(compliance: compliance) }
+                // A test is judged by what it measured, not by intervals hit, as indoors.
+                if ride.workoutPart?.template.test == nil, let compliance = ride.compliance {
+                    ComplianceSummaryView(compliance: compliance)
+                }
+                if !ride.testResults.isEmpty {
+                    TestResultsCard(results: ride.testResults, ftp: ride.ftp, suggestedFTP: ride.suggestedFTP,
+                                    accepted: ride.acceptedFTP) { ride.acceptSuggestedFTP() }
+                }
                 if !records.isEmpty { RideRecordsRow(records: records) }
                 if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
                 if let session = ride.plannedSession {

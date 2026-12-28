@@ -65,6 +65,7 @@ extension AppSession {
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
                                      partner: partner)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         ride.timeScale = LaunchOptions.rideSpeed
         let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
         ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,
