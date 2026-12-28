@@ -3,7 +3,7 @@
 class_name LinkReader
 extends RefCounted
 
-enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER, VIEW, LOOK, TAGS, ATMOSPHERE, LAND_COVER }
+enum { HELLO = 1, MODEL, TILE, TILE_REMOVE, FRAME, RIDER, VIEW, LOOK, TAGS, ATMOSPHERE, LAND_COVER, COURSE }
 ## What the renderer sends back, framed the same way: the layer it draws into; whether it dresses the riders with its
 ## own bodies and bikes (so Zephyr sends their parts' paint without their meshes); how many tiles it has built; and
 ## that the road is in and its cover lifting.

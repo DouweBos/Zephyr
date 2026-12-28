@@ -28,6 +28,8 @@ final class WorldScene {
     var ftp: Double?
     /// The hour and weather Zephyr World lights the world for.
     var atmosphere = Atmosphere.afternoon
+    /// An event's arches, lines and pen, worked out once its group is posed.
+    private(set) var course: EventCourse?
 
     private let map = WorldMap.aeolia
     private var cameraOffset: SIMD3<Float>?
@@ -69,6 +71,7 @@ final class WorldScene {
         posture.update(grade: grade, cadence: cadence, power: power, ftp: ftp, dt: Double(dt))
         pack.update(route: route, group: group, dt: dt)
         self.group = group
+        if course == nil, let run = group.run { course = EventCourse(run: run, route: route, riders: group.riders.count) }
 
         let up = SIMD3<Float>(0, 1, 0)
         let goal: SIMD3<Float>, look: SIMD3<Float>

@@ -23,6 +23,8 @@ nonisolated enum WorldLink {
         case atmosphere
         /// Aeolia's regions as an RGBA picture, once after the models: the terrain shader paints its ground from it.
         case landCover
+        /// An event's start and finish arches, painted lines and pen barriers, once the ride is an event (EventCourse).
+        case course
     }
 
     /// What the renderer sends back, framed the same way.
@@ -190,6 +192,19 @@ nonisolated enum WorldLink {
         out.floats([a.daylight, a.lights, a.weather.clouds, a.weather.fog, a.weather.rain, a.wetness, a.weather.windSpeed,
                     a.weather.windFrom].map(Float.init))
         return out.message(.atmosphere)
+    }
+
+    /// The event's name for its banners, then each piece: what it is, the road's half-width there and where it stands.
+    static func course(_ course: EventCourse) -> Data {
+        var out = Writer()
+        out.string(String(course.name.prefix(60)))
+        out.u32(UInt32(course.placed.count))
+        for placed in course.placed {
+            out.u8(placed.piece.rawValue)
+            out.f32(placed.halfWidth)
+            out.transform(placed.transform)
+        }
+        return out.message(.course)
     }
 
     /// The size, in points, of the view the world fills, and its scale.

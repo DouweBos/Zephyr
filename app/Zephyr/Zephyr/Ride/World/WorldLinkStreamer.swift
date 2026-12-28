@@ -21,6 +21,7 @@ final class WorldLinkStreamer {
     /// When the names over the riders last went, and whether they showed: they go once a second, or at once on a toggle.
     private var tagsSent = Date.distantPast
     private var tagsShown: Bool?
+    private var courseSent: EventCourse?
     /// The atmosphere last sent and when: sent when it changes, at most four times a second.
     private var atmosphereSent: Atmosphere?
     private var atmosphereAt = Date.distantPast
@@ -42,6 +43,7 @@ final class WorldLinkStreamer {
         dressing = nil
         ridersSent = nil
         tagsShown = nil
+        courseSent = nil
     }
 
     /// The renderer's word on the riders: with its own bodies and bikes it needs only their paint.
@@ -55,6 +57,10 @@ final class WorldLinkStreamer {
             send(WorldLink.hello())
             WorldLink.models.forEach(send)
             send(WorldLink.landCover())
+        }
+        if let course = scene.course, course != courseSent {
+            courseSent = course
+            send(WorldLink.course(course))
         }
         // Again whenever the pack re-dresses a rider (a pace partner in their kit), which the renderer swaps in place.
         if ridersSent != scene.pack.revision, let dressing {

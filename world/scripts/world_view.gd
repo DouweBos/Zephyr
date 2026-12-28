@@ -183,6 +183,12 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.ATMOSPHERE: atmos.read(p)
 		LinkReaderScript.RIDER: _add_rider(p)
 		LinkReaderScript.LAND_COVER: Look.land_cover(terrain_material, p)
+		LinkReaderScript.COURSE:
+			# An event's arches, lines and pen: one set per ride, replaced if it's sent again.
+			var old := get_node_or_null("EventCourse")
+			if old:
+				old.free()
+			add_child(EventCourse.from(p))
 		LinkReaderScript.TILE:
 			_add_tile(p)
 			last_tile = frames
