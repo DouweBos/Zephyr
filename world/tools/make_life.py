@@ -1,5 +1,5 @@
 # Builds Zephyr World's island life: spectators (MakeHuman bodies, CC0, through MPFB, standing arms down with their
-# clothes painted by region) and a sailing boat (the animals: make_animals.py), to assets/generated/life/. Every model carries what its
+# clothes painted by region; the animals: make_animals.py, the boats: make_boats.py), to assets/generated/life/. Every model carries what its
 # shader (shaders/life/) animates and paints it by in its two uv sets, so hundreds move without bones. Uvs, as they come
 # through glTF unconverted (glTF stores v flipped, so the shaders read 1 - v); people's parts are 0/1 masks in their
 # vertex colours, which conversion leaves alone, blended across faces so clothes end on smooth lines.
@@ -200,115 +200,13 @@ def person(i, spec):
     return info
 
 
-# Boats from a skin of edges: (from, to) points with radii, subdivided smooth.
-def skinned(name, chains, levels=3):
-    mesh = bpy.data.meshes.new(name)
-    verts, edges, radii, roots = [], [], [], []
-    for chain in chains:
-        start = len(verts)
-        roots.append(start)
-        for p, r in chain:
-            verts.append(p)
-            radii.append(r)
-        edges += [(k, k + 1) for k in range(start, len(verts) - 1)]
-    mesh.from_pydata(verts, edges, [])
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    skin = obj.modifiers.new("skin", "SKIN")
-    skin.use_smooth_shade = True
-    for k, r in enumerate(radii):
-        obj.data.skin_vertices[0].data[k].radius = r if isinstance(r, tuple) else (r, r)
-    # Every separate chain (leg, tail, ears) needs its own root, or the skin leaves it out.
-    for k in roots:
-        obj.data.skin_vertices[0].data[k].use_root = True
-    sub = obj.modifiers.new("smooth", "SUBSURF")
-    sub.levels = levels
-    bpy.context.view_layer.objects.active = obj
-    for m in list(obj.modifiers):
-        bpy.ops.object.modifier_apply(modifier=m.name)
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
-    bm.to_mesh(obj.data)
-    bm.free()
-    return obj
-
-
-def sailboat():
-    """A 9 m sloop: hull, mast, mainsail and jib. Red: part / 4 (hull, deck, mast, sail); alpha: how high on the sail."""
-    clear()
-    hull = skinned("hull", [[(Vector((0, -4.2, 0.55)), (0.9, 0.4)), (Vector((0, -2.5, 0.45)), (1.4, 0.55)),
-                             (Vector((0, 0.5, 0.45)), (1.45, 0.6)), (Vector((0, 3.2, 0.55)), (0.8, 0.5)),
-                             (Vector((0, 4.6, 0.8)), (0.08, 0.2))]], levels=2)
-    bm = bmesh.new()
-    bm.from_mesh(hull.data)
-    # Cut flat at the deck.
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0.95), plane_no=(0, 0, 1),
-                           clear_outer=True)
-    edges = [e for e in bm.edges if e.is_boundary]
-    bmesh.ops.holes_fill(bm, edges=edges)
-    for v in bm.verts:
-        v.co.z -= 0.55
-    bm.to_mesh(hull.data)
-    bm.free()
-    mesh = hull.data
-    parts = [0 if v.co.z < 0.39 else 1 for v in mesh.vertices]
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    start = len(bm.verts)
-
-    def tube(a, b, r):
-        res = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r, radius2=r * 0.7, depth=(b - a).length)
-        q = Vector((0, 0, 1)).rotation_difference((b - a).normalized())
-        bmesh.ops.transform(bm, verts=res["verts"], matrix=Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4())
-        bm.verts.index_update()
-        return res["verts"]
-
-    def sail(points):
-        vs = [bm.verts.new(p) for p in points]
-        bm.faces.new(vs)
-        bm.faces.new(list(reversed([bm.verts.new(p + Vector((0.01, 0, 0))) for p in points])))
-
-    mast = [v.index for v in tube(Vector((0, 0.6, 0.4)), Vector((0, 0.6, 12.0)), 0.07)]
-    mast += [v.index for v in tube(Vector((0, 0.6, 1.6)), Vector((0, -3.4, 1.6)), 0.05)]
-    sail([Vector((0, 0.5, 1.7)), Vector((0, -3.3, 1.7)), Vector((0, 0.5, 11.6))])
-    sail([Vector((0, 0.75, 1.3)), Vector((0, 4.4, 0.6)), Vector((0, 0.75, 10.8))])
-    bm.to_mesh(mesh)
-    bm.free()
-    mast_set = set(mast)
-    colours = mesh.color_attributes.new("life", "FLOAT_COLOR", "POINT")
-    for v in mesh.vertices:
-        if v.index < start:
-            part, high = parts[v.index], 0.0
-        elif v.index in mast_set:
-            part, high = 2, 0.0
-        else:
-            part, high = 3, max(0.0, (v.co.z - 1.2) / 10.5)
-        colours.data[v.index].color = (part / 4.0, 0.0, 0.0, high)
-    mesh.color_attributes.active_color = colours
-    for uv in list(mesh.uv_layers):
-        mesh.uv_layers.remove(uv)
-    layer = mesh.uv_layers.new(name="part")
-    for loop in mesh.loops:
-        r, _, _, high = colours.data[loop.vertex_index].color
-        layer.data[loop.index].uv = (round(r * 4), high)
-    # Head (bow) along +y here, which glTF turns into -z.
-    hull.select_set(True)
-    bpy.context.view_layer.objects.active = hull
-    for poly in mesh.polygons:
-        poly.use_smooth = poly.index < len(mesh.polygons) - 4
-    export(hull, "sailboat")
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
-    only = os.environ.get("LIFE", "people,sailboat").split(",")
+    only = os.environ.get("LIFE", "people").split(",")
     if "people" in only:
         info = [person(i, spec) for i, spec in enumerate(PEOPLE)]
         with open(os.path.join(OUT, "people.json"), "w") as f:
             json.dump(info, f, indent=1)
-    if "sailboat" in only:
-        sailboat()
 
 
 main()

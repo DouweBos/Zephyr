@@ -73,11 +73,15 @@ static func bird(material: Material) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tris := [
-		# Body.
+		# Body, deep enough to show edge-on, and a fanned tail.
 		[Vector3(0, 0, -0.3), Vector3(0.06, 0, 0.0), Vector3(0, 0, 0.32)],
 		[Vector3(0, 0, -0.3), Vector3(0, 0, 0.32), Vector3(-0.06, 0, 0.0)],
-		[Vector3(0, 0, -0.3), Vector3(0, 0.05, 0.0), Vector3(0.06, 0, 0.0)],
-		[Vector3(0, 0, -0.3), Vector3(-0.06, 0, 0.0), Vector3(0, 0.05, 0.0)],
+		[Vector3(0, 0, -0.3), Vector3(0, 0.07, 0.0), Vector3(0.06, 0, 0.0)],
+		[Vector3(0, 0, -0.3), Vector3(-0.06, 0, 0.0), Vector3(0, 0.07, 0.0)],
+		[Vector3(0, 0, -0.3), Vector3(0.06, 0, 0.0), Vector3(0, -0.06, 0.0)],
+		[Vector3(0, 0, -0.3), Vector3(0, -0.06, 0.0), Vector3(-0.06, 0, 0.0)],
+		[Vector3(0, 0.07, 0.0), Vector3(0, 0, 0.32), Vector3(0, -0.06, 0.0)],
+		[Vector3(0, 0, 0.22), Vector3(0.09, 0, 0.42), Vector3(-0.09, 0, 0.42)],
 	]
 	for side in [1.0, -1.0]:
 		# Inner and outer wing, the outer swept back.

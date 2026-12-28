@@ -35,7 +35,9 @@ var people_far: Array = []
 var builds: Array = []
 ## Each animal's models by kind: standing grazing, lying down (Quaternius's Farm Animals, CC0, by make_animals.py).
 var animals := {}
+## make_boats.py's: the yacht under sail offshore, and moored a fishing boat or the yacht with its sails stowed.
 var yacht: Mesh
+var moored: Array = []
 var flag: Mesh
 var hand_flag: Mesh
 var buntings: Array = []
@@ -78,8 +80,9 @@ func _init(parent: Node3D) -> void:
 		var name: String = {COW: "cow", SHEEP: "sheep", HORSE: "horse"}[kind]
 		animals[kind] = [_mesh(DIR + name + ".glb", m), _mesh(DIR + name + "_lying.glb", m)]
 	var boat := ShaderMaterial.new()
-	boat.shader = load("res://shaders/life/sailboat.gdshader")
-	yacht = _mesh(DIR + "sailboat.glb", boat)
+	boat.shader = load("res://shaders/life/boat.gdshader")
+	yacht = _mesh(DIR + "yacht_sailing.glb", boat)
+	moored = [_mesh(DIR + "fishing_boat.glb", boat), _mesh(DIR + "yacht_moored.glb", boat)]
 	var cloth := ShaderMaterial.new()
 	cloth.shader = load("res://shaders/life/cloth.gdshader")
 	var pole := StandardMaterial3D.new()
@@ -122,7 +125,7 @@ func take(tile: Node3D, group: String, placements: Array, app_models: Dictionary
 				return Color((variant % 4) / 4.0 + 0.01, _hash(t.origin, 1), _hash(t.origin, 2), 1.0 if variant >= 4 else 0.0))
 			_lod(tile, mesh, mesh, placements, customs, ANIMAL_NEAR, ANIMAL_FAR)
 		SAILBOAT:
-			var mmi := _multimesh(tile, yacht, placements, [Color(variant / 3.0 + 0.01, 0, 0, 0)], true)
+			var mmi := _multimesh(tile, yacht, placements, [Color(variant / 6.0 + 0.01, 0, 0, 0)], true)
 			# Each sets off along its heading round a circle on its left (WorldLife's sailingCentre): its angle on it.
 			moving.append([SAILBOAT, mmi, placements, placements.map(func(t: Transform3D) -> float:
 				return atan2(-t.basis.z.x, t.basis.z.z))])
@@ -136,10 +139,15 @@ func take(tile: Node3D, group: String, placements: Array, app_models: Dictionary
 			var mmi := _multimesh(tile, app_models[group], placements, [], true)
 			moving.append([SAILS, mmi, placements, []])
 		BOAT:
-			if not app_models.has(group):
-				return false
-			var mmi := _multimesh(tile, app_models[group], placements, [], true)
-			moving.append([BOAT, mmi, placements, placements.map(func(t: Transform3D) -> float: return _hash(t.origin, 6) * TAU)])
+			# The app's boats lie along +x; these bows point -z.
+			var turned := placements.map(func(t: Transform3D) -> Transform3D: return t * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3.ZERO))
+			for m in moored.size():
+				var these := turned.filter(func(t: Transform3D) -> bool: return int(_hash(t.origin, 10) * 3.0) % 2 == m)
+				if these.is_empty():
+					continue
+				var customs := these.map(func(t: Transform3D) -> Color: return Color(_hash(t.origin, 11), 0, 0, 0))
+				var mmi := _multimesh(tile, moored[m], these, customs, true)
+				moving.append([BOAT, mmi, these, these.map(func(t: Transform3D) -> float: return _hash(t.origin, 6) * TAU)])
 			birds.harbour(tile, placements)
 		QUAY:
 			birds.harbour(tile, placements)

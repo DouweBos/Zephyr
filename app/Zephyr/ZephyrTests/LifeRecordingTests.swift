@@ -45,16 +45,22 @@ struct LifeRecordingTests {
         }
         let harbour = try #require(RouteLibrary.route(id: "harbour-loop"))
         if let boat = Landmark.aeolia.first(where: { $0.kind == .boat }), let at = closest(harbour, x: boat.x, y: boat.y) {
-            try record(harbour, at: at, name: "life-harbour", camera: .high, look: look(at: (boat.x, boat.y), lift: 2, back: 45, up: 18))
+            try record(harbour, at: at, name: "life-harbour", camera: .high, look: look(at: (boat.x, boat.y), lift: 2, back: 26, up: 7))
         }
         if let group = WorldLife.aeolia.first(where: { $0.kind == .bunting }), let at = closest(harbour, x: group.x, y: group.y) {
             let street = look(at: (group.x, group.y), lift: 3, back: 30, up: 3, from: group.heading + .pi)
             try record(harbour, at: at, name: "life-village", camera: .chase, look: street)
         }
+        if let boat = Landmark.aeolia.first(where: { $0.kind == .boat }), let at = closest(harbour, x: boat.x, y: boat.y) {
+            try record(harbour, at: at, name: "life-gulls", camera: .high, look: look(at: (boat.x, boat.y), lift: 13, back: 38, up: 3))
+        }
         let polder = try #require(RouteLibrary.route(id: "polder-loop"))
+        let field = polder.position(at: 3000)
+        let meadow = (field.x + sin(field.heading) * 40, field.y - cos(field.heading) * 40)
+        try record(polder, at: 3000, name: "life-flock", camera: .chase, look: look(at: meadow, lift: 9, back: 22, up: 3))
         for kind in [LifeSpot.Kind.cow, .sheep, .horse] {
             if let (at, animal) = nearest(polder, to: kind, within: 90) {
-                try record(polder, at: at, name: "life-\(kind)", camera: .high, look: look(at: (animal.x, animal.y), lift: 1, back: 16, up: 4))
+                try record(polder, at: at, name: "life-\(kind)", camera: .high, look: look(at: (animal.x, animal.y), lift: 0.8, back: 11, up: 2.6))
             }
         }
         let mills = try #require(RouteLibrary.route(id: "windmill-run"))
@@ -62,7 +68,7 @@ struct LifeRecordingTests {
             try record(mills, at: at, name: "life-mill", camera: .chase, look: look(at: (mill.x, mill.y), lift: 16, back: 70, up: 6))
         }
         if let boat = WorldLife.aeolia.first(where: { $0.kind == .sailboat }) {
-            try record(harbour, at: 200, name: "life-sailboat", camera: .high, look: look(at: (boat.x, boat.y), lift: 4, back: 60, up: 12))
+            try record(harbour, at: 200, name: "life-sailboat", camera: .high, look: look(at: (boat.x, boat.y), lift: 5, back: 38, up: 6))
         }
         let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
         if let fan = WorldLife.aeolia.filter({ $0.kind == .fan && $0.crowd == 0 && WorldMap.aeolia.island(x: $0.x, y: $0.y)?.id == "alpe-dhuez" })
@@ -85,7 +91,7 @@ struct LifeRecordingTests {
         for d in stride(from: 200.0, to: route.lengthM, by: 100) {
             let p = route.position(at: d)
             let spots = WorldLife.spots(minX: p.x - within, minY: p.y - within, size: within * 2, animals: true)
-            if let animal = spots.first(where: { $0.kind == kind }) { return (d, animal) }
+            if let animal = spots.first(where: { $0.kind == kind && $0.variant % 4 < 2 }) { return (d, animal) }
         }
         return nil
     }

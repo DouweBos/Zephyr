@@ -14,7 +14,8 @@ Status: observed
 - **Where (ZephyrKit `WorldLife`):** every spot from the island's design, the same every ride: fans along each climb and sprint segment's line, the Alpe d'Huez hairpins' knots of fans, people on the pavements round each town's junction, bunting across its streets and flags at the harbour and market corners, flags beside every sprint and climb arch, yachts off the harbours, and per square of ground the herds in the polder's pastures and flocks on the meadows, heath and dunes.
 - **In the tiles:** each spot is a scenery placement of its own kind (fan, cow, sheep, horse, sailboat, flag, bunting; an animal's variant its breed, plus 4 lying down) out to the 256 m tiles' second ring, animals on the nearest tiles only, and each windmill's sails a placement of their own at its hub.
 - **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under, for both worlds.
-- **Zephyr World:** MakeHuman people in eight builds and a yacht from `world/tools/make_life.py`, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
+- **Boats:** `world/tools/make_boats.py` lofts the hulls from stations (curved sections from keel to sheer, a raked stem, a transom, antifouling under a white boot stripe): a 9 m fishing boat with its wheelhouse, mast, derrick, stern gantry, fish boxes, net and tyre fenders, and a 10 m yacht with coachroof, sprayhood, fin keel, mast, spreaders, shrouds, stays and guard wires, moored with its main under a cover and its jib rolled, or under main and jib offshore.
+- **Zephyr World:** MakeHuman people in eight builds from `world/tools/make_life.py`, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
 - **Built-in world:** low-poly still stand-ins in the tile's own materials (`LifeScenery.swift`), the farm animals from `Models/farm_animals.bin` (`FarmAnimals.swift`): Holstein black and white, sheep white with dark faces, horses bay.
 
 ## States
@@ -30,7 +31,8 @@ Status: observed
 | Windy | Flags stream downwind and snap, bunting swings out, sails turn faster |
 | Over the polder or low ground | A flock of small birds wheels low over the ground near the rider |
 | Above 220 m | A buzzard pair circles over the slope ahead |
-| Near a harbour or quay | Gulls wheel over it |
+| Near a harbour or quay | Gulls wheel over it, banked into their turns |
+| Moored boats | Fishing boats and yachts (sails stowed) in a handful of hull colours, bobbing |
 
 ## Rules
 
@@ -46,7 +48,7 @@ Status: observed
 - [Mac] Given each harbour, when yachts are placed, then up to three sail offshore, each from its spot along its heading round a 160 m circle that stays on water at least 4 m deep. test `LifeTests.swift#sailboatsAreOnOpenWater`
 - [Mac] Given a sprint or climb arch, when it stands, then two flags fly each side of it (green at sprints, red dots on white at climbs); towns that aren't hamlets have bunting across their streets every 30 m in the core and harbour and market corners carry flags. test `LifeTests.swift#flagsFlankEveryArchAndBuntingCrossesTownStreets`
 - [Mac] Given a tile, when Zephyr builds it, then it carries the life WorldLife places in it, and each windmill's sails apart from the mill at its hub. test `LifeRecordingTests.swift#tilesCarryTheLifeWorldLifePlaces`, test `LifeRecordingTests.swift#millsCarryTheirSailsApart`
-- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored boats bob; yachts sail their circles heeled over; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
+- [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored fishing boats and yachts bob; yachts sail their circles heeled over, their sails fluttering at the leech with the wind; gulls (grey wings, black tips, 1.6 m) circle low over each harbour, banked, and a flock of lapwing-sized birds sweeps the open ground ahead; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
 - [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1080p, then it holds 60 fps with the GPU at about 13 ms, the life adding under half a millisecond over still stand-ins. no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` on a contended machine (observed)
 - [Mac] Given an ERG workout, when the rider passes a crowd, then it cheers the same: it's scenery and never changes resistance. no coverage: life has no path to the trainer (observed)
 
@@ -65,7 +67,7 @@ Status: observed
 
 Status: observed
 
-- **Mac (built-in world), iPad:** the still subset: fans, animals, yachts, flags and bunting as low-poly models merged into the tile's meshes (no extra entities, a few hundred triangles each), no birds, no motion; sails stand at rest.
+- **Mac (built-in world), iPad:** the still subset: fans, animals, yachts, flags and bunting (its moored boats stay the simple landmark model) as low-poly models merged into the tile's meshes (no extra entities, a few hundred triangles each), no birds, no motion; sails stand at rest.
 - **iPhone:** not applicable; it's the remote.
 
 ## Conformance
@@ -97,7 +99,8 @@ Status: observed
 - Mac: `world/shaders/life/animal.gdshader`
 - Mac: `world/shaders/life/cloth.gdshader`
 - Mac: `world/shaders/life/bird.gdshader`
-- Mac: `world/shaders/life/sailboat.gdshader`
+- Mac: `world/shaders/life/boat.gdshader`
+- Mac: `world/tools/make_boats.py`
 - Mac: `world/tools/make_life.py`
 - Mac, iPad: `world/tools/make_animals.py`
 - Mac, iPad: `world/tools/fetch_animals.py`
