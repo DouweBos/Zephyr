@@ -46,7 +46,61 @@ static func water(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("shallow", Color(0.1, 0.36, 0.36))
 
 
-## A touch more colour and less contrast: the palette carries the scene, the light shapes it.
+## JOIN-like grading: ACES's filmic contrast and saturation in place of AgX's flatter roll-off, a notch more of both.
 static func environment(env: Environment) -> void:
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.06
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.1
+	# AO in every crease, the sunlit ones too.
+	env.ssao_intensity = 3.4
+	env.ssao_power = 1.8
+	env.ssao_light_affect = 0.3
+
+
+## How the atmosphere's exposure, ambient and sun scale in this look: a harder sun, deeper shade.
+const EXPOSURE := 0.52
+const AMBIENT := 0.72
+const SUN := 1.0
+
+
+## Marks a wall part's trim (window frames, glazing bars: pieces no thicker than TRIM in two directions) with vertex
+## alpha 0, for plaster_stylized.gdshader to paint white whatever a house's wash.
+const TRIM := 0.2
+
+
+static func mark_trim(arrays: Array) -> void:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var parent := PackedInt32Array()
+	parent.resize(positions.size())
+	for i in parent.size():
+		parent[i] = i
+	for k in range(0, indices.size(), 3):
+		var a := _root(parent, indices[k])
+		for j in [1, 2]:
+			var b := _root(parent, indices[k + j])
+			if a != b:
+				parent[b] = a
+	var boxes := {}
+	for i in positions.size():
+		var r := _root(parent, i)
+		if boxes.has(r):
+			boxes[r] = (boxes[r] as AABB).expand(positions[i])
+		else:
+			boxes[r] = AABB(positions[i], Vector3.ZERO)
+	var colors := PackedColorArray()
+	colors.resize(positions.size())
+	for i in positions.size():
+		var s: Vector3 = (boxes[_root(parent, i)] as AABB).size
+		var sizes := [s.x, s.y, s.z]
+		sizes.sort()
+		colors[i] = Color(1, 1, 1, 0.0 if sizes[1] < TRIM else 1.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+
+
+static func _root(parent: PackedInt32Array, i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i

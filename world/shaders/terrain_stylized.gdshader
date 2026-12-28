@@ -34,6 +34,8 @@ uniform vec3 rock_grey : source_color = vec3(0.6, 0.59, 0.55);
 uniform vec3 limestone : source_color = vec3(0.85, 0.82, 0.77);
 uniform vec3 snow_white : source_color = vec3(0.95, 0.96, 0.98);
 uniform vec3 dirt : source_color = vec3(0.47, 0.38, 0.27);
+// The kept verge along every road, as road_stylized.gdshader paints the strip it carries.
+uniform vec3 verge_green : source_color = vec3(0.26, 0.4, 0.08);
 uniform vec3 ditch_water : source_color = vec3(0.1, 0.22, 0.21);
 const vec2 PASTURE_GATE = vec2(5.0, 10.8);
 const vec2 PASTURE_TROUGH = vec2(52.0, 14.0);
@@ -54,6 +56,9 @@ float noise(vec2 p) {
 float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2; }
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/stylized_paint.gdshaderinc"
+#define STYLIZED_GROUND
+#include "res://shaders/stylized_light.gdshaderinc"
 
 // How much of a pattern `freq` cycles per metre to keep: none once a pixel covers more than half a cycle.
 float keep(vec2 p, float freq) { return 1.0 - smoothstep(0.2, 0.5, length(fwidth(p)) * freq); }
@@ -207,12 +212,17 @@ void fragment() {
 	float foam_noise = noise(p * 0.9 + vec2(TIME * 0.15, 0.0)) * 0.6 + noise(p * 3.1 - TIME * 0.2) * 0.4;
 	float foam = smoothstep(reach * 0.45 + swash, swash * 0.6, world_pos.y) * smoothstep(0.38, 0.62, foam_noise) * sea_edge;
 	color = mix(color, vec3(0.9, 0.93, 0.93), foam * 0.9);
-	// Bare earth along the road's edge, then the meadow.
+	// A kept verge along the road, the same green the road's own strip ends in, then whatever the land is.
 	float roadside = mod(UV.x, 100.0);
-	float bare = smoothstep(8.2, 7.0, roadside + (noise(p * 0.8) - 0.5) * 0.8) * (1.0 - beach) * (1.0 - rockiness * 0.7);
-	// Worn, not bare: grass holds on in the earth, as on a kept verge.
-	color = mix(color, mix(dirt, color * 0.8, 0.45) * (0.92 + 0.12 * noise(p * 0.3)), bare);
-	nmap = mix(nmap, mix(flat_n, texture(dirt_normal, p / 3.0).rgb, close), bare);
+	float kept = smoothstep(15.0, 9.0, roadside + (noise(p * 0.5) - 0.5) * 2.0) * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover);
+	color = mix(color, verge_green, kept);
+	// Painted turf wherever it's green: tufts and straw, drifts and patches, deeper near the eye; brushwork elsewhere.
+	float green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));
+	float down = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y;
+	vec2 tilt;
+	vec3 painted = turf_paint(p, art_green(color), dist, down, 0.0, tilt);
+	color = mix(paint_strokes(color, p, pixel_metres(p)), painted, green);
+	nmap = mix(nmap, normalize(vec3(tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));
 
 	float wet = polder * step(0.5, polder) * smoothstep(9.0, 12.0, roadside);
 	float ditch = max(edge.x, edge.y - 70.0) + (noise(p * 0.7) - 0.5) * 0.3;

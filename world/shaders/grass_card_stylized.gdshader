@@ -29,6 +29,12 @@ uniform float single_from = 14.0;
 uniform float single_band = 8.0;
 uniform float single_widen = 1.6;
 
+// The paint include wants a noise; only its art_green is used here.
+float noise(vec2 p) { return 0.5; }
+#include "res://shaders/stylized_paint.gdshaderinc"
+#define STYLIZED_GROUND
+#include "res://shaders/stylized_light.gdshaderinc"
+
 varying float row_v;
 varying float variation;
 varying float lush;
@@ -68,18 +74,20 @@ void fragment() {
 	vec2 uv = vec2(UV.x, (row_v + 1.0 - UV.y * crop) / rows);
 	vec4 c = textureLod(atlas, uv, clamp(textureQueryLod(atlas, uv).y - 1.0, 0.0, 2.0));
 	// Wheat and potato rows keep their own colour from the atlas; grass takes the meadow's.
-	vec3 meadow = mix(mix(green, green_dry, variation), green_lush, lush);
+	vec3 meadow = art_green(mix(mix(green, green_dry, variation), green_lush, lush));
+	// Shaded at the root, warmer and brighter at the tip, more saturated than the ground under it.
+	meadow = mix(vec3(luma3(meadow)), meadow, 1.3) * mix(vec3(0.58), vec3(1.04, 1.04, 0.86), smoothstep(0.0, 0.85, UV.y));
 	vec3 colour = mix(meadow, c.rgb * mix(tint, tint_dry, variation) * 1.5, step(1.5, row_v) * 0.6);
 	colour *= mix(0.92, 1.06, clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.0));
 	// The atlas strip's dense root band would draw a card's crossed quads as a dark star on the ground seen from
 	// above: it thins and lightens the more the eye looks down, leaving the blades as a tuft.
 	float down = smoothstep(0.06, 0.45, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y);
 	float root = smoothstep(0.0, 0.4, UV.y);
-	colour *= mix(mix(0.8, 0.95, down), 1.08, smoothstep(0.0, 0.5, UV.y));
+	colour *= mix(mix(0.85, 0.95, down), 1.0, smoothstep(0.0, 0.5, UV.y));
 	ALBEDO = colour;
 	ALPHA = c.a * mix(0.6 + 0.4 * root, root, down);
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.25;
-	BACKLIGHT = colour * translucency;
+	BACKLIGHT = colour * translucency * vec3(1.25, 1.16, 0.42);
 }

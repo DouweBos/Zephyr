@@ -22,7 +22,13 @@ uniform bool crown_cards = false;
 // The species' green under `tint` (whose photographed-leaf multipliers would leave it dull).
 uniform vec3 leaf : source_color = vec3(0.62, 0.74, 0.46);
 // How much of the photo's own light and dark is left.
-uniform float photo_detail = 0.25;
+uniform float photo_detail = 0.5;
+
+// The paint include wants a noise; only its art_green is used here.
+float noise(vec2 p) { return 0.5; }
+#include "res://shaders/stylized_paint.gdshaderinc"
+#define STYLIZED_CROWN crown_cards
+#include "res://shaders/stylized_light.gdshaderinc"
 
 varying vec2 lod;
 varying vec3 variety;
@@ -53,12 +59,13 @@ void fragment() {
 	if (lod_discard(lod, FRAGCOORD.xy, TIME)) {
 		discard;
 	}
-	vec4 c = texture(albedo_tex, UV);
-	float a = use_alpha_tex ? texture(alpha_tex, UV).r : c.a;
+	// Sampled a mip or two softer: the leaves merge into clusters with soft, clean edges, not a photo's leaf noise.
+	vec4 c = texture(albedo_tex, UV, crown_cards ? 2.0 : 0.75);
+	float a = use_alpha_tex ? texture(alpha_tex, UV, 0.75).r : texture(albedo_tex, UV, 0.75).a;
 	float depth = crown_cards ? COLOR.r : 1.0;
 	vec3 shade = crown_cards ? variety * (0.86 + 0.28 * COLOR.g) * mix(0.62, 1.0, depth) : vec3(1.0);
 	float l = clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.5);
-	vec3 base = mix(tint * leaf, c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
+	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
 	ALBEDO = base * mix(1.0, l, photo_detail) * shade;
 	AO = mix(0.35, 1.0, depth);
 	if (crown_cards) {

@@ -93,7 +93,15 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
 - **Readability for indoor training:** at a glance mid-interval the road, the gradient, riders' silhouettes and the HUD stay clear.
 - **Riders:** simpler skin and kit shading, kits clean and bold.
 - **Style, not assets:** JOIN's and Zwift's renders are visual reference only; none of their textures, models or poses come into the repository.
-- **Prototype (observed):** the stylized look is a switch, off by default: the renderer draws it when started with `--look=stylized` (or `ZEPHYR_WORLD_LOOK=stylized`), from `_stylized` twins of the road, terrain, foliage, grass, clay and plaster shaders and the palette in `world/scripts/stylized.gd`, for the road, ground and land cover, grass, trees, houses, roofs, brick and water. In the polder and Windmill Corner views it drew about 1 ms under the photographed look at midday and golden hour. Rolling it out island-wide, and dropping the Poly Haven assets it no longer needs, waits on the owner's look at the comparison.
+- **Prototype (observed):** the stylized look is a switch, off by default: the renderer draws it when started with `--look=stylized` (or `ZEPHYR_WORLD_LOOK=stylized`), from `_stylized` twins of the road, terrain, foliage, grass, clay, plaster and window-glass shaders and the palette in `world/scripts/stylized.gd`. Rolling it out island-wide, and dropping the Poly Haven assets it no longer needs, waits on the owner's look at the comparison.
+- **Second pass (observed), after the owner found the first one flat:** stylized means painterly detail at the half-metre to five-metre scale in place of photographed grain, not smooth colour. Its techniques follow JOIN Ride's published renderer, reimplemented in Zephyr's own shaders:
+  - Sunlight on a soft eight-step ramp over half-Lambert (`stylized_light.gdshaderinc`): form reads in broad bands and cast shadows carry the contrast. Flat ground is lit by the sun's height, slopes relative to it. Tree crowns wrap further, keep some sun in their own shade and glow through their thin edges toward the sun. A soft sheen toward the sun on every surface.
+  - ACES tonemapping in place of AgX, a notch more contrast and saturation, a darker exposure. The ambient drops by about a quarter so shade reads deep and cool. SSAO is stronger and reaches sunlit creases.
+  - Painted surfaces (`stylized_paint.gdshaderinc`): brush daubs a metre across with a slight warm-cool drift, then strokes and bristles as the eye comes close. Turf has tussocks with lit tops and dark cool gaps, straw and tufts at a couple of metres, drifts at fifteen, dry and lush patches, more saturation near the eye and wildflowers up close. Each band fades by how many metres a pixel covers, so nothing shimmers. Greens lean yellow at their own brightness.
+  - The road: a darker warm asphalt with roller streaks and a fine fleck. Every lane and dyke road has crisp 11 cm edge lines, a dark lip and grit at the tarmac's edge, and grass reaching over it in runs and tufts. The kept verge is painted turf in the same green as the terrain's, with no beige shoulder. The brick road is a deeper klinker red-brown with per-brick shading and darker joints close up, flat red further off.
+  - Houses: walls brushed in their wash, window frames and glazing bars white whatever the wash, and one clean tile colour per house (orange-red, old red or anthracite). Window glass shows a sky reflection over a dim warm room. Ironwork is painted grey-green, not a black mirror.
+  - Trees: leaf cards are sampled a mip or two softer, so leaves merge into clusters with clean edges, and lit as one crown.
+  - In the polder, Windmill Corner and beech-hills views it measured within about 1 ms of the photographed look, run back to back while another renderer was using the GPU.
 - [Mac] Given the renderer started with `--look=stylized`, when it draws a ride, then the road, ground, grass, trees, house walls, roofs and water take the stylized palette while the light, fog and weather stay the same; without it the photographed look draws unchanged. no coverage: a prototype, checked by side-by-side renders of the same recordings and `world/tools/perf-budget.sh` run with `ZEPHYR_WORLD_LOOK=stylized`
 
 ## Interactions
@@ -156,3 +164,6 @@ Status: observed
 - Mac: `world/scripts/stylized.gd`
 - Mac: `world/shaders/terrain_stylized.gdshader`
 - Mac: `world/shaders/road_stylized.gdshader`
+- Mac: `world/shaders/stylized_light.gdshaderinc`
+- Mac: `world/shaders/stylized_paint.gdshaderinc`
+- Mac: `world/shaders/night_glass_stylized.gdshader`

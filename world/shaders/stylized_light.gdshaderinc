@@ -1,0 +1,44 @@
+// The stylized look's sunlight: a soft banded ramp over half-Lambert, so a face turned from the sun keeps some of it
+// and form reads in broad bands while the cast shadows carry the contrast, with a soft sheen toward the sun. Define
+// STYLIZED_GROUND first for terrain (flat ground lit by the sun's height, slopes relative to it) or STYLIZED_CROWN for
+// tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges).
+
+float stylized_ramp(float ndl) {
+	float f = clamp((ndl * 0.5 + 0.5) * 8.0 - 0.5, 0.0, 7.0);
+	int i = min(int(f), 6);
+	float k[8] = float[](44.0, 80.0, 112.0, 144.0, 176.0, 206.0, 232.0, 255.0);
+	return mix(k[i], k[i + 1], f - float(i)) / 255.0;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	if (!LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(ndl, 0.0) / PI;
+	} else {
+		float shadow = ATTENUATION;
+		float ramp;
+#if defined(STYLIZED_GROUND)
+		float flat_nl = dot((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, LIGHT);
+		float slope = clamp(max(ndl + 0.2, 0.0) / max(flat_nl + 0.2, 0.05), 0.3, 1.35);
+		ramp = stylized_ramp(flat_nl) * slope;
+#elif defined(STYLIZED_CROWN)
+		ramp = stylized_ramp(ndl);
+		if (STYLIZED_CROWN) {
+			ramp = stylized_ramp(clamp((ndl + 0.35) / 1.35, 0.0, 1.0) * 2.0 - 1.0);
+			shadow = mix(0.28, 1.0, ATTENUATION);
+			float forward = max(0.0, dot(-VIEW, LIGHT));
+			float thin = 1.0 - smoothstep(0.06, 0.86, abs(dot(NORMAL, VIEW)));
+			DIFFUSE_LIGHT += LIGHT_COLOR * shadow * vec3(0.19, 0.16, 0.068) * 3.0 * forward * forward * (0.32 + 0.68 * forward)
+				* thin * (1.0 - smoothstep(0.1, 0.8, ndl)) / PI;
+		}
+#else
+		ramp = stylized_ramp(ndl);
+#endif
+		DIFFUSE_LIGHT += LIGHT_COLOR * shadow * ramp / PI;
+		vec3 h = normalize(LIGHT + VIEW);
+		float power = exp2(10.0 * (1.0 - ROUGHNESS) + 1.0);
+		float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(h, VIEW), 0.0, 1.0), 5.0);
+		float lobe = pow(max(dot(NORMAL, h), 0.0), power) * (power + 2.0) * 0.125;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lobe * fresnel * SPECULAR_AMOUNT * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
+	}
+}

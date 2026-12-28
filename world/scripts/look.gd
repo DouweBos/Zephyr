@@ -451,6 +451,10 @@ static func part_material(part: String, lamp: bool) -> Material:
 			var m := StandardMaterial3D.new()
 			m.albedo_color = Color(0.05, 0.06, 0.07) if part == "glass" else Color(0.12, 0.12, 0.13)
 			m.metallic = 0.0 if part == "glass" else 0.8
+			if stylized() and part == "iron":
+				# Painted ironwork, not a black mirror: shop frames, railings and shutters read as a colour.
+				m.albedo_color = Color(0.2, 0.22, 0.22)
+				m.metallic = 0.2
 			m.roughness = 0.05 if part == "glass" else 0.4
 			return m
 	var green := StandardMaterial3D.new()

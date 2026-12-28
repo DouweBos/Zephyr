@@ -6,19 +6,19 @@
 shader_type spatial;
 
 uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 asphalt : source_color = vec3(0.44, 0.42, 0.39);
-uniform vec3 asphalt_patch : source_color = vec3(0.32, 0.31, 0.29);
-uniform vec3 line_color : source_color = vec3(0.95, 0.94, 0.9);
+uniform vec3 asphalt : source_color = vec3(0.33, 0.32, 0.3);
+uniform vec3 asphalt_patch : source_color = vec3(0.25, 0.245, 0.235);
+uniform vec3 line_color : source_color = vec3(0.9, 0.89, 0.85);
 uniform vec3 lane_red : source_color = vec3(0.72, 0.27, 0.18);
-uniform vec3 brick : source_color = vec3(0.66, 0.35, 0.25);
+uniform vec3 brick : source_color = vec3(0.44, 0.25, 0.2);
 uniform vec3 sett : source_color = vec3(0.55, 0.54, 0.52);
 uniform vec3 gravel : source_color = vec3(0.71, 0.64, 0.52);
 uniform vec3 plank : source_color = vec3(0.58, 0.47, 0.36);
 uniform vec3 concrete : source_color = vec3(0.78, 0.77, 0.74);
-uniform vec3 paver : source_color = vec3(0.6, 0.35, 0.26);
+uniform vec3 paver : source_color = vec3(0.46, 0.3, 0.25);
 // The terrain's bare earth and verge green (terrain_stylized.gdshader's dirt and meadow), so road and ground meet.
 uniform vec3 dirt : source_color = vec3(0.47, 0.38, 0.27);
-uniform vec3 verge_green : source_color = vec3(0.4, 0.55, 0.17);
+uniform vec3 verge_green : source_color = vec3(0.26, 0.4, 0.08);
 uniform vec3 marsh_water : source_color = vec3(0.1, 0.2, 0.18);
 
 varying vec3 world_pos;
@@ -35,6 +35,8 @@ float noise(vec2 p) {
 }
 
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/stylized_paint.gdshaderinc"
+#include "res://shaders/stylized_light.gdshaderinc"
 
 // How much of a pattern `freq` cycles per metre to keep: none once a pixel covers more than half a cycle.
 float keep(vec2 p, float freq) { return 1.0 - smoothstep(0.2, 0.5, length(fwidth(p)) * freq); }
@@ -69,10 +71,14 @@ void fragment() {
 	float close = 1.0 - smoothstep(8.0, 30.0, dist);
 	vec3 flat_n = vec3(0.5, 0.5, 1.0);
 
-	// Asphalt: one clean grey, resurfaced in long soft patches, a faint aggregate grain only up close.
-	vec3 albedo = asphalt * mix(0.9, 1.06, noise(vec2(x * 0.3, along * 0.02)));
-	// The aggregate: a fine grain up close, gone before it can shimmer.
-	albedo *= 1.0 + (0.08 * (noise(rp * 3.0) - 0.5) * keep(rp, 3.0) + 0.1 * (noise(rp * 11.0) - 0.5) * keep(rp, 11.0));
+	// Asphalt: roller streaks along the lane and older and newer stretches, flecked with aggregate as the eye comes
+	// close, each band gone before it's small enough to shimmer.
+	float px = pixel_metres(rp);
+	float rollers = noise(vec2(x * 0.6, along * 0.05)) - 0.5;
+	float age = noise(vec2(x * 0.3, along * 0.03) + 5.0) - 0.5;
+	float fleck = 0.3 * (noise(rp * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.016, px))
+		+ 0.2 * (noise(rp * 13.0 + 3.0) - 0.5) * (1.0 - smoothstep(0.012, 0.05, px));
+	vec3 albedo = asphalt * (0.95 + rollers * 0.16 + age * 0.12 + fleck);
 	float tracks = smoothstep(0.5, 0.0, abs(across - 1.5)) * (0.6 + 0.4 * noise(vec2(along * 0.1, x)));
 	albedo *= 1.0 - 0.06 * tracks;
 	vec3 nmap = mix(flat_n, texture(asphalt_normal, rp / 3.5).rgb, close * 0.35);
@@ -94,29 +100,45 @@ void fragment() {
 	if (kind == 4 && across < hw - 0.06) {
 		// Bricks: klinkers in one warm colour, each a shade off its neighbours, the joints only a hint.
 		vec4 b = units(vec2(along, x), vec2(0.21, 0.1), 0.012, 0.0);
-		albedo = brick * mix(0.9, 1.06, b.x * keep(rp, 5.0) + 0.5 * (1.0 - keep(rp, 5.0))) * mix(1.0, 0.82, b.y);
-		albedo *= mix(0.92, 1.04, noise(rp * 0.25));
+		float near_bricks = 1.0 - smoothstep(6.0, 18.0, dist);
+		albedo = brick * mix(1.0, mix(0.84, 1.1, b.x), keep(rp, 5.0) * mix(0.4, 1.0, near_bricks)) * mix(1.0, 0.62, b.y * near_bricks);
+		albedo = paint_strokes(albedo, rp, px * 4.0) * mix(0.94, 1.04, noise(rp * 0.25));
 		nmap = mix(flat_n, normalize(vec3(b.w, b.z, 6.0)) * 0.5 + 0.5, close);
 		rough = 0.85 - 0.08 * tracks;
 	} else if (paved && lane_road) {
 		float lined = cls == 3 || cls == 4 ? 1.0 : 0.0;
 		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / (cls == 1 ? 6.0 : 9.0)), cls == 1 ? 0.3 : 0.45)
 			* (cls == 1 ? 0.5 + 0.3 * wear : lined * (0.85 + 0.15 * wear));
-		float edge = lined * smoothstep(hw - 0.32, hw - 0.3, across) * smoothstep(hw - 0.18, hw - 0.2, across) * (0.85 + 0.15 * wear);
-		albedo = mix(albedo, line_color, max(centre, edge));
-		rough = mix(rough, 0.6, max(centre, edge));
-		float bite = (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.3;
-		float fray = smoothstep(hw - 0.03, hw + 0.03, across + bite);
-		float green = cls == 2 || cls == 5 ? 1.0 : 0.0;
-		float tufts = max(smoothstep(0.6, 0.8, noise(rp * 0.5)) * smoothstep(hw + 0.4, hw + 1.2, across), green * smoothstep(hw + 0.1, hw + 0.6, across));
-		float earth_from = cls == 3 || cls == 4 ? hw + 0.9 : hw + 0.15;
-		float earth = smoothstep(earth_from, earth_from + 0.9, across + (noise(vec2(along * 0.5, x * 1.3)) - 0.5) * 0.7);
-		// A pass's or coast road's gravel shoulder, then the terrain's earth with grass in it.
-		vec3 verge = mix(gravel * 0.8 * (0.92 + 0.1 * noise(rp * 0.8)), dirt * (0.92 + 0.12 * noise(world_pos.xz * 0.3)), earth);
-		verge = mix(verge, verge_green * (0.88 + 0.15 * wear), tufts * (0.5 + 0.4 * green));
-		albedo = mix(albedo, verge, fray);
-		nmap = mix(nmap, flat_n, fray);
-		rough = mix(rough, 0.95, fray);
+		// A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge.
+		float edge_line = smoothstep(hw - 0.29, hw - 0.27, across) * smoothstep(hw - 0.16, hw - 0.18, across) * (0.9 + 0.1 * wear);
+		albedo = mix(albedo, line_color, max(centre, edge_line));
+		rough = mix(rough, 0.6, max(centre, edge_line));
+		// The tarmac's last few centimetres darker, loose grit just inside it.
+		float in_edge = hw - across;
+		albedo *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.08 + 0.1 * noise(vec2(along * 0.4, x)), in_edge));
+		float grit = (1.0 - smoothstep(0.03, 0.25 * noise(vec2(along * 0.43, sign(x) * 4.0)) + 0.05, in_edge)) * step(0.0, in_edge);
+		albedo = mix(albedo, dirt * 0.45, grit * 0.5);
+		// Grass reaching over the edge in runs and tufts, a blade's jitter up close.
+		float run = noise(vec2(along / 4.5, sign(x) * 3.0 + 3.0));
+		float tuft = noise(vec2(along / 0.7, sign(x) * 3.0 + 9.0));
+		float blade = (noise(vec2(along / 0.05, across / 0.09)) - 0.5) * (1.0 - smoothstep(0.005, 0.03, px));
+		float reach = 0.22 * smoothstep(0.55, 0.9, run) * (0.35 + 0.65 * tuft) + 0.06 * blade - 0.02;
+		float aa = max(px, 0.01);
+		float grass = smoothstep(-reach - aa, -reach + aa, -in_edge);
+		vec2 tilt = vec2(0.0);
+		vec3 turf = verge_green;
+		if (grass > 0.0) {
+			turf = turf_paint(world_pos.xz, art_green(verge_green), dist, 1.0, 0.0, tilt);
+		}
+		vec3 verge = turf;
+		if (cls == 3 || cls == 4) {
+			// A pass's or coast road's gravel shoulder before the grass.
+			float shoulder = smoothstep(hw + 0.9, hw + 1.6, across + (noise(vec2(along * 0.5, x * 1.3)) - 0.5) * 0.7);
+			verge = mix(gravel * 0.72 * (0.9 + 0.15 * noise(rp * 0.8)), turf, shoulder);
+		}
+		albedo = mix(albedo, verge, grass);
+		nmap = mix(nmap, normalize(vec3(tilt * 0.6, 1.0)) * 0.5 + 0.5, grass);
+		rough = mix(rough, 0.95, grass);
 	} else if (paved) {
 		// Red cycle lanes, flat through; crisp edge lines and a dashed centre.
 		float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);
@@ -192,7 +214,7 @@ void fragment() {
 		float path_end = lane_road ? 4.4 : 6.9;
 		float path = step(hw + 0.24, across) * step(across, path_end);
 		vec4 pv = units(vec2(along, across), vec2(0.3, 0.3), 0.012, 0.0);
-		albedo = mix(albedo, paver * mix(0.94, 1.04, noise(rp * 0.4)) * mix(1.0, 0.85, pv.y), path);
+		albedo = mix(albedo, paint_strokes(paver, rp, px * 4.0) * mix(1.0, 0.78, pv.y), path);
 		nmap = mix(nmap, flat_n, path);
 		rough = mix(rough, 0.85, path);
 		float verge = step(path_end, across);

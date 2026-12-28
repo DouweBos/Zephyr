@@ -260,6 +260,8 @@ func _app_model(p: LinkReaderScript.Payload, key: String) -> ArrayMesh:
 		var arrays := p.mesh()
 		if arrays.is_empty():
 			continue
+		if part == "wall" and Look.stylized():
+			Stylized.mark_trim(arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, Climbs.material(key, part))
 	return mesh

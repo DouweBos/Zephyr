@@ -97,7 +97,7 @@ static var _glass := {}
 static func glass(lamp: bool) -> ShaderMaterial:
 	if not _glass.has(lamp):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/night_glass.gdshader")
+		m.shader = load(Look.styled("res://shaders/night_glass.gdshader"))
 		m.set_shader_parameter("lamp", lamp)
 		_glass[lamp] = m
 	return _glass[lamp]
@@ -140,18 +140,18 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	var key_dir: Vector3 = now.moon if now.is_moon else now.sun
 	if key_dir.y > 0.02:
 		sun.look_at_from_position(Vector3.ZERO, -key_dir, Vector3.UP)
-	sun.light_energy = 3.1 * now.key
+	sun.light_energy = 3.1 * now.key * (Stylized.SUN if Look.stylized() else 1.0)
 	sun.light_color = Color(0.62, 0.72, 1.0) if now.is_moon else Atmos.sun_colour(rad_to_deg(asin(clampf(now.sun.y, -1, 1))))
 	# Cloud softens shadows mostly by fading them: a wider penumbra costs the soft-shadow filter several ms.
 	sun.light_angular_distance = lerpf(0.6, 1.6, now.clouds * now.clouds)
 	sun.shadow_opacity = lerpf(1.0, 0.4, now.clouds * now.clouds)
 	sun.visible = now.key > 0.002
-	env.tonemap_exposure = lerpf(NIGHT_EXPOSURE, DAY_EXPOSURE, daylight) * (1.0 + 0.2 * now.clouds * daylight)
+	env.tonemap_exposure = lerpf(NIGHT_EXPOSURE, DAY_EXPOSURE, daylight) * (1.0 + 0.2 * now.clouds * daylight) * (Stylized.EXPOSURE if Look.stylized() else 1.0)
 	# Glow keys off the light before exposure: raised with it, so kit in a headlight's beam doesn't bloom at night.
 	env.glow_hdr_threshold = 1.5 * env.tonemap_exposure
 	env.glow_intensity = lerpf(0.25, 0.5, daylight)
 	# The sky's light is faint by night: it fills the shade harder so the road and verges still read in moonlight.
-	env.ambient_light_energy = lerpf(2.6, 0.8, daylight)
+	env.ambient_light_energy = lerpf(2.6, 0.8, daylight) * (lerpf(1.0, Stylized.AMBIENT, daylight) if Look.stylized() else 1.0)
 	# A low sun leaves the woods lit only by bounce: SDFGI fills them harder then, so shaded leaves stay green.
 	var elevation := rad_to_deg(asin(clampf(now.sun.y, -1, 1)))
 	env.sdfgi_energy = 1.0 + daylight * lerpf(1.0, 0.35, smoothstep(12.0, 45.0, elevation))
