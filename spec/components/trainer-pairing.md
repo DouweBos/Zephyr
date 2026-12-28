@@ -53,7 +53,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -63,4 +62,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Components/TrainerPairingView.swift`, `app/Zephyr/Zephyr/Domain/Trainer.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/RoadFeel.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Components/TrainerPairingView.swift`, `app/Zephyr/Zephyr/Domain/Trainer.swift`
+- iPhone: `app/Zephyr/Zephyr/Components/TrainerPairingView.swift`, `app/Zephyr/Zephyr/Domain/Trainer.swift`

@@ -1,6 +1,6 @@
 # Island life
 
-What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows, sheep and horses grazing or lying in the grass, yachts offshore, the moored boats bobbing, the windmills' sails turning and birds overhead. Zephyr World animates it; the built-in world shows a still, cheaper version.
+What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows, sheep and horses grazing or lying in the grass, yachts offshore, the moored boats bobbing, the windmills' sails turning and birds overhead. Zephyr World animates it.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -13,11 +13,10 @@ Status: observed
 
 - **Where (ZephyrKit `WorldLife`):** every spot from the island's design, the same every ride: fans along each climb and sprint segment's line, the Alpe d'Huez hairpins' knots of fans, people on the pavements round each town's junction, bunting across its streets and flags at the harbour and market corners, flags beside every sprint and climb arch, yachts off the harbours, and per square of ground the herds in the polder's pastures and flocks on the meadows, heath and dunes.
 - **In the tiles:** each spot is a scenery placement of its own kind (fan, cow, sheep, horse, sailboat, flag, bunting; an animal's variant its breed, plus 4 lying down) out to the 256 m tiles' second ring, animals on the nearest tiles only, and each windmill's sails a placement of their own at its hub.
-- **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under (a horse's forelegs tucked under its chest and hind legs folded forward under its belly), for both worlds; smooth-shaded, split only along sharp creases, and in Zephyr World lit by the normals of the pose they're in, with a hide of soft hair drifts, lighter along the back.
+- **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under (a horse's forelegs tucked under its chest and hind legs folded forward under its belly), for Zephyr World; smooth-shaded, split only along sharp creases, and in Zephyr World lit by the normals of the pose they're in, with a hide of soft hair drifts, lighter along the back.
 - **Boats:** `world/tools/make_boats.py` lofts the hulls from stations (curved sections from keel to sheer, a raked stem, a transom, antifouling under a white boot stripe): a 9 m fishing boat with its wheelhouse, mast, derrick, stern gantry, fish boxes, net and tyre fenders, and a 10 m yacht with coachroof, sprayhood, fin keel, mast, spreaders, shrouds, stays and guard wires, moored with its main under a cover and its jib rolled, or under main and jib offshore.
 - **Spectators:** MakeHuman bodies (CC0) in eight builds, men and women, a child, young and old, slight and heavy, dressed by `world/tools/make_people.py`: garments as shells over the body ending in straight, turned hems (T-shirts and vests, jackets with long sleeves, a cycling jersey with bib shorts; shorts, trousers and jeans), MakeHuman's hair made solid (crops, bobs, a ponytail; grey on the old), eyes with irises and brows, a cap, a sun hat and a beanie of which each fan wears one or none, a daypack on some, and shoes. Skin from fair to deep (mostly fair to olive), clothes from everyday palettes, jerseys in team colours with a chest band and side panels. Each adult also comes with arms crossed, filming on a phone and shouting through cupped hands; a parent carries a child on its shoulders; a runner in kit.
 - **Zephyr World:** the spectators, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without bones, near and far models by distance.
-- **Built-in world:** low-poly still stand-ins in the tile's own materials (`LifeScenery.swift`), the farm animals from `Models/farm_animals.bin` (`FarmAnimals.swift`), smooth-shaded and split only along creases sharper than 65° as in Zephyr World: Holstein black and white, sheep white with dark faces, horses bay.
 
 ## States
 
@@ -47,7 +46,6 @@ Status: observed
 - [Mac] Given any person placed, when they stand, then it's off the road, beside it within its verge or pavement, clear of every other road and of bridges. test `LifeTests.swift#peopleStandOffTheRoadBesideIt`
 - [Mac] Given the polder, when its pastures are placed, then four in ten carry a herd (4–9 cows; a fifth of herds 8–16 sheep, an eighth 2–5 horses) grazing together inside the parcel, 7 m clear of its ditch and fence and 25 m from any road, by Zephyr World's own parcel pick so they stand inside its fences. test `LifeTests.swift#herdsGrazeInsideThePastures`, test `LifeTests.swift#parcelPickMatchesZephyrWorld`
 - [Mac] Given a herd or flock, when its animals are placed, then some lie down in the grass (a quarter of cows, a fifth of sheep, one horse in twelve) and the rest stand grazing. test `LifeTests.swift#someOfTheAnimalsLieDown`
-- [Mac] Given the built-in world, when it draws the animals, then they're the same Quaternius bodies, standing grazing or lying, about life-size (a cow 1.5 m to the top of its head), smooth-shaded as Zephyr World shades them. test `LifeRenderSnapshotTests.swift#farmAnimalsLoad`, test `LifeRenderSnapshotTests.swift#farmAnimalsAreSmoothShaded`, test `LifeRenderSnapshotTests.swift#lifeLineup` (observed)
 - [Mac] Given a square of ground, when its life is asked for, then it is the same every time and whatever square asks (a herd is drawn whole before bounds are checked). test `LifeTests.swift#aSquareOfGroundHasTheSameLifeEveryTime`, test `LifeTests.swift#animalsAreTheSameWhicheverSquareAsksForThem`
 - [Mac] Given each harbour, when yachts are placed, then up to three sail offshore, each from its spot along its heading round a 160 m circle that stays on water at least 4 m deep. test `LifeTests.swift#sailboatsAreOnOpenWater`
 - [Mac] Given a sprint or climb arch, when it stands, then two flags fly each side of it (green at sprints, red dots on white at climbs); towns that aren't hamlets have bunting across their streets every 30 m in the core and harbour and market corners carry flags. test `LifeTests.swift#flagsFlankEveryArchAndBuntingCrossesTownStreets`
@@ -72,8 +70,7 @@ Status: observed
 
 Status: observed
 
-- **Mac (built-in world), iPad:** the still subset: fans (as before: simple stand-ins without the gestures, the child on its parent's shoulders or the runner's run), animals, yachts, flags and bunting (its moored boats stay the simple landmark model) as low-poly models merged into the tile's meshes (no extra entities, a few hundred triangles each), no birds, no motion; sails stand at rest.
-- **iPhone:** not applicable; it's the remote.
+- **iPhone:** not applicable; it's the ride companion, which shows the map, not the world. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
 ## Conformance
 
@@ -81,9 +78,8 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | Zephyr World animates it all; the built-in world shows the still subset |
-| iPhone   | Not applicable | The remote |
-| iPad     | Unverified     | Rides the built-in world's still subset |
+| Mac      | Leads          | Zephyr World animates it all |
+| iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
@@ -92,11 +88,11 @@ Status: observed
 
 ## Implementations
 
-- Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/Life.swift`
-- Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/LifeScenery.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/FarmAnimals.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/WindmillModel.swift`
+- Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Life.swift`
+- Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/LifeScenery.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/FarmAnimals.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/WindmillModel.swift`
 - Mac: `world/scripts/life/life.gd`
 - Mac: `world/scripts/life/life_birds.gd`
 - Mac: `world/scripts/life/life_meshes.gd`
@@ -108,5 +104,5 @@ Status: observed
 - Mac: `world/tools/make_boats.py`
 - Mac: `world/tools/make_people.py`
 - Mac: `world/tools/people_dress.py`
-- Mac, iPad: `world/tools/make_animals.py`
-- Mac, iPad: `world/tools/fetch_animals.py`
+- Mac: `world/tools/make_animals.py`
+- Mac: `world/tools/fetch_animals.py`

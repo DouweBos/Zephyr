@@ -4,13 +4,9 @@ Living documents describing how Zephyr's features look and behave, state by stat
 
 ## Leading platforms
 
-**Zephyr for Mac** (desktop) and **the iPhone app** (phone) lead the UX. The iPad follows them:
+Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). There is no iPad app. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
-| Platform | Follows                                        |
-| -------- | ---------------------------------------------- |
-| iPad     | Mac where it shows a sidebar, iPhone elsewhere |
-
-A spec describes the leading platform's behaviour. A follower may differ only where the spec says so (a platform note), never by accident.
+A spec describes each leading platform's behaviour; where a platform doesn't have a feature, its Conformance row says Not applicable and why.
 
 ## Levels
 
@@ -48,7 +44,7 @@ Anything a test or a look at the app could check is a line tagged with the platf
 - [iPhone] Given a swap was applied, when the user taps Undo, then the original session returns. no coverage: swap undo isn't UI-tested yet
 ```
 
-The tags are `[Mac]`, `[iPhone]`, `[iPad]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
+The tags are `[Mac]` and `[iPhone]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
 
 ### Status
 
@@ -75,7 +71,7 @@ The `sports-science-review` skill (`.claude/skills/sports-science-review/`) keep
 
 1. **Spec first.** Before building a feature or changing a specced one's UX, write or update its spec: anatomy, every state, rules, interactions.
 2. **Confirm with the engineer.** Show them the spec (or the diff to it) and get a yes on the UX before writing code; the sections they agree to become `confirmed by`. Questions about the UX are settled in the spec, not in the implementation.
-3. **Build to the spec**, on the leading platforms first and then the iPad, in the same change.
+3. **Build to the spec**, on every platform it names, in the same change.
 4. **Ship the spec with the code.** The commit that changes the UX carries the spec change and the previews or tests it cites; its Conformance table says which platforms match.
 
 ## Reviewing
@@ -85,7 +81,7 @@ A review of a change that touches UX reads the spec diff before the code diff, t
 - A UX change with no spec diff, or a spec diff that doesn't match the code.
 - A touched feature or component with no spec (backfill missing).
 - A tagged line whose proof doesn't actually check it, or a `no coverage` that a preview or test could easily cover.
-- A follower platform behaving differently from the spec without a platform note, or a Conformance row that the change made wrong.
+- A platform behaving differently from the spec without a platform note, or a Conformance row that the change made wrong.
 - A section marked `confirmed by` that the change altered without new sign-off.
 
 ## Backfilling
@@ -95,7 +91,6 @@ Close gaps continuously:
 - Touching a feature or component without a spec → write one for it in the same change, describing what the leading platforms do today, all `observed`.
 - Touching one with a spec → check it still matches, and fix the spec or the code where it doesn't.
 - Drift found anywhere goes into the Conformance table immediately, even before it's fixed.
-- The iPad implementing a feature starts from its spec, not from reading the Mac's or iPhone's code; no spec yet → write it first (backfill), then build.
 
 ## Index
 
@@ -112,6 +107,8 @@ Close gaps continuously:
 - [Zephyr Ride](composites/zephyr-ride.md)
 - [Classic climbs](composites/climb-islands.md)
 - [Zephyr World](composites/zephyr-world.md)
+- [Flat ride view](composites/flat-ride-view.md)
+- [Ride companion](composites/ride-companion.md)
 - [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)
 - [Achievements and levels](composites/achievements.md)

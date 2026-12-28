@@ -80,7 +80,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified | Settings is a sidebar item |
 
 ## Open questions
 
@@ -89,4 +88,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`

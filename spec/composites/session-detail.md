@@ -65,7 +65,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -75,4 +74,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`, `app/Zephyr/Zephyr/Components/SessionComplianceCard.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SessionDetailView.swift`

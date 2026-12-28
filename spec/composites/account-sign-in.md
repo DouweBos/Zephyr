@@ -59,7 +59,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -68,4 +67,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`

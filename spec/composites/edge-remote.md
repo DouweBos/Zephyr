@@ -60,7 +60,7 @@ Status: observed
 
 Status: observed
 
-- **iPhone and iPad:** not available; the screen explains the remote lives on the Mac. The Edge pairs with the Mac because Zwift, music and the Apple TV are controlled from there.
+- **iPhone:** not available; the screen explains the remote lives on the Mac. The Edge pairs with the Mac because Zwift, music and the Apple TV are controlled from there.
 
 ## Conformance
 
@@ -70,7 +70,6 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          |       |
 | iPhone   | Not applicable | Mac-only by design |
-| iPad     | Not applicable | Mac-only by design |
 
 ## Open questions
 

@@ -89,7 +89,6 @@ Status: observed
 
 - **Mac:** the builder and swap sheet open at least 620 × 720 and 560 × 640; Save to Zwift's workouts is Mac only, where Zwift's folder is.
 - **iPhone:** sheets fill the screen, the summary card pinned under the navigation bar; values and − / + keep one line at large text by wrapping the label above.
-- **iPad:** follows the Mac (sheets over the sidebar layout), without Save to Zwift's workouts, which needs the Mac's Zwift folder.
 
 ## Conformance
 
@@ -99,7 +98,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      | Checked in snapshot renders at 390 pt, not on a device |
-| iPad     | Unverified | Built from this spec; not run on an iPad |
 
 ## Open questions
 
@@ -109,4 +107,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/WorkoutBuilderView.swift`, `app/Zephyr/Zephyr/Components/WorkoutBlockEditor.swift`, `app/Zephyr/Zephyr/Domain/WorkoutBuilderModel.swift`, `app/Zephyr/Zephyr/Views/CustomSwapSheet.swift`, `app/Zephyr/Zephyr/Components/SwapComparisonCard.swift`, `app/Zephyr/Zephyr/Components/CustomWorkoutActions.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/WorkoutBuilderView.swift`, `app/Zephyr/Zephyr/Components/WorkoutBlockEditor.swift`, `app/Zephyr/Zephyr/Views/CustomSwapSheet.swift`, `app/Zephyr/Zephyr/Components/SwapComparisonCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/WorkoutBuilderView.swift`, `app/Zephyr/Zephyr/Components/WorkoutBlockEditor.swift`, `app/Zephyr/Zephyr/Views/CustomSwapSheet.swift`, `app/Zephyr/Zephyr/Components/SwapComparisonCard.swift`

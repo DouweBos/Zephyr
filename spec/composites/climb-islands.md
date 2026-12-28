@@ -75,8 +75,7 @@ Status: observed
 
 Status: observed
 
-- **Mac (built-in world), iPad:** the same placements in the tile's merged meshes and materials (painted stone, brick and roof parts, no photographed textures).
-- **iPhone:** not applicable; it's the remote.
+- **iPhone:** not applicable; it's the ride companion, which shows the map, not the world. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
 ## Conformance
 
@@ -84,9 +83,8 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | Zephyr World draws it with photographed materials; the built-in world the same placements |
-| iPhone   | Not applicable | The remote |
-| iPad     | Unverified     | Rides the built-in world |
+| Mac      | Leads          | Zephyr World draws it with photographed materials |
+| iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
@@ -94,17 +92,17 @@ Status: observed
 
 ## Implementations
 
-- Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/ClimbSigns.swift`
-- Mac, iPad: `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbSignModels.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbArchModel.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbHouseModels.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbFeatureModels.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbVillages.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbScenery.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbGround.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/ClimbGlaciers.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/World/RoadEdges.swift`
+- Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/ClimbSigns.swift`
+- Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbSignModels.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbArchModel.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbHouseModels.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbFeatureModels.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbVillages.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbScenery.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbGround.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbGlaciers.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/RoadEdges.swift`
 - Mac: `world/scripts/climbs.gd`
 - Mac: `world/shaders/clay.gdshader`
 - Mac: `world/shaders/terrain.gdshader`

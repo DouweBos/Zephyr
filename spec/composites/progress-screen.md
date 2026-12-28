@@ -69,7 +69,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -78,4 +77,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`

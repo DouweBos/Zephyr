@@ -210,7 +210,7 @@ Not applicable: the world's design has no controls of its own; riders reach it t
 
 Status: observed
 
-- **iPhone and iPad:** RealityKit draws the same island and routes with simpler models; every scenery kind the Mac's renderer draws has a fallback model there.
+- **iPhone:** the same island and routes, generated on the phone for the ride companion's map; only the Mac draws the world in 3D. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
 ## Conformance
 
@@ -219,8 +219,7 @@ Status: observed
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
 | Mac | Leads | Build status above says what's still planned |
-| iPhone | Leads | same island, simpler models |
-| iPad | Matches | |
+| iPhone | Leads | same island, drawn as the companion's map |
 
 ## Open questions
 
@@ -233,4 +232,4 @@ Status: observed
 - Design: `Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaDesign.swift`, atlas `Packages/ZephyrKit/Tests/ZephyrKitTests/AeoliaAtlasTests.swift` and `scripts/aeolia-atlas.py`
 - Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaLand.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/Shaper.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadAlignment.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadFit.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
-- iPhone/iPad: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TownScenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`
+- iPhone: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TownScenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`

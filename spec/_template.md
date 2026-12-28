@@ -49,7 +49,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -58,4 +57,4 @@ Status: observed
 ## Implementations
 
 - Mac: `path`
-- iPhone/iPad: `path`
+- iPhone: `path`

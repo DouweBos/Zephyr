@@ -60,7 +60,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      | Reached from Settings |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -69,4 +68,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/ConnectionsView.swift`, `app/Zephyr/Zephyr/Domain/ConnectionsStore.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/ConnectionsView.swift`, `app/Zephyr/Zephyr/Domain/ConnectionsStore.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ConnectionsView.swift`, `app/Zephyr/Zephyr/Domain/ConnectionsStore.swift`

@@ -99,7 +99,7 @@ Errors propagate to ViewModels, which expose `errorMessage: String?` for a `Bann
 | Preferences | `@AppStorage` (`ZephyrPreferences`) |
 
 - Platform differences go behind `#if os(macOS)` / `#if os(iOS)` at the smallest scope. iPhone uses a tab bar,
-  the Mac a sidebar and toolbar; the iPad follows the Mac where it shows a sidebar.
+  the Mac a sidebar and toolbar. There is no iPad layout.
 
 ---
 
@@ -155,7 +155,7 @@ belong to that view.
 
 ## 12. Platforms
 
-One multiplatform target: macOS 15 and iOS 18 (`TARGETED_DEVICE_FAMILY = 1,2`). Sparkle is macOS only. No platform
+One multiplatform target: macOS 15 and iOS 18 (`TARGETED_DEVICE_FAMILY = 1`: iPhone only). Sparkle is macOS only. No platform
 frameworks in packages, no platform colors in views. After any Swift change, build for the iOS simulator too.
 
 ---

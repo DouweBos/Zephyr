@@ -1,8 +1,8 @@
 # Zephyr
 
-A cycling coach for macOS, iPhone and iPad, built with SwiftUI: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
+A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning and as the ride's companion: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
 
-**Agent brief.** One multiplatform target (macOS 15, iOS 18). Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
 
 ## Repository layout
 
@@ -71,12 +71,11 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 
 ## Specs (`spec/`) are the source of truth for UX
 
-Same system as Argus's (`spec/README.md`): Zephyr for Mac and the iPhone app lead; the iPad follows the Mac where it shows a sidebar and the iPhone elsewhere.
+Same system as Argus's (`spec/README.md`): Zephyr for Mac leads; the iPhone app leads planning and the ride companion. There is no iPad app.
 
 - **Spec first:** a new feature or UX change starts with its spec (or the diff to it), confirmed with the person asking before code. Unattended runs write it as `Status: observed` for later confirmation.
 - **Ship it with the code:** the commit that changes UX updates the spec and its Conformance table.
 - **Backfill:** touching a feature or component without a spec → write one from what the leading platforms do today, all `observed`, and record any drift found.
-- **Followers from the spec:** the iPad is built from the spec, with deliberate differences in its platform notes.
 - `npx tsx scripts/check-specs.ts` checks every spec's sections, proofs, links and paths.
 
 ### Engine specs (`spec/engine/`)
@@ -93,7 +92,7 @@ Any review of a change, by an agent or a person, reads the spec diff in `spec/` 
 - **A UX change without its spec.** New or changed behaviour with no spec diff, or a spec diff the code doesn't do.
 - **A missing backfill.** A touched feature or component that has no spec yet.
 - **Weak proof.** A tagged line whose cited preview or test doesn't check it, or a `no coverage` a preview or test could easily cover.
-- **Unrecorded drift.** The iPad behaving differently from its spec with no platform note, or a Conformance row the change made wrong.
+- **Unrecorded drift.** A platform behaving differently from its spec with no platform note, or a Conformance row the change made wrong.
 - **Silent re-decisions.** A change to a `confirmed by` line without new sign-off from the engineer.
 - **An engine change without its spec.** A changed parameter, model or planner rule in ZephyrKit with no matching `spec/engine/` diff, or a spec value that no longer matches the code.
 - **The usual same-commit companions.** Changeset, tests, previews and docs for what the change adds.

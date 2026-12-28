@@ -68,7 +68,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -77,4 +76,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/LibraryView.swift`, `app/Zephyr/Zephyr/Views/WorkoutTemplateDetail.swift`, `app/Zephyr/Zephyr/Components/WorkoutBreakdownView.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/LibraryView.swift`, `app/Zephyr/Zephyr/Views/WorkoutTemplateDetail.swift`, `app/Zephyr/Zephyr/Components/WorkoutBreakdownView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/LibraryView.swift`, `app/Zephyr/Zephyr/Views/WorkoutTemplateDetail.swift`, `app/Zephyr/Zephyr/Components/WorkoutBreakdownView.swift`

@@ -20,7 +20,7 @@ Status: observed
    - **Route badges** (Aeolia's routes) and **Classic climbs**, each with "3 of 26" and a grid of seals with the route's name (×N when ridden end to end more than once), and "Ride a whole lap of a route in Zephyr Ride to earn its badge."
 3. **Ride moment** on the finished ride's summary ([Zephyr Ride](zephyr-ride.md)), after what the plan made of it: the level ring, "+1,140 XP" with the bonus ("Nailed it, +570" or "On plan, +300") when there is one, the level bar and "Level 11, 5,500 XP to level 12"; then, only when they happened, "Level 11", each unlock ("Gold mirror lenses"), each new route badge and each new achievement, one line each with its symbol.
 4. **In-ride toast** (Mac): as the ride goes, a badge ("Route badge: Polder Ring", "Summit: Mont Ventoux", "Everest climbed") shows as one of the ride's calm glass lines atop the HUD, in workouts too, waiting its turn behind any other line. (confirmed by Douwe (delegated to the lead agent), 2026-12-28) A new level is a moment of its own rather than a line: a glass card in the upper third with the level large and what it unlocked in the Garage, held 8 s ([Zephyr Ride](zephyr-ride.md)). (observed: QA found the one-line level-up too small, 2026-12-28; awaiting sign-off)
-5. **Phone toast**: on the iPhone remote, once the Mac's ride is saved with a level-up or a badge, a glass toast leads the finished screen: "Level 11: Gold mirror lenses unlocked · Polder Ring and 1 more", with a success haptic.
+5. **Phone toast**: on the iPhone's [ride companion](ride-companion.md), once the Mac's ride is saved with a level-up or a badge, a glass toast leads the finished screen: "Level 11: Gold mirror lenses unlocked · Polder Ring and 1 more", with a success haptic.
 
 ## States
 
@@ -47,7 +47,7 @@ Status: observed
 - [Mac] [iPhone] Given any change to activities or the plan (a ride, an import, a sync, a delete), when it lands, then the level, achievements and badges are recomputed from them; nothing is stored. test `ProgressionAppTests.swift#theMockHasALevelAPlanPastAndRouteBadges`, test `ProgressTests.swift`
 - [Mac] Given a saved Zephyr Ride, when the summary shows, then the ride moment shows its XP and bonus, the level bar, and any level-up, unlock, route badge or achievement it earned. test `ProgressionAppTests.swift#aSavedRideComesBackWithItsXPAndBadge`, preview `Progress moment`, test `ProgressionAppTests.swift#theRideMomentRendersOnTheSummaryAndThePhone`; renders to `build/snapshots/progression/ride-summary-moment`
 - [Mac] Given a ride under way, when it reaches a new level or earns a badge, then the HUD says it once, a badge in a calm line and a level as its level-up moment, in a workout as well as riding free. test `ProgressionAppTests.swift#aLevelUpIsSaidDuringAWorkoutAsARideToast`, preview `Ride announcements`; renders to `build/snapshots/progression/ride-progress-toasts`
-- [iPhone] Given the Mac's saved ride earned a level or a badge, when the phone reads the finished ride, then the remote leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up`; renders to `build/snapshots/progression/remote-level-up-iphone`
+- [iPhone] Given the Mac's saved ride earned a level or a badge, when the phone reads the finished ride, then the companion leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up`; renders to `build/snapshots/progression/remote-level-up-iphone`
 - [Mac] [iPhone] Given every achievement, when it's read, then none rewards riding more days in a row, more hours or harder than planned. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`, test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
 - [Mac] [iPhone] Given VoiceOver, when a tile, seal or the level card is read, then it says its title, whether it's earned (and how often or how far along) and how to earn it. preview `Achievement tiles`
 
@@ -63,8 +63,7 @@ Status: observed
 Status: observed
 
 - **Mac:** the page is 820 pt wide with tiles two or three across; the ride moment sits inside the glass summary card over the world.
-- **iPhone:** tiles one across; the ride moment is the Mac's (Zephyr Ride is on the Mac), so the phone has the toast on the remote.
-- **iPad:** as the Mac in regular width (tiles in a grid), as the iPhone in compact; it gets the remote's toast like the iPhone.
+- **iPhone:** tiles one across; the ride moment is the Mac's (Zephyr Ride is on the Mac), so the phone has the toast on the companion.
 
 ## Conformance
 
@@ -73,12 +72,11 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Level card, page, in-ride toast, ride moment |
-| iPhone   | Leads      | Level card, page, remote toast |
-| iPad     | Unverified | Same views, adaptive grid |
+| iPhone   | Leads      | Level card, page, companion toast |
 
 ## Open questions
 
-- Should the toast show on the phone outside the remote (a notification) when the ride finished while the app was closed? Owner: Douwe.
+- Should the toast show on the phone outside the companion (a notification) when the ride finished while the app was closed? Owner: Douwe.
 
 ### Decided
 
@@ -87,6 +85,6 @@ Status: observed
 
 ## Implementations
 
-- Mac, iPhone/iPad: `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/LevelCard.swift`, `app/Zephyr/Zephyr/Components/AchievementViews.swift`, `app/Zephyr/Zephyr/Components/ProgressMomentView.swift`, `app/Zephyr/Zephyr/Components/RideAnnouncementToast.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore.swift`
+- Mac, iPhone: `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/LevelCard.swift`, `app/Zephyr/Zephyr/Components/AchievementViews.swift`, `app/Zephyr/Zephyr/Components/ProgressMomentView.swift`, `app/Zephyr/Zephyr/Components/RideAnnouncementToast.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore.swift`
 - Mac: `app/Zephyr/Zephyr/Ride/RideSummaryCard.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/RideRemoteView.swift`
+- iPhone: `app/Zephyr/Zephyr/Ride/Remote/RideRemoteView.swift`

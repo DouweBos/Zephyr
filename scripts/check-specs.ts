@@ -31,7 +31,7 @@ const ENGINE_SECTIONS = [
 ];
 const BASIS = /\[E\d+\]|convention: \S|unreviewed/;
 const WITHOUT_STATUS = new Set(["Open questions", "Implementations"]);
-const PLATFORMS = ["Mac", "iPhone", "iPad"];
+const PLATFORMS = ["Mac", "iPhone"];
 const CONFORMANCE = [
   "Leads",
   "Matches",

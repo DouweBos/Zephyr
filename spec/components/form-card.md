@@ -53,7 +53,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -62,4 +61,4 @@ None.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Components/FormCard.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Components/FormCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Components/FormCard.swift`

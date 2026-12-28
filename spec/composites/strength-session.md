@@ -58,7 +58,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -67,4 +66,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`

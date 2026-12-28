@@ -11,14 +11,14 @@ Where the rider makes their Zephyr Ride rider their own: body, skin, hair, kit, 
 
 Status: observed
 
-1. **Entry:** from the Achievements page's Garage unlocks row on every platform (observed); on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone and iPad (signed in) a Garage row in Settings' Zephyr Ride section.
-2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. It's drawn by the built-in world (RealityKit), on every platform. Beside the options on the Mac and iPad, above them on the iPhone (300 pt).
+1. **Entry:** from the Achievements page's Garage unlocks row on every platform (observed); on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone (signed in) a Garage row in Settings' Zephyr Ride section.
+2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. It's a RealityKit turntable of Zephyr's own code-built rider and bike in the look's colours, on both platforms; with the built-in world gone it no longer wears Zephyr World's body (confirmed by @DouweBos (owner), 2026-12-28 scope decision). Beside the options on the Mac, above them on the iPhone (300 pt).
 3. **Unlocks** (observed), first in the form: "Level 4" with "3 of 19 unlocked", the next unlock ("Next: 80 mm rims at level 5") and a footer: "XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most."
 4. **Options**, in a grouped form, each choice taking effect on the stage at once:
    - **Rider:** body (Climber, Rouleur, Woman, Sprinter: Zephyr World's four bodies, each on a bike sized to their legs), skin (five tones), hair colour (six).
    - **Kit:** design (Side panels, Sash, Chest hoop, Halftone, Chevron, Yoke), sponsor (Polderwind, Klimmer, Noordkaap, Dijkzicht: invented names, chest and back), jersey and accent colours, socks, shoes (twelve paints each).
    - **Helmet and glasses:** helmet colour, lens tint (smoke, or blue, fire, gold or violet mirror).
-   - **Bike:** frame colour and the colour it fades into toward the back, rims (30, 50 or 80 mm deep), tan walls; a footer saying it's looks only, and that Zephyr World shows the design, sponsor, rims and fade while the built-in world shows the colours.
+   - **Bike:** frame colour and the colour it fades into toward the back, rims (30, 50 or 80 mm deep), tan walls; a footer saying it's looks only, and that Zephyr World shows the design, sponsor, rims and fade while the stage shows the colours.
 5. **Swatches:** each colour choice is a row of round swatches with its title and the chosen colour's name; the chosen swatch is ringed in the accent. A swatch the rider's level hasn't unlocked is faded with a lock and can't be picked; its help and VoiceOver say "Locked until level N". Locked designs, sponsors and rims read "<name>, level N" with a lock in their menus and can't be chosen; Tan walls reads "Tan walls, level 10" and its switch is off and disabled. (observed)
 
 ## States
@@ -65,7 +65,6 @@ Status: observed
 
 - **Mac:** reached from Zephyr Ride's route picker as well as Settings, since that's where rides start.
 - **iPhone:** reached from Settings (Zephyr Ride has no tab on the iPhone); the look carries to the Mac's rides through sync.
-- **iPad:** as the iPhone, from Settings, with the stage beside the options as on the Mac (regular width).
 
 ## Conformance
 
@@ -75,14 +74,13 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Route picker card and Settings |
 | iPhone   | Leads      | Settings |
-| iPad     | Unverified | Settings, side by side |
 
 ## Open questions
 
 - Hair styles: each body's crop is baked into it (short crops on the men, a ponytail on the woman), so style isn't a choice yet; add cards per style to every body? Owner: Douwe.
-- The stage is drawn by the built-in world, so it shows colours but not the printed design, sponsor or rim depth that Zephyr World adds. Render the Garage in Zephyr World on the Mac instead (a second renderer instance for a turntable)? Owner: Douwe.
+- The stage is a RealityKit turntable of the code-built rider, so it shows colours but not the printed design, sponsor or rim depth that Zephyr World adds. Render the Garage in Zephyr World on the Mac instead (a second renderer instance for a turntable)? Owner: Douwe.
 
 ## Implementations
 
-- Mac, iPhone/iPad: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
+- Mac, iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
 - Mac: `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`

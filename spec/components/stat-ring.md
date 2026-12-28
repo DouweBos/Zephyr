@@ -48,7 +48,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -57,4 +56,4 @@ Not applicable yet.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Components/StatRing.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Components/StatRing.swift`
+- iPhone: `app/Zephyr/Zephyr/Components/StatRing.swift`

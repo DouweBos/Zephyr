@@ -1,6 +1,6 @@
 # App shell
 
-The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPad, and the sheets any screen can raise (indoor ride, strength session, sign-in, onboarding), plus the toast that confirms actions. Signed out it's read only: sample plans and the workout catalog; everything personal needs an account.
+The frame around every screen: a tab bar on iPhone, a sidebar on the Mac, and the sheets any screen can raise (indoor ride, strength session, sign-in, onboarding), plus the toast that confirms actions. Signed out it's read only: sample plans and the workout catalog; everything personal needs an account.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -10,7 +10,7 @@ The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and iPa
 
 Status: observed
 
-- Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library, Sample plans and Connections are reached from Plan and Settings.
+- Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library, Sample plans and Connections are reached from Plan and Settings. While the Mac rides, the [ride companion](ride-companion.md) covers the tabs. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 - Signed in, Mac: sidebar with Today, Plan, Progress, Zephyr Ride, Library, Sample Plans, Connections, Edge Remote; settings in the Settings window (⌘,).
 - Signed out, iPhone: tab bar with Sample Plans, Library, Settings (sign-in and appearance only).
 - Signed out, Mac: sidebar with Sample Plans, Library and Zephyr Ride (offline, no account needed); the Settings window offers sign-in and appearance.
@@ -28,6 +28,7 @@ Status: observed
 | Signed in, not onboarded | Onboarding covers everything until finished |
 | Signed in, onboarded | The last selected tab, Today on launch |
 | A ride in progress | The ride cover; the tabs stay underneath |
+| A ride on the Mac nearby (iPhone) | The ride companion covers the tabs as the ride opens; closed, a banner at the top brings it back (confirmed by @DouweBos (owner), 2026-12-28 scope decision) |
 | An action finished (swap, import, save) | A toast for three seconds, dismissible |
 
 ## Rules
@@ -53,7 +54,6 @@ Status: observed
 Status: observed
 
 - **Mac:** settings live in the Settings window, as on every Mac app; the Edge Remote is Mac-only because the Edge pairs with the Mac over Bluetooth.
-- **iPad:** follows the Mac's sidebar in regular width, with Settings as a sidebar item instead of the Edge Remote.
 
 ## Conformance
 
@@ -63,7 +63,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified | Sidebar in regular width, tabs in compact (Slide Over) |
 
 ## Open questions
 
@@ -72,4 +71,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/RootView.swift`, `app/Zephyr/Zephyr/Commands/ZephyrCommands.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/RootView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/RootView.swift`

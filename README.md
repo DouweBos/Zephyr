@@ -1,6 +1,6 @@
 # Zephyr
 
-Train like a pro, whatever the weather. Zephyr is a cycling coach for Mac, iPhone and iPad that gets you steadily stronger the way pros train, with no event to aim at: a continuous plan of rolling base, build and recovery weeks, strength work for cyclists, and sessions that swap themselves around the weather.
+Train like a pro, whatever the weather. Zephyr is a Mac-first cycling coach, with an iPhone app for planning and as your ride's companion, that gets you steadily stronger the way pros train, with no event to aim at: a continuous plan of rolling base, build and recovery weeks, strength work for cyclists, and sessions that swap themselves around the weather.
 
 ## Features
 
@@ -17,7 +17,7 @@ Train like a pro, whatever the weather. Zephyr is a cycling coach for Mac, iPhon
 
 ## Requirements
 
-- macOS 15+ or iOS/iPadOS 18+
+- macOS 15+, or iOS 18+ on iPhone
 - Xcode 26+ to build (Swift tools 6.2)
 - Node 20+ for the Worker and the spec check
 

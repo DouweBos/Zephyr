@@ -57,7 +57,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified | Sidebar item, as on the Mac |
 
 ## Open questions
 
@@ -66,4 +65,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`

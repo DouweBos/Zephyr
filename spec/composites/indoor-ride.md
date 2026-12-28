@@ -76,7 +76,6 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
-| iPad     | Unverified |       |
 
 ## Open questions
 
@@ -85,4 +84,4 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`, `app/Zephyr/Zephyr/Components/ComplianceSummaryView.swift`
-- iPhone/iPad: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/IndoorRideView.swift`, `app/Zephyr/Zephyr/Domain/RideViewModel.swift`
