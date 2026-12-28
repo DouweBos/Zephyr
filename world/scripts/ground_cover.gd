@@ -255,7 +255,7 @@ func _in_ditch(x: float, z: float) -> bool:
 	return maxf(ex, ez - 70.0) > 32.7
 
 
-## The terrain shader's parcel_pick for a parcel cell: under 0.35 crop, under 0.75 pasture, else hay.
+## The terrain shader's parcel_pick for a parcel cell: under 0.35 crop (wheat, potatoes, plough), under 0.75 pasture, else hay.
 static func parcel_pick(cx: int, cz: int) -> float:
 	var h := ((cx & 0xffffffff) * 73856093 ^ (cz & 0xffffffff) * 19349663) & 0xffffffff
 	h ^= h >> 13
@@ -274,13 +274,18 @@ func _parcel(x: float, z: float) -> Array:
 	if edge > 32.0:
 		return [Row.VERGE, 1.0, 1.6, 0.3]
 	var pick := parcel_pick(cx, cz)
-	if pick < 0.35:
+	# Wheat stands tall; potatoes are low and leafy; ploughed land is bare (the terrain shader's three crops).
+	if pick < 0.15:
 		return [Row.TALL, 1.4, 1.8, 1.0]
+	if pick < 0.27:
+		return [Row.MEADOW, 0.5, 0.7, 0.0, 1.0] if fposmod(x, 0.75) < 0.4 else []
+	if pick < 0.35:
+		return []
 	if pick < 0.75:
 		if Farm.worn(x - cx * 70.0, z - cz * 210.0, detail.get_noise_2d(x, z)):
 			return []
 		return [Row.MEADOW, 0.7, 1.0, 0.0, 1.0]
-	return [Row.MEADOW, 0.6, 0.9, 0.9]
+	return [Row.MEADOW, 0.6, 0.9, 0.5]
 
 
 func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
@@ -368,7 +373,8 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
 	var uv: Vector2 = s[2]
 	var normal: Vector3 = s[1]
 	var roadside := fmod(uv.x, 100.0)
-	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < 3.0:
+	# Beaches lie below 3 m, but polders are fields down to their ditches.
+	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
 	# A climb island's rock (the Ventoux's moonscape) grows next to nothing, its snow nothing.
 	if uv.y < 0.0:

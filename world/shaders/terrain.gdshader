@@ -18,7 +18,8 @@ uniform sampler2D alpine_normal : hint_normal, filter_linear_mipmap_anisotropic,
 uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 meadow : source_color = vec3(0.33, 0.43, 0.15);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
-uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
+uniform vec3 crop : source_color = vec3(0.6, 0.5, 0.2);
+uniform vec3 hay_green : source_color = vec3(0.4, 0.47, 0.18);
 uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
 uniform vec3 sward : source_color = vec3(0.25, 0.4, 0.11);
 uniform vec3 clover : source_color = vec3(0.2, 0.36, 0.15);
@@ -31,7 +32,7 @@ uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
 // The open lakeshore in red (Look.lakeshore_image), grazed to a short green sward; harbour quaysides in green, paved.
 uniform sampler2D lakeshore : hint_default_black, filter_linear, repeat_disable;
 uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
-uniform vec3 reed : source_color = vec3(0.44, 0.43, 0.2);
+uniform vec3 reed : source_color = vec3(0.37, 0.42, 0.19);
 uniform vec3 heather : source_color = vec3(0.34, 0.22, 0.27);
 uniform vec3 bracken : source_color = vec3(0.4, 0.29, 0.15);
 uniform vec3 vine_soil : source_color = vec3(0.47, 0.37, 0.26);
@@ -111,7 +112,13 @@ void fragment() {
 	float polder = smoothstep(0.05, 0.6, UV.y);
 	vec2 parcel = vec2(p.x / 70.0, p.y / 210.0);
 	float pick = parcel_pick(floor(parcel));
-	vec3 field = pick < 0.35 ? crop : (pick < 0.75 ? meadow * 1.05 : meadow_dry);
+	// Crops (under 0.35): ripe wheat, green potato rows on dark soil, or fresh plough; hay (over 0.75) mown in stripes.
+	vec3 furrow_soil = texture(dirt_albedo, p / 2.5).rgb * vec3(0.7, 0.6, 0.48);
+	float furrow = 0.5 + 0.5 * sin(p.x * 8.4);
+	vec3 potatoes = mix(furrow_soil, vec3(0.17, 0.29, 0.08), smoothstep(0.3, 0.7, furrow));
+	vec3 plough = furrow_soil * mix(0.7, 1.1, furrow);
+	vec3 hay = hay_green * mix(0.88, 1.08, step(0.5, fract(p.x / 12.0)));
+	vec3 field = pick < 0.15 ? crop : (pick < 0.27 ? potatoes : (pick < 0.35 ? plough : (pick < 0.75 ? meadow * 1.05 : hay)));
 	field *= 0.93 + 0.07 * sin(p.x * 2.4 + pick * 30.0);
 	vec2 edge = abs(fract(parcel) - 0.5) * vec2(70.0, 210.0);
 	field = mix(field, meadow * 0.7, smoothstep(33.5, 34.5, edge.x));
@@ -231,8 +238,8 @@ void fragment() {
 	color = mix(color, snow_tex * (island ? vec3(1.12, 1.17, 1.27) : vec3(1.05)), snow);
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
-	// The saltmarsh lies as low as a beach but is peat and reed, not sand.
-	beach *= 1.0 - marsh;
+	// The saltmarsh and the polders lie as low as a beach but are peat, reed and fields, not sand.
+	beach *= (1.0 - marsh) * (1.0 - polder);
 	color = mix(color, texture(sand_albedo, p / 4.0).rgb, beach);
 	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, beach);
 	// Harbour quaysides: granite setts in courses with dark joints, worn and stained.
