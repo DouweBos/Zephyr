@@ -12,6 +12,8 @@ const LOD_DISTANCE := 60.0
 const LOD_MARGIN := 12.0
 const LOD_CELL := 64.0
 const NEAR_CELL := 24.0
+## Vine rows by the thousand: past this the terrain's painted rows stand in for them.
+const VINE_RANGE := 160.0
 ## The light until Zephyr sends the hour (atmosphere.gd): a late afternoon sun in the south-west, behind a rider
 ## heading north-east.
 const SUN_AZIMUTH := 216.0
@@ -273,10 +275,14 @@ static func tree_lod(mesh: Mesh, from: float, to: float) -> void:
 
 ## Instances `mesh` at `placed`, cell by cell, each tree going over to `far` (if any) past LOD_DISTANCE; far trees cast
 ## no shadow, beyond the sun's shadow distance as they mostly are.
-static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool, painted := false) -> void:
+static func lod_instances(parent: Node3D, mesh: Mesh, far: Mesh, placed: Array, shadows: bool, painted := false,
+		range_end := 0.0) -> void:
 	if far == null:
-		for cell in _cells(placed, LOD_CELL).values():
-			parent.add_child(_multimesh(mesh, cell, shadows, painted))
+		for cell in _cells(placed, NEAR_CELL if range_end > 0.0 else LOD_CELL).values():
+			var mmi := _multimesh(mesh, cell, shadows, painted)
+			if range_end > 0.0:
+				mmi.visibility_range_end = range_end + mmi.multimesh.get_aabb().size.length() / 2.0
+			parent.add_child(mmi)
 		return
 	for cell in _cells(placed, LOD_CELL).values():
 		# The impostor's cards cast the near trees' shadows: nearly the same shape from a low sun, at a sliver of the cost.
