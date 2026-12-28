@@ -21,6 +21,24 @@ struct ZephyrRideFlowTests {
         #expect(signedOut.routeBadge(for: earned.id) == nil)
     }
 
+    @Test func endingARideLongerThanAMomentAsksFirst() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        #expect(!ride.endNeedsConfirmation, "nothing to lose before it starts")
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 200)
+        ride.start()
+        let start = Date.now
+        for k in 1...300 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        #expect(!ride.endNeedsConfirmation, "half a minute isn't saved, so it ends at once")
+        for k in 301...700 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        #expect(ride.endNeedsConfirmation)
+        ride.finish()
+        #expect(!ride.endNeedsConfirmation && ride.savedActivity != nil)
+    }
+
     @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

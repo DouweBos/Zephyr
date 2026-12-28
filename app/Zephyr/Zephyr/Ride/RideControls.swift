@@ -15,6 +15,7 @@ struct RideControls: View {
     let isFullScreen: Bool
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @State private var barHeight: CGFloat = 60
+    @State private var confirmsEnd = false
 
     var body: some View {
         // Floats above the bar over the profile rather than taking a share of the HUD's column, which squeezed its
@@ -75,7 +76,15 @@ struct RideControls: View {
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                 label: isFullScreen ? "Leave full screen" : "Full screen") { RideWindow.toggle() }
                 #endif
-                GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) { ride.finish() }
+                GlassIconButton(symbol: "flag.checkered", label: "End ride", tint: Theme.danger) {
+                    if ride.endNeedsConfirmation { confirmsEnd = true } else { ride.finish() }
+                }
+                .confirmationDialog("End this ride?", isPresented: $confirmsEnd) {
+                    Button("End and save") { ride.finish() }
+                    Button("Keep riding", role: .cancel) {}
+                } message: {
+                    Text("\(Format.clock(ride.recorder.seconds)) and \(Format.km(ride.ridden)) are saved and the summary opens.")
+                }
             }
             if app.rideRemoteHost.phones > 0 {
                 Label("iPhone", systemImage: "iphone")

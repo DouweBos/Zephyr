@@ -157,6 +157,8 @@ final class ZephyrRideSession {
     var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
 
     var isWorldReady: Bool { world == .ready }
+    /// Ending asks first once the ride is long enough to save (a minute): a stray click shouldn't end an hour's ride.
+    var endNeedsConfirmation: Bool { phase == .riding && recorder.seconds >= 60 }
     /// The hour and weather, with the Ventoux's summit wind: seen and heard only, as the trainer never gets wind.
     var atmosphere: Atmosphere {
         var atmosphere = conditions.atmosphere
