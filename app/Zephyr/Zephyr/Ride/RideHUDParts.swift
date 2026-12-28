@@ -31,12 +31,18 @@ struct RideProfileCard: View {
                         .foregroundStyle(Theme.warning)
                 }
             }
-            UpcomingProfileView(route: ride.route, position: ride.distance, placements: ride.workout?.placements ?? [], height: height)
-            SurfaceStripView(route: ride.route, range: UpcomingProfileView.window(at: ride.distance, route: ride.route), height: 4)
+            UpcomingProfileView(route: ride.route, position: position, placements: ride.workout?.placements ?? [], height: height)
+            SurfaceStripView(route: ride.route, range: UpcomingProfileView.window(at: position, route: ride.route), height: 4)
         }
         .padding(Theme.Spacing.md)
         .frame(maxWidth: Self.width)
         .rideSurface()
+    }
+
+    /// The ride's distance isn't observed: reading the recorder's once-a-second sample moves the profile with the rider.
+    private var position: Double {
+        _ = ride.recorder.seconds
+        return ride.distance
     }
 }
 
