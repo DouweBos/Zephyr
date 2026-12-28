@@ -163,20 +163,20 @@ struct WorldLinkTests {
         #expect(TerrainTiles.build(TileKey(level: 0, x: Int(floor(dry.x / 256)), y: Int(floor(dry.y / 256)))).water.isEmpty)
     }
 
-    @Test(arguments: WorldRenderSnapshotTests.views.filter { view in
+    @Test(.enabled(if: recordsWorld), arguments: WorldRenderSnapshotTests.views.filter { view in
         !WorldRenderSnapshotTests.climbViews.contains { $0.name == view.name }
     }.map(\.name))
     func recording(name: String) throws {
         try record(name)
     }
 
-    @Test(arguments: WorldRenderSnapshotTests.climbViews.map(\.name))
+    @Test(.enabled(if: recordsWorld), arguments: WorldRenderSnapshotTests.climbViews.map(\.name))
     func climbRecording(name: String) throws {
         try record(name)
     }
 
     /// A rider of the group 1.4 m behind yours in your wheel, between you and the chase camera: Zephyr World fades them.
-    @Test func packCloseRecording() throws {
+    @Test(.enabled(if: recordsWorld)) func packCloseRecording() throws {
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         let distance = 3000.0
         let probe = GroupRide(yourKg: 72, yourFTP: 250, at: 0)
@@ -239,7 +239,23 @@ struct WorldLinkTests {
         }
         data += WorldLink.frame(scene.linkFrame)
         if tags { data += WorldLink.tags(scene.linkTags, shown: true) }
-        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        try data.write(to: Self.folder.appendingPathComponent("\(name).zwl"))
+        try Self.save(data, name: name)
+    }
+
+    /// Recordings carry their tiles, ~100 MB each even gzipped, so only runs with ZEPHYR_WORLD_RECORD=1 write them
+    /// (`TEST_RUNNER_ZEPHYR_WORLD_RECORD=1 xcodebuild … test`).
+    static let recordsWorld = ProcessInfo.processInfo.environment["ZEPHYR_WORLD_RECORD"] == "1"
+
+    /// As `<name>.zwl.gz`, which world_view.gd replays as is.
+    static func save(_ data: Data, name: String) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("\(name).zwl")
+        try data.write(to: file)
+        let gzip = Process()
+        gzip.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        gzip.arguments = ["-1", "-f", file.path]
+        try gzip.run()
+        gzip.waitUntilExit()
+        #expect(gzip.terminationStatus == 0)
     }
 }

@@ -4,7 +4,7 @@ import Testing
 import ZephyrKit
 @testable import Zephyr
 
-/// The island's life in the tiles, and recordings of it for Zephyr World to replay (`life-*.zwl` beside the others in
+/// The island's life in the tiles, and recordings of it for Zephyr World to replay (`life-*.zwl.gz` beside the others in
 /// `build/snapshots/world-godot/`): a summit crowd, a sprint finish, a village, grazing cows, the harbour, a mill.
 @MainActor
 @Suite(.serialized)
@@ -35,7 +35,7 @@ struct LifeRecordingTests {
         #expect(sails > 0)
     }
 
-    @Test func recordings() throws {
+    @Test(.enabled(if: WorldLinkTests.recordsWorld)) func recordings() throws {
         let climb = try #require(RouteLibrary.route(id: "ventoux-bedoin"))
         let top = try #require(climb.segments.first { $0.segment.kind == .climb })
         try record(climb, at: top.endM - 35, name: "life-summit", camera: .chase)
@@ -109,8 +109,7 @@ struct LifeRecordingTests {
             data += WorldLink.tile(TerrainTiles.build(key))
         }
         data += WorldLink.frame(scene.linkFrame)
-        try FileManager.default.createDirectory(at: WorldLinkTests.folder, withIntermediateDirectories: true)
-        try data.write(to: WorldLinkTests.folder.appendingPathComponent("\(name).zwl"))
+        try WorldLinkTests.save(data, name: name)
         if let look { try look.write(to: WorldLinkTests.folder.appendingPathComponent("\(name).look"), atomically: true, encoding: .utf8) }
     }
 }

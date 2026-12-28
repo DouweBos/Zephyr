@@ -1,5 +1,5 @@
 # Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
-# Replay a recording:  Godot --path world -- --replay=<file.zwl> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
+# Replay a recording:  Godot --path world -- --replay=<file.zwl[.gz]> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
 #                      [--frames=<n>]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
@@ -114,7 +114,10 @@ func _ready() -> void:
 	if OS.get_environment("ZEPHYR_WORLD_DEBUG") == "terrain":
 		terrain_material.set_shader_parameter("debug_view", 1)
 	if replay != "":
-		reader.feed(FileAccess.get_file_as_bytes(replay))
+		var bytes := FileAccess.get_file_as_bytes(replay)
+		if replay.ends_with(".gz"):
+			bytes = bytes.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+		reader.feed(bytes)
 		_drain()
 		if atmosphere_file != "":
 			reader.feed(FileAccess.get_file_as_bytes(atmosphere_file))

@@ -8,8 +8,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 godot=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 dir="$here/../app/Zephyr/build/snapshots/world-godot"
 "$godot" --headless --path "$here" --import >/dev/null 2>&1
-for recording in "$dir"/${1:-*}.zwl; do
-  name=$(basename "$recording" .zwl)
+for recording in "$dir"/${1:-*}.zwl.gz; do
+  name=$(basename "$recording" .zwl.gz)
   case "$name" in atmosphere-*) continue ;; esac
   extra="" out="$dir/$name.png"
   if [ -n "$2" ]; then extra="--atmosphere=$dir/atmosphere-$2.zwl" out="$dir/$name-$2.png"; fi
