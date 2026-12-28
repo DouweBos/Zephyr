@@ -106,10 +106,11 @@ Disagreements and gaps:
 
 ## Open questions
 
-- The event achievements reward a race's result, and a race can override an easy day's plan (it then earns no event XP bonus). Should a podium or win ridden on a recovery or rest day still earn its badge? Today it does. Owner: Douwe.
+None.
 
 ### Decided
 
+- A podium or win ridden on a recovery or rest day still earns its badge: a badge records a real result once, and the plan already answers the extra load (no event XP bonus, the replanner eases the next day). (confirmed by Douwe, 2026-12-28)
 - Rest days earn no XP: XP measures work, and the plan streak already rewards resting. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
 - A fitness test counts for FTP up whether planned or ridden from the Library, as long as the workout is a known test template. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
 - The classic climbs keep both their route badge (a whole lap) and their summit achievement (the climb itself). (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
