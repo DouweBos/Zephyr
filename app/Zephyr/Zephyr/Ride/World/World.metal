@@ -518,7 +518,15 @@ void roofSurface(realitykit::surface_parameters params) {
         // Moss and soot gather towards the eaves.
         color *= half(mix(1.0, 0.8, smoothstep(0.5, 3.5, uv.y) * 0.6));
     } else {
-        color *= 0.7h;
+        // Brick fronts and trim: stretcher bond in world metres, each brick its own shade, mortar fading out with distance.
+        float3 wp = params.geometry().world_position(), n = params.geometry().normal();
+        float2 b = float2(abs(n.x) > abs(n.z) ? wp.z : wp.x, wp.y) / float2(0.23, 0.075);
+        b.x += 0.5 * fmod(floor(b.y), 2.0);
+        float2 f = fract(b), w = fwidth(b);
+        float mortar = (1.0 - smoothstep(0.0, 0.09 + w.x, min(f.x, 1.0 - f.x) * 0.3)) * smoothstep(1.5, 0.4, w.x);
+        mortar = max(mortar, (1.0 - smoothstep(0.0, 0.12 + w.y, min(f.y, 1.0 - f.y))) * smoothstep(1.5, 0.4, w.y));
+        color *= half(0.55 + 0.35 * hash21(floor(b)));
+        color = mix(color, half3(0.42h, 0.39h, 0.35h), half(mortar * 0.8));
     }
     finish(params, color, half(c.a));
 }
