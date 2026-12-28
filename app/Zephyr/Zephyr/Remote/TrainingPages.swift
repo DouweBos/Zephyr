@@ -26,14 +26,15 @@ final class WorkoutPage: RemotePage {
         guard let ride, ride.isRiding else {
             return [RemoteButton("start", "Start ride"), .spacer]
         }
+        // Virtual gears while they set the trainer (Zephyr Ride in SIM with shifting on).
+        let gears = ride.gear == nil ? [] : [RemoteButton("gear_down", "Gear -"), RemoteButton("gear_up", "Gear +")]
         guard let player = ride.player else {
-            return [RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")]
+            return gears + [RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")]
         }
         return [
             RemoteButton("skip", "Skip"), RemoteButton("erg", player.isErgPaused ? "ERG on" : "ERG off"),
-            RemoteButton("down", "-5%"), RemoteButton("up", "+5%"),
-            RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")
-        ]
+            RemoteButton("down", "-5%"), RemoteButton("up", "+5%")
+        ] + gears + [RemoteButton("pause", ride.isPaused ? "Resume" : "Pause"), RemoteButton("end", "End")]
     }
 
     func status() async -> String {
@@ -43,7 +44,8 @@ final class WorkoutPage: RemotePage {
         if ride.isReady { return "\(ride.title)\nReady" }
         if ride.isFinished { return "Ride saved" }
         let power = ride.displayPower.map { "\($0)" } ?? "-"
-        guard let player = ride.player else { return "\(ride.title)\n\(power) W" }
+        let gear = ride.gear.map { " · gear \($0)" } ?? ""
+        guard let player = ride.player else { return "\(ride.title)\n\(power) W\(gear)" }
         let target = player.targetWatts.map { "\($0)" } ?? "-"
         let label = player.current?.label ?? ""
         return "\(label) \(Format.clock(player.timeLeftInInterval))\n\(target) W / \(power) W"
@@ -51,6 +53,10 @@ final class WorkoutPage: RemotePage {
 
     func perform(_ buttonID: String) async {
         guard let app else { return }
+        if buttonID.hasPrefix("gear_") {
+            ride?.shift(up: buttonID == "gear_up")
+            return
+        }
         switch buttonID {
         case "start": await start(app)
         case "skip": ride?.skipInterval()
@@ -114,6 +120,14 @@ enum ActiveRide {
         }
     }
     var isFinished: Bool { !isReady && !isRiding }
+    /// The virtual gear while it sets the trainer; the indoor ride has none.
+    var gear: Int? {
+        if case .world(let ride) = self { ride.shownGear } else { nil }
+    }
+
+    func shift(up: Bool) {
+        if case .world(let ride) = self { ride.shift(up: up) }
+    }
     var isPaused: Bool {
         switch self {
         case .world(let ride): ride.isPaused

@@ -106,6 +106,7 @@ struct RideRemoteView: View {
         CompanionNowCard(status: status)
         if let event = status.event { CompanionEventCard(event: event) }
         CompanionMapCard(course: course, status: status)
+        if let gear = status.gear { CompanionGearCard(gear: gear) { tap(.shift(up: $0)) } }
         CompanionNumbers(status: status)
         if let interval = status.interval {
             RemoteIntervalCard(interval: interval, isErg: status.isErg, steps: course?.setup.steps, position: status.workoutSec)
@@ -232,6 +233,7 @@ extension RideRemoteStatus {
         status.workoutSec = 1_200
         status.inWorkout = true
         status.canChangePartner = true
+        status.trainerDifficulty = 50
         return status
     }
 }

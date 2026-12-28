@@ -94,6 +94,31 @@ struct RideRemoteTests {
     #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: stripped) == .status(older))
   }
 
+  @Test func theGearAndDifficultyCrossAndOlderSidesReadPastThem() throws {
+    var status = RideRemoteStatus(title: "Free ride", phase: .riding)
+    status.gear = 15
+    status.trainerDifficulty = 75
+    var deframer = RideRemoteCodec.Deframer()
+    let commands: [RideRemoteMessage] = [.command(.shift(up: true)), .command(.shift(up: false)), .command(.trainerDifficulty(25))]
+    let frames = try ([.status(status)] + commands).map(RideRemoteCodec.frame).reduce(Data(), +)
+    #expect(try deframer.push(frames) == [.status(status)] + commands)
+    // An older phone, without the fields, reads the status as before.
+    let json = try JSONEncoder().encode(RideRemoteMessage.status(status))
+    var object = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+    var inner = try #require((object["status"] as? [String: Any])?["_0"] as? [String: Any])
+    #expect(inner["gear"] as? Int == 15 && inner["trainerDifficulty"] as? Int == 75)
+    inner["gear"] = nil
+    inner["trainerDifficulty"] = nil
+    object["status"] = ["_0": inner]
+    let older = RideRemoteStatus(title: "Free ride", phase: .riding)
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: JSONSerialization.data(withJSONObject: object)) == .status(older))
+    // An older Mac doesn't know a command: the stream skips it and carries on.
+    let unknown = Data(#"{"command":{"_0":{"warp":{}}}}"#.utf8)
+    var length = UInt32(unknown.count).bigEndian
+    let skipped = Data(bytes: &length, count: 4) + unknown + (try RideRemoteCodec.frame(.idle))
+    #expect(try deframer.push(skipped) == [.idle])
+  }
+
   @Test func theNextSegmentComesRoundALoop() throws {
     let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
     let first = route.segments[0], last = try #require(route.segments.last)

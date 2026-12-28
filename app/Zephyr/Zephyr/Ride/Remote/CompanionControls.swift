@@ -65,6 +65,16 @@ struct CompanionControlBar: View {
             Button(action: workouts) {
                 Label(status.inWorkout == true ? "Workout or free ride" : "Start a workout", systemImage: "list.bullet.rectangle")
             }
+            if let difficulty = status.trainerDifficulty {
+                Section("Trainer difficulty") {
+                    ForEach([0, 25, 50, 75, 100], id: \.self) { percent in
+                        Button { tap(.trainerDifficulty(percent), .tap) } label: {
+                            let title = "\(percent)%" + (percent == 50 ? " (default)" : "")
+                            if percent == difficulty { Label(title, systemImage: "checkmark") } else { Text(title) }
+                        }
+                    }
+                }
+            }
             if status.canChangePartner == true, !partners.isEmpty {
                 Section("Ride with") {
                     ForEach(partners) { partner in

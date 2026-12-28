@@ -21,7 +21,7 @@ On the Edge, one page at a time, title and two status lines over a button grid:
 
 | Page     | Buttons | Status |
 | -------- | ------- | ------ |
-| Workout  | Start ride; while riding Skip, ERG off/on, −5%, +5%, Pause/Resume, End (a free ride in Zephyr Ride: Pause/Resume, End) | Interval and time left; target / power |
+| Workout  | Start ride; while riding Skip, ERG off/on, −5%, +5%, Pause/Resume, End (a free ride in Zephyr Ride: Pause/Resume, End); Gear −, Gear + while Zephyr Ride's virtual gears set the trainer (observed) | Interval and time left; target / power; the gear riding free |
 | Zwift    | Left, U-turn, Right, Power-up, Cam n, Skip blk, Bias −, Bias + | — |
 | Music    | Prev, Play/Pause, Next, Vol −, Vol + | Track and artist |
 | Apple TV | Back, Up, Home, Left, OK, Right, −10s, Down, Play | What's playing |
@@ -52,6 +52,7 @@ Status: observed
 
 - [Mac] Given a ride in progress, when the rider presses Skip, ERG off or +5% on the Edge, then the ride does the same. test `RemoteTests.swift#edgeSkipsTheIntervalAndPausesErg`
 - [Mac] Given Zephyr Ride open, when the rider presses Start, Skip, ERG off, −5% or Pause on the Edge, then the world's ride does it; Start with no ride opens today's workout on its best route in Zephyr Ride and starts it. test `RemoteTests.swift#edgeDrivesAWorkoutInZephyrRide` (observed)
+- [Mac] Given Zephyr Ride on the road with virtual shifting on, when the rider presses Gear + or Gear − on the Edge, then the ride shifts; with shifting off or in ERG the buttons aren't offered. test `RemoteTests.swift#edgeShiftsVirtualGearsOnTheRoad` (observed)
 - [Mac] Given a planned ride today, when the rider presses To strength, then it's swapped for a strength session of similar load, and Undo swap restores it. test `RemoteTests.swift#edgeSwapsTodaysRideForStrengthAndBack`
 - [Mac] Given Zwift running, when the rider presses a Zwift button, then Zwift gets the matching key. no coverage: needs Zwift and Accessibility
 - [Mac] Given the Mac, when the user flips the switch, then the remote starts or stops advertising. preview `Edge remote`

@@ -47,6 +47,31 @@ struct RideRemoteHostTests {
         #expect(ride.remoteStatus.phase == .finished)
     }
 
+    @Test func thePhoneShiftsAndSetsTheDifficultyOnlyOnTheRoad() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.setFeel(TrainerFeel(virtualShifting: true), keep: false)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 200)
+        ride.perform(.start)
+        ride.second()
+        #expect(ride.remoteStatus.gear == VirtualGears.neutral && ride.remoteStatus.trainerDifficulty == 50)
+        ride.perform(.shift(up: true))
+        ride.perform(.shift(up: true))
+        #expect(ride.remoteStatus.gear == VirtualGears.neutral + 2)
+        ride.onFeelChange = { _ in }
+        ride.perform(.trainerDifficulty(75))
+        #expect(ride.feel.difficulty == 0.75 && ride.remoteStatus.trainerDifficulty == 75)
+        // In ERG the phone sees no gear, and a shift from it does nothing.
+        app.startWorkoutInRide(try #require(WorkoutLibrary.template(id: "vo2-5x4")))
+        for _ in 0...TrainerHandover.seconds { ride.second() }
+        #expect(ride.isErg && ride.remoteStatus.gear == nil)
+        ride.perform(.shift(up: true))
+        #expect(ride.gears.gear == VirtualGears.neutral + 2)
+    }
+
     @Test func turnsFromThePhoneSteerAFreeRide() throws {
         let app = AppSession.mock()
         app.startZephyrRide(route: AppSession.freeRideStart.route)

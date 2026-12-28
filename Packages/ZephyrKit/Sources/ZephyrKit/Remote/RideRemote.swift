@@ -74,6 +74,10 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     }
   }
 
+  /// The virtual gear (1–24) while it sets the trainer, and the trainer difficulty in percent; older Macs send neither.
+  public var gear: Int?
+  public var trainerDifficulty: Int?
+
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool
     public var durationSec: Int
@@ -218,6 +222,9 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   /// A library workout started from here, by its template id; or another zone partner to ride with.
   case startWorkout(String)
   case pacePartner(PacePartner.Pace)
+  /// One virtual gear harder or easier, and the trainer difficulty in percent; an older Mac skips them.
+  case shift(up: Bool)
+  case trainerDifficulty(Int)
 }
 
 /// The first message each way: which protocol the sender speaks.

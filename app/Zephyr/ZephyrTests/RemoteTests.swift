@@ -62,6 +62,26 @@ struct RemoteTests {
         ride.discard()
     }
 
+    @Test func edgeShiftsVirtualGearsOnTheRoad() async throws {
+        let app = AppSession.mock()
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        let (hub, outbox) = hub(app)
+        await hub.receive("H")
+        #expect(!outbox.messages.contains { $0.contains("gear_up") }, "no gears with virtual shifting off")
+        ride.setFeel(TrainerFeel(virtualShifting: true), keep: false)
+        outbox.messages = []
+        await hub.receive("H")
+        #expect(outbox.messages.contains { $0.contains("|gear_down|Gear -|gear_up|Gear +|") })
+        await hub.receive("A|0|gear_up")
+        await hub.receive("A|0|gear_up")
+        await hub.receive("A|0|gear_down")
+        #expect(ride.gears.gear == VirtualGears.neutral + 1)
+        ride.discard()
+    }
+
     @Test func edgeSwapsTodaysRideForStrengthAndBack() async throws {
         let app = AppSession.mock()
         guard let ride = app.training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }) else { return }

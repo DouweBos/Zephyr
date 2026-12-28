@@ -161,6 +161,35 @@ struct CompanionNumbers: View {
     }
 }
 
+/// The virtual gear with its shift buttons, while it sets the Mac's trainer.
+struct CompanionGearCard: View {
+    let gear: Int
+    let shift: (_ up: Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            Button { shift(false) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 32) }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Shift to an easier gear")
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Text("GEAR").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(gear)").font(.metric).foregroundStyle(Theme.textPrimary)
+                    Text("/ \(VirtualGears.count)").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Gear \(gear) of \(VirtualGears.count)")
+            Spacer(minLength: 0)
+            Button { shift(true) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 32) }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Shift to a harder gear")
+        }
+        .card()
+    }
+}
+
 /// Where the road or the workout will show once the Mac has sent it.
 struct CompanionPlaceholder: View {
     let text: String
@@ -181,6 +210,7 @@ struct CompanionPlaceholder: View {
         VStack(spacing: Theme.Spacing.lg) {
             CompanionNowCard(status: status)
             CompanionMapCard(course: .preview, status: status)
+            CompanionGearCard(gear: 14) { _ in }
             CompanionNumbers(status: status)
             CompanionProfileCard(course: .preview, status: status)
             CompanionProfileCard(course: nil, status: status)
