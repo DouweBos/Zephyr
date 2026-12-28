@@ -9,9 +9,11 @@ nonisolated enum TilePart: CaseIterable, Sendable {
     case terrain, road, water, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint
     /// Lamp posts' globes, built here from their placements: pale glass by day, lit with the lamps at night.
     case lamp
+    /// The night's glow round the lamps and lit windows, and the lamps' streaks on wet ground (NightGlow).
+    case glow
 
-    /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider.
-    var isGround: Bool { self == .terrain || self == .road || self == .water }
+    /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider. Glow casts none.
+    var isGround: Bool { self == .terrain || self == .road || self == .water || self == .glow }
 
     // swiftlint:disable:next cyclomatic_complexity
     func mesh(in geometry: TileGeometry) -> WorldMesh {
@@ -33,6 +35,7 @@ nonisolated enum TilePart: CaseIterable, Sendable {
         case .sprintPaint: geometry.scenery.sprintPaint
         case .climbPaint: geometry.scenery.climbPaint
         case .lamp: Self.globes(geometry.scenery.instances)
+        case .glow: NightGlow.mesh(geometry)
         }
     }
 

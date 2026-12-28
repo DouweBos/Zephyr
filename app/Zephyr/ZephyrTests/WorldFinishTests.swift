@@ -58,4 +58,23 @@ struct WorldFinishTests {
             #expect(cover.weight(biome, x: x, y: y) == Double(cover.texels[k * 4 + c]) / 255)
         }
     }
+
+    @Test func lampsAndLitWindowsGlowAndLampsStreakOnWetGround() throws {
+        #expect(WorldMaterials().glow is CustomMaterial)
+        // The town tile with the most glass.
+        let size = TileKey.sizes[0]
+        let tiles: [TileGeometry] = WorldMap.aeolia.towns.prefix(6).map { town in
+            TerrainTiles.build(TileKey(level: 0, x: Int(floor(town.x / size)), y: Int(floor(town.y / size))))
+        }
+        let geometry = try #require(tiles.max { $0.scenery.glass.positions.count < $1.scenery.glass.positions.count })
+        let key = geometry.key
+        let glow = NightGlow.mesh(geometry)
+        let lamps: Int = geometry.scenery.instances.filter { $0.kind == .lampPost }.count
+        let panes: Int = NightGlow.panes(geometry.scenery.glass).count
+        // A halo and a streak per lamp, a halo per pane face; four corners each.
+        #expect(panes > 20)
+        let cards: Int = lamps * 2 + panes
+        #expect(glow.positions.count == cards * 4)
+        #expect(NightGlow.mesh(TerrainTiles.build(TileKey(level: 1, x: key.x, y: key.y))).isEmpty)
+    }
 }

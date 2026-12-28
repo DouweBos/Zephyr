@@ -33,6 +33,7 @@ final class WorldMaterials {
     let sprintPaint: any RealityKit.Material
     let climbPaint: any RealityKit.Material
     let lamp: any RealityKit.Material
+    let glow: any RealityKit.Material
     let rain: any RealityKit.Material
     /// Aeolia's land cover, painted into the terrain's textures once it's ready.
     let landCover: LandCoverTextures
@@ -86,6 +87,7 @@ final class WorldMaterials {
         sprintPaint = make.solid(Theme.World.sprint, roughness: 0.6)
         climbPaint = make.solid(Theme.World.climb, roughness: 0.6)
         lamp = make.custom("lampSurface", fallback: Theme.World.sun)
+        glow = make.glow()
         rain = make.custom("rainSurface", modifier: "rainFall", fallback: Theme.World.overcast) {
             $0.blending = .transparent(opacity: .init(floatLiteral: 1))
             $0.faceCulling = .none
@@ -112,6 +114,7 @@ final class WorldMaterials {
         case .sprintPaint: sprintPaint
         case .climbPaint: climbPaint
         case .lamp: lamp
+        case .glow: glow
         }
     }
 
@@ -210,6 +213,17 @@ private struct MaterialMaker {
         let c = color.resolve(in: EnvironmentValues())
         return custom(shader, value: SIMD4(SIMD3(c.linearRed, c.linearGreen, c.linearBlue) / meanBrightness, roughness),
                       fallback: color) { $0.baseColor.texture = WorldMaterials.photo(photo) }
+    }
+    /// Unlit, see-through cards spread by their geometry modifier (Glow.metal); invisible without the shaders.
+    func glow() -> any RealityKit.Material {
+        guard let library, let palette,
+              var material = try? CustomMaterial(surfaceShader: .init(named: "glowSurface", in: library),
+                                                 geometryModifier: .init(named: "glowCard", in: library), lightingModel: .unlit)
+        else { return UnlitMaterial(color: .clear) }
+        material.custom.texture = .init(palette)
+        material.blending = .transparent(opacity: .init(floatLiteral: 1))
+        material.faceCulling = .none
+        return material
     }
     func card(_ shader: String, _ image: CGImage?, _ value: SIMD4<Float>, fallback: Color) -> any RealityKit.Material {
         WorldMaterials.card(shader, image: image, value: value, library: library, palette: palette)
