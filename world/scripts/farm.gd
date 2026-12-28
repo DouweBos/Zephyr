@@ -229,7 +229,7 @@ func _ground(x: float, z: float, cover: Node) -> Array:
 	if s.is_empty():
 		return []
 	var uv: Vector2 = s[2]
-	if fmod(uv.x, 100.0) < 9.0 or uv.y < 0.5 or s[0] < 2.0:
+	if fmod(uv.x, 100.0) < 9.0 or uv.y < 0.5 or s[0] < 2.0 or cover.on_road(x, z, 1.0):
 		return []
 	return s
 

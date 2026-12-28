@@ -286,6 +286,8 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		mi.mesh = st.commit()
 		mi.material_override = road_material
 		tile.add_child(mi)
+		if key.x == 0:
+			grass.add_road(road)
 	if not water.is_empty():
 		var mi := MeshInstance3D.new()
 		var mesh := ArrayMesh.new()

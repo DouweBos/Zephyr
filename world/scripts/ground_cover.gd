@@ -20,6 +20,11 @@ const LEVELS := [[256.0, 64], [256.0, 16]]
 enum Row { MEADOW, TALL, FLOWERS, VERGE }
 
 var ground := [{}, {}]
+## Where the road mesh lies (tarmac and shoulder), in 16 m chunks of 0.5 m cells: the ground's road distance is
+## sampled every 4 m, too coarse for a lane, so plants are kept off what the road actually covers.
+const ROAD_CELL := 0.5
+const ROAD_CHUNK := 32
+var road_cells := {}
 var centre := Vector3(INF, 0, INF)
 enum Layer { CARDS, CLUMPS, BIG, FAR, FARM }
 const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
@@ -69,6 +74,50 @@ func _ready() -> void:
 func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
 	if level < LEVELS.size():
 		ground[level][tile] = arrays
+
+
+## Marks the cells a level 0 tile's road triangles cover.
+func add_road(arrays: Array) -> void:
+	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var count := idx.size() if not idx.is_empty() else p.size()
+	for t in range(0, count, 3):
+		var a := p[idx[t] if not idx.is_empty() else t]
+		var b := p[idx[t + 1] if not idx.is_empty() else t + 1]
+		var c := p[idx[t + 2] if not idx.is_empty() else t + 2]
+		var a2 := Vector2(a.x, a.z)
+		var b2 := Vector2(b.x, b.z)
+		var c2 := Vector2(c.x, c.z)
+		var area := (b2 - a2).cross(c2 - a2)
+		if absf(area) < 1e-6:
+			continue
+		for i in range(floori(minf(a.x, minf(b.x, c.x)) / ROAD_CELL), floori(maxf(a.x, maxf(b.x, c.x)) / ROAD_CELL) + 1):
+			for j in range(floori(minf(a.z, minf(b.z, c.z)) / ROAD_CELL), floori(maxf(a.z, maxf(b.z, c.z)) / ROAD_CELL) + 1):
+				var q := Vector2((i + 0.5) * ROAD_CELL, (j + 0.5) * ROAD_CELL)
+				var u := (b2 - q).cross(c2 - q) / area
+				var v := (c2 - q).cross(a2 - q) / area
+				# Cells the triangle reaches into by a little count too, so the mask has no gaps between triangles.
+				if u < -0.1 or v < -0.1 or 1.0 - u - v < -0.1:
+					continue
+				var key := Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK))
+				if not road_cells.has(key):
+					road_cells[key] = PackedByteArray()
+					road_cells[key].resize(ROAD_CHUNK * ROAD_CHUNK)
+				road_cells[key][posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] = 1
+
+
+## Whether the road covers any point within `reach` metres of x, z (its centre and eight round it).
+func on_road(x: float, z: float, reach := 0.0) -> bool:
+	for d in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+			Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7), Vector2(-0.7, -0.7)]:
+		var i := floori((x + d.x * reach) / ROAD_CELL)
+		var j := floori((z + d.y * reach) / ROAD_CELL)
+		var cells: PackedByteArray = road_cells.get(Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK)), PackedByteArray())
+		if not cells.is_empty() and cells[posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] == 1:
+			return true
+		if reach == 0.0:
+			return false
+	return false
 
 
 ## Height, normal and packed uv under a point (island y = -z), from the finest tile loaded there; [] off them.
@@ -244,7 +293,7 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			size = rng.randf_range(0.45, 0.75)
 			dryness = rng.randf_range(0.6, 0.9)
 		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac.
-		if roadside - 0.5 * size < 7.3:
+		if roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size):
 			continue
 		# Pastures grow a closer sward: a second card beside each.
 		for k in 2 if lush > 0.0 else 1:
@@ -304,6 +353,9 @@ func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 		if s.is_empty() or _tundra(s[2]):
 			continue
 		var size := rng.randf_range(1.0, 1.7)
+		# A clump spreads about half a metre at size 1.
+		if on_road(x, z, 0.5 * size):
+			continue
 		_add(groups, clumps[rng.randi() % clumps.size()],
 			Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.03, z)))
 	for m in groups:
@@ -327,19 +379,19 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if _tundra(s[2]):
 			# Tundra: stones lying about the turf and scree, no shrubs.
 			var lump := rng.randf_range(0.3, 1.0)
-			if rng.randf() < 0.35 and roadside - lump > 7.5:
+			if rng.randf() < 0.35 and roadside - lump > 7.5 and not on_road(x, z, lump):
 				_add(groups, stones[rng.randi() % stones.size()],
 					Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lump), Vector3(x, s[0] - 0.15 * lump, z)))
 			continue
 		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
 		var size := rng.randf_range(0.8, 1.5)
 		# A shrub spreads about 1.3 m at size 1: it stays half a metre off a lane (Scenery.clearM).
-		var clear := roadside - 1.3 * size > 7.5
+		var clear := roadside - 1.3 * size > 7.5 and not on_road(x, z, 1.3 * size)
 		var by_road := clear and roadside < 16.0 and hedge > 0.05
 		if by_road or (clear and patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
 			_add(groups, shrubs[rng.randi() % shrubs.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.1, z)))
-		elif rng.randf() < 0.06:
+		elif rng.randf() < 0.06 and not on_road(x, z, 0.8):
 			var stone := rng.randf_range(0.3, 0.8)
 			_add(groups, stones[rng.randi() % stones.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * stone), Vector3(x, s[0] - 0.15 * stone, z)))
@@ -358,7 +410,7 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if wood < 0.12 and rng.randf() > 0.07:
 			continue
 		var s := _ground(x, z, rng)
-		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78 or Look.lakeshore_at(x, z) > 0.3:
+		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78 or Look.lakeshore_at(x, z) > 0.3 or on_road(x, z, 3.0):
 			continue
 		var height: float = s[0]
 		# A climb island packs uv.y as -(1 + rock ninths + 10 x snow ninths + alpine): woods only where its map has forest.
