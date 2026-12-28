@@ -47,7 +47,10 @@ final class AppSession {
     private(set) var toast: String?
     /// How long local changes settle before they sync.
     @ObservationIgnored var autoSyncDelay: Duration = .seconds(5)
-    @ObservationIgnored private var autoSync: Task<Void, Never>?
+    /// Waits out the settle time; tests swap in a gate they open by hand, so nothing depends on timing.
+    @ObservationIgnored var settle: @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    /// The pending debounced sync, awaited by tests.
+    @ObservationIgnored private(set) var autoSync: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
     struct StrengthSessionTarget: Identifiable, Equatable {
@@ -108,7 +111,7 @@ final class AppSession {
             training: training,
             connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
-            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api),
+            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil),
             trainer: MockTrainer(),
             isMock: true)
         session.account.readSession()
@@ -189,8 +192,8 @@ final class AppSession {
     func scheduleSync() {
         guard account.isSignedIn else { return }
         autoSync?.cancel()
-        autoSync = Task { [weak self, autoSyncDelay] in
-            try? await Task.sleep(for: autoSyncDelay)
+        autoSync = Task { [weak self, autoSyncDelay, settle] in
+            await settle(autoSyncDelay)
             guard !Task.isCancelled, let self else { return }
             await account.sync(training)
         }

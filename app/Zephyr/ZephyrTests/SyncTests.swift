@@ -63,14 +63,18 @@ struct SyncTests {
     @Test func localChangesSyncAfterTheyCalmDown() async throws {
         let transport = SyncTransport()
         let app = AppSession.mock(signedIn: true, transport: transport)
-        app.autoSyncDelay = .milliseconds(50)
+        let gate = SyncGate()
+        app.settle = gate.wait
         await app.account.load()
         app.training.replanTired()
         app.training.dismissChanges()
         let ride = try #require(app.training.activities.last)
         app.deleteActivity(ride)
-        try await waitUntil { transport.pushes > 0 }
-        try await Task.sleep(for: .milliseconds(200))
+        await Task.yield()
+        // Still settling: nothing goes up until the debounce lets go.
+        #expect(transport.pushes == 0)
+        gate.open()
+        await app.autoSync?.value
         #expect(transport.pushes == 1)
         #expect(transport.pushedIDs.contains(ride.id))
     }
@@ -78,15 +82,29 @@ struct SyncTests {
     @Test func signedOutChangesStayLocal() async throws {
         let transport = SyncTransport()
         let app = AppSession.mock(signedIn: false, transport: transport)
-        app.autoSyncDelay = .milliseconds(10)
+        app.settle = { _ in }
         app.training.replanTired()
-        try await Task.sleep(for: .milliseconds(150))
+        #expect(app.autoSync == nil)
+        await app.autoSync?.value
         #expect(transport.pushes == 0)
     }
+}
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(condition())
+/// Stands in for the sync debounce: every wait holds until `open()`, and returns at once after it.
+@MainActor
+final class SyncGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait(_: Duration) async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 

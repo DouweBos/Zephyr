@@ -28,9 +28,13 @@ final class AccountStore {
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
     @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
 
-    init(auth: any AccountAuthenticating, api: ZephyrAPI) {
+    /// Where sync keeps its cursors; nil (the mock) keeps them in memory, so sessions never read each other's.
+    @ObservationIgnored private let syncDefaults: UserDefaults?
+
+    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard) {
         self.auth = auth
         self.api = api
+        self.syncDefaults = syncDefaults
     }
 
     var isSignedIn: Bool { phase == .signedIn }
@@ -96,7 +100,7 @@ final class AccountStore {
         guard !isSyncing else { return syncAgain = true }
         isSyncing = true
         defer { isSyncing = false }
-        if engine == nil { engine = SyncEngine(api: api) }
+        if engine == nil { engine = SyncEngine(api: api, defaults: syncDefaults) }
         repeat {
             syncAgain = false
             do {

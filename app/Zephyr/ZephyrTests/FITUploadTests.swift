@@ -25,13 +25,13 @@ struct FITUploadTests {
     @Test func aFinishedRideGoesUpAsFITWithTheNextSync() async throws {
         let transport = SyncTransport()
         let app = AppSession.mock(signedIn: true, transport: transport)
-        app.autoSyncDelay = .milliseconds(20)
+        app.settle = { _ in }
         await app.account.load()
         let activity = try rideAndFinish(app)
+        await app.autoSync?.value
         // The road is in the streams, so the file carries distance and altitude.
         #expect(activity.streams?.distance?.count == activity.durationSec)
         #expect((activity.streams?.distance?.last ?? 0) > 100)
-        for _ in 0..<100 where transport.uploadedFIT[activity.id] == nil { try await Task.sleep(for: .milliseconds(20)) }
         let data = try #require(transport.uploadedFIT[activity.id])
         #expect(transport.pushedIDs.contains(activity.id))
         #expect(Array(data[8..<12]) == Array(".FIT".utf8))

@@ -15,15 +15,16 @@ public final class SyncEngine {
   /// The server's `now` from the last pull, in its milliseconds.
   public private(set) var cursor: Double
   private let api: ZephyrAPI
-  private let defaults: UserDefaults
+  /// Nil keeps the cursors in memory only, for the mock and tests.
+  private let defaults: UserDefaults?
   private let key: String
 
-  public init(api: ZephyrAPI, defaults: UserDefaults = .standard, key: String = "ZephyrSync") {
+  public init(api: ZephyrAPI, defaults: UserDefaults? = .standard, key: String = "ZephyrSync") {
     self.api = api
     self.defaults = defaults
     self.key = key
-    lastPushed = Date(timeIntervalSince1970: defaults.double(forKey: "\(key).pushed"))
-    cursor = defaults.double(forKey: "\(key).cursor")
+    lastPushed = Date(timeIntervalSince1970: defaults?.double(forKey: "\(key).pushed") ?? 0)
+    cursor = defaults?.double(forKey: "\(key).cursor") ?? 0
   }
 
   public struct Result: Equatable, Sendable {
@@ -39,15 +40,15 @@ public final class SyncEngine {
     let (incoming, serverNow) = try await api.pull(since: cursor)
     store.apply(incoming)
     cursor = serverNow
-    defaults.set(lastPushed.timeIntervalSince1970, forKey: "\(key).pushed")
-    defaults.set(cursor, forKey: "\(key).cursor")
+    defaults?.set(lastPushed.timeIntervalSince1970, forKey: "\(key).pushed")
+    defaults?.set(cursor, forKey: "\(key).cursor")
     return Result(pushed: pushed, pulled: incoming.count)
   }
 
   public func reset() {
     lastPushed = .distantPast
     cursor = 0
-    defaults.removeObject(forKey: "\(key).pushed")
-    defaults.removeObject(forKey: "\(key).cursor")
+    defaults?.removeObject(forKey: "\(key).pushed")
+    defaults?.removeObject(forKey: "\(key).cursor")
   }
 }
