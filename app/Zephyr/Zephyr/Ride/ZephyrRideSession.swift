@@ -117,6 +117,9 @@ final class ZephyrRideSession {
     @ObservationIgnored var eventLapsMarked = 0
     /// When you crossed the event's line, on the ride's clock.
     var eventFinishedSec: Int?
+    /// Off the front of a group ride: the fence's countdown, once a second; and when you left the event for it.
+    var fence: FenceStatus?
+    var eventLeftSec: Int?
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
@@ -364,6 +367,10 @@ final class ZephyrRideSession {
         activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
         if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
         if !gearChanges.isEmpty { activity.gearChanges = gearChanges }
+        // A stand-in left at the fence is judged on the event part; the free ride after it counts toward fitness.
+        if let left = eventLeftSec, eventSession != nil, workoutPart == nil {
+            activity.sessionTSS = recorder.load(over: 0..<left, ftp: ftp, profile: profile)
+        }
         if let part = workoutPart {
             let span = part.startSec..<(part.endSec ?? recorder.seconds)
             // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.

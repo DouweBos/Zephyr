@@ -29,6 +29,11 @@ struct EventResultCard: View {
                         .foregroundStyle(jersey == .sprint ? Theme.zone(index: 6) : Theme.zone(index: 5))
                 }
                 ForEach(result.rows) { row in EventResultRow(row: row) }
+            } else if let left = result.leftAfterSeconds {
+                Label("Left the event after \(Format.clock(Int(left))), off the front past the fence, and rode on free.",
+                      systemImage: "arrow.uturn.right")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.warning)
             } else {
                 Text(result.seconds == nil ? "Ridden with \(result.fieldSize - 1) others." : "Finished with \(result.fieldSize - 1) others.")
                     .font(.subheadline)
@@ -48,6 +53,14 @@ struct EventResultCard: View {
                .init(place: 2, name: "Emre Aslan", category: .b, seconds: 1454),
                .init(place: 4, name: "You", category: .c, seconds: 1460, sprintPoints: 8, komPoints: 4, isYou: true)],
         jerseys: [.kom]))
+        .padding()
+        .frame(width: 720)
+}
+
+#Preview("Event result, left at the fence") {
+    var result = EventResult(eventID: "g", kind: .groupRide, name: "Coastal Coffee Ride", place: nil, fieldSize: 24)
+    result.leftAfterSeconds = 1_450
+    return EventResultCard(result: result)
         .padding()
         .frame(width: 720)
 }

@@ -109,8 +109,10 @@ nonisolated extension GroupRide {
     let order = raceOrder()
     let yourPlace = run.finishTimes[0] != nil ? order.firstIndex { $0.isYou }.map { $0 + 1 } : nil
     guard run.isRace else {
-      return EventResult(eventID: eventID, kind: run.kind, name: run.name, place: nil, fieldSize: riders.count,
-                         seconds: run.finishTimes[0])
+      var result = EventResult(eventID: eventID, kind: run.kind, name: run.name, place: nil, fieldSize: riders.count,
+                               seconds: run.finishTimes[0])
+      result.leftAfterSeconds = run.leftAt
+      return result
     }
     let category = you.category
     let mates = order.filter { $0.category == category }

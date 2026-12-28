@@ -19,8 +19,9 @@ Status: observed
 4. **Riding a race:** the ride's own HUD (numbers, group list, minimap, profile; [Zephyr Ride](zephyr-ride.md)) plus a race card in the right column: "RACE" and your place ("9th of 39"), the gap to the leader and the distance to go with a bar, "Dropped: the bunch is 6 s up the road" in amber when you've lost it, the race's groups front to back (Breakaway, Chase, Bunch, Dropped) with their size and gap, yours lit, and your sprint and KOM points once you have some.
 5. **Line banner:** at each sprint or KOM line, for 8 s at the top: the line's name and lap in its colour, the first three with their points, and "You took 2nd: 8 points" when you scored.
 6. **Finish:** a FINISH arch over a chequered line (one START · FINISH arch on a loop race; at the top of the climb on a summit finish); for 20 s after your line, the race card gives way to a finish card: "Finished", "4th of 31", "3rd of 22 in C", your time, the gap and your points, and the top five so far. A group ride's finish says "Done with the group". The ride rides on until you end it.
-7. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
-8. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
+7. **Group ride fence** (observed): off the front of a group ride, past the fence 50 m ahead of the leader, a warning card under the top: "Ahead of the group by 6 s · ease off" with "12 m past the fence"; in the last 10 s "Ease off or you leave the event · 8". Dropping back clears it. Run out, "You left the event · riding on as a free ride" for 8 s; the ride goes on with the field still on the road, and the summary's event card says "Left the event after 24:10, off the front past the fence, and rode on free."
+8. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
+9. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
 
 ## States
 
@@ -42,6 +43,9 @@ Status: observed
 | Ride | Dropped | The amber dropped line; your group shown as Dropped |
 | Ride | Line just crossed | Line banner for 8 s |
 | Ride | Over the line | Finish card for 20 s, then the race card reads Finished |
+| Ride | Past a group ride's fence | The fence card with your lead and the distance past it (observed) |
+| Ride | The fence's last 10 s | "Ease off or you leave the event" and the seconds left (observed) |
+| Ride | Left the event | "You left the event" for 8 s, then a free ride; no finish card (observed) |
 | Ride | Group workout | The workout card in ERG, as any workout; the group list shows the nearest of the field |
 
 ## Rules
@@ -59,6 +63,7 @@ Status: observed
 - [Mac] Given a race ridden over the line, when the ride is saved, then the activity carries the event's name and result and laps for the roll-out and the race, and the FIT file has them. test `RideEventTests.swift#aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps`, preview `Event result`
 - [Mac] Given a race or group ride standing in for a planned session, when it's saved, then it counts as that session. test `RideEventTests.swift#aStandInRideCountsAsItsPlannedSession`
 - [Mac] Given a group workout, when it's joined, then the workout rides in ERG with the whole field riding it, the world drawing the fifteen nearest. test `RideEventTests.swift#aGroupWorkoutRidesItsWorkoutInERGWithABigField`
+- [Mac] Given a group ride, when you ride off the front past the fence and stay there, then the fence card counts down, you leave the event, a lap closes its part, the result says you left, and a stand-in is judged on the part before. test `RideGroupRideTests.swift#aGroupRideLeftAtTheFenceKeepsItsEventPart`, preview `Group ride fence`, preview `Event result, left at the fence` (observed)
 - [Mac] [iPhone] Given today's events, when Today shows, then the plan's offers (or the next starts) show in their card; the iPhone's are read-only. preview `Today's events`
 
 ## Interactions
@@ -81,7 +86,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Calendar, joining, the pen, the race HUD, finish and results |
+| Mac      | Leads      | Calendar, joining, the pen, the race HUD, the group ride's fence, finish and results |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event |
 
 ## Open questions
@@ -90,5 +95,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/Events/GroupRideCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
 - iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`, `app/Zephyr/Zephyr/Ride/Remote/CompanionEventCard.swift`

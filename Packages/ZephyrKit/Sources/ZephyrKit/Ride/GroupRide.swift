@@ -99,6 +99,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
       if run == nil { comeAndGo(route: route) }
       reRank(route: route)
       if run?.kind != .race { watchForYou() }
+      watchTheFence()
     }
     if everySecond, run != nil { runEvent(route: route) }
     if everySecond, run == nil, !ridesYourWorkout, partnerIndex == nil { makeMoves(route: route) }
@@ -226,7 +227,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
 
   /// The pace partner's gap to you in seconds at your speed, for the HUD.
   public var partnerStatus: PacePartnerStatus? {
-    guard run?.kind != .race, let partner = pacePartner, let hold = partner.holdWattsPerKg else { return nil }
+    guard run?.kind != .race, run?.leftAt == nil, let partner = pacePartner, let hold = partner.holdWattsPerKg else { return nil }
     return PacePartnerStatus(name: partner.name, wattsPerKg: hold, gapSeconds: (partner.distance - you.distance) / max(you.speed, 4),
                              isWaiting: partnerWaits, pace: partner.partnerPace)
   }

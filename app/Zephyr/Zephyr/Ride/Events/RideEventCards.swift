@@ -199,7 +199,12 @@ extension View {
             }
         }
         .overlay(alignment: .top) {
-            if let line = ride.lineBanner { LineBanner(line: line).padding(.top, 90).transition(.opacity) }
+            VStack(spacing: Theme.Spacing.sm) {
+                if let line = ride.lineBanner { LineBanner(line: line).transition(.opacity) }
+                if let fence = ride.fence { FenceCard(status: fence).transition(.opacity) }
+                if ride.showsLeftCard { LeftEventCard().transition(.opacity) }
+            }
+            .padding(.top, 90)
         }
     }
 }

@@ -62,12 +62,26 @@ extension ZephyrRideSession {
             eventLapsMarked = passed
             markLap()
         }
+        fence = group.fenceStatus
+        // Left at the fence: a lap closes the event part, and the ride rides on free.
+        if eventLeftSec == nil, group.leftEventAt != nil {
+            eventLeftSec = recorder.seconds
+            fence = nil
+            markLap()
+            cue(.segmentFinish)
+        }
         if eventFinishedSec == nil, run.finishTimes[0] != nil {
             eventFinishedSec = recorder.seconds
             if !run.isRace { markLap() }
             cue(.segmentFinish)
         }
     }
+
+    /// "You left the event" shows this long after the fence's countdown runs out.
+    static let leftCardSeconds = 8
+
+    /// The left-the-event card is up.
+    var showsLeftCard: Bool { eventLeftSec.map { recorder.seconds - $0 < Self.leftCardSeconds } ?? false }
 
     /// Your finish card is up: the first seconds after the line.
     var showsFinishCard: Bool { eventFinishedSec.map { recorder.seconds - $0 < Self.finishCardSeconds } ?? false }

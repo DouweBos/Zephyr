@@ -24,6 +24,9 @@ nonisolated public struct EventRun: Hashable, Sendable {
   var last: [Int: Double] = [:]
   var surgeUntil = 0.0
   var nextSurgeAt = 150.0
+  /// A group ride's fence: when you went past it, and when you left the event for riding off the front.
+  var fenceSince: Double?
+  var leftAt: Double?
 
   public var isRace: Bool { kind == .race }
   public var distanceM: Double { finishM - startM }
@@ -294,6 +297,8 @@ nonisolated extension GroupRide {
           }
         }
       }
+      // Out of the event, your line is a free ride's.
+      if rider.isYou, run.leftAt != nil { continue }
       if run.finishTimes[rider.id] == nil, before < run.finishM, rider.distance >= run.finishM {
         let share = (run.finishM - before) / max(rider.distance - before, 0.01)
         run.finishTimes[rider.id] = time - 1 + share

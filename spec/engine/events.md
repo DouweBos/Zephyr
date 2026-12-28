@@ -22,6 +22,7 @@ Status: observed
 - **Off the plan.** Anything else is an extra or different ride, and [Replanning](replanning.md) answers it as it answers any. Before it starts the rider sees what will happen: a race on a day planned easy ("A race is a hard session and today is Endurance: the plan reads it as overdone."), a load far from the session's, a rest day, and whether tomorrow's ride will ease. A race on an easy day is overdone whatever its load, since the day was meant to recover from high-intensity work, which takes 48 hours or more ([Replanning](replanning.md)) (convention: Zephyr for counting it so).
 - **Riding it.** The field is drawn round the rider: a race's 70% from their category and 15% each from the categories above and below (convention: Zephyr), each rider's W/kg spread round the rider's within their category; categories by FTP per kilo as Zwift's category enforcement sets them [E3]. Every bot rides ZephyrKit's physics and draft ([Ride simulation](ride-simulation.md)), holding a place in the bunch while their W′ lasts, so on hard stretches the weaker are dropped.
   - A **group ride** follows its leader at the band's middle W/kg, who eases to bring a dropped rider back as a pace partner does.
+  - **The fence.** A group ride is ridden at its leader's pace: more than 50 m ahead of the leader you're past the fence and a 30 s countdown starts, its last 10 s a final warning; drop back behind the fence and it clears; run it out and you leave the event, riding on as a free ride while the group rides on without waiting, your line no longer the event's (convention: JOIN Ride's group-ride fence and countdown; unreviewed for 50 m and 30 s). The fence is what keeps a group ride at the intensity its cost and its stand-in rule assume: its IF is the leader's W/kg at your weight over your FTP, and it stands in for a session only within 80–120% of its load and 0.05 of its IF, which a rider away off the front no longer rides. A ride left at the fence keeps its event part: the result says when you left, a lap closes the part, and when it stood in for a session the plan judges the load ridden up to the leaving, as it judges a workout ridden within a free ride, the free ride after it counting toward fitness (convention: Zephyr; observed).
   - A **group workout** rides your workout with you in ERG: riders in touch match your efforts, as the group does in any workout ([Zephyr Ride](../composites/zephyr-ride.md)).
   - A race's pen lines the field up round you behind the start line, which is at the route's start: rows 2 m apart, three across the right half of the road, 0.9 m apart, the front rider on the first row, then the field strongest first, with as many rows ahead of you as behind (convention: Zephyr, so you start in the middle of the bunch, neither on the front nor at the back).
   - A **race** follows the rider at its front, who holds the race's pace: over a neutral roll-out of the first kilometre (or 10% of a short race), 30 km/h, as behind a race director's car, at most 80% of the field's median FTP per kilo, so on a climb it slows to a steady sub-threshold effort rather than a fixed W/kg that crawls (convention: Zephyr; neutralised starts follow a car at a steady speed), matching your power (to twice the field's median W/kg) once you're ahead of it so nobody goes clear before the flag, then 112% of the field's median FTP per kilo (scaled by the race's IF over a half-hour race's, so a two-hour summit finish is paced at 0.92/1.05 of a crit's; convention: Zephyr, from the load curve [E1]), a surge to 135% for 20–40 s every 2–5 minutes, 10% more over the last 3 km, 8% more chasing a rider away by more than 8 s, and 70% over the last 400 m, leaving the line to the sprinters or the break (convention: Zephyr, tuned so the riders who finish in the bunch ride it near FTP by NP, what a half-hour race costs [E1] [E5]). Climbers attack over the last 500 m of a KOM, sprinters go for a sprint line from 300–150 m out, one or two strong riders try a breakaway now and then, and everyone with a quarter of their reserve left sprints from 450 m before the finish (convention: Zephyr). The same seed runs the same race.
@@ -54,6 +55,7 @@ Status: observed
 | Summit finish | the top of the route's last KOM, last lap; load by the race curve | [E1]; convention: Zephyr for the line |
 | Race pace by length | × IF(expected minutes) / IF(30 min) | convention: Zephyr, from [E1] |
 | Line points | 10, 8, 6, 4, 2, 1 | convention: Zephyr |
+| Group ride fence | 50 m ahead of the leader; 30 s countdown, the last 10 s a final warning | convention: JOIN Ride (a fence and countdown); unreviewed for the values |
 | Drawn riders | 15 nearest, kept to 250 m | convention: Zephyr |
 | Event XP | +25% of time XP | convention: Zephyr |
 
@@ -80,6 +82,8 @@ Status: observed
 - [Engine] Given a race over laps, when riders cross sprint and KOM lines, then the first six score 10 to 1, lap by lap. test `EventRaceTests.swift#sprintAndKOMLinesScorePointsLapByLap`
 - [Engine] Given your points over the line, when the result is read, then you take a jersey with the field's most points, shared on a tie, and not one short of them. test `EventRaceTests.swift#theFieldsMostPointsTakeTheJersey` (observed)
 - [Engine] Given you sit up in a race, when the bunch rides on, then you're dropped and the gap to the bunch is read. test `EventRaceTests.swift#sittingUpLosesTheBunch`
+- [Engine] Given a group ride, when you ride past the fence ahead of its leader, then a countdown runs, it clears when you drop back, and run out you leave the event: no fence, no leader waiting, no finish, and the result says when you left. test `EventGroupRideTests.swift#theFenceCountsDownClearsAndLetsYouLeave` (observed)
+- [Engine] Given a race, when you ride off its front, then there's no fence. test `EventGroupRideTests.swift#onlyAGroupRideHasAFence` (observed)
 - [Engine] Given a field of 40, when the race spreads out, then the worlds draw the fifteen nearest you. test `EventRaceTests.swift#theWorldsKeepDrawingTheRidersNearestYou`
 
 ## Evidence
@@ -105,6 +109,8 @@ Disagreements and gaps:
 
 ## Open questions
 
+- Are 50 m and 30 s the right fence? JOIN Ride and Zwift both fence group rides, neither publishes the numbers; 50 m is about 5 s at a group ride's pace. Owner: Douwe.
+
 - Should a group ride or race too light to stand in for a quality session still complete it when ridden on its day, or leave it to be moved? Today the replan completes it and judges the load. Owner: Douwe.
 
 ## Implementations
@@ -116,4 +122,5 @@ Disagreements and gaps:
 - `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventResult.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Event.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Results.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Fence.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`

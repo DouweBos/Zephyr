@@ -46,6 +46,9 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
 
   public enum Jersey: String, Codable, Sendable { case sprint, kom }
 
+  /// Seconds into the event when you left it, riding off the front of a group ride past its fence; nil when you didn't.
+  public var leftAfterSeconds: Double?
+
   public init(eventID: String, kind: RideEvent.Kind, name: String, place: Int?, fieldSize: Int, category: RaceCategory? = nil,
               categoryPlace: Int? = nil, categorySize: Int? = nil, seconds: Double? = nil, gapSeconds: Double? = nil,
               sprintPoints: Int = 0, komPoints: Int = 0, rows: [Row] = [], jerseys: [Jersey]? = nil) {
