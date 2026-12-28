@@ -87,7 +87,8 @@ struct CompanionMapCard: View {
             Group {
                 if let course {
                     RideMinimap(route: course.route, distance: course.local(status.position ?? 0), zoom: zoom,
-                                pack: (status.pack ?? []).map(course.local), placements: course.placements, style: .companion)
+                                pack: (status.pack ?? []).map(course.local), rivals: (status.rivals ?? []).map(course.local),
+                                placements: course.placements, style: .companion)
                 } else {
                     CompanionPlaceholder(text: "Waiting for the road from the Mac")
                 }

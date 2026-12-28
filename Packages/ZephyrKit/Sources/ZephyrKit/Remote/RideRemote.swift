@@ -40,6 +40,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// Where you are along the route and the riders on the road round you, in the setup's metres.
   public var position: Double?
   public var pack: [Double]?
+  /// Your race rivals among them.
+  public var rivals: [Double]?
   /// Seconds into the workout, for its chart's playhead.
   public var workoutSec: Int?
   /// Whether the pace partner can be changed from here (a steady session's partner holds its target).
@@ -61,6 +63,12 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var line: LineResult?
     /// Over your line: your place and the results so far, while the Mac's finish card shows.
     public var finish: EventResult?
+    /// A group ride's fence while you're past it, that you just left the event, and the sticky bottle while you're
+    /// dropped; a race's field offered as rivals. Optional, so a phone from before them reads past.
+    public var fence: FenceStatus?
+    public var leftEvent: Bool?
+    public var catchUp: CatchUpStatus?
+    public var rivalPicks: RivalPicks?
 
     public init(name: String, kind: RideEvent.Kind, distanceM: Double, penSeconds: Double? = nil, position: RacePosition? = nil,
                 line: LineResult? = nil, finish: EventResult? = nil) {
@@ -225,6 +233,9 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   /// One virtual gear harder or easier, and the trainer difficulty in percent; an older Mac skips them.
   case shift(up: Bool)
   case trainerDifficulty(Int)
+  /// A group ride's sticky bottle, and a race rival picked or let go by id; an older Mac skips them.
+  case stickyBottle
+  case rival(Int)
 }
 
 /// The first message each way: which protocol the sender speaks.

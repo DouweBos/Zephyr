@@ -47,9 +47,15 @@ extension ZephyrRideSession {
         status.workoutSec = player?.position
         status.canChangePartner = canChangePartner
         status.event = event.map {
-            .init(name: $0.name, kind: $0.kind, distanceM: $0.distanceM, penSeconds: penSeconds, position: racePosition,
-                  line: lineBanner, finish: showsFinishCard ? eventResult() : nil)
+            var event = RideRemoteStatus.EventStatus(name: $0.name, kind: $0.kind, distanceM: $0.distanceM, penSeconds: penSeconds,
+                                                     position: racePosition, line: lineBanner, finish: showsFinishCard ? eventResult() : nil)
+            event.fence = fence
+            event.leftEvent = showsLeftCard ? true : nil
+            event.catchUp = catchUp
+            event.rivalPicks = racePosition?.finished == true ? nil : rivalPicks
+            return event
         }
+        status.rivals = rivalIDs.isEmpty ? nil : rivalDistances
         status.gear = shownGear
         status.trainerDifficulty = Int((feel.difficulty * 100).rounded())
         return status
@@ -81,7 +87,8 @@ extension ZephyrRideSession {
         case .finish: finish()
         case .turn(let turn): setTurn(turn)
         case .pacePartner(let pace): changePartner(to: pace)
-        case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty: performRideAction(command)
+        case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival:
+            performRideAction(command)
         }
     }
 
@@ -92,6 +99,8 @@ extension ZephyrRideSession {
         case .freeRide: dropWorkout()
         case .shift(let up): shift(up: up)
         case .trainerDifficulty(let percent): setDifficulty(Double(percent) / 100)
+        case .stickyBottle: takeBottle()
+        case .rival(let id): toggleRival(id)
         // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
         default: break
         }

@@ -119,6 +119,52 @@ struct RideRemoteTests {
     #expect(try deframer.push(skipped) == [.idle])
   }
 
+  @Test func theFenceBottleAndRivalsCrossAndOlderSidesReadPastThem() throws {
+    var status = RideRemoteStatus(title: "Coastal Coffee Ride", phase: .riding)
+    var event = RideRemoteStatus.EventStatus(name: "Coastal Coffee Ride", kind: .groupRide, distanceM: 30_000)
+    event.fence = FenceStatus(aheadSeconds: 7, pastFenceM: 18, secondsLeft: 9)
+    event.leftEvent = true
+    event.catchUp = CatchUpStatus(metresToGroup: 64, readyInSeconds: 40, isTowing: false)
+    event.rivalPicks = RivalPicks(yourWattsPerKg: 3.2, around: [.init(id: 3, name: "Ines Duarte", wattsPerKg: 3.2, category: .c, isRival: true)],
+                                  easier: [], faster: [], rivals: [.init(id: 3, name: "Ines Duarte", wattsPerKg: 3.2, category: .c, isRival: true)])
+    var position = RacePosition(place: 4, fieldSize: 20, gapToLeaderSeconds: 3, metresToGo: 5_000, groups: [], droppedSeconds: nil,
+                                sprintPoints: 0, komPoints: 0, finished: false)
+    position.ahead = .init(name: "Ines Duarte", gapSeconds: 1.2)
+    position.behind = .init(name: "Kenji Morita", gapSeconds: -0.4)
+    position.etaSeconds = 600
+    position.rivals = [.init(id: 3, name: "Ines Duarte", place: 3, gapSeconds: 1.2)]
+    event.position = position
+    status.event = event
+    status.rivals = [5_020]
+    status.riders = [GroupStanding(id: 3, name: "Ines Duarte", wattsPerKg: 3.1, gapSeconds: 1.2, isYou: false, isRival: true)]
+    var deframer = RideRemoteCodec.Deframer()
+    let commands: [RideRemoteMessage] = [.command(.stickyBottle), .command(.rival(3))]
+    let frames = try ([.status(status)] + commands).map(RideRemoteCodec.frame).reduce(Data(), +)
+    #expect(try deframer.push(frames) == [.status(status)] + commands)
+    // A phone or Mac from before them reads past the new fields, on the same protocol version.
+    let json = try JSONEncoder().encode(RideRemoteMessage.status(status))
+    var object = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+    var inner = try #require((object["status"] as? [String: Any])?["_0"] as? [String: Any])
+    var sent = try #require(inner["event"] as? [String: Any])
+    var sentPosition = try #require(sent["position"] as? [String: Any])
+    for key in ["fence", "leftEvent", "catchUp", "rivalPicks"] { sent[key] = nil }
+    for key in ["ahead", "behind", "etaSeconds", "rivals"] { sentPosition[key] = nil }
+    sent["position"] = sentPosition
+    inner["event"] = sent
+    inner["rivals"] = nil
+    inner["riders"] = [["id": 3, "name": "Ines Duarte", "wattsPerKg": 3.1, "gapSeconds": 1.2, "isYou": false]]
+    object["status"] = ["_0": inner]
+    var older = status
+    older.event = RideRemoteStatus.EventStatus(name: "Coastal Coffee Ride", kind: .groupRide, distanceM: 30_000,
+                                               position: RacePosition(place: 4, fieldSize: 20, gapToLeaderSeconds: 3, metresToGo: 5_000,
+                                                                      groups: [], droppedSeconds: nil, sprintPoints: 0, komPoints: 0,
+                                                                      finished: false))
+    older.rivals = nil
+    older.riders = [GroupStanding(id: 3, name: "Ines Duarte", wattsPerKg: 3.1, gapSeconds: 1.2, isYou: false)]
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: JSONSerialization.data(withJSONObject: object)) == .status(older))
+    #expect(RideRemoteCodec.version == 2)
+  }
+
   @Test func theNextSegmentComesRoundALoop() throws {
     let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
     let first = route.segments[0], last = try #require(route.segments.last)

@@ -203,6 +203,10 @@ struct RideCompanionTests {
         ride.worldLoading(.ready)
         guard case .status(let pen) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(pen.event?.penSeconds == 20 && pen.event?.name == event.name && pen.event?.distanceM == event.distanceM)
+        // Rivals picked from the phone in the pen.
+        let pick = try #require(pen.event?.rivalPicks?.around.first ?? pen.event?.rivalPicks?.faster.first)
+        ride.perform(.rival(pick.id))
+        #expect(ride.rivalIDs == [pick.id] && ride.remoteStatus.event?.rivalPicks?.rivals.map(\.id) == [pick.id])
         try render(app, ride, name: "companion-race-pen", height: 900)
         ride.penSeconds = 0
         ride.start()
@@ -211,6 +215,8 @@ struct RideCompanionTests {
         tick(ride, seconds: 240, from: &clock)
         let racing = ride.remoteStatus.event
         #expect(racing?.penSeconds == 0 && racing?.position != nil && racing?.position == ride.racePosition && racing?.finish == nil)
+        #expect(racing?.position?.ahead != nil && racing?.position?.rivals?.map(\.id) == [pick.id])
+        #expect(ride.remoteStatus.rivals?.count == 1)
         try render(app, ride, name: "companion-race")
         while ride.eventFinishedSec == nil, ride.recorder.seconds < 1_200 { tick(ride, seconds: 1, from: &clock) }
         tick(ride, seconds: 3, from: &clock)
@@ -220,6 +226,33 @@ struct RideCompanionTests {
         guard case .status(let done) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(done.summary?.eventResult != nil && done.summary?.eventResult == ride.savedActivity?.eventResult)
         try render(app, ride, name: "companion-race-finished")
+        app.closeZephyrRide()
+    }
+
+    @Test func aGroupRidesBottleAndFenceGoToThePhone() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let event = RideEvent(id: "companion-group", kind: .groupRide, name: "Coastal Coffee Ride", start: .now, routeID: "harbour-crit",
+                              laps: 8, band: 1.8...2.3, fieldSize: 14)
+        app.joinEvent(event, penSeconds: 0)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        var clock = Date.now
+        trainer.simulate(power: 2.05 * app.training.profile.weightKg)
+        tick(ride, seconds: 120, from: &clock)
+        // Sat up off the back: the bottle on the phone, taken from it.
+        trainer.simulate(power: 70)
+        while ride.remoteStatus.event?.catchUp == nil, ride.recorder.seconds < 400 { tick(ride, seconds: 1, from: &clock) }
+        #expect(ride.remoteStatus.event?.catchUp?.isReady == true)
+        try render(app, ride, name: "companion-group-ride-dropped")
+        ride.perform(.stickyBottle)
+        #expect(ride.remoteStatus.event?.catchUp?.isTowing == true)
+        // Off the front: the fence's countdown on the phone.
+        trainer.simulate(power: 520)
+        while ride.remoteStatus.event?.fence == nil, ride.recorder.seconds < 900 { tick(ride, seconds: 1, from: &clock) }
+        #expect(ride.remoteStatus.event?.fence != nil)
+        try render(app, ride, name: "companion-group-ride-fence")
         app.closeZephyrRide()
     }
 
