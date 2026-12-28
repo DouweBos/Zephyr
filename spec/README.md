@@ -108,6 +108,7 @@ Close gaps continuously:
 - [Ride events](composites/ride-events.md)
 - [Classic climbs](composites/climb-islands.md)
 - [Zephyr World](composites/zephyr-world.md)
+- [Model gallery](composites/model-gallery.md)
 - [Flat ride view](composites/flat-ride-view.md)
 - [Ride companion](composites/ride-companion.md)
 - [Island life](composites/world-life.md)

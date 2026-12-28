@@ -73,6 +73,11 @@ nonisolated enum WorldLink {
 
     /// Every near model, by kind and variant.
     static var models: [Data] {
+        modelSets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
+    }
+
+    /// The models `models` sends, by kind, each kind's variants in order.
+    static var modelSets: [(SceneryKind, [SceneryMeshes])] {
         let sets: [(SceneryKind, [SceneryMeshes])] = [
             (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
             (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
@@ -91,7 +96,7 @@ nonisolated enum WorldLink {
             (.climbHouse, Scenery.climbHouses), (.farClimbHouse, Scenery.farClimbHouses), (.climbFeature, Scenery.climbFeatures),
             (.snowBank, Scenery.snowBanks), (.serac, Scenery.seracs)
         ]
-        return (sets + Scenery.lifeModels).flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
+        return sets + Scenery.lifeModels
     }
 
     static func tile(_ tile: TileGeometry) -> Data {
