@@ -18,7 +18,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
    - **Map:** the minimap as the Mac's HUD draws it (the island, the route with its climbs and the workout's hard intervals, the riders round you as dots, you as the arrow), Nearby or the whole route.
    - **Numbers:** heart rate, cadence, speed, gradient, distance and time.
    - **Workout** (in a workout): the workout's interval chart with a playhead, the interval's average against its target (green within 10%), the next interval and, when the trainer isn't holding the target, why.
-   - **Profile ahead:** the elevation from 1 km behind to 4 km ahead with your position, the workout's intervals laid on it, and the next climb.
+   - **Profile ahead:** the road just ahead as the Mac's HUD draws it (the next 3 km coloured by gradient, your dot), the workout's intervals laid on it, and the next climb.
    - **Group:** the riders round you as on the Mac, two either side, with your pace partner's line.
    - **Segment** and **junction** cards when the Mac shows them (a free ride's junction card picks the turn).
    - **Finished:** a toast for a level or badge the saved ride earned, over the ride's numbers.

@@ -93,7 +93,8 @@ struct CompanionMapCard: View {
     }
 }
 
-/// The elevation from a kilometre behind to four ahead, the workout's intervals on it, and the next climb.
+/// The road just ahead coloured by its gradient, as the Mac's HUD draws it, the workout's intervals on it, and the
+/// next climb.
 struct CompanionProfileCard: View {
     let course: RideRemoteCourse?
     let status: RideRemoteStatus
@@ -109,10 +110,9 @@ struct CompanionProfileCard: View {
                 }
             }
             if let course {
-                ElevationProfileView(route: course.route, range: RideProfileCard.window(around: here(course)),
-                                     placements: course.placements, position: here(course), height: 80)
+                UpcomingProfileView(route: course.route, position: here(course), placements: course.placements, height: 84)
             } else {
-                CompanionPlaceholder(text: "Waiting for the road from the Mac").frame(height: 80)
+                CompanionPlaceholder(text: "Waiting for the road from the Mac").frame(height: 84)
             }
         }
         .card(padding: Theme.Spacing.md)
