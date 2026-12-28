@@ -6,11 +6,13 @@
 import SwiftUI
 import ZephyrKit
 
-/// The route's elevation round the rider with the workout's intervals and the surface strip, under the ride's name,
-/// its lap and the next climb.
+/// The road just ahead, Zwift-style, with the workout's intervals and the surface strip, under the ride's name, its lap
+/// and the next climb: a card of its own width, so the gradient reads at a glance instead of flattening across the
+/// screen.
 struct RideProfileCard: View {
     let ride: ZephyrRideSession
-    var height: CGFloat = 54
+    var height: CGFloat = 84
+    static let width: CGFloat = 480
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -29,18 +31,12 @@ struct RideProfileCard: View {
                         .foregroundStyle(Theme.warning)
                 }
             }
-            ElevationProfileView(route: ride.route, range: Self.window(around: ride.distance), placements: ride.workout?.placements ?? [],
-                                 position: ride.distance, height: height)
-            SurfaceStripView(route: ride.route, range: Self.window(around: ride.distance), height: 4)
+            UpcomingProfileView(route: ride.route, position: ride.distance, placements: ride.workout?.placements ?? [], height: height)
+            SurfaceStripView(route: ride.route, range: UpcomingProfileView.window(at: ride.distance, route: ride.route), height: 4)
         }
         .padding(Theme.Spacing.md)
+        .frame(maxWidth: Self.width)
         .rideSurface()
-    }
-
-    /// Five kilometres around the rider, so climbs read at a glance.
-    static func window(around distance: Double) -> ClosedRange<Double> {
-        let start = max(0, distance - 1000)
-        return start...(start + 5000)
     }
 }
 
