@@ -1,6 +1,6 @@
 # Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
 # Replay a recording:  Godot --path world -- --replay=<file.zwl[.gz]> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
-#                      [--frames=<n>]
+#                      [--frames=<n>] [--find=<kind>[:<metres>]]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
 
@@ -70,6 +70,10 @@ var surface_sent := false
 ## Tiles built since the ride began, reported to Zephyr as they change for its loading progress.
 var tiles_built := 0
 var tiles_reported := 0
+## --find=<kind>[:<metres>] turns a replay's camera onto the nearest placement of that SceneryKind, from that far off.
+var find_kind := -1
+var find_range := 25.0
+var found: Array[Transform3D] = []
 
 
 func _ready() -> void:
@@ -91,6 +95,10 @@ func _ready() -> void:
 		elif arg.begins_with("--frames="):
 			# A replay held this long before its shot, for ZEPHYR_WORLD_FILM's frame times.
 			shot_frame = int(arg.substr(9))
+		elif arg.begins_with("--find="):
+			var spec := arg.substr(7).split(":")
+			find_kind = int(spec[0])
+			find_range = float(spec[1]) if spec.size() > 1 else find_range
 		elif arg.begins_with("--tilt="):
 			var turn := arg.substr(7).split(":")
 			tilt = Vector2(float(turn[0]), float(turn[1]) if turn.size() > 1 else 0.0)
@@ -122,6 +130,14 @@ func _ready() -> void:
 		if atmosphere_file != "":
 			reader.feed(FileAccess.get_file_as_bytes(atmosphere_file))
 			_drain()
+		if not found.is_empty():
+			var near := found[0]
+			for t in found:
+				if t.origin.distance_to(camera.position) < near.origin.distance_to(camera.position):
+					near = t
+			var eye := near.origin + near.basis.x.normalized() * find_range + Vector3(0, find_range * 0.35, 0)
+			camera.look_at_from_position(eye, near.origin + Vector3(0, 2, 0))
+			grass.follow(near.origin)
 		grass.finish()
 		camera.global_rotate(Vector3.UP, deg_to_rad(tilt.y))
 		camera.rotate_object_local(Vector3.RIGHT, deg_to_rad(tilt.x))
@@ -280,6 +296,8 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 		var variant := p.u8()
 		var at := p.transform()
 		var group := "%d:%d" % [kind, variant]
+		if kind == find_kind:
+			found.append(at)
 		if not groups.has(group):
 			groups[group] = []
 		groups[group].append(at)
