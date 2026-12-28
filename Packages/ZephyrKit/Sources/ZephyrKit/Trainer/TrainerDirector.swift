@@ -41,8 +41,18 @@ public struct TrainerDirector: Hashable, Sendable {
     if paused { return .released }
     if let watts = player?.ergWatts { return .erg(watts) }
     guard let road else { return .released }
-    return .road(grade: (road.grade * road.difficulty * 1000).rounded() / 1000, crr: road.crr,
-                 draft: (road.draft * 20).rounded() / 20)
+    return .road(grade: (trainerGrade(road) * 1000).rounded() / 1000, crr: road.crr, draft: (road.draft * 20).rounded() / 20)
+  }
+
+  /// Descents ease by half again and stop at a floor, so indoors, where nothing coasts, the legs keep something to push.
+  public static let descentShare = 0.5
+  public static let descentFloor = -0.02
+
+  /// The grade the trainer resists with: climbs scaled by difficulty, descents eased further.
+  public static func trainerGrade(_ road: Road) -> Double {
+    let scaled = road.grade * road.difficulty
+    guard scaled < 0 else { return scaled }
+    return max(scaled * descentShare, descentFloor)
   }
 
   /// The grade is resent when it moves this much.

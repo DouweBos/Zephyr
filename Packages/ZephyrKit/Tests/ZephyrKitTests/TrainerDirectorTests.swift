@@ -48,6 +48,15 @@ struct TrainerDirectorTests {
     #expect(TrainerDirector.control(player: player, road: road, paused: true) == .released)
   }
 
+  @Test func descentsEaseFurtherAndStopAtAFloor() {
+    func grade(_ road: Double) -> Double {
+      TrainerDirector.trainerGrade(.init(grade: road, crr: 0.004, draft: 0, difficulty: 0.5))
+    }
+    #expect(grade(0.08) == 0.04, "climbs: the difficulty alone")
+    #expect(abs(grade(-0.04) - -0.01) < 1e-9, "a quarter of a gentle descent")
+    #expect(grade(-0.12) == TrainerDirector.descentFloor, "never steeper than the floor")
+  }
+
   @Test func theRoadIsResentOnlyWhenItChanges() {
     var director = TrainerDirector()
     let first = director.commands(for: .road(grade: 0.02, crr: 0.004, draft: 0))
