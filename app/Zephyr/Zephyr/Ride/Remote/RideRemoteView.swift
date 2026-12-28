@@ -43,6 +43,12 @@ struct RideRemoteView: View {
             }
         }
         .tint(Theme.accent)
+        // On the bars for the whole ride, so it mustn't dim; finished, the phone may sleep again.
+        .keepsScreenAwake(status.map { $0.phase != .finished } ?? false)
+        .onChange(of: status) { old, new in
+            guard let new, let cue = IntervalCue(from: old, to: new) else { return }
+            Haptics.play(cue == .harder ? .warning : .step)
+        }
     }
 
     private var waiting: some View {

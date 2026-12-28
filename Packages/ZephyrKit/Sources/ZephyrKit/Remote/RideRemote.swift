@@ -129,9 +129,11 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var zone: Int?
     public var averagePercent: Int?
     public var note: String?
+    /// Its place in the workout, so the phone can tell a new interval from a longer or nudged one.
+    public var index: Int?
 
     public init(label: String, targetWatts: Int?, secondsLeft: Int, next: String?, zone: Int? = nil,
-                averagePercent: Int? = nil, note: String? = nil) {
+                averagePercent: Int? = nil, note: String? = nil, index: Int? = nil) {
       self.label = label
       self.targetWatts = targetWatts
       self.secondsLeft = secondsLeft
@@ -139,6 +141,7 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
       self.zone = zone
       self.averagePercent = averagePercent
       self.note = note
+      self.index = index
     }
   }
 

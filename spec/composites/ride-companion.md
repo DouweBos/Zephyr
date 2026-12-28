@@ -80,6 +80,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - [iPhone] Given the companion, when the rider taps Lap, Skip interval, ERG/SIM, Pause or Resume, then the Mac's ride does the same as its keys and buttons, with a haptic on the phone. test `RideRemoteHostTests.swift#thePhoneSeesTheRideAndDrivesIt`, preview `Companion control bar`
+- [iPhone] Given the companion up while the Mac rides a workout, when a new interval starts, then the phone plays a haptic, a stronger one when it's harder than the last; a minute more, a 5% nudge or coming out of a pause isn't a new interval. test `IntervalCueTests.swift#aNewIntervalIsFeltHarderOrEasierButALongerOneIsNot` (observed)
+- [iPhone] Given the companion up, when the Mac's ride is ready, riding or paused, then the screen stays on; once it's finished, or the companion closes, the phone may sleep again. no coverage: the idle timer can't be read in unit tests (observed)
 - [iPhone] Given the companion, when the rider taps End, then it asks first, from the End button ("End ride" or keep riding), and only then ends the Mac's ride. no coverage: dialogs aren't driven in unit tests
 - [iPhone] Given More, when the rider picks Workout, then the picker opens; a workout tapped there starts on the Mac from here, Back to free ride drops the workout. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`, preview `Companion workout picker`
 - [iPhone] Given More, when the rider picks a pace partner, then the Mac's group re-forms round them. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`
