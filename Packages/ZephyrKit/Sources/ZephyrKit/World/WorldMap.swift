@@ -126,7 +126,7 @@ nonisolated public final class WorldMap: Sendable {
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
   public func terrain(x: Double, y: Double) -> Double {
     let land = AeoliaLand.shared
-    var h = land.channels(x, y, fit.fit(x, y, ground: land.ground(x: x, y: y)))
+    var h = land.harbourFront(x, y, land.channels(x, y, fit.fit(x, y, ground: land.ground(x: x, y: y))))
     for island in islands { if let ih = island.height(x: x, y: y), ih > h { h = ih } }
     return h
   }

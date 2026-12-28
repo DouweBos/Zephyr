@@ -71,7 +71,15 @@ nonisolated final class AeoliaLand: Sendable {
   let waters: [Water]
   let lakes: [Lake]
   let clearings: [(x: Double, y: Double, r: Double)]
+  /// The harbour towns' centres, metres: their fronts are quays.
+  let harbours: [(x: Double, y: Double)]
   let grid: Field
+  /// A harbour's front reaches this far from its town's centre, metres, fading over the outer 40%.
+  static let harbourReach = 700.0
+  /// The apron's level behind a quay and the basin's depth in front of it, metres: boats tie up at a wall.
+  static let apronLevel = 1.4, basinDepth = -3.5
+  /// How far inland of the coast line a flat shore reaches the sea, metres: where a harbour's wall stands.
+  static let quayInland = 22.0
 
   init(_ design: AeoliaDesign) {
     self.design = design
@@ -90,6 +98,8 @@ nonisolated final class AeoliaLand: Sendable {
     }
     lakes = design.lakes.map { Lake(shape: Polygon(km: $0.polygon), level: $0.level) }
     clearings = design.clearings.map { (x: $0[0] * 1000, y: $0[1] * 1000, r: $0[2] * 1000) }
+    let harbourIDs = Set(design.towns.filter { $0.count > 1 && $0[1] == "harbour" }.map { $0[0] })
+    harbours = design.junctions.filter { harbourIDs.contains($0.id) }.map { (x: $0.x * 1000, y: $0.y * 1000) }
     let e = Self.extent
     let shaper = Shaper(coast: coast, regions: regions, fallback: design.default, ridges: ridges,
                         waters: waters.filter { !$0.canal }, lakes: lakes, flats: design.flats)
@@ -124,7 +134,24 @@ nonisolated final class AeoliaLand: Sendable {
   // MARK: Reading the ground
 
   /// The ground before any road is cut in: the grid's shape, its fine detail, and river and canal channels.
-  func height(x: Double, y: Double) -> Double { channels(x, y, ground(x: x, y: y)) }
+  func height(x: Double, y: Double) -> Double { harbourFront(x, y, channels(x, y, ground(x: x, y: y))) }
+
+  /// In a harbour town the land runs flat at quay height to the water's edge and the sea is dredged deep in front,
+  /// so its quays stand at a wall with boats alongside rather than on a beach.
+  func harbourFront(_ x: Double, _ y: Double, _ h: Double) -> Double {
+    let reach = Self.harbourReach
+    for town in harbours where abs(town.x - x) < reach && abs(town.y - y) < reach {
+      let w = smoothstep(reach, reach * 0.6, hypot(town.x - x, town.y - y))
+      guard w > 0 else { continue }
+      // The wall stands where the flat shore met the sea (Shaper.shore), so the waterline stays put.
+      let d = inland(x: x, y: y) - Self.quayInland
+      if d >= 0 {
+        return h + (max(h, Self.apronLevel) - h) * w * smoothstep(-1, 3, d) * smoothstep(130, 60, d)
+      }
+      return h + (min(h, Self.basinDepth) - h) * w * smoothstep(-1, -9, d) * smoothstep(-240, -140, d)
+    }
+    return h
+  }
 
   /// The grid's shape and its fine detail, before the channels.
   func ground(x: Double, y: Double) -> Double {

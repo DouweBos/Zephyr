@@ -18,6 +18,34 @@ struct AeoliaDesignTests {
     }
   }
 
+  @Test func harboursHaveAnApronAndADeepBasin() throws {
+    for id in ["havenmouth", "quay", "north-bay"] {
+      let town = try #require(world.junction(id))
+      // Out from the town the way the open sea lies nearest.
+      let angle = try #require(stride(from: 0.0, to: 2 * .pi, by: .pi / 32).min { a, b in
+        Self.reach(town, a, inland: 0) < Self.reach(town, b, inland: 0)
+      })
+      // The wall stands 22 m inland of the coast line, where the flat shore met the sea.
+      let behind = Self.point(town, angle, Self.reach(town, angle, inland: 22 + 12))
+      let before = Self.point(town, angle, Self.reach(town, angle, inland: 22 - 14))
+      let apron = world.terrain(x: behind.x, y: behind.y), basin = world.terrain(x: before.x, y: before.y)
+      #expect(apron > 1.1, "\(id): the apron at \(apron) m")
+      #expect(basin < -2.8, "\(id): the basin at \(basin) m")
+    }
+  }
+
+  private static func point(_ town: Junction, _ angle: Double, _ r: Double) -> (x: Double, y: Double) {
+    (town.x + cos(angle) * r, town.y + sin(angle) * r)
+  }
+
+  /// How far along a bearing from a town the shore distance first falls to `inland` metres, within 700 m.
+  private static func reach(_ town: Junction, _ angle: Double, inland: Double) -> Double {
+    stride(from: 0.0, through: 700, by: 1).first { r in
+      let p = point(town, angle, r)
+      return IslandTerrain.inland(x: p.x, y: p.y) <= inland
+    } ?? .infinity
+  }
+
   @Test func theChapelWallIsTheSteepestRoad() throws {
     let wall = try #require(world.roads.first { $0.name == "Chapel Wall" })
     // On Aeolia itself: the classic climbs off the coast keep their real, steeper ramps.

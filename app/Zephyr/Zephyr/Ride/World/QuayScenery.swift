@@ -1,8 +1,8 @@
 // Ride/World/QuayScenery.swift
 // Zephyr
 //
-// The harbour towns' quays: a stone wall where the land meets the sea inside the town, with bollards and ladders,
-// so the boats tie up at a quay instead of a beach.
+// The harbour towns' quays: a stone wall where the land meets the sea inside the town, with bollards and ladders and
+// a paved apron behind, over a basin dredged deep, so the boats tie up at a quay instead of a beach.
 
 import Foundation
 import simd
@@ -17,6 +17,8 @@ nonisolated extension Scenery {
         let length: Float = 6.5, top: Float = 1.25
         out.rock.append(.box([-1.2, (top - 3.2) / 2, 0], size: [2.4, top + 3.2, length]))
         out.rock.append(.box([-0.3, top + 0.08, 0], size: [0.9, 0.16, length + 0.02]))
+        // The paved apron behind it, flush with the coping over the ground's quay-height front (AeoliaLand.harbourFront).
+        out.rock.append(.box([-4.6, top + 0.06, 0], size: [4.4, 0.28, length + 0.02]))
         switch variant {
         case 1:
             out.iron.append(.loft([[-0.55, top + 0.16, 0], [-0.55, top + 0.55, 0], [-0.55, top + 0.62, 0], [-0.55, top + 0.7, 0]],
@@ -49,7 +51,10 @@ nonisolated extension Scenery {
                     defer { x += step }
                     guard x >= minX, y >= minY, hypot(x - town.x, y - town.y) < reach else { continue }
                     let h = map.height(x: x, y: y)
-                    guard h >= shore, map.height(x: x + step, y: y) < shore || map.height(x: x, y: y + step) < shore else { continue }
+                    // The last dry point before the water, whichever way the sea lies.
+                    guard h >= shore, [(step, 0.0), (-step, 0), (0, step), (0, -step)].contains(where: { d in
+                        map.height(x: x + d.0, y: y + d.1) < shore
+                    }) else { continue }
                     let gx = map.height(x: x + 2, y: y) - map.height(x: x - 2, y: y)
                     let gy = map.height(x: x, y: y + 2) - map.height(x: x, y: y - 2)
                     guard hypot(gx, gy) > 0.01, !nearLandmark(x: x, y: y),

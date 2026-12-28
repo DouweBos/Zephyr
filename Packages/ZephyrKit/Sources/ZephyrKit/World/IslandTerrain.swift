@@ -25,6 +25,9 @@ nonisolated public enum IslandTerrain {
   /// How much a point is reclaimed polder (0 to 1): flat parcels of crops and ditches.
   public static func polder(x: Double, y: Double) -> Double { land.biome(.polder, x: x, y: y) }
 
+  /// Metres inland from the shore; negative out at sea.
+  public static func inland(x: Double, y: Double) -> Double { land.inland(x: x, y: y) }
+
   /// How much a point is of a biome (0 to 1).
   public static func cover(_ biome: Biome, x: Double, y: Double) -> Double { land.biome(biome, x: x, y: y) }
 

@@ -166,7 +166,7 @@ Status: observed
 | Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers), with the polder ditches |
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | placed: vine rows, hedged fields, reed beds, pools and marsh grass, marram, heather and gorse, scree; the ground painted by region in Zephyr World |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
-| Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards and ladders in the harbours |
+| Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards, ladders and a paved apron in the harbours, over a basin dredged 3.5 m deep |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
 | A tunnel under the col's ridge | built as an avalanche gallery on the south side |
 
@@ -181,6 +181,7 @@ Status: observed
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
 - [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
+- [Mac] [iPhone] Given the harbours, when their front is read, then a paved apron at quay height runs to a wall where the flat shore met the sea and the basin before it lies over 3 m deep. test `AeoliaDesignTests.swift#harboursHaveAnApronAndADeepBasin`
 - [Mac] [iPhone] Given the Promenade, when its scenery is built, then town houses of at least six fronts line its landward side, each facing the street. test `TownSceneryTests.swift#thePromenadeIsTerracedOnItsLandwardSide`
 - [Mac] [iPhone] Given the coastal towns, when their scattered houses are placed, then none stands within 45 m of the sea, so the beach and the dune foot stay open. test `TownSceneryTests.swift#noHouseStandsOnTheBeach`
 - [Mac] [iPhone] Given the harbours, when their scenery is built, then stone quays stand on the shore with the land behind them and the sea before. test `TownSceneryTests.swift#harboursHaveQuays`
