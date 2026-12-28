@@ -14,6 +14,8 @@ const LOD_CELL := 64.0
 const NEAR_CELL := 24.0
 ## Vine rows by the thousand: past this the terrain's painted rows stand in for them.
 const VINE_RANGE := 160.0
+## And marram by the thousand on the dunes: past this the terrain's painted drifts carry on.
+const TUSSOCK_RANGE := 110.0
 ## The light until Zephyr sends the hour (atmosphere.gd): a late afternoon sun in the south-west, behind a rider
 ## heading north-east.
 const SUN_AZIMUTH := 216.0

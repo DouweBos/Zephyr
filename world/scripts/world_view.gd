@@ -314,7 +314,7 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	for t: Transform3D in placements:
 		placed.append(Transform3D(t.basis * fit, t.origin))
 	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind == Kind.HOUSE or kind == Kind.FAR_HOUSE,
-		Look.VINE_RANGE if kind == Kind.VINE_BLOCK else 0.0)
+		{Kind.VINE_BLOCK: Look.VINE_RANGE, Kind.TUSSOCK: Look.TUSSOCK_RANGE}.get(kind, 0.0))
 
 
 func _add_rider(p: LinkReaderScript.Payload) -> void:
