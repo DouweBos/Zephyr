@@ -92,10 +92,10 @@ final class WorldScene {
     /// The sky's image is painted off the main actor, then becomes the dome's texture and the scene's light; painted
     /// again when the clouds, fog or sun have moved enough to see (`relight`).
     func paintSky() {
-        let palette = SkyPainter.palette, weather = skyWeather
+        let weather = skyWeather
         paintedSky = weather
         Task.detached(priority: .userInitiated) {
-            guard let image = SkyPainter.image(width: 1536, height: 768, palette: palette, sun: weather.sun,
+            guard let image = SkyPainter.image(width: 1536, height: 768, sun: weather.sun,
                                                clouds: weather.clouds, fog: weather.fog) else { return }
             // An older painting finishing late doesn't replace a newer one.
             await MainActor.run { [weak self] in
@@ -108,13 +108,14 @@ final class WorldScene {
     func skyImage(width: Int, height: Int) -> CGImage? {
         let weather = skyWeather
         paintedSky = weather
-        return SkyPainter.image(width: width, height: height, palette: SkyPainter.palette, sun: weather.sun,
+        return SkyPainter.image(width: width, height: height, sun: weather.sun,
                                 clouds: weather.clouds, fog: weather.fog)
     }
 
     func applySky(_ image: CGImage) {
         if let texture = try? TextureResource(image: image, options: .init(semantic: .color)) {
-            var material = UnlitMaterial()
+            // Painted already tone mapped as Zephyr World's sky, so shown as it is.
+            var material = UnlitMaterial(applyPostProcessToneMap: false)
             material.color = .init(tint: .white, texture: .init(texture))
             sky.model?.materials = [material]
             skyMaterial = material

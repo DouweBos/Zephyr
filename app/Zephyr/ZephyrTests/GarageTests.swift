@@ -35,7 +35,7 @@ struct GarageTests {
 
     @Test func theStageRenders() async throws {
         let stage = GarageStage(look: WorldLinkTests.garageLook)
-        if let sky = SkyPainter.image(width: 512, height: 256, palette: SkyPainter.palette, sun: WorldMaterials.sunDirection) {
+        if let sky = SkyPainter.image(width: 512, height: 256, sun: WorldMaterials.sunDirection) {
             stage.light(with: sky)
         }
         try SnapshotWriter.save(try await WorldRenderSnapshotTests.render(stage.root, camera: stage.camera, width: 900, height: 900),

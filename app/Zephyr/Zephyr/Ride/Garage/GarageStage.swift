@@ -60,9 +60,9 @@ final class GarageStage {
     }
 
     private func paintSky() {
-        let palette = SkyPainter.palette, sun = WorldMaterials.sunDirection
+        let sun = WorldMaterials.sunDirection
         Task.detached(priority: .userInitiated) {
-            guard let image = SkyPainter.image(width: 512, height: 256, palette: palette, sun: sun) else { return }
+            guard let image = SkyPainter.image(width: 512, height: 256, sun: sun) else { return }
             await MainActor.run { [weak self] in self?.light(with: image) }
         }
     }

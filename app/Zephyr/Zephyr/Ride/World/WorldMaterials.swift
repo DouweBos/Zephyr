@@ -1,8 +1,8 @@
 // Ride/World/WorldMaterials.swift
 // Zephyr
 //
-// The world's materials: World.metal's surfaces reading a palette texture built from Theme.World, plus the sky,
-// painted once into an image that is both the dome round the camera and the light the scene is lit by.
+// The world's materials: World.metal's surfaces reading a palette texture built from Theme.World. The sky, an image
+// that is both the dome round the camera and the light the scene is lit by, is SkyPainter's.
 
 import CoreGraphics
 import Foundation
@@ -214,79 +214,6 @@ private struct MaterialMaker {
     func card(_ shader: String, _ image: CGImage?, _ value: SIMD4<Float>, fallback: Color) -> any RealityKit.Material {
         WorldMaterials.card(shader, image: image, value: value, library: library, palette: palette)
             ?? SimpleMaterial(color: .init(fallback), isMetallic: false)
-    }
-}
-
-/// The sky as an equirectangular image: deep blue overhead fading to haze at the horizon, the sun's glow, and a few
-/// fair-weather clouds. Rows run from straight up (top) to straight down (bottom); columns go round from +x.
-nonisolated enum SkyPainter {
-    struct Palette: Sendable {
-        let zenith: SIMD3<Float>
-        let haze: SIMD3<Float>
-        let sun: SIMD3<Float>
-    }
-
-    @MainActor
-    static var palette: Palette {
-        func rgb(_ color: Color) -> SIMD3<Float> {
-            let c = color.resolve(in: EnvironmentValues())
-            return SIMD3(c.red, c.green, c.blue)
-        }
-        return Palette(zenith: rgb(Theme.World.sky), haze: rgb(Theme.World.paint(.haze)), sun: rgb(Theme.World.sun))
-    }
-
-    /// `clouds` and `fog` as WeatherConditions': fair-weather cumulus at 0.12 closing to a grey deck at 1, and fog
-    /// greying the lower sky as Zephyr World's does.
-    static func image(width: Int, height: Int, palette: Palette, sun: SIMD3<Float>, clouds: Float = 0.12,
-                      fog: Float = 0) -> CGImage? {
-        var bytes = [UInt8](repeating: 255, count: width * height * 4)
-        for row in 0..<height {
-            let lat = (0.5 - (Float(row) + 0.5) / Float(height)) * .pi
-            for column in 0..<width {
-                let lon = (Float(column) + 0.5) / Float(width) * 2 * .pi
-                let dir = SIMD3(cos(lon) * cos(lat), sin(lat), sin(lon) * cos(lat))
-                let c = color(dir, palette: palette, sun: sun, clouds: clouds, fog: fog)
-                let k = (row * width + column) * 4
-                bytes[k] = UInt8(max(0, min(255, c.x * 255)))
-                bytes[k + 1] = UInt8(max(0, min(255, c.y * 255)))
-                bytes[k + 2] = UInt8(max(0, min(255, c.z * 255)))
-            }
-        }
-        return WorldMaterials.rgbaImageNonisolated(bytes, width: width, height: height)
-    }
-
-    static func color(_ dir: SIMD3<Float>, palette: Palette, sun: SIMD3<Float>, clouds: Float = 0.12,
-                      fog: Float = 0) -> SIMD3<Float> {
-        let e = dir.y
-        // How far past fair weather: 0 at the clear sky's few clouds, 1 under a full deck.
-        let deck = max(0, min(1, (clouds - 0.12) / 0.88))
-        let grey = SIMD3<Float>(repeating: simd_dot(palette.haze, SIMD3(0.3, 0.59, 0.11))) * 0.95
-        var sky: SIMD3<Float>
-        if e < 0 {
-            sky = palette.haze * (0.92 - min(0.25, -e * 0.6))
-        } else {
-            sky = simd_mix(palette.haze, palette.zenith, SIMD3(repeating: pow(e, 0.5)))
-        }
-        sky = simd_mix(sky, grey, SIMD3(repeating: deck * deck))
-        let toSun = max(0, simd_dot(dir, sun))
-        let clear = 1 - deck
-        sky += palette.sun * (pow(toSun, 8) * 0.25 + pow(toSun, 60) * 0.35) * clear
-        if e > 0.015 {
-            // Clouds on a plane overhead, thinning towards the horizon where they would crowd together; more of them,
-            // and greyer, as the sky closes over.
-            let p = SIMD2(dir.x, dir.z) / (e + 0.12) * 1.6
-            let n = Float(Noise.fbm(Double(p.x), Double(p.y), octaves: 5, seed: 77))
-            let low = Double(0.18 - deck * 0.55)
-            let cover = smoothstep(low, low + 0.32 - Double(deck) * 0.12, Double(n)) * smoothstep(0.015, 0.2, Double(e))
-            let lit = simd_mix(palette.haze * 0.92, simd_mix(SIMD3(repeating: 1), palette.sun, SIMD3(repeating: 0.3)),
-                               SIMD3(repeating: (0.55 + 0.45 * toSun) * clear))
-            let shade = simd_mix(lit, grey * (0.78 + 0.25 * n), SIMD3(repeating: deck))
-            sky = simd_mix(sky, shade, SIMD3(repeating: Float(cover) * (0.9 + 0.1 * deck)))
-        }
-        sky += palette.sun * pow(toSun, 2500) * 3 * clear * clear
-        // Fog greys the sky from the horizon up.
-        let low = 1 - Float(smoothstep(-0.05, 0.6, Double(e)))
-        return simd_mix(sky, grey * 1.05, SIMD3(repeating: fog * (0.35 + 0.6 * low)))
     }
 }
 

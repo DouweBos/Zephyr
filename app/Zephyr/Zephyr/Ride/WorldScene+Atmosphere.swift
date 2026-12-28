@@ -28,7 +28,7 @@ extension WorldScene {
         let dark = Float(max(0, min(1, (0.25 - atmosphere.daylight) / 0.2)))
         effects.showStars(dark * Float(max(0, 1 - atmosphere.weather.clouds * 1.4 - atmosphere.weather.fog * 2)))
         if var material = skyMaterial {
-            material.color.tint = .init(Self.skyTint(atmosphere))
+            material.color.tint = .init(Self.domeTint(atmosphere))
             sky.model?.materials = [material]
         }
         if environment != nil {
@@ -65,11 +65,14 @@ extension WorldScene {
                           sun: simd_normalize(SIMD3(Float(d.x), Float(d.y), Float(d.z))))
     }
 
-    /// The horizon's colour now: the painted haze under the sky's tint, which distant land and fog fade into.
+    /// The horizon's colour now: the painted sky's own all round, dimmed with it at night, which distant land and fog
+    /// fade into.
     static func air(_ a: Atmosphere) -> SIMD3<Float> {
-        let haze = Theme.World.paint(.haze).resolve(in: EnvironmentValues())
-        let tint = skyTint(a).resolve(in: EnvironmentValues())
-        return SIMD3(haze.red * tint.red, haze.green * tint.green, haze.blue * tint.blue)
+        let d = a.sun.direction
+        let horizon = SkyPainter.horizon(sun: simd_normalize(SIMD3(Float(d.x), Float(d.y), Float(d.z))),
+                                         clouds: Float(a.weather.clouds), fog: Float(a.weather.fog))
+        let tint = domeTint(a).resolve(in: EnvironmentValues())
+        return horizon * SIMD3(tint.red, tint.green, tint.blue)
     }
 
     /// Warm and low near the horizon, the afternoon's gold higher up, grey under cloud, cool from the moon.
@@ -79,11 +82,8 @@ extension WorldScene {
         return Theme.World.sun.mix(with: Theme.World.sunLow, by: low).mix(with: Theme.World.overcast, by: a.weather.clouds * 0.7)
     }
 
-    /// The painted afternoon sky multiplied toward dusk's orange, night's blue and the clouds' grey.
-    static func skyTint(_ a: Atmosphere) -> Color {
-        let dusk = (1 - min(1, abs(a.sun.degrees) / 8)) * a.daylight
-        return Color.white.mix(with: Theme.World.sunLow, by: dusk * 0.5)
-            .mix(with: Theme.World.overcast, by: a.weather.clouds * 0.8 + a.weather.fog * 0.2)
-            .mix(with: Theme.World.nightSky, by: 1 - a.daylight)
+    /// The painted sky already carries the hour's air and clouds down to a sun 2° up; night dims it toward its blue.
+    static func domeTint(_ a: Atmosphere) -> Color {
+        Color.white.mix(with: Theme.World.nightSky, by: 1 - a.daylight)
     }
 }
