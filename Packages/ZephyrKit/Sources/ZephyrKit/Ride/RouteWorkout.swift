@@ -7,6 +7,13 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
     public let endM: Double
     public let target: Double
     public let isHard: Bool
+
+    public init(startM: Double, endM: Double, target: Double, isHard: Bool) {
+      self.startM = startM
+      self.endM = endM
+      self.target = target
+      self.isHard = isHard
+    }
   }
 
   public let route: Route

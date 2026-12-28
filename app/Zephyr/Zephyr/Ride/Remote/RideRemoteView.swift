@@ -1,27 +1,36 @@
 // Ride/Remote/RideRemoteView.swift
 // Zephyr
 //
-// The iPhone as Zephyr Ride's remote: the Mac's numbers big enough to read from the saddle, and the buttons the
-// keyboard has on the Mac (start and pause, the next turn, harder and easier, skip, ERG, end), and a toast for a
-// level-up or badge once the ride is saved.
+// The iPhone as Zephyr Ride's companion, as Zwift Companion is to Zwift: the Mac's ride live (power and the interval,
+// the map with the riders round you, the numbers, the profile ahead, the group) and a floating bar to drive it.
 
 import SwiftUI
 import ZephyrKit
 
 struct RideRemoteView: View {
     let status: RideRemoteStatus?
+    var course: RideRemoteCourse?
+    /// The protocol the Mac said hello with, to say which side to update when they differ.
+    var macVersion: Int?
     let send: (RideRemoteCommand) -> Void
     let close: () -> Void
     @State private var confirmsFinish = false
+    @State private var showsWorkouts = false
 
     var body: some View {
         NavigationStack {
             Group {
-                if let status { content(status) } else { waiting }
+                if let macVersion, macVersion != RideRemoteCodec.version {
+                    incompatible(macVersion)
+                } else if let status {
+                    content(status)
+                } else {
+                    waiting
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
-            .navigationTitle(status?.title ?? "Ride remote")
+            .navigationTitle(status?.title ?? "Ride companion")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -38,7 +47,17 @@ struct RideRemoteView: View {
         ContentUnavailableView {
             Label("No ride on the Mac", systemImage: "display")
         } description: {
-            Text("Open Zephyr Ride on a Mac on the same network and this becomes its remote.")
+            Text("Open Zephyr Ride on a Mac on the same network and this becomes its companion.")
+        }
+    }
+
+    private func incompatible(_ macVersion: Int) -> some View {
+        ContentUnavailableView {
+            Label("Update Zephyr", systemImage: "arrow.triangle.2.circlepath")
+        } description: {
+            Text(macVersion < RideRemoteCodec.version
+                 ? "Zephyr on the Mac is older than on this iPhone. Update it to use the companion."
+                 : "Zephyr on this iPhone is older than on the Mac. Update it to use the companion.")
         }
     }
 
@@ -51,126 +70,44 @@ struct RideRemoteView: View {
                         .accessibilityLabel(progress.headline)
                         .onAppear { Haptics.play(.success) }
                 }
-                power(status)
-                numbers(status)
+                CompanionNowCard(status: status)
+                if status.phase != .finished { CompanionMapCard(course: course, status: status) }
+                CompanionNumbers(status: status)
+                if let interval = status.interval {
+                    RemoteIntervalCard(interval: interval, isErg: status.isErg, steps: course?.setup.steps, position: status.workoutSec)
+                }
+                if status.phase != .finished { CompanionProfileCard(course: course, status: status) }
                 if let riders = status.riders, !riders.isEmpty {
                     RiderListCard(standings: riders, draft: status.draft ?? 0, floating: false, partner: status.partner)
                 }
                 if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
                     RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
                 }
-                if let interval = status.interval { RemoteIntervalCard(interval: interval, isErg: status.isErg) }
                 if let junction = status.junction {
                     JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
                         tap(.turn(turn == junction.turn ? .straight : turn))
                     }
                 }
-                controls(status)
             }
             .padding(Theme.Spacing.lg)
         }
+        .safeAreaInset(edge: .bottom) {
+            if status.phase != .finished {
+                CompanionControlBar(status: status, partners: course?.setup.partners ?? [], tap: tap,
+                                    end: { confirmsFinish = true }, workouts: { showsWorkouts = true })
+                    .padding(.horizontal, Theme.Spacing.lg)
+                    .padding(.bottom, Theme.Spacing.sm)
+            }
+        }
+        .sheet(isPresented: $showsWorkouts) {
+            CompanionWorkoutPicker(todaysWorkout: status.todaysWorkout, inWorkout: status.inWorkout == true) { tap($0, haptic: .step) }
+        }
         .confirmationDialog("End this ride?", isPresented: $confirmsFinish, titleVisibility: .visible) {
             Button("End ride", role: .destructive) { tap(.finish, haptic: .success) }
+            Button("Keep riding", role: .cancel) {}
         } message: {
             Text("The Mac saves it once it's longer than a minute.")
         }
-    }
-
-    private func power(_ status: RideRemoteStatus) -> some View {
-        VStack(spacing: Theme.Spacing.xs) {
-            Text(status.power.map(String.init) ?? "–").font(.metricHero).foregroundStyle(Theme.textPrimary)
-            Text(phaseLabel(status)).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .card()
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Power, \(status.power.map { "\($0) watts" } ?? "no reading"), \(phaseLabel(status))")
-    }
-
-    private func phaseLabel(_ status: RideRemoteStatus) -> String {
-        switch status.phase {
-        case .ready: "Watts · ready to ride"
-        case .riding: "Watts"
-        case .paused: "Watts · paused"
-        case .finished: "Ride finished"
-        }
-    }
-
-    private func numbers(_ status: RideRemoteStatus) -> some View {
-        Grid(horizontalSpacing: Theme.Spacing.md, verticalSpacing: Theme.Spacing.md) {
-            GridRow {
-                metric("Heart rate", status.heartRate.map(String.init) ?? "–", "bpm")
-                metric("Cadence", status.cadence.map(String.init) ?? "–", "rpm")
-            }
-            GridRow {
-                metric("Speed", String(format: "%.1f", status.speed), "km/h")
-                metric("Grade", String(format: "%.1f", status.grade * 100), "%")
-            }
-            GridRow {
-                metric("Distance", String(format: "%.1f", status.distance / 1000), "km")
-                metric("Time", Format.clock(status.elapsedSec), "")
-            }
-        }
-    }
-
-    private func metric(_ label: String, _ value: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.metric).foregroundStyle(Theme.textPrimary)
-                Text(unit).font(.monoCaption).foregroundStyle(Theme.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func controls(_ status: RideRemoteStatus) -> some View {
-        switch status.phase {
-        case .ready:
-            Button { tap(.start, haptic: .success) } label: {
-                Label("Start riding", systemImage: "play.fill").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-        case .riding, .paused:
-            VStack(spacing: Theme.Spacing.md) {
-                if status.interval != nil {
-                    HStack(spacing: Theme.Spacing.md) {
-                        control("minus", "Easier") { tap(.easier) }
-                        control("plus", "Harder") { tap(.harder) }
-                        control("forward.end.fill", "Skip interval") { tap(.skipInterval, haptic: .step) }
-                        control("goforward.60", "Hold this interval a minute longer") { tap(.extendInterval) }
-                        control(status.isErg ? "lock.fill" : "lock.open", status.isErg ? "ERG on" : "ERG off") { tap(.toggleErg) }
-                    }
-                }
-                RemoteRideActions(status: status) { tap($0, haptic: .step) }
-                HStack(spacing: Theme.Spacing.md) {
-                    Button { tap(.togglePause, haptic: .step) } label: {
-                        Label(status.phase == .paused ? "Resume" : "Pause",
-                              systemImage: status.phase == .paused ? "play.fill" : "pause.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Button(role: .destructive) { confirmsFinish = true } label: {
-                        Label("End", systemImage: "stop.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .controlSize(.large)
-            }
-        case .finished:
-            EmptyView()
-        }
-    }
-
-    private func control(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.title3).frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.bordered)
-        .accessibilityLabel(label)
     }
 
     private func tap(_ command: RideRemoteCommand, haptic: Haptics.Kind = .tap) {
@@ -267,4 +204,41 @@ extension RideRemoteStatus {
 
 #Preview("Ride remote banner") {
     RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background)
+}
+
+extension RideRemoteStatus {
+    /// Over-unders round Beech Hills with the group, as the preview Mac sends it with its setup.
+    static var companionPreview: RideRemoteStatus {
+        var status = RideRemoteStatus.preview
+        status.junction = nil
+        status.rideID = "preview"
+        status.position = 6_000
+        status.pack = [5_955, 5_985, 6_012, 6_030, 6_080]
+        status.workoutSec = 1_200
+        status.inWorkout = true
+        status.canChangePartner = true
+        return status
+    }
+}
+
+extension RideRemoteCourse {
+    /// Beech Hills with a VO2 workout laid on it and the zone partners, as a Mac's setup.
+    static var preview: RideRemoteCourse? {
+        guard let route = RouteLibrary.route(id: "beech-hills") else { return nil }
+        let steps = WorkoutLibrary.template(id: "vo2-5x4")?.steps(for: .indoor)
+        let workout = steps.map { RouteWorkout(steps: $0, ftp: 250, physics: RidePhysics(riderKg: 72), route: route, startM: 2_000) }
+        return RideRemoteSetup(route: route, workout: workout, steps: steps, partners: PacePartner.partners(ftp: 250, kg: 72)).course()
+    }
+}
+
+#Preview("Ride companion") {
+    RideRemoteView(status: .companionPreview, course: .preview, macVersion: RideRemoteCodec.version, send: { _ in }, close: {})
+}
+
+#Preview("Ride companion, waiting for the road") {
+    RideRemoteView(status: .companionPreview, send: { _ in }, close: {})
+}
+
+#Preview("Ride companion, older Mac") {
+    RideRemoteView(status: .companionPreview, macVersion: 1, send: { _ in }, close: {})
 }

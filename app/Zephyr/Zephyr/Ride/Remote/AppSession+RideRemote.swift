@@ -10,6 +10,7 @@ extension AppSession {
     func hostRideRemote() {
         rideRemoteHost.status = { [weak self] in self?.rideRemoteMessage ?? .idle }
         rideRemoteHost.perform = { [weak self] command in self?.performRideRemote(command) }
+        rideRemoteHost.setup = { [weak self] in self?.zephyrRide?.remoteSetup }
         rideRemoteHost.start()
     }
 
@@ -26,6 +27,11 @@ extension AppSession {
     func performRideRemote(_ command: RideRemoteCommand) {
         if command == .startTodaysWorkout, let today = todaysRideToStart {
             startWorkoutInRide(today.template, session: today.session)
+        } else if case .startWorkout(let id) = command {
+            guard let template = WorkoutLibrary.template(id: id) else { return }
+            // Only today's planned ride completes today's session.
+            let today = todaysRideToStart.flatMap { $0.template.id == id ? $0.session : nil }
+            startWorkoutInRide(template, session: today)
         } else {
             zephyrRide?.perform(command)
         }
@@ -37,6 +43,14 @@ extension AppSession {
 
     func findRideRemote() {
         rideRemoteClient.start()
+    }
+
+    /// The companion comes up once for each ride the Mac opens, and goes when the ride does.
+    func companionRideChanged(to id: String?) {
+        guard let id else { return showsRideRemote = false }
+        guard id != companionRideShown, ride == nil else { return }
+        companionRideShown = id
+        showsRideRemote = true
     }
 
     func stopFindingRideRemote() {

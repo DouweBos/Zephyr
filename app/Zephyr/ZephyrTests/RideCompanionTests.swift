@@ -1,0 +1,165 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// The iPhone as the Mac ride's companion: what the Mac sends and when, the phone coming up for a ride, and its
+/// commands leaving the trainer to the workout or the road. Renders to `build/snapshots/world/companion-*.png`.
+@MainActor
+@Suite(.serialized)
+struct RideCompanionTests {
+    private func tick(_ ride: ZephyrRideSession, seconds: Int, from start: inout Date) {
+        for _ in 0..<(seconds * 10) {
+            start = start.addingTimeInterval(0.1)
+            ride.tick(dt: 0.1, now: start)
+        }
+    }
+
+    private func riding(_ app: AppSession, route id: String = "polder-loop") throws -> ZephyrRideSession {
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: id)))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        try #require(app.trainer as? MockTrainer).simulate(power: 210)
+        ride.start()
+        return ride
+    }
+
+    @Test func theMacSendsTheSetupOnceAndAgainWhenItChanges() throws {
+        let app = AppSession.mock()
+        let ride = try riding(app)
+        var key: String?
+        let setup = { app.zephyrRide?.remoteSetup }
+        let first = RideRemoteHost.outgoing(app.rideRemoteMessage, phoneHas: &key, setup: setup)
+        guard case .setup(let sent) = first.first else { Issue.record("no setup first"); return }
+        #expect(first.count == 2 && sent.routeID == "polder-loop" && sent.steps == nil)
+        #expect(RideRemoteHost.outgoing(app.rideRemoteMessage, phoneHas: &key, setup: setup).count == 1)
+        // A workout started from here is a new setup: its steps and where its intervals fall.
+        app.startWorkoutInRide(try #require(WorkoutLibrary.templates(in: .threshold).first))
+        let workout = RideRemoteHost.outgoing(app.rideRemoteMessage, phoneHas: &key, setup: setup)
+        guard case .setup(let withWorkout) = workout.first else { Issue.record("no new setup"); return }
+        #expect(withWorkout.steps?.isEmpty == false && withWorkout.intervals?.isEmpty == false)
+        #expect(RideRemoteHost.outgoing(app.rideRemoteMessage, phoneHas: &key, setup: setup).count == 1)
+        // The ride closed, the phone starts over with the next.
+        ride.finish()
+        app.closeZephyrRide()
+        #expect(RideRemoteHost.outgoing(app.rideRemoteMessage, phoneHas: &key, setup: setup) == [.idle])
+        #expect(key == nil)
+    }
+
+    @Test func thePhoneRebuildsTheRoadAndComesUpOncePerRide() throws {
+        let mac = AppSession.mock(), phone = AppSession.mock()
+        let ride = try riding(mac)
+        var clock = Date.now
+        tick(ride, seconds: 20, from: &clock)
+        let client = phone.rideRemoteClient
+        client.receive(.hello(RideRemoteHello()))
+        client.receive(.setup(ride.remoteSetup))
+        client.receive(mac.rideRemoteMessage)
+        #expect(phone.showsRideRemote)
+        #expect(!client.isIncompatible)
+        let course = try #require(client.course)
+        let status = try #require(client.status)
+        #expect(course.route.lengthM == ride.route.lengthM)
+        let here = course.route.position(at: course.local(status.position ?? 0)), there = ride.route.position(at: ride.distance)
+        #expect(hypot(here.x - there.x, here.y - there.y) < 1)
+        #expect(status.pack?.count == ride.group.bots.filter(\.isOnRoad).count)
+        // Closed, it stays closed for this ride; it goes when the Mac's ride does.
+        phone.closeRideRemote()
+        client.receive(mac.rideRemoteMessage)
+        #expect(!phone.showsRideRemote)
+        ride.finish()
+        mac.closeZephyrRide()
+        client.receive(mac.rideRemoteMessage)
+        #expect(client.status == nil && client.course == nil)
+        // The Mac's next ride brings it up again.
+        _ = try riding(mac, route: "beech-hills")
+        client.receive(mac.rideRemoteMessage)
+        #expect(phone.showsRideRemote)
+        phone.companionRideChanged(to: nil)
+        #expect(!phone.showsRideRemote)
+        // A Mac on another protocol: the companion says so instead of offering controls.
+        client.receive(.hello(RideRemoteHello(version: RideRemoteCodec.version - 1)))
+        #expect(client.isIncompatible)
+    }
+
+    @Test func workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.choosePacePartner(app.pacePartners(for: nil)[1])
+        let ride = try riding(app)
+        var clock = Date.now
+        tick(ride, seconds: 20, from: &clock)
+        // Riding free, a new partner leaves the road setting the resistance.
+        #expect(trainer.grade != nil && trainer.target == nil)
+        app.performRideRemote(.pacePartner(.tempo))
+        tick(ride, seconds: 5, from: &clock)
+        #expect(ride.partner?.name == ride.partnersOnOffer.first { $0.pace == .tempo }?.name)
+        #expect(trainer.grade != nil && trainer.target == nil)
+        // A library workout from the phone starts from here in ERG, and doesn't count as today's session.
+        let template = try #require(WorkoutLibrary.templates(in: .threshold).first { $0.id != app.todaysRideToStart?.template.id })
+        app.performRideRemote(.startWorkout(template.id))
+        tick(ride, seconds: 30, from: &clock)
+        #expect(ride.template?.id == template.id && ride.plannedSession == nil)
+        #expect(ride.isErg && trainer.target != nil && trainer.grade == nil)
+        let target = trainer.target
+        app.performRideRemote(.pacePartner(.endurance))
+        tick(ride, seconds: 1, from: &clock)
+        #expect(ride.isErg && trainer.target == target)
+        // SIM from the phone: the road takes over and the workout still counts.
+        app.performRideRemote(.toggleErg)
+        tick(ride, seconds: 10, from: &clock)
+        #expect(trainer.grade != nil && trainer.target == nil && ride.isRidingWorkout)
+        #expect(ride.remoteStatus.workoutSec == ride.player?.position)
+        // An unknown workout id does nothing.
+        app.performRideRemote(.startWorkout("no-such-workout"))
+        #expect(ride.template?.id == template.id)
+    }
+
+    @Test func theCompanionRenders() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        var clock = Date.now
+        // Riding a workout round Beech Hills with the group.
+        MinimapBackdrop.prepare()
+        let workout = try riding(app, route: "beech-hills")
+        tick(workout, seconds: 120, from: &clock)
+        app.startWorkoutInRide(try #require(WorkoutLibrary.template(id: "vo2-5x4")))
+        // Into the first hard interval, on target.
+        workout.skipInterval()
+        trainer.simulate(power: try #require(workout.player?.askedWatts) * 1.02)
+        tick(workout, seconds: 100, from: &clock)
+        try render(app, workout, name: "companion-workout")
+        try render(app, workout, name: "companion-large-text", typeSize: .accessibility3, height: 2600)
+        // Riding free with a pace partner.
+        workout.finish()
+        app.closeZephyrRide()
+        app.choosePacePartner(app.pacePartners(for: nil)[1])
+        let free = try riding(app)
+        trainer.simulate(power: 180)
+        tick(free, seconds: 240, from: &clock)
+        try render(app, free, name: "companion-partner")
+        free.finish()
+        try render(app, free, name: "companion-finished")
+    }
+
+    /// The phone's screen for the Mac's ride as the Mac would send it, at an iPhone's width.
+    private func render(_ app: AppSession, _ ride: ZephyrRideSession, name: String, typeSize: DynamicTypeSize = .large,
+                        height: CGFloat = 1500) throws {
+        let client = RideRemoteClient()
+        client.receive(.hello(RideRemoteHello()))
+        client.receive(.setup(ride.remoteSetup))
+        client.receive(app.rideRemoteMessage)
+        let view = RideRemoteView(status: client.status, course: client.course, macVersion: client.macVersion, send: { _ in }, close: {})
+        // A hosting view, not ImageRenderer: that leaves navigation stacks and scroll views blank.
+        let host = NSHostingView(rootView: view.environment(\.colorScheme, .light).environment(\.glassAsMaterial, true)
+            .dynamicTypeSize(typeSize))
+        host.frame = CGRect(x: 0, y: 0, width: 393, height: height)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.5))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
+    }
+}

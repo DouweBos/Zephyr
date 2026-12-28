@@ -181,7 +181,7 @@ struct RideRemoteSnapshotTests {
         ]
         for (name, view) in views {
             // A hosting view, not ImageRenderer: that leaves navigation stacks and scroll views blank.
-            let host = NSHostingView(rootView: view.environment(\.colorScheme, .light))
+            let host = NSHostingView(rootView: view.environment(\.colorScheme, .light).environment(\.glassAsMaterial, true))
             let height: CGFloat = switch name {
             case "remote-banner": 120
             case "ride-rider-list": 300

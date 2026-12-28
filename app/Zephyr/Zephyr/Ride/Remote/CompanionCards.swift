@@ -1,0 +1,184 @@
+// Ride/Remote/CompanionCards.swift
+// Zephyr
+//
+// The ride companion's cards: power and the interval now, the map with the riders round you, the numbers and the
+// profile ahead, drawn from the Mac's status on the road it sent once.
+
+import SwiftUI
+import ZephyrKit
+
+/// Power in the hero numerals with the phase, and in a workout the interval's time left and target beside it.
+struct CompanionNowCard: View {
+    let status: RideRemoteStatus
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Theme.Spacing.lg) { power; Spacer(minLength: 0); interval }
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) { power; interval }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var power: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(status.power.map(String.init) ?? "–").font(.metricHero).foregroundStyle(Theme.textPrimary)
+                Text("W").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            }
+            Text(phase).font(.sectionLabel).foregroundStyle(status.phase == .paused ? Theme.warning : Theme.textSecondary)
+        }
+    }
+
+    @ViewBuilder private var interval: some View {
+        if let interval = status.interval {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(interval.label).font(.rowTitle).foregroundStyle(Theme.textPrimary).lineLimit(2)
+                Text(Format.clock(interval.secondsLeft)).font(.metricLarge).foregroundStyle(Theme.textPrimary)
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text(interval.targetWatts.map { "\($0) W" } ?? "All out").font(.metric)
+                        .foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
+                    Text(status.isErg ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel(status.isErg ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
+                }
+            }
+        }
+    }
+
+    private var phase: String {
+        switch status.phase {
+        case .ready: "Ready to ride"
+        case .riding: "Riding"
+        case .paused: "Paused"
+        case .finished: "Ride finished"
+        }
+    }
+}
+
+/// The Mac's minimap on the phone: the island, the route with its climbs and hard intervals, the riders and you.
+struct CompanionMapCard: View {
+    let course: RideRemoteCourse?
+    let status: RideRemoteStatus
+    @State private var zoom = MinimapFrame.Zoom.nearby
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Text("MAP").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Button {
+                    Haptics.play(.tap)
+                    zoom = zoom == .nearby ? .route : .nearby
+                } label: {
+                    Label(zoom == .nearby ? "Whole route" : "Nearby", systemImage: zoom == .nearby ? "map" : "scope").font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .disabled(course == nil)
+                .accessibilityLabel(zoom == .nearby ? "Show the whole route" : "Show nearby")
+            }
+            Group {
+                if let course {
+                    RideMinimap(route: course.route, distance: course.local(status.position ?? 0), zoom: zoom,
+                                pack: (status.pack ?? []).map(course.local), placements: course.placements)
+                } else {
+                    CompanionPlaceholder(text: "Waiting for the road from the Mac")
+                }
+            }
+            .frame(height: 240)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
+        }
+        .card(padding: Theme.Spacing.md)
+        .onAppear { MinimapBackdrop.warm() }
+    }
+}
+
+/// The elevation from a kilometre behind to four ahead, the workout's intervals on it, and the next climb.
+struct CompanionProfileCard: View {
+    let course: RideRemoteCourse?
+    let status: RideRemoteStatus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Text("PROFILE AHEAD").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                if let course, let climb = course.route.climb(near: here(course)) {
+                    Text("Climb: \(Format.km(climb.lengthM)) at \(Int((climb.averageGrade * 100).rounded()))%")
+                        .font(.monoCaption).foregroundStyle(Theme.warning)
+                }
+            }
+            if let course {
+                ElevationProfileView(route: course.route, range: RideProfileCard.window(around: here(course)),
+                                     placements: course.placements, position: here(course), height: 80)
+            } else {
+                CompanionPlaceholder(text: "Waiting for the road from the Mac").frame(height: 80)
+            }
+        }
+        .card(padding: Theme.Spacing.md)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Profile ahead")
+    }
+
+    private func here(_ course: RideRemoteCourse) -> Double { course.local(status.position ?? 0) }
+}
+
+/// Heart rate, cadence, speed, gradient, distance and time; one column at the largest text sizes.
+struct CompanionNumbers: View {
+    let status: RideRemoteStatus
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.md), count: typeSize.isAccessibilitySize ? 1 : 2)
+        LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
+            metric("Heart rate", status.heartRate.map(String.init) ?? "–", "bpm")
+            metric("Cadence", status.cadence.map(String.init) ?? "–", "rpm")
+            metric("Speed", String(format: "%.1f", status.speed), "km/h")
+            metric("Gradient", String(format: "%.1f", status.grade * 100), "%")
+            metric("Distance", String(format: "%.1f", status.distance / 1000), "km")
+            metric("Time", Format.clock(status.elapsedSec), "")
+        }
+    }
+
+    private func metric(_ label: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(.metric).foregroundStyle(Theme.textPrimary)
+                Text(unit).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where the road or the workout will show once the Mac has sent it.
+struct CompanionPlaceholder: View {
+    let text: String
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            ProgressView()
+            Text(text).font(.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.subtleFill)
+    }
+}
+
+#Preview("Companion cards") {
+    let status = RideRemoteStatus.companionPreview
+    ScrollView {
+        VStack(spacing: Theme.Spacing.lg) {
+            CompanionNowCard(status: status)
+            CompanionMapCard(course: .preview, status: status)
+            CompanionNumbers(status: status)
+            CompanionProfileCard(course: .preview, status: status)
+            CompanionProfileCard(course: nil, status: status)
+        }
+        .padding()
+    }
+    .background(Theme.background)
+}

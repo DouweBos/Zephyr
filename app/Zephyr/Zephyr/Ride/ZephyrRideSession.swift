@@ -22,6 +22,8 @@ enum WorldLoad: Equatable {
 final class ZephyrRideSession {
     enum Phase: Equatable { case ready, riding, finished }
 
+    /// Tells the phone one ride from the next.
+    let id = UUID()
     private(set) var route: Route
     /// Riding free: the road ahead grows at each junction, the way the rider chose to turn.
     private(set) var freeRide: FreeRide?

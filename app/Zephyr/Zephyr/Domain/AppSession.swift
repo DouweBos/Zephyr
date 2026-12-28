@@ -40,6 +40,8 @@ final class AppSession {
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
     var showsRideRemote = false
+    /// The Mac's ride the companion last came up for, so closing it keeps it closed for that ride.
+    @ObservationIgnored var companionRideShown: String?
     private(set) var strength: StrengthSessionTarget?
     var showsOnboarding = false
     var showsSignIn = false
@@ -73,6 +75,7 @@ final class AppSession {
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
+        rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
     }
 
     // MARK: - Factories

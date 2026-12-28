@@ -34,6 +34,16 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var todaysWorkout: String?
   /// What the finished ride earned: XP, a level-up and its unlocks, badges.
   public var progress: ProgressMoment?
+  /// This ride, so the phone comes up once for it; and the setup it goes with.
+  public var rideID: String?
+  public var setupKey: String?
+  /// Where you are along the route and the riders on the road round you, in the setup's metres.
+  public var position: Double?
+  public var pack: [Double]?
+  /// Seconds into the workout, for its chart's playhead.
+  public var workoutSec: Int?
+  /// Whether the pace partner can be changed from here (a steady session's partner holds its target).
+  public var canChangePartner: Bool?
 
   public struct SegmentLive: Codable, Hashable, Sendable {
     public var name: String
@@ -148,6 +158,18 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   case turn(Turn)
   /// A new lap, an interval held a minute longer, today's planned ride started from here, or back to free riding.
   case lap, extendInterval, startTodaysWorkout, freeRide
+  /// A library workout started from here, by its template id; or another zone partner to ride with.
+  case startWorkout(String)
+  case pacePartner(PacePartner.Pace)
+}
+
+/// The first message each way: which protocol the sender speaks.
+nonisolated public struct RideRemoteHello: Codable, Hashable, Sendable {
+  public var version: Int
+
+  public init(version: Int = RideRemoteCodec.version) {
+    self.version = version
+  }
 }
 
 /// Everything that crosses the local network between the Mac and a phone.
@@ -156,12 +178,16 @@ nonisolated public enum RideRemoteMessage: Codable, Hashable, Sendable {
   /// The Mac has no ride open.
   case idle
   case command(RideRemoteCommand)
+  case hello(RideRemoteHello)
+  case setup(RideRemoteSetup)
 }
 
 /// Messages on a stream: each is its JSON preceded by its length as four big-endian bytes.
 nonisolated public enum RideRemoteCodec {
   /// The Bonjour service the Mac advertises and phones browse for.
   public static let serviceType = "_zephyr-ride._tcp"
+  /// Bumped when a message changes in a way the other side can't read past.
+  public static let version = 2
   /// Anything larger is a broken stream, not a message.
   public static let maxMessageBytes = 64 * 1024
 
@@ -177,7 +203,8 @@ nonisolated public enum RideRemoteCodec {
 
     public init() {}
 
-    /// Adds `data` and returns the messages it completed. Throws when the stream can't be a run of messages.
+    /// Adds `data` and returns the messages it completed, skipping whole ones it can't read (from a newer build).
+    /// Throws when the stream can't be a run of messages.
     public mutating func push(_ data: Data) throws -> [RideRemoteMessage] {
       buffer.append(data)
       var out: [RideRemoteMessage] = []
@@ -188,7 +215,7 @@ nonisolated public enum RideRemoteCodec {
         guard buffer.count >= 4 + length else { break }
         let body = buffer.subdata(in: buffer.startIndex + 4..<buffer.startIndex + 4 + length)
         buffer = Data(buffer.dropFirst(4 + length))
-        out.append(try JSONDecoder().decode(RideRemoteMessage.self, from: body))
+        if let message = try? JSONDecoder().decode(RideRemoteMessage.self, from: body) { out.append(message) }
       }
       return out
     }

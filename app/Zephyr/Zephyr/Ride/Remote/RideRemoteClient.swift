@@ -1,8 +1,8 @@
 // Ride/Remote/RideRemoteClient.swift
 // Zephyr
 //
-// The iPhone's side of the remote: finds a Mac running Zephyr Ride on the local network, keeps the latest numbers it
-// sends, and sends back what the rider taps.
+// The iPhone's side of the companion: finds a Mac running Zephyr Ride on the local network, keeps the road it sends
+// once and the latest numbers, and sends back what the rider taps.
 
 import Foundation
 import Network
@@ -15,11 +15,18 @@ final class RideRemoteClient {
     /// The Mac's ride, while one is open; nil when there's no Mac or it has no ride.
     private(set) var status: RideRemoteStatus?
     private(set) var macName: String?
+    /// The ride's road rebuilt here, with its workout and partners; nil until the Mac sends it.
+    private(set) var course: RideRemoteCourse?
+    /// The protocol the Mac said hello with; nil from a Mac that hasn't said.
+    private(set) var macVersion: Int?
+    /// Told when the Mac opens a ride (its id) or closes it (nil).
+    @ObservationIgnored var rideChanged: (String?) -> Void = { _ in }
     @ObservationIgnored private var browser: NWBrowser?
     @ObservationIgnored private var connection: NWConnection?
     @ObservationIgnored private var deframer = RideRemoteCodec.Deframer()
 
     var isConnected: Bool { connection != nil }
+    var isIncompatible: Bool { macVersion.map { $0 != RideRemoteCodec.version } ?? false }
 
     func start() {
         guard browser == nil else { return }
@@ -45,11 +52,17 @@ final class RideRemoteClient {
 
     /// Fed by the connection, and by previews and tests.
     func receive(_ message: RideRemoteMessage) {
+        let rideBefore = status?.rideID
         switch message {
         case .status(let status): self.status = status
-        case .idle: status = nil
+        case .idle:
+            status = nil
+            course = nil
+        case .hello(let hello): macVersion = hello.version
+        case .setup(let setup): course = setup.course()
         case .command: break
         }
+        if status?.rideID != rideBefore { rideChanged(status?.rideID) }
     }
 
     private func found(_ endpoint: NWEndpoint?) {
@@ -66,6 +79,7 @@ final class RideRemoteClient {
         connection.start(queue: .main)
         self.connection = connection
         deframer = RideRemoteCodec.Deframer()
+        if let hello = try? RideRemoteCodec.frame(.hello(RideRemoteHello())) { connection.send(content: hello, completion: .idempotent) }
         read(connection)
     }
 
@@ -85,6 +99,10 @@ final class RideRemoteClient {
     private func disconnect() {
         connection?.cancel()
         connection = nil
+        let hadRide = status?.rideID != nil
         status = nil
+        course = nil
+        macVersion = nil
+        if hadRide { rideChanged(nil) }
     }
 }

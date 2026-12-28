@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The Mac's side of the iPhone remote: while Zephyr Ride is on screen it advertises itself on the local network,
-// sends each connected phone the ride's numbers twice a second, and runs the commands they send back.
+// says hello, sends each connected phone the ride's road and workout once and its numbers twice a second, and runs
+// the commands they send back.
 
 import Foundation
 import Network
@@ -19,10 +20,13 @@ final class RideRemoteHost {
     /// What to send, and what to do with a command; set by the app session.
     @ObservationIgnored var status: () -> RideRemoteMessage = { .idle }
     @ObservationIgnored var perform: (RideRemoteCommand) -> Void = { _ in }
+    @ObservationIgnored var setup: () -> RideRemoteSetup? = { nil }
 
     private struct Link {
         let connection: NWConnection
         var deframer = RideRemoteCodec.Deframer()
+        /// The setup this phone has, so it's sent again only when it changes.
+        var setupKey: String?
     }
 
     var isRunning: Bool { listener != nil }
@@ -74,7 +78,8 @@ final class RideRemoteHost {
         }
         connection.start(queue: .main)
         receive(on: connection)
-        send(status(), to: connection)
+        send(.hello(RideRemoteHello()), to: connection)
+        send(status(), to: id)
     }
 
     private func receive(on connection: NWConnection) {
@@ -102,7 +107,25 @@ final class RideRemoteHost {
 
     private func broadcast() {
         let message = status()
-        for link in links.values { send(message, to: link.connection) }
+        for id in links.keys { send(message, to: id) }
+    }
+
+    private func send(_ message: RideRemoteMessage, to id: ObjectIdentifier) {
+        guard var link = links[id] else { return }
+        for out in Self.outgoing(message, phoneHas: &link.setupKey, setup: setup) { send(out, to: link.connection) }
+        links[id] = link
+    }
+
+    /// What a phone is sent for `message`: a status goes after the setup it belongs to whenever the phone's is out of
+    /// date, so the road and workout cross once rather than twice a second.
+    static func outgoing(_ message: RideRemoteMessage, phoneHas key: inout String?,
+                         setup: () -> RideRemoteSetup?) -> [RideRemoteMessage] {
+        if case .status(let status) = message, status.setupKey != key, let setup = setup() {
+            key = status.setupKey
+            return [.setup(setup), message]
+        }
+        if message == .idle { key = nil }
+        return [message]
     }
 
     private func send(_ message: RideRemoteMessage, to connection: NWConnection) {

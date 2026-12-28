@@ -40,8 +40,22 @@ extension ZephyrRideSession {
         }
         status.laps = lapCount
         status.inWorkout = isRidingWorkout
+        status.rideID = id.uuidString
+        status.setupKey = RideRemoteSetup.key(route: route, workout: workout, steps: remoteSteps, partners: remotePartners)
+        status.position = distance
+        status.pack = group.bots.filter(\.isOnRoad).map(\.distance)
+        status.workoutSec = player?.position
+        status.canChangePartner = canChangePartner
         return status
     }
+
+    /// The road, workout and partners for the phone, sent once and again when its key changes.
+    var remoteSetup: RideRemoteSetup {
+        RideRemoteSetup(route: route, workout: workout, steps: remoteSteps, partners: remotePartners)
+    }
+
+    private var remoteSteps: [WorkoutStep]? { isRidingWorkout ? template?.steps(for: .indoor) : nil }
+    private var remotePartners: [PacePartner]? { canChangePartner ? partnersOnOffer : nil }
 
     /// Two riders either side of you, for the phone's narrower list.
     var nearbyStandings: [GroupStanding] {
@@ -60,7 +74,8 @@ extension ZephyrRideSession {
         case .toggleErg: toggleErg()
         case .finish: finish()
         case .turn(let turn): setTurn(turn)
-        case .lap, .extendInterval, .freeRide, .startTodaysWorkout: performRideAction(command)
+        case .pacePartner(let pace): changePartner(to: pace)
+        case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout: performRideAction(command)
         }
     }
 
@@ -69,7 +84,7 @@ extension ZephyrRideSession {
         case .lap: markLap()
         case .extendInterval: extendInterval()
         case .freeRide: dropWorkout()
-        // Today's planned ride comes from the plan, which the app holds (`AppSession.performRideRemote`).
+        // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
         default: break
         }
     }

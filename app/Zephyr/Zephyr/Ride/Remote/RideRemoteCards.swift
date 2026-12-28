@@ -1,8 +1,8 @@
 // Ride/Remote/RideRemoteCards.swift
 // Zephyr
 //
-// The iPhone remote's ride cards: the segment under way with its timer and gap to your record, the result at the line,
-// the next segment, the interval, and the lap and workout actions.
+// The companion's ride cards: the segment under way with its timer and gap to your record, the result at the line,
+// the next segment, and the interval with the workout's chart.
 
 import SwiftUI
 import ZephyrKit
@@ -59,13 +59,19 @@ struct RemoteSegmentCard: View {
     }
 }
 
-/// The interval: its label and time left, the target in its zone colour with the average so far, and the next.
+/// The interval: the workout's chart with a playhead, its label and time left, the target in its zone colour with the
+/// average so far, and the next.
 struct RemoteIntervalCard: View {
     let interval: RideRemoteStatus.Interval
     let isErg: Bool
+    var steps: [WorkoutStep]?
+    var position: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            if let steps, !steps.isEmpty {
+                WorkoutProfileView(steps: steps, position: position, height: 44).accessibilityHidden(true)
+            }
             HStack {
                 Text(interval.label).font(.cardTitle).foregroundStyle(Theme.textPrimary)
                 Spacer()
@@ -87,34 +93,6 @@ struct RemoteIntervalCard: View {
         }
         .card()
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A lap, and switching between a workout and free riding: back to free ride in a workout, today's ride when free.
-struct RemoteRideActions: View {
-    let status: RideRemoteStatus
-    let tap: (RideRemoteCommand) -> Void
-
-    var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Button { tap(.lap) } label: {
-                Label("New lap", systemImage: "flag").frame(maxWidth: .infinity)
-            }
-            .accessibilityLabel("New lap")
-            if status.inWorkout == true {
-                Button { tap(.freeRide) } label: {
-                    Label("Free ride", systemImage: "road.lanes").frame(maxWidth: .infinity)
-                }
-                .accessibilityLabel("Back to free ride")
-            } else if let today = status.todaysWorkout {
-                Button { tap(.startTodaysWorkout) } label: {
-                    Label(today, systemImage: "play.fill").lineLimit(1).frame(maxWidth: .infinity)
-                }
-                .accessibilityLabel("Start today's workout, \(today)")
-            }
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
     }
 }
 
