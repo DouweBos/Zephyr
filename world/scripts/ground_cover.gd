@@ -346,7 +346,8 @@ func _parcel(x: float, z: float) -> Array:
 
 func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	var groups := {}
-	for i in int(CHUNK * CHUNK * 1.6):
+	# One clump a square metre: the cards beneath already fill the verge, and denser clumps cost half a millisecond.
+	for i in int(CHUNK * CHUNK):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
 		var s := _ground(x, z, rng)
