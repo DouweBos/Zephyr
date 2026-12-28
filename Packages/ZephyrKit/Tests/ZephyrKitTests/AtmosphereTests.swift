@@ -29,18 +29,25 @@ struct AtmosphereTests {
     #expect(sun(.afternoon).azimuth > .pi && sun(.afternoon).azimuth < 1.5 * .pi)
   }
 
-  @Test func theDayCycleTurnsOnceEveryTwoHoursWithAShortNight() {
-    let start = Date(timeIntervalSince1970: 0)
-    #expect(WorldClock.cycleHour(at: start) == WorldClock.cycleDawn)
-    #expect(abs(WorldClock.cycleHour(at: start.addingTimeInterval(WorldClock.cycleDaySeconds)) - WorldClock.cycleDusk) < 1e-9)
-    #expect(abs(WorldClock.cycleHour(at: start.addingTimeInterval(WorldClock.cycleSeconds)) - WorldClock.cycleDawn) < 1e-9)
-    // Night (sun below the horizon) takes a fifth of the cycle or less.
-    var dark = 0
-    for minute in 0..<120 {
-      let hour = WorldClock.cycleHour(at: start.addingTimeInterval(Double(minute) * 60))
-      if SkyPosition.sun(hour: hour, dayOfYear: WorldClock.equinox).degrees < -6 { dark += 1 }
+  @Test func theDayCycleStartsEveryRideInDaylightWithAShortNight() {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let director = AtmosphereDirector(clock: .cycle, weather: .clear, rideStart: start)
+    #expect(director.atmosphere(at: start).hour == 10)
+    #expect(director.atmosphere(at: start).daylight == 1)
+    #expect(abs(WorldClock.cycleHour(elapsed: WorldClock.cycleSeconds) - 10) < 1e-9)
+    // Night (sun 6° or more down) is about 11 minutes of the two hours; golden hour and dusk (sun 12° to -6°) far longer.
+    var dark = 0, low = 0
+    for second in stride(from: 0, to: Int(WorldClock.cycleSeconds), by: 10) {
+      let degrees = SkyPosition.sun(hour: WorldClock.cycleHour(elapsed: Double(second)), dayOfYear: WorldClock.equinox).degrees
+      if degrees < -6 { dark += 10 } else if degrees < 12 { low += 10 }
     }
-    #expect(dark > 10 && dark <= 24)
+    #expect(dark >= 600 && dark <= 720)
+    #expect(low > 2 * dark)
+    // The first hour of every ride is daylight.
+    for minute in 0..<60 {
+      let degrees = SkyPosition.sun(hour: WorldClock.cycleHour(elapsed: Double(minute) * 60), dayOfYear: WorldClock.equinox).degrees
+      #expect(degrees > 10)
+    }
   }
 
   @Test func realTimeFollowsTheClockInStandardTime() throws {

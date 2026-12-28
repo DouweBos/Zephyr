@@ -62,9 +62,12 @@ nonisolated public struct AtmosphereDirector: Hashable, Sendable {
   }
   public private(set) var state: WeatherState
   private var target: WeatherConditions
+  /// When the ride began: Day cycle counts its hours from here.
+  public let rideStart: Date
 
-  public init(clock: WorldClock, weather: WorldWeather, forecast: HourlyForecast? = nil) {
+  public init(clock: WorldClock, weather: WorldWeather, forecast: HourlyForecast? = nil, rideStart: Date = .now) {
     self.clock = clock
+    self.rideStart = rideStart
     self.weather = weather
     self.forecast = forecast
     target = weather.conditions(forecast: forecast)
@@ -76,7 +79,7 @@ nonisolated public struct AtmosphereDirector: Hashable, Sendable {
   }
 
   public func atmosphere(at date: Date, timeZone: TimeZone = .current) -> Atmosphere {
-    let time = clock.hour(at: date, timeZone: timeZone)
+    let time = clock.hour(at: date, rideStart: rideStart, timeZone: timeZone)
     return Atmosphere(hour: time.hour, dayOfYear: time.dayOfYear, weather: state.now, wetness: state.wetness)
   }
 

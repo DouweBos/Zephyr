@@ -46,15 +46,18 @@ nonisolated public enum WorldClock: String, Codable, CaseIterable, Sendable, Ide
     }
   }
 
-  /// One world day per two hours of riding, the day (05:30–18:30) taking 96 minutes and the night 24, synced to the
-  /// wall clock so every ride and every rider sees the same hour (convention: Zephyr, after Zwift's compressed day).
+  /// One world day per two hours of riding, counted from the ride's start so every ride sets off at 10:00: indoor rides
+  /// are mostly on winter evenings, and a wall-clock cycle put many of them in the dark (convention: Zephyr).
   public static let cycleSeconds = 7_200.0
-  public static let cycleDaySeconds = 5_760.0
-  public static let cycleDawn = 5.5
-  public static let cycleDusk = 18.5
+  /// The cycle's solar hours at its seconds: a long day, a slow golden hour and dusk, 11 minutes of night (sun 6° or more
+  /// down, 18:24 to 05:36) and a short dawn, back to 10:00 (convention: Zephyr).
+  public static let cycleKeys: [(seconds: Double, hour: Double)] = [
+    (0, 10), (3_300, 16.5), (4_300, 18), (4_900, 18.4), (5_560, 29.6), (6_000, 30), (7_200, 34),
+  ]
 
-  /// The world's hour (0..<24, solar time) at `date`, and the day of the year its sun follows.
-  public func hour(at date: Date, timeZone: TimeZone = .current) -> (hour: Double, dayOfYear: Int) {
+  /// The world's hour (0..<24, solar time) at `date`, and the day of the year its sun follows. Day cycle counts from
+  /// `rideStart`.
+  public func hour(at date: Date, rideStart: Date? = nil, timeZone: TimeZone = .current) -> (hour: Double, dayOfYear: Int) {
     if let fixedHour { return (fixedHour, Self.equinox) }
     switch self {
     case .realTime:
@@ -66,17 +69,17 @@ nonisolated public enum WorldClock: String, Codable, CaseIterable, Sendable, Ide
       calendar.timeZone = timeZone
       return ((hour + 24).truncatingRemainder(dividingBy: 24), calendar.ordinality(of: .day, in: .year, for: date) ?? Self.equinox)
     default:
-      return (Self.cycleHour(at: date), Self.equinox)
+      return (Self.cycleHour(elapsed: date.timeIntervalSince(rideStart ?? date)), Self.equinox)
     }
   }
 
-  /// The compressed day's hour at `date`.
-  public static func cycleHour(at date: Date) -> Double {
-    let t = date.timeIntervalSince1970.truncatingRemainder(dividingBy: cycleSeconds)
-    let dayHours = cycleDusk - cycleDawn
-    if t < cycleDaySeconds { return cycleDawn + t / cycleDaySeconds * dayHours }
-    let night = (t - cycleDaySeconds) / (cycleSeconds - cycleDaySeconds) * (24 - dayHours)
-    return (cycleDusk + night).truncatingRemainder(dividingBy: 24)
+  /// The compressed day's hour `elapsed` seconds into a ride.
+  public static func cycleHour(elapsed: Double) -> Double {
+    let t = (elapsed.truncatingRemainder(dividingBy: cycleSeconds) + cycleSeconds).truncatingRemainder(dividingBy: cycleSeconds)
+    let k = cycleKeys.indices.dropFirst().first { cycleKeys[$0].seconds >= t } ?? cycleKeys.count - 1
+    let a = cycleKeys[k - 1], b = cycleKeys[k]
+    let hour = a.hour + (b.hour - a.hour) * (t - a.seconds) / (b.seconds - a.seconds)
+    return hour.truncatingRemainder(dividingBy: 24)
   }
 
   /// 21 March: the sun up at 06:00 and down at 18:00.

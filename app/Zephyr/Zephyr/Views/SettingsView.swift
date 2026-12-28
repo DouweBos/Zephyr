@@ -146,7 +146,8 @@ private struct RideSection: View {
         } footer: {
             Text("A ride takes the whole screen when it opens and gives it back when it ends. Esc leaves full screen. "
                 + "Names show each nearby rider's name and w/kg over their head. "
-                + "Day cycle turns a day every two hours; Today's weather follows the forecast where you are. The time "
+                + "Day cycle starts every ride mid-morning and turns a day every two hours, with a short night; "
+                + "Today's weather follows the forecast where you are. The time "
                 + "and weather are scenery: they never change the resistance or your speed. Change them mid-ride from the "
                 + "ride's controls.")
         }
