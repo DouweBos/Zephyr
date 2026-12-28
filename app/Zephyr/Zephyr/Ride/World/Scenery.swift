@@ -109,7 +109,8 @@ nonisolated enum Scenery {
                 let y = key.minY + (Double(j) + Double.random(in: 0.1...0.9, using: &rng)) * cell
                 let roll = Double.random(in: 0..<1, using: &rng), pick = Double.random(in: 0..<1, using: &rng)
                 let scale = Float.random(in: 0.6...1.45, using: &rng), turn = Float.random(in: 0..<(2 * .pi), using: &rng)
-                guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map) else { continue }
+                guard let item = choose(x: x, y: y, roll: roll, pick: pick, map: map),
+                      item.clearsRoad(x: x, y: y, scale: scale, map: map) else { continue }
                 let h = (ground?.sample(x, y).height ?? map.height(x: x, y: y)) - 0.35
                 let prototype = switch detail(key, x: x, y: y, map: map) {
                 case .full: item.near
@@ -136,6 +137,9 @@ nonisolated enum Scenery {
         return out
     }
 
+    /// Nothing grows nearer the centre line than this, as beside a main road: half a metre off a lane's edge.
+    static let clearM = 7.5
+
     struct Choice {
         let kind: SceneryKind
         var variant = 0
@@ -144,6 +148,21 @@ nonisolated enum Scenery {
         var scale: Float = 1
         /// Its lighter model for the nearest tiles away from the roads.
         var mid: SceneryMeshes?
+
+        /// How far a shrub or rock spreads from where it stands at scale 1, metres; trees' crowns may overhang the road.
+        var spreadM: Double {
+            switch kind {
+            case .shrub: 1.6
+            case .rock: 1.7
+            default: 0
+            }
+        }
+
+        /// Whether, at `scale`, it stays off the road and its verge (`clearM`, as beside a main road).
+        func clearsRoad(x: Double, y: Double, scale: Float, map: WorldMap) -> Bool {
+            guard spreadM > 0 else { return true }
+            return (map.nearestRoad(x: x, y: y)?.roadsideM ?? .infinity) - spreadM * Double(scale * self.scale) > Scenery.clearM
+        }
 
         static func broadleaf(_ v: Int) -> Choice {
             Choice(kind: .broadleaf, variant: v, near: Scenery.broadleaf[v], far: broadleafFar, mid: broadleafMid[v])
@@ -159,7 +178,7 @@ nonisolated enum Scenery {
     static func choose(x: Double, y: Double, roll: Double, pick: Double, map: WorldMap) -> Choice? {
         let road = map.nearestRoad(x: x, y: y)
         let roadside = road?.roadsideM ?? 999
-        guard roadside > 7.5, !inGlade(x: x, y: y) else { return nil }
+        guard roadside > clearM, !inGlade(x: x, y: y) else { return nil }
         let h = map.terrain(x: x, y: y)
         // Dunes, marsh, heath, vines and hedged fields are placed in their own patterns (RegionScenery).
         // The lakeshore is open grazing, so the water shows from its road: a lone tree now and then.

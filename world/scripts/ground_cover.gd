@@ -236,6 +236,9 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			dryness = crop[3]
 			lush = crop[4] if crop.size() > 4 else 0.0
 		size *= 1.1
+		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac.
+		if roadside - 0.5 * size < 7.3:
+			continue
 		# Pastures grow a closer sward: a second card beside each.
 		for k in 2 if lush > 0.0 else 1:
 			var at := Vector3(x, s[0] - 0.04, z) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * k
@@ -310,15 +313,17 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if Look.lakeshore_at(x, z) > 0.3:
 			continue
 		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
-		var by_road := roadside > 9.0 and roadside < 16.0 and hedge > 0.05
-		if by_road or (patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
-			var size := rng.randf_range(0.8, 1.5)
+		var size := rng.randf_range(0.8, 1.5)
+		# A shrub spreads about 1.3 m at size 1: it stays half a metre off a lane (Scenery.clearM).
+		var clear := roadside - 1.3 * size > 7.5
+		var by_road := clear and roadside < 16.0 and hedge > 0.05
+		if by_road or (clear and patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
 			_add(groups, shrubs[rng.randi() % shrubs.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.1, z)))
 		elif rng.randf() < 0.06:
-			var size := rng.randf_range(0.3, 0.8)
+			var stone := rng.randf_range(0.3, 0.8)
 			_add(groups, stones[rng.randi() % stones.size()],
-				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.15 * size, z)))
+				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * stone), Vector3(x, s[0] - 0.15 * stone, z)))
 	# Past BIG_SHADOW_RADIUS a shrub's shadow is a few pixels; past BIG_FADE it is gone into the field's own texture.
 	for m in groups:
 		_instances(node, m, groups[m], near < BIG_SHADOW_RADIUS, BIG_FADE)

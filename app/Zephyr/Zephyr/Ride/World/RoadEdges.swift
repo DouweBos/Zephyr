@@ -166,7 +166,7 @@ nonisolated extension Scenery {
             let tick = Int(metres / 2.5)
             for side in [1.0, -1.0] {
                 let block = Int(metres / 220) &* 31 &+ road.id &* 7 &+ (side > 0 ? 0 : 3)
-                let p = e.at(hw + 1.3, side: side)
+                let p = e.at(hw + 1.9, side: side)
                 guard abs(map.height(x: p.x, y: p.y) - e.elevation) < 1.5 else { continue }
                 switch flemish && block % 5 == 3 ? 0 : block % 5 {
                 case 0, 1, 2:

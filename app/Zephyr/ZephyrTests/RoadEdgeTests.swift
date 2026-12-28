@@ -28,6 +28,22 @@ struct RoadEdgeTests {
         #expect(coast.contains { $0.kind == .parapet && $0.variant == 2 }, "a wall on the sea side")
     }
 
+    @Test func shrubsAndBouldersKeepOffTheTarmac() throws {
+        let near = try edges(along: "Vine Lane", every: 20) + edges(along: "Coombe Lane", every: 20)
+            + edges(along: "Col du Vent, south side") + edges(along: "Col du Vent, east side")
+        let spread: [SceneryKind: Double] = [.shrub: 1.6, .rock: 1.7]
+        var checked = 0
+        for item in near {
+            guard let reach = spread[item.kind] else { continue }
+            let x = Double(item.transform.columns.3.x), y = -Double(item.transform.columns.3.z)
+            guard let road = map.nearestRoad(x: x, y: y), !road.bridge else { continue }
+            let scale = Double(simd_length(SIMD3(item.transform.columns.0.x, item.transform.columns.0.y, item.transform.columns.0.z)))
+            #expect(road.distanceM - road.halfWidth - reach * scale > 0.3, "\(item.kind) at \(Int(x)), \(Int(y)) reaches the road")
+            checked += 1
+        }
+        #expect(checked > 50)
+    }
+
     @Test func hairpinsAreWalledRoundTheirOutside() throws {
         let island = try #require(map.islands.first { $0.id == "alpe-dhuez" })
         let road = try #require(map.roads.first { $0.to == island.topJunction })

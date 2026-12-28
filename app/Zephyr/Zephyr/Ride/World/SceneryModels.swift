@@ -211,15 +211,22 @@ nonisolated extension Scenery {
         return out
     }()
 
-    /// A low dry-stone wall along the road, 9 m of it in two rough courses.
+    /// A low dry-stone wall along the road, 9 m of it: three courses of flat, uneven stones laid breaking joint.
     static let stoneWall: SceneryMeshes = {
         var out = SceneryMeshes()
-        for course in 0..<2 {
-            let y = Float(course) * 0.32 + 0.12, shift = Float(course) * 0.3
-            for k in 0..<12 {
-                let x = Float(k) * 0.75 - 4.2 + shift, seed = Float(k * 7 + course * 31)
-                out.rock.append(.ellipsoid([x, y, 0], radii: [0.42 - Float(course) * 0.05, 0.2, 0.28 - Float(course) * 0.04],
-                                           rings: 4, segments: 6, displace: lumps(seed: seed * 0.37 + 1, amount: 0.1)))
+        for course in 0..<3 {
+            let c = Float(course), shift = Float(course % 2) * 0.24
+            var x: Float = -4.4 + shift
+            var k = 0
+            while x < 4.4 {
+                let seed = Float(k * 7 + course * 31), wobble = sin(seed * 1.3) * 0.5 + 0.5
+                let half = 0.17 + 0.1 * wobble - c * 0.015
+                let y = c * 0.2 + 0.1 + sin(seed * 2.1) * 0.015
+                out.rock.append(.ellipsoid([x + half, y, sin(seed * 0.7) * 0.03],
+                                           radii: [half, 0.11 + 0.02 * sin(seed * 3.1), 0.25 - c * 0.03],
+                                           rings: 4, segments: 6, displace: lumps(seed: seed * 0.37 + 1, amount: 0.05)))
+                x += half * 2 + 0.02
+                k += 1
             }
         }
         return out

@@ -69,7 +69,7 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 - **Road classes:** each road has a class in the design, with its own cross-section and edges in both renderers:
   - boulevard: two lanes, red cycle lanes, kerbs and a brick footpath; the polder main roads and town streets only.
   - country road: 6 m, a faded centre line, the tarmac fraying into a stony shoulder.
-  - lane: about 4 m with no centre line between grass verges, hedgerows and dry-stone walls in stretches of a few hundred metres.
+  - lane: about 4 m with no centre line between grass verges, hedgerows and dry-stone walls (three courses of flat, uneven grey stones laid breaking joint) in stretches of a few hundred metres. Hedgerow shrubs, roadside shrubs and boulders stand far enough back for their spread to stay off the tarmac and its verge, at least half a metre clear of a lane's edge. (observed)
   - pass: 5.8 m, edge lines and a dashed centre line, a gravel shoulder that fades into the earth beside it, stone parapets (timber rails lower down) on the drop side and round the outside of every hairpin, rock breaking through the cut above, red and white snow poles above 600 m (1500 m on the classic climbs).
   - coast road: 6.6 m with edge lines and a low whitewashed wall on the sea side.
   - dyke: a single lane on the crest, grass falling away to the polder.
