@@ -425,10 +425,8 @@ func _finish(m: StandardMaterial3D, finish: int, sheen: bool, coat: float) -> vo
 func _sea() -> MeshInstance3D:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(80000, 80000)
-	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.05, 0.16, 0.2)
-	water.roughness = 0.08
-	water.metallic_specular = 0.6
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://shaders/sea.gdshader")
 	plane.material = water
 	sea.mesh = plane
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
