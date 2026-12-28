@@ -41,12 +41,14 @@ float fog_amount(vec3 v) {
 // Cloud density at `p` (metres, y up from the ground): a drifting weather map decides where cumulus stand and how
 // tall, each tower has a flat base and a rounded top, and billowy detail erodes its edges.
 float density(vec3 p, float c, bool detail) {
+	// Mips by distance, not the screen's derivatives: those jump where neighbouring rays part at a cloud's edge.
+	float foot = log2(max(length(p) * 0.0023, 1.0));
 	float h = (p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE);
 	if (h < 0.0 || h > 1.0) {
 		return 0.0;
 	}
 	vec2 uv = p.xz / 16000.0 + cloud_drift;
-	float weather = texture(cloud_noise, uv).r * 0.7 + texture(cloud_noise, uv * 3.7 + 0.37).r * 0.3;
+	float weather = textureLod(cloud_noise, uv, foot - 4.95).r * 0.7 + textureLod(cloud_noise, uv * 3.7 + 0.37, foot - 3.06).r * 0.3;
 	float edge = 0.62 - c * 0.45;
 	float cover = smoothstep(edge, edge + 0.25, weather);
 	if (cover <= 0.0) {
@@ -55,10 +57,10 @@ float density(vec3 p, float c, bool detail) {
 	float top = 0.25 + 0.75 * cover;
 	float profile = smoothstep(0.0, 0.06, h) * smoothstep(top, top * 0.45, h);
 	vec3 q = p / 2400.0 + vec3(cloud_drift.x, 0.0, cloud_drift.y) * 6.7;
-	float shape = texture(cloud_detail, q).r;
+	float shape = textureLod(cloud_detail, q, foot - 5.23).r;
 	float d = clamp((shape * profile - (1.0 - cover)) / max(cover, 0.05), 0.0, 1.0);
 	if (detail && d > 0.0) {
-		float billow = texture(cloud_detail, q * 3.7 + 0.5).r;
+		float billow = textureLod(cloud_detail, q * 3.7 + 0.5, foot - 3.34).r;
 		// Wispy at the base, cauliflower at the top.
 		d = clamp((d - (1.0 - billow) * mix(0.4, 0.25, h)) / 0.7, 0.0, 1.0);
 	}
@@ -87,19 +89,21 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 	float sigma_light = 0.005;
 	float trans = 1.0;
 	vec3 light = vec3(0.0);
+	// Far clouds are a few pixels across: two steps toward the light are enough there.
+	int light_steps = t0 > 12000.0 ? 2 : 4;
 	float t = t0 + dt * jitter;
 	for (int i = 0; i < steps; i++) {
 		vec3 p = vec3(v.x * t, length(o + v * t) - EARTH, v.z * t);
 		float d = density(p, c, true);
 		if (d > 0.003) {
-			// Light reaching here through the cloud: four steps toward the sun or moon, longer each time.
+			// Light reaching here through the cloud: steps toward the sun or moon, longer each time.
 			float od = 0.0;
 			float reach = 80.0;
 			vec3 q = p;
-			for (int j = 0; j < 4; j++) {
+			for (int j = 0; j < light_steps; j++) {
 				q += key * reach;
 				od += density(q, c, false) * reach;
-				reach *= 2.0;
+				reach *= light_steps == 4 ? 2.0 : 6.0;
 			}
 			float beer = max(exp(-od * sigma_light), 0.25 * exp(-od * sigma_light * 0.25));
 			float powder = 1.0 - exp(-d * 2.0);
@@ -108,7 +112,7 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 			float step_t = exp(-d * sigma * dt);
 			light += trans * lum * (1.0 - step_t);
 			trans *= step_t;
-			if (trans < 0.02) {
+			if (trans < 0.04) {
 				break;
 			}
 		}
