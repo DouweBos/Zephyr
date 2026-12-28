@@ -18,6 +18,14 @@ struct AeoliaDesignTests {
     }
   }
 
+  @Test func theEastCoastRoadClimbsTheVentShoulderOnTheHillside() throws {
+    let road = try #require(world.roads.first { $0.name == "East Coast Road" && $0.to == "east-bay" })
+    // Its last climb to East Bay lies on the shoulder's flank, not on a bank above it.
+    let climb = road.samples.suffix(road.samples.count / 4)
+    let worst = climb.map { $0.elevationM - AeoliaLand.shared.ground(x: $0.x, y: $0.y) }.max() ?? 0
+    #expect(worst < 12, "the road \(worst) m above the ground")
+  }
+
   @Test func harboursHaveAnApronAndADeepBasin() throws {
     for id in ["havenmouth", "quay", "north-bay"] {
       let town = try #require(world.junction(id))
