@@ -12,6 +12,8 @@ const SNOW_BANK := 49
 const LAMP_POST := 8
 const PARAPET := 32
 const SERAC := 50
+const LIGHTHOUSE := 7
+const QUAY := 31
 
 static var _materials := {}
 ## The app's serac heights by variant (Scenery.seracs), about a metre across, placed scaled up 10 to 40 times.
@@ -89,6 +91,14 @@ static func material(model: String, part: String) -> Material:
 		key = "snow_wall"
 	elif kind == SERAC and part == "paint":
 		key = "ice"
+	elif kind == QUAY and part == "rock":
+		# The harbour's quays: cut granite in courses, flagged on top, not the dry-stone walls' split rock.
+		key = "ashlar"
+	elif kind == LIGHTHOUSE and part == "rock":
+		# The lantern: glazed, lit at night.
+		return Atmos.glass(true)
+	elif kind == LIGHTHOUSE and part == "roof":
+		key = "lighthouse_red"
 	elif kind == PARAPET and (part == "rock" or (part == "wall" and variant == 0)):
 		# Dressed stone blocks: limestone at the Ventoux's top (4), grey granite on the Stelvio (3), weathered elsewhere.
 		key = "stone:%d" % variant
@@ -104,6 +114,16 @@ static func _make(key: String) -> Material:
 		var tint: Color = {"4": Color(1.08, 1.06, 1.0), "3": Color(0.72, 0.74, 0.77)}.get(key.get_slice(":", 1), Color(0.86, 0.83, 0.78))
 		return Look.pbr("white_sandstone_blocks_02", "1k", 2.0, true, tint)
 	match key:
+		"ashlar":
+			var stone := Look.part_material("rock", false).duplicate() as ShaderMaterial
+			stone.set_shader_parameter("coursed", true)
+			stone.set_shader_parameter("scale", 1.6)
+			stone.set_shader_parameter("facet", 0.0)
+			stone.set_shader_parameter("tint", Color(0.92, 0.95, 1.0))
+			return stone
+		"lighthouse_red":
+			# The tower's red band and cap: paint over the masonry, weathered by the salt.
+			return Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.62, 0.1, 0.08))
 		"rock":
 			return Look.pbr("old_stone_wall", "1k", 2.5, true, Color(1.0, 0.96, 0.9))
 		"trunk":
