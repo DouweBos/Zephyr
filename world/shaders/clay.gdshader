@@ -1,4 +1,4 @@
-// The climbs' fired clay: walls of brick (Flanders' farmhouses), pitched faces of roof tiles, chosen by the face's lean.
+// Fired clay: walls of brick (brick fronts, gable ends, chimneys, Flanders' farmhouses), pitched faces of roof tiles, by the face's lean.
 shader_type spatial;
 
 uniform sampler2D tiles_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
