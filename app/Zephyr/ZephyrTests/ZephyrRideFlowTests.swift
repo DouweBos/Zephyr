@@ -6,6 +6,13 @@ import ZephyrKit
 /// Zephyr Ride's flows as a rider meets them in the app: tests ridden in the world, a rest day's ride, the dev script.
 @MainActor
 struct ZephyrRideFlowTests {
+    @Test func aWorkoutNamedForItsLengthSaysWhenIndoorsIsShorter() throws {
+        let endurance = try #require(WorkoutLibrary.template(id: "end-60"))
+        #expect(Format.indoorLength(endurance) == "48m indoors")
+        let threshold = try #require(WorkoutLibrary.templates(in: .threshold).first)
+        #expect(Format.indoorLength(threshold) == Format.minutes(threshold.durationMinutes()))
+    }
+
     @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

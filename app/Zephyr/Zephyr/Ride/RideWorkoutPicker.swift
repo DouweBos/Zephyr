@@ -70,7 +70,7 @@ struct RideWorkoutPicker: View {
                     Text(template.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                 }
                 Spacer()
-                Text(Format.minutes(template.durationMinutes(for: .indoor))).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                Text(Format.indoorLength(template)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
                 Image(systemName: "play.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
             }
             .padding(Theme.Spacing.sm)
@@ -78,7 +78,7 @@ struct RideWorkoutPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Start \(template.name)\(label.map { ", \($0)" } ?? "")")
+        .accessibilityLabel("Start \(template.name), \(Format.indoorLength(template))\(label.map { ", \($0)" } ?? "")")
     }
 }
 

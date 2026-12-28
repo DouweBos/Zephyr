@@ -14,6 +14,13 @@ enum Format {
         return mins == 0 ? "\(hours)h" : "\(hours)h \(mins)m"
     }
 
+    /// A workout's length on the trainer, "48m indoors" where that differs from the length its name gives ("Endurance
+    /// 60"): indoor endurance is trimmed, and a bare "48m" beside that name reads as a mistake.
+    static func indoorLength(_ template: WorkoutTemplate) -> String {
+        let indoor = template.durationMinutes(for: .indoor)
+        return indoor == template.durationMinutes() ? minutes(indoor) : "\(minutes(indoor)) indoors"
+    }
+
     /// "4:05" or "1:04:05", for timers.
     static func clock(_ seconds: Int) -> String {
         let total = max(0, seconds)
