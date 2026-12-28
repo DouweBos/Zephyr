@@ -111,6 +111,10 @@ struct WorldRenderSnapshotTests {
 
     @Test(arguments: views.map(\.name))
     func scene(name: String) async throws {
+        // TEST_RUNNER_WORLD_VIEWS=polder,dunes renders only those.
+        if let only = ProcessInfo.processInfo.environment["WORLD_VIEWS"]?.split(separator: ","), !only.contains(where: { $0 == name }) {
+            return
+        }
         let view = try #require(Self.views.first { $0.name == name })
         let route = try #require(RouteLibrary.route(id: view.route))
         let scene = WorldScene()
@@ -195,6 +199,7 @@ struct WorldRenderSnapshotTests {
     // MARK: Rendering
 
     static func render(_ scene: WorldScene, width: Int = 1600, height: Int = 900) async throws -> CGImage {
+        await scene.materials.landCover.painting?.value
         if let sky = scene.skyImage(width: 512, height: 256) {
             scene.applySky(sky)
         }

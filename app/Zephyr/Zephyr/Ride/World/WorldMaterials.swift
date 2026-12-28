@@ -34,6 +34,8 @@ final class WorldMaterials {
     let climbPaint: any RealityKit.Material
     let lamp: any RealityKit.Material
     let rain: any RealityKit.Material
+    /// Aeolia's land cover, painted into the terrain's textures once it's ready.
+    let landCover: LandCoverTextures
     /// Shared by every shader: rewriting its atmosphere texels relights the whole world in one upload.
     let palette: TextureResource?
 
@@ -45,10 +47,15 @@ final class WorldMaterials {
         palette = Self.paletteTexture()
         let make = MaterialMaker(library: MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(), palette: palette)
         // Photoscanned detail (Poly Haven, CC0) under the palette: the shaders sample these slots themselves.
-        terrain = make.custom("terrainSurface", fallback: Theme.World.paint(.grass)) { material in
+        let cover = LandCoverTextures()
+        landCover = cover
+        terrain = make.custom("terrainSurface", value: LandCover.rect, fallback: Theme.World.paint(.grass)) { material in
             material.baseColor.texture = Self.photo("ground_diff")
             material.emissiveColor.texture = Self.photo("rock_diff")
             material.ambientOcclusion.texture = Self.photo("sand_diff")
+            // Aeolia's regions, and its lakeshore and quaysides, for the shader to paint the ground from.
+            material.roughness.texture = cover.regions.map { .init($0) }
+            material.metallic.texture = cover.shore.map { .init($0) }
         }
         road = make.custom("roadSurface", fallback: Theme.World.paint(.road)) { material in
             material.baseColor.texture = Self.photo("asphalt_diff")

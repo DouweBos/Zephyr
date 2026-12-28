@@ -4,8 +4,8 @@ import Testing
 import ZephyrKit
 @testable import Zephyr
 
-/// The built-in world's finish after Zephyr World's: limewashed house fronts, stars at night, and the road and
-/// terrain photos sampled compressed.
+/// The built-in world's finish after Zephyr World's: limewashed house fronts, stars at night, the road and terrain
+/// photos sampled compressed, and the ground painted from Aeolia's land cover.
 @MainActor
 struct WorldFinishTests {
     @Test func housesWearZephyrWorldsLimewashByWhereTheyStand() {
@@ -35,6 +35,27 @@ struct WorldFinishTests {
     @Test func roadAndTerrainPhotosLoadAsASTCWithTheirMips() {
         for name in ["asphalt_diff", "asphalt_nor", "pavers_diff", "pavers_nor", "ground_diff", "rock_diff", "sand_diff"] {
             #expect(CompressedTexture.load(name, semantic: name.hasSuffix("_nor") ? .normal : .color) != nil, "\(name)")
+        }
+    }
+
+    @Test func theGroundIsPaintedFromTheLandCover() async throws {
+        let cover = LandCover.aeolia
+        let materials = WorldMaterials()
+        let terrain = try #require(materials.terrain as? CustomMaterial)
+        #expect(terrain.roughness.texture != nil && terrain.metallic.texture != nil)
+        await materials.landCover.painting?.value
+        #expect(materials.landCover.regions?.width == cover.width && materials.landCover.regions?.height == cover.height)
+        let rect = LandCover.rect
+        #expect(terrain.custom.value == rect)
+        // The shader's (x, -z) over the rect lands in the texel the picture holds for that point.
+        for biome in LandCover.channels {
+            let c = try #require(LandCover.channels.firstIndex(of: biome))
+            let k = try #require((0..<(cover.width * cover.height)).max { cover.texels[$0 * 4 + c] < cover.texels[$1 * 4 + c] })
+            #expect(cover.texels[k * 4 + c] > 200, "\(biome)")
+            let x = cover.minX + Double(k % cover.width) * cover.step, y = cover.minY + Double(k / cover.width) * cover.step
+            let u = (Float(x) - rect.x) / rect.z, v = (Float(y) - rect.y) / rect.w
+            #expect(Int(u * Float(cover.width)) == k % cover.width && Int(v * Float(cover.height)) == k / cover.width)
+            #expect(cover.weight(biome, x: x, y: y) == Double(cover.texels[k * 4 + c]) / 255)
         }
     }
 }
