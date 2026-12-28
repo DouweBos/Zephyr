@@ -70,6 +70,16 @@ Status: observed
 - [Mac] [iPhone] Given a bridge to a climb island, when it's drawn, then the viaduct stands on stone piers every 50 m under a stone deck, the cable-stayed bridge and the girder bridge on concrete piers every 60 m under a concrete deck, each deck with a metre-high parapet either side, the cable-stayed bridge with two 110 m pylons over its deepest water and stays to the deck either side, and the causeway is an embankment armoured with rocks along both banks. test `WorldLinkTests.swift#climbRecording`
 - [Mac] [iPhone] Given the climb islands, when the far tiles are chosen, then the 4 km ring reaches every 4 km tile with island land in it as well as Aeolia's, so the islands show from the coast. test `ClimbSceneryTests.swift#farTilesReachTheIslands`
 
+
+### Decided
+
+Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
+
+- Zephyr World stays embedded in Zephyr's window through Core Animation's private remote-layer API.
+- The Mac app ships with Developer ID and Sparkle only, never the Mac App Store, which that API rules out.
+- Updates stay small through Sparkle deltas, the world's photographed assets in a pack that's byte-identical across releases, rather than a separate first-ride download.
+- The HUD stays Zephyr's, in the same window as the world through the remote layer, rather than a floating panel or a renderer-drawn HUD.
+
 ## Interactions
 
 Status: observed
@@ -95,8 +105,6 @@ Status: observed
 
 ## Open questions
 
-- Resolved: updates stay small through Sparkle deltas, the world's photographed assets in a pack that's byte-identical across releases (so a delta skips it), rather than downloading the world separately on first ride as Zwift's launcher does: a delta needs no hosting, downloader, resume or cache beyond what Sparkle already has, and the first ride works offline straight after install. Owner: Douwe, to confirm.
-- Resolved: the HUD stays Zephyr's, in the same window as the world through a remote layer (see Anatomy, one window), rather than a floating panel or a renderer-drawn HUD. Owner: Douwe, to confirm.
 
 ## Implementations
 

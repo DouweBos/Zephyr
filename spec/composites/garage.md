@@ -41,6 +41,11 @@ Status: observed
 - [Mac] [iPhone] Given the stage and the options, when the snapshot tests run, then they render to `build/snapshots/world/` (`garage-stage`, `garage-stage-woman`, `garage-options`). test `GarageTests.swift#theStageRenders`, test `GarageTests.swift#theOptionsRender`, preview `Garage`, preview `Garage options`
 - [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
 
+
+### Decided
+
+- Equipment is cosmetic only: no frame, wheel or tyre changes speed, so training stays first and a virtual watt advantage teaches nothing. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+
 ## Interactions
 
 Status: observed
@@ -70,7 +75,6 @@ Status: observed
 
 - Hair styles: each body's crop is baked into it (short crops on the men, a ponytail on the woman), so style isn't a choice yet; add cards per style to every body? Owner: Douwe.
 - The stage is drawn by the built-in world, so it shows colours but not the printed design, sponsor or rim depth that Zephyr World adds. Render the Garage in Zephyr World on the Mac instead (a second renderer instance for a turntable)? Owner: Douwe.
-- Equipment with performance differences (aero frames, climbing wheels, gravel tyres) as Zwift has: kept cosmetic, since Zephyr's speed must stay honest for training and a virtual watt advantage teaches nothing. Owner: Douwe.
 
 ## Implementations
 

@@ -16,6 +16,9 @@ Status: observed
 - **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your record's at the same share of the way ("ghost").
 - **Sprint workouts:** an easy workout (under 3 minutes of hard work) with all-out sprints is laid on the flat routes from the start that puts the most sprints at the start of a sprint segment, tried every 100 m; routes landing more sprints rank first ([Ride simulation](ride-simulation.md), Route workouts; convention: Zephyr).
 
+
+- **Decided:** ERG efforts count as personal records, marked ERG; the arch colours stay as they are. (convention: Zephyr; confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+
 ## Parameters
 
 Status: observed
@@ -57,7 +60,6 @@ Disagreements and gaps: segments are a game convention, not a training model; no
 
 ## Open questions
 
-- Should ERG efforts count toward your personal record? Proposed: yes, marked ERG, since the time still comes from your power over the road; Zwift counts them too. Owner: Douwe.
 - Sync personal records across devices beyond the activities that carry them (a server-side leaderboard)? Owner: Douwe.
 
 ## Implementations

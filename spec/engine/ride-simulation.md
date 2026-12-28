@@ -31,6 +31,9 @@ Status: observed
 - **Out of the saddle:** riders stand on climbs steeper than 5%, in bouts of 6–20 s every 40 s on a gentle climb down to every 22 s at 12%, rising and sitting over 0.7 s, never on the flat or coasting. Standing costs more oxygen than sitting at 4% and the same at 10%, where it eases the legs [E24]; efficiency doesn't change with position at high intensity [E25], and switching every 10 s up a steep climb left less lactate than either position held [E27] (bout lengths and the 5% start convention: Zephyr). They stand to sprint when power jumps to 1.5× their last 30 s (an exponential average) and to at least 150% of FTP above 50 rpm, rising in 0.35 s, and sit when it falls under 1.2× that average or 120% of FTP: standing gives more short-term power [E25] and beats sitting above about 94% of maximal aerobic power [E26] (the ratios convention: Zephyr).
 - **Cornering lean:** a rider and bike lean by the angle that balances the turn, atan(v²/(g·r)) [E33], with r from the road's heading 6 m either side, never past 35° (convention: Zephyr, a margin under dry grip), rolling in and out with a 0.35 s time constant (convention: Zephyr).
 
+
+- **Decided:** road feel stays on in ERG on the NEO as vibration only, never changing resistance; pace partners ride a share of your FTP, not a fixed W/kg; wind is visual only. (convention: Zephyr; confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+
 ## Parameters
 
 Status: observed
@@ -256,12 +259,10 @@ Two reviews on this date: the first covered drafting and the group; the second t
 
 ## Open questions
 
-- Does the Tacx NEO keep FTMS ERG while it's sent road-feel page 0xFC? Zephyr plays the road feel in ERG as feel only; if the NEO drops ERG, road feel should go silent while a target holds. Needs a NEO. Owner: Douwe.
 
 - Rough surfaces lose energy to vibration roughly with speed squared [E11]; model that as its own term rather than one Crr per surface? Owner: Douwe.
 - Should a heavier rider's speed on climbs use the profile weight (fair to physics) or a fixed weight (fair between riders)? Physics proposed; the bots ride by their own weights too. Owner: Douwe.
 - Trainer difficulty on descents: Zwift reportedly halves downhill grades again before the setting; Zephyr scales both ways the same. Keep, or ease descents further so riders can keep pedalling? Owner: Douwe.
-- Pace partners ride a fixed share of your FTP; Zwift's ride fixed W/kg for everyone. Ours suit training, theirs make a shared ride. Keep? Owner: Douwe.
 
 ## Implementations
 

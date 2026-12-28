@@ -221,6 +221,23 @@ Status: observed
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network
 - [Mac] Given the world's assets, when the snapshot tests run, then the island map, each route over it with its profile, the rider, the scenery models and the road at nineteen places (one a hairpin; cobbles, bricks, the boardwalk and gravel from behind and the side; the harbour, Fort Street, the Chapel Wall, a vineyard lane, Beacon Hill, North Bay and a polder corner) render to `build/snapshots/world/` for inspection, the 3D ones by RealityKit with the real shaders. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`, test `WorldRenderSnapshotTests.swift#scene`, test `WorldRenderSnapshotTests.swift#rider`, test `WorldRenderSnapshotTests.swift#sceneryModels`
 
+
+### Decided
+
+Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
+
+- The group rides your workout with you, and a steady session can still be ridden on a pace partner instead: both ways stay.
+- Pace partners ride a share of your FTP (your zones), not a fixed W/kg. They don't pull harder to drop you; the catch-up covers being dropped.
+- Road feel stays on in ERG on trainers that have it: vibration only, never a change of resistance.
+- An all-out or free-ride step releases the trainer and rides the road in SIM.
+- Today opens a planned ride in the world by default; the existing thresholds (compliance band, handover, catch-up gap) stand unless the evidence review changes them.
+- The handover between ERG and SIM takes 5 s, linear, either way (see the evidence review in [Ride simulation](../engine/ride-simulation.md)).
+- Only "Today's ride" completes today's planned session; a library workout ridden instead counts toward fitness and completes no session.
+- The phone remote starts only today's workout.
+- The ride's keys are W (workout), L (laps) and E (extend the interval).
+- Race announcements play in free rides only.
+- The default atmosphere is the day cycle with Clear weather, Today's weather one pick away. Wind is visual only, never a force on the trainer or the speed.
+
 ## Interactions
 
 Status: observed
@@ -259,16 +276,8 @@ Status: observed
 
 ## Open questions
 
-- A workout started mid-ride counts as today's planned session only when picked as "Today's ride"; a library workout counts toward fitness but completes no session (observed). Should a library workout of the same kind complete today's session too? Owner: Douwe.
-- A FIT waiting for sign-in or a failed upload is held in memory only, so quitting first loses it (the ride itself is kept). Keep it on disk until it's up? Owner: Douwe.
 - The FIT goes to the Worker's store, not to Strava or Garmin: those still need the rider to upload or share. Push it to connected providers too? Owner: Douwe.
-- The handover takes 5 s either way (observed, convention: Zephyr). Longer for big jumps (a recovery spin into a VO2max target)? Owner: Douwe.
-- The group in a workout rides your workout (proposed above), and a steady session can be ridden on a pace partner instead (observed). Zwift lets ERG riders fall out of a group; keep both? Owner: Douwe.
-- Pace partners ride a share of your FTP (your zones); Zwift's hold fixed W/kg everyone shares. Keep them personal, or add fixed ones for a shared ride later? Owner: Douwe.
 
-- Day cycle by default (Zwift's world also turns through a compressed day), or Afternoon, the look the world was tuned in? Proposed: Day cycle. Owner: Douwe.
-- Clear by default, or Today's weather? Proposed: Clear, with Today's weather one pick away; a wet default would surprise. Owner: Douwe.
-- Wind is scenery only, never a headwind on the trainer or speed (Zwift has none either). Model it in SIM free rides as an option? Proposed: no. Owner: Douwe.
 - The recordings come from Freesound's 128 kbps previews (CC0 alike), not the originals, which still need a signed-in download (checked December 2026: the download redirects to sign-in, the API wants a key); re-cut from the originals for more top end? Asphalt's roar, the chain and wind rush stay synthesized. Owner: Douwe.
 
 - How many routes at launch? 23 loops through the island, at least four per style, 4 to 90 km (the portfolio in [Aeolia world design](aeolia-world-design.md)). Owner: Douwe.
