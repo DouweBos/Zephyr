@@ -23,6 +23,10 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   var nextMoveAt = 90.0
   var breakawayAt: Double
   var breakawayGone = false
+  /// The event this ride is, when it's one: its field, line points, finish and results.
+  public internal(set) var run: EventRun?
+  /// Which riders the worlds draw when the field is bigger than they carry, by slot (see `drawn`).
+  var drawnSlots: [Int] = []
 
   /// Bots within this many metres of you ride with you; further off they ride their own pace.
   public static let contactM = 150.0
@@ -92,11 +96,12 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     riders[0].power = power
     let everySecond = Int(time) != Int(was)
     if everySecond {
-      comeAndGo(route: route)
+      if run == nil { comeAndGo(route: route) }
       reRank(route: route)
-      watchForYou()
+      if run?.kind != .race { watchForYou() }
     }
-    if everySecond, !ridesYourWorkout, partnerIndex == nil { makeMoves(route: route) }
+    if everySecond, run != nil { runEvent(route: route) }
+    if everySecond, run == nil, !ridesYourWorkout, partnerIndex == nil { makeMoves(route: route) }
     for k in riders.indices.dropFirst() where riders[k].isOnRoad { ride(k, route: route, dt: dt) }
     let before = riders
     for k in riders.indices { steer(k, among: before, route: route, dt: dt) }
@@ -117,7 +122,9 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     var floor = grade < Self.coastGrade ? 0 : bot.ftp * Self.floorShare * effort
     var ceiling = bot.reserve > 0 ? bot.ftp * Self.surgeShare : bot.ftp * Self.emptyShare
     let leaving = bot.isLeaving
+    // Once a race's front rider is over the line, the rest race their own way to it.
     let inTouch = bot.role == .group && !leaving && abs(anchor.distance - bot.distance) < Self.contactM
+      && !(anchor.sitsUp && run != nil)
     let was = bot.distance
     bot.heardSpeed += (anchor.speed - bot.heardSpeed) * (1 - exp(-dt / bot.reaction))
     var want = bot.ftp * (leaving ? Self.leavingShare : bot.pace) * effort * wave
@@ -218,7 +225,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
 
   /// The pace partner's gap to you in seconds at your speed, for the HUD.
   public var partnerStatus: PacePartnerStatus? {
-    guard let partner = pacePartner, let hold = partner.holdWattsPerKg else { return nil }
+    guard run?.kind != .race, let partner = pacePartner, let hold = partner.holdWattsPerKg else { return nil }
     return PacePartnerStatus(name: partner.name, wattsPerKg: hold, gapSeconds: (partner.distance - you.distance) / max(you.speed, 4),
                              isWaiting: partnerWaits, pace: partner.partnerPace)
   }

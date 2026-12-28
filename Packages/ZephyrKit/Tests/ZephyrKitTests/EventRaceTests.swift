@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import ZephyrKit
+
+/// A race's field round you: one seed, one race, the same every time.
+struct EventRaceTests {
+  init() { TestCatalog.load() }
+
+  struct Race {
+    var group: GroupRide
+    let route: Route
+    var distance = 0.0
+    var speed = 0.0
+    let physics = RidePhysics(riderKg: 72)
+    /// Each bot's power once a second, and the front rider's held W/kg.
+    var power: [Int: [Double]] = [:]
+    var pace: [Double] = []
+    var dropped: [Double] = []
+
+    init(routeID: String = "harbour-crit", laps: Int = 2, field: Int = 30, seed: UInt64 = 11, ftp: Double = 230) {
+      route = RouteLibrary.route(id: routeID)!
+      let event = RideEvent(id: "test", kind: .race, name: "Test Race", start: .now, routeID: routeID, laps: laps, fieldSize: field)
+      group = GroupRide(event: event, route: route, yourKg: 72, yourFTP: ftp, at: 0, seed: seed)
+    }
+
+    /// You ride `watts(grade)` until you're over the line and `after` seconds more, or `limit` runs out.
+    mutating func ride(limit: Double = 5400, after: Double = 90, dt: Double = 0.1, watts: (Double) -> Double) {
+      var finishedAt: Double?
+      var ticks = 0
+      while Double(ticks) * dt < limit {
+        let grade = route.smoothedGrade(at: distance)
+        let power = watts(grade)
+        group.step(route: route, distance: distance, speed: speed, power: power, dt: dt)
+        speed = physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt)
+        distance += speed * dt
+        ticks += 1
+        if ticks % 10 == 0 {
+          for bot in group.bots { self.power[bot.id, default: []].append(bot.power) }
+          pace.append(group.pacePartner?.holdWattsPerKg ?? 0)
+          if let gap = group.racePosition()?.droppedSeconds { dropped.append(gap) }
+        }
+        if finishedAt == nil, group.run?.finishTimes[0] != nil { finishedAt = Double(ticks) * dt }
+        if let finishedAt, Double(ticks) * dt - finishedAt > after { break }
+      }
+    }
+  }
+
+  /// Sitting in: about FTP on the flat, more up the climbs.
+  static let bunchRace: Race = {
+    var race = Race()
+    race.ride { grade in 230 * (grade > 0.03 ? 1.2 : 0.97) }
+    return race
+  }()
+
+  @Test func theSameSeedRunsTheSameRace() {
+    var again = Race()
+    again.ride { grade in 230 * (grade > 0.03 ? 1.2 : 0.97) }
+    #expect(again.group.run?.finishOrder == Self.bunchRace.group.run?.finishOrder)
+    #expect(again.group.run?.sprintPoints == Self.bunchRace.group.run?.sprintPoints)
+  }
+
+  @Test func theFieldIsDrawnRoundYourCategory() {
+    let field = Race(field: 40).group
+    #expect(field.bots.count == 40)
+    #expect(field.you.category == .c)
+    let own = field.bots.filter { $0.category == .c }.count
+    #expect(own >= 22 && own <= 34)
+    #expect(field.bots.allSatisfy { [.b, .c, .d].contains($0.category) })
+    // The worlds draw fifteen of them.
+    #expect(field.drawn.count == GroupRide.maxBots)
+  }
+
+  @Test func theRollOutIsNeutralAndTheBunchRacesAtAboutFTP() throws {
+    let race = Self.bunchRace
+    // The first seconds behind the front rider at 2 W/kg at most, then the race's pace and its surges.
+    #expect(race.pace.prefix(20).allSatisfy { $0 <= GroupRide.rollOutWkg + 0.001 })
+    #expect((race.pace.max() ?? 0) > (race.pace.dropFirst(120).min() ?? 0) * 1.2)
+    // The riders who finished in the bunch rode it near FTP by NP: what a half-hour race costs [Events E1].
+    let run = try #require(race.group.run)
+    let finishers = race.group.bots.filter { $0.role == .group && run.finishTimes[$0.id] != nil }
+    let intensity = finishers.compactMap { bot in TrainingLoad.normalizedPower(race.power[bot.id] ?? []).map { $0 / bot.ftp } }.sorted()
+    let median = intensity[intensity.count / 2]
+    #expect(median > 0.9 && median < 1.12)
+  }
+
+  @Test func theWeakerRidersAreDroppedAndTheFinishRanksEveryone() throws {
+    let race = Self.bunchRace
+    let run = try #require(race.group.run)
+    let finishers = Set(run.finishOrder)
+    let weakest = race.group.bots.filter { $0.role == .group }.sorted { $0.ftp / $0.kg < $1.ftp / $1.kg }.prefix(3)
+    #expect(weakest.contains { !finishers.contains($0.id) || (run.finishTimes[$0.id] ?? 0) > (run.finishTimes[run.finishOrder[0]] ?? 0) + 20 })
+    let result = try #require(race.group.eventResult(eventID: "test"))
+    #expect(result.place != nil && result.fieldSize == 31)
+    #expect(result.rows.first?.place == 1 && result.rows.contains(where: \.isYou))
+    #expect(result.categoryPlace.map { $0 <= result.place! } == true)
+    // The front rider leaves the line to the sprinters.
+    #expect(run.finishOrder.first != race.group.pacePartner?.id)
+  }
+
+  @Test func sprintAndKOMLinesScorePointsLapByLap() throws {
+    let run = try #require(Self.bunchRace.group.run)
+    #expect(run.lines.contains { $0.kind == .sprint } && run.lines.contains { $0.kind == .climb })
+    #expect(run.lines.allSatisfy { Array($0.top.map(\.points).prefix(6)) == Array(EventPoints.line.prefix($0.top.count)) })
+    #expect(Set(run.lines.map(\.lap)).count >= 2)
+  }
+
+  @Test func sittingUpLosesTheBunch() {
+    var race = Race(laps: 1)
+    race.ride(limit: 300) { _ in 120 }
+    #expect((race.dropped.last ?? 0) > 10)
+    #expect(race.group.racePosition()?.isInBunch == false)
+  }
+
+  @Test func theWorldsKeepDrawingTheRidersNearestYou() {
+    var race = Race(laps: 1, field: 40)
+    race.ride(limit: 400) { _ in 120 }
+    let you = race.group.you.distance
+    let drawn = race.group.drawn
+    let nearest = race.group.bots.filter(\.isOnRoad).map { abs($0.distance - you) }.sorted()[GroupRide.maxBots - 1]
+    #expect(drawn.count == GroupRide.maxBots)
+    #expect(drawn.allSatisfy { abs($0.distance - you) <= max(GroupRide.drawnKeepM, nearest) + 1 })
+  }
+}

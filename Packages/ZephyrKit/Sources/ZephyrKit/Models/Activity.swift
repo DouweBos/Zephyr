@@ -97,6 +97,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var routeID: String?
   /// The workout ridden in Zephyr, planned or picked from the Library; it tells a test ride from any other.
   public var workoutID: String?
+  /// The Zephyr Ride event it was ridden in, and how it went.
+  public var eventResult: EventResult?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -105,7 +107,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     kilojoules: Double? = nil, streams: ActivityStreams? = nil, laps: [Lap] = [], tss: Double? = nil,
     meanMax: [Int: Double]? = nil, strength: StrengthLog? = nil, plannedSessionID: String? = nil,
     segmentEfforts: [SegmentEffort]? = nil, sessionTSS: Double? = nil, compliance: WorkoutCompliance? = nil, routeID: String? = nil,
-    workoutID: String? = nil
+    workoutID: String? = nil, eventResult: EventResult? = nil
   ) {
     self.id = id
     self.source = source
@@ -134,12 +136,13 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     self.compliance = compliance
     self.routeID = routeID
     self.workoutID = workoutID
+    self.eventResult = eventResult
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID
+    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult
   }
 
   public init(from decoder: Decoder) throws {
@@ -171,6 +174,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     compliance = try c.decodeIfPresent(WorkoutCompliance.self, forKey: .compliance)
     routeID = try c.decodeIfPresent(String.self, forKey: .routeID)
     workoutID = try c.decodeIfPresent(String.self, forKey: .workoutID)
+    eventResult = try c.decodeIfPresent(EventResult.self, forKey: .eventResult)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

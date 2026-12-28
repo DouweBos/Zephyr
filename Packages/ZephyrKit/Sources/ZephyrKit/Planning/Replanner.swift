@@ -30,6 +30,7 @@ public enum Replanner {
       if let index = planned ?? open.first(where: { calendar.isDate(week.sessions[$0].date, inSameDayAs: activity.startDate) }) {
         week.sessions[index].status = .completed
         week.sessions[index].activityID = activity.id
+        if let event = activity.eventResult { week.sessions[index].note = "Ridden as \(event.name)" }
         matched.append((activity, week.sessions[index]))
       } else if let session = week.sessions.first(where: { $0.activityID == activity.id }) {
         matched.append((activity, session))
@@ -149,6 +150,8 @@ public enum Replanner {
   public static func verdict(_ activity: Activity, for session: PlannedSession) -> Verdict {
     let tss = activity.sessionTSS ?? activity.tss ?? 0
     if tss >= overdoneReference(session) * overdoneShare, needsRecovery(activity) { return .overdone }
+    // A race on an easy day is overdone whatever its load: it's high-intensity work the day was meant to recover from.
+    if activity.eventResult?.kind == .race, !session.isKey, needsRecovery(activity) { return .overdone }
     if session.isKey, tss < session.plannedTSS * cutShortShare { return .cutShort }
     return .asPlanned
   }

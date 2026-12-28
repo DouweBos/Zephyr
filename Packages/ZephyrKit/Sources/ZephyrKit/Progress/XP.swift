@@ -25,9 +25,11 @@ nonisolated public struct XPAward: Codable, Hashable, Sendable, Identifiable {
   public let base: Int
   public let bonus: Bonus
   public let bonusXP: Int
+  /// A Zephyr Ride event finished, when it didn't override the plan.
+  public var eventXP = 0
 
   public var id: String { activityID }
-  public var total: Int { base + bonusXP }
+  public var total: Int { base + bonusXP + eventXP }
 }
 
 /// Rides and strength earn XP for the time trained; riding the plan as planned earns more. Nothing ever costs XP.
@@ -44,6 +46,8 @@ public enum XPRules {
   public static let onPlanCompliance = 0.85
   /// Interval compliance for the bigger bonus.
   public static let nailedCompliance = 0.95
+  /// Share of the base added for finishing an event that fit the plan (or rode on a day with nothing planned).
+  public static let eventBonus = 0.25
 
   /// Every activity's award, oldest first. `session` finds the planned session an activity completed.
   public static func awards(
@@ -63,8 +67,10 @@ public enum XPRules {
       case .onPlan: onPlanBonus
       case .nailed: nailedBonus
       }
+      let planned = session(activity)
+      let event = activity.eventResult != nil && (planned == nil || bonus != .none)
       return XPAward(activityID: activity.id, date: activity.startDate, base: base, bonus: bonus,
-                     bonusXP: Int((Double(base) * share).rounded()))
+                     bonusXP: Int((Double(base) * share).rounded()), eventXP: event ? Int((Double(base) * eventBonus).rounded()) : 0)
     }
   }
 

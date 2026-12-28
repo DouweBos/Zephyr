@@ -137,6 +137,7 @@ Close gaps continuously:
 - [Ride simulation](engine/ride-simulation.md)
 - [Segments](engine/segments.md)
 - [Progression](engine/progression.md)
+- [Events](engine/events.md)
 
 ### Components
 

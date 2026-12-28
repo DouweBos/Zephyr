@@ -39,7 +39,7 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   /// Joules left above FTP (W′): spent in surges, won back riding below FTP; empty, they can only hold FTP.
   public internal(set) var reserve: Double
   /// The pace partner's W/kg, held whatever the group does, and the pace they're named for (their kit's colour).
-  public let holdWattsPerKg: Double?
+  public internal(set) var holdWattsPerKg: Double?
   public internal(set) var partnerPace: PacePartner.Pace?
 
   /// Share of FTP they ride alone on the flat.
@@ -65,8 +65,10 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   var joinsAfter: Double?
   /// Leaves the road at the first junction they reach after this time.
   var leavesAfter: Double?
-  /// Easing off the back to turn off at the junction ahead.
+  /// Easing off the back to turn off at the junction ahead, or over an event's line and riding it out.
   var sitsUp = false
+  /// An event's category, drawn from their FTP per kilo.
+  public internal(set) var category: RaceCategory?
 
   public var isYou: Bool { id == 0 }
   var isLeaving: Bool { sitsUp }
