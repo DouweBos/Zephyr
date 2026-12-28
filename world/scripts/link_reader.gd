@@ -18,21 +18,27 @@ static func reply(type: int, payload: PackedByteArray) -> PackedByteArray:
 	return out
 
 var _buffer := PackedByteArray()
+## Where the next message starts: the buffer is cut back only once it's all read, not after each message, which
+## copied the rest of a burst of tiles once per message.
+var _at := 0
 
 
 func feed(bytes: PackedByteArray) -> void:
+	if _at > 0:
+		_buffer = _buffer.slice(_at)
+		_at = 0
 	_buffer.append_array(bytes)
 
 
 ## The next whole message as [type, payload], or [] until one has arrived.
 func next() -> Array:
-	if _buffer.size() < 5:
+	if _buffer.size() - _at < 5:
 		return []
-	var length := _buffer.decode_u32(1)
-	if _buffer.size() < 5 + length:
+	var length := _buffer.decode_u32(_at + 1)
+	if _buffer.size() - _at < 5 + length:
 		return []
-	var message := [_buffer[0], _buffer.slice(5, 5 + length)]
-	_buffer = _buffer.slice(5 + length)
+	var message := [_buffer[_at], _buffer.slice(_at + 5, _at + 5 + length)]
+	_at += 5 + length
 	return message
 
 

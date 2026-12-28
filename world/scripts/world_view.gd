@@ -20,6 +20,12 @@ var film := ""
 var shot_frame := 150
 var frames := 0
 var reader := LinkReaderScript.new()
+## Tiles and their removals from the link, in order, built a few milliseconds' worth a frame (more the longer the queue,
+## so it keeps up): a burst of them (a fast descent, a sped-up ride) then never holds a frame up for long.
+var tile_queue: Array = []
+const TILE_BUDGET_USEC := 4000
+const TILE_BUDGET_PER_QUEUED_USEC := 1500
+const TILE_BUDGET_MAX_USEC := 30000
 var camera := Camera3D.new()
 var world_environment: WorldEnvironment
 ## The hour and weather Zephyr sends; --atmosphere=<file.zwl> lays one over a replay.
@@ -155,11 +161,38 @@ func _ready() -> void:
 		_add_veil()
 
 
-func _drain() -> void:
+func _drain(budgeted := false) -> void:
 	var message := reader.next()
 	while not message.is_empty():
-		_apply(message[0], LinkReaderScript.Payload.new(message[1]))
+		if budgeted and message[0] == LinkReaderScript.TILE_REMOVE and _unqueue(message[1]):
+			pass
+		elif budgeted and message[0] in [LinkReaderScript.TILE, LinkReaderScript.TILE_REMOVE]:
+			tile_queue.append(message)
+		else:
+			_apply(message[0], LinkReaderScript.Payload.new(message[1]))
 		message = reader.next()
+
+
+## A tile dropped before it was built is never built: true if the removal's tile was still queued (and is now gone).
+func _unqueue(removal: PackedByteArray) -> bool:
+	for i in range(tile_queue.size() - 1, -1, -1):
+		var queued: Array = tile_queue[i]
+		if queued[0] == LinkReaderScript.TILE and queued[1].slice(0, 9) == removal.slice(0, 9):
+			tile_queue.remove_at(i)
+			return not tiles.has(LinkReaderScript.Payload.new(removal).key())
+	return false
+
+
+## Builds queued tiles until this frame's budget is spent, at least one a frame.
+func _build_tiles() -> void:
+	var start := Time.get_ticks_usec()
+	var budget := mini(TILE_BUDGET_USEC + TILE_BUDGET_PER_QUEUED_USEC * tile_queue.size(), TILE_BUDGET_MAX_USEC)
+	while not tile_queue.is_empty():
+		var message: Array = tile_queue.pop_front()
+		_apply(message[0], LinkReaderScript.Payload.new(message[1]))
+		# Under the opening veil nobody watches the frame rate: the ring round the rider goes in at once.
+		if Time.get_ticks_usec() - start > (budget if veil == null else 100000):
+			break
 
 
 func _apply(type: int, p: LinkReaderScript.Payload) -> void:
@@ -204,6 +237,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 				tiles[key].queue_free()
 				tiles.erase(key)
 				atmos.remove_lamps(key)
+				grass.remove_ground(key.x, Vector2i(key.y, key.z))
 		LinkReaderScript.FRAME:
 			framed = true
 			camera.transform = p.transform()
@@ -502,7 +536,7 @@ func _process(delta: float) -> void:
 	atmos.step(delta, camera, riders)
 	RenderingServer.global_shader_parameter_set("view_position", camera.global_position)
 	# Lifted once the stream has gone quiet for half a second: the first burst of tiles round the rider is in.
-	if veil and framed and not tiles.is_empty() and frames - last_tile > 30:
+	if veil and framed and not tiles.is_empty() and tile_queue.is_empty() and frames - last_tile > 30:
 		create_tween().tween_property(veil, "color:a", 0.0, 0.6).finished.connect(veil.get_parent().queue_free)
 		veil = null
 		_reply(LinkReaderScript.Reply.READY, PackedByteArray())
@@ -519,7 +553,8 @@ func _process(delta: float) -> void:
 			var available := link.get_available_bytes()
 			if available > 0:
 				reader.feed(link.get_data(available)[1])
-				_drain()
+				_drain(true)
+			_build_tiles()
 			if tiles_built != tiles_reported:
 				tiles_reported = tiles_built
 				var count := PackedByteArray([0, 0, 0, 0])

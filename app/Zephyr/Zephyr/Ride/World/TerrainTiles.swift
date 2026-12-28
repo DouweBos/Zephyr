@@ -50,6 +50,26 @@ nonisolated struct TileKey: Hashable, Sendable {
         return out
     }
 
+    /// `wanted(around:)` with the level 0 tiles along the way to `ahead` too, in place of the level 1 tiles under them,
+    /// so a rider going fast arrives on road that's already built. `ahead` stays within level 1's ring.
+    static func wanted(around x: Double, _ y: Double, ahead: SIMD2<Double>) -> Set<TileKey> {
+        var out = wanted(around: x, y)
+        let reach = ahead - SIMD2(x, y)
+        let steps = Int((simd_length(reach) / 128).rounded(.up))
+        guard steps > 0 else { return out }
+        for s in 1...steps {
+            let p = SIMD2(x, y) + reach * (Double(s) / Double(steps))
+            let i = Int(floor(p.x / 256)), j = Int(floor(p.y / 256))
+            for dx in -1...1 {
+                for dy in -1...1 {
+                    out.remove(TileKey(level: 1, x: i + dx, y: j + dy))
+                    out.insert(TileKey(level: 0, x: i + dx, y: j + dy))
+                }
+            }
+        }
+        return out
+    }
+
     func overlaps(_ other: TileKey) -> Bool {
         minX < other.minX + other.size && other.minX < minX + size && minY < other.minY + other.size && other.minY < minY + size
     }

@@ -76,6 +76,21 @@ func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
 		ground[level][tile] = arrays
 
 
+## A tile has gone: its ground, and a level 0 tile's road cells, heights and edges, go with it, so a long ride doesn't keep every one.
+func remove_ground(level: int, tile: Vector2i) -> void:
+	if level >= LEVELS.size():
+		return
+	ground[level].erase(tile)
+	if level == 0:
+		var per := int(LEVELS[0][0] / (ROAD_CELL * ROAD_CHUNK))
+		for i in range(tile.x * per, (tile.x + 1) * per):
+			for j in range(-(tile.y + 1) * per, -tile.y * per):
+				var key := Vector2i(i, j)
+				road_cells.erase(key)
+				road_heights.erase(key)
+				road_edges.erase(key)
+
+
 ## Marks the cells a level 0 tile's road triangles cover, tarmac or verge by the road shader's packed UV.x.
 func add_road(arrays: Array) -> void:
 	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
