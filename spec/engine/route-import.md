@@ -3,7 +3,7 @@
 How a GPX file becomes an island in Zephyr Ride's world, on the device: the route read and cleaned up, its road snapped to the map, its heights checked against the terrain, the ground and land cover round it from open map and terrain tiles, and its climbs found by gradient, so it rides, trains and looks like the classic climbs.
 
 **Level:** engine<br>
-**Used by:** [Ride simulation](ride-simulation.md), [Segments](segments.md)
+**Used by:** [Imported routes](../composites/imported-routes.md), [Ride simulation](ride-simulation.md), [Segments](segments.md)
 
 ## Model
 

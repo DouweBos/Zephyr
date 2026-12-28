@@ -41,13 +41,23 @@ nonisolated extension Scenery {
         VillageStretch(island: "koppenberg", altitudes: -50...200, mix: [.farmhouse, .barn], spacing: 230, forced: true)
     ]
 
+    /// A bundled climb's own stretches; an imported route's houses stand wherever its map says village, chalets in
+    /// the mountains and plastered and stone houses lower down.
+    static func villageStretches(for island: ClimbIsland) -> [VillageStretch] {
+        guard island.climb.isImported else { return villageStretches.filter { $0.island == island.id } }
+        let high = (island.climb.road.map(\.elevationM).max() ?? 0) > 1000
+        return [VillageStretch(island: island.id, altitudes: -500...9000,
+                               mix: high ? [.chalet, .plasterHouse, .chalet] : [.plasterHouse, .stoneHouse, .plasterHouse, .tallStoneHouse],
+                               spacing: 22)]
+    }
+
     /// Every climb island's houses, café, chapel and pass sign in the tile.
     static func climbVillages(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         for island in map.islands {
             guard key.minX < island.maxX + 50, key.minX + key.size > island.minX - 50, key.minY < island.maxY + 50,
                   key.minY + key.size > island.minY - 50,
                   let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { continue }
-            for stretch in villageStretches where stretch.island == island.id {
+            for stretch in villageStretches(for: island) {
                 houses(stretch, island: island, road: road, key: key, map: map, into: &out)
             }
             if island.id == "stelvio-prato" { passHotels(island, road: road, key: key, map: map, into: &out) }

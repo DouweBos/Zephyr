@@ -9,11 +9,16 @@ import ZephyrKit
 /// The island's roads and each route as world-space paths, built once and moved into the view each frame.
 @MainActor
 enum MinimapPaths {
-    static let roads: Path = {
-        var path = Path()
-        for road in WorldMap.aeolia.roads { path.addLines(road.samples.map { CGPoint(x: $0.x, y: $0.y) }) }
-        return path
-    }()
+    /// Rebuilt with the world, so imported routes' roads are on it.
+    static var roads: Path {
+        roadsMemo.value(for: .aeolia) { world in
+            var path = Path()
+            for road in world.roads { path.addLines(road.samples.map { CGPoint(x: $0.x, y: $0.y) }) }
+            return path
+        }
+    }
+
+    private static let roadsMemo = WorldMemo<Path>()
 
     struct Town {
         let name: String, x: Double, y: Double, radiusM: Double

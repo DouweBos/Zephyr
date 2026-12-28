@@ -1,8 +1,8 @@
 // Ride/ZephyrRideView.swift
 // Zephyr
 //
-// Zephyr Ride's home: ride free round the island, the classic climbs, every route by style, and a workout to match
-// to one. Riding takes over the window.
+// Zephyr Ride's home: ride free round the island, the classic climbs, your imported routes, every route by style,
+// and a workout to match to one. Riding takes over the window.
 
 import SwiftUI
 import ZephyrKit
@@ -43,6 +43,9 @@ struct RoutePickerView: View {
                     ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
                 }
                 if style == nil || style == .classic { classicClimbs }
+                if style == nil || app.importedRoutes.routes.contains(where: { $0.style == style }) {
+                    ImportedRoutesSection(style: style, columns: columns)
+                }
                 LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
                     ForEach(RouteLibrary.aeolia.filter { style == nil || $0.style == style }) { route in
                         NavigationLink { RouteDetailView(route: route) } label: { RouteCard(route: route) }
@@ -53,6 +56,12 @@ struct RoutePickerView: View {
             .padding(Theme.Spacing.lg)
         }
         .background(Theme.background)
+        // A GPX file dropped from Finder imports as Import GPX would.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let gpx = urls.first(where: { $0.pathExtension.lowercased() == "gpx" }) else { return false }
+            Task { await app.importedRoutes.importGPX(from: gpx) }
+            return true
+        }
         .navigationTitle("Zephyr Ride")
         // A workout sent from Today, its session or its library page goes straight to its matched route.
         .navigationDestination(isPresented: $showsWorkout) {

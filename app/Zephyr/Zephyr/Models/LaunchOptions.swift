@@ -67,6 +67,22 @@ enum LaunchOptions {
         nil
         #endif
     }
+    /// `-ZephyrImportGPX <path>` (Debug) imports that GPX file at launch and rides it.
+    static var importGPX: URL? {
+        #if DEBUG
+        defaults.string(forKey: "ZephyrImportGPX").map { URL(fileURLWithPath: $0) }
+        #else
+        nil
+        #endif
+    }
+    /// `-ZephyrImportCache <folder>` (Debug) keeps imported routes and their tiles there; the mock imports only with it.
+    static var importCache: URL? {
+        #if DEBUG
+        defaults.string(forKey: "ZephyrImportCache").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        #else
+        nil
+        #endif
+    }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.

@@ -16,8 +16,10 @@ nonisolated extension Scenery {
         let coreM: Double, spreadM: Double
     }
 
-    static let settlements: [Settlement] = {
-        let map = WorldMap.aeolia
+    static var settlements: [Settlement] { settlementsMemo.value(for: .aeolia, build: settlements(on:)) }
+    private static let settlementsMemo = WorldMemo<[Settlement]>()
+
+    private static func settlements(on map: WorldMap) -> [Settlement] {
         let islands = Set(map.islands.flatMap { [$0.footJunction, $0.topJunction] })
         return map.towns.compactMap { junction in
             if let town = Town.aeolia.first(where: { $0.junction == junction.id }) {
@@ -26,7 +28,7 @@ nonisolated extension Scenery {
             // The col, the beacon and the lighthouse stand alone; the islands' junctions keep a village.
             return !islands.contains(junction.id) ? nil : Settlement(x: junction.x, y: junction.y, kind: .village, coreM: 0, spreadM: 420)
         }
-    }()
+    }
 
     static func settlement(x: Double, y: Double) -> Settlement? {
         settlements.filter { hypot($0.x - x, $0.y - y) < $0.spreadM }.min { hypot($0.x - x, $0.y - y) < hypot($1.x - x, $1.y - y) }

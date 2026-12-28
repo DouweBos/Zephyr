@@ -95,6 +95,8 @@ Classic climbs are built as islands of their own in the sea off Aeolia, one cont
 
 Each island is the climb's real road and ground from OpenStreetMap and the Copernicus DEM, turned to set off away from Aeolia, fading to the seabed about 2 km from the road ([Ride simulation](../engine/ride-simulation.md), Climb islands).
 
+Imported GPX routes become islands of their own, built on the device from OpenFreeMap and terrain tiles, moored in the sea 5 km south of Aeolia and the classic climbs, west to east, real north up and with no bridge: a ride starts on the route ([Imported routes](imported-routes.md), [Route import](../engine/route-import.md)). (observed) The route builder (tap points on a map, following the roads) and Strava's starred segments on real roads are the next phases.
+
 The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast. The streamed tiles and the snapshot map's extent grow to take in the islands.
 
 ### Routes

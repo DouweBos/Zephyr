@@ -1,0 +1,149 @@
+// Domain/ImportedRouteStore.swift
+// Zephyr
+//
+// The rider's imported GPX routes: built into islands on the device, kept in Application Support and moored in the
+// world at launch, before anything rides.
+
+import Foundation
+import Observation
+import ZephyrKit
+
+@MainActor
+@Observable
+final class ImportedRouteStore {
+    struct Importing: Equatable {
+        let name: String
+        var progress: IslandBuilder.Progress?
+    }
+
+    /// The imported routes, in the order imported, once their islands are moored.
+    private(set) var routes: [Route] = []
+    private(set) var isLoading = false
+    private(set) var importing: Importing?
+    private(set) var errorMessage: String?
+
+    /// Where the built islands are kept; nil keeps them for this launch only.
+    @ObservationIgnored private let directory: URL?
+    @ObservationIgnored private let builder: IslandBuilder
+    @ObservationIgnored private var climbs: [ClimbData] = []
+    @ObservationIgnored private var job: Task<Route?, Never>?
+    /// Setting the saved routes up at launch, awaited by tests.
+    @ObservationIgnored private(set) var loading: Task<Void, Never>?
+    /// Moors the islands in the world rides use, and reads their routes back; tests keep a world of their own.
+    @ObservationIgnored private let moor: ([ClimbData]) -> Void
+    @ObservationIgnored private let routesIn: @Sendable ([ClimbData]) -> [Route]
+
+    init(directory: URL?, tileCache: URL?, transport: any HTTPTransport, moor: @escaping ([ClimbData]) -> Void = WorldMap.moor,
+         routes: @escaping @Sendable ([ClimbData]) -> [Route] = { _ in ImportedRoutes.all() }) {
+        self.directory = directory
+        self.moor = moor
+        routesIn = routes
+        builder = IslandBuilder(source: MapTileSource(transport: transport, cache: tileCache))
+        climbs = Self.saved(in: directory)
+        moor(climbs)
+        if !climbs.isEmpty { refresh() }
+    }
+
+    static func live() -> ImportedRouteStore {
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return ImportedRouteStore(directory: support.appendingPathComponent("Zephyr/Routes", isDirectory: true),
+                                  tileCache: caches.appendingPathComponent("Zephyr/Tiles", isDirectory: true),
+                                  transport: URLSessionTransport())
+    }
+
+    /// The mock stays offline and keeps nothing, unless `-ZephyrImportCache` (Debug) gives it a scratch folder.
+    static func mock() -> ImportedRouteStore {
+        guard let folder = LaunchOptions.importCache else {
+            return ImportedRouteStore(directory: nil, tileCache: nil, transport: OfflineTransport())
+        }
+        return ImportedRouteStore(directory: folder.appendingPathComponent("Routes", isDirectory: true),
+                                  tileCache: folder.appendingPathComponent("Tiles", isDirectory: true), transport: URLSessionTransport())
+    }
+
+    func climb(for route: Route) -> ClimbData? { climbs.first { $0.id == route.id } }
+
+    /// Builds the file's route into an island and moors it; returns the route once it's rideable.
+    @discardableResult
+    func importGPX(from url: URL) async -> Route? {
+        guard importing == nil else { return nil }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        errorMessage = nil
+        let fallback = url.deletingPathExtension().lastPathComponent
+        let track: GPXTrack
+        do {
+            track = try GPXTrack(Data(contentsOf: url)).validated()
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? GPXError.unreadable.errorDescription
+            return nil
+        }
+        importing = Importing(name: track.name ?? fallback)
+        let builder = builder
+        let job = Task { [weak self] () -> Route? in
+            do {
+                let built = try await builder.build(track, name: fallback) { progress in
+                    Task { @MainActor [weak self] in self?.importing?.progress = progress }
+                }
+                return await self?.add(built)
+            } catch is CancellationError {
+                return nil
+            } catch {
+                self?.errorMessage = (error as? LocalizedError)?.errorDescription ?? IslandBuildError.offline.errorDescription
+                return nil
+            }
+        }
+        self.job = job
+        let route = await job.value
+        importing = nil
+        self.job = nil
+        return route
+    }
+
+    func cancelImport() { job?.cancel() }
+
+    func dismissError() { errorMessage = nil }
+
+    func delete(_ route: Route) {
+        climbs.removeAll { $0.id == route.id }
+        if let file = directory?.appendingPathComponent("\(route.id).json") { try? FileManager.default.removeItem(at: file) }
+        routes.removeAll { $0.id == route.id }
+        moor(climbs)
+        refresh()
+    }
+
+    private func add(_ built: ImportedClimb) async -> Route? {
+        if let directory {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? built.json.write(to: directory.appendingPathComponent("\(built.climb.id).json"), options: .atomic)
+        }
+        // The same file again replaces its island in place.
+        if let k = climbs.firstIndex(where: { $0.id == built.climb.id }) { climbs[k] = built.climb } else { climbs.append(built.climb) }
+        moor(climbs)
+        await rebuild()
+        return routes.first { $0.id == built.climb.id }
+    }
+
+    private func refresh() {
+        isLoading = true
+        loading = Task { await rebuild() }
+    }
+
+    /// The world takes seconds to rebuild with its islands, so it's built off the main actor.
+    private func rebuild() async {
+        isLoading = true
+        let climbs = climbs, routesIn = routesIn
+        routes = await Task.detached(priority: .userInitiated) { routesIn(climbs) }.value
+        isLoading = false
+    }
+
+    /// The saved islands, oldest first.
+    private static func saved(in directory: URL?) -> [ClimbData] {
+        guard let directory, let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.creationDateKey]) else { return [] }
+        func created(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast }
+        return files.filter { $0.pathExtension == "json" }.sorted { created($0) < created($1) }
+            .compactMap { (try? Data(contentsOf: $0)).flatMap(ClimbData.read) }
+    }
+}

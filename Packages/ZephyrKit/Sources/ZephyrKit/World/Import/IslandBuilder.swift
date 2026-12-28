@@ -17,6 +17,11 @@ nonisolated public struct IslandBuilder: Sendable {
     /// 0...1 over the whole build.
     public let fraction: Double
 
+    public init(phase: Phase, fraction: Double) {
+      self.phase = phase
+      self.fraction = fraction
+    }
+
     public var title: String {
       switch phase {
       case .map: "Downloading the map"

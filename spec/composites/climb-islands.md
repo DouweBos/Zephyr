@@ -5,7 +5,7 @@ How the four climb islands off Aeolia dress their real roads so each reads as th
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Aeolia's design](aeolia-world-design.md), [Island life](world-life.md), [Zephyr World](zephyr-world.md)<br>
-**Used by:** [Zephyr Ride](zephyr-ride.md)
+**Used by:** [Zephyr Ride](zephyr-ride.md), [Imported routes](imported-routes.md)
 
 ## Anatomy
 
@@ -22,7 +22,8 @@ Status: observed
 5. **Alpe d'Huez:** the 21 hairpins numbered 21 at the foot down to 1 at the top (`ClimbIsland.numberedHairpins`), each with an original plate on the outside of the bend just before it, readable from the chase camera: 1.7 × 1.3 m on two posts, its centre 2.1 m up, white with a red border, the number in black. The hairpin crowds stay.
 6. **Stelvio:** low grey granite-block parapets along the pass's drops; one continuous ploughed snow wall along the uphill side of the top hairpins above 2,550 m, 1.3 m high rising to 2.2 m toward the top, broken only where the ground falls away and at the odd lay-by: a sheer cut face toward the road, a rounded crest, and its back running 4.6 m down into a snowfield banked against the road; above the pastures (2,250–2,450 m) alpine tundra, short turf in patches between grey scree and lying stones; old snow on the ground from about 2,350 m on north-facing slopes and in hollows, most of it above 2,800 m, south faces barer, with a sharp edge against the rock and off faces steeper than about 55° (`ClimbGlaciers.snow`); up to three glacier tongues (`ClimbGlaciers.tongues`) from the summits 350–2,000 m off the upper road, each following the fall line down to about 2,400 m and narrowing to a snout, the ones riders on the top hairpins look straight at most, white underfoot and broken into blue seracs 10–30 m high, drawn out to the far tiles.
 7. **Koppenberg:** a narrow kerbless lane (`RoadClass.lane`) between hedges and fields; its cobbles as before; both verges of its steepest 180 m packed with fans, knots every 30 m, heard as the hairpin crowds are.
-8. **The HUD** reads the kilometre boards: on a climb kilometre, the profile's line says "5 km to the top, this km 9%".
+8. **Imported routes** are dressed the same way from their own map ([Imported routes](imported-routes.md)): woods, fields, rock and water from OpenFreeMap's land cover, houses wherever it has a village (chalets when the road goes above 1,000 m, plastered and stone houses lower down), and arches and kilometre boards on the climbs their gradient finds; none of the one-offs above. (observed)
+9. **The HUD** reads the kilometre boards: on a climb kilometre, the profile's line says "5 km to the top, this km 9%".
 
 ## States
 

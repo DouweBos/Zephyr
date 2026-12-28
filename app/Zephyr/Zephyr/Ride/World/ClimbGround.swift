@@ -44,9 +44,11 @@ nonisolated extension WorldMap {
 }
 
 nonisolated extension TileKey {
-    /// Every 4 km tile with land in it, Aeolia's and the climb islands'.
-    static let farTiles: [TileKey] = {
-        let map = WorldMap.aeolia
+    /// Every 4 km tile with land in it, Aeolia's and the climb islands', imported routes' included.
+    static var farTiles: [TileKey] { farTilesMemo.value(for: .aeolia, build: farTiles(on:)) }
+    private static let farTilesMemo = WorldMemo<[TileKey]>()
+
+    private static func farTiles(on map: WorldMap) -> [TileKey] {
         var spans = [(-4, -3, 3, 2)]
         for island in map.islands {
             spans.append((Int(floor(island.minX / 4096)), Int(floor(island.minY / 4096)),
@@ -67,5 +69,5 @@ nonisolated extension TileKey {
             }
         }
         return out.sorted { ($0.x, $0.y) < ($1.x, $1.y) }
-    }()
+    }
 }

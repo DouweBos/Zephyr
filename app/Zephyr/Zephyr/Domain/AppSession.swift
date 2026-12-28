@@ -19,6 +19,8 @@ final class AppSession {
     @ObservationIgnored let trainer: any TrainerControlling
     /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
     let shifters: HardwareShifters
+    /// GPX routes built into islands of their own.
+    let importedRoutes: ImportedRouteStore
     let isMock: Bool
 
     var selectedTab: AppTab = .today
@@ -72,7 +74,7 @@ final class AppSession {
 
     init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore,
          account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
-         checkpoints: (any RideCheckpointStoring)? = nil) {
+         checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil) {
         self.checkpoints = checkpoints ?? MemoryRideCheckpointStore()
         self.catalog = catalog
         self.training = training
@@ -81,6 +83,7 @@ final class AppSession {
         self.account = account
         self.trainer = trainer
         self.isMock = isMock
+        self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
         shifters = HardwareShifters(defaults: isMock ? nil : .standard)
         shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
@@ -186,13 +189,7 @@ final class AppSession {
         await account.load()
         accountChanged()
         await offerUnfinishedRide()
-        if let id = LaunchOptions.route {
-            if id == "workout" {
-                await launchRide(on: nil)
-            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
-                await launchRide(on: route)
-            }
-        }
+        await launchRideFromOptions()
         if let pick = LaunchOptions.event { await launchEvent(pick) }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
@@ -203,6 +200,21 @@ final class AppSession {
         await account.sync(training)
         if isSignedIn { connections.syncZwiftFolder() }
         started = true
+    }
+
+    /// `-ZephyrRoute` and `-ZephyrImportGPX` ride straight away.
+    private func launchRideFromOptions() async {
+        if let id = LaunchOptions.route {
+            if id == "workout" {
+                await launchRide(on: nil)
+            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
+                await launchRide(on: route)
+            }
+        }
+        if let gpx = LaunchOptions.importGPX {
+            select(.zephyrRide)
+            if let route = await importedRoutes.importGPX(from: gpx) { await launchRide(on: route) }
+        }
     }
 
     /// Back in the foreground: pick up what other devices changed meanwhile.

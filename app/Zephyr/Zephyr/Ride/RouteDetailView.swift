@@ -44,6 +44,7 @@ struct RouteDetailView: View {
                         }
                     }
                     if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
+                    if ImportedRoutes.island(for: route) != nil { ImportedRouteAttribution() }
                     climbs(route)
                     if !route.segments.isEmpty {
                         RouteSegmentsCard(segments: route.segments, history: SegmentHistory(activities: app.training.activities))
@@ -62,7 +63,7 @@ struct RouteDetailView: View {
             if workout != nil {
                 ToolbarItem {
                     Menu {
-                        ForEach(RouteLibrary.all) { option in
+                        ForEach(RouteLibrary.rideable) { option in
                             Button(option.name) { Task { await match(on: [option]) } }
                         }
                     } label: {
@@ -78,7 +79,7 @@ struct RouteDetailView: View {
             }
         }
         .task {
-            if workout != nil, matched == nil { await match(on: RouteLibrary.all) }
+            if workout != nil, matched == nil { await match(on: RouteLibrary.rideable) }
         }
     }
 

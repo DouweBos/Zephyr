@@ -80,7 +80,8 @@ nonisolated public final class WorldMap: Sendable {
   static let reachM = 90.0
   static let cellM = 64.0
 
-  init(imported: [ClimbData] = []) {
+  /// A world of its own with these imported routes moored off it; rides use `aeolia`.
+  public init(imported: [ClimbData] = []) {
     let aeolia = RoadBuilder.junctions()
     islands = ClimbIsland.all + ClimbIsland.moored(imported, clearOf: ClimbIsland.all)
     junctions = aeolia + islands.flatMap(\.junctions)
