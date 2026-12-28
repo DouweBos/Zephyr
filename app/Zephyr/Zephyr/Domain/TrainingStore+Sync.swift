@@ -16,6 +16,11 @@ extension TrainingStore: SyncStore {
                 return try? SyncRecord(kind: .settings, id: "settings", updatedAt: changed, payload: JSONValue(encoding: profile))
             case "plan":
                 return try? SyncRecord(kind: .plan, id: plan.id, updatedAt: changed, payload: JSONValue(encoding: plan))
+            case "customWorkout":
+                guard let workout = customWorkouts.first(where: { $0.id == parts[1] }) else {
+                    return SyncRecord(kind: .customWorkout, id: parts[1], updatedAt: changed, deleted: true, payload: .null)
+                }
+                return try? SyncRecord(kind: .customWorkout, id: workout.id, updatedAt: changed, payload: JSONValue(encoding: workout))
             case "workout", "strength":
                 let kind: SyncRecord.Kind = parts[0] == "strength" ? .strength : .workout
                 guard let activity = activities.first(where: { $0.id == parts[1] }) else {
@@ -41,6 +46,9 @@ extension TrainingStore: SyncStore {
         replace(profile: pulled.profile, plan: pulled.plan, activities: activities.filter { !pulled.removed.contains($0.id) },
                 onboarded: pulled.profile.map { _ in true })
         if !pulled.incoming.isEmpty { addActivities(pulled.incoming) }
+        if !pulled.customs.isEmpty || !pulled.removedCustoms.isEmpty {
+            takeCustomWorkouts(pulled.customs, removing: pulled.removedCustoms)
+        }
         // Stamped with the record's own time, so the next push doesn't echo it back.
         changes.merge(pulled.stamps) { _, remote in remote }
         if !pulled.removed.isEmpty { refreshPlan() } else { persist() }
@@ -52,6 +60,8 @@ extension TrainingStore: SyncStore {
         var plan: TrainingPlan?
         var incoming: [Activity] = []
         var removed: Set<String> = []
+        var customs: [CustomWorkout] = []
+        var removedCustoms: Set<String> = []
         var stamps: [String: Date] = [:]
     }
 
@@ -64,6 +74,15 @@ extension TrainingStore: SyncStore {
             pulled.profile = try? record.payload.decode(AthleteProfile.self)
         case .plan:
             pulled.plan = try? record.payload.decode(TrainingPlan.self)
+        case .customWorkout:
+            if record.deleted {
+                pulled.removedCustoms.insert(record.id)
+            } else if let workout = try? record.payload.decode(CustomWorkout.self) {
+                pulled.customs.append(workout)
+            } else {
+                return
+            }
+            pulled.stamps[key] = changed
         case .workout, .strength:
             if record.deleted {
                 pulled.removed.insert(record.id)

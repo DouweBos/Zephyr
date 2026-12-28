@@ -52,3 +52,13 @@ extension PlannedSession {
         return strengthTemplate.map { "Strength · \($0.phase.title)" } ?? "Strength"
     }
 }
+
+extension SessionSwap {
+    /// What a session was before the swap, by name.
+    static func name(of kind: SessionKind) -> String {
+        switch kind {
+        case .ride(let id, _): WorkoutLibrary.template(id: id)?.name ?? "the planned ride"
+        case .strength(let id): StrengthLibrary.session(id: id)?.name ?? "strength"
+        }
+    }
+}

@@ -62,7 +62,7 @@ struct WorkoutBreakdownView: View {
         case .warmup: "Warm-up"
         case .cooldown: "Cool-down"
         case .recovery: "Recover"
-        case .steady, .interval: step.allOut ? "All out" : step.zone.name
+        case .steady, .interval: step.allOut ? "All out" : step.freeRide ? "Free ride" : step.zone.name
         }
     }
 
@@ -70,6 +70,8 @@ struct WorkoutBreakdownView: View {
         var parts = ["RPE \(range(step.rpe))"]
         if step.allOut {
             parts.append("Maximal, trainer released")
+        } else if step.freeRide {
+            parts.append("As you like, trainer released")
         } else if units == .watts, let ftp, let watts = step.watts(ftp: ftp) {
             parts.append("\(range(watts)) W")
         } else {

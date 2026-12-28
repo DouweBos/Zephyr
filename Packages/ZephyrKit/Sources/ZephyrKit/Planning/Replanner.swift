@@ -148,9 +148,16 @@ public enum Replanner {
   /// riding round it.
   public static func verdict(_ activity: Activity, for session: PlannedSession) -> Verdict {
     let tss = activity.sessionTSS ?? activity.tss ?? 0
-    if tss >= session.plannedTSS * overdoneShare, needsRecovery(activity) { return .overdone }
+    if tss >= overdoneReference(session) * overdoneShare, needsRecovery(activity) { return .overdone }
     if session.isKey, tss < session.plannedTSS * cutShortShare { return .cutShort }
     return .asPlanned
+  }
+
+  /// The load "much harder" is judged against: a custom workout swapped in is judged against the lighter of it and the
+  /// session the week was planned around, so swapping in a harder workout eases tomorrow like any hard ride.
+  static func overdoneReference(_ session: PlannedSession) -> Double {
+    guard let swap = session.swap, swap.kind == .custom else { return session.plannedTSS }
+    return min(session.plannedTSS, swap.originalTSS)
   }
 
   /// A planned ride at this share of its planned load or more, hard or long enough to need recovery, eases tomorrow.

@@ -86,7 +86,7 @@ public struct ComplianceTracker: Hashable, Sendable {
   public mutating func record(power: Double?, interval: ResolvedInterval?, target: Double?) {
     guard let interval, let target else { return }
     var entry = entries[interval.index]
-      ?? Entry(counts: interval.kind == .interval || interval.kind == .steady, allOut: interval.allOut)
+      ?? Entry(counts: (interval.kind == .interval || interval.kind == .steady) && !interval.freeRide, allOut: interval.allOut)
     entry.seconds += 1
     entry.power += power ?? 0
     entry.target += target
@@ -110,9 +110,10 @@ public struct ComplianceTracker: Hashable, Sendable {
 }
 
 extension WorkoutPlayer {
-  /// The watts the rider is asked for now: the target, or for an all-out step the effort it's expected to take.
+  /// The watts the rider is asked for now: the target, or for an all-out step the effort it's expected to take; a free
+  /// ride asks for nothing.
   public var askedWatts: Double? {
-    guard let current else { return nil }
+    guard let current, !current.freeRide else { return nil }
     if let targetWatts { return Double(targetWatts) }
     return current.target(at: position - current.startSec) * intensity
   }

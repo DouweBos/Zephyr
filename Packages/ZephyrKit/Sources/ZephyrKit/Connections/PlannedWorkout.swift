@@ -27,7 +27,7 @@ public struct PlannedWorkout: Codable, Hashable, Sendable, Identifiable {
     self.ftp = Int(ftp.rounded())
     steps = template.steps(for: variant).map { step in
       // 0 W is the Worker's open target: Garmin shows no power target and Zwift rides it free.
-      guard !step.allOut else {
+      guard !step.releasesTrainer else {
         return Step(kind: step.kind.deliveryKind, durationSec: step.durationSec, targetWattsLow: 0, targetWattsHigh: 0,
                     cadence: step.cadence)
       }
@@ -55,16 +55,23 @@ public enum ZwoWriter {
     ]
     for step in template.steps(for: variant) {
       let cadence = step.cadence.map { " Cadence=\"\($0)\"" } ?? ""
-      switch step.kind {
-      case .warmup:
-        lines.append("    <Warmup Duration=\"\(step.durationSec)\" PowerLow=\"\(f(step.powerLow))\" PowerHigh=\"\(f(step.powerHigh))\"\(cadence)/>")
-      case .cooldown:
-        lines.append("    <Cooldown Duration=\"\(step.durationSec)\" PowerLow=\"\(f(step.powerLow))\" PowerHigh=\"\(f(step.powerHigh))\"\(cadence)/>")
-      case _ where step.allOut:
-        lines.append("    <FreeRide Duration=\"\(step.durationSec)\"\(cadence)/>")
-      default:
-        lines.append("    <SteadyState Duration=\"\(step.durationSec)\" Power=\"\(f(step.target))\"\(cadence)/>")
+      let ramp = "Duration=\"\(step.durationSec)\" PowerLow=\"\(f(step.powerLow))\" PowerHigh=\"\(f(step.powerHigh))\"\(cadence)"
+      let element: String = switch step.kind {
+      case .warmup: "Warmup \(ramp)"
+      case .cooldown: "Cooldown \(ramp)"
+      case _ where step.releasesTrainer: "FreeRide Duration=\"\(step.durationSec)\"\(cadence)"
+      default: "SteadyState Duration=\"\(step.durationSec)\" Power=\"\(f(step.target))\"\(cadence)"
       }
+      guard !step.cues.isEmpty else {
+        lines.append("    <\(element)/>")
+        continue
+      }
+      // Cues become Zwift's text events, timed from the start of their step.
+      lines.append("    <\(element)>")
+      for cue in step.cues {
+        lines.append("      <textevent timeoffset=\"\(cue.offsetSec)\" message=\"\(escape(cue.text))\"/>")
+      }
+      lines.append("    </\(element.prefix { $0 != " " })>")
     }
     lines += ["  </workout>", "</workout_file>"]
     return lines.joined(separator: "\n") + "\n"

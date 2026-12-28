@@ -1,0 +1,56 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// Renders the workout builder, the swap comparison and a custom workout on the ride's card to
+/// `build/snapshots/builder/`, at Mac and iPhone widths.
+@MainActor
+struct WorkoutBuilderSnapshotTests {
+    private static func render(_ view: some View, name: String, size: CGSize, scheme: ColorScheme = .light) throws {
+        let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme))
+        host.frame = CGRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: name, in: "builder")
+    }
+
+    private static let overUnders = CustomWorkout(
+        name: "Over-unders", notation: "wu10@45-75 5@~60{Spin it up} 3x(8@95{Settle in}, 2@108, 4@55) cd8@65-40")
+
+    @Test func theBuilderRendersOnMacAndIPhone() throws {
+        let app = AppSession.mock()
+        let model = WorkoutBuilderModel(editing: Self.overUnders)
+        try Self.render(WorkoutBuilderView(model: model).environment(app), name: "builder-mac", size: CGSize(width: 720, height: 980))
+        try Self.render(WorkoutBuilderView(model: model).environment(app), name: "builder-iphone", size: CGSize(width: 390, height: 844))
+        try Self.render(WorkoutBuilderView(model: model).environment(app), name: "builder-iphone-dark", size: CGSize(width: 390, height: 844),
+                        scheme: .dark)
+    }
+
+    @Test func theSwapComparisonRenders() throws {
+        let app = AppSession.mock()
+        let vo2 = CustomWorkout(name: "VO2 fives", notation: "wu10 5x(5@112, 4@50) cd8")
+        app.training.saveCustomWorkout(vo2)
+        let session = try #require(app.training.upcoming.first { $0.kind.isRide && !$0.isKey })
+        let template = try #require(vo2.template)
+        let preview = try #require(app.training.swapPreview(template, for: session))
+        try Self.render(ScrollView { SwapComparisonCard(preview: preview).padding() }.background(Theme.background),
+                        name: "swap-comparison-iphone", size: CGSize(width: 390, height: 700))
+        try Self.render(CustomSwapSheet(session: session, selectedID: vo2.id).environment(app), name: "swap-sheet-mac",
+                        size: CGSize(width: 620, height: 900))
+    }
+
+    @Test func aCustomWorkoutRendersOnTheRideCard() throws {
+        let template = try #require(Self.overUnders.template)
+        var player = WorkoutPlayer(template: template, ftp: 260)
+        player.advance(by: 603)
+        #expect(player.cue == "Spin it up" && player.ergStatus == .freeRide)
+        let card = RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 172)
+            .padding().background(Theme.World.sky)
+        try Self.render(card, name: "ride-custom-workout", size: CGSize(width: 800, height: 260), scheme: .dark)
+    }
+}

@@ -115,6 +115,8 @@ public enum SwapAdvisor {
       week.sessions[index].durationMinutes = swap.originalMinutes
       if case .ride(let id, _) = swap.originalKind {
         week.sessions[index].isKey = WorkoutLibrary.template(id: id)?.category.isKey ?? false
+      } else {
+        week.sessions[index].isKey = false
       }
       week.sessions[index].swap = nil
     }

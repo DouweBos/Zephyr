@@ -84,7 +84,7 @@ public enum JSONValue: Codable, Hashable, Sendable {
 }
 
 public struct SyncRecord: Codable, Hashable, Sendable {
-  public enum Kind: String, Codable, Sendable { case settings, plan, workout, strength }
+  public enum Kind: String, Codable, Sendable { case settings, plan, workout, strength, customWorkout }
   public var kind: Kind
   public var id: String
   /// Milliseconds since 1970, the client's clock.

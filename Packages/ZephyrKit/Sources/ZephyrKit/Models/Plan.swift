@@ -48,13 +48,14 @@ public enum SessionStatus: String, Codable, Sendable {
 }
 
 public enum SwapKind: String, Codable, Sendable {
-  case indoor, strength, move
+  case indoor, strength, move, custom
 
   public var title: String {
     switch self {
     case .indoor: "Ride indoors"
     case .strength: "Strength instead"
     case .move: "Move to a drier day"
+    case .custom: "Your own workout"
     }
   }
 }

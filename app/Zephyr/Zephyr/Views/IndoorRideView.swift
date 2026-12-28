@@ -132,20 +132,25 @@ private struct RidingView: View {
     }
 
     private var topBar: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ride.template.name).font(.rowTitle)
-                Text("\(Format.clock(player.position)) elapsed · \(Format.clock(player.timeLeft)) to go")
-                    .font(.monoCaption)
-                    .foregroundStyle(Theme.textSecondary)
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ride.template.name).font(.rowTitle)
+                    Text("\(Format.clock(player.position)) elapsed · \(Format.clock(player.timeLeft)) to go")
+                        .font(.monoCaption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                if player.isPaused {
+                    Text("PAUSED").font(.sectionLabel).foregroundStyle(Theme.warning)
+                } else if player.isErgPaused {
+                    Text("ERG OFF").font(.sectionLabel).foregroundStyle(Theme.warning)
+                } else if player.ergStatus == .eased {
+                    Text("CADENCE LOW · ERG EASED").font(.sectionLabel).foregroundStyle(Theme.warning)
+                }
             }
-            Spacer()
-            if player.isPaused {
-                Text("PAUSED").font(.sectionLabel).foregroundStyle(Theme.warning)
-            } else if player.isErgPaused {
-                Text("ERG OFF").font(.sectionLabel).foregroundStyle(Theme.warning)
-            } else if player.ergStatus == .eased {
-                Text("CADENCE LOW · ERG EASED").font(.sectionLabel).foregroundStyle(Theme.warning)
+            if let cue = player.cue {
+                Label(cue, systemImage: "text.bubble").font(.callout.weight(.medium)).foregroundStyle(Theme.textPrimary)
             }
         }
     }
@@ -160,6 +165,8 @@ private struct RidingView: View {
     @ViewBuilder private var powerNumbers: some View {
         if player.current?.allOut == true {
             BigNumber(label: "Target", value: "All out", unit: "", color: Theme.zone(1.2))
+        } else if player.current?.freeRide == true {
+            BigNumber(label: "Target", value: "Free ride", unit: "", color: Theme.textSecondary)
         } else {
             BigNumber(label: "Target", value: player.targetWatts.map(String.init) ?? "–", unit: "W",
                       color: Theme.zone(Double(player.targetWatts ?? 0) / ride.ftp))

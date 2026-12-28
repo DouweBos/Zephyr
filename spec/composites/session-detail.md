@@ -17,7 +17,7 @@ Status: observed
 4. Rides: an Outdoor/Indoor picker, the workout profile and step list (time and watts), and for outdoor rides where to ride it and the forecast.
 5. Strength: the exercises for the rider's equipment, with sets × reps.
 6. A bottom bar with Start ride / Ride indoors now / Start strength while the session is planned.
-7. Toolbar: Share as .zwo for rides.
+7. Toolbar: Share as .zwo for rides; Swap for a custom workout while the session is planned and the rider is signed in, opening the [Workout builder](workout-builder.md)'s swap sheet.
 
 ## States
 
@@ -28,6 +28,7 @@ Status: observed
 | Planned ride | Picker, profile, steps, start bar |
 | Planned strength | Exercise list for the rider's equipment, start bar |
 | Swapped | Caution banner naming the swap and reason, with Undo |
+| Swapped for your own workout | "Your own workout instead of <planned session>.", with Undo; the detail shows your workout |
 | Completed | Green "Done" card with time, load, NP and heart rate; no start bar |
 | Completed in Zephyr | The Done card, then How it went and Time in zones ("This workout") |
 | Session gone (plan changed) | "Session not found" |
@@ -46,6 +47,7 @@ Status: observed
 
 - [Mac] [iPhone] Given a planned ride, when the user switches Outdoor/Indoor, then the steps, duration and load update and the plan keeps the choice. preview `Session detail`
 - [Mac] [iPhone] Given a swapped session, when the user taps Undo, then the original session returns. test `TodayTests.swift#weatherSwapAppliesAndUndoes`
+- [Mac] [iPhone] Given a planned session, when the user picks Swap for a custom workout, picks one of their own and taps Swap, then the session becomes it with its load and the plan reacts as the [Custom workouts](../engine/custom-workouts.md) spec says. test `WorkoutBuilderTests.swift#swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack`
 - [Mac] [iPhone] Given a ride, when the user taps Share as .zwo, then the share sheet offers the workout file in absolute watts. no coverage: share sheets aren't UI-tested
 
 ## Platform notes

@@ -89,6 +89,7 @@ struct SessionCard: View {
         case .indoor: "Moved indoors: \(swap.reason)"
         case .strength: "Swapped for strength: \(swap.reason)"
         case .move: "Moved from \(Format.relativeDay(swap.originalDate)): \(swap.reason)"
+        case .custom: "Your own workout instead of \(SessionSwap.name(of: swap.originalKind))"
         }
     }
 }

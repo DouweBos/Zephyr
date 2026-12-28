@@ -10,6 +10,8 @@ public struct WorkoutBreakdown: Hashable, Sendable {
     public let powerHigh: Double
     public let cadence: Int?
     public let allOut: Bool
+    public let freeRide: Bool
+    public let cues: [WorkoutCue]
     public let zone: Zone
     /// Borg CR10.
     public let rpe: ClosedRange<Int>
@@ -17,7 +19,7 @@ public struct WorkoutBreakdown: Hashable, Sendable {
     public let heartRate: ClosedRange<Double>?
 
     public func watts(ftp: Double) -> ClosedRange<Int>? {
-      guard !allOut else { return nil }
+      guard !allOut, !freeRide else { return nil }
       let low = Int((min(powerLow, powerHigh) * ftp).rounded())
       let high = Int((max(powerLow, powerHigh) * ftp).rounded())
       return low...high
@@ -57,7 +59,7 @@ public struct WorkoutBreakdown: Hashable, Sendable {
     let fraction = step.allOut ? 2.0 : step.isRamp ? max(step.powerLow, step.powerHigh) : step.target
     let zone = PowerZones.zone(forFraction: fraction)
     return Step(kind: step.kind, durationSec: step.durationSec, powerLow: step.powerLow, powerHigh: step.powerHigh,
-                cadence: step.cadence, allOut: step.allOut, zone: zone, rpe: rpeByZone[zone.index - 1],
+                cadence: step.cadence, allOut: step.allOut, freeRide: step.freeRide, cues: step.cues, zone: zone, rpe: rpeByZone[zone.index - 1],
                 heartRate: heartRateByZone[zone.index - 1])
   }
 

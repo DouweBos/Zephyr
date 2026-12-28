@@ -35,6 +35,7 @@ describe("sync", () => {
           rec({ kind: "settings", id: "anything", payload: { focus: "climbing" } }),
           rec({ kind: "workout", id: "w1", payload: { startDate: "2026-12-20T08:00:00Z", source: "zephyr" } }),
           rec({ kind: "strength", id: "s1", payload: { performedAt: "2026-12-21T18:00:00Z" } }),
+          rec({ kind: "customWorkout", id: "custom-1", payload: { name: "Over-unders", notation: "wu10@45-70 3x(8@95, 4@55)" } }),
         ],
       },
     });
@@ -46,6 +47,7 @@ describe("sync", () => {
     expect(db.prepare("SELECT performed_at FROM strength_logs").get()).toEqual({ performed_at: "2026-12-21T18:00:00Z" });
     const pull = await svc.call("GET", "/v1/sync?since=0", { token });
     expect(pull.json.records.map((r: { kind: string; id: string }) => `${r.kind}:${r.id}`).sort()).toEqual([
+      "customWorkout:custom-1",
       "settings:settings",
       "strength:s1",
       "workout:w1",

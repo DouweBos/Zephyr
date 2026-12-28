@@ -4,17 +4,19 @@ Every workout Zephyr can plan, filterable by category and searchable, each one r
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Workout profile](../components/workout-profile.md)<br>
+**Uses:** [Workout profile](../components/workout-profile.md), [Workout builder](workout-builder.md)<br>
 **Used by:** [Plan screen](plan-screen.md)
 
 ## Anatomy
 
 Status: observed
 
-1. Category chips: All, then the ten categories (Recovery through Sprint, then Torque and Tests).
-2. A count of workouts ("279 workouts"); each workout counts once, whatever lengths it comes in.
-3. A card per workout: category icon, name, its length range ("45m–4h") or, for a single length, duration · load, and its profile at the length closest to an hour.
-4. Workout detail: category, summary, a Length menu when it comes in several lengths; indoor duration, load, IF and peak; a large profile; Start in Zephyr Ride (Mac, signed in or out) and Ride it now ("Ride without the world" on the Mac); Your targets (FTP and threshold heart rate with Edit, and a Watts / HR or % of FTP switch); Step by step (repeats folded into "4 ×", each step with its zone colour, name, duration, RPE, watts or % of FTP, heart rate and cadence); Outdoors (how to ride it on the road and its outdoor duration); Export workout in the toolbar (a .zwo at the rider's FTP).
+1. Toolbar: New workout (plus), opening the [Workout builder](workout-builder.md).
+2. Category chips: All, then the ten categories (Recovery through Sprint, then Torque and Tests).
+3. Your workouts, when the rider has built any: a card each (name, duration · load, profile), filtered by the chips and search like the rest.
+4. A count of workouts ("279 workouts"); each workout counts once, whatever lengths it comes in.
+5. A card per workout: category icon, name, its length range ("45m–4h") or, for a single length, duration · load, and its profile at the length closest to an hour.
+6. Workout detail: category, summary, a Length menu when it comes in several lengths; indoor duration, load, IF and peak; a large profile; Start in Zephyr Ride (Mac, signed in or out) and Ride it now ("Ride without the world" on the Mac); Your targets (FTP and threshold heart rate with Edit, and a Watts / HR or % of FTP switch); Step by step (repeats folded into "4 ×", each step with its zone colour, name, duration, RPE, watts or % of FTP, heart rate and cadence); Outdoors (how to ride it on the road and its outdoor duration); Export workout in the toolbar (a .zwo at the rider's FTP); Edit a copy (catalog) or Edit (your own) in the toolbar when signed in; for your own, a Your workout card (send, Zwift folder, delete).
 
 ## States
 
@@ -27,7 +29,8 @@ Status: observed
 | Search | Workouts whose name contains the text |
 | Catalog loading | "Loading workouts" with a spinner |
 | Catalog unavailable | "Workouts need a connection the first time" and Try again |
-| Signed out | The whole catalog; workout detail without Ride it now, with Sign in to ride it; targets as % of FTP with no heart rate |
+| Your workouts | Above the count, under "Your workouts" |
+| Signed out | No Your workouts; New workout asks to sign in; the whole catalog; workout detail without Ride it now, with Sign in to ride it; targets as % of FTP with no heart rate |
 
 ## Rules
 
@@ -49,6 +52,7 @@ Status: observed
 - [Mac] Given a workout's detail, when the user clicks Start in Zephyr Ride, then Zephyr Ride opens with it ready to match to a route. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
 - [Mac] [iPhone] Given a workout in several lengths, when the user picks a length, then the numbers and profile switch to that length and Ride it now rides it. preview `Workout template`
 - [Mac] [iPhone] Given a chip, when the user taps it, then the list filters to that category. preview `Library`
+- [Mac] [iPhone] Given signed in, when the user taps New workout, then the workout builder opens; a saved workout lists under Your workouts. test `WorkoutBuilderTests.swift#aSavedWorkoutSyncsAndComesBackFromAnotherDevice`
 
 ## Platform notes
 
@@ -68,7 +72,7 @@ Status: observed
 
 ## Open questions
 
-- Should riders be able to add their own workouts? Owner: Douwe.
+- None.
 
 ## Implementations
 

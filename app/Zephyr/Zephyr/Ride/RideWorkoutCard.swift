@@ -24,7 +24,7 @@ struct RideWorkoutCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Next").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                         Text(next.label).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                        Text(player.nextTargetWatts.map { "\($0) W" } ?? "All out")
+                        Text(next.freeRide ? "Free ride" : player.nextTargetWatts.map { "\($0) W" } ?? "All out")
                             .font(.monoCaption)
                             .foregroundStyle(Theme.zone(next.target(at: 0) / ftp))
                     }
@@ -33,6 +33,9 @@ struct RideWorkoutCard: View {
                 column("Workout left", Format.clock(player.timeLeft))
             }
             WorkoutProfileView(steps: steps, position: player.position, height: 30)
+            if let cue = player.cue {
+                Label(cue, systemImage: "text.bubble").font(.callout.weight(.medium)).foregroundStyle(Theme.textPrimary)
+            }
             if let note = Self.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
         }
         .padding(Theme.Spacing.md)
@@ -52,9 +55,9 @@ struct RideWorkoutCard: View {
                     Text("ERG").font(.sectionLabel).foregroundStyle(Theme.accent).accessibilityLabel("ERG holds the target")
                 }
             }
-            Text(player.targetWatts.map { "\($0) W" } ?? "All out")
+            Text(player.targetWatts.map { "\($0) W" } ?? (player.current?.freeRide == true ? "Free ride" : "All out"))
                 .font(.metricLarge)
-                .foregroundStyle(Theme.zone(zoneFraction))
+                .foregroundStyle(player.current?.freeRide == true ? Theme.textPrimary : Theme.zone(zoneFraction))
             if let cadence = player.current?.cadence {
                 Text("\(cadence) rpm").font(.monoCaption).foregroundStyle(Theme.textSecondary)
             }
@@ -89,6 +92,7 @@ struct RideWorkoutCard: View {
         case .holding, .paused: nil
         case .off: "Riding the road"
         case .allOut: "All out: riding the road"
+        case .freeRide: "Free ride: riding the road"
         case .eased: "Cadence low: ERG eased, riding the road"
         }
     }

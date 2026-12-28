@@ -150,6 +150,46 @@ final class ConnectionsStore {
     }
     #endif
 
+    /// Destinations that take workouts and are connected, for a single workout's Send menu.
+    var workoutDestinations: [ProviderConnection] {
+        providers.filter { $0.status.isConnected && $0.capabilities.contains(.workouts) }
+    }
+
+    /// Sends one workout (a custom one, say) to a destination for today, at the rider's FTP.
+    func send(_ template: WorkoutTemplate, to id: ProviderID) async {
+        guard let provider = provider(id) else { return }
+        let session = PlannedSession(id: template.id, date: Calendar.training.startOfDay(for: .now),
+                                     kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: template.tss(for: .indoor),
+                                     durationMinutes: template.durationMinutes(for: .indoor), isKey: template.category.isKey)
+        do {
+            let results = try await provider.send([PlannedWorkout(session: session, template: template, ftp: training.ftp)])
+            lastDelivery[id] = .now
+            message = results.contains { $0.status == .sent } ? "Sent \(template.name) to \(id.name)." : "\(id.name) didn't take it."
+        } catch {
+            message = "\(id.name): \(error.localizedDescription)"
+        }
+    }
+
+    /// Writes one workout to the Zwift folder beside the plan's, under a name the plan's sync never removes.
+    @discardableResult
+    func saveToZwiftFolder(_ template: WorkoutTemplate) -> URL? {
+        guard let directory = zwiftDirectory() else {
+            message = "Zwift isn't installed (no Documents/Zwift/Workouts folder)."
+            return nil
+        }
+        let safe = template.name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
+        let url = directory.appendingPathComponent("Custom-\(safe).zwo")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try ZwoWriter.xml(for: template, ftp: training.ftp).write(to: url, atomically: true, encoding: .utf8)
+            message = "Saved \(template.name) to Zwift's workouts."
+            return url
+        } catch {
+            message = error.localizedDescription
+            return nil
+        }
+    }
+
     /// A .zwo for sharing from the iPhone (or saving anywhere on the Mac).
     func zwoFile(for session: PlannedSession) -> URL? {
         guard let template = WorkoutLibrary.template(id: session.kind.templateID) else { return nil }

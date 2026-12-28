@@ -1,7 +1,7 @@
 import type { Ctx } from "./context";
 import { HttpError, isRecord, json, readJson } from "./http";
 
-export type SyncKind = "settings" | "plan" | "workout" | "strength";
+export type SyncKind = "settings" | "plan" | "workout" | "strength" | "customWorkout";
 
 export interface SyncRecord {
   kind: SyncKind;
@@ -33,6 +33,7 @@ const KINDS: Record<SyncKind, KindSpec> = {
     ],
   },
   strength: { table: "strength_logs", extras: [{ column: "performed_at", field: "performedAt" }] },
+  customWorkout: { table: "custom_workouts", extras: [] },
 };
 
 function parseRecord(raw: unknown): SyncRecord {

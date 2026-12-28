@@ -14,6 +14,8 @@ final class TrainingStore {
     private(set) var onboarded: Bool
     private(set) var plan: TrainingPlan
     private(set) var activities: [Activity]
+    /// The rider's own workouts from the builder, newest first.
+    var customWorkouts: [CustomWorkout] = []
     /// What the last re-plan changed, shown once on Today.
     private(set) var lastChanges: [ReplanChange] = []
     private(set) var fitnessSeries: [FitnessPoint] = []
@@ -34,6 +36,8 @@ final class TrainingStore {
         onboarded = snapshot.onboarded
         activities = snapshot.activities
         changes = snapshot.changes
+        customWorkouts = snapshot.customWorkouts
+        WorkoutLibrary.register(snapshot.customWorkouts)
         estimate = CriticalPower.estimate(curve: [:])
         plan = snapshot.plan ?? TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
         recompute()
@@ -163,6 +167,13 @@ final class TrainingStore {
         persist()
     }
 
+    /// Puts a reworked week into the plan, for changes made outside this file.
+    func update(_ week: TrainingWeek) {
+        plan.update(week)
+        markChanged("plan", plan.id)
+        persist()
+    }
+
     func revertSwap(session: PlannedSession) {
         guard var week = week(containing: session) else { return }
         week = SwapAdvisor.revert(session.id, in: week)
@@ -281,7 +292,8 @@ final class TrainingStore {
     }
 
     func persist() {
-        store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: plan, activities: activities, changes: changes))
+        store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: plan, activities: activities, changes: changes,
+                                 customWorkouts: customWorkouts))
     }
 
     /// Replaces local state wholesale, for sync pulls and the mock session.

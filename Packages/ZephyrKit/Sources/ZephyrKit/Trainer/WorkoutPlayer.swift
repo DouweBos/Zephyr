@@ -11,6 +11,25 @@ public struct ResolvedInterval: Hashable, Sendable, Identifiable {
   public let cadence: Int?
   /// Ridden all out: the trainer is released and the watts are only the expected effort.
   public let allOut: Bool
+  /// A free ride: the trainer is released, nothing is asked and the watts are only the expected effort.
+  public let freeRide: Bool
+  public let cues: [WorkoutCue]
+
+  public init(
+    index: Int, startSec: Int, durationSec: Int, kind: StepKind, lowWatts: Double, highWatts: Double, cadence: Int?,
+    allOut: Bool, freeRide: Bool = false, cues: [WorkoutCue] = []
+  ) {
+    self.index = index
+    self.startSec = startSec
+    self.durationSec = durationSec
+    self.kind = kind
+    self.lowWatts = lowWatts
+    self.highWatts = highWatts
+    self.cadence = cadence
+    self.allOut = allOut
+    self.freeRide = freeRide
+    self.cues = cues
+  }
 
   public var id: Int { index }
   public var endSec: Int { startSec + durationSec }
@@ -28,7 +47,7 @@ public struct ResolvedInterval: Hashable, Sendable, Identifiable {
     case .cooldown: "Cool-down"
     case .recovery: "Recover"
     case .interval: "Interval"
-    case .steady: "Steady"
+    case .steady: freeRide ? "Free ride" : "Steady"
     }
   }
 }
@@ -51,7 +70,7 @@ public struct WorkoutPlayer: Sendable {
       defer { start += step.durationSec }
       return ResolvedInterval(index: index, startSec: start, durationSec: step.durationSec, kind: step.kind,
                               lowWatts: step.powerLow * ftp, highWatts: step.powerHigh * ftp, cadence: step.cadence,
-                              allOut: step.allOut)
+                              allOut: step.allOut, freeRide: step.freeRide, cues: step.cues)
     }
     endsOnFailure = template.test?.endsOnFailure ?? false
   }
@@ -103,8 +122,18 @@ public struct WorkoutPlayer: Sendable {
 
   /// The workout's target now, scaled by the intensity; nil on an all-out step. Shown whether or not ERG holds it.
   public var targetWatts: Int? {
-    guard let current, !current.allOut else { return nil }
+    guard let current, !current.allOut, !current.freeRide else { return nil }
     return Int((current.target(at: position - current.startSec) * intensity).rounded())
+  }
+
+  /// How long a cue stays up after it's reached.
+  public static let cueSeconds = 10
+
+  /// The cue to show now: the latest one the current interval has reached, for `cueSeconds` after it.
+  public var cue: String? {
+    guard let current else { return nil }
+    let offset = position - current.startSec
+    return current.cues.last { $0.offsetSec <= offset && offset < $0.offsetSec + Self.cueSeconds }?.text
   }
 
   /// What ERG holds: the target, or nil while paused, ERG is off, the step is all out or cadence has collapsed.
@@ -114,11 +143,12 @@ public struct WorkoutPlayer: Sendable {
   }
 
   /// Why ERG is or isn't holding the target, for the ride's views.
-  public enum ErgStatus: Hashable, Sendable { case holding, paused, off, allOut, eased }
+  public enum ErgStatus: Hashable, Sendable { case holding, paused, off, allOut, freeRide, eased }
 
   public var ergStatus: ErgStatus {
     if isPaused { return .paused }
     if current?.allOut == true { return .allOut }
+    if current?.freeRide == true { return .freeRide }
     if isErgPaused { return .off }
     return isErgEased ? .eased : .holding
   }
@@ -165,7 +195,7 @@ public struct WorkoutPlayer: Sendable {
       return ResolvedInterval(index: interval.index, startSec: interval.startSec + (interval.index > index ? seconds : 0),
                               durationSec: interval.durationSec + (interval.index == index ? seconds : 0), kind: interval.kind,
                               lowWatts: interval.lowWatts, highWatts: interval.highWatts, cadence: interval.cadence,
-                              allOut: interval.allOut)
+                              allOut: interval.allOut, freeRide: interval.freeRide, cues: interval.cues)
     }
   }
 

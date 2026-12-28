@@ -9,6 +9,7 @@ import ZephyrKit
 struct SessionDetailView: View {
     @Environment(AppSession.self) private var app
     let sessionID: String
+    @State private var swapping: PlannedSession?
 
     private var training: TrainingStore { app.training }
 
@@ -46,6 +47,7 @@ struct SessionDetailView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar { toolbar(session) }
+                .sheet(item: $swapping) { CustomSwapSheet(session: $0).sheetFrame(width: 560, height: 640) }
             } else {
                 EmptyStateView(systemImage: "calendar.badge.exclamationmark", title: "Session not found",
                                subtitle: "The plan changed since this was opened.")
@@ -76,7 +78,9 @@ struct SessionDetailView: View {
     }
 
     private func swapBanner(_ session: PlannedSession, _ swap: SessionSwap) -> some View {
-        Banner(symbol: "arrow.triangle.swap", message: "\(swap.kind.title) because of \(swap.reason).",
+        Banner(symbol: "arrow.triangle.swap", message: swap.kind == .custom
+                   ? "Your own workout instead of \(SessionSwap.name(of: swap.originalKind))."
+                   : "\(swap.kind.title) because of \(swap.reason).",
                tone: .caution, actionTitle: "Undo", action: {
                    training.revertSwap(session: session)
                    Haptics.play(.tap)
@@ -119,6 +123,13 @@ struct SessionDetailView: View {
 
     @ToolbarContentBuilder
     private func toolbar(_ session: PlannedSession) -> some ToolbarContent {
+        if session.status == .planned, app.isSignedIn {
+            ToolbarItem(placement: .secondaryAction) {
+                Button { swapping = session } label: {
+                    Label("Swap for a custom workout", systemImage: "rectangle.2.swap")
+                }
+            }
+        }
         if session.kind.isRide, let file = app.connections.zwoFile(for: session) {
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: file) { Label("Share as .zwo", systemImage: "square.and.arrow.up") }

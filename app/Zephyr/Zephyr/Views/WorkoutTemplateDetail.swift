@@ -12,6 +12,8 @@ struct WorkoutTemplateDetail: View {
     @Environment(AppSession.self) private var app
     @State private var template: WorkoutTemplate
     @State private var units: WorkoutBreakdownView.Units = .watts
+    @State private var builder: WorkoutBuilderModel?
+    @Environment(\.dismiss) private var dismiss
 
     init(template: WorkoutTemplate) {
         _template = State(initialValue: template)
@@ -25,6 +27,9 @@ struct WorkoutTemplateDetail: View {
                 header
                 WorkoutProfileView(steps: template.steps, height: 120).card()
                 rideButtons
+                if template.isCustom, app.isSignedIn {
+                    CustomWorkoutActions(template: template) { dismiss() }
+                }
                 targets
                 steps
                 outdoors
@@ -42,6 +47,28 @@ struct WorkoutTemplateDetail: View {
                     Label("Export workout", systemImage: "square.and.arrow.up")
                 }
             }
+            if app.isSignedIn {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button(action: edit) {
+                        Label(template.isCustom ? "Edit" : "Edit a copy", systemImage: "square.and.pencil")
+                    }
+                }
+            }
+        }
+        .sheet(item: $builder) { model in
+            WorkoutBuilderView(model: model) { saved in
+                if let edited = saved.template { template = edited }
+            }
+            .sheetFrame(width: 620, height: 720)
+        }
+    }
+
+    /// Your own workout opens as it is; a catalog one as a copy that becomes yours.
+    private func edit() {
+        if template.isCustom, let workout = app.training.customWorkout(id: template.id) {
+            builder = WorkoutBuilderModel(editing: workout)
+        } else {
+            builder = WorkoutBuilderModel(copying: template)
         }
     }
 

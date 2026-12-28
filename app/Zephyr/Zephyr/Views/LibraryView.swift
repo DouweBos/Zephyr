@@ -1,7 +1,8 @@
 // Views/LibraryView.swift
 // Zephyr
 //
-// Every workout Zephyr can plan, by category, to browse or ride on its own. One card per workout; lengths are picked in its detail.
+// Every workout Zephyr can plan, by category, to browse or ride on its own, with the rider's own workouts first.
+// One card per workout; lengths are picked in its detail.
 
 import SwiftUI
 import ZephyrKit
@@ -16,18 +17,26 @@ struct LibraryContent: View {
     @Environment(AppSession.self) private var app
     @State private var category: WorkoutCategory?
     @State private var query = ""
+    @State private var builder: WorkoutBuilderModel?
 
-    private var templates: [WorkoutTemplate] {
-        WorkoutLibrary.families.filter { template in
-            (category == nil || template.category == category)
-                && (query.isEmpty || template.name.localizedCaseInsensitiveContains(query))
-        }
+    private var templates: [WorkoutTemplate] { WorkoutLibrary.families.filter(matches) }
+    private var custom: [WorkoutTemplate] { app.isSignedIn ? app.training.customTemplates.filter(matches) : [] }
+
+    private func matches(_ template: WorkoutTemplate) -> Bool {
+        (category == nil || template.category == category)
+            && (query.isEmpty || template.name.localizedCaseInsensitiveContains(query))
     }
 
     var body: some View {
         CatalogGate { list }
             .background(Theme.background)
             .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: newWorkout) { Label("New workout", systemImage: "plus") }
+                }
+            }
+            .sheet(item: $builder) { WorkoutBuilderView(model: $0).sheetFrame(width: 620, height: 720) }
     }
 
     private var list: some View {
@@ -37,6 +46,15 @@ struct LibraryContent: View {
                     HStack(spacing: Theme.Spacing.sm) {
                         chip(nil, title: "All")
                         ForEach(WorkoutCategory.allCases) { chip($0, title: $0.title) }
+                    }
+                }
+                if !custom.isEmpty {
+                    Text("YOUR WORKOUTS").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                    ForEach(custom) { template in
+                        NavigationLink { WorkoutTemplateDetail(template: template) } label: {
+                            TemplateRow(template: template)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 Text("\(templates.count) workouts")
@@ -55,6 +73,12 @@ struct LibraryContent: View {
         }
         .id(app.catalog.version)
         .searchable(text: $query, prompt: "Search workouts")
+    }
+
+    /// Your own workouts are personal: signed out, the button asks you to sign in first.
+    private func newWorkout() {
+        guard app.isSignedIn else { return app.showsSignIn = true }
+        builder = WorkoutBuilderModel()
     }
 
     private func chip(_ value: WorkoutCategory?, title: String) -> some View {
@@ -96,6 +120,9 @@ private struct TemplateRow: View {
 
     /// A range for workouts that come in several lengths, else the one duration and its load.
     private var durations: String {
+        guard !template.isCustom else {
+            return "\(Format.minutes(template.durationMinutes(for: .indoor))) · \(Format.tss(template.tss(for: .indoor)))"
+        }
         let lengths = WorkoutLibrary.lengths(of: template.family)
         guard let first = lengths.first, let last = lengths.last, lengths.count > 1 else {
             return "\(Format.minutes(template.durationMinutes())) · \(Format.tss(template.tss()))"

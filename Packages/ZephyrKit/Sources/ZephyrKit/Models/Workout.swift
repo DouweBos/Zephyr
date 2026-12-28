@@ -82,6 +82,17 @@ public enum StepKind: String, Codable, Sendable {
   }
 }
 
+/// A line of text shown to the rider `offsetSec` into a step, like Zwift's text events.
+public struct WorkoutCue: Codable, Hashable, Sendable {
+  public var offsetSec: Int
+  public var text: String
+
+  public init(offsetSec: Int = 0, text: String) {
+    self.offsetSec = offsetSec
+    self.text = text
+  }
+}
+
 /// One block of a workout. Power is a fraction of FTP; warm-ups and cool-downs ramp from `powerLow` to `powerHigh`.
 public struct WorkoutStep: Codable, Hashable, Sendable {
   public var kind: StepKind
@@ -91,9 +102,13 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
   public var cadence: Int?
   /// Ridden all out with the trainer released; the power is only the expected effort, for load and the profile.
   public var allOut: Bool
+  /// Ridden as the rider likes with the trainer released; the power is only the expected effort, for load and the profile.
+  public var freeRide: Bool
+  public var cues: [WorkoutCue]
 
   public init(
-    kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil, allOut: Bool = false
+    kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil, allOut: Bool = false,
+    freeRide: Bool = false, cues: [WorkoutCue] = []
   ) {
     self.kind = kind
     self.durationSec = durationSec
@@ -101,9 +116,11 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     self.powerHigh = powerHigh ?? powerLow
     self.cadence = cadence
     self.allOut = allOut
+    self.freeRide = freeRide
+    self.cues = cues
   }
 
-  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut }
+  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut, freeRide, cues }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -113,8 +130,12 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     powerHigh = try container.decode(Double.self, forKey: .powerHigh)
     cadence = try container.decodeIfPresent(Int.self, forKey: .cadence)
     allOut = try container.decodeIfPresent(Bool.self, forKey: .allOut) ?? false
+    freeRide = try container.decodeIfPresent(Bool.self, forKey: .freeRide) ?? false
+    cues = try container.decodeIfPresent([WorkoutCue].self, forKey: .cues) ?? []
   }
 
+  /// No ERG target: the trainer is released for an all-out effort or a free ride.
+  public var releasesTrainer: Bool { allOut || freeRide }
   public var isRamp: Bool { kind == .warmup || kind == .cooldown }
   /// The ERG target: the middle of the range (ramps are handled per second by the player).
   public var target: Double { (powerLow + powerHigh) / 2 }
@@ -148,11 +169,15 @@ public struct WorkoutTemplate: Codable, Hashable, Sendable, Identifiable {
     self.isLongRide = isLongRide
   }
 
-  /// Indoor endurance is denser than outdoor (no coasting), so long steady blocks are trimmed by a quarter.
+  /// The rider's own workout from the builder, not the catalog's.
+  public var isCustom: Bool { CustomWorkout.isCustom(id) }
+
+  /// Indoor endurance is denser than outdoor (no coasting), so long steady blocks are trimmed by a quarter; a custom
+  /// workout is ridden as the rider wrote it.
   public func steps(for variant: RideVariant) -> [WorkoutStep] {
     switch variant {
     case .indoor:
-      guard category == .endurance || category == .recovery else { return steps }
+      guard category == .endurance || category == .recovery, !isCustom else { return steps }
       return steps.map { step in
         guard step.kind == .steady, step.durationSec >= 20 * 60 else { return step }
         var trimmed = step

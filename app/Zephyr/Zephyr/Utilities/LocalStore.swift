@@ -14,6 +14,29 @@ struct LocalSnapshot: Codable {
     var activities: [Activity]
     /// When each synced record last changed here, keyed `kind:id`.
     var changes: [String: Date]
+    var customWorkouts: [CustomWorkout] = []
+
+    init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, activities: [Activity], changes: [String: Date],
+         customWorkouts: [CustomWorkout] = []) {
+        self.profile = profile
+        self.onboarded = onboarded
+        self.plan = plan
+        self.activities = activities
+        self.changes = changes
+        self.customWorkouts = customWorkouts
+    }
+
+    private enum CodingKeys: String, CodingKey { case profile, onboarded, plan, activities, changes, customWorkouts }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try container.decode(AthleteProfile.self, forKey: .profile)
+        onboarded = try container.decode(Bool.self, forKey: .onboarded)
+        plan = try container.decodeIfPresent(TrainingPlan.self, forKey: .plan)
+        activities = try container.decode([Activity].self, forKey: .activities)
+        changes = try container.decode([String: Date].self, forKey: .changes)
+        customWorkouts = try container.decodeIfPresent([CustomWorkout].self, forKey: .customWorkouts) ?? []
+    }
 
     static let empty = LocalSnapshot(profile: AthleteProfile(), onboarded: false, plan: nil, activities: [], changes: [:])
 }

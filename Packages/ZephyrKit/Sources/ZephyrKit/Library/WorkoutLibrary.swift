@@ -57,7 +57,20 @@ public enum WorkoutLibrary {
   /// One template per workout, the length closest to an hour, in library order.
   public static var families: [WorkoutTemplate] { current.families }
 
-  public static func template(id: String) -> WorkoutTemplate? { current.byID[id] }
+  public static func template(id: String) -> WorkoutTemplate? { current.byID[id] ?? custom.withLock { $0[id] } }
+
+  /// The rider's own workouts: found by id like any other, never picked by the planner or listed with the catalog's.
+  private static let custom = Mutex([String: WorkoutTemplate]())
+
+  /// Adds or replaces custom workouts; one that doesn't parse is left out.
+  public static func register(_ workouts: [CustomWorkout]) {
+    let templates = workouts.compactMap(\.template)
+    custom.withLock { all in for template in templates { all[template.id] = template } }
+  }
+
+  public static func unregister(id: String) {
+    _ = custom.withLock { $0.removeValue(forKey: id) }
+  }
 
   public static func templates(in category: WorkoutCategory) -> [WorkoutTemplate] {
     all.filter { $0.category == category }

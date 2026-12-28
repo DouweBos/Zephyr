@@ -22,7 +22,7 @@ struct WorkoutProfileView: View {
                 HStack(alignment: .bottom, spacing: 1) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                         StepShape(low: step.powerLow / ceiling, high: step.powerHigh / ceiling)
-                            .fill(Theme.zone(step.target).opacity(isPast(step) ? 0.45 : 1))
+                            .fill((step.freeRide ? Theme.textSecondary.opacity(0.4) : Theme.zone(step.target)).opacity(isPast(step) ? 0.45 : 1))
                             .frame(width: max(1, width * Double(step.durationSec) / Double(total) - 1))
                     }
                 }
