@@ -190,7 +190,7 @@ public enum Replanner {
     session.note = note
   }
 
-  static func name(of session: PlannedSession) -> String {
+  public static func name(of session: PlannedSession) -> String {
     switch session.kind {
     case .ride(let id, _): WorkoutLibrary.template(id: id)?.name ?? "the session"
     case .strength(let id): StrengthLibrary.session(id: id)?.name ?? "strength"

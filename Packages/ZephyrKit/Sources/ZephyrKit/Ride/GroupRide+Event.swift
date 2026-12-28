@@ -35,10 +35,24 @@ nonisolated public struct LineResult: Hashable, Sendable, Identifiable {
   public internal(set) var top: [Scorer]
   public var id: String { key }
 
+  public init(key: String, name: String, kind: Segment.Kind, lap: Int, top: [Scorer]) {
+    self.key = key
+    self.name = name
+    self.kind = kind
+    self.lap = lap
+    self.top = top
+  }
+
   public struct Scorer: Hashable, Sendable {
     public let name: String
     public let points: Int
     public let isYou: Bool
+
+    public init(name: String, points: Int, isYou: Bool) {
+      self.name = name
+      self.points = points
+      self.isYou = isYou
+    }
   }
 
   public var yours: Scorer? { top.first(where: \.isYou) }

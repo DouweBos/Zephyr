@@ -1,0 +1,102 @@
+import Foundation
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+/// Events in Zephyr Ride: the pen and the gun, the field, a race ridden to the line, and what's saved.
+@MainActor
+struct RideEventTests {
+    private func race(laps: Int = 1, field: Int = 12) -> RideEvent {
+        RideEvent(id: "test-race", kind: .race, name: "Harbour Crit City", start: .now.addingTimeInterval(300), routeID: "harbour-crit",
+                  laps: laps, fieldSize: field)
+    }
+
+    /// Rides `ride` at `watts` until it's past the line or `seconds` run out.
+    private func ride(_ ride: ZephyrRideSession, watts: Double, seconds: Int, trainer: MockTrainer) {
+        trainer.simulate(power: watts)
+        let start = Date.now
+        for k in 1...(seconds * 20) {
+            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
+            if ride.eventFinishedSec != nil, ride.recorder.seconds > (ride.eventFinishedSec ?? 0) + 5 { break }
+        }
+    }
+
+    @Test func thePenHoldsTheRideUntilTheGun() throws {
+        let app = AppSession.mock()
+        app.joinEvent(race(), penSeconds: 30)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        #expect(ride.isInPen && ride.event?.kind == .race)
+        ride.start()
+        ride.noticePedalling()
+        #expect(ride.phase == .ready)
+        ride.penSeconds = 0
+        ride.start()
+        #expect(ride.phase == .riding)
+        #expect(ride.group.riders.count == 13 && ride.group.run?.isRace == true)
+        app.closeZephyrRide()
+    }
+
+    @Test func aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.joinEvent(race(), penSeconds: 0)
+        let session = try #require(app.zephyrRide)
+        session.worldLoading(.ready)
+        session.start()
+        ride(session, watts: app.training.ftp * 1.1, seconds: 900, trainer: trainer)
+        #expect(session.eventFinishedSec != nil)
+        #expect(session.racePosition?.finished == true)
+        session.finish()
+        let activity = try #require(session.savedActivity)
+        let result = try #require(activity.eventResult)
+        #expect(activity.name == "Harbour Crit City")
+        #expect(result.place != nil && result.fieldSize == 13 && result.rows.contains(where: \.isYou))
+        // A lap for the roll-out and one for the race to the line.
+        #expect(activity.laps.count >= 2)
+        let decoded = try JSONDecoder.zephyr.decode(Activity.self, from: JSONEncoder.zephyr.encode(activity))
+        #expect(decoded.eventResult == result)
+        #expect(!FITEncoder.encode(activity).isEmpty)
+    }
+
+    @Test func aStandInRideCountsAsItsPlannedSession() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let planned = try #require(app.plannedRideThisWeek)
+        let event = race()
+        let route = try #require(event.route)
+        app.startZephyrRide(route: route, startM: 0, event: event)
+        let session = try #require(app.zephyrRide)
+        session.worldLoading(.ready)
+        session.openPen(seconds: 0, session: planned)
+        ride(session, watts: 250, seconds: 90, trainer: trainer)
+        session.finish()
+        #expect(session.savedActivity?.plannedSessionID == planned.id)
+    }
+
+    @Test func aGroupWorkoutRidesItsWorkoutInERGWithABigField() throws {
+        let app = AppSession.mock()
+        let template = try #require(WorkoutLibrary.templates(in: .sweetSpot).first)
+        let event = RideEvent(id: "gw", kind: .groupWorkout, name: template.name, start: .now, routeID: "polder-ring", laps: 2,
+                              workoutID: template.id, fieldSize: 30)
+        app.joinEvent(event, penSeconds: 0)
+        let session = try #require(app.zephyrRide)
+        #expect(session.template?.id == template.id)
+        #expect(session.isErg && session.group.ridesYourWorkout)
+        #expect(session.group.riders.count == 31 && session.group.drawn.count == GroupRide.maxBots)
+        #expect(session.group.pacePartner == nil)
+        app.closeZephyrRide()
+    }
+
+    @Test func theCalendarOffersThePlannedSessionAsAGroupWorkout() throws {
+        let app = AppSession.mock()
+        // Fitness tests are ridden alone, so a session that isn't one.
+        let session = try #require(app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.rideTemplate?.test == nil })
+        let template = try #require(session.rideTemplate)
+        let events = EventSchedule.events(on: session.date, planned: (session, template))
+        let mine = events.filter { $0.sessionID == session.id }
+        #expect(mine.allSatisfy { $0.workoutID == template.id })
+        let fit = EventPlanner.fit(try #require(mine.first), sessions: [session], ftp: app.training.ftp, kg: app.training.profile.weightKg)
+        #expect(fit.verdict == .ridesSession(session))
+    }
+}

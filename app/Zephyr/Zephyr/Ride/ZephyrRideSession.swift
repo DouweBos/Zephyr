@@ -98,6 +98,18 @@ final class ZephyrRideSession {
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
     /// The world's hour, weather and sound; scenery only, never resistance or speed.
     let conditions: RideConditions
+    /// The event this ride is (its pen, field and results), and the planned session a race or group ride stands in for.
+    let event: RideEvent?
+    @ObservationIgnored var eventSession: PlannedSession?
+    /// Seconds left in the pen before the gun; nil outside one.
+    var penSeconds: Double?
+    /// Your race position and the last sprint or KOM line's points, once a second.
+    var racePosition: RacePosition?
+    var lineBanner: LineResult?
+    @ObservationIgnored var lineShownAt = 0.0
+    @ObservationIgnored var eventLapsMarked = 0
+    /// When you crossed the event's line, on the ride's clock.
+    var eventFinishedSec: Int?
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
@@ -108,7 +120,8 @@ final class ZephyrRideSession {
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
-         world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now) {
+         world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
+         event: RideEvent? = nil) {
         self.route = freeRide?.route ?? route
         self.freeRide = freeRide
         self.workout = workout
@@ -125,8 +138,11 @@ final class ZephyrRideSession {
         startDistance = startM ?? workout?.startM ?? 0
         distance = startDistance
         let road = freeRide?.route ?? route
-        group = GroupRide(seed: Self.seed(for: road.id, on: day), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance,
-                          isLoop: road.isLoop, partner: partner)
+        self.event = event
+        let kg = profile.weightKg, from = startDistance
+        group = event.map { GroupRide(event: $0, route: road, yourKg: kg, yourFTP: ftp, at: from, seed: Self.seed(for: $0.id, on: day)) }
+            ?? GroupRide(seed: Self.seed(for: road.id, on: day), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance,
+                         isLoop: road.isLoop, partner: partner)
         // On a pace partner the workout is ridden on their wheel over the road (SIM), not held in ERG.
         group.ridesYourWorkout = template != nil && partner == nil
         standings = group.standings()
@@ -194,7 +210,8 @@ final class ZephyrRideSession {
     }
 
     func start() {
-        guard phase == .ready else { return }
+        // An event goes at the gun, not at the first pedal stroke.
+        guard phase == .ready, (penSeconds ?? 0) <= 0 else { return }
         guard isWorldReady else {
             startsWhenReady = true
             return
@@ -254,6 +271,7 @@ final class ZephyrRideSession {
         standings = group.standings()
         partner = group.partnerStatus
         refreshSegments()
+        refreshEvent()
         announce()
         // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
         if var player, !player.isFinished {
@@ -331,8 +349,9 @@ final class ZephyrRideSession {
         release()
         phase = .finished
         guard recorder.seconds >= 60 else { return }
-        var activity = recorder.activity(name: workoutPart?.template.name ?? route.name, sessionID: plannedSession?.id, ftp: ftp,
-                                         profile: profile)
+        var activity = recorder.activity(name: event?.name ?? workoutPart?.template.name ?? route.name,
+                                         sessionID: plannedSession?.id ?? eventSession?.id, ftp: ftp, profile: profile)
+        activity.eventResult = eventResult()
         activity.distanceM = ridden
         activity.elevationM = climbed
         if freeRide == nil { activity.routeID = route.id }

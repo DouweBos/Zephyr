@@ -1,0 +1,91 @@
+# Ride events
+
+Zwift-style events in Zephyr Ride, for one rider and a field of bots: a calendar with something starting every half hour (group rides, group workouts, races), offered against today's plan, then the pen, the race, the finish and the results. The model behind it is [Events](../engine/events.md).
+
+**Level:** composite<br>
+**Leads:** Mac<br>
+**Uses:** [Events](../engine/events.md), [Workout profile](../components/workout-profile.md), [Ride simulation](../engine/ride-simulation.md)<br>
+**Used by:** [Zephyr Ride](zephyr-ride.md), [Today screen](today-screen.md)
+
+## Anatomy
+
+Status: observed
+
+1. **Events in the route picker** (under the waiting workout, above Free ride): "Events" with "Group rides, workouts and races, every half hour".
+   - First the plan's offers, as cards: today's session as a group workout ("Today's session, together" · "Ride VO2 Max 4×4 with 32 others at 18:30"), then races or group rides that can stand in for it ("Stands in for Threshold 2×20"), each with when its pen opens.
+   - Then a list of the next six starts (All today shows the rest): the time, the kind's symbol, the name, the kind, route, laps and lap length, the leader's W/kg for a group ride, the expected minutes and TSS, a badge for how it sits with the plan ("Your session", "Stands in", "Hard on an easy day" in amber) and its status ("Pen opens in 25 min", "Pen open, starts in 6 min", "Under way, join late", "Under way").
+2. **Event detail:** the kind, "Harbour Crit City at 18:30", a line about the field (a race's riders, most in your category, a neutral roll-out, sprint and KOM points, a finish; a group ride's leader and their W/kg; a group workout's ERG), the route's profile and surface strip with its laps, the workout's profile for a group workout, the expected time, load and intensity, how it sits with the plan (green: today's session, or close enough to stand in for it; amber: each warning, such as "A race is a hard session and today is Endurance: the plan reads it as overdone." and "Tomorrow's ride will ease after it, as after any hard ride."), and Join ("Join anyway" with warnings) once the pen is open, or when it opens.
+3. **The pen:** the ride opens with the field lined up at the start and a card in the middle: "In the pen" (or "Waiting to start"), the name, laps, distance, riders, your category or the leader's W/kg, the countdown to the gun and "Warm up here: the clock starts at the gun, after a neutral roll-out." The start button is hidden; pedalling doesn't start the clock.
+4. **Riding a race:** the ride's own HUD (numbers, group list, minimap, profile; [Zephyr Ride](zephyr-ride.md)) plus a race card in the right column: "RACE" and your place ("9th of 39"), the gap to the leader and the distance to go with a bar, "Dropped: the bunch is 6 s up the road" in amber when you've lost it, the race's groups front to back (Breakaway, Chase, Bunch, Dropped) with their size and gap, yours lit, and your sprint and KOM points once you have some.
+5. **Line banner:** at each sprint or KOM line, for 8 s at the top: the line's name and lap in its colour, the first three with their points, and "You took 2nd: 8 points" when you scored.
+6. **Finish:** for 20 s after your line, the race card gives way to a finish card: "Finished", "4th of 31", "3rd of 22 in C", your time, the gap and your points, and the top five so far. A group ride's finish says "Done with the group". The ride rides on until you end it.
+7. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
+8. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
+
+## States
+
+Status: observed
+
+| Aspect | State | What shows |
+| ------ | ----- | ---------- |
+| Plan | Planned ride today | Its group workouts first, then stand-ins, as offer cards |
+| Plan | Rest day or signed out | No offer cards; the list only, with "Today is a rest day" in a detail's warnings |
+| Plan | Race on an easy day | "Hard on an easy day" in the list; the detail's warnings and "Join anyway" |
+| Calendar | Pen not open | Status "Pen opens in …"; the detail says when, no Join |
+| Calendar | Pen open | Status "Pen open, starts in …"; Join |
+| Calendar | Group ride or workout started under 10 min ago | "Under way, join late"; Join drops you in with the field |
+| Calendar | Race started | "Under way"; closed |
+| Calendar | Day's last start passed | "That's all for today: the calendar starts again at 06:00." |
+| Ride | In the pen | Countdown card; no start button |
+| Ride | Racing in the bunch | Race card with Bunch lit |
+| Ride | Dropped | The amber dropped line; your group shown as Dropped |
+| Ride | Line just crossed | Line banner for 8 s |
+| Ride | Over the line | Finish card for 20 s, then the race card reads Finished |
+| Ride | Group workout | The workout card in ERG, as any workout; the group list shows the nearest of the field |
+
+## Rules
+
+Status: observed
+
+- [Mac] Given today's calendar, when the route picker shows, then the plan's offers come first and the next six starts follow with their load and status. preview `Events calendar`
+- [Mac] [iPhone] Given a planned session that isn't a test, when the calendar is worked out, then its category's group workouts ride it and it's offered as today's session. test `RideEventTests.swift#theCalendarOffersThePlannedSessionAsAGroupWorkout`
+- [Mac] Given an event's pen, when the rider pedals or presses Space, then nothing starts until the countdown reaches the gun. test `RideEventTests.swift#thePenHoldsTheRideUntilTheGun`, preview `Event pen`
+- [Mac] Given a race under way, when the HUD refreshes, then the race card shows your place, the gaps, the groups and your points. preview `Race position`
+- [Mac] Given a sprint or KOM line crossed, when its points are given, then the line banner shows them for 8 s. preview `Line and finish`
+- [Mac] Given a race ridden over the line, when the ride is saved, then the activity carries the event's name and result and laps for the roll-out and the race, and the FIT file has them. test `RideEventTests.swift#aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps`, preview `Event result`
+- [Mac] Given a race or group ride standing in for a planned session, when it's saved, then it counts as that session. test `RideEventTests.swift#aStandInRideCountsAsItsPlannedSession`
+- [Mac] Given a group workout, when it's joined, then the workout rides in ERG with the whole field riding it, the world drawing the fifteen nearest. test `RideEventTests.swift#aGroupWorkoutRidesItsWorkoutInERGWithABigField`
+- [Mac] [iPhone] Given today's events, when Today shows, then the plan's offers (or the next starts) show in their card; the iPhone's are read-only. preview `Today's events`
+
+## Interactions
+
+Status: observed
+
+- [Mac] Given an event row or offer, when the user clicks it, then its detail opens. preview `Event detail`
+- [Mac] Given an event whose pen is open, when the user clicks Join (or Join anyway), then Zephyr Ride opens in its pen; a group ride or workout under way joins at once. test `RideEventTests.swift#thePenHoldsTheRideUntilTheGun`
+- [Mac] Given `-ZephyrEvent next-race|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort. no coverage: a launch flag, driven by hand and in the live checks
+
+## Platform notes
+
+Status: observed
+
+- **iPhone:** no Zephyr Ride of its own, so no joining. Today's card shows the same calendar read-only, worked out on the phone from the day and its plan, with no change to the companion's protocol. During an event ridden on the Mac, the companion shows the ride as any other (its rider list and numbers); the race card, pen and results aren't on the phone yet.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      | Calendar, joining, the pen, the race HUD, finish and results |
+| iPhone   | Drift      | Today's events card only, read-only; the companion doesn't show the pen, race card or results yet |
+
+## Open questions
+
+- The finish line isn't drawn in the world (Zephyr World or the flat view's map); the HUD counts down the distance instead. A banner across the road at the line, and the pen's start arch. Owner: Douwe.
+- The companion's protocol could carry the race position and results so the phone shows the race card during an event. Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
+- iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`

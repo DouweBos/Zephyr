@@ -53,6 +53,16 @@ enum LaunchOptions {
         nil
         #endif
     }
+    /// `-ZephyrEvent next-race|next-group-ride|next-group-workout|<event id>` joins that event of Zephyr Ride's calendar.
+    static var event: String? { defaults.string(forKey: "ZephyrEvent") }
+    /// `-ZephyrEventPenS <seconds>` (Debug, mock only): the pen counts down this long instead of to the real start.
+    static var eventPenSeconds: Double? {
+        #if DEBUG
+        isMock ? (defaults.object(forKey: "ZephyrEventPenS") == nil ? 20 : defaults.double(forKey: "ZephyrEventPenS")) : nil
+        #else
+        nil
+        #endif
+    }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.

@@ -4,7 +4,7 @@ The first tab: how ready the rider is, what to ride today, what the forecast mea
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Readiness card](../components/readiness-card.md), [Session card](../components/session-card.md), [Weather swap card](../components/weather-swap-card.md), [Block progress card](../components/block-progress-card.md), [Week progress card](../components/week-progress-card.md), [Form card](../components/form-card.md), [Activity list](../components/activity-list.md)<br>
+**Uses:** [Ride events](ride-events.md), [Readiness card](../components/readiness-card.md), [Session card](../components/session-card.md), [Weather swap card](../components/weather-swap-card.md), [Block progress card](../components/block-progress-card.md), [Week progress card](../components/week-progress-card.md), [Form card](../components/form-card.md), [Activity list](../components/activity-list.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -15,14 +15,15 @@ Status: observed
 2. A banner listing what the last re-plan changed, when it changed something.
 3. Readiness card, with the morning check-in.
 4. Today's workout: each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.
-5. Weather: a swap card per outdoor session in the next four days that the forecast rules out.
-6. Block progress card.
-7. Week progress card, with the rider's rest days marked.
-8. Form card.
-9. Level card, opening Achievements ([Achievements and levels](achievements.md); observed).
-10. Coming up: the next four planned sessions.
-11. Recent activities: the last three, and All activities.
-12. "Feeling tired? Ease the next days" button.
+5. Zephyr Ride events: the plan's offers (today's session as a group workout, stand-ins) or the next two starts; the Mac opens one, the iPhone shows them read-only ([Ride events](ride-events.md); observed).
+6. Weather: a swap card per outdoor session in the next four days that the forecast rules out.
+7. Block progress card.
+8. Week progress card, with the rider's rest days marked.
+9. Form card.
+10. Level card, opening Achievements ([Achievements and levels](achievements.md); observed).
+11. Coming up: the next four planned sessions.
+12. Recent activities: the last three, and All activities.
+13. "Feeling tired? Ease the next days" button.
 
 ## States
 
@@ -45,6 +46,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given the rider's history, when Today shows, then the level card follows the form card and opens Achievements. preview `Today`, preview `Level card` (observed)
+- [Mac] [iPhone] Given today's Zephyr Ride events, when Today shows, then their card follows today's workout. preview `Today's events` (observed)
 - [Mac] [iPhone] Given a planned session today, when Today shows, then its card and a start button that fits the session show at the top. preview `Today`
 - [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, `TodayTests.swift#weatherFlagsOnlyTheNextFourDays`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`

@@ -29,6 +29,7 @@ struct RideSummaryCard: View {
                     MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
+                if let result = activity.eventResult { EventResultCard(result: result) }
                 routeAndTrace(activity)
                 // A test is judged by what it measured, not by intervals hit, as indoors.
                 if ride.workoutPart?.template.test == nil, let compliance = ride.compliance {

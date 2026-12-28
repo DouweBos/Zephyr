@@ -21,6 +21,7 @@ struct TodayView: View {
                     ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn)
                     SectionHeader(title: "Today's workout")
                     todaySection
+                    TodayEventsCard()
                     weatherSection
                     BlockProgressCard(week: training.currentWeek, activities: training.activities, trend: training.fitnessTrend)
                     WeekProgressCard(week: training.currentWeek, activities: training.activities,

@@ -54,7 +54,7 @@ final class Pack {
     /// well under the ground for Zephyr World, which draws every rider it's sent.
     func update(route: Route, group: GroupRide, dt: Float) {
         dressPartner(group.pacePartner)
-        let bots = Array(group.bots)
+        let bots = group.drawn
         for k in riders.indices {
             let rider = riders[k]
             guard k < bots.count, bots[k].isOnRoad else {

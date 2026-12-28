@@ -1,0 +1,222 @@
+// Ride/Events/RideEventCards.swift
+// Zephyr
+//
+// An event's HUD, over the world or in the flat ride view: the pen's countdown, the race position and gaps, the field
+// a group ride or workout rides with, a sprint or KOM line's points, and your finish.
+
+import SwiftUI
+import ZephyrKit
+
+/// The pen: who's racing what, and the countdown to the gun.
+struct EventPenCard: View {
+    let event: RideEvent
+    let seconds: Double
+    let riders: Int
+    let category: RaceCategory?
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            Label(event.kind == .race ? "In the pen" : "Waiting to start", systemImage: event.kind.symbol)
+                .font(.sectionLabel)
+                .foregroundStyle(Theme.textSecondary)
+            Text(event.name).font(.title2.bold()).foregroundStyle(Theme.textPrimary)
+            Text(details).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            Text(Format.clock(Int(seconds.rounded(.up)))).font(.metricHero).foregroundStyle(Theme.accent)
+                .accessibilityLabel("Starts in \(Int(seconds.rounded(.up))) seconds")
+            Text(event.kind == .race ? "Warm up here: the clock starts at the gun, after a neutral roll-out."
+                                     : "Warm up here: the ride starts with everyone.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(Theme.Spacing.lg)
+        .frame(maxWidth: 420)
+        .rideSurface()
+    }
+
+    private var details: String {
+        var parts = ["\(event.laps) \(event.laps == 1 ? "lap" : "laps")", Format.km(event.distanceM), "\(riders) riders"]
+        if let category, event.kind == .race { parts.append("you race in \(category.rawValue)") }
+        if let leader = event.leaderWattsPerKg { parts.append(String(format: "leader %.1f W/kg", leader)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Your place on the road, the gaps and the race's groups, the distance to the line and your points.
+struct RacePositionCard: View {
+    let position: RacePosition
+    let distanceM: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("RACE").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text("\(EventResult.ordinal(position.place)) of \(position.fieldSize)").font(.metric).foregroundStyle(Theme.textPrimary)
+            }
+            HStack {
+                Text(position.place == 1 ? "Leading" : "Leader +\(Int(position.gapToLeaderSeconds.rounded())) s")
+                Spacer()
+                Text(position.finished ? "Finished" : "\(Format.km(position.metresToGo)) to go")
+            }
+            .font(.monoCaption)
+            .foregroundStyle(Theme.textSecondary)
+            ProgressView(value: max(0, min(1, 1 - position.metresToGo / max(distanceM, 1))))
+                .tint(Theme.accent)
+                .accessibilityLabel("Race distance done")
+            if let dropped = position.droppedSeconds, dropped > 0 {
+                Label("Dropped: the bunch is \(Int(dropped.rounded())) s up the road", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.warning)
+            }
+            ForEach(position.groups.prefix(4)) { group in
+                HStack {
+                    Text(group.title).font(group.hasYou ? .caption.weight(.semibold) : .caption)
+                    Text("\(group.riders)").font(.monoCaption)
+                    if group.hasYou { Image(systemName: "person.fill").font(.caption2).accessibilityLabel("You") }
+                    Spacer()
+                    Text(group.hasYou ? "" : String(format: "%+.0f s", group.gapSeconds)).font(.monoCaption)
+                }
+                .foregroundStyle(group.hasYou ? Theme.accent : Theme.textPrimary)
+                .accessibilityElement(children: .combine)
+            }
+            if position.sprintPoints + position.komPoints > 0 {
+                HStack(spacing: Theme.Spacing.md) {
+                    Label("\(position.sprintPoints)", systemImage: "bolt.fill").foregroundStyle(Theme.zone(index: 6))
+                    Label("\(position.komPoints)", systemImage: "mountain.2.fill").foregroundStyle(Theme.zone(index: 5))
+                }
+                .font(.monoCaption)
+                .accessibilityLabel("Sprint points \(position.sprintPoints), KOM points \(position.komPoints)")
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .frame(width: 280)
+        .rideSurface()
+    }
+}
+
+/// A sprint or KOM line: who took the points, and yours.
+struct LineBanner: View {
+    let line: LineResult
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            Label("\(line.name) · lap \(line.lap)", systemImage: line.kind == .sprint ? "bolt.fill" : "mountain.2.fill")
+                .font(.headline)
+                .foregroundStyle(line.kind == .sprint ? Theme.zone(index: 6) : Theme.zone(index: 5))
+            HStack(spacing: Theme.Spacing.md) {
+                ForEach(Array(line.top.prefix(3).enumerated()), id: \.offset) { index, scorer in
+                    Text("\(index + 1). \(scorer.isYou ? "You" : scorer.name) \(scorer.points)")
+                        .font(.monoCaption)
+                        .foregroundStyle(scorer.isYou ? Theme.accent : Theme.textPrimary)
+                }
+            }
+            if let yours = line.yours, let place = line.top.firstIndex(where: \.isYou) {
+                Text("You took \(EventResult.ordinal(place + 1)): \(yours.points) points").font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .rideSurface()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Over the line: your place, your category's, the time and the gap, the points, and the top five so far.
+struct EventFinishCard: View {
+    let result: EventResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label("Finished", systemImage: "flag.checkered").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+            Text(result.placeLine ?? "Done with the group").font(.title2.bold()).foregroundStyle(Theme.textPrimary)
+            if let line = result.categoryLine { Text(line).font(.subheadline).foregroundStyle(Theme.textSecondary) }
+            HStack(spacing: Theme.Spacing.lg) {
+                if let seconds = result.seconds { Text(Format.clock(Int(seconds))).font(.metric) }
+                if let gap = result.gapSeconds, gap > 0.5 { Text("+\(Int(gap.rounded())) s").font(.monoCaption) }
+                if result.sprintPoints > 0 { Label("\(result.sprintPoints)", systemImage: "bolt.fill").font(.monoCaption) }
+                if result.komPoints > 0 { Label("\(result.komPoints)", systemImage: "mountain.2.fill").font(.monoCaption) }
+            }
+            .foregroundStyle(Theme.textPrimary)
+            ForEach(result.rows.prefix(5)) { row in EventResultRow(row: row) }
+        }
+        .padding(Theme.Spacing.md)
+        .frame(width: 300)
+        .rideSurface()
+    }
+}
+
+struct EventResultRow: View {
+    let row: EventResult.Row
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Text("\(row.place)").font(.monoCaption).frame(width: 24, alignment: .trailing)
+            Text(row.isYou ? "You" : row.name).font(row.isYou ? .caption.weight(.semibold) : .caption).lineLimit(1)
+            if let category = row.category { Text(category.rawValue).font(.monoCaption).foregroundStyle(Theme.textSecondary) }
+            Spacer()
+            Text(row.seconds.map { Format.clock(Int($0)) } ?? "on the road").font(.monoCaption)
+        }
+        .foregroundStyle(row.isYou ? Theme.accent : Theme.textPrimary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What an event ride adds to the HUD's right column: the race card, or the field a group ride or workout rides with.
+struct RideEventSide: View {
+    let ride: ZephyrRideSession
+
+    var body: some View {
+        if let event = ride.event, !ride.isInPen {
+            if ride.showsFinishCard, let result = ride.eventResult() {
+                EventFinishCard(result: result)
+            } else if let position = ride.racePosition {
+                RacePositionCard(position: position, distanceM: event.distanceM)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The pen's countdown in the middle, and a line's points at the top, over whatever the ride shows.
+    func rideEventOverlays(_ ride: ZephyrRideSession) -> some View {
+        overlay {
+            if let event = ride.event, let seconds = ride.penSeconds, seconds > 0 {
+                EventPenCard(event: event, seconds: seconds, riders: ride.group.riders.count, category: ride.group.you.category)
+            }
+        }
+        .overlay(alignment: .top) {
+            if let line = ride.lineBanner { LineBanner(line: line).padding(.top, 90).transition(.opacity) }
+        }
+    }
+}
+
+#Preview("Event pen") {
+    EventPenCard(event: RideEvent(id: "p", kind: .race, name: "Harbour Crit City", start: .now, routeID: "harbour-crit", laps: 3,
+                                  fieldSize: 30),
+                 seconds: 42, riders: 31, category: .c)
+        .padding()
+        .environment(\.floatsOverWorld, false)
+}
+
+#Preview("Race position") {
+    RacePositionCard(position: RacePosition(
+        place: 4, fieldSize: 31, gapToLeaderSeconds: 3, metresToGo: 6200,
+        groups: [.init(label: .breakaway, riders: 2, gapSeconds: 14, hasYou: false), .init(label: .bunch, riders: 21, gapSeconds: 2, hasYou: true),
+                 .init(label: .dropped, riders: 6, gapSeconds: -35, hasYou: false)],
+        droppedSeconds: nil, sprintPoints: 8, komPoints: 4, finished: false), distanceM: 12_600)
+        .padding()
+        .environment(\.floatsOverWorld, false)
+}
+
+#Preview("Line and finish") {
+    VStack {
+        LineBanner(line: LineResult(key: "1-1", name: "Havenmouth Sprint", kind: .sprint, lap: 2,
+                                    top: [.init(name: "Ines Duarte", points: 10, isYou: false), .init(name: "You", points: 8, isYou: true)]))
+        EventFinishCard(result: EventResult(eventID: "e", kind: .race, name: "Harbour Crit City", place: 4, fieldSize: 31, category: .c,
+                                            categoryPlace: 3, categorySize: 22, seconds: 1460, gapSeconds: 6, sprintPoints: 8,
+                                            rows: [.init(place: 1, name: "Ines Duarte", category: .c, seconds: 1454),
+                                                   .init(place: 4, name: "You", category: .c, seconds: 1460, isYou: true)]))
+    }
+    .padding()
+    .environment(\.floatsOverWorld, false)
+}

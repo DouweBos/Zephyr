@@ -18,6 +18,8 @@ struct RideScript: Equatable {
         case end
         case fit(URL)
         case done
+        /// The mock rider's effort on the flat off ERG, to sit in a race's bunch, sprint or sit up.
+        case watts(Double)
     }
 
     struct Step: Equatable {
@@ -45,6 +47,7 @@ struct RideScript: Equatable {
             case "end": .end
             case "fit": argument.isEmpty ? nil : .fit(URL(fileURLWithPath: argument))
             case "done": .done
+            case "watts": Double(argument).map(Action.watts)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -91,6 +94,7 @@ extension AppSession {
             guard let activity = ride.savedActivity else { return }
             try? FITEncoder.encode(activity).write(to: url, options: .atomic)
         case .done: closeZephyrRide()
+        case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
         }
     }
 }

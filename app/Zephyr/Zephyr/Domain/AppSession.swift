@@ -181,6 +181,7 @@ final class AppSession {
                 await launchRide(on: route)
             }
         }
+        if let pick = LaunchOptions.event { await launchEvent(pick) }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()

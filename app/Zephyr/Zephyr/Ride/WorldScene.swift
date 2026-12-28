@@ -101,7 +101,7 @@ final class WorldScene {
     /// The bots' names and w/kg for Zephyr World, by their place in `riders`.
     var linkTags: [WorldLink.Tag] {
         guard let group else { return [] }
-        return group.bots.enumerated().map { k, bot in WorldLink.Tag(index: k + 1, name: bot.name, wattsPerKg: bot.wattsPerKg) }
+        return group.drawn.enumerated().map { k, bot in WorldLink.Tag(index: k + 1, name: bot.name, wattsPerKg: bot.wattsPerKg) }
     }
 
     /// The camera and riders as Zephyr World draws them.

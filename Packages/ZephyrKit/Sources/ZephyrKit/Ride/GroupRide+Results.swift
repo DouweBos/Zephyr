@@ -11,6 +11,13 @@ nonisolated public struct RacePosition: Hashable, Sendable, Codable {
     public let hasYou: Bool
     public var id: String { "\(label.rawValue)-\(Int(gapSeconds))-\(riders)" }
 
+    public init(label: Label, riders: Int, gapSeconds: Double, hasYou: Bool) {
+      self.label = label
+      self.riders = riders
+      self.gapSeconds = gapSeconds
+      self.hasYou = hasYou
+    }
+
     public var title: String {
       switch label {
       case .breakaway: "Breakaway"
@@ -31,6 +38,19 @@ nonisolated public struct RacePosition: Hashable, Sendable, Codable {
   public let sprintPoints: Int
   public let komPoints: Int
   public let finished: Bool
+
+  public init(place: Int, fieldSize: Int, gapToLeaderSeconds: Double, metresToGo: Double, groups: [Group], droppedSeconds: Double?,
+              sprintPoints: Int, komPoints: Int, finished: Bool) {
+    self.place = place
+    self.fieldSize = fieldSize
+    self.gapToLeaderSeconds = gapToLeaderSeconds
+    self.metresToGo = metresToGo
+    self.groups = groups
+    self.droppedSeconds = droppedSeconds
+    self.sprintPoints = sprintPoints
+    self.komPoints = komPoints
+    self.finished = finished
+  }
 
   public var isInBunch: Bool { groups.contains { $0.label == .bunch && $0.hasYou } }
 }

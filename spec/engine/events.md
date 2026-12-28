@@ -3,7 +3,7 @@
 Zephyr Ride's events calendar and what an event costs and counts for: the day's schedule of group rides, group workouts and races, the expected load of each, when one can stand in for a planned session, the race field's tactics, and the results saved on the activity. One rider and a field of bots, offline.
 
 **Level:** engine<br>
-**Used by:** [Zephyr Ride](../composites/zephyr-ride.md), [Replanning](replanning.md), [Progression](progression.md)
+**Used by:** [Ride events](../composites/ride-events.md), [Zephyr Ride](../composites/zephyr-ride.md), [Replanning](replanning.md), [Progression](progression.md)
 
 ## Model
 

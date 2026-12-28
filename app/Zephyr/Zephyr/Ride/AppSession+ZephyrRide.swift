@@ -52,7 +52,7 @@ extension AppSession {
 
     /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
     func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
-                         startM: Double? = nil) {
+                         startM: Double? = nil, event: RideEvent? = nil) {
         if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
         // A workout target partner only rides a workout, a zone partner only a ride without one.
@@ -63,7 +63,7 @@ extension AppSession {
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
-                                     partner: partner)
+                                     partner: partner, event: event)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         ride.timeScale = LaunchOptions.rideSpeed

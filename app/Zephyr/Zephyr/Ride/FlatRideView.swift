@@ -23,6 +23,7 @@ struct FlatRideView: View {
                     if !ride.standings.isEmpty {
                         RiderListCard(standings: ride.standings, draft: ride.draft, floating: false, partner: ride.partner)
                     }
+                    RideEventSide(ride: ride)
                     RideSegmentCards(ride: ride)
                     SurfaceAnnouncer { ride.stretch }
                     Spacer(minLength: 0)
@@ -42,6 +43,7 @@ struct FlatRideView: View {
         .background(Theme.background)
         .environment(\.floatsOverWorld, false)
         .rideAnnouncements(ride)
+        .rideEventOverlays(ride)
     }
 
     private var map: some View {

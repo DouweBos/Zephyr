@@ -32,6 +32,7 @@ struct RoutePickerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 workoutCard
+                EventCalendarSection()
                 freeRideCard
                 PacePartnerPicker(partners: app.pacePartners(for: nil), selected: app.zephyrRidePartner, isWorkout: false) {
                     app.choosePacePartner($0)

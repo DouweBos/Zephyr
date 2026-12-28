@@ -101,8 +101,11 @@ final class MockTrainer: TrainerControlling {
         metrics = TrainerMetrics(power: power, cadence: cadence, heartRate: 150, speedKph: (power / 8.5).rounded())
     }
 
+    /// The mock rider's effort on the flat off ERG (`watts <n>` in a ride script).
+    var baseWatts = 200.0
+
     private func step() {
-        let goal = Double(target ?? Int(200 + (grade ?? 0) * 1500))
+        let goal = Double(target ?? Int(baseWatts + (grade ?? 0) * 1500))
         let power = (metrics.power ?? 0) + (goal - (metrics.power ?? 0)) * 0.35 + Double.random(in: -8...8)
         let hr = (metrics.heartRate ?? 90) + ((95 + power * 0.28) - (metrics.heartRate ?? 90)) / 20
         metrics = TrainerMetrics(power: max(0, power).rounded(), cadence: (88 + Double.random(in: -3...3)).rounded(),

@@ -105,6 +105,7 @@ Close gaps continuously:
 - [Workout builder](composites/workout-builder.md)
 - [Indoor ride](composites/indoor-ride.md)
 - [Zephyr Ride](composites/zephyr-ride.md)
+- [Ride events](composites/ride-events.md)
 - [Classic climbs](composites/climb-islands.md)
 - [Zephyr World](composites/zephyr-world.md)
 - [Flat ride view](composites/flat-ride-view.md)

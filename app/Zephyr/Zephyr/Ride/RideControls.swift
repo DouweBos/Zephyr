@@ -43,7 +43,7 @@ struct RideControls: View {
 
     private var bar: some View {
         HStack(spacing: Theme.Spacing.md) {
-            if ride.phase == .ready {
+            if ride.phase == .ready, !ride.isInPen {
                 Button { ride.start() } label: {
                     Label(ride.isTrainerConnected ? "Start riding" : "Start without a trainer", systemImage: "play.fill")
                         .padding(.horizontal, Theme.Spacing.md)

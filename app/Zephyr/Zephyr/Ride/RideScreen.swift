@@ -139,6 +139,7 @@ struct RideScreen: View {
                 SurfaceAnnouncer { ride.stretch }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
+                    RideEventSide(ride: ride)
                     RideSegmentCards(ride: ride)
                     RideMinimapCard(ride: ride)
                 }
@@ -156,6 +157,7 @@ struct RideScreen: View {
         }
         .padding(Theme.Spacing.lg)
         .rideAnnouncements(ride)
+        .rideEventOverlays(ride)
     }
 }
 
