@@ -53,7 +53,7 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.5
 	env.fog_enabled = true
-	env.fog_density = 0.00018
+	env.fog_density = 0.00004
 	env.fog_sky_affect = 0.3
 	env.fog_aerial_perspective = 0.35
 	# A thin layer of air catching the low sun: light shafts through the trees and a glow toward the sun.
