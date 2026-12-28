@@ -60,27 +60,32 @@ nonisolated extension Scenery {
         glaciers(key, map: map, into: &out)
     }
 
-    /// Old snow ploughed back into walls on the uphill side of the Stelvio's road above 2550 m, nearly unbroken.
+    /// Old snow ploughed back into one continuous wall on the uphill side of the Stelvio's road above 2550 m, 1.3 m
+    /// high rising to 2.2 m toward the top, broken only where the ground falls away and at the odd lay-by.
     static func snowWalls(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         guard let island = map.islands.first(where: { $0.id == "stelvio-prato" }), key.minX < island.maxX, key.minX + key.size > island.minX,
               key.minY < island.maxY, key.minY + key.size > island.minY,
               let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { return }
         let hw = road.halfWidth
         for metres in stride(from: 0, to: road.lengthM - 60, by: 3.2) {
-            let i = Int(metres / Route.spacing), s = road.samples[i]
-            guard s.x >= key.minX, s.x < key.minX + key.size, s.y >= key.minY, s.y < key.minY + key.size,
-                  s.elevationM - island.elevationShift > 2550,
-                  Noise.fbm(metres / 90, 0.5, octaves: 2, seed: 0x5B) > -0.45 else { continue }
+            let i = Int(metres / Route.spacing), s = road.samples[i], altitude = s.elevationM - island.elevationShift
+            guard s.x >= key.minX, s.x < key.minX + key.size, s.y >= key.minY, s.y < key.minY + key.size, altitude > 2550,
+                  Noise.fbm(metres / 140, 0.5, octaves: 2, seed: 0x5B) > -0.62 else { continue }
             let next = road.samples[min(road.samples.count - 1, i + 1)], heading = atan2(next.y - s.y, next.x - s.x)
             let right = (x: sin(heading), y: -cos(heading))
             func ground(_ side: Double) -> Double { map.height(x: s.x + right.x * (hw + 8) * side, y: s.y + right.y * (hw + 8) * side) }
             let side = ground(1) > ground(-1) ? 1.0 : -1.0
             guard ground(side) > s.elevationM + 0.5 else { continue }
             let t = metres / Route.spacing - Double(i)
-            let x = s.x + (next.x - s.x) * t + right.x * (hw + 1.3) * side, y = s.y + (next.y - s.y) * t + right.y * (hw + 1.3) * side
-            let variant = Int(metres / 3.2) % 3 == 0 ? 1 : 0
-            out.place(.snowBank, variant: variant, snowBanks[variant],
-                      transform: place(x, y, s.elevationM - 0.15, turn: Float(heading) + (side < 0 ? .pi : 0), scale: 1))
+            let x = s.x + (next.x - s.x) * t + right.x * (hw + 1) * side, y = s.y + (next.y - s.y) * t + right.y * (hw + 1) * side
+            let height = 1.3 + 0.9 * smoothstep(2550, 2750, altitude) * (0.8 + 0.2 * Noise.fbm(metres / 150, 1.5, octaves: 2, seed: 0x5C))
+            let base = s.elevationM + (next.elevationM - s.elevationM) * t - 0.1
+            var transform = place(x, y, base, turn: Float(heading) + (side < 0 ? .pi : 0), scale: 1)
+            transform.columns.1 *= Float(height)
+            // Sheared up the road's grade, so its runs climb with the road rather than stepping.
+            let grade = (next.elevationM - s.elevationM) / max(1, hypot(next.x - s.x, next.y - s.y))
+            transform.columns.0.y = Float(grade * side)
+            out.place(.snowBank, snowBanks[0], transform: transform)
         }
     }
 

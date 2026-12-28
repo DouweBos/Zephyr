@@ -108,6 +108,8 @@ void fragment() {
 	float cliff = island ? smoothstep(0.4, 0.6, 1.0 - face_n.y) : 0.0;
 	island_rock = mix(island_rock, 0.6, cliff);
 	island_alpine *= 1.0 - cliff;
+	// The Alps' tundra: past the pastures with part of the ground scree (all rock is the Ventoux's moonscape).
+	float tundra = island ? step(0.05, island_rock) * (1.0 - smoothstep(0.88, 0.98, island_rock)) * smoothstep(0.85, 0.98, island_alpine) : 0.0;
 	// Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
 	float polder = smoothstep(0.05, 0.6, UV.y);
 	vec2 parcel = vec2(p.x / 70.0, p.y / 210.0);
@@ -198,6 +200,7 @@ void fragment() {
 	// Alpine pasture: short turf broken by stones, from the aerial photo.
 	vec3 turf = (steep ? triplanar(alpine_albedo, world_pos, face_n, 21.0, vec2(0.3))
 		: texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb) * 1.1;
+	turf = mix(turf, vec3(luma(turf)) * vec3(1.02, 1.03, 0.9), tundra * 0.5);
 	color = mix(color, turf, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
 	nmap = mix(nmap, texture(alpine_normal, p / 21.0).rgb, alpine);
 	// Scree fans below the massif's crags: grey stone in tongues down the slope.
@@ -216,11 +219,16 @@ void fragment() {
 	rock *= mix(1.0, luma(drift) / 0.13, 0.35);
 	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
 	rock *= 0.8 + 0.4 * fbm(p * 0.0045 + 11.0);
-	// Scree and bare limestone where the island's map says rock, pale and broken.
-	rock = mix(rock, vec3(luma(rock)) * vec3(1.9, 1.85, 1.75), island_rock * 0.8);
+	// Pale limestone only where the map says all rock (the Ventoux); the Alps' tundra scree stays grey.
+	rock = mix(rock, vec3(luma(rock)) * vec3(1.9, 1.85, 1.75), smoothstep(0.88, 0.98, island_rock) * 0.8);
+	rock = mix(rock, vec3(luma(rock)) * vec3(1.4, 1.4, 1.46), tundra * 0.85);
+	// A part share of rock (tundra) lies in crisp patches of scree between the turf.
+	// The share is how much of the ground: the patch noise, stretched to about 0–1, is cut at 1 − share.
+	float patch = clamp((fbm(p * 0.07 + 3.7) - 0.5) * 2.8 + 0.5 + (fine - 0.5) * 0.12, 0.0, 1.0);
+	float stony = island_rock > 0.97 ? 1.0 : smoothstep(0.97 - island_rock, 1.03 - island_rock, patch);
 	// Where the map says rock the ground is all broken stone (the Ventoux's moonscape), a few tufts holding on.
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
-		+ alpine * smoothstep(0.15, 0.3, slope) + island_rock * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
+		+ alpine * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
 	color = mix(color, rock, rockiness);
 	color = mix(color, vec3(luma(rock)) * vec3(1.45, 1.45, 1.5), scree * (1.0 - rockiness));
 	vec3 scree_bump = steep ? triplanar(rock_normal, world_pos, face_n, 6.0, vec2(0.0)) : texture(rock_normal, p / 6.0).rgb;

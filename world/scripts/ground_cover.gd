@@ -1,6 +1,6 @@
 # Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
 # from the photoscanned atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
-# stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock.
+# stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock; sparse short tufts and stones on alpine tundra.
 extends Node3D
 
 const CHUNK := 16.0
@@ -236,6 +236,13 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			dryness = crop[3]
 			lush = crop[4] if crop.size() > 4 else 0.0
 		size *= 1.1
+		# Alpine tundra: a few short, browned tufts.
+		if _tundra(s[2]):
+			if rng.randf() < 0.75:
+				continue
+			row = Row.MEADOW
+			size = rng.randf_range(0.45, 0.75)
+			dryness = rng.randf_range(0.6, 0.9)
 		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac.
 		if roadside - 0.5 * size < 7.3:
 			continue
@@ -294,7 +301,7 @@ func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
 		var s := _ground(x, z, rng)
-		if s.is_empty():
+		if s.is_empty() or _tundra(s[2]):
 			continue
 		var size := rng.randf_range(1.0, 1.7)
 		_add(groups, clumps[rng.randi() % clumps.size()],
@@ -316,6 +323,13 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if s[4] > 0.5 and _in_ditch(x, z):
 			continue
 		if Look.lakeshore_at(x, z) > 0.3:
+			continue
+		if _tundra(s[2]):
+			# Tundra: stones lying about the turf and scree, no shrubs.
+			var lump := rng.randf_range(0.3, 1.0)
+			if rng.randf() < 0.35 and roadside - lump > 7.5:
+				_add(groups, stones[rng.randi() % stones.size()],
+					Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lump), Vector3(x, s[0] - 0.15 * lump, z)))
 			continue
 		var hedge := detail.get_noise_2d(x * 0.3, z * 0.3)
 		var size := rng.randf_range(0.8, 1.5)
@@ -382,6 +396,15 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
 		if rng.randf() < fposmod(zones, 10.0) / 9.0 * 0.96 + floorf(zones / 10.0) / 9.0:
 			return []
 	return [s[0], normal, uv, roadside, uv.y]
+
+
+## Above a climb island's pastures (alpine share full) with part of its ground scree: the Alps' tundra.
+static func _tundra(uv: Vector2) -> bool:
+	if uv.y >= 0.0:
+		return false
+	var packed := -uv.y - 1.0
+	var rock := fposmod(floorf(packed + 0.001), 10.0)
+	return fposmod(packed, 1.0) > 0.9 and rock >= 1.0 and rock <= 8.0
 
 
 func _add(groups: Dictionary, mesh: Mesh, at: Transform3D) -> void:

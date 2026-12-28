@@ -93,7 +93,7 @@ struct WorldRenderSnapshotTests {
         View("alpe-top", "alpe-dhuez", up("alpe-dhuez", 13.2), .chase),
         View("stelvio-foot", "stelvio-prato", up("stelvio-prato", 0.5), .chase),
         View("stelvio-snow", "stelvio-prato", up("stelvio-prato", 23.6), .high),
-        View("stelvio-glacier", "stelvio-prato", up("stelvio-prato", 22.41), .chase),
+        View("stelvio-glacier", "stelvio-prato", up("stelvio-prato", 25.59), .chase),
         View("koppenberg-lane", "koppenberg", up("koppenberg", 0.6), .chase),
         View("koppenberg-steep", "koppenberg", up("koppenberg", 1.25), .chase)
     ]

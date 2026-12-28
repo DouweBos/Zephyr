@@ -10,7 +10,8 @@ nonisolated extension TerrainTiles {
     /// The forest share, and uv.y: on Aeolia how much is polder (0 to 1); on a climb island negative, packing its
     /// rock share in ninths, its snow share in ninths times ten and its alpine share as the fraction:
     /// −(1 + rock ninths + 10 × snow ninths + alpine).
-    static func groundCover(_ x: Double, _ y: Double, height: Double, level: Int, map: WorldMap) -> (forest: Double, packed: Float) {
+    static func groundCover(_ x: Double, _ y: Double, height: Double, level: Int, map: WorldMap,
+                            road: RoadHit? = nil) -> (forest: Double, packed: Float) {
         guard let island = map.island(x: x, y: y) else {
             let forest = level >= 2 ? IslandTerrain.forest(x: x, y: y, elevationM: height) : 0
             return (forest, Float(IslandTerrain.polder(x: x, y: y)))
@@ -21,8 +22,14 @@ nonisolated extension TerrainTiles {
         // Packed at every level: Zephyr World's woods and the shaders' forest floor follow the island's own map.
         let forest = cover == .forest ? smoothstep(treeLine, treeLine - 250, altitude) : 0
         let glacier = (cover == .water && altitude > 2000) || (altitude > 2300 && ClimbGlaciers.onIce(x: x, y: y))
-        let snow = glacier ? 1 : ClimbGlaciers.snow(x: x, y: y, altitude: altitude, map: map)
-        let rock = cover == .rock && snow < 0.5 ? 1.0 : 0
+        // The snowfield the Stelvio's ploughed walls bank into, on the uphill side of the road.
+        let banked = road.map { island.id == "stelvio-prato" && $0.elevationM - island.elevationShift > 2550
+            && (3...14).contains($0.roadsideM) && height > $0.elevationM + 0.5 } ?? false
+        let snow = glacier || banked ? 1 : ClimbGlaciers.snow(x: x, y: y, altitude: altitude, map: map)
+        // Above the Alps' pastures, tundra: short turf in patches between scree and stones.
+        let patchiness = min(max(0.45 + 0.4 * Noise.fbm(x / 60, y / 60, octaves: 3, seed: 0x7D), 0.15), 0.85)
+        let tundra = island.id == "ventoux-bedoin" ? 0 : smoothstep(2250, 2450, altitude) * patchiness
+        let rock = snow < 0.5 ? (cover == .rock ? 1.0 : tundra) : 0
         let alpine = min(0.99, smoothstep(treeLine - 300, treeLine + 100, altitude))
         return (forest, Float(-(1 + (rock * 9).rounded() + 10 * (snow * 9).rounded() + alpine)))
     }

@@ -14,8 +14,8 @@ nonisolated extension Scenery {
     }
 
     static let climbFeatures: [SceneryMeshes] = [alpineChapel(), cafeTerrace(), passSign()]
-    /// Two heights of snow bank, 3 m along x, its cut face toward the road at -z.
-    static let snowBanks: [SceneryMeshes] = [snowBank(height: 1.2), snowBank(height: 1.9)]
+    /// The Stelvio's ploughed snow wall, one run of it (`snowWall()`).
+    static let snowBanks: [SceneryMeshes] = [snowWall()]
 
     /// A stone nave along x under a clay roof, a square bell tower at its -x end with a slated spire.
     private static func alpineChapel() -> SceneryMeshes {
@@ -90,18 +90,39 @@ nonisolated extension Scenery {
     /// Where a pass sign's altitude goes on its face.
     static let passSignFace = (centre: SIMD3<Float>(-0.03, 2.5, 0.35), height: Float(0.62))
 
-    /// A bank of old snow, ploughed back: lumpy on top and behind, a sheer face toward the road.
-    private static func snowBank(height: Float) -> SceneryMeshes {
-        var out = SceneryMeshes()
-        var bank = WorldMesh.ellipsoid([0, 0, 0.7], radii: [1.9, height, 1.4], rings: 6, segments: 10,
-                                       displace: lumps(seed: height, amount: 0.12))
-        // The plough's cut: everything on the road side pressed flat to the face.
-        for i in bank.positions.indices where bank.positions[i].z < 0 {
-            bank.positions[i].z = 0
-            bank.normals[i] = [0, 0.15, -1]
+    /// A 4 m run of ploughed snow wall, a metre high (placed stretched to its height): a sheer cut face toward the
+    /// road at -z from below the verge, a rounded crest, and its back running 4.6 m down into the snowfield. Runs
+    /// overlap by 0.8 m so a row of them reads as one wall; the caps close it where the plough left a gap.
+    private static func snowWall() -> SceneryMeshes {
+        let profile: [SIMD2<Float>] = [[0, -0.4], [0, 0.8], [0.06, 0.9], [0.2, 0.97], [0.45, 1], [0.8, 0.97], [1.3, 0.86],
+                                       [2.0, 0.64], [2.9, 0.36], [3.8, 0.08], [4.6, -0.4]]  // (z, y)
+        let half: Float = 2.0
+        var wall = WorldMesh()
+        func normal(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> SIMD3<Float> { simd_normalize(SIMD3(0, b.x - a.x, a.y - b.y)) }
+        // The cut face flat, its edge crisp; the crest and back smooth, one normal per profile point.
+        let crest = Array(profile.dropFirst())
+        let last = crest.count - 1
+        let normals = crest.indices.map { k in
+            simd_normalize(normal(crest[max(0, k - 1)], crest[max(1, k)]) + normal(crest[min(k, last - 1)], crest[min(k + 1, last)]))
         }
-        bank.positions = bank.positions.map { [$0.x, max(-0.3, $0.y), $0.z] }
-        out.paint.append(bank)
+        let face = [SIMD3<Float>(-half, profile[0].y, 0), [-half, profile[1].y, 0], [half, profile[1].y, 0], [half, profile[0].y, 0]]
+            .map { wall.vertex($0, [0, 0, -1]) }
+        wall.triangle(face[0], face[1], face[2])
+        wall.triangle(face[0], face[2], face[3])
+        let left = crest.indices.map { wall.vertex([-half, crest[$0].y, crest[$0].x], normals[$0]) }
+        let right = crest.indices.map { wall.vertex([half, crest[$0].y, crest[$0].x], normals[$0]) }
+        for k in 0..<(crest.count - 1) {
+            wall.triangle(left[k], left[k + 1], right[k + 1])
+            wall.triangle(left[k], right[k + 1], right[k])
+        }
+        for end: Float in [-1, 1] {
+            let ids = profile.map { wall.vertex([end * half, $0.y, $0.x], [end, 0, 0]) }
+            for k in 1..<(ids.count - 1) {
+                if end > 0 { wall.triangle(ids[0], ids[k], ids[k + 1]) } else { wall.triangle(ids[0], ids[k + 1], ids[k]) }
+            }
+        }
+        var out = SceneryMeshes()
+        out.paint.append(wall)
         return out
     }
 

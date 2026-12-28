@@ -99,7 +99,7 @@ nonisolated enum TerrainTiles {
                 let x = key.minX + Double(i) * step, y = key.minY + Double(j) * step
                 let ground = groundHeight(x, y, level: key.level, map: map)
                 heights[j * n + i] = ground.height
-                let cover = groundCover(x, y, height: ground.height, level: key.level, map: map)
+                let cover = groundCover(x, y, height: ground.height, level: key.level, map: map, road: ground.road)
                 // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
                 var roadside = min(99.0, max(0, ground.road?.roadsideM ?? 99))
                 // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.

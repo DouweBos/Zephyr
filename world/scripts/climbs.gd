@@ -1,5 +1,5 @@
 # The classic climbs' own materials for the app's models: stone masonry, timber, fired clay (brick walls, tiled roofs)
-# on their houses and one-offs, dressed stone on the parapets, snow on the Stelvio's banks, ice on its seracs; every other part as Look.part_material makes it.
+# on their houses and one-offs, dressed stone on the parapets, layered snow on the Stelvio's ploughed walls, ice on its seracs; every other part as Look.part_material makes it.
 class_name Climbs
 extends RefCounted
 
@@ -22,7 +22,7 @@ static func material(model: String, part: String) -> Material:
 	if kind in [CLIMB_HOUSE, FAR_CLIMB_HOUSE, CLIMB_FEATURE] and part in ["rock", "trunk", "roof"]:
 		key = part
 	elif kind == SNOW_BANK and part == "paint":
-		key = "snow"
+		key = "snow_wall"
 	elif kind == SERAC and part == "paint":
 		key = "ice"
 	elif kind == PARAPET and (part == "rock" or (part == "wall" and variant == 0)):
@@ -44,10 +44,12 @@ static func _make(key: String) -> Material:
 			return Look.pbr("old_stone_wall", "1k", 2.5, true, Color(1.0, 0.96, 0.9))
 		"trunk":
 			return Look.pbr("weathered_planks", "2k", 2.5, true, Color(0.72, 0.56, 0.4))
-		"snow":
-			var snow := Look.pbr("snow_02", "1k", 3.0, true, Color(1.12, 1.16, 1.26))
-			snow.roughness = 0.8
-			return snow
+		"snow_wall":
+			var wall := ShaderMaterial.new()
+			wall.shader = load("res://shaders/snow_wall.gdshader")
+			wall.set_shader_parameter("snow_albedo", load(Look.PH + "textures/snow_02/snow_02_diff_1k.jpg"))
+			wall.set_shader_parameter("snow_normal", load(Look.PH + "textures/snow_02/snow_02_nor_gl_1k.jpg"))
+			return wall
 		"ice":
 			# Glacier ice: clearly bluer and darker than the snow it breaks through, glossier, a little light getting in.
 			var ice := Look.pbr("snow_02", "1k", 6.0, true, Color(0.32, 0.52, 0.78))
