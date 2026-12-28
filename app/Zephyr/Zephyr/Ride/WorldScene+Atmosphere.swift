@@ -20,7 +20,7 @@ extension WorldScene {
         let d = key.position.direction
         let toward = SIMD3(Float(d.x), Float(max(d.y, 0.02)), Float(d.z))
         sun.look(at: .zero, from: simd_normalize(toward) * 100, relativeTo: nil)
-        sun.light.intensity = Float(9_000 * key.strength)
+        sun.light.intensity = (key.isMoon ? Self.moonLux : Self.sunLux) * Float(key.strength)
         sun.light.color = .init(Self.keyColour(atmosphere))
         let air = AirAndWeather(atmosphere, air: Self.air(atmosphere))
         materials.apply(air)
@@ -36,7 +36,7 @@ extension WorldScene {
             // stop above Zephyr World's night exposure, so the moonlit land reads round the lamps on a phone's screen.
             let d = atmosphere.daylight
             let twilight = 4 * d * (1 - d)
-            let dim = Float(log2(max(0.2, d * (1 - 0.3 * atmosphere.weather.clouds))) + 1.2 * twilight)
+            let dim = Float(log2(max(0.076, d * (1 - 0.3 * atmosphere.weather.clouds))) + 1.2 * twilight)
             root.components[ImageBasedLightComponent.self]?.intensityExponent = Self.skyLight + dim
         }
     }
@@ -75,11 +75,14 @@ extension WorldScene {
         return horizon * SIMD3(tint.red, tint.green, tint.blue)
     }
 
-    /// Warm and low near the horizon, the afternoon's gold higher up, grey under cloud, cool from the moon.
+    /// Zephyr World's sun colour (the air's reddening, white high up and amber low down), grey under cloud, cool from
+    /// the moon.
     static func keyColour(_ a: Atmosphere) -> Color {
         if a.keyLight.isMoon { return Theme.World.moonlight }
-        let low = 1 - min(1, max(0, a.sun.degrees / 15))
-        return Theme.World.sun.mix(with: Theme.World.sunLow, by: low).mix(with: Theme.World.overcast, by: a.weather.clouds * 0.7)
+        let d = a.sun.direction
+        let c = SkyAir.sunColour(SIMD3(Float(d.x), Float(d.y), Float(d.z)))
+        return Color(.sRGBLinear, red: Double(c.x), green: Double(c.y), blue: Double(c.z))
+            .mix(with: Theme.World.overcast, by: a.weather.clouds * 0.7)
     }
 
     /// The painted sky already carries the hour's air and clouds down to a sun 2° up; night dims it toward its blue.

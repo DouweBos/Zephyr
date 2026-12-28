@@ -79,11 +79,13 @@ static void finish(realitykit::surface_parameters params, half3 base, half rough
 /// The meadow's color at a point: lush and dry grass in broad patches. Grass blades share it so they sit in the ground.
 static half3 meadow(realitykit::surface_parameters params, float2 p) {
     float broad = fbm(p * 0.0035), mid = fbm(p * 0.035);
-    half3 color = mix(paint(params, Paint::grass), paint(params, Paint::grassDry), half(smoothstep(0.5, 0.78, broad)));
+    // Dry patches as Zephyr World's: fewer, and a cooler straw than hay.
+    half3 color = mix(paint(params, Paint::grass), paint(params, Paint::grassDry), half(smoothstep(0.55, 0.8, broad)));
     // High up the grass is grazed and cooler, matching the alpine pasture under it.
     float alpine = smoothstep(950.0, 1250.0, params.geometry().world_position().y);
     color = mix(color, paint(params, Paint::grass) * half3(0.86h, 0.92h, 0.9h), half(alpine * 0.8));
-    return color * half(0.84 + 0.3 * mid);
+    color *= half(0.84 + 0.3 * mid);
+    return mix(color, half3(dot(color, half3(0.3h, 0.59h, 0.11h))), 0.12h);
 }
 
 /// Rain on the ground, as Zephyr World's weather.gdshaderinc: wet surfaces darken and turn glossy, and on sealed ground

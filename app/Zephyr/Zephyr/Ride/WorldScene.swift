@@ -57,7 +57,7 @@ final class WorldScene {
         camera.camera.fieldOfViewInDegrees = 56
         camera.camera.near = 0.15
         camera.camera.far = 40_000
-        sun.light.intensity = 9000
+        sun.light.intensity = Self.sunLux
         sun.light.color = .init(Theme.World.sun)
         sun.shadow = DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: 32), depthBias: 3)
         sun.look(at: .zero, from: WorldMaterials.sunDirection * 100, relativeTo: nil)
@@ -130,7 +130,11 @@ final class WorldScene {
         relight()
     }
 
-    static let skyLight: Float = -1.6
+    /// The sun's and the sky's light, set so the day reads as bright and as cool as Zephyr World's under its AgX.
+    static let sunLux: Float = 20_000
+    static let skyLight: Float = -0.2
+    /// The moon's light, kept where round 2's phone-friendly night set it.
+    static let moonLux: Float = 9000
     var skyMaterial: UnlitMaterial?
     var paintedSky: SkyWeather?
 

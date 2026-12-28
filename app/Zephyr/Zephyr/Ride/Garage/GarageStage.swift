@@ -69,7 +69,7 @@ final class GarageStage {
 
     func light(with sky: CGImage) {
         guard let environment = try? EnvironmentResource(equirectangular: sky) else { return }
-        root.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: WorldScene.skyLight + 0.6))
+        root.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: -1))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
     }
 }

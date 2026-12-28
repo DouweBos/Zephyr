@@ -1,6 +1,8 @@
 import Foundation
 import simd
+import SwiftUI
 import Testing
+import ZephyrKit
 @testable import Zephyr
 
 /// The built-in world's sky as Zephyr World's: its air's light, and cumulus by the weather, lit from the sun.
@@ -54,5 +56,18 @@ struct SkyPainterTests {
             let c = SkyPainter.light(dir, sun: sun, clouds: 1)
             #expect(abs(c.x - c.z) < max(c.x, c.z) * 0.2)
         }
+    }
+
+    @MainActor @Test func theSunTakesZephyrWorldsColourAndTheDayItsBrightness() throws {
+        func rgb(_ name: String) throws -> SIMD3<Float> {
+            let a = try #require(WorldLinkTests.atmospheres.first { $0.0 == name }?.1)
+            let c = WorldScene.keyColour(a).resolve(in: EnvironmentValues())
+            return SIMD3(c.linearRed, c.linearGreen, c.linearBlue)
+        }
+        // Near white in the afternoon, amber at golden hour, as sky_light.gd's sun_colour.
+        let afternoon = try rgb("afternoon"), golden = try rgb("golden")
+        #expect(afternoon.z / afternoon.x > 0.6 && golden.z / golden.x < afternoon.z / afternoon.x)
+        // Bright enough under RealityKit's tone mapping to read as Zephyr World's day; the moon stays as dim as before.
+        #expect(WorldScene.sunLux >= 2 * WorldScene.moonLux)
     }
 }
