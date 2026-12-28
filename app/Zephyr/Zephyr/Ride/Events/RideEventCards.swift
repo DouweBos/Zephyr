@@ -21,6 +21,8 @@ struct EventPenCard: View {
     let seconds: Double
     let riders: Int
     let category: RaceCategory?
+    /// The ride, for picking rivals in a race's pen; nil in previews.
+    var ride: ZephyrRideSession?
 
     var body: some View {
         VStack(spacing: Theme.Spacing.sm) {
@@ -35,6 +37,7 @@ struct EventPenCard: View {
                                      : "Warm up here: the ride starts with everyone.")
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
+            if event.kind == .race, let ride { RivalsButton(ride: ride) }
         }
         .padding(Theme.Spacing.lg)
         .frame(maxWidth: 420)
@@ -56,11 +59,14 @@ struct RacePositionCard: View {
     let distanceM: Double
     /// Fixed in the HUD's column; nil fills the companion's width.
     var width: CGFloat? = 280
+    /// The ride, for picking rivals from the card; nil on the companion and in previews.
+    var ride: ZephyrRideSession?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text("RACE").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                if let ride, !position.finished { RivalsButton(ride: ride) }
                 Spacer()
                 Text("\(EventResult.ordinal(position.place)) of \(position.fieldSize)").font(.metric).foregroundStyle(Theme.textPrimary)
             }
@@ -78,6 +84,7 @@ struct RacePositionCard: View {
                 .tint(Theme.accent)
                 .accessibilityLabel("Race distance done")
             RaceNeighbours(position: position)
+            if let rivals = position.rivals, !rivals.isEmpty { RivalGapRows(rivals: rivals) }
             if let dropped = position.droppedSeconds, dropped > 0 {
                 Label("Dropped: the bunch is \(Int(dropped.rounded())) s up the road", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption.weight(.semibold))
@@ -188,6 +195,7 @@ struct EventFinishCard: View {
                 if result.komPoints > 0 { Label("\(result.komPoints)", systemImage: "mountain.2.fill").font(.monoCaption) }
             }
             .foregroundStyle(Theme.textPrimary)
+            RivalOutcomeRows(result: result)
             ForEach(result.rows.prefix(5)) { row in EventResultRow(row: row) }
         }
         .padding(Theme.Spacing.md)
@@ -222,7 +230,7 @@ struct RideEventSide: View {
             if ride.showsFinishCard, let result = ride.eventResult() {
                 EventFinishCard(result: result)
             } else if let position = ride.racePosition {
-                RacePositionCard(position: position, distanceM: event.distanceM)
+                RacePositionCard(position: position, distanceM: event.distanceM, ride: ride)
             }
             if let catchUp = ride.catchUp { CatchUpCard(status: catchUp) { ride.takeBottle() } }
         }
@@ -234,7 +242,7 @@ extension View {
     func rideEventOverlays(_ ride: ZephyrRideSession) -> some View {
         overlay {
             if let event = ride.event, let seconds = ride.penSeconds, seconds > 0 {
-                EventPenCard(event: event, seconds: seconds, riders: ride.group.riders.count, category: ride.group.you.category)
+                EventPenCard(event: event, seconds: seconds, riders: ride.group.riders.count, category: ride.group.you.category, ride: ride)
             }
         }
         .overlay(alignment: .top) {

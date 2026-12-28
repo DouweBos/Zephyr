@@ -29,6 +29,8 @@ struct RideScript: Equatable {
         case gears(Bool)
         /// Takes a group ride's sticky bottle.
         case bottle
+        /// Picks a race rival by name, or the first offered `around`, `easier` or `faster`.
+        case rival(String)
     }
 
     struct Step: Equatable {
@@ -63,6 +65,7 @@ struct RideScript: Equatable {
             case "steady": ["on", "off"].contains(argument) ? .steady(argument == "on") : nil
             case "gears": ["on", "off"].contains(argument) ? .gears(argument == "on") : nil
             case "bottle": .bottle
+            case "rival": argument.isEmpty ? nil : .rival(argument)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -112,8 +115,20 @@ extension AppSession {
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
         case .shift(let up): ride.shift(up: up)
         case .bottle: ride.takeBottle()
+        case .rival(let who): pickRival(who, in: ride)
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
+    }
+
+    private func pickRival(_ who: String, in ride: ZephyrRideSession) {
+        guard let picks = ride.rivalPicks else { return }
+        let band = ["around": picks.around, "easier": picks.easier, "faster": picks.faster][who]
+        let field = picks.around + picks.easier + picks.faster
+        let rider = band?.first { !$0.isRival } ?? field.first { $0.name.localizedCaseInsensitiveContains(who) }
+            ?? ride.group.bots.first { $0.name.localizedCaseInsensitiveContains(who) }.map {
+                RivalPick(id: $0.id, name: $0.name, wattsPerKg: 0, category: nil, isRival: false)
+            }
+        if let rider { ride.toggleRival(rider.id) }
     }
 
     private func perform(feel action: RideScript.Action, in ride: ZephyrRideSession) {

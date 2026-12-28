@@ -33,6 +33,8 @@ nonisolated public struct EventRun: Hashable, Sendable {
   var bottles = 0
   /// Where you were at the gun, for your average pace to the line.
   var yourStartM = 0.0
+  /// The riders you picked as rivals, by id.
+  var rivals: Set<Int> = []
 
   public var isRace: Bool { kind == .race }
   public var distanceM: Double { finishM - startM }

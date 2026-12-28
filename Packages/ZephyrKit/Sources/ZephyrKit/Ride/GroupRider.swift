@@ -116,17 +116,21 @@ nonisolated public struct GroupStanding: Hashable, Sendable, Identifiable, Codab
   public let gapSeconds: Double
   public let isYou: Bool
   public let isPacePartner: Bool
+  /// A rival you picked for the race; read past by phones from before rivals.
+  public let isRival: Bool
 
-  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool, isPacePartner: Bool = false) {
+  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool, isPacePartner: Bool = false,
+              isRival: Bool = false) {
     self.id = id
     self.name = name
     self.wattsPerKg = wattsPerKg
     self.gapSeconds = gapSeconds
     self.isYou = isYou
     self.isPacePartner = isPacePartner
+    self.isRival = isRival
   }
 
-  private enum CodingKeys: String, CodingKey { case id, name, wattsPerKg, gapSeconds, isYou, isPacePartner }
+  private enum CodingKeys: String, CodingKey { case id, name, wattsPerKg, gapSeconds, isYou, isPacePartner, isRival }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -136,5 +140,6 @@ nonisolated public struct GroupStanding: Hashable, Sendable, Identifiable, Codab
     gapSeconds = try container.decode(Double.self, forKey: .gapSeconds)
     isYou = try container.decode(Bool.self, forKey: .isYou)
     isPacePartner = try container.decodeIfPresent(Bool.self, forKey: .isPacePartner) ?? false
+    isRival = try container.decodeIfPresent(Bool.self, forKey: .isRival) ?? false
   }
 }

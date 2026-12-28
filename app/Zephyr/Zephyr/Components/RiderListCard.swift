@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The riders round you in a ride, front to back: name, W/kg and the gap to you in seconds, your own row lit, a
-// slipstream badge with the drag it saves while you're on a wheel, and whether you're with your pace partner.
+// slipstream badge with the drag it saves while you're on a wheel, whether you're with your pace partner, and your
+// race rivals starred.
 
 import SwiftUI
 import ZephyrKit
@@ -53,6 +54,9 @@ struct RiderListCard: View {
             if rider.isPacePartner {
                 Image(systemName: "figure.outdoor.cycle").font(.caption).foregroundStyle(Theme.accent).accessibilityHidden(true)
             }
+            if rider.isRival {
+                Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            }
             Text(rider.name)
                 .font(rider.isYou ? .rowTitle.weight(.semibold) : .rowTitle)
                 .foregroundStyle(Theme.textPrimary)
@@ -85,7 +89,7 @@ struct RiderListCard: View {
         let effort = String(format: "%.1f watts per kilo", rider.wattsPerKg)
         guard !rider.isYou else { return "You, \(effort)" }
         let seconds = Int(abs(rider.gapSeconds).rounded())
-        let who = rider.isPacePartner ? "\(rider.name), pace partner" : rider.name
+        let who = rider.isPacePartner ? "\(rider.name), pace partner" : rider.isRival ? "\(rider.name), your rival" : rider.name
         return "\(who), \(effort), \(seconds) seconds \(rider.gapSeconds >= 0 ? "ahead" : "behind")"
     }
 }
@@ -144,7 +148,7 @@ extension GroupStanding {
     static let preview: [GroupStanding] = [
         .init(id: 4, name: "Lena Ostrow", wattsPerKg: 3.4, gapSeconds: 2.6, isYou: false),
         .init(id: 1, name: "Joost Verhagen", wattsPerKg: 2.9, gapSeconds: 1.2, isYou: false),
-        .init(id: 3, name: "Ines Duarte", wattsPerKg: 2.7, gapSeconds: 0.3, isYou: false),
+        .init(id: 3, name: "Ines Duarte", wattsPerKg: 2.7, gapSeconds: 0.3, isYou: false, isRival: true),
         .init(id: 0, name: "You", wattsPerKg: 2.8, gapSeconds: 0, isYou: true),
         .init(id: 2, name: "Kenji Morita", wattsPerKg: 2.5, gapSeconds: -0.4, isYou: false),
         .init(id: 5, name: "Freya Holm", wattsPerKg: 2.6, gapSeconds: -1.1, isYou: false),

@@ -218,11 +218,11 @@ nonisolated public struct GroupRide: Hashable, Sendable {
 
   /// The riders on the road nearest you, front to back, with their gaps in seconds at your speed (positive ahead).
   public func standings(limit: Int = 8) -> [GroupStanding] {
-    let you = self.you, pace = max(you.speed, 4)
+    let you = self.you, pace = max(you.speed, 4), rivals = rivalIDs
     let nearest = riders.filter(\.isOnRoad).sorted { abs($0.distance - you.distance) < abs($1.distance - you.distance) }.prefix(limit)
     return nearest.sorted { $0.distance > $1.distance }.map {
       GroupStanding(id: $0.id, name: $0.name, wattsPerKg: $0.wattsPerKg, gapSeconds: ($0.distance - you.distance) / pace,
-                    isYou: $0.isYou, isPacePartner: $0.isPacePartner)
+                    isYou: $0.isYou, isPacePartner: $0.isPacePartner, isRival: rivals.contains($0.id))
     }
   }
 

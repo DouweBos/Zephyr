@@ -122,6 +122,8 @@ final class ZephyrRideSession {
     var eventLeftSec: Int?
     /// Dropped from a group ride: the gap to the group and the sticky bottle, once a second.
     var catchUp: CatchUpStatus?
+    /// The race's riders you picked as rivals.
+    var rivalIDs: Set<Int> = []
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 

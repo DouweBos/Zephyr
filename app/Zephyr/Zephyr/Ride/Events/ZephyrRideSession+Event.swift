@@ -84,6 +84,20 @@ extension ZephyrRideSession {
         catchUp = group.catchUpStatus
     }
 
+    /// The race's field offered as rivals, with those you've picked.
+    var rivalPicks: RivalPicks? { group.rivalPicks() }
+
+    /// Picks a rider as a rival or lets them go, in the pen or during the race.
+    func toggleRival(_ id: Int) {
+        group.toggleRival(id)
+        rivalIDs = group.rivalIDs
+        standings = group.standings()
+        if phase == .riding { racePosition = group.racePosition() }
+    }
+
+    /// The rivals' places along the road, for the minimap.
+    var rivalDistances: [Double] { group.riders.filter { rivalIDs.contains($0.id) && $0.isOnRoad }.map(\.distance) }
+
     /// "You left the event" shows this long after the fence's countdown runs out.
     static let leftCardSeconds = 8
 

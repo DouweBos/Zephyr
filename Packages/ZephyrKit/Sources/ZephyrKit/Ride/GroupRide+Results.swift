@@ -70,6 +70,8 @@ nonisolated public struct RacePosition: Hashable, Sendable, Codable {
   public var ahead: Neighbour?
   public var behind: Neighbour?
   public var etaSeconds: Double?
+  /// The riders you picked as rivals, in race order.
+  public var rivals: [RivalGap]?
 }
 
 nonisolated extension GroupRide {
@@ -123,6 +125,7 @@ nonisolated extension GroupRide {
     position.ahead = order.indices.contains(mine - 1) ? neighbour(order[mine - 1], run: run) : nil
     position.behind = order.indices.contains(mine + 1) ? neighbour(order[mine + 1], run: run) : nil
     position.etaSeconds = run.finishTimes[0] == nil ? position.metresToGo / yourRacePace(run) : nil
+    position.rivals = run.rivals.isEmpty ? nil : rivalGaps(order: order, run: run)
     return position
   }
 
@@ -180,7 +183,8 @@ nonisolated extension GroupRide {
                        category: category, categoryPlace: yourPlace == nil ? nil : mates.firstIndex { $0.isYou }.map { $0 + 1 },
                        categorySize: mates.count, seconds: run.finishTimes[0],
                        gapSeconds: both(run.finishTimes[0], winner).map { $0.0 - $0.1 },
-                       sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0, rows: shown, jerseys: jerseys)
+                       sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0, rows: shown, jerseys: jerseys,
+                       rivals: run.rivals.isEmpty ? nil : rivalOutcomes(order: order, run: run))
   }
 }
 

@@ -84,6 +84,26 @@ struct RideEventTests {
         #expect(app.training.progression.achievements.first { $0.id == "first-race" }?.isEarned == true)
     }
 
+    @Test func rivalsPickedInThePenFollowTheRaceToTheResult() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.joinEvent(race(field: 16), penSeconds: 30)
+        let session = try #require(app.zephyrRide)
+        session.worldLoading(.ready)
+        let picks = try #require(session.rivalPicks)
+        let rival = try #require((picks.around + picks.faster + picks.easier).first)
+        session.toggleRival(rival.id)
+        #expect(session.rivalIDs == [rival.id] && session.rivalPicks?.rivals.map(\.id) == [rival.id])
+        session.penSeconds = 0
+        session.start()
+        ride(session, watts: app.training.ftp * 1.1, seconds: 900, trainer: trainer)
+        #expect(session.racePosition?.rivals?.map(\.id) == [rival.id])
+        #expect(session.rivalDistances.count <= 1)
+        session.finish()
+        let outcome = try #require(session.savedActivity?.eventResult?.rivals?.first)
+        #expect(outcome.name == rival.name)
+    }
+
     @Test func aLinesBannerShowsOnceAndGoes() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

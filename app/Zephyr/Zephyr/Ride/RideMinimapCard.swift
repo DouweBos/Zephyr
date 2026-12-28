@@ -17,6 +17,7 @@ struct RideMinimapCard: View {
             // The ride's distance isn't observed (it moves at 20 Hz), so the map reads it on its own clock.
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom, pack: ride.group.bots.filter(\.isOnRoad).map(\.distance),
+                            rivals: ride.rivalDistances,
                             placements: ride.workout?.placements ?? [], junction: ride.freeRide?.nextJunction(),
                             turnRoad: Self.turnRoad(ride.freeRide))
             }

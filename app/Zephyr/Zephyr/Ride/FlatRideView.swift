@@ -64,7 +64,8 @@ struct FlatRideView: View {
             // companion's map at the card's scale: up the road, the segments and climbs named, the ground painted sharp.
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom,
-                            pack: ride.group.bots.filter(\.isOnRoad).map(\.distance), placements: ride.workout?.placements ?? [],
+                            pack: ride.group.bots.filter(\.isOnRoad).map(\.distance), rivals: ride.rivalDistances,
+                            placements: ride.workout?.placements ?? [],
                             junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide), style: .flat)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
             }

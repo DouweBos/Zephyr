@@ -69,6 +69,8 @@ struct RideMinimap: View {
     let distance: Double
     var zoom = MinimapFrame.Zoom.nearby
     var pack: [Double] = []
+    /// Your race rivals among the pack, drawn larger in the accent.
+    var rivals: [Double] = []
     var placements: [RouteWorkout.Placement] = []
     /// Riding free: the junction ahead and the road the chosen turn takes past it.
     var junction: Junction?
@@ -214,6 +216,11 @@ struct RideMinimap: View {
             if style.marksAhead { dot(p, radius: 4.5, color: Theme.World.tyre, in: &context) }
             dot(p, radius: style.marksAhead ? 3 : 2.5, color: Theme.World.signWhite, in: &context)
         }
+        for rival in rivals {
+            let position = route.position(at: rival), p = frame.point(position.x, position.y)
+            dot(p, radius: 5, color: Theme.World.tyre, in: &context)
+            dot(p, radius: 3.5, color: Theme.accent, in: &context)
+        }
     }
 
     /// The towns' names beside them, nearest the middle first, each only where it overlaps none already placed.
@@ -269,7 +276,7 @@ struct RideMinimap: View {
     MinimapBackdrop.prepare()
     let here = route.position(at: 2400)
     MinimapTiles.prepare(x: here.x, y: here.y)
-    return RideMinimap(route: route, distance: 2400, pack: [2380, 2410, 2440, 2300])
+    return RideMinimap(route: route, distance: 2400, pack: [2380, 2410, 2440, 2300], rivals: [2440])
         .frame(width: 220, height: 220)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
         .padding()

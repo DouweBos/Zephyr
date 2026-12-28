@@ -22,6 +22,7 @@ struct EventResultCard: View {
                     MetricTile(label: "Sprint points", value: "\(result.sprintPoints)")
                     MetricTile(label: "KOM points", value: "\(result.komPoints)")
                 }
+                RivalOutcomeRows(result: result)
                 ForEach(result.jerseys ?? [], id: \.self) { jersey in
                     Label(jersey == .sprint ? "Sprint jersey: the most sprint points" : "KOM jersey: the most KOM points",
                           systemImage: "tshirt.fill")
@@ -58,7 +59,7 @@ struct EventResultCard: View {
         rows: [.init(place: 1, name: "Ines Duarte", category: .c, seconds: 1454, sprintPoints: 18),
                .init(place: 2, name: "Emre Aslan", category: .b, seconds: 1454),
                .init(place: 4, name: "You", category: .c, seconds: 1460, sprintPoints: 8, komPoints: 4, isYou: true)],
-        jerseys: [.kom]))
+        jerseys: [.kom], rivals: [.init(name: "Emre Aslan", place: 2, beaten: false)]))
         .padding()
         .frame(width: 720)
 }

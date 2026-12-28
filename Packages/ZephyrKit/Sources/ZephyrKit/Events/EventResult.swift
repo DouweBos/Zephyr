@@ -46,6 +46,22 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
 
   public enum Jersey: String, Codable, Sendable { case sprint, kom }
 
+  /// How you did against a rival you picked: their place over the line (nil still out), and whether you beat them.
+  public struct Rival: Codable, Hashable, Sendable {
+    public let name: String
+    public let place: Int?
+    public let beaten: Bool
+
+    public init(name: String, place: Int?, beaten: Bool) {
+      self.name = name
+      self.place = place
+      self.beaten = beaten
+    }
+  }
+
+  /// Your rivals, in race order; nil when you picked none. Optional so older saves read.
+  public let rivals: [Rival]?
+
   /// Seconds into the event when you left it, riding off the front of a group ride past its fence; nil when you didn't.
   public var leftAfterSeconds: Double?
   /// Times the sticky bottle pulled you back to a group ride; nil when it never did.
@@ -53,7 +69,7 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
 
   public init(eventID: String, kind: RideEvent.Kind, name: String, place: Int?, fieldSize: Int, category: RaceCategory? = nil,
               categoryPlace: Int? = nil, categorySize: Int? = nil, seconds: Double? = nil, gapSeconds: Double? = nil,
-              sprintPoints: Int = 0, komPoints: Int = 0, rows: [Row] = [], jerseys: [Jersey]? = nil) {
+              sprintPoints: Int = 0, komPoints: Int = 0, rows: [Row] = [], jerseys: [Jersey]? = nil, rivals: [Rival]? = nil) {
     self.eventID = eventID
     self.kind = kind
     self.name = name
@@ -68,6 +84,7 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
     self.komPoints = komPoints
     self.rows = rows
     self.jerseys = jerseys
+    self.rivals = rivals
   }
 
   /// Your place overall, or in your category when it's better: a category win is a win, as in a race's results.
