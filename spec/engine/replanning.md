@@ -9,8 +9,8 @@ How the current week reshuffles after missed sessions, extra rides and tired day
 
 Status: observed
 
-- Each activity completes at most one planned session: the one it was ridden for (a Zephyr ride carries its planned session) on any day of the week, otherwise one on its day; rides match rides, strength matches strength. A workout started part-way through a free ride, or dropped back to one, is judged on its own part's load (`sessionTSS`) rather than the whole ride's, which still counts toward fitness and fatigue (convention: Zephyr; observed).
-- A planned ride far off its plan moves the week as an unplanned one would (cut-offs at the edges of TrainingPeaks' orange band, more than 50% over or under plan [E6]): ridden at 1.5× its planned load or more and hard or long enough to need recovery (the extra-ride rule below), tomorrow becomes easy; a quality session ridden at under half its planned load stays completed but is ridden again on the next free day this week, once, by the missed-session rule. A ride within those bounds changes nothing else. A session swapped for the rider's own workout is overdone against the lighter of it and the session the week was planned around, so a harder workout ridden as written eases tomorrow like any hard ride ([Custom workouts](custom-workouts.md); convention: Zephyr). The session's detail states the same verdict (as planned, overdone or cut short) from one function the replan uses too. (observed)
+- Each activity completes at most one planned session: the one it was ridden for (a Zephyr ride carries its planned session) on any day of the week, otherwise one on its day; rides match rides, strength matches strength. A workout started part-way through a free ride, or dropped back to one, is judged on its own part's load (`sessionTSS`) rather than the whole ride's, which still counts toward fitness and fatigue: the planned load is the workout's alone, so the verdict compares like with like, as TrainingPeaks compares a completed workout with its own plan [E6] (convention: Zephyr; observed).
+- A planned ride far off its plan moves the week as an unplanned one would (cut-offs at the edges of TrainingPeaks' orange band, more than 50% over or under plan [E6]): ridden at 1.5× its planned load or more and hard or long enough to need recovery (the extra-ride rule below), tomorrow becomes easy; a quality session ridden at under half its planned load stays completed (its load counts) and is ridden again on the next free day this week, once, by the missed-session rule, only where an easy day stays either side, otherwise it's left: fitness holds on far less volume as long as intensity is kept [E7], losses come from cutting intensity over weeks [E8] or stopping for 10–14 days [E2] [E3], so one partial session costs little and is never worth stacking hard days (decided from this review, confirmed by Douwe (delegated to the lead agent), 2026-12-28). A ride within those bounds changes nothing else. A session swapped for the rider's own workout is overdone against the lighter of it and the session the week was planned around, so a harder workout ridden as written eases tomorrow like any hard ride ([Custom workouts](custom-workouts.md); convention: Zephyr). The session's detail states the same verdict (as planned, overdone or cut short) from one function the replan uses too. (observed)
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
 - A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
 - Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
@@ -23,7 +23,7 @@ Status: observed
 | --------- | ----- | ----- |
 | Extra ride that eases tomorrow | IF ≥ 0.85 and ≥ 30 TSS, or ≥ 100 TSS | [E1]: recovery depends on intensity (≤ 24 h easy, 24–48 h threshold, ≥ 48 h high intensity); convention: Zephyr for the cut-offs |
 | Planned ride overdone | ≥ 1.5× planned TSS and needing recovery | convention: TrainingPeaks' orange band [E6]; needing recovery [E1] |
-| Quality session cut short | < 50% of planned TSS | convention: TrainingPeaks' orange band [E6] |
+| Quality session cut short | < 50% of planned TSS; counted, ridden again once only if it fits with an easy day either side | convention: TrainingPeaks' orange band [E6]; minimal dose [E7] [E8] [E1] |
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 
@@ -47,7 +47,7 @@ Status: observed
 
 Status: observed
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 - [E1] Stanley J, Peake JM, Buchheit M (2013). Cardiac parasympathetic reactivation following exercise: implications for training prescription. Sports Med. doi:10.1007/s40279-013-0083-4. Supports: spacing quality sessions a day apart and an easy day after a hard one; autonomic recovery takes up to 24 h after low-intensity, 24–48 h after threshold and ≥ 48 h after high-intensity sessions, faster in fitter athletes; duration matters less than intensity. Indirect: an autonomic marker, not performance. Grade: moderate
 - [E2] Mujika I, Padilla S (2000). Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus. Sports Med. doi:10.2165/00007256-200030020-00002. Supports: dropping a session costs little; short-term (< 4 weeks) losses are marked in highly trained athletes and more moderate in recently trained ones. Indirect: concerns whole breaks, not single sessions. Grade: practice
@@ -55,18 +55,19 @@ Last reviewed: 2026-12-27
 - [E4] Nuuttila OP, Nummela A, Korhonen E, Häkkinen K, Kyröläinen H (2022). Individualized Endurance Training Based on Recovery and Training Status in Recreational Runners. MSSE. doi:10.1249/mss.0000000000002968. Supports: the tired rule; adjusting load twice a week from HRV and perceived recovery improved 10-km time more than a predefined plan (−6.2% vs −2.9%) with fewer low responders (30 recreational runners). The group also raised load when recovered. Grade: limited
 - [E5] Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M (2019). Training Prescription Guided by Heart-Rate Variability in Cycling. IJSPP. doi:10.1123/ijspp.2018-0122. Supports: the tired rule; HRV-guided cyclists improved 40-min time trial and peak power, the fixed-plan group didn't, with no significant between-group difference (17 well-trained cyclists). Grade: limited
 - [E6] TrainingPeaks. Athlete user guide, workout compliance. https://www.trainingpeaks.com/learn/trainingpeaks-athlete-user-guide/. Supports: the overdone and cut-short cut-offs; green within ±20% of planned TSS, yellow 50–79% or 121–150%, orange more than 50% over or under. Grade: practice
+- [E7] Spiering BA, Mujika I, Sharp MA, Foulis SA (2021). Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time. J Strength Cond Res. doi:10.1519/JSC.0000000000003964. Supports: endurance held for up to 15 weeks on two sessions a week or a third to two thirds less volume as long as intensity was kept. Grade: moderate
+- [E8] Hickson RC et al. (1985). Reduced training intensities and loss of aerobic power, endurance, and cardiac growth. J Appl Physiol. doi:10.1152/jappl.1985.58.2.492. Supports: cutting intensity by a third or two thirds for 15 weeks lowered VO2max and endurance (12 subjects); intensity is what has to be kept. Grade: moderate
 
 Disagreements and gaps:
 
 - No study compares moving a missed session with dropping it. One session is small against the 10–14 days of cessation it takes to lose measurable fitness [E2] [E3], so dropping is safe; moving is a convention, kept sound by the gap rule [E1].
+- No study compares repeating a cut-short session with counting it; the rule repeats it once only where spacing allows, since one partial session costs little [E7] [E8].
 - Nothing sets how long a ride must be before its volume alone needs a recovery day; 100 TSS is a convention.
 - Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
 
 - Free riding round a workout counts toward fitness but not as an extra ride, so a long free ride after a planned session doesn't ease tomorrow unless the session itself was overdone. Judge the free part as an unplanned ride too? Owner: Douwe.
-
-- A quality session cut short (under half its load, TrainingPeaks' orange [E6]): repeat it later in the week, or simply count it? No study compares the two. Owner: Douwe.
 
 - Good days: autoregulation that also adds load when the rider checks in fresh, as the studied programmes did [E4] [E5]. Owner: Douwe.
 
