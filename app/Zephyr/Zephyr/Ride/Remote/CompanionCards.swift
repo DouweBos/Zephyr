@@ -62,7 +62,8 @@ struct CompanionNowCard: View {
     }
 }
 
-/// The Mac's minimap on the phone: the island, the route with its climbs and hard intervals, the riders and you.
+/// The Mac's minimap on the phone, wider and looking up the road: the island, the route with its climbs, segments and
+/// hard intervals named, the riders and you.
 struct CompanionMapCard: View {
     let course: RideRemoteCourse?
     let status: RideRemoteStatus
@@ -86,12 +87,12 @@ struct CompanionMapCard: View {
             Group {
                 if let course {
                     RideMinimap(route: course.route, distance: course.local(status.position ?? 0), zoom: zoom,
-                                pack: (status.pack ?? []).map(course.local), placements: course.placements)
+                                pack: (status.pack ?? []).map(course.local), placements: course.placements, style: .companion)
                 } else {
                     CompanionPlaceholder(text: "Waiting for the road from the Mac")
                 }
             }
-            .frame(height: 240)
+            .frame(height: 300)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
         }
         .card(padding: Theme.Spacing.md)

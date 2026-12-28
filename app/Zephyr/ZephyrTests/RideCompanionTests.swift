@@ -199,6 +199,11 @@ struct RideCompanionTests {
         client.receive(.hello(RideRemoteHello()))
         client.receive(.setup(ride.remoteSetup))
         client.receive(app.rideRemoteMessage)
+        if let course = client.course, let position = client.status?.position {
+            let frame = MinimapFrame.nearby(route: course.route, distance: course.local(position), style: .companion,
+                                            size: CGSize(width: 1, height: 1))
+            MinimapTiles.prepare(x: frame.centerX, y: frame.centerY, ring: RideMinimap.Style.companion.tileRing)
+        }
         let view = RideRemoteView(status: client.status, course: client.course, macVersion: client.macVersion, send: { _ in }, close: {})
         // A hosting view, not ImageRenderer: that leaves navigation stacks and scroll views blank.
         let host = NSHostingView(rootView: view.environment(\.colorScheme, .light).environment(\.glassAsMaterial, true)

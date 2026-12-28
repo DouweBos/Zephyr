@@ -54,6 +54,31 @@ struct RideMinimapTests {
         #expect(!MinimapPaths.towns.isEmpty)
     }
 
+    @Test func theCompanionsNearbyLooksUpTheRoadAndNamesWhatsComing() throws {
+        let route = try #require(RouteLibrary.route(id: "beech-hills"))
+        let size = CGSize(width: 345, height: 300), style = RideMinimap.Style.companion
+        for distance in stride(from: 0.0, to: route.lengthM, by: 750) {
+            let frame = MinimapFrame.nearby(route: route, distance: distance, style: style, size: size)
+            #expect(abs(frame.metresPerPoint * size.width - style.nearbySpanM) < 0.001)
+            // The rider and the road the look-ahead reaches both show, the rider off-centre towards what's been ridden.
+            let here = route.position(at: distance), ahead = route.position(at: distance + style.lookAheadM)
+            #expect(frame.contains(frame.point(here.x, here.y), inset: 20))
+            #expect(frame.contains(frame.point(ahead.x, ahead.y), inset: 20))
+            // The 5 × 5 tiles round the centre cover the whole view.
+            #expect(style.nearbySpanM / 2 < MinimapTiles.sizeM * (Double(style.tileRing) + 0.5))
+        }
+        // The HUD's stays centred on the rider.
+        let here = route.position(at: 1200), hud = MinimapFrame.nearby(route: route, distance: 1200, style: .hud, size: size)
+        #expect(abs(hud.centerX - here.x) < 0.001 && abs(hud.centerY - here.y) < 0.001)
+        // The marks run nearest first, and come round again on a loop.
+        let marks = RideMinimap(route: route, distance: 1200, style: style).upcomingMarks
+        #expect(!marks.isEmpty && marks.map(\.metresAhead) == marks.map(\.metresAhead).sorted())
+        #expect(marks.allSatisfy { $0.metresAhead >= -50 && $0.metresAhead < route.lengthM })
+        #expect(marks.count == route.segments.count + route.climbs.filter { climb in
+            !route.segments.contains { $0.segment.kind == .climb && abs($0.startM - climb.startM) < 300 }
+        }.count)
+    }
+
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
         let host = NSHostingView(rootView: view.padding().background(Theme.World.sky).environment(\.colorScheme, .dark))
         host.frame = CGRect(origin: .zero, size: size)

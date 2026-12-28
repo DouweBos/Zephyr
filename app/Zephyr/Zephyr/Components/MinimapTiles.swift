@@ -19,23 +19,23 @@ enum MinimapTiles {
 
     nonisolated static let sizeM = 1000.0
     nonisolated static let metresPerPixel = 5.0
-    /// Nearby is 1.5 km across, so the 3 × 3 tiles round the rider always cover it.
-    static let kept = 16
+    /// The HUD's Nearby is 1.5 km across, so the 3 × 3 round the rider cover it; the companion's wider one takes the 5 × 5.
+    static let kept = 32
 
     private(set) static var images: [Key: CGImage] = [:]
     private static var painting: Set<Key> = []
     private static var used: [Key] = []
 
-    /// The tiles round a point, nearest first.
-    static func around(x: Double, y: Double) -> [Key] {
+    /// The tiles round a point, `ring` deep, nearest first.
+    static func around(x: Double, y: Double, ring depth: Int = 1) -> [Key] {
         let cx = Int(floor(x / sizeM)), cy = Int(floor(y / sizeM))
-        let ring = (-1...1).flatMap { dx in (-1...1).map { dy in Key(x: cx + dx, y: cy + dy) } }
+        let ring = (-depth...depth).flatMap { dx in (-depth...depth).map { dy in Key(x: cx + dx, y: cy + dy) } }
         return ring.sorted { abs($0.x - cx) + abs($0.y - cy) < abs($1.x - cx) + abs($1.y - cy) }
     }
 
     /// The painted tiles round a point; the missing ones start painting, two at a time, for the next refresh.
-    static func tiles(x: Double, y: Double) -> [(Key, CGImage)] {
-        let wanted = around(x: x, y: y)
+    static func tiles(x: Double, y: Double, ring: Int = 1) -> [(Key, CGImage)] {
+        let wanted = around(x: x, y: y, ring: ring)
         for key in wanted where images[key] == nil && !painting.contains(key) && painting.count < 2 {
             painting.insert(key)
             let palette = MinimapBackdrop.Palette()
@@ -50,8 +50,8 @@ enum MinimapTiles {
     }
 
     /// Paints the tiles round a point now, for previews and snapshots that draw a single frame.
-    static func prepare(x: Double, y: Double) {
-        for key in around(x: x, y: y) where images[key] == nil { store(key, paint(key, MinimapBackdrop.Palette())) }
+    static func prepare(x: Double, y: Double, ring: Int = 1) {
+        for key in around(x: x, y: y, ring: ring) where images[key] == nil { store(key, paint(key, MinimapBackdrop.Palette())) }
     }
 
     private static func store(_ key: Key, _ image: CGImage?) {

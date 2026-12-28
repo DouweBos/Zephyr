@@ -23,8 +23,17 @@ struct MinimapFrame: Equatable {
     /// Nearby spans this many metres across the map's width.
     static let nearbySpanM = 1500.0
 
-    static func nearby(x: Double, y: Double, size: CGSize) -> MinimapFrame {
-        MinimapFrame(centerX: x, centerY: y, metresPerPoint: nearbySpanM / max(1, size.width), size: size)
+    static func nearby(x: Double, y: Double, size: CGSize, spanM: Double = nearbySpanM) -> MinimapFrame {
+        MinimapFrame(centerX: x, centerY: y, metresPerPoint: spanM / max(1, size.width), size: size)
+    }
+
+    /// Nearby in `style`: centred halfway between the rider and the road `lookAheadM` on, so more of what's coming
+    /// shows than of what's been ridden.
+    static func nearby(route: Route, distance: Double, style: RideMinimap.Style, size: CGSize) -> MinimapFrame {
+        let here = route.position(at: distance)
+        guard style.lookAheadM > 0 else { return nearby(x: here.x, y: here.y, size: size, spanM: style.nearbySpanM) }
+        let ahead = route.position(at: route.isLoop ? distance + style.lookAheadM : min(route.lengthM, distance + style.lookAheadM))
+        return nearby(x: (here.x + ahead.x) / 2, y: (here.y + ahead.y) / 2, size: size, spanM: style.nearbySpanM)
     }
 
     /// The whole route with a margin round it.
@@ -62,11 +71,26 @@ struct RideMinimap: View {
     /// Riding free: the junction ahead and the road the chosen turn takes past it.
     var junction: Junction?
     var turnRoad: [RoadSample] = []
+    var style = Style.hud
+
+    /// How far Nearby sees and what it marks: the HUD's tight view round the rider, or the companion's wider one up the
+    /// road with the climbs and segments named, on a phone held at arm's length.
+    struct Style: Equatable {
+        var nearbySpanM: Double
+        var lookAheadM: Double
+        /// Rings of 1 km tiles round the view's centre: 1 is the 3×3.
+        var tileRing: Int
+        var marksAhead: Bool
+
+        static let hud = Style(nearbySpanM: MinimapFrame.nearbySpanM, lookAheadM: 0, tileRing: 1, marksAhead: false)
+        static let companion = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true)
+    }
 
     var body: some View {
         Canvas { context, size in
             let here = route.position(at: distance)
-            let frame = zoom == .nearby ? MinimapFrame.nearby(x: here.x, y: here.y, size: size) : .route(route, size: size)
+            let frame = zoom == .nearby ? MinimapFrame.nearby(route: route, distance: distance, style: style, size: size)
+                : .route(route, size: size)
             draw(in: &context, frame: frame, here: here)
         }
         // Neutral until the land and sea are painted, rather than all sea.
@@ -99,7 +123,7 @@ struct RideMinimap: View {
         }
         // Nearby, the kilometre tiles round you paint over it at 5 m a pixel, with the woods and fields.
         if zoom == .nearby {
-            for (key, image) in MinimapTiles.tiles(x: here.x, y: here.y) {
+            for (key, image) in MinimapTiles.tiles(x: frame.centerX, y: frame.centerY, ring: style.tileRing) {
                 let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
                 context.draw(Image(decorative: image, scale: 1).interpolation(.high),
                              in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
@@ -127,6 +151,12 @@ struct RideMinimap: View {
         context.stroke(MinimapPaths.route(route).applying(transform), with: .color(Theme.accent),
                        style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
         // Hard intervals over the route where they'll fall, in their zone's colour.
+        if style.marksAhead {
+            for segment in route.segments {
+                stroke(range: segment.startM...segment.endM, color: segment.segment.kind.color.opacity(0.85), width: line - 1,
+                       in: &context, transform: transform)
+            }
+        }
         for placement in placements where placement.isHard && placement.endM > distance - 50 {
             stroke(range: placement.startM...placement.endM, color: Theme.zone(placement.target), width: line + 2,
                    in: &context, transform: transform)
@@ -149,17 +179,24 @@ struct RideMinimap: View {
             let start = route.position(at: segment.startM)
             dot(frame.point(start.x, start.y), radius: 3.5, color: segment.segment.kind.color, in: &context)
         }
-        for bot in pack {
-            let p = route.position(at: bot)
-            dot(frame.point(p.x, p.y), radius: 2.5, color: Theme.World.signWhite, in: &context)
-        }
-        labelTowns(in: &context, frame: frame)
+        drawPack(in: &context, frame: frame)
+        var placed: [CGRect] = []
+        if style.marksAhead { labelMarks(in: &context, frame: frame, placed: &placed) }
+        labelTowns(in: &context, frame: frame, placed: &placed)
         arrow(at: frame.point(here.x, here.y), heading: here.heading, in: &context)
     }
 
+    private func drawPack(in context: inout GraphicsContext, frame: MinimapFrame) {
+        for bot in pack {
+            let position = route.position(at: bot), p = frame.point(position.x, position.y)
+            // On the phone the riders are outlined dots, big enough to count at arm's length.
+            if style.marksAhead { dot(p, radius: 4.5, color: Theme.World.tyre, in: &context) }
+            dot(p, radius: style.marksAhead ? 3 : 2.5, color: Theme.World.signWhite, in: &context)
+        }
+    }
+
     /// The towns' names beside them, nearest the middle first, each only where it overlaps none already placed.
-    private func labelTowns(in context: inout GraphicsContext, frame: MinimapFrame) {
-        var placed: [CGRect] = []
+    private func labelTowns(in context: inout GraphicsContext, frame: MinimapFrame, placed: inout [CGRect]) {
         let middle = CGPoint(x: frame.size.width / 2, y: frame.size.height / 2)
         let towns = MinimapPaths.towns.map { ($0, frame.point($0.x, $0.y)) }
             .filter { frame.contains($0.1, inset: 4) }
@@ -203,41 +240,6 @@ struct RideMinimap: View {
         path.closeSubpath()
         context.stroke(path, with: .color(Theme.World.tyre), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
         context.fill(path, with: .color(Theme.World.signWhite))
-    }
-}
-
-/// The island's roads and each route as world-space paths, built once and moved into the view each frame.
-@MainActor
-enum MinimapPaths {
-    static let roads: Path = {
-        var path = Path()
-        for road in WorldMap.aeolia.roads { path.addLines(road.samples.map { CGPoint(x: $0.x, y: $0.y) }) }
-        return path
-    }()
-
-    struct Town {
-        let name: String, x: Double, y: Double, radiusM: Double
-    }
-
-    /// Aeolia's towns at their junctions, by the junction's name; hamlets drawn small.
-    static let towns: [Town] = ZephyrKit.Town.aeolia.compactMap { town in
-        WorldMap.aeolia.junction(town.junction).map { Town(name: $0.name, x: $0.x, y: $0.y, radiusM: max(120, town.coreM)) }
-    }
-
-    private struct Cached {
-        let id: String, count: Int, path: Path
-    }
-
-    private static var cached: Cached?
-
-    /// A free ride's road grows, so the cache keys on its length too.
-    static func route(_ route: Route) -> Path {
-        if let cached, cached.id == route.id, cached.count == route.points.count { return cached.path }
-        var path = Path()
-        path.addLines(route.points.map { CGPoint(x: $0.x, y: $0.y) })
-        if route.isLoop { path.closeSubpath() }
-        cached = Cached(id: route.id, count: route.points.count, path: path)
-        return path
     }
 }
 
