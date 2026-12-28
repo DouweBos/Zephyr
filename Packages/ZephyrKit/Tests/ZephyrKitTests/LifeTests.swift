@@ -33,6 +33,15 @@ struct LifeTests {
     #expect(LifeLayout.hairpinFans(on: map).count > 300)
   }
 
+  @Test func theKoppenbergsSteepestCobblesArePackedWithFans() throws {
+    let knots = LifeLayout.steepKnots(on: map)
+    #expect(knots.count == 6)
+    let segment = try #require(map.segments.first { $0.id == "koppenberg" })
+    #expect(knots.allSatisfy { (segment.startM...segment.endM).contains($0.metres) })
+    #expect(LifeLayout.steepFans(on: map).count > 150)
+    #expect(WorldLife.hairpinCrowds.count == LifeLayout.hairpinKnots(on: map).count + knots.count)
+  }
+
   @Test func peopleStandOffTheRoadBesideIt() {
     let people = WorldLife.aeolia.filter { $0.kind == .fan }
     #expect(people.count > 3000)

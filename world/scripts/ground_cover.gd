@@ -337,7 +337,7 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		if s.is_empty() or s[3] < 14.0 or s[4] > 0.5 or s[1].y < 0.78 or Look.lakeshore_at(x, z) > 0.3:
 			continue
 		var height: float = s[0]
-		# A climb island packs uv.y as -(1 + rock ninths + alpine share): woods only where its map has forest.
+		# A climb island packs uv.y as -(1 + rock ninths + 10 x snow ninths + alpine): woods only where its map has forest.
 		if s[4] < 0.0:
 			var packed: float = -float(s[4]) - 1.0
 			var uv: Vector2 = s[2]
@@ -365,6 +365,11 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
 	var roadside := fmod(uv.x, 100.0)
 	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < 3.0:
 		return []
+	# A climb island's rock (the Ventoux's moonscape) grows next to nothing, its snow nothing.
+	if uv.y < 0.0:
+		var zones := floorf(-uv.y - 1.0 + 0.001)
+		if rng.randf() < fposmod(zones, 10.0) / 9.0 * 0.96 + floorf(zones / 10.0) / 9.0:
+			return []
 	return [s[0], normal, uv, roadside, uv.y]
 
 

@@ -109,3 +109,72 @@ struct TownTests {
     }
   }
 }
+
+/// The classic climbs' signs: kilometre boards counting down to the top with the next kilometre's gradient, and the
+/// hairpins numbered down to 1.
+struct ClimbSignTests {
+  private let world = WorldMap.aeolia
+
+  @Test func kilometreBoardsCountDownToTheTopWithTheNextKilometresGradient() throws {
+    let ventoux = try #require(world.segments.first { $0.id == "ventoux-bedoin" })
+    let road = world.roads[ventoux.road]
+    let boards = Landmark.aeolia.filter { $0.kind == .kilometreBoard && $0.name.hasPrefix("Mont Ventoux,") }
+    #expect(boards.map(\.metresToGo) == (1...21).reversed().map { $0 * 1000 })
+    for board in boards {
+      let at = ventoux.endM - Double(board.metresToGo)
+      let grade = (road.elevation(at: at + 1000) - road.elevation(at: at)) / 1000
+      #expect(abs(board.grade - grade) < 1e-9, "\(board.name)")
+      let hit = try #require(world.nearestRoad(x: board.x, y: board.y))
+      #expect(hit.distanceM > hit.halfWidth && hit.distanceM < hit.halfWidth + 3, "\(board.name)")
+    }
+    // The Ventoux's steep forest kilometres read near 10%, its last near 8%... and the 1000 m board gives way to them.
+    #expect(boards.contains { $0.grade > 0.09 })
+    #expect(!Landmark.aeolia.contains { $0.kind == .segmentBoard && $0.name == "Mont Ventoux, 1000 m to go" })
+    // Short climbs keep their segment boards only.
+    #expect(!Landmark.aeolia.contains { $0.kind == .kilometreBoard && $0.name.hasPrefix("Chapel Wall") })
+  }
+
+  @Test func aRouteReadsTheKilometreItsBoardsRead() throws {
+    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let climb = try #require(route.segments.first { $0.segment.id == "alpe-dhuez" })
+    #expect(route.climbKilometre(at: climb.startM + 100) == nil, "below the first board")
+    let fifth = try #require(route.climbKilometre(at: climb.endM - 4500))
+    #expect(fifth.kmToGo == 5)
+    let grade = (route.elevation(at: climb.endM - 4000) - route.elevation(at: climb.endM - 5000)) / 1000
+    #expect(abs(fifth.grade - grade) < 1e-9)
+    #expect(route.climbKilometre(at: climb.endM + 50) == nil)
+  }
+
+  @Test func theAlpesHairpinsAreNumberedTwentyOneDownToOne() throws {
+    let alpe = try #require(world.islands.first { $0.id == "alpe-dhuez" })
+    let road = try #require(world.roads.first { $0.from == alpe.footJunction && $0.to == alpe.topJunction })
+    let numbers = alpe.numberedHairpins(on: road).map(\.number)
+    #expect(numbers == Array((1...21).reversed()))
+    let stelvio = try #require(world.islands.first { $0.id == "stelvio-prato" })
+    let pass = try #require(world.roads.first { $0.from == stelvio.footJunction && $0.to == stelvio.topJunction })
+    #expect(stelvio.numberedHairpins(on: pass).last?.number == 1)
+  }
+
+  @Test func theKoppenbergIsAKerblessLaneAndThePassesTwoLaneRoads() throws {
+    for island in world.islands {
+      let road = try #require(world.roads.first { $0.from == island.footJunction && $0.to == island.topJunction })
+      #expect(road.roadClass == (island.id == "koppenberg" ? .lane : .pass), "\(island.id)")
+    }
+  }
+
+  @Test func theWindRisesAboveChaletReynardOnTheVentouxOnly() throws {
+    let ventoux = try #require(world.islands.first { $0.id == "ventoux-bedoin" })
+    let road = try #require(world.roads.first { $0.from == ventoux.footJunction && $0.to == ventoux.topJunction })
+    func wind(_ metres: Double) -> Double {
+      let p = LifeLayout.point(road, metres)
+      return SummitWind.extra(x: p.x, y: p.y, elevationM: road.elevation(at: metres))
+    }
+    #expect(wind(1000) == 0)
+    #expect(wind(road.lengthM - 10) > SummitWind.summitMS * 0.9)
+    #expect(wind(road.lengthM - 3000) < wind(road.lengthM - 10))
+    let alpe = try #require(world.islands.first { $0.id == "alpe-dhuez" })
+    let top = try #require(world.roads.first { $0.from == alpe.footJunction && $0.to == alpe.topJunction })
+    let p = LifeLayout.point(top, top.lengthM - 10)
+    #expect(SummitWind.extra(x: p.x, y: p.y, elevationM: top.elevation(at: top.lengthM - 10)) == 0)
+  }
+}

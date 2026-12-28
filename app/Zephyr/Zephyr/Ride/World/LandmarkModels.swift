@@ -15,8 +15,8 @@ nonisolated extension Scenery {
     static let refuge = makeRefuge()
     static let marketHall = makeMarketHall()
     /// Over a main road and over a lane.
-    static let sprintBanners = [banner(span: 4.6, sprint: true), banner(span: 3.0, sprint: true)]
-    static let climbBanners = [banner(span: 4.6, sprint: false), banner(span: 3.0, sprint: false)]
+    static let sprintBanners = [banner(span: 4.6), banner(span: 3.0)]
+    static let climbBanners = [summitArch(span: 4.6), summitArch(span: 3.0)]
     static let boat = makeBoat()
 
     /// A pitched roof with its ridge along x.
@@ -221,8 +221,8 @@ nonisolated extension Scenery {
         return out
     }
 
-    /// An arch over the road: posts in the verges either side of a `span` half-width, a banner across.
-    static func banner(span: Float, sprint: Bool) -> SceneryMeshes {
+    /// A sprint's arch over the road: posts in the verges either side of a `span` half-width, a green banner across.
+    static func banner(span: Float) -> SceneryMeshes {
         var out = SceneryMeshes()
         let post = span + 1.3
         for side: Float in [-1, 1] {
@@ -231,23 +231,9 @@ nonisolated extension Scenery {
         }
         out.iron.append(.box([0, 6.2, 0], size: [0.2, 0.2, post * 2 + 0.3]))
         let board = SIMD3<Float>(0.06, 1.2, post * 2 - 0.6), at = SIMD3<Float>(0, 5.4, 0)
-        if sprint {
-            // Green, banded white top and bottom.
-            out.sprintPaint.append(.box(at, size: board))
-            for dy: Float in [-0.5, 0.5] { out.paint.append(.box(at + [0, dy, 0], size: [0.08, 0.12, board.z])) }
-        } else {
-            // White with red dots, both faces.
-            out.paint.append(.box(at, size: board))
-            let count = Int(board.z / 0.7)
-            for k in 0..<count {
-                let z = (Float(k) + 0.5) / Float(count) * board.z - board.z / 2
-                for dy: Float in [-0.25, 0.25] {
-                    let shift: Float = (k % 2 == 0) == (dy > 0) ? 0 : 0.35
-                    guard abs(z + shift) < board.z / 2 - 0.2 else { continue }
-                    out.climbPaint.append(.ellipsoid(at + [0, dy, z + shift], radii: [0.05, 0.18, 0.18], rings: 4, segments: 10))
-                }
-            }
-        }
+        // Green, banded white top and bottom.
+        out.sprintPaint.append(.box(at, size: board))
+        for dy: Float in [-0.5, 0.5] { out.paint.append(.box(at + [0, dy, 0], size: [0.08, 0.12, board.z])) }
         return out
     }
 

@@ -98,6 +98,9 @@ struct SoundscapeTests {
         let p = route.position(at: a), q = route.position(at: b)
         return hypot(p.x - knot.x, p.y - knot.y) < hypot(q.x - knot.x, q.y - knot.y)
       })
+      // The Koppenberg's steep crowd is on another island.
+      let p = route.position(at: nearest)
+      guard hypot(p.x - knot.x, p.y - knot.y) < 50 else { continue }
       #expect(Soundscape.crowd(on: route, at: nearest) > 0.9)
     }
     let quiet = distances.filter { Soundscape.crowd(on: route, at: $0) == 0 }

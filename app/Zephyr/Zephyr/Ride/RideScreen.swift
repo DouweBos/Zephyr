@@ -139,7 +139,12 @@ struct RideScreen: View {
                     Text(ride.title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
                     if ride.lap > 1 { Text("Lap \(ride.lap)").font(.monoCaption).foregroundStyle(Theme.textSecondary) }
                     Spacer()
-                    if let climb = ride.upcomingClimb {
+                    if let kilometre = ride.climbKilometre {
+                        // The board just passed: kilometres to the top and this one's gradient.
+                        Text("\(kilometre.kmToGo) km to the top, this km \(Int((kilometre.grade * 100).rounded()))%")
+                            .font(.monoCaption)
+                            .foregroundStyle(Theme.warning)
+                    } else if let climb = ride.upcomingClimb {
                         Text("Climb: \(Format.km(climb.lengthM)) at \(Int((climb.averageGrade * 100).rounded()))%")
                             .font(.monoCaption)
                             .foregroundStyle(Theme.warning)

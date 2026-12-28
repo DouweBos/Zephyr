@@ -63,6 +63,9 @@ nonisolated extension Scenery {
         for house in near.instances where house.kind == .house {
             out.place(.farHouse, variant: Int(house.variant), farHouses[Int(house.variant)], transform: house.transform)
         }
+        for house in near.instances where house.kind == .climbHouse {
+            out.place(.farClimbHouse, variant: Int(house.variant), farClimbHouses[Int(house.variant)], transform: house.transform)
+        }
         landmarks(key, map: map, into: &out)
         return out
     }

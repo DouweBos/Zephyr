@@ -9,8 +9,8 @@ import simd
 import ZephyrKit
 
 nonisolated extension Scenery {
-    /// Along +x: a stone parapet block, a wooden barrier bay, a low coast wall.
-    static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall()]
+    /// Along +x: a stone parapet block, a wooden barrier bay, a low coast wall, a low stone parapet.
+    static let parapets: [SceneryMeshes] = [stoneParapet(), woodenBarrier(), coastWall(), lowParapet()]
     static let snowPole = makeSnowPole()
 
     /// 2.4 m of mortared stone with a capping course, a 0.6 m gap to the next so water drains off the road.
@@ -18,6 +18,14 @@ nonisolated extension Scenery {
         var out = SceneryMeshes()
         out.rock.append(.box([0, 0.2, 0], size: [2.4, 1.0, 0.45]))
         out.wall.append(.box([0, 0.74, 0], size: [2.5, 0.09, 0.55]))
+        return out
+    }
+
+    /// 2.4 m of knee-high dry stone with a flat capping, as lines the Stelvio's bends and the Ventoux's summit road.
+    private static func lowParapet() -> SceneryMeshes {
+        var out = SceneryMeshes()
+        out.rock.append(.box([0, 0.05, 0], size: [2.4, 0.6, 0.5]))
+        out.rock.append(.box([0, 0.4, 0], size: [2.5, 0.1, 0.56]))
         return out
     }
 
@@ -55,7 +63,7 @@ nonisolated extension Scenery {
             switch road.roadClass {
             case .pass: passEdges(road, island: island, key: key, map: map, into: &out)
             case .coast: coastEdges(road, key: key, map: map, into: &out)
-            case .lane: laneEdges(road, key: key, map: map, into: &out)
+            case .lane: laneEdges(road, flemish: island != nil, key: key, map: map, into: &out)
             default: break
             }
         }
@@ -100,12 +108,16 @@ nonisolated extension Scenery {
         // Each hairpin's platform is walled round its outside, whichever way the slope falls.
         let bends = road.hairpins.map { (metres: Double($0.index) * Route.spacing, outside: $0.turn) }
         let covered = galleryCache.flatMap { $0.road.id == road.id ? $0.start - 10...$0.end + 10 : nil }
+        // The classic climbs' own: knee-high dry stone on the Stelvio, the Ventoux's summit road walled both sides.
+        let stone = island?.id == "stelvio-prato" ? 3 : 0
+        let summitWall = island?.id == "ventoux-bedoin" ? road.lengthM - 650 : .infinity
         for (metres, e) in edges(road, step: 3, key: key, map: map) where !(covered?.contains(metres) ?? false) {
             let tick = Int(metres / 3)
             let hairpin = bends.first { abs($0.metres - metres) < 35 }
             for side in [1.0, -1.0] {
-                if let hairpin, hairpin.outside == side {
-                    put(.parapet, variant: 0, parapets[0], e, offset: hw + 0.55, side: side, into: &out)
+                if metres > summitWall || hairpin?.outside == side {
+                    put(.parapet, variant: metres > summitWall ? 3 : stone, parapets[metres > summitWall ? 3 : stone], e,
+                        offset: hw + 0.55, side: side, into: &out)
                     continue
                 }
                 // The ground is levelled to the road for 10–15 m; past that the mountainside falls away or rises.
@@ -114,9 +126,10 @@ nonisolated extension Scenery {
                 let rise = map.height(x: near.x, y: near.y) - e.elevation
                 if drop > 2.5 {
                     // Stone up high and on the classic climbs, timber rails lower down in the woods.
-                    let stone = island != nil || e.elevation > 450
-                    if stone || tick % 2 == 0 {
-                        put(.parapet, variant: stone ? 0 : 1, parapets[stone ? 0 : 1], e, offset: hw + 0.55, side: side, into: &out)
+                    let masonry = island != nil || e.elevation > 450
+                    if masonry || tick % 2 == 0 {
+                        let v = masonry ? stone : 1
+                        put(.parapet, variant: v, parapets[v], e, offset: hw + 0.55, side: side, into: &out)
                     }
                 } else if rise > 3, tick % 4 == (side > 0 ? 0 : 2) {
                     // The cut above the road: rock breaking through the slope.
@@ -143,8 +156,9 @@ nonisolated extension Scenery {
         }
     }
 
-    /// Lanes run between hedgerows, dry-stone walls or open verges, a few hundred metres of each, side by side.
-    private static func laneEdges(_ road: Road, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+    /// Lanes run between hedgerows, dry-stone walls or open verges, a few hundred metres of each, side by side; a
+    /// Flemish climb's between hedges and open fields only.
+    private static func laneEdges(_ road: Road, flemish: Bool, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         let hw = road.halfWidth
         for (metres, e) in edges(road, step: 2.5, key: key, map: map) where !inTownCore(x: e.x, y: e.y) {
             let tick = Int(metres / 2.5)
@@ -152,7 +166,7 @@ nonisolated extension Scenery {
                 let block = Int(metres / 220) &* 31 &+ road.id &* 7 &+ (side > 0 ? 0 : 3)
                 let p = e.at(hw + 1.3, side: side)
                 guard abs(map.height(x: p.x, y: p.y) - e.elevation) < 1.5 else { continue }
-                switch block % 5 {
+                switch flemish && block % 5 == 3 ? 0 : block % 5 {
                 case 0, 1, 2:
                     let v = (tick &+ block) % shrubs.count
                     out.place(.shrub, variant: v, key.level > 0 ? shrubFar : shrubs[v],

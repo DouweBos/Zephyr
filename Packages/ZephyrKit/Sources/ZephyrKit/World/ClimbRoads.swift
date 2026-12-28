@@ -35,7 +35,8 @@ nonisolated extension ClimbIsland {
         SurfaceStretch(startM: s.startM * scale, endM: s.endM * scale, surface: s.surface,
                        name: s.surface == .cobbles && s.endM > Self.length(climb) * 0.4 ? island.climb.name : nil)
       }
-      up.lay(laid)
+      // The Flemish climbs are kerbless lanes between the fields; the mountains are passes.
+      up.lay(laid, as: island.climb.country == "Belgium" ? .lane : .pass)
       roads.append(up)
     }
     return (roads, decks)
@@ -77,12 +78,12 @@ nonisolated extension ClimbIsland {
 }
 
 nonisolated extension Road {
-  /// Mountain passes and their bridges are two-lane roads, narrower than Aeolia's main roads.
+  /// Mountain passes and their bridges are two-lane roads, narrower than Aeolia's main roads (the Koppenberg a lane).
   public static let climbHalfWidth = RoadClass.pass.halfWidth
 
-  mutating func lay(_ laid: [SurfaceStretch]) {
-    roadClass = .pass
-    halfWidth = Self.climbHalfWidth
+  mutating func lay(_ laid: [SurfaceStretch], as kind: RoadClass = .pass) {
+    roadClass = kind
+    halfWidth = kind.halfWidth
     surfaces = SurfaceLayout.cover(laid, length: lengthM, halfWidth: halfWidth).map {
       SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
                      halfWidth: min(halfWidth, $0.surface.narrowHalfWidth ?? .infinity))

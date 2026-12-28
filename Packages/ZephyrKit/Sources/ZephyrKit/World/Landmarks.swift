@@ -7,6 +7,8 @@ nonisolated public struct Landmark: Hashable, Sendable {
     case windmill, lighthouse, belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat
     /// A segment's distance-to-go board in the verge, and the lines painted across the road at its start and finish.
     case segmentBoard, startLine, finishLine
+    /// A climb's distance board each kilometre: the kilometres to the top and the gradient of the next.
+    case kilometreBoard
 
     /// Ground it covers, as a radius in metres: roads keep this far plus their verge from its middle.
     public var footprintM: Double {
@@ -19,7 +21,7 @@ nonisolated public struct Landmark: Hashable, Sendable {
       case .fort: 30
       case .refuge: 7
       case .marketHall: 11
-      case .sprintBanner, .climbBanner, .boat, .segmentBoard, .startLine, .finishLine: 0
+      case .sprintBanner, .climbBanner, .boat, .segmentBoard, .startLine, .finishLine, .kilometreBoard: 0
       }
     }
 
@@ -35,8 +37,10 @@ nonisolated public struct Landmark: Hashable, Sendable {
   public let heading: Double
   /// For banners and lines, the road's half-width there, metres.
   public var spanM = 0.0
-  /// For a segment board, the metres to the finish it reads.
+  /// For a segment board, the metres to the finish it reads; a kilometre board reads them in whole kilometres.
   public var metresToGo = 0
+  /// For a kilometre board, the gradient of the kilometre ahead.
+  public var grade = 0.0
 }
 
 extension Landmark {
@@ -83,8 +87,18 @@ enum LandmarkLayout {
   static func marks(for segment: Segment, on map: WorldMap) -> [Landmark] {
     let road = map.roads[segment.road]
     let toward = { (metres: Double) in segment.forward ? segment.endM - metres : segment.endM + metres }
-    // The 100 m board is for sprints' last jump.
-    var out = boardMetres.filter { Double($0) < segment.lengthM * 0.8 && ($0 > 100 || segment.kind == .sprint) }.map { metres -> Landmark in
+    let kilometres = segment.kilometres(on: road).map { km -> Landmark in
+      let at = segment.forward ? segment.startM + km.startM : segment.startM - km.startM
+      var board = mark(.kilometreBoard, "\(segment.name), \(km.kmToGo) km to the top", road: road, metres: at, forward: segment.forward,
+                       side: road.halfWidth(at: at) + boardVergeM)
+      board.metresToGo = km.kmToGo * 1000
+      board.grade = km.grade
+      return board
+    }
+    // The 100 m board is for sprints' last jump; a kilometre board stands where the 1000 m one would.
+    var out = kilometres + boardMetres.filter {
+      Double($0) < segment.lengthM * 0.8 && ($0 > 100 || segment.kind == .sprint) && !($0 == 1000 && !kilometres.isEmpty)
+    }.map { metres -> Landmark in
       let at = toward(Double(metres))
       var board = mark(.segmentBoard, "\(segment.name), \(metres) m to go", road: road, metres: at, forward: segment.forward,
                        side: road.halfWidth(at: at) + boardVergeM)

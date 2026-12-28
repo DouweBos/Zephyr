@@ -11,17 +11,25 @@ nonisolated extension Scenery {
         var width: Float, length: Float, height: Float
         var pitch: Float = 0.45
         var shutters = false
+        /// What the walls are: plaster takes the wall's paint, stone the rock, brick the roof's clay.
+        var finish: TownHouseStyle.Front = .plaster
     }
 
     static func house(_ style: HouseStyle) -> SceneryMeshes {
         var out = SceneryMeshes()
         let w = style.width, l = style.length, h = style.height, rise = w * style.pitch
-        out.wall.append(.box([0, h / 2 - 0.5, 0], size: [w, h + 1, l]))
+        var walls = WorldMesh()
+        walls.append(.box([0, h / 2 - 0.5, 0], size: [w, h + 1, l]))
         out.rock.append(.box([0, -0.3, 0], size: [w + 0.08, 1.4, l + 0.08]))
         out.roof.append(.tiledRoof([0, h, 0], width: w, length: l, rise: rise))
-        for end: Float in [-1, 1] { out.wall.append(gable(z: end * l / 2, width: w, base: h, rise: rise - 0.14)) }
+        for end: Float in [-1, 1] { walls.append(gable(z: end * l / 2, width: w, base: h, rise: rise - 0.14)) }
         // A chimney through the ridge's lee side, capped.
-        out.wall.append(.box([w * 0.2, h + rise * 0.9, l * 0.28], size: [0.75, rise * 1.1, 0.75]))
+        walls.append(.box([w * 0.2, h + rise * 0.9, l * 0.28], size: [0.75, rise * 1.1, 0.75]))
+        switch style.finish {
+        case .plaster: out.wall.append(walls)
+        case .stone: out.rock.append(walls)
+        case .brick: out.roof.append(walls)
+        }
         out.iron.append(.box([w * 0.2, h + rise * 1.46, l * 0.28], size: [0.9, 0.08, 0.9]))
 
         let rows: [Float] = h > 7.2 ? [1.55, 4.15, 6.75] : h > 4.6 ? [1.55, 4.15] : [1.55]

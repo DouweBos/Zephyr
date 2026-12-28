@@ -96,7 +96,7 @@ struct AeoliaDesignTests {
     #expect(classes[.pass]?.filter { $0.name.hasPrefix("Col du Vent") }.count == 3)
     #expect(classes[.dyke]?.map(\.name).contains("Long Dyke") == true)
     #expect(classes[.coast]?.map(\.name).contains("Corniche") == true)
-    #expect(world.islands.allSatisfy { island in world.roads.filter { $0.from == island.footJunction }.allSatisfy { $0.roadClass == .pass } })
+    #expect(world.islands.allSatisfy { island in world.roads.filter { $0.from == island.footJunction }.allSatisfy { $0.roadClass == (island.id == "koppenberg" ? .lane : .pass) } })
     for roadClass in RoadClass.allCases {
       // 5–6 m of tarmac on a pass, about 4 m on a lane, a single lane on a dyke.
       let hw = roadClass.halfWidth, shift = max(0, WorldMap.roadHalfWidth - hw) * 0.95

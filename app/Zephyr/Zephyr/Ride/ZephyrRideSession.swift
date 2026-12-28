@@ -143,12 +143,20 @@ final class ZephyrRideSession {
     var stretch: SurfaceStretch? { route.stretch(at: distance) }
     var surface: RoadSurface { stretch?.surface ?? .asphalt }
     var upcomingClimb: Climb? { route.climb(near: distance) }
+    /// The kilometre of a climb under way, as the boards beside the road read it.
+    var climbKilometre: ClimbKilometre? { route.climbKilometre(at: distance) }
     var title: String { template?.name ?? route.name }
     /// The rider has ERG on (it may still let go for an all-out step or a collapsing cadence); off, the trainer rides the road.
     var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
 
     var isWorldReady: Bool { world == .ready }
-    var atmosphere: Atmosphere { conditions.atmosphere }
+    /// The hour and weather, with the Ventoux's summit wind: seen and heard only, as the trainer never gets wind.
+    var atmosphere: Atmosphere {
+        var atmosphere = conditions.atmosphere
+        let here = route.position(at: distance)
+        atmosphere.weather.windSpeed += SummitWind.extra(x: here.x, y: here.y, elevationM: here.elevationM)
+        return atmosphere
+    }
 
     func cue(_ cue: SoundCue) {
         cues.append(cue)

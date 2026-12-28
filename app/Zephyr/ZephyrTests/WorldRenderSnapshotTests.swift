@@ -79,15 +79,30 @@ struct WorldRenderSnapshotTests {
         View("stelvio-hairpins", "stelvio-prato", up("stelvio-prato", 21.5), .high),
         View("stelvio-top", "stelvio-prato", up("stelvio-prato", 24.8), .chase),
         View("koppenberg-causeway", "koppenberg", up("koppenberg", -2), .chase),
-        View("koppenberg-cobbles", "koppenberg", up("koppenberg", 1.4), .chase)
+        View("koppenberg-cobbles", "koppenberg", up("koppenberg", 1.4), .chase),
+        View("ventoux-kilometre", "ventoux-bedoin", up("ventoux-bedoin", 11.56), .chase),
+        View("ventoux-chalet", "ventoux-bedoin", up("ventoux-bedoin", 15.6), .chase),
+        View("ventoux-moonscape", "ventoux-bedoin", up("ventoux-bedoin", 18.5), .chase),
+        View("ventoux-top", "ventoux-bedoin", up("ventoux-bedoin", 21.5), .chase),
+        View("ventoux-bedoin-terrace", "ventoux-bedoin", up("ventoux-bedoin", 0.1), .chase),
+        View("alpe-foot", "alpe-dhuez", up("alpe-dhuez", 0.3), .chase),
+        View("alpe-hairpin-sign", "alpe-dhuez", up("alpe-dhuez", 1.095), .chase),
+        View("alpe-la-garde", "alpe-dhuez", up("alpe-dhuez", 3.36), .chase),
+        View("alpe-huez", "alpe-dhuez", up("alpe-dhuez", 8.8), .chase),
+        View("alpe-top", "alpe-dhuez", up("alpe-dhuez", 13.2), .chase),
+        View("stelvio-foot", "stelvio-prato", up("stelvio-prato", 0.5), .chase),
+        View("stelvio-snow", "stelvio-prato", up("stelvio-prato", 23.6), .high),
+        View("koppenberg-lane", "koppenberg", up("koppenberg", 0.6), .chase),
+        View("koppenberg-steep", "koppenberg", up("koppenberg", 1.25), .chase)
     ]
 
-    /// Route metres `km` up a classic climb from its foot.
+    /// Route metres `km` up a classic climb from its foot (negative: back toward the bridgehead), where its route first
+    /// reaches the foot.
     static func up(_ id: String, _ km: Double) -> Double {
-        let map = WorldMap.aeolia
-        let island = map.islands.first { $0.id == id }
-        let bridge = map.roads.first { $0.to == island?.footJunction }
-        return (bridge?.lengthM ?? 0) + km * 1000
+        guard let island = WorldMap.aeolia.islands.first(where: { $0.id == id }), let route = RouteLibrary.route(id: id) else { return 0 }
+        let foot = island.road[0]
+        let reached = route.points.first { hypot($0.x - foot.x, $0.y - foot.y) < 15 }?.distanceM ?? 0
+        return reached + km * 1000
     }
 
     @Test(arguments: views.map(\.name))

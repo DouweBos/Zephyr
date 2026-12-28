@@ -149,35 +149,4 @@ nonisolated extension Scenery {
         out.iron = .box([0, 0.5, 0], size: [1, 1, 1])
         return out
     }()
-
-    /// A white kilometre stone with a red cap, as the cols' markers stand by the road.
-    static let kmMarker: SceneryMeshes = {
-        var out = SceneryMeshes()
-        out.wall.append(.box([0, 0.5, 0], size: [0.22, 1.0, 0.5]))
-        out.roof.append(.box([0, 1.08, 0], size: [0.24, 0.18, 0.52]))
-        return out
-    }()
-
-    /// A hairpin sign: a white board on a dark post, its face towards riders coming up.
-    static let hairpinSign: SceneryMeshes = {
-        var out = SceneryMeshes()
-        out.iron.append(.tube([0, -0.3, 0], [0, 2.2, 0], radius: 0.05))
-        out.wall.append(.box([0.06, 2.1, 0], size: [0.05, 0.6, 0.9]))
-        out.roof.append(.box([0.04, 2.1, 0], size: [0.04, 0.68, 0.98]))
-        return out
-    }()
-
-    /// A summit station: a white tower with a red-banded mast, a landmark seen from far down the climb.
-    static let summitTower: SceneryMeshes = {
-        var out = SceneryMeshes()
-        out.wall.append(.box([0, 4, 0], size: [16, 8, 12]))
-        out.wall.append(.loft([[0, 8, 0], [0, 30, 0]], radii: [[3.2, 3.2], [2.6, 2.6]], sides: 16))
-        out.wall.append(.ellipsoid([0, 32, 0], radii: [4, 3, 4], rings: 6, segments: 14))
-        for band in 0..<4 {
-            let y = 36 + Float(band) * 6
-            out.roof.append(.loft([[0, y, 0], [0, y + 3, 0]], radii: [[0.7, 0.7], [0.6, 0.6]], sides: 8))
-            out.wall.append(.loft([[0, y + 3, 0], [0, y + 6, 0]], radii: [[0.6, 0.6], [0.5, 0.5]], sides: 8))
-        }
-        return out
-    }()
 }

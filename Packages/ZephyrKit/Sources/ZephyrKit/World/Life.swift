@@ -48,10 +48,12 @@ public enum WorldLife {
     return animals ? fixed + LifeLayout.animals(minX: minX, minY: minY, size: size, map: map) : fixed
   }
 
-  /// Where each of the Alpe's hairpin crowds gathers, so `Soundscape` plays them like the crowds at the lines.
   /// How far a summit's runners run alongside the rider before they stop.
   public static let runM = 40.0
+  /// Where each of the Alpe's hairpin crowds and the Koppenberg's steep crowd gathers, so `Soundscape` plays them
+  /// like the crowds at the lines.
   public static let hairpinCrowds = LifeLayout.hairpinKnots(on: .aeolia).map(\.centre)
+    + LifeLayout.steepKnots(on: .aeolia).map { (x: $0.centre.x, y: $0.centre.y) }
   /// A hairpin crowd sounds full within `nearM` of its knot and fades out by `farM`.
   public static let nearM = 25.0
   public static let farM = 110.0
@@ -71,7 +73,7 @@ enum LifeLayout {
 
   static func place(on map: WorldMap) -> [LifeSpot] {
     map.segments.filter { $0.kind != .sector }.flatMap { fans(for: $0, on: map).map(\.spot) }
-      + hairpinFans(on: map) + towns(on: map) + archFlags(on: map) + sailboats(on: map)
+      + hairpinFans(on: map) + steepFans(on: map) + towns(on: map) + archFlags(on: map) + sailboats(on: map)
       + map.segments.filter { $0.kind == .climb }.flatMap { runners(for: $0, on: map) }
   }
 
@@ -206,6 +208,37 @@ enum LifeLayout {
         var knot = fan(at.x, at.y, facing: facing, crowd: 0.6, &rng)
         knot.crowd = 0
         out.append(knot)
+      }
+    }
+    return out
+  }
+
+  /// The Koppenberg's steepest 180 m of cobbles, a knot of fans every 30 m up it.
+  static func steepKnots(on map: WorldMap) -> [(road: Road, metres: Double, centre: (x: Double, y: Double))] {
+    guard let segment = map.segments.first(where: { $0.id == "koppenberg" }), segment.forward else { return [] }
+    let road = map.roads[segment.road], window = 180.0
+    let starts = stride(from: segment.startM, through: segment.endM - window, by: 10)
+    guard let steepest = starts.max(by: {
+      road.elevation(at: $0 + window) - road.elevation(at: $0) < road.elevation(at: $1 + window) - road.elevation(at: $1)
+    }) else { return [] }
+    return stride(from: steepest + 15, to: steepest + window, by: 30).map { metres in
+      let p = point(road, metres)
+      return (road, metres, (p.x, p.y))
+    }
+  }
+
+  /// Both verges of the Koppenberg's steepest stretch packed with fans, as its cobbles are on race day.
+  static func steepFans(on map: WorldMap) -> [LifeSpot] {
+    var out: [LifeSpot] = []
+    for (k, knot) in steepKnots(on: map).enumerated() {
+      var rng = random(knot.road.id, k, 33)
+      for _ in 0..<34 {
+        let along = knot.metres + Double.random(in: -15...15, using: &rng), side = Bool.random(using: &rng) ? 1.0 : -1.0
+        let at = beside(knot.road, along, offset: side * (knot.road.halfWidth(at: along) + rowsM.randomElement(using: &rng)!))
+        guard clear(at.x, at.y, of: knot.road, on: map) else { continue }
+        var fan = fan(at.x, at.y, facing: at.facing + Double.random(in: -0.5...0.5, using: &rng), crowd: 0.8, &rng)
+        fan.crowd = 0
+        out.append(fan)
       }
     }
     return out

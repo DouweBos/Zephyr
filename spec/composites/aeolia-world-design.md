@@ -167,7 +167,7 @@ Status: observed
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | placed: vine rows, hedged fields, reed beds, pools and marsh grass, marram, heather and gorse, scree; the ground painted by region in Zephyr World |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards, ladders and a paved apron in the harbours, the quayside behind laid in granite setts in Zephyr World, over a basin dredged 3.5 m deep |
-| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery; a kerbless lane for the Koppenberg still to come |
+| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery, the Koppenberg a kerbless lane between hedges; each climb dressed as itself ([Classic climbs](climb-islands.md)) |
 | A tunnel under the col's ridge | built as an avalanche gallery on the south side |
 
 ## Rules

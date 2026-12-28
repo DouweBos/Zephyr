@@ -15,6 +15,10 @@ nonisolated enum SceneryKind: UInt8, Sendable, CaseIterable {
     case belfry, chapel, beacon, fort, refuge, marketHall, sprintBanner, climbBanner, boat, farHouse
     case segmentBoard, startLine, finishLine, quay, parapet, snowPole, vineBlock, tussock, pool
     case fan, cow, sheep, sailboat, flag, bunting, sails, horse
+    /// A sign's glyph, 0 to 9 then "%" (Scenery.digits).
+    case digit
+    /// The classic climbs' houses (Scenery.ClimbHouse), near and far, their one-offs and the Stelvio's snow banks.
+    case climbHouse, farClimbHouse, climbFeature, snowBank
 }
 
 nonisolated struct SceneryInstance: Sendable {
@@ -227,7 +231,8 @@ nonisolated enum Scenery {
                 let roll = Double.random(in: 0..<1, using: &rng), pick = Int.random(in: 0..<997, using: &rng)
                 guard roll < 0.5, let road = map.nearestRoad(x: x, y: y), road.roadsideM > 14, road.roadsideM < 24 else { continue }
                 let town = settlement(x: x, y: y)
-                guard town != nil || map.island(x: x, y: y)?.cover(x: x, y: y) == .village, !inTownCore(x: x, y: y) else { continue }
+                // The climb islands build their own (ClimbVillages).
+                guard town != nil, !inTownCore(x: x, y: y) else { continue }
                 let h = map.terrain(x: x, y: y)
                 guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18, !nearLandmark(x: x, y: y), !onTheShore(x: x, y: y, map: map)
                 else { continue }
@@ -237,6 +242,7 @@ nonisolated enum Scenery {
             }
         }
         terraces(key, map: map, into: &out)
+        climbVillages(key, map: map, into: &out)
     }
 
     /// Within 45 m of the sea: the beach and the dune foot, where nobody builds a house.
@@ -305,7 +311,9 @@ nonisolated enum Scenery {
             guard let model = landmarkModels[mark.kind] else { continue }
             let variant = min(model.variants.count - 1, landmarkVariant(mark))
             let h = mark.kind == .boat ? IslandTerrain.seaLevel : map.height(x: mark.x, y: mark.y) - (mark.kind.spansRoad ? 0 : 0.3)
-            out.place(model.kind, variant: variant, model.variants[variant], transform: place(mark.x, mark.y, h, turn: Float(mark.heading), scale: 1))
+            let transform = place(mark.x, mark.y, h, turn: Float(mark.heading), scale: 1)
+            out.place(model.kind, variant: variant, model.variants[variant], transform: transform)
+            if mark.kind == .kilometreBoard { kilometreNumbers(mark, transform, into: &out) }
         }
     }
 
@@ -314,7 +322,8 @@ nonisolated enum Scenery {
         .chapel: (.chapel, [chapel]), .beacon: (.beacon, [beacon]), .fort: (.fort, [fort]), .refuge: (.refuge, [refuge]),
         .marketHall: (.marketHall, [marketHall]), .sprintBanner: (.sprintBanner, sprintBanners),
         .climbBanner: (.climbBanner, climbBanners), .boat: (.boat, [boat]),
-        .segmentBoard: (.segmentBoard, segmentBoards), .startLine: (.startLine, startLines), .finishLine: (.finishLine, finishLines)
+        .segmentBoard: (.segmentBoard, segmentBoards), .startLine: (.startLine, startLines), .finishLine: (.finishLine, finishLines),
+        .kilometreBoard: (.kmMarker, [kilometreStone])
     ]
 
     /// Banners and lines by the road's width (main road, lane, track); boards by the distance they read.

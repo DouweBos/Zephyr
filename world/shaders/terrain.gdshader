@@ -1,7 +1,7 @@
 // The island's ground: photographed meadow at unrelated scales, polder parcels, rock on steep ground, snow up high,
 // sand by the sea and bare earth along the road.
 // UV.x packs metres to the road (under 100) with the forest share in ninths above it; UV.y is how much is polder,
-// or on a climb island negative: -(1 + rock share in ninths + alpine share), so real altitudes set its zones.
+// or on a climb island negative: -(1 + rock share in ninths + 10 x snow ninths + alpine share), so real altitudes set its zones.
 shader_type spatial;
 
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -84,7 +84,8 @@ void fragment() {
 
 	bool island = UV.y < 0.0;
 	float packed = -UV.y - 1.0;
-	float island_rock = island ? floor(packed + 0.001) / 9.0 : 0.0;
+	float island_rock = island ? mod(floor(packed + 0.001), 10.0) / 9.0 : 0.0;
+	float island_snow = island ? floor(floor(packed + 0.001) / 10.0) / 9.0 : 0.0;
 	float island_alpine = island ? fract(packed + 0.001) : 0.0;
 	// Polders: long parcels of crops, pasture and hay with rows in them, drained by straight ditches.
 	float polder = smoothstep(0.05, 0.6, UV.y);
@@ -184,15 +185,18 @@ void fragment() {
 	rock *= 0.75 + 0.45 * fbm(vec2(world_pos.y * 0.35, (world_pos.x + world_pos.z) * 0.02));
 	rock *= 0.8 + 0.4 * fbm(p * 0.0045 + 11.0);
 	// Scree and bare limestone where the island's map says rock, pale and broken.
-	rock = mix(rock, vec3(luma(rock)) * vec3(1.75, 1.7, 1.6), island_rock * 0.7);
+	rock = mix(rock, vec3(luma(rock)) * vec3(1.9, 1.85, 1.75), island_rock * 0.8);
+	// Where the map says rock the ground is all broken stone (the Ventoux's moonscape), a few tufts holding on.
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
-		+ alpine * smoothstep(0.15, 0.3, slope) + island_rock * smoothstep(0.2, 0.6, mid + fine * 0.4), 0.0, 1.0);
+		+ alpine * smoothstep(0.15, 0.3, slope) + island_rock * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
 	color = mix(color, rock, rockiness);
 	color = mix(color, vec3(luma(rock)) * vec3(1.45, 1.45, 1.5), scree * (1.0 - rockiness));
-	nmap = mix(nmap, texture(rock_normal, p / 6.0).rgb, scree);
+	nmap = mix(nmap, texture(rock_normal, p / 6.0).rgb, max(scree, island_rock * (1.0 - smoothstep(0.3, 0.5, slope))));
 	nmap = mix(nmap, mix(texture(rock_normal, rock_uv / 24.0).rgb, texture(rock_normal, turned / 7.0).rgb, 0.4), rockiness);
 
-	float snow = island ? 0.0 : smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
+	// A climb island's snow comes packed (glaciers and old patches), ragged at its edges, off the steepest rock.
+	float snow = island ? smoothstep(0.25, 0.55, island_snow + (fine - 0.5) * 0.35) * smoothstep(0.8, 0.5, slope)
+		: smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
 	color = mix(color, texture(snow_albedo, p / 4.0).rgb * 1.05, snow);
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);

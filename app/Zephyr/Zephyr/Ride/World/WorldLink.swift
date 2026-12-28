@@ -78,7 +78,7 @@ nonisolated enum WorldLink {
             (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
             (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall]),
             (.railing, [Scenery.railing]),
-            (.kmMarker, [Scenery.kmMarker]), (.hairpinSign, [Scenery.hairpinSign]), (.summitTower, [Scenery.summitTower]),
+            (.kmMarker, [Scenery.kilometreStone]), (.hairpinSign, [Scenery.hairpinPlate]), (.summitTower, [Scenery.summitTower]),
             (.pier, [Scenery.concreteBlock, Scenery.stoneBlock]), (.deck, [Scenery.concreteBlock, Scenery.stoneBlock]),
             (.pylon, [Scenery.concreteBlock]), (.cable, [Scenery.cableBlock]),
             (.belfry, [Scenery.belfry]), (.chapel, [Scenery.chapel]), (.beacon, [Scenery.beacon]),
@@ -87,7 +87,9 @@ nonisolated enum WorldLink {
             (.farHouse, Scenery.farHouses),
             (.segmentBoard, Scenery.segmentBoards), (.startLine, Scenery.startLines), (.finishLine, Scenery.finishLines),
             (.quay, Scenery.quays), (.parapet, Scenery.parapets), (.snowPole, [Scenery.snowPole]),
-            (.vineBlock, [Scenery.vineBlock]), (.tussock, Scenery.tussocks), (.pool, Scenery.pools)
+            (.vineBlock, [Scenery.vineBlock]), (.tussock, Scenery.tussocks), (.pool, Scenery.pools), (.digit, Scenery.digits),
+            (.climbHouse, Scenery.climbHouses), (.farClimbHouse, Scenery.farClimbHouses), (.climbFeature, Scenery.climbFeatures),
+            (.snowBank, Scenery.snowBanks)
         ]
         return (sets + Scenery.lifeModels).flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
     }

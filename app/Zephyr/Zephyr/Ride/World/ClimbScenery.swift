@@ -35,7 +35,7 @@ nonisolated extension Scenery {
         }
     }
 
-    /// Kilometre stones up each climb, hairpin signs at each bend and a mark on top.
+    /// Numbered plates at the hairpins (the kilometre stones are landmarks, by the climbs' segments) and a mark on top.
     static func climbFurniture(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         func inTile(_ s: RoadSample) -> Bool {
             s.x >= key.minX && s.x < key.minX + key.size && s.y >= key.minY && s.y < key.minY + key.size
@@ -46,20 +46,54 @@ nonisolated extension Scenery {
                   let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction })
             else { continue }
             let s = road.samples, hw = road.halfWidth
-            for km in stride(from: 100, to: s.count - 1, by: 100) where inTile(s[km]) {
-                out.place(.kmMarker, kmMarker, transform: roadside(s, km, offset: hw + 1.4))
-            }
-            for bend in road.hairpins where inTile(s[bend.index]) {
-                // On the outside of the bend, facing riders on their way up.
-                out.place(.hairpinSign, hairpinSign, transform: roadside(s, bend.index, offset: bend.turn * (hw + 2.2)))
+            for (bend, number) in island.numberedHairpins(on: road) {
+                // On the outside of the bend as riders come into it, facing them.
+                let at = max(0, bend.index - 2)
+                guard inTile(s[at]) else { continue }
+                let face = facingRiders(s, at, offset: bend.turn * (hw + 2.0))
+                out.place(.hairpinSign, hairpinPlate, transform: face)
+                placeGlyphs(String(number), centre: hairpinFace.centre, height: hairpinFace.height, face: face, into: &out)
             }
         }
+        snowWalls(key, map: map, into: &out)
         summitStations(key, map: map, into: &out)
     }
 
-    /// A station just past each top, straight ahead as riders crest; far tiles carry it too, so it's seen from below.
+    /// Old snow ploughed back into walls on the uphill side of the Stelvio's road above 2600 m, in broken stretches.
+    static func snowWalls(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
+        guard let island = map.islands.first(where: { $0.id == "stelvio-prato" }), key.minX < island.maxX, key.minX + key.size > island.minX,
+              key.minY < island.maxY, key.minY + key.size > island.minY,
+              let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { return }
+        let hw = road.halfWidth
+        for metres in stride(from: 0, to: road.lengthM - 60, by: 3.2) {
+            let i = Int(metres / Route.spacing), s = road.samples[i]
+            guard s.x >= key.minX, s.x < key.minX + key.size, s.y >= key.minY, s.y < key.minY + key.size,
+                  s.elevationM - island.elevationShift > 2600,
+                  Noise.fbm(metres / 90, 0.5, octaves: 2, seed: 0x5B) > -0.1 else { continue }
+            let next = road.samples[min(road.samples.count - 1, i + 1)], heading = atan2(next.y - s.y, next.x - s.x)
+            let right = (x: sin(heading), y: -cos(heading))
+            func ground(_ side: Double) -> Double { map.height(x: s.x + right.x * (hw + 8) * side, y: s.y + right.y * (hw + 8) * side) }
+            let side = ground(1) > ground(-1) ? 1.0 : -1.0
+            guard ground(side) > s.elevationM + 0.5 else { continue }
+            let t = metres / Route.spacing - Double(i)
+            let x = s.x + (next.x - s.x) * t + right.x * (hw + 1.3) * side, y = s.y + (next.y - s.y) * t + right.y * (hw + 1.3) * side
+            let variant = Int(metres / 3.2) % 3 == 0 ? 1 : 0
+            out.place(.snowBank, variant: variant, snowBanks[variant],
+                      transform: place(x, y, s.elevationM - 0.15, turn: Float(heading) + (side < 0 ? .pi : 0), scale: 1))
+        }
+    }
+
+    /// A kilometre stone's numbers: the kilometres to the top, and the next kilometre's gradient in whole percent.
+    static func kilometreNumbers(_ mark: Landmark, _ face: simd_float4x4, into out: inout SceneryMeshes) {
+        let f = kilometreFace
+        placeGlyphs(String(mark.metresToGo / 1000), centre: f.km.centre, height: f.km.height, face: face, into: &out)
+        placeGlyphs("\(Int((mark.grade * 100).rounded()))%", centre: f.grade.centre, height: f.grade.height, face: face, into: &out)
+    }
+
+    /// The Ventoux's weather station just past its top, straight ahead as riders crest; far tiles carry it too, so it's
+    /// seen from below.
     static func summitStations(_ key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
-        for island in map.islands {
+        for island in map.islands where island.id == "ventoux-bedoin" {
             guard let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction })
             else { continue }
             let s = road.samples, top = s[s.count - 1], before = s[max(0, s.count - 6)]
@@ -67,8 +101,15 @@ nonisolated extension Scenery {
             let x = top.x + cos(heading) * 45, y = top.y + sin(heading) * 45
             guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size else { continue }
             out.place(.summitTower, summitTower,
-                      transform: place(x, y, map.height(x: x, y: y) - 0.5, turn: Float(heading) + .pi, scale: 1))
+                      transform: place(x, y, map.height(x: x, y: y) - 0.5, turn: Float(heading), scale: 1))
         }
+    }
+
+    /// A sign beside a road sample, `offset` metres right of travel (negative: left), its -x face toward riders coming.
+    static func facingRiders(_ s: [RoadSample], _ i: Int, offset: Double) -> simd_float4x4 {
+        let a = s[max(0, i - 1)], b = s[min(s.count - 1, i + 1)]
+        let heading = atan2(b.y - a.y, b.x - a.x)
+        return place(s[i].x + sin(heading) * offset, s[i].y - cos(heading) * offset, s[i].elevationM - 0.1, turn: Float(heading), scale: 1)
     }
 
     /// A placement beside a road sample, `offset` metres to the right of travel (negative: left), facing riders coming.

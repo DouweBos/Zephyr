@@ -235,7 +235,7 @@ func _app_model(p: LinkReaderScript.Payload, kind: int) -> ArrayMesh:
 		if arrays.is_empty():
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, Look.part_material(part, kind == Kind.LAMP_POST))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, Climbs.material(kind, part, kind == Kind.LAMP_POST))
 	return mesh
 
 
@@ -313,7 +313,7 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var placed := []
 	for t: Transform3D in placements:
 		placed.append(Transform3D(t.basis * fit, t.origin))
-	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind == Kind.HOUSE or kind == Kind.FAR_HOUSE,
+	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind in [Kind.HOUSE, Kind.FAR_HOUSE, Climbs.CLIMB_HOUSE, Climbs.FAR_CLIMB_HOUSE],
 		{Kind.VINE_BLOCK: Look.VINE_RANGE, Kind.TUSSOCK: Look.TUSSOCK_RANGE}.get(kind, 0.0))
 
 
