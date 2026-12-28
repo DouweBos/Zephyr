@@ -83,7 +83,7 @@ float hg(float c, float g) {
 
 // Marches the cloud layer along `v`: the light the clouds send toward the eye (rgb) and how much sky shows through (a).
 vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, float jitter) {
-	if (v.y <= 0.004) {
+	if (v.y <= 0.004 || steps == 0) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
 	}
 	vec3 o = vec3(0.0, EARTH + EYE_HEIGHT, 0.0);
@@ -187,7 +187,8 @@ void sky() {
 	} else if (AT_HALF_RES_PASS) {
 		// A different start in each pixel trades the march's bands for a fine grain the upscale smooths.
 		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-		c = sky_and_clouds(up, s, m, 48, jitter);
+		// Well below the horizon the land and sea hide the mirrored sky (the cubemap keeps its clouds for reflections).
+		c = sky_and_clouds(up, s, m, v.y < -0.12 ? 0 : 48, jitter);
 	} else {
 		c = HALF_RES_COLOR;
 	}
