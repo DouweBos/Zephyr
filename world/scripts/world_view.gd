@@ -455,6 +455,8 @@ func _sea() -> MeshInstance3D:
 	plane.size = Vector2(80000, 80000)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://shaders/sea.gdshader")
+	if Look.stylized():
+		Stylized.water(water)
 	plane.material = water
 	sea.mesh = plane
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -81,6 +81,20 @@ Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
 - Updates stay small through Sparkle deltas, the world's photographed assets in a pack that's byte-identical across releases, rather than a separate first-ride download.
 - The HUD stays Zephyr's, in the same window as the world through the remote layer, rather than a floating panel or a renderer-drawn HUD.
 
+### Art direction
+
+Zephyr World dials its look down a notch, from semi-photoreal toward the stylized realism of JOIN Ride and Zwift. (confirmed by owner 2026-12-28 (art direction))
+
+- **Keep the light:** the real sun and sky, fog, shadows, AO, weather, time of day and night lights, the authored island and the real climbs' geography stay as they are.
+- **Materials:** each region and surface gets a colour palette (asphalt, cobbles, brick, gravel, grass by land cover, rock, plaster, roof tile) with soft low-frequency noise, edge wear and AO; photographed detail only faint and close, or none. No high-frequency pattern that shimmers, the brick road first.
+- **Vegetation:** trees and grass read as colour masses with soft shapes and clean silhouettes, not leaf noise; impostors and LODs stay.
+- **Palette:** one per region (polder, dunes, saltmarsh, Downs, vineyards, Pinewood, massif, climb islands), slightly saturated and in harmony with the app's teal accent ([Aeolia world design](aeolia-world-design.md#look)).
+- **Readability for indoor training:** at a glance mid-interval the road, the gradient, riders' silhouettes and the HUD stay clear.
+- **Riders:** simpler skin and kit shading, kits clean and bold.
+- **Style, not assets:** JOIN's and Zwift's renders are visual reference only; none of their textures, models or poses come into the repository.
+- **Prototype (observed):** the stylized look is a switch, off by default: the renderer draws it when started with `--look=stylized` (or `ZEPHYR_WORLD_LOOK=stylized`), from `_stylized` twins of the road, terrain, foliage, grass, clay and plaster shaders and the palette in `world/scripts/stylized.gd`, for the road, ground and land cover, grass, trees, houses, roofs, brick and water. In the polder and Windmill Corner views it drew about 1 ms under the photographed look at midday and golden hour. Rolling it out island-wide, and dropping the Poly Haven assets it no longer needs, waits on the owner's look at the comparison.
+- [Mac] Given the renderer started with `--look=stylized`, when it draws a ride, then the road, ground, grass, trees, house walls, roofs and water take the stylized palette while the light, fog and weather stay the same; without it the photographed look draws unchanged. no coverage: a prototype, checked by side-by-side renders of the same recordings and `world/tools/perf-budget.sh` run with `ZEPHYR_WORLD_LOOK=stylized`
+
 ## Interactions
 
 Status: observed
@@ -136,3 +150,6 @@ Status: observed
 - Mac: `world/tools/make_trees.py`
 - Mac: `world/shaders/weather.gdshaderinc`
 - Mac: `world/shaders/night_glass.gdshader`
+- Mac: `world/scripts/stylized.gd`
+- Mac: `world/shaders/terrain_stylized.gdshader`
+- Mac: `world/shaders/road_stylized.gdshader`

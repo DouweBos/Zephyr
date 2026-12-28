@@ -201,7 +201,7 @@ static func _make(key: String) -> Material:
 			ice.set_shader_parameter("crack_normal", load(Look.PH + "textures/rock_face_03/rock_face_03_nor_gl_2k.jpg"))
 			return ice
 	var clay := ShaderMaterial.new()
-	clay.shader = load("res://shaders/clay.gdshader")
+	clay.shader = load(Look.styled("res://shaders/clay.gdshader"))
 	var tiles := Look.PH + "textures/clay_roof_tiles_02/clay_roof_tiles_02_"
 	var brick := Look.PH + "textures/red_brick_floor/red_brick_floor_"
 	clay.set_shader_parameter("tiles_albedo", load(tiles + "diff_2k.jpg"))

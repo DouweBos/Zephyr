@@ -101,6 +101,23 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 26 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
+### Look
+
+Each region's ground, plants and buildings in its own palette, slightly saturated, greens leaning yellow against the app's teal accent, which the water picks up ([Zephyr World](zephyr-world.md#art-direction)). (confirmed by owner 2026-12-28 (art direction)) The palette below is the prototype's (observed), drawn only with the stylized look switched on:
+
+| Region | Ground | Plants and buildings |
+| ------ | ------ | -------------------- |
+| Polders | fresh meadow and a deeper grazed sward, parcels of ripe wheat, potato rows on brown soil, mown hay; ditches dark teal | yellow-green poplars and willows; red-brown brick, terracotta roofs, limewashed fronts in eight soft washes |
+| Dunes | pale warm sand | grey-green marram |
+| Saltmarsh | dark peat | olive reed, teal pools |
+| Downs and the Vale | meadow in broad light and dark drifts | hedgerows a darker green |
+| Ridgeway | olive ling flowering muted mauve, rust bracken | dark gorse |
+| Vineyards | warm tilled soil, grass in the alleys | vine green |
+| Pinewood | dark forest floor | blue-green conifers |
+| Vent Massif | yellow-green alpine turf, warm grey rock in soft strata, white snow | |
+| Climb islands | the massif's turf, rock and snow; the Ventoux's top pale limestone | |
+| Roads | warm grey asphalt with crisp white lines, red cycle lanes, grey setts, red klinkers, pale gravel | concrete kerbs, clay footpaths |
+
 ### Training in the world
 
 Every part of the world serves the training plan as well as the ride. The world is where a planned workout is ridden, so its terrain is designed and labelled for the efforts a plan prescribes ([Zephyr Ride](zephyr-ride.md), Training in the world, matches workouts to routes).

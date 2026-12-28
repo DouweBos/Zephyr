@@ -9,6 +9,7 @@
 #     world/tools/perf-budget.sh "hills fort-street" "midday cloudy"
 # Godot needs a window to render, so each view opens on screen for about half a minute. Other GPU work skews the
 # numbers: run it with nothing else rendering (`pgrep -fl "Godot|xcodebuild"`), and compare changes back to back.
+# ZEPHYR_WORLD_LOOK=stylized measures the stylized look's prototype instead.
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
 godot=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}

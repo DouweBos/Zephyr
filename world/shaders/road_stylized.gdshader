@@ -1,0 +1,208 @@
+// The road in the stylized look (Look.stylized): road.gdshader's surfaces, classes, lines and verges as clean colour
+// with soft low-frequency wear. Setts, bricks and planks are drawn, not photographed: each stone its own shade and a
+// pillowed bump, the joints fading out before they're small enough to shimmer. Same packed UVs: UV.x metres across
+// (signed) plus 20 per surface (0 asphalt, 1 rough asphalt, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) and 160 per
+// road class (0 boulevard, 1 country road, 2 lane, 3 pass, 4 coast road, 5 dyke); UV.y metres along.
+shader_type spatial;
+
+uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 asphalt : source_color = vec3(0.44, 0.42, 0.39);
+uniform vec3 asphalt_patch : source_color = vec3(0.32, 0.31, 0.29);
+uniform vec3 line_color : source_color = vec3(0.95, 0.94, 0.9);
+uniform vec3 lane_red : source_color = vec3(0.72, 0.27, 0.18);
+uniform vec3 brick : source_color = vec3(0.66, 0.35, 0.25);
+uniform vec3 sett : source_color = vec3(0.55, 0.54, 0.52);
+uniform vec3 gravel : source_color = vec3(0.71, 0.64, 0.52);
+uniform vec3 plank : source_color = vec3(0.58, 0.47, 0.36);
+uniform vec3 concrete : source_color = vec3(0.78, 0.77, 0.74);
+uniform vec3 paver : source_color = vec3(0.6, 0.35, 0.26);
+// The terrain's bare earth and verge green (terrain_stylized.gdshader's dirt and meadow), so road and ground meet.
+uniform vec3 dirt : source_color = vec3(0.47, 0.38, 0.27);
+uniform vec3 verge_green : source_color = vec3(0.4, 0.55, 0.17);
+uniform vec3 marsh_water : source_color = vec3(0.1, 0.2, 0.18);
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+
+#include "res://shaders/weather.gdshaderinc"
+
+// How much of a pattern `freq` cycles per metre to keep: none once a pixel covers more than half a cycle.
+float keep(vec2 p, float freq) { return 1.0 - smoothstep(0.2, 0.5, length(fwidth(p)) * freq); }
+
+// Laid units of `size` metres in running bond, `irregular` 1 for hand-laid courses of uneven length: x the unit's shade (0-1), y how far into a joint (1 in it, faded with
+// distance), zw the bump's tilt across and along.
+vec4 units(vec2 p, vec2 size, float joint_width, float irregular) {
+	float row = floor(p.y / size.y);
+	// Each course its own length of unit and its own offset, so the bond never reads as a grid.
+	size.x *= mix(1.0, mix(0.8, 1.25, hash(vec2(row, 5.0))), irregular);
+	vec2 q = vec2(p.x / size.x + 0.5 * mod(row, 2.0) + hash(vec2(row, 3.0)) * mix(0.2, 1.0, irregular), p.y / size.y);
+	vec2 cell = floor(q), f = fract(q);
+	vec2 d = min(f, 1.0 - f) * size;
+	float fade = keep(p, 1.0 / min(size.x, size.y));
+	float joint = (1.0 - smoothstep(joint_width * 0.5, joint_width, min(d.x, d.y))) * fade;
+	vec2 tilt = (f - 0.5) * 2.0;
+	tilt = tilt * tilt * tilt * fade;
+	return vec4(hash(cell), joint, tilt);
+}
+
+void fragment() {
+	float surface = floor((UV.x + 10.0) / 20.0);
+	float x = UV.x - 20.0 * surface;
+	int cls = int(floor((surface + 0.5) / 8.0));
+	bool lane_road = cls != 0;
+	int kind = int(mod(surface, 8.0) + 0.5);
+	float hw = cls == 0 ? 4.6 : cls == 1 ? 3.0 : cls == 2 ? 2.1 : cls == 3 ? 2.9 : cls == 4 ? 3.3 : 1.9;
+	bool kerbed = cls == 0 ? (kind != 3 && kind != 5) : (cls == 1 && (kind == 2 || kind == 4));
+	float across = abs(x), along = UV.y;
+	vec2 rp = vec2(x, along);
+	float dist = length(VERTEX);
+	float close = 1.0 - smoothstep(8.0, 30.0, dist);
+	vec3 flat_n = vec3(0.5, 0.5, 1.0);
+
+	// Asphalt: one clean grey, resurfaced in long soft patches, a faint aggregate grain only up close.
+	vec3 albedo = asphalt * mix(0.9, 1.06, noise(vec2(x * 0.3, along * 0.02)));
+	// The aggregate: a fine grain up close, gone before it can shimmer.
+	albedo *= 1.0 + (0.08 * (noise(rp * 3.0) - 0.5) * keep(rp, 3.0) + 0.1 * (noise(rp * 11.0) - 0.5) * keep(rp, 11.0));
+	float tracks = smoothstep(0.5, 0.0, abs(across - 1.5)) * (0.6 + 0.4 * noise(vec2(along * 0.1, x)));
+	albedo *= 1.0 - 0.06 * tracks;
+	vec3 nmap = mix(flat_n, texture(asphalt_normal, rp / 3.5).rgb, close * 0.35);
+	float rough = 0.82 - 0.08 * tracks;
+	float wear = noise(rp * 0.6);
+	bool paved = kind == 0 || kind == 1 || kind == 4;
+
+	if (kind == 1) {
+		// Rough asphalt: darker, patched in squares, tar in its cracks.
+		albedo = mix(albedo, asphalt_patch, 0.45);
+		vec2 cell = floor(vec2(along / 6.0, (x + 8.0) / 2.2));
+		float patch = step(0.6, hash(cell)) * step(0.15, fract(along / 6.0)) * step(fract((x + 8.0) / 2.2), 0.85);
+		albedo = mix(albedo, asphalt_patch * 0.85, patch);
+		float crack = smoothstep(0.03, 0.0, abs(noise(rp * 1.3) - 0.5)) * step(across, 4.4) * keep(rp, 6.0);
+		albedo *= 1.0 - 0.45 * crack;
+		rough = 0.9;
+	}
+
+	if (kind == 4 && across < hw - 0.06) {
+		// Bricks: klinkers in one warm colour, each a shade off its neighbours, the joints only a hint.
+		vec4 b = units(vec2(along, x), vec2(0.21, 0.1), 0.012, 0.0);
+		albedo = brick * mix(0.9, 1.06, b.x * keep(rp, 5.0) + 0.5 * (1.0 - keep(rp, 5.0))) * mix(1.0, 0.82, b.y);
+		albedo *= mix(0.92, 1.04, noise(rp * 0.25));
+		nmap = mix(flat_n, normalize(vec3(b.w, b.z, 6.0)) * 0.5 + 0.5, close);
+		rough = 0.85 - 0.08 * tracks;
+	} else if (paved && lane_road) {
+		float lined = cls == 3 || cls == 4 ? 1.0 : 0.0;
+		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / (cls == 1 ? 6.0 : 9.0)), cls == 1 ? 0.3 : 0.45)
+			* (cls == 1 ? 0.5 + 0.3 * wear : lined * (0.85 + 0.15 * wear));
+		float edge = lined * smoothstep(hw - 0.32, hw - 0.3, across) * smoothstep(hw - 0.18, hw - 0.2, across) * (0.85 + 0.15 * wear);
+		albedo = mix(albedo, line_color, max(centre, edge));
+		rough = mix(rough, 0.6, max(centre, edge));
+		float bite = (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.3;
+		float fray = smoothstep(hw - 0.03, hw + 0.03, across + bite);
+		float green = cls == 2 || cls == 5 ? 1.0 : 0.0;
+		float tufts = max(smoothstep(0.6, 0.8, noise(rp * 0.5)) * smoothstep(hw + 0.4, hw + 1.2, across), green * smoothstep(hw + 0.1, hw + 0.6, across));
+		float earth_from = cls == 3 || cls == 4 ? hw + 0.9 : hw + 0.15;
+		float earth = smoothstep(earth_from, earth_from + 0.9, across + (noise(vec2(along * 0.5, x * 1.3)) - 0.5) * 0.7);
+		// A pass's or coast road's gravel shoulder, then the terrain's earth with grass in it.
+		vec3 verge = mix(gravel * 0.8 * (0.92 + 0.1 * noise(rp * 0.8)), dirt * (0.92 + 0.12 * noise(world_pos.xz * 0.3)), earth);
+		verge = mix(verge, verge_green * (0.88 + 0.15 * wear), tufts * (0.5 + 0.4 * green));
+		albedo = mix(albedo, verge, fray);
+		nmap = mix(nmap, flat_n, fray);
+		rough = mix(rough, 0.95, fray);
+	} else if (paved) {
+		// Red cycle lanes, flat through; crisp edge lines and a dashed centre.
+		float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);
+		albedo = mix(albedo, lane_red * mix(0.94, 1.04, noise(rp * 0.3)), lane);
+		float edge = smoothstep(2.84, 2.86, across) * smoothstep(3.0, 2.98, across);
+		float centre = smoothstep(0.075, 0.06, across) * step(fract(along / 9.0), 0.4);
+		float paint = max(edge, centre) * (0.88 + 0.12 * wear) * (kind == 1 ? 0.7 : 1.0);
+		albedo = mix(albedo, line_color, paint);
+		rough = mix(rough, 0.6, paint);
+	}
+
+	if (kind == 2 && across < hw - 0.06) {
+		// Cobbles: grey setts, each its own shade, pillowed, darker toward the gutters.
+		vec4 s = units(vec2(x, along), vec2(0.2, 0.14), 0.025, 1.0);
+		float k = keep(rp, 6.0);
+		vec3 shade = mix(vec3(0.97, 0.99, 1.03), vec3(1.05, 1.0, 0.93), fract(s.x * 7.0));
+		albedo = sett * mix(vec3(1.0), shade * mix(0.66, 1.2, s.x), k) * mix(1.0, 0.5, s.y);
+		albedo *= mix(0.88, 1.06, noise(rp * 0.25));
+		nmap = mix(flat_n, normalize(vec3(s.z, s.w, 2.5)) * 0.5 + 0.5, min(close + 0.3, 1.0) * k);
+		rough = mix(0.72, 0.95, s.y) - 0.1 * tracks;
+		float gutter = smoothstep(hw - 0.7, hw - 0.25, across);
+		albedo = mix(albedo, albedo * vec3(0.72, 0.76, 0.6), gutter * 0.6);
+	}
+
+	if (kind == 3) {
+		// Gravel: pale packed track, two darker wheel tracks, loose stones lighter in drifts, fraying into grass.
+		albedo = gravel * mix(0.86, 1.02, noise(rp * 0.35)) * (1.0 + 0.06 * (noise(rp * 4.0) - 0.5) * keep(rp, 4.0));
+		float wobble = (noise(vec2(along * 0.15, 2.0)) - 0.5) * 0.25;
+		float ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
+		albedo = mix(albedo, albedo * 0.86, ruts * 0.8);
+		nmap = flat_n;
+		rough = 0.92 - 0.1 * ruts;
+		float edge = across + (noise(vec2(along * 0.3, x)) - 0.5) * 0.6;
+		float drift = smoothstep(0.35, 0.7, noise(vec2(x * 1.5, along * 0.35)));
+		float loose = max(smoothstep(0.4, 0.15, across) * 0.7, smoothstep(1.35, 1.9, edge)) * (1.0 - ruts) * mix(0.55, 1.0, drift);
+		albedo = mix(albedo, gravel * 1.08, loose * 0.6);
+		float tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
+		vec3 verge = mix(gravel * 0.82, verge_green, 0.4 + tufts * 0.5);
+		float shoulder = smoothstep(2.15, 2.7, edge);
+		albedo = mix(albedo, verge, shoulder);
+		rough = mix(rough, 0.97, shoulder);
+	}
+
+	if (kind == 5) {
+		// The boardwalk: planks across the deck, each its own shade, a dark edge beam, still marsh water below.
+		vec4 b = units(vec2(x, along), vec2(2.4, 0.2), 0.01, 0.0);
+		albedo = plank * mix(0.86, 1.1, b.x * keep(rp, 5.0) + 0.5 * (1.0 - keep(rp, 5.0))) * mix(1.0, 0.6, b.y);
+		nmap = flat_n;
+		rough = 0.85;
+		albedo = mix(albedo, plank * 0.45, smoothstep(2.12, 2.16, across));
+		float water = smoothstep(2.31, 2.36, across);
+		vec3 pond = mix(marsh_water, verge_green * 0.6, smoothstep(0.55, 0.75, noise(rp * 0.9)) * 0.7);
+		float mud = smoothstep(4.8, 5.9, across + (noise(vec2(along * 0.4, 7.0)) - 0.5) * 1.2);
+		pond = mix(pond, mix(dirt * 0.6, verge_green * 0.8, smoothstep(5.8, 6.5, across)), mud);
+		albedo = mix(albedo, pond, water);
+		rough = mix(rough, mix(0.1, 0.9, mud), water);
+	}
+
+	if (lane_road && !kerbed && (kind == 2 || kind == 4)) {
+		float fray = smoothstep(hw - 0.1, hw + 0.2, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.3);
+		albedo = mix(albedo, verge_green * (0.85 + 0.2 * wear), fray);
+		nmap = mix(nmap, flat_n, fray);
+		rough = mix(rough, 0.95, fray);
+	}
+
+	if (kerbed) {
+		// Kerb: pale concrete blocks; footpath: clay pavers in one colour, a faint grid up close.
+		float kerb = step(hw - 0.06, across) * step(across, hw + 0.24);
+		float joint = smoothstep(0.48, 0.495, abs(fract(along) - 0.5)) * keep(rp, 1.0);
+		albedo = mix(albedo, concrete * (1.0 - 0.35 * joint), kerb);
+		nmap = mix(nmap, flat_n, kerb);
+		rough = mix(rough, 0.8, kerb);
+		float path_end = lane_road ? 4.4 : 6.9;
+		float path = step(hw + 0.24, across) * step(across, path_end);
+		vec4 pv = units(vec2(along, across), vec2(0.3, 0.3), 0.012, 0.0);
+		albedo = mix(albedo, paver * mix(0.94, 1.04, noise(rp * 0.4)) * mix(1.0, 0.85, pv.y), path);
+		nmap = mix(nmap, flat_n, path);
+		rough = mix(rough, 0.85, path);
+		float verge = step(path_end, across);
+		albedo = mix(albedo, dirt * (0.85 + 0.2 * wear), verge);
+		rough = mix(rough, 0.95, verge);
+	}
+
+	wet_ground(rp, kind == 3 ? 0.55 : 0.0, TIME, albedo, rough, nmap);
+	ALBEDO = albedo;
+	NORMAL_MAP = nmap;
+	ROUGHNESS = rough;
+	SPECULAR = 0.4;
+}

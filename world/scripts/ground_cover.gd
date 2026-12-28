@@ -51,7 +51,7 @@ var woods := FastNoiseLite.new()
 
 
 func _ready() -> void:
-	card_material.shader = load("res://shaders/grass_card.gdshader")
+	card_material.shader = load(Look.styled("res://shaders/grass_card.gdshader"))
 	card_material.set_shader_parameter("atlas", load(Look.GEN + "foliage/grass_atlas.png"))
 	card_mesh.surface_set_material(0, card_material)
 	var green := Color(0.7, 0.85, 0.5)

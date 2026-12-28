@@ -23,6 +23,22 @@ const TUSSOCK_RANGE := 110.0
 const SUN_AZIMUTH := 216.0
 const SUN_ELEVATION := 19.12
 
+## The stylized look (prototype, spec: zephyr-world.md), off by default: `--look=stylized` after `--`, or
+## ZEPHYR_WORLD_LOOK=stylized. Its shaders are the photographed ones' `_stylized` twins; Stylized holds its palette.
+static var _stylized := -1
+
+
+static func stylized() -> bool:
+	if _stylized < 0:
+		_stylized = 1 if "--look=stylized" in OS.get_cmdline_user_args() or OS.get_environment("ZEPHYR_WORLD_LOOK") == "stylized" else 0
+	return _stylized == 1
+
+
+## A shader's path, or its stylized twin's where that look is on and has one.
+static func styled(shader_path: String) -> String:
+	var twin := shader_path.replace(".gdshader", "_stylized.gdshader")
+	return twin if stylized() and ResourceLoader.exists(twin) else shader_path
+
 
 static func environment(parent: Node) -> WorldEnvironment:
 	var sky_material := ShaderMaterial.new()
@@ -67,6 +83,8 @@ static func environment(parent: Node) -> WorldEnvironment:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.0
+	if stylized():
+		Stylized.environment(env)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	parent.add_child(world)
@@ -96,7 +114,7 @@ static func sun(parent: Node) -> DirectionalLight3D:
 
 static func textured(shader_path: String, maps: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load(shader_path)
+	m.shader = load(styled(shader_path))
 	for key in maps:
 		m.set_shader_parameter(key, load(PH + "textures/" + maps[key]))
 	return m
@@ -213,7 +231,7 @@ static func _shore_at(x: float, z: float) -> Color:
 static func pbr(id: String, res: String, scale: float, triplanar: bool, tint := Color.WHITE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	var base := PH + "textures/%s/%s_" % [id, id]
-	m.albedo_texture = load(base + "diff_%s.jpg" % res)
+	m.albedo_texture = Stylized.soft(id) if stylized() else load(base + "diff_%s.jpg" % res)
 	m.albedo_color = tint
 	m.normal_enabled = true
 	m.normal_texture = load(base + "nor_gl_%s.jpg" % res)
@@ -242,7 +260,7 @@ static func foliage(mesh: Mesh, tint: Color, sway: float, sway_height: float) ->
 		if source == null:
 			continue
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/foliage.gdshader")
+		m.shader = load(styled("res://shaders/foliage.gdshader"))
 		m.set_shader_parameter("albedo_tex", source.albedo_texture)
 		m.set_shader_parameter("normal_tex", source.normal_texture)
 		# Poly Haven ships a plant's cut-out mask beside its colour, not in the glTF (see fetch_assets.py).
@@ -277,13 +295,13 @@ static func _tree_model(path: String, bark: String, tint: Color, foliage: String
 			var base := PH + "textures/%s/%s_" % [bark, bark]
 			var b := ShaderMaterial.new()
 			b.shader = load("res://shaders/bark.gdshader")
-			b.set_shader_parameter("albedo_tex", load(base + "diff_2k.jpg"))
+			b.set_shader_parameter("albedo_tex", Stylized.soft(bark) if stylized() else load(base + "diff_2k.jpg"))
 			b.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
 			b.set_shader_parameter("roughness_tex", load(base + "rough_2k.jpg"))
 			mesh.surface_set_material(i, b)
 		else:
 			var m := ShaderMaterial.new()
-			m.shader = load("res://shaders/foliage.gdshader")
+			m.shader = load(styled("res://shaders/foliage.gdshader"))
 			m.set_shader_parameter("albedo_tex", load(GEN + "foliage/%s_color.webp" % foliage))
 			m.set_shader_parameter("normal_tex", load(GEN + "foliage/%s_normal.webp" % foliage))
 			m.set_shader_parameter("tint", tint)
@@ -389,7 +407,7 @@ static func part_material(part: String, lamp: bool) -> Material:
 		"leaves":
 			# Leaf-cluster cards (Leaves.swift): uv's whole part packs a tint and height the repeat drops.
 			var leaf := ShaderMaterial.new()
-			leaf.shader = load("res://shaders/foliage.gdshader")
+			leaf.shader = load(styled("res://shaders/foliage.gdshader"))
 			leaf.set_shader_parameter("albedo_tex", load(GEN + "foliage/broadleaf_color.webp"))
 			leaf.set_shader_parameter("normal_tex", load(GEN + "foliage/broadleaf_normal.webp"))
 			leaf.set_shader_parameter("tint", Color(0.66, 0.8, 0.4))
@@ -402,18 +420,20 @@ static func part_material(part: String, lamp: bool) -> Material:
 			var stone := ShaderMaterial.new()
 			stone.shader = load("res://shaders/stone.gdshader")
 			var base := PH + "textures/rock_face_03/rock_face_03_"
-			stone.set_shader_parameter("albedo_tex", load(base + "diff_2k.jpg"))
+			stone.set_shader_parameter("albedo_tex", Stylized.soft("rock_face_03") if stylized() else load(base + "diff_2k.jpg"))
 			stone.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
 			stone.set_shader_parameter("rough_tex", load(base + "rough_2k.jpg"))
 			stone.set_shader_parameter("tint", Color(0.86, 0.97, 1.16))
 			return stone
 		"wall":
+			if stylized():
+				return Stylized.plaster()
 			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
 			plaster.vertex_color_use_as_albedo = true
 			return plaster
 		"roof":
 			var clay := ShaderMaterial.new()
-			clay.shader = load("res://shaders/clay.gdshader")
+			clay.shader = load(styled("res://shaders/clay.gdshader"))
 			# Tiles on the slopes, brick courses on brick fronts, gable ends and chimneys rather than a flat colour.
 			for k in [["tiles", "clay_roof_tiles_02/clay_roof_tiles_02_%s_2k.jpg"], ["brick", "castle_brick_07/castle_brick_07_%s_1k.jpg"]]:
 				var base: String = PH + "textures/" + k[1]
