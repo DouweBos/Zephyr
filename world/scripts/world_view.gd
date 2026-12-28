@@ -159,12 +159,10 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
 				"hair": p.colour(), "fade": p.colour(), "rims": p.u8(), "tan_walls": p.u8() == 1}
-		LinkReaderScript.TAGS:
-			tags.apply(p)
-		LinkReaderScript.ATMOSPHERE:
-			atmos.read(p)
-		LinkReaderScript.RIDER:
-			_add_rider(p)
+		LinkReaderScript.TAGS: tags.apply(p)
+		LinkReaderScript.ATMOSPHERE: atmos.read(p)
+		LinkReaderScript.RIDER: _add_rider(p)
+		LinkReaderScript.LAND_COVER: Look.land_cover(terrain_material, p)
 		LinkReaderScript.TILE:
 			_add_tile(p)
 			last_tile = frames

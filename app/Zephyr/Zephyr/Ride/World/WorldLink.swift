@@ -21,6 +21,8 @@ nonisolated enum WorldLink {
         case tags
         /// The hour and the weather, when they change.
         case atmosphere
+        /// Aeolia's regions as an RGBA picture, once after the models: the terrain shader paints its ground from it.
+        case landCover
     }
 
     /// What the renderer sends back, framed the same way.

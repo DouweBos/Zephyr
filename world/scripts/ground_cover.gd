@@ -212,6 +212,14 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		elif patch < -0.32:
 			row = Row.FLOWERS
 		var dryness := clampf(0.5 + patch + rng.randf_range(-0.3, 0.3), 0.0, 1.0)
+		# Sand, peat, heather and tilled soil show through: their grass is sparse, tall and straw-coloured.
+		var region := Look.region_at(x, z)
+		var bare := maxf(maxf(region.r, region.b), region.a) * 0.75
+		if rng.randf() < bare:
+			continue
+		if maxf(region.r, region.g) > 0.4:
+			row = Row.TALL
+			dryness = clampf(dryness + 0.35, 0.0, 1.0)
 		if s[4] > 0.5:
 			var crop := _parcel(x, z)
 			if crop.is_empty():

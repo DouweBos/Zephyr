@@ -230,6 +230,7 @@ struct WorldLinkTests {
     private func write(_ scene: WorldScene, around here: RoutePosition, name: String, tags: Bool = false) throws {
         var data = WorldLink.hello()
         WorldLink.models.forEach { data += $0 }
+        data += WorldLink.landCover()
         for (k, rider) in scene.riders.enumerated() {
             if let look = rider.look { data += WorldLink.look(k, look) }
             data += WorldLink.rider(k, rider)

@@ -20,6 +20,14 @@ uniform vec3 meadow : source_color = vec3(0.33, 0.43, 0.15);
 uniform vec3 meadow_dry : source_color = vec3(0.52, 0.52, 0.24);
 uniform vec3 crop : source_color = vec3(0.6, 0.55, 0.26);
 uniform vec3 woods : source_color = vec3(0.16, 0.22, 0.09);
+// Aeolia's regions from Zephyr (Look.land_cover): dunes, marsh, heath and vineyard weights over the rect's x, -z.
+uniform sampler2D land_cover : hint_default_black, filter_linear, repeat_disable;
+uniform vec4 land_cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec3 peat : source_color = vec3(0.13, 0.1, 0.065);
+uniform vec3 reed : source_color = vec3(0.44, 0.43, 0.2);
+uniform vec3 heather : source_color = vec3(0.34, 0.22, 0.27);
+uniform vec3 bracken : source_color = vec3(0.4, 0.29, 0.15);
+uniform vec3 vine_soil : source_color = vec3(0.47, 0.37, 0.26);
 // 1 shows the packed inputs: red metres to road / 100, green polder, blue forest share.
 uniform int debug_view = 0;
 
@@ -90,11 +98,43 @@ void fragment() {
 	color = mix(color, vec3(luma(color)), 0.12);
 	vec3 nmap = texture(grass_normal, p / 4.0).rgb;
 
+	// Each region's own ground under its scenery, edges frayed so no grid cell shows.
+	vec2 lc_uv = (vec2(p.x, -p.y) - land_cover_rect.xy + (vec2(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0) / land_cover_rect.zw;
+	vec4 lc = island ? vec4(0.0) : texture(land_cover, lc_uv);
+	float dunes = smoothstep(0.25, 0.65, lc.r), marsh = smoothstep(0.25, 0.65, lc.g);
+	float heath = smoothstep(0.25, 0.65, lc.b), vines = smoothstep(0.3, 0.7, lc.a);
+	vec3 sand = texture(sand_albedo, p / 4.0).rgb;
+	// Dunes: pale sand, marram in grey-green drifts on the backs of the ridges.
+	vec3 dune = mix(sand * 1.05, vec3(0.5, 0.52, 0.36) * clamp(detail, 0.6, 1.4), smoothstep(0.45, 0.7, mid + fine * 0.15) * 0.7);
+	// Marsh: dark wet peat under reed-green and straw, in broad soft swathes.
+	vec3 fen = mix(peat, reed, smoothstep(0.4, 0.75, fbm(p * 0.02) + fine * 0.1)) * clamp(detail, 0.6, 1.5);
+	// Heath: heather purple-brown, bracken rust and the odd dark gorse clump.
+	vec3 moor = mix(heather, bracken, smoothstep(0.4, 0.7, fbm(p * 0.03 + 2.0))) * clamp(detail, 0.6, 1.5);
+	moor = mix(moor, woods * 1.2, smoothstep(0.72, 0.8, noise(p * 0.2)) * 0.8);
+	// Vineyard: tilled stony soil, grass coming through in the alleys.
+	vec3 soil = texture(dirt_albedo, p / 2.5).rgb;
+	vec3 vineyard = mix(vine_soil * (soil / max(luma(soil), 0.05)) * 0.9, meadow * clamp(detail, 0.6, 1.4), smoothstep(0.55, 0.8, noise(p * 0.35)) * 0.5);
+	// The rows (RegionScenery) lie across the fall line on world lines 1.25 m off every 2.5 m: tilled soil under the
+	// vines, a grassy alley between, stony where the grass wears thin. Flat ground shows no rows to follow.
+	vec2 fall = abs(world_normal.xz);
+	float alley = abs(mod(fall.y >= fall.x ? p.y : p.x, 2.5) - 1.25);
+	float rows = smoothstep(0.01, 0.04, max(fall.x, fall.y)) * vines;
+	vec3 strip = mix(meadow * 0.9 * clamp(detail, 0.6, 1.4), vec3(0.5, 0.47, 0.42) * (soil / max(luma(soil), 0.05)), smoothstep(0.5, 0.75, noise(p * 0.6)));
+	vineyard = mix(vineyard, vineyard * 0.75, smoothstep(0.55, 0.3, alley) * rows);
+	vineyard = mix(vineyard, strip, smoothstep(0.65, 0.95, alley) * rows);
+	color = mix(color, dune, dunes);
+	color = mix(color, fen, marsh);
+	color = mix(color, moor, heath);
+	color = mix(color, vineyard, vines);
+	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, dunes);
+	nmap = mix(nmap, texture(dirt_normal, p / 2.5).rgb, vines);
+	float region = max(max(dunes, marsh), max(heath, vines));
+
 	// Far off, where no grass is drawn, meadows break into darker swathes, scrub and sunlit patches.
 	float far = smoothstep(90.0, 450.0, length(VERTEX));
 	float swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
 	float macro = mix(0.6, 1.12, smoothstep(0.25, 0.75, swathes)) * pow(luma(texture(alpine_albedo, p / 130.0 + 0.2).rgb) / 0.13, 0.7);
-	color = mix(color, color * macro * vec3(0.96, 0.97, 1.02), far * (1.0 - polder * 0.5));
+	color = mix(color, color * macro * vec3(0.96, 0.97, 1.02), far * (1.0 - max(polder, region) * 0.5));
 	color = mix(color, vec3(luma(color)), far * 0.18);
 
 	// Woods beyond the drawn trees darken the ground.
@@ -108,6 +148,9 @@ void fragment() {
 	vec3 pasture = texture(alpine_albedo, vec2(p.y, -p.x) / 21.0 + 0.3).rgb * 1.1;
 	color = mix(color, pasture, clamp(alpine + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
 	nmap = mix(nmap, texture(alpine_normal, p / 21.0).rgb, alpine);
+	// Scree fans below the massif's crags: grey stone in tongues down the slope.
+	float scree = island ? 0.0 : smoothstep(800.0, 880.0, world_pos.y) * smoothstep(1300.0, 1220.0, world_pos.y)
+		* smoothstep(0.5, 0.62, fbm(vec2(p.x * 0.012, world_pos.y * 0.03)) + fine * 0.08) * (1.0 - forest);
 	vec3 an = abs(world_normal);
 	vec2 rock_uv = an.x > an.z ? world_pos.zy : world_pos.xy;
 	rock_uv = world_normal.y > 0.75 ? p : rock_uv;
@@ -122,12 +165,16 @@ void fragment() {
 	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
 		+ alpine * smoothstep(0.15, 0.3, slope) + island_rock * smoothstep(0.2, 0.6, mid + fine * 0.4), 0.0, 1.0);
 	color = mix(color, rock, rockiness);
+	color = mix(color, vec3(luma(rock)) * vec3(1.45, 1.45, 1.5), scree * (1.0 - rockiness));
+	nmap = mix(nmap, texture(rock_normal, p / 6.0).rgb, scree);
 	nmap = mix(nmap, mix(texture(rock_normal, rock_uv / 24.0).rgb, texture(rock_normal, turned / 7.0).rgb, 0.4), rockiness);
 
 	float snow = island ? 0.0 : smoothstep(1280.0, 1380.0, world_pos.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope);
 	color = mix(color, texture(snow_albedo, p / 4.0).rgb * 1.05, snow);
 
 	float beach = smoothstep(4.0, 1.5, world_pos.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope);
+	// The saltmarsh lies as low as a beach but is peat and reed, not sand.
+	beach *= 1.0 - marsh;
 	color = mix(color, texture(sand_albedo, p / 4.0).rgb, beach);
 	nmap = mix(nmap, texture(sand_normal, p / 4.0).rgb, beach);
 
@@ -147,7 +194,7 @@ void fragment() {
 	float ripple = noise(vec2(p.x * 3.0, p.y * 0.8 + TIME * 0.4));
 	nmap = mix(nmap, vec3(0.5 + (ripple - 0.5) * 0.04, 0.5, 1.0), water);
 
-	float rough = mix(mix(0.95, 0.7, snow), 0.04, water);
+	float rough = mix(mix(mix(0.95, 0.7, snow), 0.6, marsh * 0.6), 0.04, water);
 	wet_ground(p, 1.0 - water, TIME, color, rough, nmap);
 	ALBEDO = color;
 	if (debug_view == 1) {

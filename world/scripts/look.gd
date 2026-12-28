@@ -140,6 +140,38 @@ static func terrain_material() -> ShaderMaterial:
 	})
 
 
+static var land_cover_image: Image
+static var land_cover_rect := Vector4.ZERO
+
+
+## Aeolia's regions as Zephyr sends them (LandCover.swift): dunes, marsh, heath and vineyard weights in RGBA, laid
+## over the island by world x and z so the terrain shader paints each region's ground.
+static func land_cover(material: ShaderMaterial, p: RefCounted) -> void:
+	var origin := Vector2(p.f32(), p.f32())
+	var step: float = p.f32()
+	var w: int = p.u32()
+	var h: int = p.u32()
+	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, p.bytes.slice(p.at, p.at + w * h * 4))
+	p.at += w * h * 4
+	material.set_shader_parameter("land_cover", ImageTexture.create_from_image(image))
+	# Zephyr's y runs north and Godot's z south: rows go up the map, so v is -z.
+	land_cover_rect = Vector4(origin.x - step * 0.5, origin.y - step * 0.5, w * step, h * step)
+	material.set_shader_parameter("land_cover_rect", land_cover_rect)
+	land_cover_image = image
+
+
+## The regions' weights at a point (dunes, marsh, heath, vineyard), for the ground cover to follow the shader.
+static func region_at(x: float, z: float) -> Color:
+	if land_cover_image == null:
+		return Color(0, 0, 0, 0)
+	var size := land_cover_image.get_size()
+	var i := int((x - land_cover_rect.x) / land_cover_rect.z * size.x)
+	var j := int((-z - land_cover_rect.y) / land_cover_rect.w * size.y)
+	if i < 0 or j < 0 or i >= size.x or j >= size.y:
+		return Color(0, 0, 0, 0)
+	return land_cover_image.get_pixel(i, j)
+
+
 ## A photographed surface from Poly Haven: albedo, normal and roughness, laid on by UV or projected from the sides.
 static func pbr(id: String, res: String, scale: float, triplanar: bool, tint := Color.WHITE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

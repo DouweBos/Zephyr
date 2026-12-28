@@ -8,6 +8,9 @@ nonisolated public enum IslandTerrain {
   public static let seaLevel = 0.0
   /// The polders' fields sit a few metres above the sea behind the dykes: the low polder at 2.5 m, the high at 4 m.
   public static let polderLevel = 2.5
+  /// Where Aeolia's design is drawn, and the grid its regions are blended on, metres: the land cover's resolution.
+  public static let extent = AeoliaLand.extent
+  public static let gridStep = AeoliaLand.step
 
   static var land: AeoliaLand { .shared }
 

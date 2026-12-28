@@ -54,6 +54,7 @@ final class WorldLinkStreamer {
             introduced = true
             send(WorldLink.hello())
             WorldLink.models.forEach(send)
+            send(WorldLink.landCover())
         }
         // Again whenever the pack re-dresses a rider (a pace partner in their kit), which the renderer swaps in place.
         if ridersSent != scene.pack.revision, let dressing {
