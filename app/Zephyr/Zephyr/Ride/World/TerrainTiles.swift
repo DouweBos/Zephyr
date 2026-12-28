@@ -69,6 +69,7 @@ nonisolated enum TerrainTiles {
         tile.terrain = terrain(key, map: map)
         if key.level <= 1 { tile.road = roads(key, map: map) }
         if key.level <= 2 { tile.water = water(key) }
+        tile.water.append(ditches(key, map: map))
         if key.level == 0 || (key.level == 1 && key.isNear) {
             tile.scenery = Scenery.scatter(key, map: map)
         } else {

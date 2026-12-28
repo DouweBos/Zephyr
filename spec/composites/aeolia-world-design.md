@@ -22,7 +22,7 @@ The island is written down as a design, `aeolia.json`, and the ground is built t
 - **The coast:** 57 points round the island, each with its kind: dykes (straight sea walls in the west), dunes, beaches, flat harbour fronts and cliffs with their heights.
 - **Regions:** polygons with a ground cover, a base height, how much it rolls and at what scale, and how wooded it is. Neighbouring regions blend over about 700 m.
 - **Ridges:** crest lines with heights (the Vent ridge with the col's notch, Mont Vent, the Ridgeway, the old land edge above the polders, knolls for Beacon Hill, Chapel Hill and Fort Hill).
-- **Water:** the River Aeol from the massif through the Stillmere lake to Havenmouth's harbour, brooks through the Downs, a creek through the saltmarsh and four polder canals, each with its water level and width; rivers carve their valleys.
+- **Water:** the River Aeol from the massif through the Stillmere lake to Havenmouth's harbour, brooks through the Downs, a creek through the saltmarsh and four polder canals, each with its water level and width; rivers carve their valleys. Ditches of still water run round every polder parcel, every 70 m east and 210 m north, near the road in both renderers and painted on the ground beyond.
 - **Flats** that level the ground for towns and harbours.
 - **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
 
@@ -163,7 +163,7 @@ Status: observed
 | The 26-route portfolio with four sprints and seven climbs re-keyed to the new roads | built |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built |
-| Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers) |
+| Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers), with the polder ditches |
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | placed: vine rows, hedged fields, reed beds, pools and marsh grass, marram, heather and gorse, scree; the ground painted by region in Zephyr World |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, stone quays with bollards and ladders in the harbours |
@@ -192,6 +192,7 @@ Status: observed
 - [Mac] [iPhone] Given the landmarks, when they're placed, then every region's stands clear of the roads, the boats float in the harbours and arches span the sprint and the climbs. test `LandmarkTests.swift#buildingsStandClearOfTheRoadsOnDryGround`, test `LandmarkTests.swift#boatsFloatInTheHarbours`, test `LandmarkTests.swift#bannersSpanTheirRoad`
 - [Mac] [iPhone] Given each region, when its scenery is built, then the Vineyards carry vine rows, the dunes marram, the heath mostly heather and gorse with few trees, the saltmarsh round the boardwalk reed beds, marsh grass and pools, and the Downs hedges along their field edges. test `RegionSceneryTests.swift#eachRegionGrowsItsOwn`, test `RegionSceneryTests.swift#theSaltmarshHasReedsPoolsAndMarshGrass`, test `RegionSceneryTests.swift#theDownsAreHedgedInFields`, test `RegionSceneryTests.swift#vinesStandInRowsOnPostsAndWires`
 - [Mac] Given each region, when the land cover goes to Zephyr World, then the Vineyards, dunes, heath and the marsh round the boardwalk carry their own weight and the Downs stay grass. test `LandCoverTests.swift#eachRegionPaintsItsGround`, test `LandCoverTests.swift#itGoesOverTheLinkWhole`
+- [Mac] [iPhone] Given the polder's fields, when their near tiles are built, then their ditches hold water on the parcel lines, just over the ground, and none lies off the polder. test `PolderDitchTests.swift#theDitchesHoldWater`
 - [Mac] [iPhone] Given Aeolia's roads, when their crossings and the col are built, then every crossing has a stone deck with parapets and the col's south side runs through a roofed gallery with pillars along its drop. test `AeoliaBridgeTests.swift#everyCrossingHasABridge`, test `AeoliaBridgeTests.swift#aGalleryRoofsTheColRoad`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
