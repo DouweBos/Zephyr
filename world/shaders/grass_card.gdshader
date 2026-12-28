@@ -64,10 +64,14 @@ void fragment() {
 	vec2 uv = vec2(UV.x, (row_v + 1.0 - UV.y * crop) / rows);
 	vec4 c = textureLod(atlas, uv, clamp(textureQueryLod(atlas, uv).y - 1.0, 0.0, 2.0));
 	vec3 colour = c.rgb * mix(tint, tint_dry, variation);
-	colour *= mix(mix(0.6, 0.85, lush), 1.1, smoothstep(0.0, 0.5, UV.y));
+	// The atlas strip's dense root band would draw a card's crossed quads as a dark star on the ground seen from
+	// above: it thins and lightens the more the eye looks down, leaving the blades as a tuft.
+	float down = smoothstep(0.06, 0.45, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y);
+	float root = smoothstep(0.0, 0.4, UV.y);
+	colour *= mix(mix(mix(0.6, 0.85, lush), 0.95, down), 1.1, smoothstep(0.0, 0.5, UV.y));
 	colour *= mix(vec3(1.0), vec3(0.72, 0.82, 0.66), lush);
 	ALBEDO = colour;
-	ALPHA = c.a;
+	ALPHA = c.a * mix(0.6 + 0.4 * root, root, down);
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.25;
