@@ -144,8 +144,37 @@ final class RiderAvatar {
     @discardableResult
     private func add(_ parts: [(WorldMesh, Surface)], _ entity: Entity) -> Entity {
         root.addChild(entity)
+        let index = pieces.count
         pieces.append(Piece(entity: entity, parts: parts))
+        let shown = parts.filter { !$0.0.isEmpty }
+        if let model = (entity as? ModelEntity) ?? entity.children.first(where: { $0 is ModelEntity }) as? ModelEntity,
+           let near = model.model?.mesh {
+            details.append(Detail(model: model, near: near, nearMaterials: model.model?.materials ?? [],
+                                  far: Self.farMesh(index, shown.map(\.0), firstSlot: farColours.count)))
+            farColours += shown.map(\.1.color)
+        }
         return entity
+    }
+
+    /// Each piece's model with its full mesh and materials, and its distant mesh.
+    struct Detail {
+        let model: ModelEntity, near: MeshResource, nearMaterials: [any RealityKit.Material], far: MeshResource
+    }
+    var details: [Detail] = []
+    /// Every part's colour in order, one texel each of the distant rider's single material.
+    var farColours: [Color] = []
+    var farMaterial: (any RealityKit.Material)?
+    private(set) var isNear = true
+
+    /// Swaps every piece to its full meshes and materials, or to one clustered mesh painted from a strip of colours.
+    func detail(near: Bool) {
+        guard near != isNear else { return }
+        isNear = near
+        let far = near ? nil : (farMaterial ?? makeFarMaterial())
+        for d in details {
+            d.model.model?.mesh = near ? d.near : d.far
+            d.model.model?.materials = far.map { [$0] } ?? d.nearMaterials
+        }
     }
 
     /// Fabric has sheen, the helmet and shoes a lacquered shell.

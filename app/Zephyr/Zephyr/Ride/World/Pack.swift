@@ -109,7 +109,9 @@ final class Pack {
     func fade(from eye: SIMD3<Float>) {
         for rider in riders {
             let body = rider.avatar.root.position(relativeTo: nil) + SIMD3(0, 0.9, 0)
-            let opacity = Self.opacity(atCameraDistance: simd_distance(body, eye))
+            let distance = simd_distance(body, eye)
+            rider.avatar.detail(near: distance < RiderAvatar.farDistance)
+            let opacity = Self.opacity(atCameraDistance: distance)
             // Whole riders carry no opacity, which would draw them as transparent.
             if opacity >= 1 {
                 rider.avatar.root.components.remove(OpacityComponent.self)
