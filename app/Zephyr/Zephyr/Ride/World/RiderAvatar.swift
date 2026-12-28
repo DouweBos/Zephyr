@@ -18,12 +18,7 @@ final class RiderAvatar {
     private var shoes: [Entity] = []
     private var wheels: [Entity] = []
     private let crankArm = Entity()
-    /// A red rear light on the seatpost, lit with the lamps; it only glows, so it doesn't redden the rider's legs.
-    private let rearLight = ModelEntity(mesh: .generateSphere(radius: 0.024),
-                                        materials: [UnlitMaterial(color: .init(Theme.World.rearLight))])
     private var wheelAngle: Float = 0
-    /// Zephyr World's body and bike, worn near the camera when the app carries them.
-    var dressed: Dressed?
     /// The body piece where it rests, and the swing of the whole bike under a standing rider this frame.
     private var bodyRest = Transform()
     private(set) var rock = matrix_identity_float4x4
@@ -122,10 +117,6 @@ final class RiderAvatar {
         let bodyPiece = add(body, Self.model(body))
         bodyPiece.position = Self.sizePivot * (1 - frameScale)
         bodyPiece.scale = SIMD3(repeating: frameScale)
-        rearLight.position = Self.rearLightPosition
-        rearLight.components.set(DynamicLightShadowComponent(castsShadow: false))
-        rearLight.isEnabled = false
-        bodyPiece.addChild(rearLight)
         let wheel = [(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)]
         for (axle, parts) in [(Self.rearAxle, wheel + [(Self.cassette(), metal)]), (Self.frontAxle, wheel)] {
             let entity = add(parts, Self.model(parts))
@@ -146,8 +137,6 @@ final class RiderAvatar {
             shoes.append(add(shoe, models[2].clone(recursive: false)))
         }
         bodyRest = bodyPiece.transform
-        dressed = dress(kit: kit)
-        showDetail()
         pedal(crank: 0, speed: 0, dt: 0)
     }
 
@@ -160,46 +149,8 @@ final class RiderAvatar {
     @discardableResult
     private func add(_ parts: [(WorldMesh, Surface)], _ entity: Entity) -> Entity {
         root.addChild(entity)
-        let index = pieces.count
         pieces.append(Piece(entity: entity, parts: parts))
-        let shown = parts.filter { !$0.0.isEmpty }
-        if let model = (entity as? ModelEntity) ?? entity.children.first(where: { $0 is ModelEntity }) as? ModelEntity,
-           let near = model.model?.mesh {
-            details.append(Detail(model: model, near: near, nearMaterials: model.model?.materials ?? [],
-                                  far: Self.farMesh(index, shown.map(\.0), firstSlot: farColours.count)))
-            farColours += shown.map(\.1.color)
-        }
         return entity
-    }
-
-    /// Each piece's model with its full mesh and materials, and its distant mesh.
-    struct Detail {
-        let model: ModelEntity, near: MeshResource, nearMaterials: [any RealityKit.Material], far: MeshResource
-    }
-    var details: [Detail] = []
-    /// Every part's colour in order, one texel each of the distant rider's single material.
-    var farColours: [Color] = []
-    var farMaterial: (any RealityKit.Material)?
-    private(set) var isNear = true
-
-    /// Swaps every piece to its full meshes and materials (or Zephyr World's body and bike), or to one clustered mesh
-    /// painted from a strip of colours.
-    func detail(near: Bool) {
-        guard near != isNear else { return }
-        isNear = near
-        showDetail()
-    }
-
-    private func showDetail() {
-        let far = isNear ? nil : (farMaterial ?? makeFarMaterial())
-        for d in details {
-            if isNear, dressed != nil {
-                d.model.model = nil
-            } else {
-                d.model.model = ModelComponent(mesh: isNear ? d.near : d.far, materials: far.map { [$0] } ?? d.nearMaterials)
-            }
-        }
-        dressed?.parts.forEach { $0.isEnabled = isNear }
     }
 
     /// Fabric has sheen, the helmet and shoes a lacquered shell.
@@ -251,23 +202,14 @@ final class RiderAvatar {
         return material
     }
 
-    /// Under the saddle, on the back of the seatpost.
-    nonisolated static let rearLightPosition = SIMD3<Float>(0, 0.86, 0.29)
-
-    /// Turns the rear light on from dusk to dawn (`lights` 0 by day, 1 at night).
-    func light(_ lights: Float) {
-        rearLight.isEnabled = lights > 0.05
-    }
-
     /// Rolls rider and bike about the line the tyres touch the road along, `angle` radians to the left; after `look(at:)`.
     func lean(_ angle: Double) {
         root.orientation *= simd_quatf(angle: Float(angle), axis: [0, 0, 1])
     }
 
     /// Turns the cranks and the wheels; the legs follow the pedals with a two-bone knee bent forward. Out of the saddle
-    /// (`standing`, `sprint` from 0 to 1) the bike swings under the rider, and a dressed rider's body follows the pedals.
+    /// (`standing`, `sprint` from 0 to 1) the bike swings under the rider.
     func pedal(crank: Float, speed: Float, dt: Float, standing: Float = 0, sprint: Float = 0) {
-        var legs: [RiderPose.Leg] = []
         wheelAngle -= speed / Self.wheelRadius * dt
         for (wheel, axle) in zip(wheels, [Self.rearAxle, Self.frontAxle]) {
             wheel.transform = Transform(rotation: simd_quatf(angle: wheelAngle, axis: [1, 0, 0]), translation: sized(axle))
@@ -295,13 +237,22 @@ final class RiderAvatar {
             shoes[leg].position = sized(pedalPoint + SIMD3(0, 0.03, 0))
             shoes[leg].orientation = simd_quatf(angle: 0.25 - 0.2 * sin(angle), axis: [1, 0, 0])
             for piece in [thighs[leg], shins[leg], shoes[leg]] { piece.scale = SIMD3(repeating: frameScale) }
-            legs.append(.init(hip: sized(hip), knee: sized(knee), ankle: sized(ankle), toe: shoes[leg].orientation.act([0, -0.26, -0.966])))
         }
-        let roll = RiderPose.roll(crank: crank, standing: standing, sprint: sprint)
+        let roll = Self.roll(crank: crank, standing: standing, sprint: sprint)
         rock = simd_float4x4(simd_quatf(angle: roll, axis: [0, 0, 1]))
         pieces[0].entity.transform = bodyRest
         for piece in pieces { piece.entity.transform = Transform(matrix: rock * piece.entity.transform.matrix) }
-        if isNear { dressed?.pose.pose(crank: crank, standing: standing, sprint: sprint, roll: roll, legs: legs) }
+    }
+
+    /// How far the bike swings under a standing rider, away from the pedal being pushed: 8°, 15° sprinting, as
+    /// world/scripts/rider_pose.gd swings it.
+    nonisolated static func roll(crank: Float, standing: Float, sprint: Float) -> Float {
+        func smooth(_ t: Float) -> Float {
+            let t = min(1, max(0, t))
+            return t * t * (3 - 2 * t)
+        }
+        let rock: Float = 8 * .pi / 180, sprintRock: Float = 15 * .pi / 180
+        return -sin(crank) * (rock + (sprintRock - rock) * smooth(sprint)) * smooth(standing)
     }
 }
 

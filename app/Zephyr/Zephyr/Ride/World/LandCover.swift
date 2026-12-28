@@ -1,14 +1,12 @@
 // Ride/World/LandCover.swift
 // Zephyr
 //
-// Aeolia's regions as a picture the terrain shader paints from: sand on the dunes, peat and reed in the marsh, heather
+// Aeolia's regions as a picture Zephyr World's terrain shader paints from: sand on the dunes, peat and reed in the marsh, heather
 // on the heath and bare soil between the vines; and a second picture of the open lakeshore (red), kept to short grass so
 // the lake shows from its road, and the harbours' paved quaysides (green). One texel per cell of the design's grid,
 // sent once when Zephyr World connects.
 
 import Foundation
-import Metal
-import RealityKit
 import ZephyrKit
 
 nonisolated enum LandCover {
@@ -85,54 +83,5 @@ extension LandCover {
     nonisolated static var size: (width: Int, height: Int) {
         let e = IslandTerrain.extent, step = IslandTerrain.gridStep
         return (Int((e.maxX - e.minX) / step) + 1, Int((e.maxY - e.minY) / step) + 1)
-    }
-
-    /// The picture's south-west corner and size in metres, texel edges included, as the terrain shader maps it.
-    nonisolated static var rect: SIMD4<Float> {
-        let e = IslandTerrain.extent, step = IslandTerrain.gridStep, size = size
-        return SIMD4(Float(e.minX - step / 2), Float(e.minY - step / 2), Float(Double(size.width) * step), Float(Double(size.height) * step))
-    }
-}
-
-/// The land cover's two layers as the terrain's textures: blank (plain meadow) at first, painted once the picture,
-/// a couple of seconds' work, is ready off the main thread.
-@MainActor
-final class LandCoverTextures {
-    let regions: TextureResource?, shore: TextureResource?
-    private let layers: [LowLevelTexture]
-    private(set) var painting: Task<Void, Never>?
-
-    init() {
-        let size = LandCover.size
-        var descriptor = LowLevelTexture.Descriptor()
-        descriptor.textureType = .type2D
-        descriptor.pixelFormat = .rgba8Unorm
-        descriptor.width = size.width
-        descriptor.height = size.height
-        descriptor.textureUsage = [.shaderRead]
-        layers = (0..<2).compactMap { _ in try? LowLevelTexture(descriptor: descriptor) }
-        regions = layers.first.flatMap { try? TextureResource(from: $0) }
-        shore = layers.dropFirst().first.flatMap { try? TextureResource(from: $0) }
-        upload([UInt8](repeating: 0, count: size.width * size.height * 4), [UInt8](repeating: 0, count: size.width * size.height * 4))
-        painting = Task { [weak self] in
-            let picture = await Task.detached(priority: .utility) { LandCover.aeolia }.value
-            self?.upload(picture.texels, picture.shore)
-        }
-    }
-
-    private func upload(_ texels: [UInt8], _ shore: [UInt8]) {
-        let size = LandCover.size
-        guard layers.count == 2, let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let commands = queue.makeCommandBuffer() else { return }
-        for (layer, bytes) in zip(layers, [texels, shore]) {
-            guard let buffer = bytes.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: bytes.count) }) else { continue }
-            let target = layer.replace(using: commands)
-            guard let blit = commands.makeBlitCommandEncoder() else { continue }
-            blit.copy(from: buffer, sourceOffset: 0, sourceBytesPerRow: size.width * 4, sourceBytesPerImage: bytes.count,
-                      sourceSize: MTLSize(width: size.width, height: size.height, depth: 1), to: target, destinationSlice: 0,
-                      destinationLevel: 0, destinationOrigin: MTLOrigin())
-            blit.endEncoding()
-        }
-        commands.commit()
     }
 }

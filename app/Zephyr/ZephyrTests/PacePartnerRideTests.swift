@@ -54,7 +54,7 @@ struct PacePartnerRideTests {
         #expect(app.zephyrRide?.group.ridesYourWorkout == true)
     }
 
-    @Test func ridersOffTheRoadAreHiddenInBothWorlds() throws {
+    @Test func ridersOffTheRoadAreHiddenFromZephyrWorld() throws {
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         let group = GroupRide(seed: 3, yourKg: 72, yourFTP: 250, at: 3000)
         #expect(group.bots.contains { !$0.isOnRoad })
@@ -69,7 +69,7 @@ struct PacePartnerRideTests {
         }
     }
 
-    @Test func thePartnerChangesMidRideAndWearsTheirPacesKitInBothWorlds() throws {
+    @Test func thePartnerChangesMidRideAndWearsTheirPacesKit() throws {
         let app = AppSession.mock()
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         app.choosePacePartner(app.pacePartners(for: nil)[1])

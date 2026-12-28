@@ -1,7 +1,7 @@
 // Ride/World/SkyPainter.swift
 // Zephyr
 //
-// The built-in world's sky as an equirectangular image, painted as Zephyr World's sky.gdshader draws it: the air's
+// The Garage's sky light as an equirectangular image, painted as Zephyr World's sky.gdshader draws it: the air's
 // light (SkyAir) along each view, and cumulus marched through as a lit layer from 1200 to 3200 m, their bases shaded
 // and their tops bright toward the sun, more and taller with the clouds, closing to a grey deck when overcast. Rows run
 // from straight up (top) to straight down (bottom); columns go round from +x.
@@ -37,17 +37,7 @@ nonisolated enum SkyPainter {
                 }
             }
         }
-        return WorldMaterials.rgbaImageNonisolated(bytes, width: width, height: height)
-    }
-
-    /// The horizon's display colour all round (sRGB), cloud and fog included, for the haze distant land fades into.
-    static func horizon(sun: SIMD3<Float>, clouds: Float = 0.12, fog: Float = 0) -> SIMD3<Float> {
-        let air = Air(sun: lifted(sun), clouds: clouds, fog: fog, tabulated: false)
-        let around = (0..<8).map { k -> SIMD3<Float> in
-            let a = Float(k) / 8 * 2 * .pi
-            return SkyAir.display(air.color(simd_normalize(SIMD3(cos(a), 0.03, sin(a)))) * exposure)
-        }
-        return around.reduce(SIMD3<Float>.zero, +) / 8
+        return rgbaImage(bytes, width: width, height: height)
     }
 
     /// What the clouds along `dir` send toward the eye (xyz, linear) and how much sky shows through them (w).
@@ -273,5 +263,15 @@ nonisolated enum SkyNoise {
         let ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty)
         let a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1)
         return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+    }
+}
+
+extension SkyPainter {
+    static func rgbaImage(_ bytes: [UInt8], width: Int, height: Int) -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                       space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }

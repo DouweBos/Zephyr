@@ -10,7 +10,7 @@ import Observation
 import ZephyrKit
 
 /// How far the world a ride draws has got: Zephyr World starting, then building the tiles round the rider; the
-/// built-in world is ready at once.
+/// flat ride view is ready at once.
 enum WorldLoad: Equatable {
     case starting
     case building(Double)

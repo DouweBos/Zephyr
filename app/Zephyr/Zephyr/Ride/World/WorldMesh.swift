@@ -2,7 +2,8 @@
 // Zephyr
 //
 // Indexed, smooth-shaded triangles with a UV each, and the shapes the world is modelled from: lofted tubes,
-// ellipsoids, tori and blades. Built off the main thread; turned into a RealityKit mesh on it.
+// ellipsoids, tori and blades. Built off the main thread; sent to Zephyr World,
+// or made a RealityKit mesh for the rider rig and the Garage.
 
 import Foundation
 import RealityKit
@@ -55,18 +56,6 @@ nonisolated struct WorldMesh: Sendable {
             sums[c] += n
         }
         normals = sums.map { simd_length($0) > 1e-9 ? simd_normalize($0) : SIMD3(0, 1, 0) }
-    }
-
-    @MainActor
-    func resource(named name: String) -> MeshResource? {
-        guard !isEmpty else { return nil }
-        return try? MeshResource.generate(from: [descriptor(named: name)])
-    }
-
-    /// Built off the main actor, so streaming tiles in doesn't hold up a frame.
-    func makeResource(named name: String) async -> MeshResource? {
-        guard !isEmpty else { return nil }
-        return try? await MeshResource(from: [descriptor(named: name)])
     }
 
     func descriptor(named name: String, material: UInt32 = 0) -> MeshDescriptor {

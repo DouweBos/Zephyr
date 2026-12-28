@@ -89,14 +89,15 @@ struct RideScreen: View {
     static let worldAvailable = false
     #endif
 
-    private var world: some View {
-        RideWorldView(route: { ride.route }, distance: { ride.distance },
-                      cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
-                      power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                      atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
-                      showsNameTags: showsNameTags, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) },
-                      onGone: worldWent)
+    @ViewBuilder private var world: some View {
+        #if os(macOS)
+        ZephyrWorldView(route: { ride.route }, distance: { ride.distance },
+                        cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
+                        power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
+                        atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
+                        showsNameTags: showsNameTags, title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
+        #endif
     }
 
     /// Zephyr World quit, never connected or stalled: the flat view takes over and a ride waiting for it can start.

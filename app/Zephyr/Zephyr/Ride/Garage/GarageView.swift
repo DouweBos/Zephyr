@@ -114,7 +114,7 @@ struct GarageOptions: View {
                 Text("Bike")
             } footer: {
                 Text("Looks only: bodies, bikes and wheels never change your speed or the trainer, in a workout or on the road. "
-                    + "Zephyr World shows the kit's design, sponsor, rims and fade; the built-in world the colours.")
+                    + "Zephyr World shows the kit's design, sponsor, rims and fade; this stage the colours.")
             }
         }
         .formStyle(.grouped)

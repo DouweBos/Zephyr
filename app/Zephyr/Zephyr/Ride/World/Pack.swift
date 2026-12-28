@@ -1,7 +1,7 @@
 // Ride/World/Pack.swift
 // Zephyr
 //
-// The riders round you, drawn where the group ride puts them: each in their own kit, at their own place on the road,
+// The riders round you, posed where the group ride puts them for Zephyr World: each in their own kit, at their own place on the road,
 // pedalling at their own cadence, leaning into bends and out of the saddle as their own effort takes them.
 
 import Foundation
@@ -95,30 +95,5 @@ final class Pack {
         riders[k] = Rider(avatar: avatar, crank: old.crank, posture: old.posture, lean: old.lean)
         partnerKits = [k: pace]
         revision += 1
-    }
-
-    /// Within these metres of the camera a rider fades out, as in Zephyr World (rider_fade.gdshaderinc), measured to the
-    /// middle of their body, so one passing between the chase camera and you never fills the screen.
-    static let fadeRange: ClosedRange<Float> = 1.5...2.5
-
-    static func opacity(atCameraDistance distance: Float) -> Float {
-        let t = min(max((distance - fadeRange.lowerBound) / (fadeRange.upperBound - fadeRange.lowerBound), 0), 1)
-        return t * t * (3 - 2 * t)
-    }
-
-    /// Fades each rider by how close they are to the camera at `eye`.
-    func fade(from eye: SIMD3<Float>) {
-        for rider in riders {
-            let body = rider.avatar.root.position(relativeTo: nil) + SIMD3(0, 0.9, 0)
-            let distance = simd_distance(body, eye)
-            rider.avatar.detail(near: distance < RiderAvatar.farDistance)
-            let opacity = Self.opacity(atCameraDistance: distance)
-            // Whole riders carry no opacity, which would draw them as transparent.
-            if opacity >= 1 {
-                rider.avatar.root.components.remove(OpacityComponent.self)
-            } else if rider.avatar.root.components[OpacityComponent.self]?.opacity != opacity {
-                rider.avatar.root.components.set(OpacityComponent(opacity: opacity))
-            }
-        }
     }
 }

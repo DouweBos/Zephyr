@@ -52,7 +52,7 @@ nonisolated enum WorldLink {
         var out = Writer()
         out.u32(version)
         out.f32(Float(IslandTerrain.seaLevel))
-        let sun = WorldMaterials.sunDirection
+        let sun = WorldLight.sunDirection
         out.floats([sun.x, sun.y, sun.z])
         return out.message(.hello)
     }

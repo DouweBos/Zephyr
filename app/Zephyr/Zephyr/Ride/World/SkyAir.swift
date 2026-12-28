@@ -2,7 +2,7 @@
 // Zephyr
 //
 // Zephyr World's air (world/scripts/sky_light.gd) on the CPU: sunlight scattered by air, haze and ozone, so the
-// built-in world's sky, its clouds' light and its sun's colour agree with Zephyr World's. Directions are y up.
+// Garage's sky light agrees with Zephyr World's. Directions are y up.
 
 import Foundation
 import simd
@@ -72,14 +72,6 @@ nonisolated enum SkyAir {
             multiple += seen * light * (scatterR + SIMD3(repeating: scatterM)) * 0.0796
         }
         return (single + multiple * multi) * sunE
-    }
-
-    /// The sun's colour at the ground: white overhead, amber low down, deep orange as it sets (most of the air's
-    /// reddening, as the eye's white balance follows the light).
-    static func sunColour(_ s: SIMD3<Float>) -> SIMD3<Float> {
-        let t = transmittance(eyeHeight, simd_normalize(SIMD3(s.x, max(s.y, 0.01), s.z)))
-        let top = max(t.x, 1e-6)
-        return SIMD3(1, max(pow(t.y / top, 0.8), 0.5), max(pow(t.z / top, 0.8), 0.25))
     }
 
     /// Godot's AgX tone mapping with its contrast lift, linear light to display (sRGB-encoded) values.

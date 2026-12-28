@@ -187,14 +187,14 @@ struct WorldLinkTests {
         #expect(TerrainTiles.build(TileKey(level: 0, x: Int(floor(dry.x / 256)), y: Int(floor(dry.y / 256)))).water.isEmpty)
     }
 
-    @Test(.enabled(if: recordsWorld), arguments: WorldRenderSnapshotTests.views.filter { view in
-        !WorldRenderSnapshotTests.climbViews.contains { $0.name == view.name }
+    @Test(.enabled(if: recordsWorld), arguments: WorldViews.views.filter { view in
+        !WorldViews.climbViews.contains { $0.name == view.name }
     }.map(\.name))
     func recording(name: String) throws {
         try record(name)
     }
 
-    @Test(.enabled(if: recordsWorld), arguments: WorldRenderSnapshotTests.climbViews.map(\.name))
+    @Test(.enabled(if: recordsWorld), arguments: WorldViews.climbViews.map(\.name))
     func climbRecording(name: String) throws {
         try record(name)
     }
@@ -250,7 +250,7 @@ struct WorldLinkTests {
     }
 
     func record(_ name: String) throws {
-        let view = try #require(WorldRenderSnapshotTests.views.first { $0.name == name })
+        let view = try #require(WorldViews.views.first { $0.name == name })
         let route = try #require(RouteLibrary.route(id: view.route))
         let scene = WorldScene()
         scene.cameraMode = view.camera

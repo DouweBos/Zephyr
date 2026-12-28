@@ -27,7 +27,7 @@ final class GarageStage {
         sun.light.intensity = 7000
         sun.light.color = .init(Theme.World.sun)
         sun.shadow = DirectionalLightComponent.Shadow(shadowProjection: .automatic(maximumDistance: 6), depthBias: 2)
-        sun.look(at: .zero, from: WorldMaterials.sunDirection * 10 + [0, 6, 0], relativeTo: nil)
+        sun.look(at: .zero, from: WorldLight.sunDirection * 10 + [0, 6, 0], relativeTo: nil)
         root.addChild(camera)
         root.addChild(sun)
         root.addChild(turntable)
@@ -60,7 +60,7 @@ final class GarageStage {
     }
 
     private func paintSky() {
-        let sun = WorldMaterials.sunDirection
+        let sun = WorldLight.sunDirection
         Task.detached(priority: .userInitiated) {
             guard let image = SkyPainter.image(width: 512, height: 256, sun: sun) else { return }
             await MainActor.run { [weak self] in self?.light(with: image) }

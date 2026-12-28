@@ -290,7 +290,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Release builds carry Zephyr World; Debug builds only with ZEPHYR_BUNDLE_WORLD=YES (else -ZephyrWorldProject).\n[ \"$PLATFORM_NAME\" = macosx ] || exit 0\nif [ \"$CONFIGURATION\" != Release ] && [ \"${ZEPHYR_BUNDLE_WORLD:-NO}\" != YES ]; then exit 0; fi\nWORLD=\"$SRCROOT/../../world\"\nif [ -z \"${CI:-}\" ] && { [ ! -x \"${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}\" ] || [ ! -d \"$WORLD/assets/polyhaven\" ]; }; then\n  echo \"warning: Godot or Zephyr World's assets are missing, so this build rides in the built-in world\"\n  exit 0\nfi\nexec \"$WORLD/tools/export.sh\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/Zephyr World.app\" \"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\n";
+			shellScript = "# Release builds carry Zephyr World; Debug builds only with ZEPHYR_BUNDLE_WORLD=YES (else -ZephyrWorldProject).\n[ \"$PLATFORM_NAME\" = macosx ] || exit 0\nif [ \"$CONFIGURATION\" != Release ] && [ \"${ZEPHYR_BUNDLE_WORLD:-NO}\" != YES ]; then exit 0; fi\nWORLD=\"$SRCROOT/../../world\"\nif [ -z \"${CI:-}\" ] && { [ ! -x \"${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}\" ] || [ ! -d \"$WORLD/assets/polyhaven\" ]; }; then\n  echo \"warning: Godot or Zephyr World's assets are missing, so this build rides in the flat ride view\"\n  exit 0\nfi\nexec \"$WORLD/tools/export.sh\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/Zephyr World.app\" \"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
