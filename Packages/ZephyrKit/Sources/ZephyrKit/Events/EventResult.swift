@@ -41,10 +41,14 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
   public let komPoints: Int
   /// The top of the results, with you added when you're further down.
   public let rows: [Row]
+  /// The points jerseys you finished with: the most sprint or KOM points in the field. Optional so older saves read.
+  public let jerseys: [Jersey]?
+
+  public enum Jersey: String, Codable, Sendable { case sprint, kom }
 
   public init(eventID: String, kind: RideEvent.Kind, name: String, place: Int?, fieldSize: Int, category: RaceCategory? = nil,
               categoryPlace: Int? = nil, categorySize: Int? = nil, seconds: Double? = nil, gapSeconds: Double? = nil,
-              sprintPoints: Int = 0, komPoints: Int = 0, rows: [Row] = []) {
+              sprintPoints: Int = 0, komPoints: Int = 0, rows: [Row] = [], jerseys: [Jersey]? = nil) {
     self.eventID = eventID
     self.kind = kind
     self.name = name
@@ -58,6 +62,13 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
     self.sprintPoints = sprintPoints
     self.komPoints = komPoints
     self.rows = rows
+    self.jerseys = jerseys
+  }
+
+  /// Your place overall, or in your category when it's better: a category win is a win, as in a race's results.
+  public var bestPlace: Int? {
+    guard let place else { return nil }
+    return min(place, categoryPlace ?? place)
   }
 
   /// "3rd of 24".

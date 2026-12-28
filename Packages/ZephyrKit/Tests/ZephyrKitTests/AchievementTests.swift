@@ -160,6 +160,31 @@ struct AchievementTests {
     #expect(achievement("segment-hunter", in: progression)?.progressLabel == "1 of 2")
   }
 
+  func event(_ id: String, on offset: Int, kind: RideEvent.Kind = .race, place: Int? = nil, categoryPlace: Int? = nil,
+             jerseys: [EventResult.Jersey]? = nil) -> Activity {
+    var ride = base.ride(id, on: base.day(offset), minutes: 40, tss: 50)
+    ride.eventResult = EventResult(eventID: id, kind: kind, name: "Harbour Crit City", place: place, fieldSize: 25,
+                                   category: categoryPlace == nil ? nil : .c, categoryPlace: categoryPlace, categorySize: 18,
+                                   jerseys: jerseys)
+    return ride
+  }
+
+  @Test func racesFinishedPlacedAndInAJerseyEarnTheirEventBadges() {
+    let rides = [event("dnf", on: 0), event("12th", on: 1, place: 12), event("cat", on: 2, place: 5, categoryPlace: 2),
+                 event("win", on: 3, place: 1, jerseys: [.kom]), event("group", on: 4, kind: .groupRide)]
+    let progression = compute(rides, [], now: base.day(5))
+    // A race you didn't finish isn't a race finished; a group ride isn't a race.
+    #expect(achievement("first-race", in: progression)?.earned.map { calendar.isDate($0, inSameDayAs: base.day(1)) } == [true])
+    // Second in your category is a podium, and an overall win counts for both.
+    #expect(achievement("podium", in: progression)?.count == 2)
+    #expect(achievement("race-win", in: progression)?.count == 1)
+    #expect(achievement("points-jersey", in: progression)?.count == 1)
+    #expect(achievement("regular", in: progression)?.progressLabel == "5 of 10")
+    let regular = (0..<10).map { event("e\($0)", on: $0, kind: .groupWorkout) }
+    let ten = achievement("regular", in: compute(regular, [], now: base.day(11)))
+    #expect(ten?.earned.map { calendar.isDate($0, inSameDayAs: base.day(9)) } == [true])
+  }
+
   @Test func aRideMomentShowsItsXPLevelUpUnlocksAndBadges() {
     var history = (0..<2).map { base.ride("h\($0)", on: base.day($0), minutes: 120, tss: 90) }
     history[0].elevationM = 0

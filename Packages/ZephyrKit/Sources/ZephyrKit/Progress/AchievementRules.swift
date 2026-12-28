@@ -13,6 +13,8 @@ public enum AchievementRules {
   public static let easyLoadShare = 1.2
   public static let easyRides = 5
   public static let everestM = 8848.0
+  /// Zephyr Ride events of any kind for the Regular badge.
+  public static let regularEvents = 10
 
   /// The planned session each activity completed, and the plan around it.
   public struct Context {
@@ -25,7 +27,34 @@ public enum AchievementRules {
   }
 
   public static func evaluate(_ context: Context, world: ProgressionWorld, routeBadges: [RouteBadge]) -> [Achievement] {
-    training(context) + consistency(context) + challenges(context, world: world, routeBadges: routeBadges)
+    training(context) + consistency(context) + challenges(context, world: world, routeBadges: routeBadges) + events(context)
+  }
+
+  // MARK: - Events
+
+  /// Races finished and placed, points jerseys, and events ridden with the field; the result, not the effort, earns them.
+  static func events(_ c: Context) -> [Achievement] {
+    let ridden = c.activities.filter { $0.eventResult != nil }.sorted { $0.startDate < $1.startDate }
+    let races = ridden.filter { $0.eventResult?.kind == .race && $0.eventResult?.place != nil }
+    func dates(_ include: (EventResult) -> Bool) -> [Date] {
+      races.filter { $0.eventResult.map(include) ?? false }.map(\.startDate)
+    }
+    let regular = ridden.count >= regularEvents ? [ridden[regularEvents - 1].startDate] : []
+    return [
+      Achievement(id: "first-race", title: "First race", detail: "Finish a race in Zephyr Ride.", symbol: "flag.2.crossed.fill",
+                  group: .events, earned: races.first.map { [$0.startDate] } ?? []),
+      Achievement(id: "podium", title: "On the podium", detail: "Finish a race in the top three, overall or in your category.",
+                  symbol: "medal.fill", group: .events, earned: dates { ($0.bestPlace ?? .max) <= 3 }),
+      Achievement(id: "race-win", title: "Race winner", detail: "Win a race, overall or your category.", symbol: "trophy.fill",
+                  group: .events, earned: dates { $0.bestPlace == 1 }),
+      Achievement(id: "points-jersey", title: "Points jersey",
+                  detail: "Finish a race with the most sprint or KOM points in the field.", symbol: "tshirt.fill", group: .events,
+                  earned: dates { !($0.jerseys ?? []).isEmpty }),
+      Achievement(id: "regular", title: "Regular", detail: "Ride \(regularEvents) events: races, group rides or group workouts.",
+                  symbol: "person.3.fill", group: .events, earned: regular,
+                  progress: min(1, Double(ridden.count) / Double(regularEvents)),
+                  progressLabel: "\(min(ridden.count, regularEvents)) of \(regularEvents)"),
+    ]
   }
 
   // MARK: - Training

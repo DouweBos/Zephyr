@@ -120,11 +120,17 @@ nonisolated extension GroupRide {
     }
     let shown = Array(rows.prefix(top)) + rows.dropFirst(top).filter(\.isYou)
     let winner = run.finishOrder.first.flatMap { run.finishTimes[$0] }
+    // Yours when you finished with the field's most points, ties shared.
+    let jerseys: [EventResult.Jersey] = yourPlace == nil ? [] : [(EventResult.Jersey.sprint, run.sprintPoints), (.kom, run.komPoints)]
+      .compactMap { jersey, points in
+        let yours = points[0] ?? 0
+        return yours > 0 && yours >= (points.values.max() ?? 0) ? jersey : nil
+      }
     return EventResult(eventID: eventID, kind: run.kind, name: run.name, place: yourPlace, fieldSize: fieldSize ?? riders.count,
                        category: category, categoryPlace: yourPlace == nil ? nil : mates.firstIndex { $0.isYou }.map { $0 + 1 },
                        categorySize: mates.count, seconds: run.finishTimes[0],
                        gapSeconds: both(run.finishTimes[0], winner).map { $0.0 - $0.1 },
-                       sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0, rows: shown)
+                       sprintPoints: run.sprintPoints[0] ?? 0, komPoints: run.komPoints[0] ?? 0, rows: shown, jerseys: jerseys)
   }
 }
 

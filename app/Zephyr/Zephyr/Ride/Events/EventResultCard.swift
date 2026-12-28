@@ -22,6 +22,12 @@ struct EventResultCard: View {
                     MetricTile(label: "Sprint points", value: "\(result.sprintPoints)")
                     MetricTile(label: "KOM points", value: "\(result.komPoints)")
                 }
+                ForEach(result.jerseys ?? [], id: \.self) { jersey in
+                    Label(jersey == .sprint ? "Sprint jersey: the most sprint points" : "KOM jersey: the most KOM points",
+                          systemImage: "tshirt.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(jersey == .sprint ? Theme.zone(index: 6) : Theme.zone(index: 5))
+                }
                 ForEach(result.rows) { row in EventResultRow(row: row) }
             } else {
                 Text(result.seconds == nil ? "Ridden with \(result.fieldSize - 1) others." : "Finished with \(result.fieldSize - 1) others.")
@@ -40,7 +46,8 @@ struct EventResultCard: View {
         seconds: 1460, gapSeconds: 6, sprintPoints: 8, komPoints: 4,
         rows: [.init(place: 1, name: "Ines Duarte", category: .c, seconds: 1454, sprintPoints: 18),
                .init(place: 2, name: "Emre Aslan", category: .b, seconds: 1454),
-               .init(place: 4, name: "You", category: .c, seconds: 1460, sprintPoints: 8, komPoints: 4, isYou: true)]))
+               .init(place: 4, name: "You", category: .c, seconds: 1460, sprintPoints: 8, komPoints: 4, isYou: true)],
+        jerseys: [.kom]))
         .padding()
         .frame(width: 720)
 }

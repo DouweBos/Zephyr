@@ -169,6 +169,19 @@ struct EventRaceTests {
     #expect(Set(run.lines.map(\.lap)).count >= 2)
   }
 
+  @Test func theFieldsMostPointsTakeTheJersey() throws {
+    var group = Self.bunchRace.group
+    let most = try #require(group.run?.sprintPoints.values.max())
+    group.run?.sprintPoints[0] = most + 1
+    group.run?.komPoints[0] = 0
+    #expect(group.eventResult(eventID: "test")?.jerseys == [.sprint])
+    // Tied on the most points, it's shared; one short, it isn't yours.
+    group.run?.sprintPoints[0] = most
+    #expect(group.eventResult(eventID: "test")?.jerseys == (most > 0 ? [.sprint] : []))
+    group.run?.sprintPoints[0] = max(0, most - 1)
+    #expect(group.eventResult(eventID: "test")?.jerseys == [])
+  }
+
   @Test func sittingUpLosesTheBunch() {
     var race = Race(laps: 1)
     race.ride(limit: 300) { _ in 120 }

@@ -28,6 +28,7 @@ Status: observed
   - *A summit per classic climb* (Mont Ventoux, Alpe d'Huez, Passo dello Stelvio, Koppenberg): its segment ridden foot to summit in Zephyr Ride.
   - *Segment hunter*: a time, and so a personal record, on every segment of Aeolia and its climbs.
   - *All of Aeolia*: every Aeolia route's badge.
+  - **Events** ([Events](events.md); observed): *First race*, the first race finished (over the line, so placed); *On the podium*, a race finished in the top three overall or in your category (repeatable); *Race winner*, first overall or in your category, as a race's results crown each category (repeatable); *Points jersey*, a race finished with the field's most sprint or KOM points (repeatable); *Regular*, ten events of any kind, races, group rides or group workouts. They reward the result and riding with others, not the effort: the field is drawn round your category, so a podium is about racing well, and a group ride or workout counts for Regular as much as a race (convention: Zephyr).
 - None rewards riding more days in a row, more hours a week or harder than planned (convention: Zephyr).
 - **Route badges.** A route's badge is earned by a Zephyr Ride on that route of at least 99% of a lap's length, so stopping on the line counts; each lap-long ride counts again (convention: Zephyr).
 - **During a ride.** As it goes, the ride says each once, as a calm ride announcement through the race's queue, in free rides and workouts alike: a new level from the time ridden so far (within the day's cap; the plan bonus only lands once the ride is saved, so the summary may add a level the ride didn't say), the route's badge once a lap is in, a classic climb's summit, and an Everest of climbing ([Ride simulation](ride-simulation.md)).
@@ -52,6 +53,8 @@ Status: observed
 | FTP rise | above test noise, 3% | convention: shared with [Fitness tests](fitness-tests.md)' test noise |
 | Easy rides | 5 at ≤ 120% of planned load | convention: Zephyr |
 | Route completion | 99% of a lap | convention: Zephyr |
+| Regular | 10 events of any kind | convention: Zephyr; observed |
+| Podium, win | top three, first, overall or in your category | convention: Zephyr, categories scored apart as Zwift's results are; observed |
 
 ## Rules
 
@@ -81,6 +84,7 @@ Status: observed
 - [Engine] Given rides' climbing, when it passes 8,848 m, then Everest is earned on that ride, with progress toward the next. test `AchievementTests.swift#everestCountsEveryRidesClimbing`
 - [Engine] Given a ride on a route, when it covers a lap, then the route's badge is earned; part of a lap isn't. test `AchievementTests.swift#aRouteBadgeNeedsAFullLapOfItsRoute`
 - [Engine] Given segment efforts, when achievements are read, then a climb's summit and segment hunter's count follow. test `AchievementTests.swift#summitsAndSegmentsComeFromSegmentEfforts`
+- [Engine] Given races finished, placed and with a jersey, and group rides, when achievements are read, then a race not finished isn't First race, a category podium counts, a win counts as a podium, the jersey counts, and ten events of any kind make a Regular on the tenth. test `AchievementTests.swift#racesFinishedPlacedAndInAJerseyEarnTheirEventBadges` (observed)
 - [Engine] Given a ride that levels up and completes a route, when its moment is read, then it has its XP, the new level, the unlock and the badges. test `AchievementTests.swift#aRideMomentShowsItsXPLevelUpUnlocksAndBadges`
 
 ## Evidence
@@ -102,7 +106,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- None open.
+- The event achievements reward a race's result, and a race can override an easy day's plan (it then earns no event XP bonus). Should a podium or win ridden on a recovery or rest day still earn its badge? Today it does. Owner: Douwe.
 
 ### Decided
 
