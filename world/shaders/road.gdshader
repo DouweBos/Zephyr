@@ -139,8 +139,9 @@ void fragment() {
 		float edge = lined * smoothstep(hw - 0.32, hw - 0.3, across) * smoothstep(hw - 0.18, hw - 0.2, across) * (0.65 + 0.3 * wear);
 		albedo = mix(albedo, line_color, max(centre, edge));
 		rough = mix(rough, 0.55, max(centre, edge));
-		float fray = smoothstep(hw - 0.15, hw + 0.15, across + (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35);
-		vec3 grit = mix(vec3(0.08, 0.07, 0.055), vec3(0.14, 0.13, 0.11), noise(vec2(x, along) * 4.0));
+		// A broken tarmac edge: bitten back in places, chipped finely along it, but a crisp line, not a blur.
+		float bite = (noise(vec2(along * 0.7, x * 2.0)) - 0.5) * 0.35 + (noise(vec2(along * 5.0, x * 9.0)) - 0.5) * 0.12;
+		float fray = smoothstep(hw - 0.03, hw + 0.03, across + bite);
 		float tufts = smoothstep(0.62, 0.8, noise(vec2(x, along) * 0.9)) * smoothstep(hw + 0.4, hw + 1.2, across);
 		// Lanes and dykes run between grass; a pass's shoulder is grey scree.
 		float green = cls == 2 || cls == 5 ? 1.0 : 0.0;
@@ -148,7 +149,8 @@ void fragment() {
 		// Passes and coast roads: a shoulder of photographed gravel, dulled to the road's dust.
 		vec2 g_uv = vec2(x, along) / 2.2 + 0.17;
 		vec3 chips = textureGrad(gravel_albedo, g_uv, dFdx(g_uv), dFdy(g_uv)).rgb;
-		grit = mix(grit, chips * vec3(0.4, 0.39, 0.37) * (0.8 + 0.3 * noise(vec2(x, along) * 1.5)), cls == 3 || cls == 4 ? 0.85 : 0.0);
+		// Grit the tarmac has shed: photographed stones, dulled to the road's grey dust.
+		vec3 grit = mix(vec3(dot(chips, vec3(0.3, 0.5, 0.2))), chips, 0.35) * vec3(0.4, 0.39, 0.37) * (0.8 + 0.3 * noise(vec2(x, along) * 1.5));
 		// Past the gravel (a pass's or coast road's) or straight off a lane's tarmac, the shoulder turns into the
 		// terrain's own earth, so where the ground rises through it there's no line; dry tufts grow in it.
 		float earth_from = cls == 3 || cls == 4 ? hw + 0.9 : hw + 0.15;
