@@ -31,7 +31,7 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | Session planned today | Its card with Start ride, Start strength, or Ride outside / Ride indoors for an outdoor ride |
-| Rest day | "Rest day" with a Ride anyway button |
+| Rest day | "Rest day" with a Ride anyway button: on the Mac it opens Zephyr Ride's routes, elsewhere an easy indoor ride (observed) |
 | Session done | Its card with a green check and no start button |
 | Forecast rules out an outdoor ride | A weather swap card in the Weather section |
 | Forecast fine or unknown | No Weather section |
@@ -60,6 +60,7 @@ Status: observed
 - [Mac] [iPhone] Given Recent activities, when the user taps All activities, then every activity shows by month. preview `All activities`
 - [Mac] [iPhone] Given the tired button, when the user taps it, then the next days get easier and a toast confirms. test `TodayTests.swift#tiredReplanReportsChangesOrKeepsAnEasyWeek`
 - [Mac] [iPhone] Given connected services, when the user taps Import rides (or pulls to refresh on iPhone), then new rides arrive once, without duplicates. test `TodayTests.swift#importAddsNewRidesOnce`
+- [Mac] Given a rest day, when the user clicks Ride anyway, then Zephyr Ride opens on its routes, with no workout waiting. test `ZephyrRideFlowTests.swift#aRestDaysRideAnywayOpensZephyrRideWhereTheWorldRenders` (observed)
 - [Mac] [iPhone] Given `-ZephyrOpenSession today`, when the app launches, then today's first session opens. test `TodayTests.swift#openSessionLaunchFlagPicksToday`
 
 ## Platform notes

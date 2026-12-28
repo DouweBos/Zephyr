@@ -86,6 +86,14 @@ extension AppSession {
             .first { $0.kind.isRide && $0.status == .planned && $0.rideTemplate != nil }
     }
 
+    /// A rest day's Ride anyway: Zephyr Ride's routes where the world renders, otherwise an easy indoor ride.
+    func rideAnyway() {
+        guard AppTab.ridesInTheWorld else { return startRide(nil) }
+        guard isSignedIn else { return showsSignIn = true }
+        clearZephyrRideWorkout()
+        select(.zephyrRide)
+    }
+
     /// A workout started from the ride's controls (or the phone): from here, in ERG, the trainer easing across.
     func startWorkoutInRide(_ template: WorkoutTemplate, session: PlannedSession? = nil) {
         zephyrRide?.startWorkout(template, session: session)

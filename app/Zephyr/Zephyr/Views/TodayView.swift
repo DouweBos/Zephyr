@@ -82,7 +82,7 @@ struct TodayView: View {
         if sessions.isEmpty {
             EmptyStateView(systemImage: "bed.double", title: "Rest day",
                            subtitle: "Nothing planned. Recovery is where the fitness comes from.",
-                           actionTitle: "Ride anyway", action: { app.startRide(nil) })
+                           actionTitle: "Ride anyway", action: { app.rideAnyway() })
                 .card()
         } else {
             ForEach(sessions) { session in
