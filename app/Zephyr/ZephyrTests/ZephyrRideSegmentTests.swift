@@ -39,8 +39,8 @@ struct ZephyrRideSegmentTests {
         #expect(saved.contains { $0.segmentID == "havenmouth-sprint" })
         app.closeZephyrRide()
 
-        // The next ride knows your record and races its ghost.
-        let again = try rideTheSprint(app, power: 300)
+        // The next ride knows your record and races its ghost. Hard enough to beat the first ride even off the front, without its draft.
+        let again = try rideTheSprint(app, power: 480)
         #expect(again.history.personalRecord(on: "havenmouth-sprint")?.effort.seconds == result.seconds)
         let second = try #require(again.segments.efforts.first { $0.segmentID == "havenmouth-sprint" })
         #expect(second.seconds < result.seconds)
