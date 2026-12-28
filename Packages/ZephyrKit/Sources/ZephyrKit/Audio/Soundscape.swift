@@ -122,17 +122,19 @@ nonisolated public enum Soundscape {
     }
   }
 
-  /// Crowds line the last `leadM` metres to every climb and sprint segment's line and a little past it.
+  /// Crowds line the last `leadM` metres to every climb and sprint segment's line and a little past it, and gather at
+  /// the Alpe's hairpins (`WorldLife.hairpinCrowd`).
   public static let leadM = 300.0
   public static let trailM = 60.0
 
   public static func crowd(on route: Route, at distanceM: Double) -> Double {
-    let d = route.wrap(distanceM)
-    return route.segments.filter { $0.segment.kind != .sector }.map { segment in
+    let d = route.wrap(distanceM), here = route.position(at: d)
+    let lines = route.segments.filter { $0.segment.kind != .sector }.map { segment in
       let before = segment.endM - d
       if before >= 0, before < leadM { return 1 - before / leadM }
       if before < 0, -before < trailM { return 1 + before / trailM }
       return 0
     }.max() ?? 0
+    return max(lines, WorldLife.hairpinCrowd(x: here.x, y: here.y))
   }
 }

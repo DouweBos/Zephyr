@@ -36,7 +36,7 @@ Status: observed
 Status: observed
 
 - [Mac] Given a climb or sprint segment, when its line is near, then fans stand in up to three rows on both sides from `Soundscape.leadM` (300 m) before the line to `trailM` (60 m) past it, thickest at the line and thinning as the crowd's sound does, so the crowd seen is the crowd heard; the classic climbs' tops (Ventoux, Stelvio, Koppenberg, the Alpe) included. test `LifeTests.swift#fansStandWhereTheCrowdIsHeard`, test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`
-- [Mac] Given the Alpe d'Huez, when its hairpins are found (the road swinging over 120 degrees within 60 m), then each has a knot of fans on the outside of the bend. test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`
+- [Mac] Given the Alpe d'Huez, when its hairpins are found (the road swinging over 120 degrees within 60 m), then each has a knot of fans on the outside of the bend, and the soundscape plays its crowd as the rider nears it. test `LifeTests.swift#theClassicSummitsAndTheAlpeHairpinsHaveCrowds`, test `SoundscapeTests.swift#theAlpesHairpinCrowdsAreHeard`
 - [Mac] Given any person placed, when they stand, then it's off the road, beside it within its verge or pavement, clear of every other road and of bridges. test `LifeTests.swift#peopleStandOffTheRoadBesideIt`
 - [Mac] Given the polder, when its pastures are placed, then four in ten carry a herd (cows, a quarter of them sheep) grazing together inside the parcel, 7 m clear of its ditch and fence and 25 m from any road, by Zephyr World's own parcel pick so they stand inside its fences. test `LifeTests.swift#herdsGrazeInsideThePastures`, test `LifeTests.swift#parcelPickMatchesZephyrWorld`
 - [Mac] Given a square of ground, when its life is asked for, then it is the same every time and whatever square asks (a herd is drawn whole before bounds are checked). test `LifeTests.swift#aSquareOfGroundHasTheSameLifeEveryTime`, test `LifeTests.swift#animalsAreTheSameWhicheverSquareAsksForThem`
@@ -49,7 +49,7 @@ Status: observed
 
 ### Decided
 
-- Fans only where the crowd sounds, plus the Alpe's hairpins, which have no sound of their own yet.
+- Fans only where the crowd sounds: the segment lines and the Alpe's hairpins (`WorldLife.hairpinCrowd`).
 - People's clothes are painted masks on a MakeHuman body, no cloth; at riding distance that reads, close up it's tight.
 
 ## Interactions
@@ -77,7 +77,7 @@ Status: observed
 
 ## Open questions
 
-- Should the Alpe's hairpins (and town squares) play the crowd's sound too? Owner: Douwe.
+- Should town squares play a crowd's sound too? Owner: Douwe.
 - A tractor or van parked on side roads was left out for now. Owner: Douwe.
 
 ## Implementations

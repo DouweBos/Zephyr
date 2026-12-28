@@ -38,6 +38,18 @@ public enum WorldLife {
     }
     return animals ? fixed + LifeLayout.animals(minX: minX, minY: minY, size: size, map: map) : fixed
   }
+
+  /// Where each of the Alpe's hairpin crowds gathers, so `Soundscape` plays them like the crowds at the lines.
+  public static let hairpinCrowds = LifeLayout.hairpinKnots(on: .aeolia).map(\.centre)
+  /// A hairpin crowd sounds full within `nearM` of its knot and fades out by `farM`.
+  public static let nearM = 25.0
+  public static let farM = 110.0
+
+  /// 0–1: how loud the hairpin crowds sound at (`x`, `y`).
+  public static func hairpinCrowd(x: Double, y: Double) -> Double {
+    let nearest = hairpinCrowds.map { hypot($0.x - x, $0.y - y) }.min() ?? .infinity
+    return min(1, max(0, (farM - nearest) / (farM - nearM)))
+  }
 }
 
 enum LifeLayout {
@@ -113,22 +125,29 @@ enum LifeLayout {
     return out
   }
 
-  /// The Alpe d'Huez's hairpins, each with its knot of fans on the outside of the bend.
-  static func hairpinFans(on map: WorldMap) -> [LifeSpot] {
+  /// The Alpe d'Huez's road and its hairpins: each bend's metres, the side outside it and where its knot gathers.
+  static func hairpinKnots(on map: WorldMap) -> [(road: Road, metres: Double, outside: Double, centre: (x: Double, y: Double))] {
     guard let island = map.islands.first(where: { $0.id == "alpe-dhuez" }),
           let road = map.roads.first(where: { $0.from == island.footJunction && $0.to == island.topJunction }) else { return [] }
-    var out: [LifeSpot] = []
-    for (k, metres) in hairpins(road).enumerated() {
-      var rng = random(road.id, k, 21)
+    return hairpins(road).map { metres in
       let before = point(road, metres - 25), after = point(road, metres + 25)
-      let turn = remainder(after.heading - before.heading, 2 * .pi)
       // The outside of a left-hand bend is on the right.
-      let outside = turn > 0 ? 1.0 : -1.0
+      let outside = remainder(after.heading - before.heading, 2 * .pi) > 0 ? 1.0 : -1.0
+      let at = beside(road, metres, offset: outside * (road.halfWidth(at: metres) + rowsM[1]))
+      return (road, metres, outside, (at.x, at.y))
+    }
+  }
+
+  /// The Alpe d'Huez's hairpins, each with its knot of fans on the outside of the bend.
+  static func hairpinFans(on map: WorldMap) -> [LifeSpot] {
+    var out: [LifeSpot] = []
+    for (k, knot) in hairpinKnots(on: map).enumerated() {
+      var rng = random(knot.road.id, k, 21)
       for _ in 0..<26 {
-        let along = metres + Double.random(in: -22...22, using: &rng)
-        let hw = road.halfWidth(at: along)
-        let at = beside(road, along, offset: outside * (hw + rowsM.randomElement(using: &rng)!))
-        guard clear(at.x, at.y, of: road, on: map) else { continue }
+        let along = knot.metres + Double.random(in: -22...22, using: &rng)
+        let hw = knot.road.halfWidth(at: along)
+        let at = beside(knot.road, along, offset: knot.outside * (hw + rowsM.randomElement(using: &rng)!))
+        guard clear(at.x, at.y, of: knot.road, on: map) else { continue }
         var fan = LifeSpot(kind: .fan, x: at.x, y: at.y, heading: at.facing + Double.random(in: -0.5...0.5, using: &rng))
         fan.variant = Int.random(in: 0..<8, using: &rng)
         fan.pose = pose(&rng, crowd: 0.6, child: fan.variant == 5)

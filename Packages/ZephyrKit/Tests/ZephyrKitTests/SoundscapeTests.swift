@@ -89,6 +89,21 @@ struct SoundscapeTests {
     #expect(half < full * 0.5 && loudness(bed, volume: 0).left < 1e-6)
   }
 
+  @Test func theAlpesHairpinCrowdsAreHeard() throws {
+    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    #expect(WorldLife.hairpinCrowds.count >= 15)
+    let distances = Array(stride(from: 0.0, to: route.lengthM, by: Route.spacing))
+    for knot in WorldLife.hairpinCrowds {
+      let nearest = try #require(distances.min { a, b in
+        let p = route.position(at: a), q = route.position(at: b)
+        return hypot(p.x - knot.x, p.y - knot.y) < hypot(q.x - knot.x, q.y - knot.y)
+      })
+      #expect(Soundscape.crowd(on: route, at: nearest) > 0.9)
+    }
+    let quiet = distances.filter { Soundscape.crowd(on: route, at: $0) == 0 }
+    #expect(Double(quiet.count) > Double(distances.count) * 0.3, "the crowd isn't everywhere")
+  }
+
   @Test func crowdsLineTheClimbTopsAndSprintLines() throws {
     let route = try #require(RouteLibrary.aeolia.first { $0.segments.contains { $0.segment.kind == .climb } })
     let climb = try #require(route.segments.first { $0.segment.kind == .climb })
