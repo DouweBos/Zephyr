@@ -35,6 +35,16 @@ struct WorldLinkTests {
         #expect(!after.contains { TileKey.canDrop($0, wanted: after, delivered: after) })
     }
 
+    #if os(macOS)
+    @Test func aStalledRendererGivesWayToTheBuiltInWorld() {
+        // Still building tiles past 90 s: it waits; quiet for 15 s, or not ready by 4 minutes: the built-in world.
+        #expect(!ZephyrWorld.hasStalled(sinceProgress: .seconds(40), sinceStart: .seconds(60)))
+        #expect(!ZephyrWorld.hasStalled(sinceProgress: .seconds(2), sinceStart: .seconds(120)))
+        #expect(ZephyrWorld.hasStalled(sinceProgress: .seconds(15), sinceStart: .seconds(95)))
+        #expect(ZephyrWorld.hasStalled(sinceProgress: .seconds(1), sinceStart: .seconds(240)))
+    }
+    #endif
+
     @Test func viewAndSurfaceRoundTrip() {
         let view = WorldLink.view(width: 1280, height: 720, scale: 2)
         #expect(view.first == WorldLink.Message.view.rawValue)

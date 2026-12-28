@@ -28,6 +28,8 @@ final class ZephyrWorld {
     /// Tiles the renderer has built, and whether it has said the road round the rider is in.
     private var tilesBuilt = 0
     private var isReady = false
+    /// When the renderer last showed it was getting on: connecting, sharing its layer, building a tile.
+    private var lastProgress = ContinuousClock.now
     private var listener: NWListener?
     private var connection: NWConnection?
     private var process: Process?
@@ -44,8 +46,16 @@ final class ZephyrWorld {
     /// The renderer connects once its models are loaded, about a second; a cold first launch gets a minute before the
     /// ride falls back to the built-in world.
     static let connectTimeout: Duration = .seconds(60)
-    /// Connected but never saying the road is in (a stalled stream): the ride goes ahead on whatever it shows.
+    /// Not ready this long after starting, the renderer is watched: stalled, the built-in world takes over rather than
+    /// the ride starting under the renderer's dark cover; still building, it waits up to `giveUpAfter`.
     static let readyTimeout: Duration = .seconds(90)
+    static let stallTimeout: Duration = .seconds(15)
+    static let giveUpAfter: Duration = .seconds(240)
+
+    /// Whether a renderer not yet ready should give way to the built-in world.
+    nonisolated static func hasStalled(sinceProgress: Duration, sinceStart: Duration) -> Bool {
+        sinceStart >= readyTimeout && (sinceProgress >= stallTimeout || sinceStart >= giveUpAfter)
+    }
 
     /// How far the world has got, for the ride's loading card: starting until the renderer connects, then the tiles
     /// built of those wanted round the rider, ready once it says so (or the built-in world takes over).
@@ -97,11 +107,20 @@ final class ZephyrWorld {
             log.error("Zephyr World didn't connect")
             stop()
         }
+        let began = ContinuousClock.now
+        lastProgress = began
         Task { [weak self] in
             try? await Task.sleep(for: Self.readyTimeout)
-            guard let self, !isReady, listener === self.listener else { return }
-            log.error("Zephyr World didn't say it was ready")
-            isReady = true
+            while true {
+                guard let world = self, !world.isReady, listener === world.listener else { return }
+                let now = ContinuousClock.now
+                if Self.hasStalled(sinceProgress: now - world.lastProgress, sinceStart: now - began) {
+                    world.log.error("Zephyr World stalled before it was ready")
+                    world.stop()
+                    return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
     }
 
@@ -139,6 +158,7 @@ final class ZephyrWorld {
         received = Data()
         tilesBuilt = 0
         isReady = false
+        lastProgress = .now
         streamer?.reset()
         new.start(queue: .main)
         if let viewSize { resize(width: viewSize.size.width, height: viewSize.size.height, scale: viewSize.scale) }
@@ -167,10 +187,14 @@ final class ZephyrWorld {
         switch type {
         case .surface:
             if let id = word { phase = id == 0 ? .ownWindow : .surface(id) }
+            lastProgress = .now
         case .dressing:
             streamer?.dresses(payload.first == 1)
         case .progress:
-            if let count = word { tilesBuilt = Int(count) }
+            if let count = word, count != tilesBuilt {
+                tilesBuilt = Int(count)
+                lastProgress = .now
+            }
         case .ready:
             isReady = true
             log.info("Zephyr World ready")
