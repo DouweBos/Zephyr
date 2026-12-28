@@ -31,20 +31,22 @@ VARIANTS = [
     dict(gender=1.0, age=0.5, muscle=1.0, weight=0.6, height=0.48, proportions=0.75),
 ]
 
-# Proportions measured from a commercial reference rider (spec/composites/zephyr-world.md): MakeHuman's arms, shoulders and
-# chest run long and broad for a cyclist, so every body is cut to its arm length (shoulder to wrist about 0.245 of
-# height), slimmed through the chest, hips and upper arms, its neck shortened and its thighs trimmed so the knee opens
-# to 150 degrees.
-BODY = {"measure-upperarm-length-decr": 0.5, "measure-lowerarm-length-decr": 1.0, "measure-bust-circ-decr": 0.5,
-        "measure-waist-circ-decr": 0.2, "measure-hips-circ-decr": 0.6, "hip-scale-horiz-decr": 0.5,
-        "measure-upperarm-circ-decr": 1.0, "x-upperarm-muscle-decr": 0.3, "x-lowerarm-muscle-decr": 0.3,
-        "measure-upperleg-height-decr": 0.1, "measure-neck-height-decr": 0.5}
+# Proportions measured from a commercial reference rider (spec/composites/zephyr-world.md): MakeHuman's arms and shoulders
+# run long and broad for a cyclist, so every body is cut to its arm length (shoulder to wrist about 0.245 of height), its
+# neck shortened and its thighs trimmed so the knee opens to 150 degrees; then built up to the reference's silhouettes
+# on the bike, side and front: fuller thighs, calves and glutes, a rounder back, upper arms and hips only a little cut.
+BODY = {"measure-upperarm-length-decr": 0.5, "measure-lowerarm-length-decr": 1.0, "measure-hips-circ-decr": 0.3,
+        "hip-scale-horiz-decr": 0.3, "x-lowerarm-muscle-decr": 0.3, "measure-upperleg-height-decr": 0.1,
+        "measure-neck-height-decr": 0.5, "x-upperleg-muscle-incr": 0.4, "x-lowerleg-muscle-incr": 0.4,
+        "buttocks-volume-incr": 0.5, "torso-muscle-dorsi-incr": 0.4, "measure-upperarm-circ-decr": 0.4}
 # The men's shoulders narrowed to about 0.17 of height, forearms and hands shortened; the woman's barely (x- is both sides).
 MEN = {"x-lowerarm-scale-horiz-decr": 0.6, "x-hand-scale-decr": 0.8, "measure-shoulder-dist-decr": 1.0,
-       "torso-vshape-decr": 0.5, "torso-scale-horiz-decr": 0.6}
-BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.2}), dict(MEN),
+       "torso-vshape-decr": 0.5, "torso-scale-horiz-decr": 0.5}
+BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.1, "x-upperarm-muscle-decr": 0.3}), dict(MEN),
           {"x-hand-scale-decr": 0.4, "measure-shoulder-dist-decr": 0.2, "x-lowerarm-scale-horiz-incr": 0.2,
-           "measure-napetowaist-dist-decr": 1.0, "torso-scale-vert-decr": 0.5, "measure-waisttohip-dist-decr": 0.5},
+           "measure-napetowaist-dist-decr": 1.0, "torso-scale-vert-decr": 0.5, "measure-waisttohip-dist-decr": 0.5,
+           "measure-waist-circ-incr": 0.3, "buttocks-volume-decr": 0.5, "hip-scale-horiz-decr": 0.4,
+           "measure-hips-circ-decr": 0.3},
           dict(MEN, **{"torso-vshape-decr": 0.3})]
 
 # Each body's hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
