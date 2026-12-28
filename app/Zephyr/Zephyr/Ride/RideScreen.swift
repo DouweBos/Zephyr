@@ -163,7 +163,12 @@ struct RideScreen: View {
         }
         .padding(Theme.Spacing.lg)
         .overlay(alignment: .top) {
-            if let announcement = ride.announcement {
+            if let announcement = ride.announcement, announcement.kind == .levelUp, let level = announcement.level {
+                // A new level is a moment of its own, in the upper third so the road and the numbers stay in view.
+                LevelUpMoment(level: level, unlock: announcement.unlock)
+                    .padding(.top, 120)
+                    .transition(.opacity)
+            } else if let announcement = ride.announcement {
                 RideAnnouncementToast(announcement: announcement)
                     .padding(.top, Theme.Spacing.lg)
                     .transition(.move(edge: .top).combined(with: .opacity))

@@ -72,7 +72,7 @@ struct ProgressionAppTests {
             if let line = ride.announcement, said.last != line { said.append(line) }
         }
         #expect(ride.isInWorkout)
-        #expect(said.contains { $0.kind == .levelUp && $0.message.hasPrefix("Level 2") })
+        #expect(said.contains { $0.kind == .levelUp && $0.message.hasPrefix("Level 2") && $0.level == 2 })
     }
 
     @Test func levelsLockGarageChoicesUntilTheyreReached() {

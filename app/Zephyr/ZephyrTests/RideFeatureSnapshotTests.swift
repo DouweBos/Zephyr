@@ -8,11 +8,11 @@ import ZephyrKit
 /// Renders the ride's newer cards to `build/snapshots/world/` for a look: the workout picker, and more as they come.
 @MainActor
 struct RideFeatureSnapshotTests {
-    static func render(_ view: some View, name: String, size: CGSize, scheme: ColorScheme = .dark) throws {
+    static func render(_ view: some View, name: String, size: CGSize, scheme: ColorScheme = .dark, settle: Double = 0.3) throws {
         let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme))
         host.frame = CGRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        RunLoop.main.run(until: .now.addingTimeInterval(settle))
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try SnapshotWriter.save(try #require(bitmap.cgImage), name: name)
@@ -39,5 +39,10 @@ struct RideFeatureSnapshotTests {
         let view = VStack(spacing: Theme.Spacing.md) { ForEach(lines, id: \.self) { RideAnnouncementToast(announcement: $0) } }
             .padding().background(Theme.World.sky)
         try Self.render(view, name: "ride-announcements", size: CGSize(width: 480, height: 360))
+    }
+
+    @Test func theLevelUpMomentRenders() throws {
+        let view = LevelUpMoment(level: 18, unlock: "Violet mirror lenses", settled: true).padding(40).background(Theme.World.sky)
+        try Self.render(view, name: "ride-level-up", size: CGSize(width: 520, height: 360), settle: 2)
     }
 }

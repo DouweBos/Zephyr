@@ -35,7 +35,8 @@ nonisolated public struct RideProgressWatch: Sendable {
     let now = Level(xp: startXP + minutes * XPRules.perMinute).number
     if now > level {
       let unlock = GarageUnlocks.unlocked(from: level, to: now).last
-      out.append(.init(kind: .levelUp, message: unlock.map { "Level \(now): \($0.title) unlocked" } ?? "Level \(now)"))
+      out.append(.init(kind: .levelUp, message: unlock.map { "Level \(now): \($0.title) unlocked" } ?? "Level \(now)",
+                       level: now, unlock: unlock?.title))
       level = now
     }
     if let route, !routeEarned, riddenM >= route.lengthM * Progression.routeCompletionShare {

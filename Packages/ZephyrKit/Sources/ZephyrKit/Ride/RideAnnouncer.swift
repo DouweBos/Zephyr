@@ -7,11 +7,19 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
 
   public let kind: Kind
   public let message: String
+  /// A level-up's new level and what it unlocked, for the moment the HUD makes of it.
+  public let level: Int?
+  public let unlock: String?
 
-  public init(kind: Kind, message: String) {
+  public init(kind: Kind, message: String, level: Int? = nil, unlock: String? = nil) {
     self.kind = kind
     self.message = message
+    self.level = level
+    self.unlock = unlock
   }
+
+  /// How long it shows: a level-up is a moment of its own, the rest one calm line.
+  public var showSeconds: Double { kind == .levelUp ? RideAnnouncer.levelUpSeconds : RideAnnouncer.showSeconds }
 
   /// A line about the race, said only when riding free.
   public var isRace: Bool { kind != .levelUp && kind != .badge }
@@ -33,6 +41,7 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
 /// `showSeconds`, the next waits its turn, and a line that waited past `staleSeconds` is dropped rather than shown late.
 nonisolated public struct RideAnnouncer: Sendable {
   public static let showSeconds = 5.0
+  public static let levelUpSeconds = 8.0
   public static let staleSeconds = 12.0
   /// A KOM line is announced this far before it.
   public static let komAheadM = 500.0
@@ -70,8 +79,9 @@ nonisolated public struct RideAnnouncer: Sendable {
 
   /// The queue alone, without watching the race.
   public mutating func advance(time: Double) {
-    if current != nil, time - shownAt >= Self.showSeconds { current = nil }
-    waiting.removeAll { time - $0.at > Self.staleSeconds }
+    if let current, time - shownAt >= current.showSeconds { self.current = nil }
+    // A level-up waits its turn however long it takes; it happens once.
+    waiting.removeAll { time - $0.at > Self.staleSeconds && $0.announcement.kind != .levelUp }
     if current == nil, !waiting.isEmpty {
       current = waiting.removeFirst().announcement
       shownAt = time

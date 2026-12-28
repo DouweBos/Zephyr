@@ -19,7 +19,7 @@ struct RideProgressWatchTests {
     var watch = RideProgressWatch(progression: progression(minutes: 99), minutesToday: 0, routeID: nil, world: world)
     #expect(watch.update(seconds: 30, riddenM: 200, climbedM: 0, segmentIDs: []).isEmpty)
     let lines = watch.update(seconds: 61, riddenM: 400, climbedM: 0, segmentIDs: [])
-    #expect(lines == [RideAnnouncement(kind: .levelUp, message: "Level 2: Sash kit unlocked")])
+    #expect(lines == [RideAnnouncement(kind: .levelUp, message: "Level 2: Sash kit unlocked", level: 2, unlock: "Sash kit")])
     #expect(watch.update(seconds: 62, riddenM: 410, climbedM: 0, segmentIDs: []).isEmpty, "said once")
   }
 
@@ -66,5 +66,20 @@ struct RideProgressWatchTests {
     #expect(announcer.current?.kind == .kom)
     announcer.quietRace(time: 1)
     #expect(announcer.current?.message == "Level 2")
+  }
+
+  @Test func aLevelUpHoldsLongerAndIsNeverDroppedWhileItWaits() {
+    var announcer = RideAnnouncer()
+    announcer.post(.init(kind: .attack, message: "Mara Kessel attacks"), time: 0)
+    announcer.advance(time: 0)
+    announcer.post(.init(kind: .levelUp, message: "Level 2", level: 2), time: 0)
+    announcer.post(.init(kind: .caught, message: "The break is caught"), time: 0)
+    // Long past the stale limit (a paused queue, say): the race line goes, the level-up still shows.
+    announcer.advance(time: RideAnnouncer.staleSeconds + 1)
+    #expect(announcer.current?.kind == .levelUp)
+    announcer.advance(time: RideAnnouncer.staleSeconds + 1 + RideAnnouncer.showSeconds)
+    #expect(announcer.current?.kind == .levelUp, "a level-up holds longer than a line")
+    announcer.advance(time: RideAnnouncer.staleSeconds + 1 + RideAnnouncer.levelUpSeconds)
+    #expect(announcer.current == nil)
   }
 }
