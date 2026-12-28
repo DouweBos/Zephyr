@@ -27,7 +27,7 @@ struct JunctionCard: View {
             }
         }
         .padding(Theme.Spacing.md)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+        .rideSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Next junction, \(name)")
     }

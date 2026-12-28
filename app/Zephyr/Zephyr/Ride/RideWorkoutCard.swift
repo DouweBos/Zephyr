@@ -13,6 +13,7 @@ struct RideWorkoutCard: View {
     let ftp: Double
     /// The rider's average so far in this interval.
     let intervalAverage: Double?
+    @Environment(\.floatsOverWorld) private var floats
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -39,8 +40,8 @@ struct RideWorkoutCard: View {
             if let note = Self.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
         }
         .padding(Theme.Spacing.md)
-        .frame(maxWidth: 760)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+        .frame(maxWidth: floats ? 760 : .infinity)
+        .rideSurface()
         .accessibilityElement(children: .combine)
     }
 

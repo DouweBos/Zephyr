@@ -16,18 +16,17 @@ struct RideScreen: View {
     @State private var showsWorkouts = false
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @FocusState private var focused: Bool
+    /// Zephyr World draws the ride; without it, or once it's gone, the flat ride view does.
+    @State private var showsWorld = RideScreen.worldAvailable
 
     var body: some View {
         ZStack {
-            RideWorldView(route: { ride.route }, distance: { ride.distance },
-                          cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
-                          power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                          atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
-                          showsNameTags: showsNameTags, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) })
-                .ignoresSafeArea()
+            if showsWorld { world } else { Theme.background.ignoresSafeArea() }
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
                                 progress: app.lastRideProgress) { app.closeZephyrRide() }
+            } else if !showsWorld {
+                FlatRideView(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
                                  start: { ride.start() }, close: { app.closeZephyrRide() })
@@ -35,6 +34,7 @@ struct RideScreen: View {
                 overlay
             }
         }
+        .onAppear { if !showsWorld { ride.worldLoading(.ready) } }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -83,6 +83,28 @@ struct RideScreen: View {
         }
     }
 
+    #if os(macOS)
+    static var worldAvailable: Bool { ZephyrWorld.isAvailable }
+    #else
+    static let worldAvailable = false
+    #endif
+
+    private var world: some View {
+        RideWorldView(route: { ride.route }, distance: { ride.distance },
+                      cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
+                      power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
+                      atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
+                      showsNameTags: showsNameTags, title: ride.title, isRide: true, onLoad: { ride.worldLoading($0) },
+                      onGone: worldWent)
+            .ignoresSafeArea()
+    }
+
+    /// Zephyr World quit, never connected or stalled: the flat view takes over and a ride waiting for it can start.
+    private func worldWent() {
+        ride.worldLoading(.ready)
+        showsWorld = false
+    }
+
     /// Riding free the arrows pick the next turn (again to go straight on); otherwise they change the camera.
     private func turnOrCycle(_ turn: Turn) -> KeyPress.Result {
         if ride.freeRide != nil {
@@ -116,7 +138,7 @@ struct RideScreen: View {
                 SurfaceAnnouncer { ride.stretch }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
-                    segment
+                    RideSegmentCards(ride: ride)
                     RideMinimapCard(ride: ride)
                 }
             }
@@ -124,78 +146,15 @@ struct RideScreen: View {
             if let junction = ride.junctionAhead {
                 JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
             }
-            if let player = ride.player, player.isFinished {
-                Label("Workout done: riding on. End the ride when you're ready.", systemImage: "checkmark.circle.fill")
-                    .font(.rowTitle)
-                    .foregroundStyle(Theme.success)
-                    .padding(Theme.Spacing.md)
-                    .glass(in: Capsule())
-            } else if let player = ride.player, let template = ride.template {
-                RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
-                                intervalAverage: player.currentIndex.flatMap { ride.tracker.averageWatts(in: $0) })
-            }
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack {
-                    Text(ride.title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                    if ride.lap > 1 { Text("Lap \(ride.lap)").font(.monoCaption).foregroundStyle(Theme.textSecondary) }
-                    Spacer()
-                    if let kilometre = ride.climbKilometre {
-                        // The board just passed: kilometres to the top and this one's gradient.
-                        Text("\(kilometre.kmToGo) km to the top, this km \(Int((kilometre.grade * 100).rounded()))%")
-                            .font(.monoCaption)
-                            .foregroundStyle(Theme.warning)
-                    } else if let climb = ride.upcomingClimb {
-                        Text("Climb: \(Format.km(climb.lengthM)) at \(Int((climb.averageGrade * 100).rounded()))%")
-                            .font(.monoCaption)
-                            .foregroundStyle(Theme.warning)
-                    }
-                }
-                ElevationProfileView(route: ride.route, range: profileWindow, placements: ride.workout?.placements ?? [],
-                                     position: ride.distance, height: 54)
-                SurfaceStripView(route: ride.route, range: profileWindow, height: 4)
-            }
-            .padding(Theme.Spacing.md)
-            .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+            RideWorkoutSection(ride: ride)
+            RideProfileCard(ride: ride)
             if showsControls || ride.phase == .ready || showsWorkouts {
                 RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
                     .transition(.opacity)
             }
         }
         .padding(Theme.Spacing.lg)
-        .overlay(alignment: .top) {
-            if let announcement = ride.announcement, announcement.kind == .levelUp, let level = announcement.level {
-                // A new level is a moment of its own, in the upper third so the road and the numbers stay in view.
-                LevelUpMoment(level: level, unlock: announcement.unlock)
-                    .padding(.top, 120)
-                    .transition(.opacity)
-            } else if let announcement = ride.announcement {
-                RideAnnouncementToast(announcement: announcement)
-                    .padding(.top, Theme.Spacing.lg)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.easeInOut(duration: 0.4), value: ride.announcement)
-    }
-
-    /// The pass under way, then its result at the finish line; one line each in a workout, so intervals keep the eye.
-    @ViewBuilder private var segment: some View {
-        VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
-            if let live = ride.liveSegment {
-                SegmentLiveCard(live: live, ghost: ride.ghostDelta(live), compact: ride.isInWorkout)
-            }
-            if let result = ride.segmentResult {
-                SegmentResultBanner(effort: result, previousBest: ride.previousBest(on: result.segmentID, before: result),
-                                    compact: ride.isInWorkout)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.default, value: ride.segmentResult?.id)
-    }
-
-    /// Five kilometres around the rider, so climbs read at a glance.
-    private var profileWindow: ClosedRange<Double> {
-        let start = max(0, ride.distance - 1000)
-        return start...(start + 5000)
+        .rideAnnouncements(ride)
     }
 }
 

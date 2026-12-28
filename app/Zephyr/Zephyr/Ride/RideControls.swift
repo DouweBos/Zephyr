@@ -13,6 +13,8 @@ struct RideControls: View {
     @Binding var cameraCycle: Int
     @Binding var showsWorkouts: Bool
     let isFullScreen: Bool
+    /// Over the world; the flat ride view has no camera or names over riders to change.
+    var overWorld = true
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @State private var barHeight: CGFloat = 60
     @State private var confirmsEnd = false
@@ -68,9 +70,11 @@ struct RideControls: View {
                     GlassIconButton(symbol: "forward.end.fill", label: "Skip interval") { ride.skipInterval() }
                     GlassIconButton(symbol: "goforward.60", label: "Hold this interval a minute longer") { ride.extendInterval() }
                 }
-                GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
-                GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
-                                isOn: showsNameTags) { showsNameTags.toggle() }
+                if overWorld {
+                    GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
+                    GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
+                                    isOn: showsNameTags) { showsNameTags.toggle() }
+                }
                 RideConditionsMenu(conditions: ride.conditions)
                 #if os(macOS)
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",

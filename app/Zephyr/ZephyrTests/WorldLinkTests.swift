@@ -36,8 +36,8 @@ struct WorldLinkTests {
     }
 
     #if os(macOS)
-    @Test func aStalledRendererGivesWayToTheBuiltInWorld() {
-        // Still building tiles past 90 s: it waits; quiet for 15 s, or not ready by 4 minutes: the built-in world.
+    @Test func aStalledRendererGivesWayToTheFlatRideView() {
+        // Still building tiles past 90 s: it waits; quiet for 15 s, or not ready by 4 minutes: the flat ride view.
         #expect(!ZephyrWorld.hasStalled(sinceProgress: .seconds(40), sinceStart: .seconds(60)))
         #expect(!ZephyrWorld.hasStalled(sinceProgress: .seconds(2), sinceStart: .seconds(120)))
         #expect(ZephyrWorld.hasStalled(sinceProgress: .seconds(15), sinceStart: .seconds(95)))

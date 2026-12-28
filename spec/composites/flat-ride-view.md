@@ -36,15 +36,15 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
-- [Mac] Given a ride with no 3D view, when it's ridden, then the trainer gets its ERG targets and SIM grades, the workout runs, laps and the FIT recording work, and the ride saves, as with the world. no coverage: built with the flat view
-- [Mac] Given the flat view, when it shows, then its content sits in cards on the background with glass only on the floating controls, and its numbers use the metric fonts. no coverage: built with the flat view
-- [Mac] Given a mock ride, when the snapshot tests run, then the flat view renders riding a workout and riding free to `build/snapshots/world/flat-ride-*.png`. no coverage: built with the flat view
+- [Mac] Given a ride with no 3D view, when it's ridden, then the trainer gets its ERG targets and SIM grades, the workout runs, laps and the FIT recording work, and the ride saves, as with the world. test `FlatRideTests.swift#aRideWithoutTheWorldRidesItsWorkoutAndRecords`, test `FlatRideTests.swift#aStalledWorldGivesWayToTheFlatViewAndTheRideStarts`
+- [Mac] Given the flat view, when it shows, then its content sits in cards on the background with glass only on the floating controls, and its numbers use the metric fonts. preview `Flat ride view, workout`, preview `Ride surface`
+- [Mac] Given a mock ride, when the snapshot tests run, then the flat view renders riding a workout and riding free to `build/snapshots/world/flat-ride-*.png`. test `FlatRideTests.swift#theFlatViewRenders`, preview `Flat ride view, free ride`
 
 ## Interactions
 
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
-- [Mac] Given the flat view, when the rider uses the ride's keys (Space, W, L, E, the arrows), then they do what they do over the world; C, the camera, does nothing. no coverage: key presses aren't driven in unit tests
+- [Mac] Given the flat view, when the rider uses the ride's keys (Space, W, L, E, the arrows), then they do what they do over the world; C, the camera, does nothing, and the controls have no camera or names buttons. no coverage: key presses aren't driven in unit tests
 
 ## Platform notes
 
@@ -59,7 +59,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Missing        | Not built yet; the RealityKit world still takes over |
+| Mac      | Leads          |       |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
@@ -68,4 +68,4 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/RideScreen.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/FlatRideView.swift`, `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/DesignSystem/RideSurface.swift`

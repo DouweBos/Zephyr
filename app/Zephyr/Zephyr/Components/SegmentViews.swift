@@ -56,7 +56,7 @@ struct SegmentLiveCard: View {
             }
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.vertical, Theme.Spacing.sm)
-            .glass(in: Capsule())
+            .rideSurface(in: Capsule())
             .accessibilityElement(children: .combine)
         } else {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -78,7 +78,7 @@ struct SegmentLiveCard: View {
             }
             .padding(Theme.Spacing.md)
             .frame(width: 260, alignment: .leading)
-            .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+            .rideSurface()
             .accessibilityElement(children: .combine)
         }
     }
@@ -122,7 +122,7 @@ struct SegmentResultBanner: View {
         }
         .padding(Theme.Spacing.md)
         .frame(width: compact ? nil : 300, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+        .rideSurface()
         .accessibilityElement(children: .combine)
     }
 

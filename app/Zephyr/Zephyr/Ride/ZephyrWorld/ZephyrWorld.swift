@@ -18,7 +18,7 @@ final class ZephyrWorld {
         case surface(UInt32)
         /// Drawing in a window of its own: run from a project without the native extension built.
         case ownWindow
-        /// Never connected, or quit: the built-in world takes over.
+        /// Never connected, or quit: the flat ride view takes over.
         case gone
     }
 
@@ -44,21 +44,21 @@ final class ZephyrWorld {
 
     static let godot = URL(fileURLWithPath: "/Applications/Godot.app/Contents/MacOS/Godot")
     /// The renderer connects once its models are loaded, about a second; a cold first launch gets a minute before the
-    /// ride falls back to the built-in world.
+    /// ride falls back to the flat ride view.
     static let connectTimeout: Duration = .seconds(60)
-    /// Not ready this long after starting, the renderer is watched: stalled, the built-in world takes over rather than
+    /// Not ready this long after starting, the renderer is watched: stalled, the flat ride view takes over rather than
     /// the ride starting under the renderer's dark cover; still building, it waits up to `giveUpAfter`.
     static let readyTimeout: Duration = .seconds(90)
     static let stallTimeout: Duration = .seconds(15)
     static let giveUpAfter: Duration = .seconds(240)
 
-    /// Whether a renderer not yet ready should give way to the built-in world.
+    /// Whether a renderer not yet ready should give way to the flat ride view.
     nonisolated static func hasStalled(sinceProgress: Duration, sinceStart: Duration) -> Bool {
         sinceStart >= readyTimeout && (sinceProgress >= stallTimeout || sinceStart >= giveUpAfter)
     }
 
     /// How far the world has got, for the ride's loading card: starting until the renderer connects, then the tiles
-    /// built of those wanted round the rider, ready once it says so (or the built-in world takes over).
+    /// built of those wanted round the rider, ready once it says so (or the flat ride view takes over).
     var load: WorldLoad {
         if isReady || phase == .gone { return .ready }
         guard isConnected, let wanted = streamer?.wantedCount, wanted > 0 else { return .starting }

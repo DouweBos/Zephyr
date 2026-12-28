@@ -29,6 +29,8 @@ struct RideWorldView: View {
     var isRide = false
     /// How far the world has got, as it changes: Zephyr World loading, or the built-in world ready at once.
     var onLoad: (WorldLoad) -> Void = { _ in }
+    /// Zephyr World quit or gave up: the ride screen shows the flat ride view instead.
+    var onGone: () -> Void = {}
     @State private var scene: WorldScene?
     #if os(macOS)
     @State private var zephyrWorld: ZephyrWorld?
@@ -82,6 +84,9 @@ struct RideWorldView: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: cameraCycle) { scene?.cycleCamera() }
+        #if os(macOS)
+        .onChange(of: worldPhase) { if worldPhase == .gone { onGone() } }
+        #endif
         .onChange(of: showsNameTags) { scene?.showsNameTags = showsNameTags }
         .onAppear {
             #if os(macOS)
