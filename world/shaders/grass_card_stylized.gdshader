@@ -76,7 +76,7 @@ void fragment() {
 	// Wheat and potato rows keep their own colour from the atlas; grass takes the meadow's.
 	vec3 meadow = art_green(mix(mix(green, green_dry, variation), green_lush, lush));
 	// Shaded at the root, warmer and brighter at the tip, more saturated than the ground under it.
-	meadow = mix(vec3(luma3(meadow)), meadow, 1.3) * mix(vec3(0.58), vec3(1.04, 1.04, 0.86), smoothstep(0.0, 0.85, UV.y));
+	meadow = mix(vec3(luma3(meadow)), meadow, 1.12) * mix(vec3(0.58), vec3(1.04, 1.04, 0.86), smoothstep(0.0, 0.85, UV.y));
 	vec3 colour = mix(meadow, c.rgb * mix(tint, tint_dry, variation) * 1.5, step(1.5, row_v) * 0.6);
 	colour *= mix(0.92, 1.06, clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.0));
 	// The atlas strip's dense root band would draw a card's crossed quads as a dark star on the ground seen from

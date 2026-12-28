@@ -107,6 +107,8 @@ static func sun(parent: Node) -> DirectionalLight3D:
 	# Two splits, the first over the nearest 30 m: as sharp as four at every distance, with each caster drawn half as often.
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	light.directional_shadow_split_1 = 0.2
+	if stylized():
+		Stylized.sun(light)
 	parent.add_child(light)
 	light.look_at_from_position(Vector3.ZERO, -sun_direction(), Vector3.UP)
 	return light
@@ -310,6 +312,8 @@ static func _tree_model(path: String, bark: String, tint: Color, foliage: String
 			m.set_shader_parameter("sway_height", 12.0)
 			m.set_shader_parameter("translucency", 0.6)
 			m.set_shader_parameter("crown_cards", true)
+			if stylized() and path.get_file().begins_with("poplar"):
+				m.set_shader_parameter("column", Vector3(1.5, 3.0, 22.4))
 			mesh.surface_set_material(i, m)
 	tree_lod(mesh, from, to)
 	return mesh

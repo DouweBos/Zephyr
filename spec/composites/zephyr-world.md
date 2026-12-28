@@ -102,6 +102,13 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Houses: walls brushed in their wash, window frames and glazing bars white whatever the wash, and one clean tile colour per house (orange-red, old red or anthracite). Window glass shows a sky reflection over a dim warm room. Ironwork is painted grey-green, not a black mirror.
   - Trees: leaf cards are sampled a mip or two softer, so leaves merge into clusters with clean edges, and lit as one crown.
   - In the polder, Windmill Corner and beech-hills views it measured within about 1 ms of the photographed look, run back to back while another renderer was using the GPU.
+- **Third pass (observed), after the owner's review of the second:**
+  - Verges are grass masses, not a painted lawn. The kept verge is a field green (`verge_green` about #5C7A29, down from a saturated #426614), and turf is fine clumps a hand to a stride across with only faint drifts, in place of the big dry and lush blotches and crisp tussocks. Grass cards and clumps grow on the road mesh's own verge strip, rooted at its height, with short tufts and flowers in runs right at the tarmac's edge leaning over it; `ground_cover.gd` reads tarmac from verge off the road's packed UVs and keeps plants off the tarmac only. The strip is one mown mass whatever the land beyond: no crops, straw or bare patches on it.
+  - The kept verge gives way to the land cover over about 13 m beyond 8 m out, in ragged clumps, so no band shows where it ends.
+  - Brick and tile under a low warm sun take its light whiter and no dimmer (`stylized_light.gdshaderinc`), and klinkers and brick walls are a notch less saturated, so the village no longer goes oxblood at golden hour. The grade itself (ACES, saturation 1.1) is unchanged; the red came from the warm sun times red albedo, compounded by ACES.
+  - Cast shadows are crisper, darker and cool: the sun's disc is a third as wide for the shadows, the first shadow split covers the nearest 15 m instead of 30 m with less blur, and where the sun is blocked a little of its warm light is taken back from the fill. A rider's shadow on the asphalt is about a quarter of the sunlit road's brightness, navy rather than grey, as JOIN's is.
+  - Poplars are soft columns: their leaf cards are drawn onto a lobed spindle, lit by its bumps and darker in the creases between the leaf masses (`column` on `foliage_stylized.gdshader`).
+  - Measured with the GPU otherwise quiet, back to back at 1080p: 13.0 to 14.2 ms median in the polder, Windmill Corner and hills views at midday and golden hour, inside the 14.5 ms budget; about 0.5 ms over the second pass (the verge grass) and up to 1 ms over the photographed look. The hills at golden hour leave the least headroom.
 - [Mac] Given the renderer started with `--look=stylized`, when it draws a ride, then the road, ground, grass, trees, house walls, roofs and water take the stylized palette while the light, fog and weather stay the same; without it the photographed look draws unchanged. no coverage: a prototype, checked by side-by-side renders of the same recordings and `world/tools/perf-budget.sh` run with `ZEPHYR_WORLD_LOOK=stylized`
 
 ## Interactions
@@ -167,3 +174,5 @@ Status: observed
 - Mac: `world/shaders/stylized_light.gdshaderinc`
 - Mac: `world/shaders/stylized_paint.gdshaderinc`
 - Mac: `world/shaders/night_glass_stylized.gdshader`
+- Mac: `world/shaders/foliage_stylized.gdshader`
+- Mac: `world/shaders/grass_card_stylized.gdshader`

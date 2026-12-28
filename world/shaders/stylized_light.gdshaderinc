@@ -3,6 +3,10 @@
 // STYLIZED_GROUND first for terrain (flat ground lit by the sun's height, slopes relative to it) or STYLIZED_CROWN for
 // tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges).
 
+#ifndef SHADOW_TAKE
+#define SHADOW_TAKE vec3(0.046, 0.042, 0.035)
+#endif
+
 float stylized_ramp(float ndl) {
 	float f = clamp((ndl * 0.5 + 0.5) * 8.0 - 0.5, 0.0, 7.0);
 	int i = min(int(f), 6);
@@ -16,6 +20,11 @@ void light() {
 		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(ndl, 0.0) / PI;
 	} else {
 		float shadow = ATTENUATION;
+		// A low warm sun on brick and tile compounds into oxblood: reds take it whiter, and no dimmer.
+		vec3 sun = LIGHT_COLOR;
+		float red = smoothstep(0.15, 0.45, (ALBEDO.r - max(ALBEDO.g, ALBEDO.b)) / max(ALBEDO.r, 1e-3));
+		float warm = smoothstep(0.75, 0.35, LIGHT_COLOR.b / max(LIGHT_COLOR.r, 1e-4));
+		sun = mix(sun, vec3(LIGHT_COLOR.r) * vec3(1.0, 0.84, 0.7), red * warm * 0.7);
 		float ramp;
 #if defined(STYLIZED_GROUND)
 		float flat_nl = dot((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, LIGHT);
@@ -34,7 +43,9 @@ void light() {
 #else
 		ramp = stylized_ramp(ndl);
 #endif
-		DIFFUSE_LIGHT += LIGHT_COLOR * shadow * ramp / PI;
+		DIFFUSE_LIGHT += sun * shadow * ramp / PI;
+		// Cast shadows deeper and cool: where the sun is blocked, some of its warm bounce in the fill is taken back.
+		DIFFUSE_LIGHT -= sun * (1.0 - ATTENUATION) * smoothstep(0.0, 0.3, ndl) * SHADOW_TAKE / PI;
 		vec3 h = normalize(LIGHT + VIEW);
 		float power = exp2(10.0 * (1.0 - ROUGHNESS) + 1.0);
 		float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(h, VIEW), 0.0, 1.0), 5.0);

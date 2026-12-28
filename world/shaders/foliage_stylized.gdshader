@@ -23,6 +23,9 @@ uniform bool crown_cards = false;
 uniform vec3 leaf : source_color = vec3(0.62, 0.74, 0.46);
 // How much of the photo's own light and dark is left.
 uniform float photo_detail = 0.5;
+// A columnar crown (a poplar's): its widest radius and the heights it runs between, in model metres; x 0 for a round
+// crown. Cards reaching past its lobed spindle are drawn in to it, so it reads as one soft column of leaf masses.
+uniform vec3 column = vec3(0.0);
 
 // The paint include wants a noise; only its art_green is used here.
 float noise(vec2 p) { return 0.5; }
@@ -32,8 +35,39 @@ float noise(vec2 p) { return 0.5; }
 
 varying vec2 lod;
 varying vec3 variety;
+varying float crease;
+
+// The column's lobed radius at a height and angle: widest a quarter of the way up, to a point at the top, swelling
+// in leaf masses a couple of metres across.
+float column_radius(float y, float a) {
+	float t = clamp((y - column.y) / (column.z - column.y), 0.0, 1.0);
+	float r = column.x * sqrt(smoothstep(0.0, 0.12, t)) * pow(max(1.0 - pow(t, 2.4), 0.0), 0.75);
+	float lobe = sin(a * 3.0 + y * 0.62) * sin(a * -2.0 + y * 1.35 + 1.0);
+	return r * (0.8 + 0.3 * lobe);
+}
+
+vec3 column_point(float y, float a) {
+	float r = column_radius(y, a);
+	return vec3(cos(a) * r, y, sin(a) * r);
+}
 
 void vertex() {
+	vec3 column_n = vec3(0.0);
+	crease = 1.0;
+	if (column.x > 0.0) {
+		// Every card onto the column's lobed shell, the deeper ones a little inside it, so the leaves close into masses
+		// lit as the shell's own bumps, darker in the creases between them.
+		float r = length(VERTEX.xz);
+		float a = atan(VERTEX.z, VERTEX.x);
+		float base = column_radius(VERTEX.y, a);
+		VERTEX.xz *= mix(r, base * mix(0.62, 1.0, COLOR.r), 0.9) / max(r, 1e-3);
+		vec3 dy = column_point(VERTEX.y + 0.3, a) - column_point(VERTEX.y - 0.3, a);
+		vec3 da = column_point(VERTEX.y, a + 0.1) - column_point(VERTEX.y, a - 0.1);
+		column_n = normalize(cross(dy, da));
+		column_n *= sign(dot(column_n, vec3(VERTEX.x, 0.0, VERTEX.z)) + 1e-4);
+		float t = clamp((VERTEX.y - column.y) / (column.z - column.y), 0.0, 1.0);
+		crease = smoothstep(0.6, 1.0, base / max(column.x * sqrt(smoothstep(0.0, 0.12, t)) * pow(max(1.0 - pow(t, 2.4), 0.0), 0.75), 1e-3));
+	}
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float h = clamp(VERTEX.y / sway_height, 0.0, 1.0);
 	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + world.x * 0.05 + world.z * 0.03);
@@ -47,6 +81,9 @@ void vertex() {
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
 	// One rounded mass: a crown's cards face out from its middle (about 0.6 up the tree), a clump's lean up.
 	vec3 out_n = crown_cards ? normalize((VERTEX - vec3(0.0, sway_height * 0.6, 0.0)) * vec3(1.0, 0.8, 1.0)) : vec3(0.0, 1.0, 0.0);
+	if (column.x > 0.0) {
+		out_n = column_n;
+	}
 	NORMAL = normalize(mix(NORMAL, out_n, crown_cards ? 0.85 : 0.6));
 	variety = crown_cards && bake == 0 ? tree_variety(INSTANCE_CUSTOM.xyz) : vec3(1.0);
 	lod = lod_range(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD);
@@ -67,7 +104,8 @@ void fragment() {
 	float l = clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.5);
 	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
 	ALBEDO = base * mix(1.0, l, photo_detail) * shade;
-	AO = mix(0.35, 1.0, depth);
+	ALBEDO *= mix(0.72, 1.0, crease);
+	AO = mix(0.35, 1.0, depth) * mix(0.6, 1.0, crease);
 	if (crown_cards) {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));

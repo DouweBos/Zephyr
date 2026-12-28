@@ -5,7 +5,7 @@ shader_type spatial;
 uniform vec3 tile : source_color = vec3(0.74, 0.3, 0.17);
 uniform vec3 tile_dark : source_color = vec3(0.5, 0.2, 0.14);
 uniform vec3 slate : source_color = vec3(0.24, 0.24, 0.26);
-uniform vec3 brick : source_color = vec3(0.46, 0.23, 0.18);
+uniform vec3 brick : source_color = vec3(0.49, 0.29, 0.23);
 
 varying vec3 world_pos;
 varying vec3 world_normal;

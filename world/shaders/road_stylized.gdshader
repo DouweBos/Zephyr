@@ -10,7 +10,7 @@ uniform vec3 asphalt : source_color = vec3(0.33, 0.32, 0.3);
 uniform vec3 asphalt_patch : source_color = vec3(0.25, 0.245, 0.235);
 uniform vec3 line_color : source_color = vec3(0.9, 0.89, 0.85);
 uniform vec3 lane_red : source_color = vec3(0.72, 0.27, 0.18);
-uniform vec3 brick : source_color = vec3(0.44, 0.25, 0.2);
+uniform vec3 brick : source_color = vec3(0.47, 0.3, 0.24);
 uniform vec3 sett : source_color = vec3(0.55, 0.54, 0.52);
 uniform vec3 gravel : source_color = vec3(0.71, 0.64, 0.52);
 uniform vec3 plank : source_color = vec3(0.58, 0.47, 0.36);
@@ -18,7 +18,7 @@ uniform vec3 concrete : source_color = vec3(0.78, 0.77, 0.74);
 uniform vec3 paver : source_color = vec3(0.46, 0.3, 0.25);
 // The terrain's bare earth and verge green (terrain_stylized.gdshader's dirt and meadow), so road and ground meet.
 uniform vec3 dirt : source_color = vec3(0.47, 0.38, 0.27);
-uniform vec3 verge_green : source_color = vec3(0.26, 0.4, 0.08);
+uniform vec3 verge_green : source_color = vec3(0.36, 0.48, 0.16);
 uniform vec3 marsh_water : source_color = vec3(0.1, 0.2, 0.18);
 
 varying vec3 world_pos;

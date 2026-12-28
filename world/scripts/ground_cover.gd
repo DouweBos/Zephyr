@@ -20,11 +20,14 @@ const LEVELS := [[256.0, 64], [256.0, 16]]
 enum Row { MEADOW, TALL, FLOWERS, VERGE }
 
 var ground := [{}, {}]
-## Where the road mesh lies (tarmac and shoulder), in 16 m chunks of 0.5 m cells: the ground's road distance is
-## sampled every 4 m, too coarse for a lane, so plants are kept off what the road actually covers.
+## Where the road mesh lies, in 16 m chunks of 0.5 m cells: 1 its tarmac (with kerbs, paths and shoulders), 2 the
+## grass verge it carries. The ground's road distance is sampled every 4 m, too coarse for a lane, so plants are kept
+## off what the road actually covers; the stylized look grows grass over its verge, up to and over the tarmac's edge.
 const ROAD_CELL := 0.5
 const ROAD_CHUNK := 32
 var road_cells := {}
+## The road mesh's height over each cell, by the same chunks: its verge can stand above the ground beneath it.
+var road_heights := {}
 var centre := Vector3(INF, 0, INF)
 enum Layer { CARDS, CLUMPS, BIG, FAR, FARM }
 const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
@@ -78,15 +81,19 @@ func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
 		ground[level][tile] = arrays
 
 
-## Marks the cells a level 0 tile's road triangles cover.
+## Marks the cells a level 0 tile's road triangles cover, tarmac or verge by the road shader's packed UV.x.
 func add_road(arrays: Array) -> void:
 	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 	var count := idx.size() if not idx.is_empty() else p.size()
 	for t in range(0, count, 3):
-		var a := p[idx[t] if not idx.is_empty() else t]
-		var b := p[idx[t + 1] if not idx.is_empty() else t + 1]
-		var c := p[idx[t + 2] if not idx.is_empty() else t + 2]
+		var ia := idx[t] if not idx.is_empty() else t
+		var ib := idx[t + 1] if not idx.is_empty() else t + 1
+		var ic := idx[t + 2] if not idx.is_empty() else t + 2
+		var a := p[ia]
+		var b := p[ib]
+		var c := p[ic]
 		var a2 := Vector2(a.x, a.z)
 		var b2 := Vector2(b.x, b.z)
 		var c2 := Vector2(c.x, c.z)
@@ -101,11 +108,35 @@ func add_road(arrays: Array) -> void:
 				# Cells the triangle reaches into by a little count too, so the mask has no gaps between triangles.
 				if u < -0.1 or v < -0.1 or 1.0 - u - v < -0.1:
 					continue
+				var mark := 1
+				if not uvs.is_empty():
+					mark = 1 if _tarmac(uvs[ia].x, uvs[ia].x * u + uvs[ib].x * v + uvs[ic].x * (1.0 - u - v)) else 2
 				var key := Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK))
 				if not road_cells.has(key):
 					road_cells[key] = PackedByteArray()
 					road_cells[key].resize(ROAD_CHUNK * ROAD_CHUNK)
-				road_cells[key][posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] = 1
+				if not road_heights.has(key):
+					road_heights[key] = PackedFloat32Array()
+					road_heights[key].resize(ROAD_CHUNK * ROAD_CHUNK)
+				var at := posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)
+				if road_cells[key][at] != 1:
+					road_cells[key][at] = mark
+				road_heights[key][at] = a.y * u + b.y * v + c.y * (1.0 - u - v)
+
+
+## Whether a road point is hard surface (road_stylized.gdshader's packing: metres across plus 20 per surface and 160
+## per class): tarmac, a pass's gravel shoulder, kerbs and paths, a gravel track or the boardwalk.
+static func _tarmac(packing: float, u: float) -> bool:
+	var surface := floorf((packing + 10.0) / 20.0)
+	var across := absf(u - 20.0 * surface)
+	var cls := int(floorf((surface + 0.5) / 8.0))
+	var kind := int(fposmod(surface, 8.0) + 0.5)
+	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][clampi(cls, 0, 5)]
+	if cls == 0 or kind == 5 or (cls == 1 and (kind == 2 or kind == 4)):
+		return true
+	if kind == 3:
+		return across < 2.4
+	return across < hw + (1.1 if cls == 3 or cls == 4 else 0.04)
 
 
 ## Marks the cells a paved slab covers (a quay's wall and apron), `lo` to `hi` in its own x and z, as road.
@@ -163,17 +194,34 @@ func _fine(origin: Vector2, size: float) -> bool:
 
 
 ## Whether the road covers any point within `reach` metres of x, z (its centre and eight round it).
-func on_road(x: float, z: float, reach := 0.0) -> bool:
+func on_road(x: float, z: float, reach := 0.0, tarmac_only := false) -> bool:
 	for d in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
 			Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7), Vector2(-0.7, -0.7)]:
 		var i := floori((x + d.x * reach) / ROAD_CELL)
 		var j := floori((z + d.y * reach) / ROAD_CELL)
 		var cells: PackedByteArray = road_cells.get(Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK)), PackedByteArray())
-		if not cells.is_empty() and cells[posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)] == 1:
+		var cell := 0 if cells.is_empty() else cells[posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)]
+		if cell == 1 or (cell == 2 and not tarmac_only):
 			return true
 		if reach == 0.0:
 			return false
 	return false
+
+
+## The road mesh's height at x, z, or `ground` where it has none.
+func road_height(x: float, z: float, ground: float) -> float:
+	var i := floori(x / ROAD_CELL)
+	var j := floori(z / ROAD_CELL)
+	var key := Vector2i(floori(float(i) / ROAD_CHUNK), floori(float(j) / ROAD_CHUNK))
+	var at := posmod(j, ROAD_CHUNK) * ROAD_CHUNK + posmod(i, ROAD_CHUNK)
+	if not road_heights.has(key) or road_cells[key][at] == 0:
+		return ground
+	return maxf(ground, road_heights[key][at])
+
+
+## Whether the road's hard surface (not its verge) covers any point within `reach` metres of x, z.
+func on_tarmac(x: float, z: float, reach := 0.0) -> bool:
+	return on_road(x, z, reach, true)
 
 
 ## Height, normal and packed uv under a point (island y = -z), from the finest tile loaded there; [] off them.
@@ -298,20 +346,34 @@ func _build(layer: int, key: Vector2i) -> void:
 
 func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
 	var cards: Array = []
+	# The stylized look grows grass on the road's own verge once the chunk's road is known.
+	var edge := Look.stylized() and _fine(origin, CHUNK)
 	for i in int(CHUNK * CHUNK * 2.6):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
-		var s := _ground(x, z, rng)
+		var s := _ground(x, z, rng, edge)
 		if s.is_empty():
 			continue
 		var roadside: float = s[3]
 		var patch := patches.get_noise_2d(x, z)
 		var row := Row.MEADOW
 		var size := rng.randf_range(0.9, 1.5)
+		# The road's own mown verge (stylized): one grass mass whatever the land beyond, short tufts in runs at the
+		# tarmac's edge leaning over it.
+		var strip := edge and on_road(x, z)
+		var lip := strip and on_tarmac(x, z, 0.9)
 		# Verges by lanes and tracks come right up to the eye: thinner there keeps the overdraw down.
-		if roadside < 10.5 and rng.randf() < 0.45:
+		if roadside < 10.5 and rng.randf() < (0.1 if strip else 0.45):
 			continue
-		if roadside < 10.5 and detail.get_noise_2d(x, z) > -0.2:
+		if lip and detail.get_noise_2d(x * 0.5, z * 0.5) < -0.4:
+			continue
+		if lip:
+			row = Row.FLOWERS if patch < -0.25 else Row.MEADOW
+			size = rng.randf_range(0.75, 1.2)
+		elif strip:
+			row = Row.FLOWERS if patch < -0.3 else (Row.VERGE if detail.get_noise_2d(x, z) > 0.1 else Row.MEADOW)
+			size = rng.randf_range(0.9, 1.4)
+		elif roadside < 10.5 and detail.get_noise_2d(x, z) > -0.2:
 			row = Row.VERGE if rng.randf() < 0.55 else Row.TALL
 			size = rng.randf_range(1.1, 1.8)
 		elif patch > 0.28:
@@ -320,12 +382,14 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		elif patch < -0.32:
 			row = Row.FLOWERS
 		var dryness := clampf(0.5 + patch + rng.randf_range(-0.3, 0.3), 0.0, 1.0)
+		if strip:
+			dryness = clampf(0.25 + 0.5 * patch + rng.randf_range(-0.15, 0.15), 0.0, 0.6)
 		# Sand, peat, heather and tilled soil show through: their grass is sparse, tall and straw-coloured.
 		var region := Look.region_at(x, z)
-		var bare := maxf(maxf(region.r, region.b), region.a) * 0.75
+		var bare := maxf(maxf(region.r, region.b), region.a) * (0.2 if strip else 0.75)
 		if rng.randf() < bare:
 			continue
-		if maxf(region.r, region.g) > 0.4:
+		if maxf(region.r, region.g) > 0.4 and not strip:
 			row = Row.TALL
 			dryness = clampf(dryness + 0.35, 0.0, 1.0)
 		# The open lakeshore is grazed short, so the water shows over it from the road.
@@ -335,7 +399,7 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			size *= lerpf(1.0, 0.6, shore)
 			dryness *= 1.0 - shore
 		var lush := shore
-		if s[4] > 0.5:
+		if s[4] > 0.5 and not strip:
 			var crop := _parcel(x, z)
 			if crop.is_empty():
 				continue
@@ -351,12 +415,14 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			row = Row.MEADOW
 			size = rng.randf_range(0.45, 0.75)
 			dryness = rng.randf_range(0.6, 0.9)
-		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac.
-		if roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size):
+		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac, but for
+		# the stylized look's, rooted just off it.
+		if (not edge and (roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size))) or (edge and on_tarmac(x, z, 0.12 * size)):
 			continue
 		# Pastures grow a closer sward: a second card beside each.
+		var root: float = road_height(x, z, s[0]) if strip else s[0]
 		for k in 2 if lush > 0.0 else 1:
-			var at := Vector3(x, s[0] - 0.04, z) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * k
+			var at := Vector3(x, root - 0.04, z) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * k
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
 			cards.append([Transform3D(basis, at), Color(row, dryness, rng.randf(), lush)])
 	if not cards.is_empty():
@@ -405,19 +471,21 @@ func _parcel(x: float, z: float) -> Array:
 
 func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	var groups := {}
+	var edge := Look.stylized() and _fine(origin, CHUNK)
 	# One clump a square metre: the cards beneath already fill the verge, and denser clumps cost half a millisecond.
 	for i in int(CHUNK * CHUNK):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
-		var s := _ground(x, z, rng)
+		var s := _ground(x, z, rng, edge)
 		if s.is_empty() or _tundra(s[2]):
 			continue
 		var size := rng.randf_range(1.0, 1.7)
 		# A clump spreads about half a metre at size 1.
-		if on_road(x, z, 0.5 * size):
+		if (on_road(x, z, 0.5 * size) if not edge else on_tarmac(x, z, 0.3 * size)):
 			continue
+		var root: float = road_height(x, z, s[0]) if edge else s[0]
 		_add(groups, clumps[rng.randi() % clumps.size()],
-			Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.03, z)))
+			Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, root - 0.03, z)))
 	for m in groups:
 		_instances(node, m, groups[m], true, CLUMP_RADIUS + CHUNK)
 
@@ -491,8 +559,9 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		Look.lod_instances(node, m, far_models.get(m), groups[m], near < TREE_SHADOW_RADIUS)
 
 
-## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share].
-func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
+## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share]. With
+## `edge`, right up to the road, for the caller to keep off its tarmac.
+func _ground(x: float, z: float, rng: RandomNumberGenerator, edge := false) -> Array:
 	var s := sample(x, z)
 	if s.is_empty():
 		return []
@@ -500,7 +569,7 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator) -> Array:
 	var normal: Vector3 = s[1]
 	var roadside := fmod(uv.x, 100.0)
 	# Beaches lie below 3 m, but polders are fields down to their ditches.
-	if roadside < 7.35 + rng.randf() * 0.5 or normal.y < 0.8 or s[0] < (1.0 if uv.y > 0.5 else 3.0):
+	if (not edge and roadside < 7.35 + rng.randf() * 0.5) or normal.y < 0.8 or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
 	# A sea cliff's face is bare rock (the terrain shader's sea_cliff), only its brink turfed.
 	if normal.y < 0.93 and uv.y >= 0.0 and Look.sea_cliff_at(x, z) > 0.4:

@@ -116,8 +116,8 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Pinewood | dark forest floor | blue-green conifers |
 | Vent Massif | yellow-green alpine turf, warm grey rock in soft strata, white snow | |
 | Climb islands | the massif's turf, rock and snow; the Ventoux's top pale limestone | |
-| Polders (second pass) | the kept verge a painted yellow-green turf with tussocks, straw and wildflowers | white window frames; roofs orange-red, old red or anthracite, one per house; glass a sky reflection over a warm room |
-| Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, deep red-brown klinkers, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
+| Polders (third pass) | the kept verge a field green grass mass of fine clumps, tufts and wildflowers over the tarmac's edge, fading into the land cover over about 13 m | white window frames; roofs orange-red, old red or anthracite, one per house; glass a sky reflection over a warm room |
+| Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world
 
