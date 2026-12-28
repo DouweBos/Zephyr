@@ -32,6 +32,7 @@ struct RideWorkoutPicker: View {
                 Text("The workout so far is kept and counts in your plan; the trainer eases onto the road over a few seconds.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 if let today { row(today.template, label: "Today's ride", session: today.session) }
                 Picker("Category", selection: $category) {
@@ -48,6 +49,7 @@ struct RideWorkoutPicker: View {
                 Text("Starts from here in ERG; the trainer eases from what you're riding onto the first target.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(Theme.Spacing.lg)

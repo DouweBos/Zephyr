@@ -14,23 +14,28 @@ struct RideControls: View {
     @Binding var showsWorkouts: Bool
     let isFullScreen: Bool
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
+    @State private var barHeight: CGFloat = 60
 
     var body: some View {
-        VStack(spacing: Theme.Spacing.md) {
-            if showsWorkouts, ride.phase != .finished {
-                RideWorkoutPicker(today: app.todaysRideToStart, isRidingWorkout: ride.isRidingWorkout,
-                                  start: { template, session in
-                                      app.startWorkoutInRide(template, session: session)
-                                      showsWorkouts = false
-                                  },
-                                  dropToFreeRide: {
-                                      ride.dropWorkout()
-                                      showsWorkouts = false
-                                  },
-                                  close: { showsWorkouts = false })
+        // Floats above the bar over the profile rather than taking a share of the HUD's column, which squeezed its
+        // list away to nothing.
+        bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            .overlay(alignment: .bottom) {
+                if showsWorkouts, ride.phase != .finished {
+                    RideWorkoutPicker(today: app.todaysRideToStart, isRidingWorkout: ride.isRidingWorkout,
+                                      start: { template, session in
+                                          app.startWorkoutInRide(template, session: session)
+                                          showsWorkouts = false
+                                      },
+                                      dropToFreeRide: {
+                                          ride.dropWorkout()
+                                          showsWorkouts = false
+                                      },
+                                      close: { showsWorkouts = false })
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, barHeight + Theme.Spacing.md)
+                }
             }
-            bar
-        }
     }
 
     private var bar: some View {
