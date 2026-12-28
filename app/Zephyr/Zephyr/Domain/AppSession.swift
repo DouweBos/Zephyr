@@ -39,6 +39,8 @@ final class AppSession {
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
+    /// The Mac's ride on the iPhone's lock screen and Dynamic Island.
+    @ObservationIgnored let companionActivity = CompanionActivity()
     var showsRideRemote = false
     /// The Mac's ride the companion last came up for, so closing it keeps it closed for that ride.
     @ObservationIgnored var companionRideShown: String?
@@ -76,6 +78,7 @@ final class AppSession {
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
+        rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
     }
 
     // MARK: - Factories

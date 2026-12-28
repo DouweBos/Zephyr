@@ -54,7 +54,13 @@ extension AppSession {
     }
 
     func findRideRemote() {
+        companionActivity.endKeepAlive()
         rideRemoteClient.start()
+    }
+
+    /// Off to the background: a ride on the lock screen keeps the link while iOS allows, so it stays current a while.
+    func rideRemoteWentToBackground() {
+        companionActivity.keepAlive { [weak self] in self?.suspendRideRemote() }
     }
 
     /// The companion comes up once for each ride the Mac opens, and goes when the ride does.

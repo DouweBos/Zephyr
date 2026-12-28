@@ -27,6 +27,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 5. **Workout picker** (a sheet): today's planned ride first, then the library's workouts by category, each with its indoor length; in a workout, Back to free ride.
 6. **Pace partners** (a menu): one per zone with their name and W/kg, the one you ride with ticked; not offered when a steady session's partner is holding its target.
 7. **The link:** small, versioned messages: a hello with the protocol version each way on connecting; the ride's setup (the road's geometry, the workout's steps and where its intervals fall, the partners on offer) once, and again only when one of them changes; its live status twice a second and straight after each command; and the phone's commands back.
+8. **Live Activity** (lock screen and Dynamic Island), from when the companion first hears a ride while Zephyr is open until the ride goes: the ride's name (renamed when a workout starts), power, and in a workout the interval's time left counting down, its name and target in its zone's colour, ERG or SIM; under them the distance, the ride's time counting up and the next interval. The Dynamic Island shows power and the time left compact (the ride's time riding free), power alone minimal, and the lock screen's card expanded. Paused, the clocks hold and it says Paused; finished, it says Finished with the ride's time, distance and NP, and leaves the lock screen after ten minutes. It updates at once for a new phase, interval or name and otherwise every two seconds; in the background the phone keeps the link while iOS lets it (about half a minute), after which the clocks still count but the numbers wait for Zephyr to open ("Open Zephyr to update" once stale). The rider allows it the first time, as iOS asks. (confirmed by @DouweBos (owner), 2026-12-28 Live Activity question settled as yes; details observed)
 
 ## States
 
@@ -47,6 +48,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | Closed by the rider | The tabs, with the banner at the top while the Mac rides |
 | The Mac closes the ride | The companion and the banner go at once; the tabs |
 | The link drops (the phone in the background, a network blip, the Mac gone) | The companion stays on the last numbers with "Reconnecting to <the Mac>" and its controls off; back within a few seconds it carries on, otherwise it goes |
+| Locked or in another app, riding | The Live Activity: power, the interval's time left and target, distance and time; the clocks keep counting, the numbers stop once iOS suspends Zephyr |
+| Locked, finished | The Live Activity says Finished with the ride's time, distance and NP for ten minutes |
 | A Mac on another protocol version | "Update Zephyr" saying which side is older, and no controls |
 
 ## Rules
@@ -73,6 +76,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given the companion up, when the phone goes to the background and comes back, or the link drops, then it holds the ride with "Reconnecting" and comes back on the Mac's next message; a link that stays down for a few seconds lets it go, and the Mac saying its ride closed closes it at once. test `RideCompanionTests.swift#aDroppedLinkHoldsTheRideWhileItReconnectsThenLetsItGo`, preview `Ride companion, reconnecting` (observed)
 - [Mac] Given the Mac stops hosting (its ride screen closes), when phones are connected, then it tells them the ride closed before it lets them go. no coverage: needs two devices on a network (observed)
 - [iPhone] Given the Mac's ride finished, when the phone shows it, then it shows the Mac's summary (saved with time, distance, climbing, load, NP and the plan's verdict, or not saved), not the trainer's live numbers. test `RideCompanionTests.swift#theFinishedRideGoesToThePhoneAsTheMacsSummary`, test `RideRemoteTests.swift#theFinishedSummaryCrossesAndAnOlderPhoneReadsPastIt`, preview `Companion summary` (observed)
+- [iPhone] Given the companion's Live Activity, when the Mac's status arrives, then its clocks are dates that count on their own (held while paused), finished it shows the ride's time, distance and NP, and it updates at once for a new phase, interval or name and otherwise at most every two seconds, without its timers jittering. test `CompanionLiveStateTests.swift#theClocksAreDatesSoTheyCountOnTheirOwn`, test `CompanionLiveStateTests.swift#itUpdatesAtOnceForANewIntervalAndOtherwiseEveryTwoSeconds`, preview `Companion live activity`, preview `Companion Dynamic Island`, preview `Companion Dynamic Island, compact` (observed)
+- [iPhone] Given a ride on the lock screen, when the phone goes to the background, then it keeps the link while iOS allows and lets it go when that runs out; the companion's ride going ends the activity. no coverage: background time and ActivityKit need a device or simulator; checked live on the simulator (observed)
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network (observed)
 
 ## Interactions
@@ -109,11 +114,11 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 ## Open questions
 
-- Should the companion show on the lock screen as a Live Activity while the Mac rides? Owner: Douwe.
+- The Live Activity's numbers stop when iOS suspends Zephyr in the background (about half a minute). Keeping them live while locked needs push updates from the Mac through the Worker (ActivityKit push tokens, an APNs key there); worth it? Owner: Douwe.
 - Several phones can connect at once; should a second phone be view-only? Owner: Douwe.
 
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/Remote/RideRemoteHost.swift`, `app/Zephyr/Zephyr/Ride/Remote/ZephyrRideSession+Remote.swift`, `app/Zephyr/Zephyr/Ride/Remote/AppSession+RideRemote.swift`
-- iPhone: `app/Zephyr/Zephyr/Ride/Remote/`
-- Protocol: `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemoteSetup.swift`
+- iPhone: `app/Zephyr/Zephyr/Ride/Remote/`; the Live Activity `app/Zephyr/ZephyrWidgets/`, started from `app/Zephyr/Zephyr/Ride/Remote/CompanionActivity.swift`
+- Protocol: `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemoteSetup.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/CompanionLiveState.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/IntervalCue.swift`

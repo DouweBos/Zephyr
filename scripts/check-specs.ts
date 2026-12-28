@@ -42,7 +42,7 @@ const CONFORMANCE = [
 ];
 const NEEDS_NOTE = new Set(["Drift", "Not applicable"]);
 // Where `#Preview("Name")` blocks live: a proof can cite one by name.
-const PREVIEW_DIRS = ["app/Zephyr/Zephyr"];
+const PREVIEW_DIRS = ["app/Zephyr/Zephyr", "app/Zephyr/ZephyrWidgets"];
 
 function files(dir: string, keep: (name: string) => boolean): string[] {
   if (!existsSync(dir)) {

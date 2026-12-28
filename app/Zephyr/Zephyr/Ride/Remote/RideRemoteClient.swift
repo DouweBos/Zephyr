@@ -14,7 +14,9 @@ import ZephyrKit
 @Observable
 final class RideRemoteClient {
     /// The Mac's ride, while one is open; nil when there's no Mac or it has no ride.
-    private(set) var status: RideRemoteStatus?
+    private(set) var status: RideRemoteStatus? {
+        didSet { if status != oldValue { statusChanged(status) } }
+    }
     private(set) var macName: String?
     /// The ride's road rebuilt here, with its workout and partners; nil until the Mac sends it.
     private(set) var course: RideRemoteCourse?
@@ -22,8 +24,9 @@ final class RideRemoteClient {
     private(set) var macVersion: Int?
     /// Whether the Mac's messages are arriving; false while a held ride waits for the link to come back.
     private(set) var isLive = false
-    /// Told when the Mac opens a ride (its id) or closes it (nil).
+    /// Told when the Mac opens a ride (its id) or closes it (nil), and of every new status.
     @ObservationIgnored var rideChanged: (String?) -> Void = { _ in }
+    @ObservationIgnored var statusChanged: (RideRemoteStatus?) -> Void = { _ in }
     /// How long a ride is held after the link drops before the companion lets it go.
     @ObservationIgnored var grace: Duration = .seconds(6)
     @ObservationIgnored private var browser: NWBrowser?

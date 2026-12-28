@@ -9,6 +9,9 @@ REPO       = "DouweBos/Zephyr"
 PROJECT    = "app/Zephyr/Zephyr.xcodeproj"
 APP_ID     = "dev.houwert.zephyr"
 IOS_APP_ID = APP_ID
+# The iPhone's widget extension (the companion's Live Activity) signs with its own App Store profile.
+IOS_WIDGETS_ID = "#{IOS_APP_ID}.widgets"
+IOS_APP_IDS = [IOS_APP_ID, IOS_WIDGETS_ID].freeze
 # The houwert.dev proxy serves the appcast and archives from this repo's releases.
 DOWNLOADS  = "https://houwert.dev/zephyr/updates/"
 ROOT       = File.expand_path("..", __dir__)
@@ -303,15 +306,16 @@ platform :ios do
       platform:       "ios",
       enable_services: { sign_in_with_apple: "on" }
     )
-    # The Matchfile skips profiles for the Mac's Developer ID cert; the iPhone app needs one.
-    match(type: "appstore", platform: "ios", app_identifier: [IOS_APP_ID], readonly: false, skip_provisioning_profiles: false)
+    produce(app_identifier: IOS_WIDGETS_ID, app_name: "Zephyr Widgets", skip_itc: true)
+    # The Matchfile skips profiles for the Mac's Developer ID cert; the iPhone app and its widgets need one each.
+    match(type: "appstore", platform: "ios", app_identifier: IOS_APP_IDS, readonly: false, skip_provisioning_profiles: false)
   end
 
   desc "Build the iPhone app and upload it to TestFlight: channel:beta|production. The Release workflow runs it in parallel with the Mac build, so both share a version and build number."
   lane :testflight do |options|
     channel = check_channel(options.fetch(:channel, "beta").to_s)
     api_key = load_app_store_connect_api_key
-    match(type: "appstore", platform: "ios", app_identifier: [IOS_APP_ID], readonly: true, api_key: api_key,
+    match(type: "appstore", platform: "ios", app_identifier: IOS_APP_IDS, readonly: true, api_key: api_key,
           skip_provisioning_profiles: false)
 
     pending = pending_changesets
@@ -328,7 +332,7 @@ platform :ios do
       configuration:    "Release",
       destination:      "generic/platform=iOS",
       export_method:    "app-store",
-      export_options:   { provisioningProfiles: { IOS_APP_ID => "match AppStore #{IOS_APP_ID}" } },
+      export_options:   { provisioningProfiles: IOS_APP_IDS.to_h { |id| [id, "match AppStore #{id}"] } },
       output_directory: out,
       xcargs:           "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}"
     )

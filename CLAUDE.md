@@ -9,7 +9,7 @@ A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning an
 ```
 Packages/ZephyrKit/     # the UI-free engine (training model, library, metrics, planner, weather, connections, remote, trainer)
 Packages/ZephyrAuth/    # Clerk sign-in behind ZephyrKit's AccountAuthenticating; the only package importing ClerkKit
-app/Zephyr/             # Zephyr.xcodeproj, app sources (Zephyr/), tests, Config/Zephyr.xcconfig
+app/Zephyr/             # Zephyr.xcodeproj, app sources (Zephyr/), the iPhone widget extension (ZephyrWidgets/), tests, Config/Zephyr.xcconfig
 worker/                 # Cloudflare Worker at zephyr.houwert.dev (TypeScript, wrangler): sync, OAuth, webhooks
 garmin/                 # Connect IQ app for the Edge remote (Monkey C), a generic page renderer
 spec/                   # UX specs, the source of truth for UX
@@ -43,7 +43,7 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 - Prefer functions on ViewModels over writing to properties directly. This makes adding analytics easier later.
 - ViewModels use `@Observable` and `@MainActor`. `AppSession` owns the stores (`TrainingStore`, `ConnectionsStore`, `WeatherStore`, `AccountStore`, the ride and the Edge remote); menus and `-ZephyrAction` go through `AppSession.handle(_:)`.
 - Never move toolbar items out of `.toolbar {}` into the view hierarchy.
-- One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder. Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
+- One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder, the companion's Live Activity (ActivityKit; its iOS-only `ZephyrWidgets` extension shares `Theme.swift` and the asset catalog). Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
 - Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks. Keep `worker/`'s API and `ZephyrAPI` in step.
 
 ## ZephyrKit
