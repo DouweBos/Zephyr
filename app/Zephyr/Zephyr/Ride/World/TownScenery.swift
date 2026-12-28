@@ -130,7 +130,7 @@ nonisolated extension Scenery {
             // Fronts (local +x) face the street on both sides.
             let turn = Float(p.heading) + .pi / 2 + (side > 0 ? 0 : .pi)
             let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: turn, scale: 1)
-            out.place(.house, variant: variant, houses[variant], transform: transform)
+            out.place(.house, variant: variant, key.level > 0 ? farHouses[variant] : houses[variant], transform: transform)
             if !lane, k % 3 == 0 { streetTree(road, at: metres - 0.02, side: side, offset: hw + 1.6, key: key, map: map, into: &out) }
         }
     }

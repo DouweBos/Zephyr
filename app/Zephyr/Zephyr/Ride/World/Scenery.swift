@@ -238,7 +238,7 @@ nonisolated enum Scenery {
                 else { continue }
                 let variant = scatteredHouse(town?.kind ?? .village, pick: pick)
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
-                out.place(.house, variant: variant, houses[variant], transform: transform)
+                out.place(.house, variant: variant, key.level > 0 ? farHouses[variant] : houses[variant], transform: transform)
             }
         }
         terraces(key, map: map, into: &out)

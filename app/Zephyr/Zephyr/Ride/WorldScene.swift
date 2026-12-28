@@ -37,10 +37,10 @@ final class WorldScene {
     /// The hour and weather to light the world for; the built-in world follows them in its sun and sky's tint.
     var atmosphere = Atmosphere.afternoon
     var litAtmosphere: Atmosphere?
-    private var tiles: [TileKey: Entity] = [:]
-    private var lamps: [TileKey: [SIMD3<Float>]] = [:]
+    private var tiles: [StreamKey: Entity] = [:]
+    private var lamps: [StreamKey: [SIMD3<Float>]] = [:]
     private var grass: [GrassKey: Entity] = [:]
-    private var building: Set<TileKey> = []
+    private var building: Set<StreamKey> = []
     private var buildingGrass: Set<GrassKey> = []
     private var cameraOffset: SIMD3<Float>?
     private var crank: Float = 0
@@ -200,14 +200,14 @@ final class WorldScene {
     // MARK: - Streaming
 
     private func stream(around x: Double, _ y: Double) {
-        let wanted = TileKey.wanted(around: x, y)
+        let wanted = StreamKey.grouping(TileKey.wanted(around: x, y))
         let missing = wanted.subtracting(tiles.keys).subtracting(building)
             .sorted { ($0.level, distance($0, x, y)) < ($1.level, distance($1, x, y)) }
         for key in missing.prefix(max(0, Self.maxBuilds - building.count)) {
             building.insert(key)
             Task.detached(priority: key.level == 0 ? .userInitiated : .utility) {
                 let built = await BuiltTile.make(TerrainTiles.build(key))
-                await MainActor.run { [weak self] in self?.install(built) }
+                await MainActor.run { [weak self] in self?.install(built, as: key) }
             }
         }
         // Old tiles stay until their level's replacements are in, so the ground never opens up.
@@ -231,16 +231,16 @@ final class WorldScene {
         }
     }
 
-    private func distance(_ key: TileKey, _ x: Double, _ y: Double) -> Double {
+    private func distance(_ key: StreamKey, _ x: Double, _ y: Double) -> Double {
         hypot(key.center.x - x, key.center.y - y)
     }
 
-    func install(_ geometry: TileGeometry) {
-        install(BuiltTile(geometry))
+    func install(_ geometry: TileGeometry, as key: StreamKey? = nil) {
+        install(BuiltTile(geometry), as: key ?? StreamKey(level: geometry.key.level, tiles: [geometry.key]))
     }
 
-    func install(_ built: BuiltTile) {
-        building.remove(built.key)
+    func install(_ built: BuiltTile, as key: StreamKey) {
+        building.remove(key)
         let entity = Entity()
         for (mesh, casts) in [(built.ground, false), (built.scenery, built.key.level == 0)] {
             guard let mesh else { continue }
@@ -249,9 +249,9 @@ final class WorldScene {
             entity.addChild(model)
         }
         root.addChild(entity)
-        tiles[built.key]?.removeFromParent()
-        tiles[built.key] = entity
-        lamps[built.key] = built.lamps.isEmpty ? nil : built.lamps
+        tiles[key]?.removeFromParent()
+        tiles[key] = entity
+        lamps[key] = built.lamps.isEmpty ? nil : built.lamps
     }
 
     func installGrass(_ key: GrassKey, _ resource: MeshResource?) {
@@ -266,8 +266,8 @@ final class WorldScene {
 
     /// Everything round a point built at once, for previews and snapshots that render a single frame.
     func loadImmediately(around x: Double, _ y: Double, levels: ClosedRange<Int> = 0...3) {
-        for key in TileKey.wanted(around: x, y) where levels.contains(key.level) && tiles[key] == nil {
-            install(TerrainTiles.build(key))
+        for key in StreamKey.grouping(TileKey.wanted(around: x, y)) where levels.contains(key.level) && tiles[key] == nil {
+            install(TerrainTiles.build(key), as: key)
         }
         for key in GrassKey.wanted(around: x, y) where grass[key] == nil {
             installGrass(key, Grass.build(key).resource(named: "grass"))
