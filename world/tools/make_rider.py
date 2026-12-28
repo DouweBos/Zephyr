@@ -53,11 +53,25 @@ SIZES = [1.0, 1.05, 0.96, 0.965]
 PIVOT = Vector((0, 0.34, 0))
 
 # The app's bike and rider on the 56 cm frame (RiderAvatar, metres; -z forward, +y up, x right).
-APP_HIP = Vector((0, 1.0, 0.27))
+APP_HIP = Vector((0, 1.065, 0.27))
 APP_BB = Vector((0, 0.27, 0.09))
-# The top of the right hood, where the palm rests (make_bike.py's hood, 21 cm out from the stem).
-HOOD_TOP = Vector((0.21, 0.905, -0.462))
+# The top of the right hood, where the palm rests (make_bike.py's hood, 19 cm out from the stem).
+HOOD_TOP = Vector((0.19, 0.905, -0.462))
 CRANK = 0.17
+# The shoe on the pedal as the app puts it (RiderAvatar.foot): the cleat on the spindle, toe down 14-21 degrees, the
+# ankle and the ball of the foot where they sit in the shoe.
+CLEAT = Vector((0, -0.053, -0.08))
+ANKLE_IN_SHOE = Vector((0, 0.05, 0.025))
+BALL_IN_SHOE = Vector((0, -0.025, -0.115))
+
+
+def foot(pedal, angle):
+    """The ankle and the ball of the foot (app space) for a pedal at crank `angle`."""
+    turn = Matrix.Rotation(-(0.3 + 0.06 * math.sin(angle)), 3, "X")
+    shoe = pedal - turn @ CLEAT
+    return shoe + turn @ ANKLE_IN_SHOE, shoe + turn @ BALL_IN_SHOE
+
+
 # How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounding most at the top.
 PELVIS = 0.5
 # The head: eyes 30 degrees below level, looking up the road from under the helmet, most of the lift at the skull so
@@ -232,12 +246,13 @@ def pose(rig):
     for side, angle in [("l", math.pi / 2), ("r", -math.pi / 2)]:
         x = 0.1 if side == "r" else -0.1
         pedal = APP_BB + Vector((x * 1.05, -math.cos(angle) * CRANK, math.sin(angle) * CRANK))
-        ankle = at(sized(pedal + Vector((0, 0.07, 0.04))))
+        ankle_app, ball_app = foot(pedal, angle)
+        ankle = at(sized(ankle_app))
         hip = rig.pose.bones["thigh_" + side].head.copy()
         knee = two_bone(hip, ankle, length(rig, "thigh_" + side), length(rig, "calf_" + side), Vector((0, -1, 0.2)))
         aim(rig, "thigh_" + side, knee)
         aim(rig, "calf_" + side, ankle)
-        aim(rig, "foot_" + side, ankle + Vector((0, -0.13, -0.035)))
+        aim(rig, "foot_" + side, at(sized(ball_app)))
 
     # Arms to the hoods, elbows soft and a little out; the forearm turns with the hand so the wrist doesn't twist.
     for side in ["l", "r"]:

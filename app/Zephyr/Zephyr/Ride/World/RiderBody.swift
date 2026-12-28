@@ -79,7 +79,7 @@ nonisolated enum RiderBody {
 
     static func arm(_ s: inout Sculpt<RiderCover>, side: Float) {
         let shoulder = RiderAvatar.shoulder + SIMD3(side * 0.19, -0.02, 0.02)
-        let hand = hoods + SIMD3(side * 0.205, 0, 0)
+        let hand = hoods + SIMD3(side * (RiderAvatar.hoodX - 0.005), 0, 0)
         let elbow = shoulder + (hand - shoulder) * 0.5 + SIMD3(side * 0.04, -0.03, 0.075)
         let wrist = hand + (elbow - hand) * 0.14
         let upper = elbow - shoulder, fore = wrist - elbow
@@ -105,7 +105,7 @@ nonisolated enum RiderBody {
         // The palm rests on top of the hood.
         let p = hoods + SIMD3<Float>(0, 0.025, 0.012)
         for side: Float in [-1, 1] {
-            let x = side * 0.205
+            let x = side * (RiderAvatar.hoodX - 0.005)
             let palm = SIMD3<Float>(x, p.y, p.z)
             s.add(ellipsoid(palm, [0.038, 0.02, 0.048]), blend: 0.012, .glove)
             s.add(.capsule(palm + SIMD3(0, 0.006, 0.05), palm + SIMD3(0, 0.002, 0.01), 0.026, 0.03), blend: 0.015, .glove)

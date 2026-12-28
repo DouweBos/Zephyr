@@ -35,7 +35,28 @@ final class RiderAvatar {
     nonisolated static let crankLength: Float = 0.17
     nonisolated static let thighLength: Float = 0.45
     nonisolated static let shinLength: Float = 0.44
-    nonisolated static let hip = SIMD3<Float>(0, 1.0, 0.27)
+    // The hip sits high enough that the knee opens to the same angle with the ankle where it is in the shoe.
+    nonisolated static let hip = SIMD3<Float>(0, 1.065, 0.27)
+    /// The hoods' centres either side of the stem: a 38 cm bar, centre to centre.
+    nonisolated static let hoodX: Float = 0.19
+    /// The pedal's spindle in the shoe's space, under the cleat below the ball of the foot (bike_model.gd's PEDAL).
+    nonisolated static let cleat = SIMD3<Float>(0, -0.053, -0.08)
+    /// The ankle joint in the shoe's space, about 9 cm over the sole and 5 cm in from the heel.
+    nonisolated static let ankleInShoe = SIMD3<Float>(0, 0.05, 0.025)
+
+    /// The shoe on a pedal at crank `angle` (0 at the bottom, the right leg's): its cleat on the spindle, toe down 14°
+    /// at the front of the stroke to 21° at the back, which leaves the ankle about 13 cm over the spindle and 7 cm behind.
+    nonisolated static func foot(pedal: SIMD3<Float>, angle: Float) -> Foot {
+        let turn = simd_quatf(angle: -(0.3 + 0.06 * sin(angle)), axis: [1, 0, 0])
+        let shoe = pedal - turn.act(cleat)
+        return Foot(shoe: shoe, turn: turn, ankle: shoe + turn.act(ankleInShoe))
+    }
+
+    nonisolated struct Foot {
+        let shoe: SIMD3<Float>
+        let turn: simd_quatf
+        let ankle: SIMD3<Float>
+    }
 
     /// What a rider wears and rides.
     struct Kit {
@@ -222,7 +243,8 @@ final class RiderAvatar {
             let hip = Self.hip + SIMD3(x, 0, 0)
             // Viewed from the right the cranks turn clockwise: the lower pedal sweeps back.
             let pedalPoint = Self.bottomBracket + SIMD3(x * 1.05, -cos(angle) * Self.crankLength, sin(angle) * Self.crankLength)
-            let ankle = pedalPoint + SIMD3(0, 0.07, 0.04)
+            let foot = Self.foot(pedal: pedalPoint, angle: angle)
+            let ankle = foot.ankle
             let reach = ankle - hip
             let distance = min(simd_length(reach), Self.thighLength + Self.shinLength - 0.005)
             let along = simd_normalize(reach)
@@ -234,8 +256,8 @@ final class RiderAvatar {
             let knee = hip + along * alongKnee + bend * sqrt(max(0, a * a - alongKnee * alongKnee))
             thighs[leg].look(at: sized(knee), from: sized(hip), relativeTo: root)
             shins[leg].look(at: sized(ankle), from: sized(knee), relativeTo: root)
-            shoes[leg].position = sized(pedalPoint + SIMD3(0, 0.03, 0))
-            shoes[leg].orientation = simd_quatf(angle: 0.25 - 0.2 * sin(angle), axis: [1, 0, 0])
+            shoes[leg].position = sized(foot.shoe)
+            shoes[leg].orientation = foot.turn
             for piece in [thighs[leg], shins[leg], shoes[leg]] { piece.scale = SIMD3(repeating: frameScale) }
         }
         let roll = Self.roll(crank: crank, standing: standing, sprint: sprint)
@@ -284,7 +306,7 @@ extension RiderAvatar {
     }
 
     // The sit bones rest on it, about 8 cm below the hip joint.
-    nonisolated static let saddle = SIMD3<Float>(0, 0.92, 0.3)
+    nonisolated static let saddle = SIMD3<Float>(0, 0.985, 0.3)
 
     /// Bars with drops and hoods, taped dark, and the saddle: wide where the rider sits, a long narrow nose.
     static func cockpitMesh() -> WorldMesh {
@@ -293,9 +315,9 @@ extension RiderAvatar {
                            saddle + SIMD3(0, 0.002, -0.15)],
                           radii: [[0.068, 0.016], [0.06, 0.018], [0.03, 0.016], [0.016, 0.013]], up: [0, 1, 0]))
         let clamp = headTop + SIMD3(0, 0.035, -0.09)
-        mesh.append(.tube(clamp + SIMD3(-0.21, 0, 0), clamp + SIMD3(0.21, 0, 0), radius: 0.013))
+        mesh.append(.tube(clamp + SIMD3(-hoodX, 0, 0), clamp + SIMD3(hoodX, 0, 0), radius: 0.013))
         for side: Float in [-1, 1] {
-            let x = side * 0.21
+            let x = side * hoodX
             let path: [SIMD3<Float>] = [
                 clamp + SIMD3(x, 0, 0), clamp + SIMD3(x, -0.005, -0.06), clamp + SIMD3(x, -0.04, -0.09),
                 clamp + SIMD3(x, -0.1, -0.08), clamp + SIMD3(x, -0.13, -0.04), clamp + SIMD3(x, -0.135, 0.03)

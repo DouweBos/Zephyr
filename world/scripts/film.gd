@@ -66,7 +66,7 @@ static func closeup(camera: Camera3D, body: Transform3D, closeup: String) -> voi
 		eye = target + body.basis.z * 0.75 + body.basis.x * 0.5 + Vector3(0, 0.15, 0)
 		camera.fov = 16.0
 	elif closeup == "hands":
-		var hood := body.origin + body.basis * Vector3(0.2, 0.87, -0.47)
+		var hood := body.origin + body.basis * Vector3(0.19, 0.87, -0.47)
 		eye = hood + body.basis * Vector3(0.45, 0.25, -0.4)
 		target = hood
 		camera.fov = 30.0

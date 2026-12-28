@@ -22,7 +22,9 @@ FRONT = Vector((0, 0.34, -0.5))
 SEAT = Vector((0, 0.76, 0.225))
 HEAD_TOP = Vector((0, 0.84, -0.30))
 HEAD_BOTTOM = Vector((0, 0.687, -0.347))
-SADDLE = Vector((0, 0.92, 0.3))
+SADDLE = Vector((0, 0.985, 0.3))
+# The hoods' and drops' centres either side of the stem: a 38 cm bar (RiderAvatar.hoodX).
+BAR = 0.19
 CLAMP = HEAD_TOP + Vector((0, 0.035, -0.09))
 WHEEL = 0.34
 # The rim's outer edge, under the tyre bead: deeper rims reach further in from here.
@@ -244,15 +246,15 @@ def cockpit():
     objs.append(sweep("spacers", [B(HEAD_TOP), B(HEAD_TOP + head_axis * 0.018)], lambda t: (0.019, 0.026), "bike_carbon",
                       ref=Vector((1, 0, 0))))
     stem = [B(HEAD_TOP + head_axis * 0.012), B(CLAMP + Vector((0, -0.004, 0.04))), B(CLAMP)]
-    tops = [B(CLAMP + Vector((x, 0, 0.002 * abs(x) / 0.19))) for x in (-0.19, -0.1, 0.0, 0.1, 0.19)]
+    tops = [B(CLAMP + Vector((x, 0, 0.002 * abs(x) / (BAR - 0.02)))) for x in (-(BAR - 0.02), -0.1, 0.0, 0.1, BAR - 0.02)]
     bar = fuse([sweep("stem", stem, lambda t: (0.017, 0.019), "bike_carbon", ref=Vector((1, 0, 0))),
                 sweep("tops", tops, lambda t: (0.0115, 0.024), "bike_carbon", ref=Vector((0, 0, 1)))],
                "bar", voxel=0.0012, keep=0.25)
     objs.append(bar)
     for side in (-1, 1):
-        x = side * 0.21
+        x = side * BAR
         # Taped from the tops' corner round the drops.
-        drop = [CLAMP + Vector((side * 0.17, 0, 0.0)), CLAMP + Vector((side * 0.205, 0, -0.02)), CLAMP + Vector((x, -0.005, -0.06)),
+        drop = [CLAMP + Vector((side * (BAR - 0.04), 0, 0.0)), CLAMP + Vector((side * (BAR - 0.005), 0, -0.02)), CLAMP + Vector((x, -0.005, -0.06)),
                 CLAMP + Vector((x, -0.04, -0.09)), CLAMP + Vector((x, -0.1, -0.08)), CLAMP + Vector((x, -0.13, -0.04)),
                 CLAMP + Vector((x, -0.135, 0.03))]
         objs.append(sweep("tape", [B(p) for p in drop], lambda t: (0.0125, 0.0125), "bike_tape", samples=10, sides=16, power=2.0))
@@ -270,7 +272,8 @@ def cockpit():
 def saddle_and_post():
     objs = []
     seat_axis = (SEAT - BB).normalized()
-    top = SEAT + seat_axis * 0.135
+    # The post runs up to the saddle's rails.
+    top = SEAT + seat_axis * ((SADDLE.y - 0.03 - SEAT.y) / seat_axis.y)
     objs.append(sweep("post", [B(SEAT + seat_axis * 0.03), B(top)], lambda t: (0.012, 0.022), "bike_carbon", ref=Vector((1, 0, 0))))
     objs.append(box("clamp", B(top + Vector((0, 0.008, 0.0))), (0.03, 0.045, 0.016), "bike_carbon", 0.004))
     # Saddle: wide at the back for the sit bones, a long narrow nose, a channel down the middle.

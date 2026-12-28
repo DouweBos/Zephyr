@@ -27,9 +27,14 @@ const SPRINT_ROCK := deg_to_rad(15.0)
 const FOLLOW := 0.25
 ## The bar on the 56 cm frame (make_bike.py): the hood's top where the palm rests, and the lower bar just behind the
 ## drop's hook, where a sprinter's fist closes with the index finger at the lever's tip.
-const HOOD_TOP := Vector3(0.21, 0.905, -0.462)
-const HOOK := Vector3(0.21, 0.75, -0.43)
+const HOOD_TOP := Vector3(0.19, 0.905, -0.462)
+const HOOK := Vector3(0.19, 0.75, -0.43)
 const CRANK := 0.17
+## In the shoe's space (RiderAvatar.foot): the pedal's spindle under the cleat, and the ball of the foot.
+const CLEAT := Vector3(0, -0.053, -0.08)
+const BALL := Vector3(0, -0.025, -0.115)
+## The ankle over the spindle at the bottom of the stroke, toe down 17 degrees.
+const ANKLE_LOW := Vector3(0, 0.129, 0.07)
 ## The forearm takes this share of the hand's roll onto the drops, so the wrist doesn't twist.
 const FOREARM_ROLL := 0.6
 ## Seated, the hips rock this much with the stroke.
@@ -44,7 +49,7 @@ var lengths := {}
 var bottom_bracket := BOTTOM_BRACKET
 ## The right crank's angle this frame, for what moves with the stroke (a ponytail).
 var last_crank := 0.0
-var ankle := Vector3(0, 0.07, 0.04)
+var ankle_low := ANKLE_LOW
 ## From the body piece back to the rider's own space, whose origin is where the tyres meet the road.
 var unsize := Transform3D.IDENTITY
 ## Each hand in the drops, and the sprint's hip shift and back pitch, solved for this body in _init.
@@ -61,7 +66,7 @@ static func sizing(size: float) -> Transform3D:
 func _init(of: Skeleton3D, size := 1.0) -> void:
 	skeleton = of
 	bottom_bracket = sizing(size) * BOTTOM_BRACKET
-	ankle *= size
+	ankle_low *= size
 	unsize = sizing(size).affine_inverse()
 	for name in LEGS + ARMS + ["pelvis", "head"]:
 		bones[name] = skeleton.find_bone(name)
@@ -85,9 +90,8 @@ func _init(of: Skeleton3D, size := 1.0) -> void:
 ## The crank's angle for the right leg as the app turns it: 0 at the bottom, pi at the top.
 func crank(pieces: Array) -> float:
 	var to_body := skeleton.global_transform.affine_inverse()
-	var shin: Node3D = pieces[FIRST_LEG + 1]
-	var pedal := to_body * (shin.global_transform * Vector3(0, 0, -SHIN_LENGTH)) - ankle
-	var d := pedal - bottom_bracket
+	var shoe: Node3D = pieces[FIRST_LEG + 2]
+	var d := to_body * (shoe.global_transform * CLEAT) - bottom_bracket
 	return atan2(d.z, -d.y)
 
 
@@ -189,7 +193,7 @@ static func _frame(along: Vector3, across: Vector3) -> Basis:
 ## down flat, but not so far the arms can't reach the drops with their elbows bent.
 func _solve_sprint(size: float) -> void:
 	var pivot: Vector3 = (rest["thigh_l"].origin + rest["thigh_r"].origin) / 2
-	var centre := bottom_bracket + ankle
+	var centre := bottom_bracket + ankle_low
 	var leg: float = minf(lengths["thigh_l"] + lengths["calf_l"], lengths["thigh_r"] + lengths["calf_r"])
 	var dz := pivot.z - SPRINT_FORWARD * size - centre.z
 	var reach := SPRINT_LEG * leg - CRANK * size
@@ -220,8 +224,7 @@ func _leg(pieces: Array, leg: int) -> void:
 	var knee := _two_bone(hip, ankle, lengths["thigh_" + side], lengths["calf_" + side], app_knee - app_hip)
 	_aim("thigh_" + side, "calf_" + side, hip, knee)
 	_aim("calf_" + side, "foot_" + side, knee, ankle)
-	var toe := (to_body.basis * shoe.global_transform.basis * Vector3(0, -0.26, -0.966)).normalized()
-	_aim("foot_" + side, "ball_" + side, ankle, ankle + toe)
+	_aim("foot_" + side, "ball_" + side, ankle, to_body * (shoe.global_transform * BALL))
 
 
 func _aim(bone: String, child: String, from: Vector3, to: Vector3) -> void:
