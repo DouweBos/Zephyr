@@ -65,6 +65,8 @@ extension AppSession {
                                      conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
                                      partner: partner)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.progressWatch = RideProgressWatch(progression: training.progression, minutesToday: minutesTrainedToday,
+                                               routeID: route.id == FreeRide.routeID ? nil : route.id)
         zephyrRide = ride
     }
 
@@ -117,6 +119,12 @@ extension AppSession {
         let world = WorldMap.aeolia
         let road = world.roads.first { $0.name == "Market Lane" } ?? world.roads[0]
         return FreeRide(start: Traversal(road: road.id, forward: road.from == "market"))
+    }
+
+    /// Minutes already earning XP today, so a ride's live level-up keeps the daily cap.
+    var minutesTrainedToday: Int {
+        training.activities.filter { Calendar.training.isDateInToday($0.startDate) && ($0.sport.isRide || $0.sport == .strength) }
+            .reduce(0) { $0 + ($1.movingSec ?? $1.durationSec) / 60 }
     }
 
     /// The rider and bike for route estimates: the profile's weight.

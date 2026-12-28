@@ -95,6 +95,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var compliance: WorkoutCompliance?
   /// The Zephyr Ride route it was ridden on, for its badge; nil riding free or off Zephyr.
   public var routeID: String?
+  /// The workout ridden in Zephyr, planned or picked from the Library; it tells a test ride from any other.
+  public var workoutID: String?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -102,7 +104,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     normalizedPower: Double? = nil, avgHeartRate: Double? = nil, maxHeartRate: Double? = nil, avgCadence: Double? = nil,
     kilojoules: Double? = nil, streams: ActivityStreams? = nil, laps: [Lap] = [], tss: Double? = nil,
     meanMax: [Int: Double]? = nil, strength: StrengthLog? = nil, plannedSessionID: String? = nil,
-    segmentEfforts: [SegmentEffort]? = nil, sessionTSS: Double? = nil, compliance: WorkoutCompliance? = nil, routeID: String? = nil
+    segmentEfforts: [SegmentEffort]? = nil, sessionTSS: Double? = nil, compliance: WorkoutCompliance? = nil, routeID: String? = nil,
+    workoutID: String? = nil
   ) {
     self.id = id
     self.source = source
@@ -130,12 +133,13 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     self.sessionTSS = sessionTSS
     self.compliance = compliance
     self.routeID = routeID
+    self.workoutID = workoutID
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID
+    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID
   }
 
   public init(from decoder: Decoder) throws {
@@ -166,6 +170,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     sessionTSS = try c.decodeIfPresent(Double.self, forKey: .sessionTSS)
     compliance = try c.decodeIfPresent(WorkoutCompliance.self, forKey: .compliance)
     routeID = try c.decodeIfPresent(String.self, forKey: .routeID)
+    workoutID = try c.decodeIfPresent(String.self, forKey: .workoutID)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

@@ -40,7 +40,7 @@ public enum AchievementRules {
       guard template(pair.session)?.category == .recovery, pair.session.plannedTSS > 0 else { return false }
       return (pair.activity.sessionTSS ?? pair.activity.tss ?? 0) / pair.session.plannedTSS <= easyLoadShare
     }.map(\.activity.startDate).sorted()
-    let ftpRises = ftpRises(matched, all: c.activities)
+    let ftpRises = ftpRises(c.activities, session: c.session)
     return [
       Achievement(id: "first-session", title: "First session", detail: "Complete your first planned session.",
                   symbol: "flag.checkered", group: .training, earned: firstSession.map { [$0] } ?? []),
@@ -50,7 +50,8 @@ public enum AchievementRules {
                   progress: min(1, Double(easy.count) / Double(easyRides)), progressLabel: "\(min(easy.count, easyRides)) of \(easyRides)"),
       Achievement(id: "vo2-nailed", title: "VO2max, nailed", detail: "Ride a VO2max session with 95% or better interval compliance.",
                   symbol: "lungs.fill", group: .training, earned: vo2.map { [$0] } ?? []),
-      Achievement(id: "ftp-up", title: "FTP up", detail: "Raise your FTP with a fitness test, beyond test-to-test noise.",
+      Achievement(id: "ftp-up", title: "FTP up",
+                  detail: "Raise your FTP with a fitness test, planned or from the Library, beyond test-to-test noise.",
                   symbol: "chart.line.uptrend.xyaxis", group: .training, earned: ftpRises),
     ]
   }
@@ -59,11 +60,13 @@ public enum AchievementRules {
     session.kind.isRide ? WorkoutLibrary.template(id: session.kind.templateID) : nil
   }
 
-  /// Tests whose FTP rose past the estimate from the 90 days of riding before them by more than test noise.
-  static func ftpRises(_ matched: [(activity: Activity, session: PlannedSession)], all: [Activity]) -> [Date] {
-    matched.compactMap { pair in
-      guard let test = template(pair.session)?.test, let curve = pair.activity.meanMax, let ftp = test.ftp(curve: curve) else { return nil }
-      let start = pair.activity.startDate, since = start.addingTimeInterval(-90 * 86_400)
+  /// Tests, planned or ridden from the Library, whose FTP rose past the estimate from the 90 days of riding before them
+  /// by more than test noise.
+  static func ftpRises(_ all: [Activity], session: (Activity) -> PlannedSession?) -> [Date] {
+    all.compactMap { activity in
+      let ridden = session(activity).flatMap(template) ?? activity.workoutID.flatMap { WorkoutLibrary.template(id: $0) }
+      guard let test = ridden?.test, let curve = activity.meanMax, let ftp = test.ftp(curve: curve) else { return nil }
+      let start = activity.startDate, since = start.addingTimeInterval(-90 * 86_400)
       let before = PowerCurve.merge(all.filter { $0.startDate >= since && $0.startDate < start }.compactMap(\.meanMax))
       let previous = CriticalPower.estimate(curve: before).eFTP
       return ftp > previous && FitnessTest.isRealChange(ftp, from: previous) ? start : nil

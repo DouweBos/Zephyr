@@ -97,6 +97,19 @@ struct AchievementTests {
     #expect(achievement("ftp-up", in: compute([before, ride], [week(0, [session])], now: base.day(3)))?.count == 0, "within noise")
   }
 
+  @Test func aTestRiddenFromTheLibraryRaisesFTPToo() throws {
+    let test = try #require(WorkoutLibrary.templates(in: .test).first { $0.test == .ftp20 })
+    var before = base.ride("before", on: base.day(0), minutes: 60, tss: 60)
+    before.meanMax = [180: 320, 300: 300, 600: 280, 1200: 260]
+    var ride = base.ride("test", on: base.day(2), minutes: 60, tss: 70)
+    ride.meanMax = [1200: 300]
+    #expect(achievement("ftp-up", in: compute([before, ride], [], now: base.day(3)))?.count == 0, "not known as a test")
+    ride.workoutID = test.id
+    #expect(achievement("ftp-up", in: compute([before, ride], [], now: base.day(3)))?.count == 1)
+    ride.workoutID = "vo2-5x4"
+    #expect(achievement("ftp-up", in: compute([before, ride], [], now: base.day(3)))?.count == 0, "a hard ride isn't a test")
+  }
+
   @Test func theFirstVO2SessionAtNinetyFivePercentEarnsItsBadge() {
     let good = base.ride("a", on: base.day(1), minutes: 60, tss: 80, compliance: 0.96)
     let vo2 = base.session("vo2-5x4", on: 1, tss: 80, done: "a", key: true)

@@ -19,7 +19,7 @@ Status: observed
   - *First session*: the first planned session completed.
   - *Easy means easy*: five planned recovery rides at no more than 120% of their planned load.
   - *VO2max, nailed*: a planned VO2max session at 95%+ interval compliance.
-  - *FTP up*: a planned ramp, 20-minute or critical power test whose FTP (from the ride's best powers, as [Fitness tests](fitness-tests.md) computes it) beats the eFTP from the 90 days of riding before it by more than test noise (3%). Repeatable.
+  - *FTP up*: a ramp, 20-minute or critical power test, planned or ridden from the Library (known by the test template the ride recorded), whose FTP (from the ride's best powers, as [Fitness tests](fitness-tests.md) computes it) beats the eFTP from the 90 days of riding before it by more than test noise (3%). Repeatable.
   - *Perfect week*: a week that's over with every planned session done and no ride overdone ([Replanning](replanning.md)). Repeatable.
   - *Block complete*: a four-week block ([Periodization](periodization.md)) that's over with at least 80% of its sessions done. Repeatable.
   - *Days on plan*: one badge with tiers at 7, 14, 30, 60 and 100 kept days in a row, earned the day each is first reached.
@@ -29,6 +29,7 @@ Status: observed
   - *All of Aeolia*: every Aeolia route's badge.
 - None rewards riding more days in a row, more hours a week or harder than planned (convention: Zephyr).
 - **Route badges.** A route's badge is earned by a Zephyr Ride on that route of at least 99% of a lap's length, so stopping on the line counts; each lap-long ride counts again (convention: Zephyr).
+- **During a ride.** As it goes, the ride says each once, as a calm ride announcement through the race's queue, in free rides and workouts alike: a new level from the time ridden so far (within the day's cap; the plan bonus only lands once the ride is saved, so the summary may add a level the ride didn't say), the route's badge once a lap is in, a classic climb's summit, and an Everest of climbing ([Ride simulation](ride-simulation.md)).
 - **The ride's moment.** After a ride, the difference before and after it: its XP and bonus, a level-up and what it unlocked, new route badges and achievements.
 
 ## Parameters
@@ -69,6 +70,9 @@ Status: observed
 - [Engine] Given a week, when it's over with every session done and none overdone, then it's a perfect week. test `AchievementTests.swift#aPerfectWeekNeedsEverySessionDoneAndNoneOverdone`
 - [Engine] Given a four-week block, when it's over with 80% done, then it's complete. test `AchievementTests.swift#aBlockCountsOnceItsOverWithEightyPercentDone`
 - [Engine] Given a test above the prior eFTP by more than noise, when achievements are read, then FTP up is earned; within noise it isn't. test `AchievementTests.swift#aTestAboveTheEstimateRaisesFTP`
+- [Engine] Given a test ridden from the Library, when the ride recorded a test template, then a rise counts for FTP up. test `AchievementTests.swift#aTestRiddenFromTheLibraryRaisesFTPToo`
+- [Engine] Given a ride under way, when the time ridden reaches the next level, then it's said once, with what it unlocks, and the day's cap holds. test `RideProgressWatchTests.swift#aLevelIsSaidOnceTheTimeRiddenReachesIt`, test `RideProgressWatchTests.swift#theDailyCapHoldsDuringTheRide`
+- [Engine] Given a ride under way, when a lap, a classic climb's summit or an Everest is done for the first time, then each is said once. test `RideProgressWatchTests.swift#aRouteBadgeSummitAndEverestAreSaidWhenEarned`
 - [Engine] Given a VO2max session, when its compliance is 95%+, then VO2max, nailed is earned. test `AchievementTests.swift#theFirstVO2SessionAtNinetyFivePercentEarnsItsBadge`
 - [Engine] Given recovery rides, when one is ridden over its load, then it doesn't count toward Easy means easy. test `AchievementTests.swift#recoveryRidesCountTowardEasyMeansEasyOnlyWhenEasy`
 - [Engine] Given rides' climbing, when it passes 8,848 m, then Everest is earned on that ride, with progress toward the next. test `AchievementTests.swift#everestCountsEveryRidesClimbing`
@@ -95,9 +99,16 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should rest days earn XP (say, a flat amount for a rest day kept) so a recovery week doesn't feel like a level stall? Owner: Douwe.
-- Tests ridden outside the plan (from the Library) don't count for FTP up, since only a planned session says which test was ridden. Match them by the workout ridden too? Owner: Douwe.
-- The classic climbs have both a route badge (a whole lap) and a summit achievement (the climb's segment). Keep both, or drop the summit? Owner: Douwe.
+- None open.
+
+### Decided
+
+- Rest days earn no XP: XP measures work, and the plan streak already rewards resting. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- A fitness test counts for FTP up whether planned or ridden from the Library, as long as the workout is a known test template. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- The classic climbs keep both their route badge (a whole lap) and their summit achievement (the climb itself). (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- A new level or badge is also said during the ride, as a calm ride announcement, in workouts too: it isn't a race moment. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- Past plan weeks are kept for good. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- The XP numbers and level curve stay as built. (confirmed by Douwe (delegated to the lead agent), 2026-12-28)
 
 ## Implementations
 
@@ -108,3 +119,4 @@ Disagreements and gaps:
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/Achievement.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/AchievementRules.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/Progression.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Progress/RideProgressWatch.swift`

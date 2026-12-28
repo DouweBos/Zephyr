@@ -28,10 +28,21 @@ extension ZephyrRideSession {
         }
     }
 
-    /// The race's moves and the KOM lines ahead, only when riding free: a workout keeps the eye on its intervals.
+    /// The race's moves and the KOM lines ahead only when riding free, so a workout keeps the eye on its intervals; a new
+    /// level or badge in any ride, through the same queue so lines never stack.
     func announce() {
-        guard !isInWorkout else { return announcement = nil }
-        announcer.observe(group: group, route: route, distance: distance, time: group.time)
+        if var watch = progressWatch {
+            for line in watch.update(seconds: recorder.seconds, riddenM: ridden, climbedM: climbed,
+                                     segmentIDs: segments.efforts.map(\.segmentID)) {
+                announcer.post(line, time: group.time)
+            }
+            progressWatch = watch
+        }
+        if isInWorkout {
+            announcer.quietRace(time: group.time)
+        } else {
+            announcer.observe(group: group, route: route, distance: distance, time: group.time)
+        }
         if announcer.current != announcement { announcement = announcer.current }
     }
 

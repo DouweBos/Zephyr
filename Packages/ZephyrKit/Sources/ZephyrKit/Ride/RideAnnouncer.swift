@@ -1,9 +1,9 @@
 import Foundation
 
-/// A line about the race round you in a free ride: a rider attacking, the breakaway going or being caught, a sprint
-/// starting, a KOM line coming up.
+/// A line about the race round you in a free ride (a rider attacking, the breakaway going or being caught, a sprint
+/// starting, a KOM line coming up), or about the rider's progress in any ride (a new level, a badge).
 nonisolated public struct RideAnnouncement: Hashable, Sendable {
-  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom }
+  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom, levelUp, badge }
 
   public let kind: Kind
   public let message: String
@@ -13,6 +13,9 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
     self.message = message
   }
 
+  /// A line about the race, said only when riding free.
+  public var isRace: Bool { kind != .levelUp && kind != .badge }
+
   public var symbol: String {
     switch kind {
     case .attack: "bolt.horizontal.fill"
@@ -20,6 +23,8 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
     case .caught: "person.3.fill"
     case .sprint: "flag.checkered"
     case .kom: "mountain.2.fill"
+    case .levelUp: "arrow.up.circle.fill"
+    case .badge: "checkmark.seal.fill"
     }
   }
 }
@@ -48,6 +53,23 @@ nonisolated public struct RideAnnouncer: Sendable {
   /// One second on, at `time` on the ride's clock: what the group and the road say now.
   public mutating func observe(group: GroupRide, route: Route, distance: Double, time: Double) {
     for announcement in news(group: group, route: route, distance: distance) { waiting.append((announcement, time)) }
+    advance(time: time)
+  }
+
+  /// A line from outside the race (the rider's progress), queued like any other so lines never stack.
+  public mutating func post(_ announcement: RideAnnouncement, time: Double) {
+    waiting.append((announcement, time))
+  }
+
+  /// In a workout: race lines go at once, shown or waiting; progress lines keep their turn.
+  public mutating func quietRace(time: Double) {
+    if current?.isRace == true { current = nil }
+    waiting.removeAll { $0.announcement.isRace }
+    advance(time: time)
+  }
+
+  /// The queue alone, without watching the race.
+  public mutating func advance(time: Double) {
     if current != nil, time - shownAt >= Self.showSeconds { current = nil }
     waiting.removeAll { time - $0.at > Self.staleSeconds }
     if current == nil, !waiting.isEmpty {

@@ -83,6 +83,8 @@ final class ZephyrRideSession {
     /// What the race round you is doing in a free ride, one calm line at a time.
     @ObservationIgnored var announcer = RideAnnouncer()
     var announcement: RideAnnouncement?
+    /// What the ride earns as it goes (a level, a badge), said through the announcer.
+    @ObservationIgnored var progressWatch: RideProgressWatch?
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
@@ -304,6 +306,7 @@ final class ZephyrRideSession {
         activity.distanceM = ridden
         activity.elevationM = climbed
         if freeRide == nil { activity.routeID = route.id }
+        activity.workoutID = workoutPart?.template.id
         activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
         if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
         if let part = workoutPart {

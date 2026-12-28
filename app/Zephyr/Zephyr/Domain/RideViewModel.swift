@@ -111,6 +111,7 @@ final class RideViewModel {
             suggestedFTP = test.ftp(from: recorder.power)
         }
         var activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
+        activity.workoutID = template.id
         compliance = tracker.compliance(actualTSS: activity.tss, plannedTSS: session?.plannedTSS ?? template.tss(for: .indoor),
                                         timeInZone: TrainingSummary.timeInZones(power: recorder.power, ftp: ftp))
         if session != nil { activity.compliance = compliance }
