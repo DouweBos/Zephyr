@@ -385,13 +385,21 @@ static func part_material(part: String, lamp: bool) -> Material:
 			leaf.set_shader_parameter("sway_height", 1.5)
 			return leaf
 		"rock":
-			return Look.pbr("rock_face_03", "2k", 4.0, true)
+			# Cooled to a weathered grey: the photo's tan reads pink in the sun on walls, quays and parapets.
+			return Look.pbr("rock_face_03", "2k", 2.0, true, Color(0.86, 0.97, 1.16))
 		"wall":
 			var plaster := Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.93, 0.88, 0.8))
 			plaster.vertex_color_use_as_albedo = true
 			return plaster
 		"roof":
-			return Look.pbr("clay_roof_tiles_02", "2k", 2.0, false)
+			var clay := ShaderMaterial.new()
+			clay.shader = load("res://shaders/clay.gdshader")
+			# Tiles on the slopes, brick courses on brick fronts, gable ends and chimneys rather than a flat colour.
+			for k in [["tiles", "clay_roof_tiles_02/clay_roof_tiles_02_%s_2k.jpg"], ["brick", "castle_brick_07/castle_brick_07_%s_1k.jpg"]]:
+				var base: String = PH + "textures/" + k[1]
+				clay.set_shader_parameter(k[0] + "_albedo", load(base % "diff"))
+				clay.set_shader_parameter(k[0] + "_normal", load(base % "nor_gl"))
+			return clay
 		"paint", "sprintPaint", "climbPaint":
 			# Segment signs and road markings, Theme.World's sign white, sprint green and climb red.
 			var p := StandardMaterial3D.new()
