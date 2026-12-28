@@ -51,4 +51,25 @@ struct TownSceneryTests {
             }
         }
     }
+
+    @Test func noHouseStandsOnTheBeach() {
+        // Every town within half a kilometre of the sea, from Havenmouth to North Bay.
+        let coastal = map.towns.filter { t in
+            stride(from: 0.0, to: 6.28, by: 0.4).contains { a in map.terrain(x: t.x + cos(a) * 500, y: t.y + sin(a) * 500) < 0 }
+        }
+        #expect(coastal.count >= 3)
+        // Not the street fronts or the harbours' warehouses: the Promenade's terrace and the quays face the sea on purpose.
+        var onBeach: [String] = []
+        for town in coastal {
+            for tile in tiles(round: town.x, town.y, reach: 250) {
+                for i in tile.instances where i.kind == .house && !Scenery.townHouses.contains(Int(i.variant))
+                    && Int(i.variant) != Scenery.warehouse {
+                    let p = position(i.transform)
+                    if Scenery.onTheShore(x: p.x, y: p.y, map: map) { onBeach.append("\(Int(p.x)), \(Int(p.y)) by \(town.name)") }
+                }
+            }
+        }
+        let count = onBeach.count, first = onBeach.prefix(5).joined(separator: "; ")
+        #expect(count == 0, "\(count) houses on the beach: \(first)")
+    }
 }

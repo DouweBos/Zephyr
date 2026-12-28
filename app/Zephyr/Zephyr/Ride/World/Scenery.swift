@@ -204,13 +204,21 @@ nonisolated enum Scenery {
                 let town = settlement(x: x, y: y)
                 guard town != nil || map.island(x: x, y: y)?.cover(x: x, y: y) == .village, !inTownCore(x: x, y: y) else { continue }
                 let h = map.terrain(x: x, y: y)
-                guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18, !nearLandmark(x: x, y: y) else { continue }
+                guard h > 1.5, slopeAt(x: x, y: y, h: h, map: map) < 0.18, !nearLandmark(x: x, y: y), !onTheShore(x: x, y: y, map: map)
+                else { continue }
                 let variant = scatteredHouse(town?.kind ?? .village, pick: pick)
                 let transform = place(x, y, map.height(x: x, y: y) - 0.3, turn: Float(road.heading) + .pi / 2, scale: 1)
                 out.place(.house, variant: variant, houses[variant], transform: transform)
             }
         }
         terraces(key, map: map, into: &out)
+    }
+
+    /// Within 45 m of the sea: the beach and the dune foot, where nobody builds a house.
+    static func onTheShore(x: Double, y: Double, map: WorldMap) -> Bool {
+        [(45.0, 0.0), (-45, 0), (0, 45), (0, -45), (32, 32), (-32, 32), (32, -32), (-32, -32)].contains { d in
+            map.terrain(x: x + d.0, y: y + d.1) < IslandTerrain.seaLevel + 0.4
+        }
     }
 
     /// Lamp posts and low stone walls along the village roads, on alternate sides, so the streets read as streets.
