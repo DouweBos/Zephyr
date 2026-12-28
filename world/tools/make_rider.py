@@ -31,6 +31,20 @@ VARIANTS = [
     dict(gender=1.0, age=0.5, muscle=1.0, weight=0.6, height=0.48, proportions=0.75),
 ]
 
+# Proportions measured from a commercial reference rider (spec/composites/zephyr-world.md): MakeHuman's arms, shoulders and
+# chest run long and broad for a cyclist, so every body is cut to its arm length (shoulder to wrist about 0.245 of
+# height), slimmed through the chest, hips and upper arms, and its thighs trimmed so the knee opens to 150 degrees.
+BODY = {"measure-upperarm-length-decr": 0.5, "measure-lowerarm-length-decr": 1.0, "measure-bust-circ-decr": 0.5,
+        "measure-waist-circ-decr": 0.2, "measure-hips-circ-decr": 0.6, "hip-scale-horiz-decr": 0.5,
+        "measure-upperarm-circ-decr": 1.0, "x-upperarm-muscle-decr": 0.3, "x-lowerarm-muscle-decr": 0.3,
+        "measure-upperleg-height-decr": 0.1}
+# The men's shoulders narrowed to about 0.17 of height, forearms and hands shortened; the woman's barely (x- is both sides).
+MEN = {"x-lowerarm-scale-horiz-decr": 0.6, "x-hand-scale-decr": 0.8, "measure-shoulder-dist-decr": 1.0,
+       "torso-vshape-decr": 0.5, "torso-scale-horiz-decr": 0.6}
+BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.2}), dict(MEN),
+          {"x-hand-scale-decr": 0.4, "measure-shoulder-dist-decr": 0.2, "x-lowerarm-scale-horiz-incr": 0.2},
+          dict(MEN, **{"torso-vshape-decr": 0.3})]
+
 # Each body's hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
 HAIR = ["short02", "short04", "ponytail01", "short01"]
 # Each body's frame size (the app's RiderAvatar.Build.frameScale, in step): its inseam over the climber's.
@@ -44,14 +58,19 @@ APP_BB = Vector((0, 0.27, 0.09))
 # The top of the right hood, where the palm rests (make_bike.py's hood, 21 cm out from the stem).
 HOOD_TOP = Vector((0.21, 0.905, -0.462))
 CRANK = 0.17
-# How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounds evenly above it.
+# How the lean is shared: the pelvis tips forward on the saddle and carries half, the spine rounding most at the top.
 PELVIS = 0.5
 # The head: eyes 30 degrees below level, looking up the road from under the helmet, most of the lift at the skull so
-# the neck stays short; the shoulders shrug up toward the ears, as riders' do on the hoods.
+# the neck stays short; the shoulders shrug up toward the ears and roll forward to the bars, so the head sits low
+# between them, as riders' do on the hoods.
 DOWN = 30
 NECK = 0.3
-SHRUG = 20
-SPINE = [0.1, 0.18, 0.22]
+SHRUG = 12
+PROTRACT = 25
+# How far each body's arms reach to the hoods, of their length: near straight with soft elbows (about 140 degrees).
+REACHES = [0.95, 0.95, 0.91, 0.94]
+REACH = [REACHES[0]]
+SPINE = [0.05, 0.15, 0.3]
 
 
 def sized(p):
@@ -76,10 +95,22 @@ def clear():
             coll.remove(block)
 
 
-def human(variant):
+def shape_body(body, i):
+    """The shared build plus this body's own, as weighted targets; both sides for the per-limb ones."""
+    for name, weight in list(BODY.items()) + list(BUILDS[i].items()):
+        for side in (["l-", "r-"] if name.startswith("x-") else [""]):
+            path = TargetService.target_full_path(side + name.removeprefix("x-"))
+            if path is None:
+                raise ValueError("no MakeHuman target " + name)
+            TargetService.load_target(body, path, weight=weight)
+
+
+def human(i, variant):
     macro = TargetService.get_default_macro_info_dict()
     macro.update(variant)
     body = HumanService.create_human(macro_detail_dict=macro)
+    # The build goes on before the rig, so its joints are fitted to the shortened arms and narrowed shoulders.
+    shape_body(body, i)
     rig = HumanService.add_builtin_rig(body, "game_engine")
     return body, rig
 
@@ -142,7 +173,8 @@ def lean(rig, total):
     rotate(rig, "neck_01", Vector((1, 0, 0)), -lift * NECK)
     rotate(rig, "head", Vector((1, 0, 0)), -lift * (1 - NECK))
     for side, sign in (("l", 1), ("r", -1)):
-        rotate(rig, "clavicle_" + side, Vector((0, 1, 0)), sign * SHRUG)
+        rotate(rig, "clavicle_" + side, Vector((0, 1, 0)), -sign * SHRUG)
+        rotate(rig, "clavicle_" + side, Vector((0, 0, 1)), -sign * PROTRACT)
 
 
 def grip(sign):
@@ -184,9 +216,9 @@ def orient(rig, name, along, across, first, second):
 
 
 def pose(rig):
-    # The torso leans until the arms reach the hoods with elbows bent near a right angle (78% of their length), as race
-    # photos show riders on the hoods, so each body finds its own position on the same bike.
-    best = min(range(20, 86), key=lambda deg: (lean(rig, deg), abs(reach(rig) - 0.78))[1])
+    # The torso leans until the arms reach the hoods at the body's REACHES, so each body finds its own position on the
+    # same bike.
+    best = min(range(20, 86), key=lambda deg: (lean(rig, deg), abs(reach(rig) - REACH[0]))[1])
     lean(rig, best)
     print("LEAN", best, round(reach(rig), 3))
 
@@ -324,8 +356,9 @@ def measure_head(body, rig):
 
 def build(i, variant):
     SIZE[0] = SIZES[i]
+    REACH[0] = REACHES[i]
     clear()
-    body, rig = human(variant)
+    body, rig = human(i, variant)
     # Everything below reads the mesh, so the body's shape (its macro targets) is made real first.
     bpy.context.view_layer.objects.active = body
     shape_face(body, i)
