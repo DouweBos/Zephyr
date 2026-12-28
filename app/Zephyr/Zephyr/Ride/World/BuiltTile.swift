@@ -7,6 +7,8 @@ import RealityKit
 
 nonisolated enum TilePart: CaseIterable, Sendable {
     case terrain, road, water, foliage, leaves, needles, conifer, trunk, rock, wall, iron, roof, glass, paint, sprintPaint, climbPaint
+    /// Lamp posts' globes, built here from their placements: pale glass by day, lit with the lamps at night.
+    case lamp
 
     /// Ground and road receive shadows but don't cast them; what stands on them does, near the rider.
     var isGround: Bool { self == .terrain || self == .road || self == .water }
@@ -30,7 +32,21 @@ nonisolated enum TilePart: CaseIterable, Sendable {
         case .paint: geometry.scenery.paint
         case .sprintPaint: geometry.scenery.sprintPaint
         case .climbPaint: geometry.scenery.climbPaint
+        case .lamp: Self.globes(geometry.scenery.instances)
         }
+    }
+
+    /// Where a lamp post's globe hangs in its own space (Scenery.lampPost), as Zephyr World lights it.
+    static let lampHead = SIMD3<Float>(1.5, 4.6, 0)
+
+    /// A glowing shell just over each lamp post's globe.
+    static func globes(_ instances: [SceneryInstance]) -> WorldMesh {
+        let globe = WorldMesh.ellipsoid(lampHead, radii: [0.16, 0.07, 0.16], rings: 4, segments: 8)
+        var mesh = WorldMesh()
+        for instance in instances where instance.kind == .lampPost {
+            mesh.append(globe, transform: instance.transform)
+        }
+        return mesh
     }
 }
 
@@ -44,6 +60,8 @@ struct BuiltTile: @unchecked Sendable {
     let key: TileKey
     let ground: TileMesh?
     let scenery: TileMesh?
+    /// Lamp globes in world space, for the lights lit nearest the camera at night.
+    var lamps: [SIMD3<Float>] = []
 
     /// Off the main actor, while riding.
     nonisolated static func make(_ geometry: TileGeometry) async -> BuiltTile {
@@ -53,7 +71,9 @@ struct BuiltTile: @unchecked Sendable {
             guard !group.0.isEmpty, let mesh = try? await MeshResource(from: group.0) else { return nil }
             return TileMesh(resource: mesh, parts: group.1)
         }
-        return BuiltTile(key: geometry.key, ground: await resource(ground), scenery: await resource(scenery))
+        var built = BuiltTile(key: geometry.key, ground: await resource(ground), scenery: await resource(scenery))
+        built.lamps = Self.lamps(geometry)
+        return built
     }
 
     /// At once, for previews and snapshots.
@@ -65,6 +85,14 @@ struct BuiltTile: @unchecked Sendable {
         key = geometry.key
         ground = resource(Self.descriptors(geometry, ground: true))
         scenery = resource(Self.descriptors(geometry, ground: false))
+        lamps = Self.lamps(geometry)
+    }
+
+    nonisolated static func lamps(_ geometry: TileGeometry) -> [SIMD3<Float>] {
+        geometry.scenery.instances.filter { $0.kind == .lampPost }.map {
+            let p = $0.transform * SIMD4(TilePart.lampHead, 1)
+            return SIMD3(p.x, p.y, p.z)
+        }
     }
 
     nonisolated init(key: TileKey, ground: TileMesh?, scenery: TileMesh?) {

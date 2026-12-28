@@ -24,6 +24,8 @@ final class WorldScene {
     /// The group as last drawn, for the names Zephyr World puts over it.
     private(set) var group: GroupRide?
     let materials = WorldMaterials()
+    /// Night lights and rain, which Zephyr World draws its own of.
+    let effects: WeatherEffects
     var cameraMode: CameraMode = .chase
     /// The rider's FTP, for telling a sprint from a hard effort; without it riders only stand on climbs.
     var ftp: Double?
@@ -36,6 +38,7 @@ final class WorldScene {
     var atmosphere = Atmosphere.afternoon
     var litAtmosphere: Atmosphere?
     private var tiles: [TileKey: Entity] = [:]
+    private var lamps: [TileKey: [SIMD3<Float>]] = [:]
     private var grass: [GrassKey: Entity] = [:]
     private var building: Set<TileKey> = []
     private var buildingGrass: Set<GrassKey> = []
@@ -50,6 +53,7 @@ final class WorldScene {
     /// `look` dresses the rider from their Garage; without one they ride in the standard kit.
     init(look: RiderLook? = nil) {
         avatar = RiderAvatar(kit: look.map(RiderAvatar.Kit.init(look:)) ?? RiderAvatar.Kit())
+        effects = WeatherEffects(material: materials.rain)
         camera.camera.fieldOfViewInDegrees = 56
         camera.camera.near = 0.15
         camera.camera.far = 40_000
@@ -68,6 +72,7 @@ final class WorldScene {
         root.addChild(pack.root)
         root.addChild(nameTags.root)
         root.addChild(sea())
+        root.addChild(effects.root)
         paintSky()
     }
 
@@ -84,13 +89,27 @@ final class WorldScene {
         return entity
     }
 
-    /// The sky's image is painted off the main actor, then becomes the dome's texture and the scene's light.
-    private func paintSky() {
-        let palette = SkyPainter.palette, sun = WorldMaterials.sunDirection
+    /// The sky's image is painted off the main actor, then becomes the dome's texture and the scene's light; painted
+    /// again when the clouds, fog or sun have moved enough to see (`relight`).
+    func paintSky() {
+        let palette = SkyPainter.palette, weather = skyWeather
+        paintedSky = weather
         Task.detached(priority: .userInitiated) {
-            guard let image = SkyPainter.image(width: 1536, height: 768, palette: palette, sun: sun) else { return }
-            await MainActor.run { [weak self] in self?.applySky(image) }
+            guard let image = SkyPainter.image(width: 1536, height: 768, palette: palette, sun: weather.sun,
+                                               clouds: weather.clouds, fog: weather.fog) else { return }
+            // An older painting finishing late doesn't replace a newer one.
+            await MainActor.run { [weak self] in
+                if self?.paintedSky == weather { self?.applySky(image) }
+            }
         }
+    }
+
+    /// The sky for the atmosphere now, at once, for stills.
+    func skyImage(width: Int, height: Int) -> CGImage? {
+        let weather = skyWeather
+        paintedSky = weather
+        return SkyPainter.image(width: width, height: height, palette: SkyPainter.palette, sun: weather.sun,
+                                clouds: weather.clouds, fog: weather.fog)
     }
 
     func applySky(_ image: CGImage) {
@@ -112,6 +131,7 @@ final class WorldScene {
 
     static let skyLight: Float = -1.6
     var skyMaterial: UnlitMaterial?
+    var paintedSky: SkyWeather?
 
     /// Moves everything to the rider's place on the road and the group round them; `dt` smooths the camera. Without a
     /// group (a still) the riders stand at their starting places.
@@ -173,6 +193,8 @@ final class WorldScene {
         }
         sky.position = current
         sun.position = position
+        effects.update(camera: current, forward: forward, lamps: lamps.values.flatMap { $0 }, rider: avatar.root)
+        for rider in riders { rider.light(effects.lights) }
     }
 
     // MARK: - Streaming
@@ -192,6 +214,7 @@ final class WorldScene {
         for key in tiles.keys where !wanted.contains(key) && !building.contains(where: { $0.level == key.level }) {
             tiles[key]?.removeFromParent()
             tiles[key] = nil
+            lamps[key] = nil
         }
 
         let wantedGrass = GrassKey.wanted(around: x, y)
@@ -228,6 +251,7 @@ final class WorldScene {
         root.addChild(entity)
         tiles[built.key]?.removeFromParent()
         tiles[built.key] = entity
+        lamps[built.key] = built.lamps.isEmpty ? nil : built.lamps
     }
 
     func installGrass(_ key: GrassKey, _ resource: MeshResource?) {

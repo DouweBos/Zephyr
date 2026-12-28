@@ -22,6 +22,10 @@ extension Theme {
         static let moonlight = Color(.worldMoonlight)
         static let nightSky = Color(.worldNightSky)
         static let overcast = Color(.worldOvercast)
+        /// Street lamps' sodium-warm light, a bike's white front light and its red rear light, at night.
+        static let lamp = Color(.worldLamp)
+        static let headlight = Color(.worldHeadlight)
+        static let rearLight = Color(.worldRearLight)
         static let jersey = Color(.worldJersey)
         static let skin = Color(.worldSkin)
         static let bibs = Color(.worldBibs)

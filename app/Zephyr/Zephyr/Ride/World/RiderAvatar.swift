@@ -18,6 +18,9 @@ final class RiderAvatar {
     private var shoes: [Entity] = []
     private var wheels: [Entity] = []
     private let crankArm = Entity()
+    /// A red rear light on the seatpost, lit with the lamps; it only glows, so it doesn't redden the rider's legs.
+    private let rearLight = ModelEntity(mesh: .generateSphere(radius: 0.024),
+                                        materials: [UnlitMaterial(color: .init(Theme.World.rearLight))])
     private var wheelAngle: Float = 0
 
     // The bike's geometry, metres.
@@ -112,6 +115,10 @@ final class RiderAvatar {
         let bodyPiece = add(body, Self.model(body))
         bodyPiece.position = Self.sizePivot * (1 - frameScale)
         bodyPiece.scale = SIMD3(repeating: frameScale)
+        rearLight.position = Self.rearLightPosition
+        rearLight.components.set(DynamicLightShadowComponent(castsShadow: false))
+        rearLight.isEnabled = false
+        bodyPiece.addChild(rearLight)
         let wheel = [(Self.tyreMesh(), dark), (Self.rimAndSpokes(), metal), (Self.rotor(), metal)]
         for (axle, parts) in [(Self.rearAxle, wheel + [(Self.cassette(), metal)]), (Self.frontAxle, wheel)] {
             let entity = add(parts, Self.model(parts))
@@ -188,6 +195,14 @@ final class RiderAvatar {
         material.metallic = .init(floatLiteral: surface.metallic)
         material.clearcoat = .init(floatLiteral: surface.clearcoat)
         return material
+    }
+
+    /// Under the saddle, on the back of the seatpost.
+    nonisolated static let rearLightPosition = SIMD3<Float>(0, 0.86, 0.29)
+
+    /// Turns the rear light on from dusk to dawn (`lights` 0 by day, 1 at night).
+    func light(_ lights: Float) {
+        rearLight.isEnabled = lights > 0.05
     }
 
     /// Rolls rider and bike about the line the tyres touch the road along, `angle` radians to the left; after `look(at:)`.

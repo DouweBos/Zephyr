@@ -11,7 +11,9 @@ using namespace metal;
 
 namespace Paint {
 constant int grass = 0, grassDry = 1, field = 2, dirt = 3, sand = 4, rock = 5, snow = 6, road = 7, roadLine = 8,
-             lane = 9, water = 10, waterShallow = 11, haze = 12, foliage = 13, foliageLight = 14, conifer = 15, brick = 16, count = 17;
+             lane = 9, water = 10, waterShallow = 11, haze = 12, foliage = 13, foliageLight = 14, conifer = 15, brick = 16,
+             // Rewritten with the atmosphere (AirAndWeather): the horizon's air, then the weather and what's falling.
+             air = 17, weather = 18, falling = 19, count = 20;
 }
 
 constexpr sampler paletteSampler(filter::nearest, address::clamp_to_edge);
@@ -33,6 +35,9 @@ static float3 unpackNormal(texture2d<half> map, float2 uv) {
 static half3 paint(realitykit::surface_parameters params, int index) {
     return params.textures().custom().sample(paletteSampler, float2((float(index) + 0.5) / float(Paint::count), 0.5)).rgb;
 }
+
+/// x: extra fog (share of AirAndWeather.fogRange), y: wetness, z: the lamps.
+static float3 weatherNow(realitykit::surface_parameters params) { return float3(paint(params, Paint::weather)); }
 
 static float hash21(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -57,15 +62,17 @@ static float fbm(float2 p) {
 }
 
 /// Aerial perspective: far surfaces fade into the horizon's haze. Haze is emitted so it matches the unlit sky.
+/// Fog and rain thicken it, in the colour of the sky's horizon now (dark at night, grey under cloud).
 static void finish(realitykit::surface_parameters params, half3 base, half roughness, half3 glow = half3(0.0h)) {
     float3 wp = params.geometry().world_position();
     float4 vp = params.uniforms().world_to_view() * float4(wp, 1.0);
     float distance = length(vp.xyz);
-    float fog = clamp(1.0 - exp(-distance * 0.00022), 0.0, 0.92);
+    float thick = weatherNow(params).x;
+    float fog = clamp(1.0 - exp(-distance * (0.00022 + thick * 0.0045)), 0.0, mix(0.92, 0.985, thick));
     // Thinner haze high up, so peaks stand out against the sky.
     fog *= clamp(1.15 - wp.y * 0.0004, 0.45, 1.0);
     params.surface().set_base_color(base * half(1.0 - fog));
-    params.surface().set_emissive_color(paint(params, Paint::haze) * half(fog * 0.95) + glow * half(1.0 - fog));
+    params.surface().set_emissive_color(paint(params, Paint::air) * half(fog * 0.95) + glow * half(1.0 - fog));
     params.surface().set_roughness(roughness);
 }
 
@@ -77,6 +84,22 @@ static half3 meadow(realitykit::surface_parameters params, float2 p) {
     float alpine = smoothstep(950.0, 1250.0, params.geometry().world_position().y);
     color = mix(color, paint(params, Paint::grass) * half3(0.86h, 0.92h, 0.9h), half(alpine * 0.8));
     return color * half(0.84 + 0.3 * mid);
+}
+
+/// Rain on the ground, as Zephyr World's weather.gdshaderinc: wet surfaces darken and turn glossy, and on sealed ground
+/// (`porous` 0) puddles gather in the dips and lie flat and mirror-like. `porous` 1 for grass and earth.
+static void wetGround(realitykit::surface_parameters params, float2 p, float porous, thread half3 &color,
+                      thread half &roughness, thread float3 &relief) {
+    float wet = weatherNow(params).y;
+    if (wet < 0.002) return;
+    color *= half(mix(1.0, mix(0.58, 0.8, porous), wet));
+    roughness = half(mix(float(roughness), mix(0.16, 0.6, porous), wet));
+    relief = normalize(mix(relief, float3(0, 0, 1), wet * (1.0 - porous) * 0.5));
+    float dips = vnoise(p * 0.22) * 0.65 + vnoise(p * 0.9 + 3.7) * 0.35;
+    float puddle = smoothstep(0.6, 0.66, dips + wet * 0.08 - porous * 0.3) * smoothstep(0.4, 1.0, wet);
+    color = mix(color, color * 0.55h, half(puddle));
+    roughness = mix(roughness, 0.02h, half(puddle));
+    relief = normalize(mix(relief, float3(0, 0, 1), puddle));
 }
 
 /// uv0: x is metres to the nearest road, y how much the ground is polder (0 to 1), or on a climb island
@@ -150,7 +173,10 @@ void terrainSurface(realitykit::surface_parameters params) {
     color = mix(color, paint(params, Paint::dirt) * ground, half(smoothstep(7.8, 6.9, roadside)));
     color *= half(mix(0.86, 1.0, smoothstep(6.9, 10.0, roadside)));
 
-    finish(params, color, 0.95h);
+    half roughness = 0.95h;
+    float3 flat = float3(0, 0, 1);
+    wetGround(params, p, 1.0, color, roughness, flat);
+    finish(params, color, roughness);
 }
 
 /// The other surfaces over the carriageway, from the palette: setts and klinkers in their bonds with dark joints, gravel
@@ -300,6 +326,8 @@ void roadSurface(realitykit::surface_parameters params) {
         color = mix(color, mix(grit, paint(params, Paint::grassDry) * 0.8h, half(tufts * 0.6)), half(verge));
         relief = normalize(mix(relief, float3(0, 0, 1), verge));
     }
+    // Gravel and the marsh's planks soak the rain up more than sealed asphalt and stone.
+    wetGround(params, wp.xz, kind == 3 || kind == 5 ? 0.6 : 0.0, color, roughness, relief);
     params.surface().set_normal(relief);
     finish(params, color, roughness);
 }
@@ -399,7 +427,7 @@ void glassSurface(realitykit::surface_parameters params) {
     float3 n = normalize(params.geometry().normal());
     float3 v = normalize(wp - eye);
     float3 r = reflect(v, n);
-    half3 haze = paint(params, Paint::haze);
+    half3 haze = paint(params, Paint::air);
     half3 sky = mix(haze * 0.8h, haze * half3(0.35h, 0.5h, 0.85h), half(smoothstep(0.0, 0.4, r.y)));
     // Level reflections catch the trees and houses across the road, darker than the sky over them.
     half3 seen = mix(paint(params, Paint::foliage) * 0.35h, sky, half(smoothstep(0.08, 0.45, r.y)));
@@ -408,7 +436,45 @@ void glassSurface(realitykit::surface_parameters params) {
     float room = 0.6 + 0.4 * fract(wp.y * 0.77);
     // The sky's reflection is drawn here, so the light's own stays faint.
     params.surface().set_specular(0.12h);
-    finish(params, half3(c.rgb) * half(room), half(c.a), seen * half(0.12 + 0.55 * fresnel));
+    // Once the lamps are on, about half the windows of each house glow warm, picked by where the pane is.
+    float2 pane = floor(wp.xz * 0.7) + floor(wp.y * 0.55) * 17.0;
+    float lit = step(0.5, hash21(pane)) * weatherNow(params).z;
+    half3 window = half3(1.0h, 0.7h, 0.4h) * half((1.6 + 1.2 * hash21(pane + 3.1)) * lit);
+    finish(params, half3(c.rgb) * half(room), half(c.a), seen * half(0.12 + 0.55 * fresnel) + window);
+}
+
+/// A lamp post's globe: pale frosted glass by day, a warm glow from dusk to dawn.
+[[visible]]
+void lampSurface(realitykit::surface_parameters params) {
+    float lights = weatherNow(params).z;
+    params.surface().set_base_color(half3(0.9h, 0.88h, 0.82h) * half(1.0 - lights));
+    params.surface().set_roughness(0.4h);
+    params.surface().set_emissive_color(half3(1.0h, 0.78h, 0.5h) * half(4.0 * lights));
+}
+
+/// Rain streaks round the camera (RainCurtain), fading in with the rain and lit by the air they fall through.
+/// uv0: x across the streak, y down it.
+[[visible]]
+void rainSurface(realitykit::surface_parameters params) {
+    float rain = float(paint(params, Paint::falling).x);
+    float2 uv = fract(params.geometry().uv0());
+    float streak = (1.0 - abs(uv.x * 2.0 - 1.0)) * smoothstep(0.0, 0.3, uv.y) * smoothstep(1.0, 0.6, uv.y);
+    half3 air = paint(params, Paint::air);
+    params.surface().set_base_color(half3(0.0h));
+    params.surface().set_emissive_color(mix(air, half3(1.0h), 0.35h) * 0.9h + half3(0.08h));
+    params.surface().set_roughness(1.0h);
+    params.surface().set_opacity(half(streak * rain * 0.4));
+}
+
+/// Each streak falls through the curtain's 16 m and wraps to the top on its own clock, slanted by the wind.
+/// uv0.y packs the streak's seed above its coordinate (times 2).
+[[visible]]
+void rainFall(realitykit::geometry_parameters params) {
+    float t = params.uniforms().time();
+    float seed = floor(params.geometry().uv0().y / 2.0) / 997.0;
+    float drop = fract(seed * 7.31 + t * 9.0 / 16.0) * 16.0;
+    float wind = params.uniforms().custom_parameter().x;
+    params.geometry().set_world_position_offset(float3(drop * wind * 0.35, -drop, drop * wind * 0.2));
 }
 
 /// A photo sampled from three sides by world position, `scale` metres to a repeat; the grain runs along y.

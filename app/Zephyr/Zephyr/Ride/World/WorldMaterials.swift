@@ -32,13 +32,18 @@ final class WorldMaterials {
     let paint: any RealityKit.Material
     let sprintPaint: any RealityKit.Material
     let climbPaint: any RealityKit.Material
+    let lamp: any RealityKit.Material
+    let rain: any RealityKit.Material
+    /// Shared by every shader: rewriting its atmosphere texels relights the whole world in one upload.
+    let palette: TextureResource?
 
     /// Where the sunlight comes from (towards the sun), shared by the light, the sky and the shadows: low, about 20°,
     /// so shadows run long across the road as in late afternoon.
     nonisolated static let sunDirection = simd_normalize(SIMD3<Float>(-0.62, 0.34, 0.7))
 
     init() {
-        let make = MaterialMaker(library: MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(), palette: Self.paletteTexture())
+        palette = Self.paletteTexture()
+        let make = MaterialMaker(library: MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(), palette: palette)
         // Photoscanned detail (Poly Haven, CC0) under the palette: the shaders sample these slots themselves.
         terrain = make.custom("terrainSurface", fallback: Theme.World.paint(.grass)) { material in
             material.baseColor.texture = Self.photo("ground_diff")
@@ -73,6 +78,11 @@ final class WorldMaterials {
         paint = make.solid(Theme.World.signWhite, roughness: 0.6)
         sprintPaint = make.solid(Theme.World.sprint, roughness: 0.6)
         climbPaint = make.solid(Theme.World.climb, roughness: 0.6)
+        lamp = make.custom("lampSurface", fallback: Theme.World.sun)
+        rain = make.custom("rainSurface", modifier: "rainFall", fallback: Theme.World.overcast) {
+            $0.blending = .transparent(opacity: .init(floatLiteral: 1))
+            $0.faceCulling = .none
+        }
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -94,6 +104,7 @@ final class WorldMaterials {
         case .paint: paint
         case .sprintPaint: sprintPaint
         case .climbPaint: climbPaint
+        case .lamp: lamp
         }
     }
 
@@ -131,17 +142,32 @@ final class WorldMaterials {
         return .init(texture)
     }
 
-    /// One texel per paint, in WorldPaint order.
-    static func paletteTexture() -> TextureResource? {
-        let paints = WorldPaint.allCases
+    /// One texel per paint, in WorldPaint order, then the air and the weather (World.metal's Paint::air, ::weather).
+    static func paletteImage(_ air: AirAndWeather = .clear) -> CGImage? {
         var bytes = [UInt8]()
-        for paint in paints {
+        for paint in WorldPaint.allCases {
             let c = Theme.World.paint(paint).resolve(in: EnvironmentValues())
-            bytes += [c.red, c.green, c.blue].map { UInt8(max(0, min(255, ($0 * 255).rounded()))) } + [255]
+            bytes += [c.red, c.green, c.blue].map(byte) + [255]
         }
-        guard let image = rgbaImageNonisolated(bytes, width: paints.count, height: 1) else { return nil }
-        return try? TextureResource(image: image, options: .init(semantic: .color))
+        bytes += [air.air.x, air.air.y, air.air.z].map(byte) + [255]
+        // Sampled through the sRGB curve: encoded so the shader reads the values back linear.
+        for texel in [air.weather, air.falling] {
+            bytes += [texel.x, texel.y, texel.z].map { byte(AirAndWeather.encode($0)) } + [255]
+        }
+        return rgbaImageNonisolated(bytes, width: WorldPaint.allCases.count + 3, height: 1)
     }
+
+    static func paletteTexture() -> TextureResource? {
+        paletteImage().flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
+    }
+
+    /// Rewrites the air and weather every surface reads.
+    func apply(_ air: AirAndWeather) {
+        guard let palette, let image = Self.paletteImage(air) else { return }
+        try? palette.replace(withImage: image, options: .init(semantic: .color))
+    }
+
+    private static func byte(_ value: Float) -> UInt8 { UInt8(max(0, min(255, (value * 255).rounded()))) }
 }
 
 /// Builds the world's materials on its shader library and palette.
@@ -149,12 +175,12 @@ private struct MaterialMaker {
     let library: (any MTLLibrary)?
     let palette: TextureResource?
 
-    func custom(_ shader: String, sway: Bool = false, value: SIMD4<Float> = .zero, fallback: Color,
+    func custom(_ shader: String, sway: Bool = false, modifier: String? = nil, value: SIMD4<Float> = .zero, fallback: Color,
                 doubleSided: Bool = false, textures: (inout CustomMaterial) -> Void = { _ in }) -> any RealityKit.Material {
         guard let library, let palette else { return SimpleMaterial(color: .init(fallback), isMetallic: false) }
         do {
             let surface = CustomMaterial.SurfaceShader(named: shader, in: library)
-            let modifier = sway ? CustomMaterial.GeometryModifier(named: "windSway", in: library) : nil
+            let modifier = (modifier ?? (sway ? "windSway" : nil)).map { CustomMaterial.GeometryModifier(named: $0, in: library) }
             var material = try CustomMaterial(surfaceShader: surface, geometryModifier: modifier, lightingModel: .lit)
             material.custom.texture = .init(palette)
             material.custom.value = value
@@ -201,14 +227,17 @@ nonisolated enum SkyPainter {
         return Palette(zenith: rgb(Theme.World.sky), haze: rgb(Theme.World.paint(.haze)), sun: rgb(Theme.World.sun))
     }
 
-    static func image(width: Int, height: Int, palette: Palette, sun: SIMD3<Float>) -> CGImage? {
+    /// `clouds` and `fog` as WeatherConditions': fair-weather cumulus at 0.12 closing to a grey deck at 1, and fog
+    /// greying the lower sky as Zephyr World's does.
+    static func image(width: Int, height: Int, palette: Palette, sun: SIMD3<Float>, clouds: Float = 0.12,
+                      fog: Float = 0) -> CGImage? {
         var bytes = [UInt8](repeating: 255, count: width * height * 4)
         for row in 0..<height {
             let lat = (0.5 - (Float(row) + 0.5) / Float(height)) * .pi
             for column in 0..<width {
                 let lon = (Float(column) + 0.5) / Float(width) * 2 * .pi
                 let dir = SIMD3(cos(lon) * cos(lat), sin(lat), sin(lon) * cos(lat))
-                let c = color(dir, palette: palette, sun: sun)
+                let c = color(dir, palette: palette, sun: sun, clouds: clouds, fog: fog)
                 let k = (row * width + column) * 4
                 bytes[k] = UInt8(max(0, min(255, c.x * 255)))
                 bytes[k + 1] = UInt8(max(0, min(255, c.y * 255)))
@@ -218,27 +247,38 @@ nonisolated enum SkyPainter {
         return WorldMaterials.rgbaImageNonisolated(bytes, width: width, height: height)
     }
 
-    static func color(_ dir: SIMD3<Float>, palette: Palette, sun: SIMD3<Float>) -> SIMD3<Float> {
+    static func color(_ dir: SIMD3<Float>, palette: Palette, sun: SIMD3<Float>, clouds: Float = 0.12,
+                      fog: Float = 0) -> SIMD3<Float> {
         let e = dir.y
+        // How far past fair weather: 0 at the clear sky's few clouds, 1 under a full deck.
+        let deck = max(0, min(1, (clouds - 0.12) / 0.88))
+        let grey = SIMD3<Float>(repeating: simd_dot(palette.haze, SIMD3(0.3, 0.59, 0.11))) * 0.95
         var sky: SIMD3<Float>
         if e < 0 {
             sky = palette.haze * (0.92 - min(0.25, -e * 0.6))
         } else {
             sky = simd_mix(palette.haze, palette.zenith, SIMD3(repeating: pow(e, 0.5)))
         }
+        sky = simd_mix(sky, grey, SIMD3(repeating: deck * deck))
         let toSun = max(0, simd_dot(dir, sun))
-        sky += palette.sun * (pow(toSun, 8) * 0.25 + pow(toSun, 60) * 0.35)
+        let clear = 1 - deck
+        sky += palette.sun * (pow(toSun, 8) * 0.25 + pow(toSun, 60) * 0.35) * clear
         if e > 0.015 {
-            // Clouds on a plane overhead, thinning towards the horizon where they would crowd together.
+            // Clouds on a plane overhead, thinning towards the horizon where they would crowd together; more of them,
+            // and greyer, as the sky closes over.
             let p = SIMD2(dir.x, dir.z) / (e + 0.12) * 1.6
             let n = Float(Noise.fbm(Double(p.x), Double(p.y), octaves: 5, seed: 77))
-            let cover = smoothstep(0.18, 0.5, Double(n)) * smoothstep(0.015, 0.2, Double(e))
+            let low = Double(0.18 - deck * 0.55)
+            let cover = smoothstep(low, low + 0.32 - Double(deck) * 0.12, Double(n)) * smoothstep(0.015, 0.2, Double(e))
             let lit = simd_mix(palette.haze * 0.92, simd_mix(SIMD3(repeating: 1), palette.sun, SIMD3(repeating: 0.3)),
-                               SIMD3(repeating: 0.55 + 0.45 * toSun))
-            sky = simd_mix(sky, lit, SIMD3(repeating: Float(cover) * 0.9))
+                               SIMD3(repeating: (0.55 + 0.45 * toSun) * clear))
+            let shade = simd_mix(lit, grey * (0.78 + 0.25 * n), SIMD3(repeating: deck))
+            sky = simd_mix(sky, shade, SIMD3(repeating: Float(cover) * (0.9 + 0.1 * deck)))
         }
-        sky += palette.sun * pow(toSun, 2500) * 3
-        return sky
+        sky += palette.sun * pow(toSun, 2500) * 3 * clear * clear
+        // Fog greys the sky from the horizon up.
+        let low = 1 - Float(smoothstep(-0.05, 0.6, Double(e)))
+        return simd_mix(sky, grey * 1.05, SIMD3(repeating: fog * (0.35 + 0.6 * low)))
     }
 }
 

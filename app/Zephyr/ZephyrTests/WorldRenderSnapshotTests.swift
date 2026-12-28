@@ -176,8 +176,7 @@ struct WorldRenderSnapshotTests {
     // MARK: Rendering
 
     static func render(_ scene: WorldScene, width: Int = 1600, height: Int = 900) async throws -> CGImage {
-        let palette = SkyPainter.palette
-        if let sky = SkyPainter.image(width: 512, height: 256, palette: palette, sun: WorldMaterials.sunDirection) {
+        if let sky = scene.skyImage(width: 512, height: 256) {
             scene.applySky(sky)
         }
         return try await render(scene.root, camera: scene.camera, width: width, height: height)

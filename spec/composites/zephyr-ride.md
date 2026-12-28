@@ -153,8 +153,8 @@ Status: observed
 | In the wind | The group card shows no draft badge |
 | iPhone connected | A small "iPhone" chip in the controls; the iPhone shows the remote |
 | Finished | Summary; saved or discarded |
-| Night | Stars, moonlight, lamps and lit windows; each rider's front and rear lights on (Zephyr World); the built-in world dims, its sky turning night blue (observed) |
-| Rain | Rain and wet roads in Zephyr World, the sound of rain; the built-in world's sky greys (observed) |
+| Night | Stars, moonlight, lamps and lit windows; each rider's front and rear lights on (Zephyr World); the built-in world dims, its sky turning night blue and the distance going dark, about half the windows lit warm, lamp globes glowing and the six lamps nearest the camera casting light, your front light's beam down the road and every rider's red rear light (observed) |
+| Rain | Rain and wet roads in Zephyr World, the sound of rain; in the built-in world the sky closes over grey, streaks fall round the camera, fog thickens and roads darken, gloss and pool (observed) |
 | Muted | The conditions button shows a slashed speaker; no ride sound (observed) |
 
 ## Rules
@@ -224,6 +224,7 @@ Status: observed
 - [iPhone] Given the Mac's saved ride earned a level or a badge, when the remote shows the finished ride, then it leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up` (observed)
 - [iPhone] Given the remote, when messages cross the network, then each is length-prefixed JSON, split or joined however the bytes arrive, and an oversized one closes the connection. test `RideRemoteTests.swift#messagesSurviveTheStreamInAnyPieces`, test `RideRemoteTests.swift#aBrokenStreamIsRefused`
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network
+- [Mac] [iPad] Given the built-in world, when the hour or the weather changes, then distant land fades into the sky's own horizon colour (dark at night, grey under cloud), fog and rain thicken that haze, the sky is repainted with the clouds, fog and sun of the hour, wet ground darkens and turns glossy with puddles on sealed roads, and at night windows, lamp globes, the nearest lamps' light, your front light and every rider's rear light come on; rain falls round the camera. test `WorldWeatherTests.swift#theAirFollowsTheHourAndTheWeather`, test `WorldWeatherTests.swift#atNightTheLampsNearestTheCameraAndTheRidersLightsComeOn`, test `WorldWeatherTests.swift#lampPostsCarryAGlobeEach`, test `WorldWeatherTests.swift#rainIsOneMeshOfStreaksRoundTheCamera`; stills `scene-weather-*` and `scene-village-*` from test `WorldWeatherTests.swift#stills` (observed)
 - [Mac] Given the world's assets, when the snapshot tests run, then the island map, each route over it with its profile, the rider, the scenery models and the road at nineteen places (one a hairpin; cobbles, bricks, the boardwalk and gravel from behind and the side; the harbour, Fort Street, the Chapel Wall, a vineyard lane, Beacon Hill, North Bay and a polder corner) render to `build/snapshots/world/` for inspection, the 3D ones by RealityKit with the real shaders. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`, test `WorldRenderSnapshotTests.swift#scene`, test `WorldRenderSnapshotTests.swift#rider`, test `WorldRenderSnapshotTests.swift#sceneryModels`
 
 
@@ -269,6 +270,7 @@ Status: observed
 - **iPhone:** remote and second screen over the local network (Bonjour `_zephyr-ride._tcp` + Network framework, peer to peer, no server, no account). It looks for a Mac only while in the foreground; the first look asks for local network access. Starting a workout from the iPhone with no Mac around opens the existing indoor ride. The remote's renders land in `build/snapshots/world/remote-*.png`.
 - **iPhone remote and the minimap:** the remote has no minimap: its status carries the distance but not the route, and a free ride's road can't be rebuilt from it. (observed)
 - **iPad:** the remote, like the iPhone; a later version could render the world.
+- **Built-in world (iPhone, iPad, and the Mac without Zephyr World):** RealityKit has no post-process fog, volumetrics or bloom and only a handful of dynamic lights, so its approximations are: haze and fog in every World.metal surface shader, reading the hour's air and weather from the shared palette texture (one upload relights the world); the sky an equirectangular painting (gradient, sun and a cloud layer, repainted when clouds, fog or sun move) that is also the image-based light; six pooled point lights for the lamps nearest the camera, the rest glowing only; rain as one mesh of streak cards falling in a geometry modifier rather than particles, so it's one draw call and renders deterministically in stills; rear lights unlit rather than lights. (observed)
 
 ## Conformance
 
@@ -278,7 +280,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Aeolia, the classic climb islands, free ride and named loops |
 | iPhone   | Leads      | Remote over the local network |
-| iPad     | Unverified | Remote, as the iPhone |
+| iPad     | Unverified | Remote, as the iPhone; rides the built-in world, its night and weather shared with the Mac's fallback (observed) |
 
 ## Open questions
 
@@ -293,6 +295,6 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/`, `app/Zephyr/Zephyr/Ride/RideWorkoutPicker.swift`, `app/Zephyr/Zephyr/Ride/ZephyrRideSession+Workouts.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/TrainerHandover.swift`, `app/Zephyr/Zephyr/Components/SegmentViews.swift`, `app/Zephyr/Zephyr/Ride/World/`, `app/Zephyr/Zephyr/Components/ElevationProfileView.swift`, `app/Zephyr/Zephyr/Components/RoadSurfaceViews.swift`, `app/Zephyr/Zephyr/Components/RiderListCard.swift`, `app/Zephyr/Zephyr/Components/PacePartnerPicker.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/ComplianceSummaryView.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+World.swift`
-- Mac, iPad: `app/Zephyr/Zephyr/Ride/RideConditions.swift`, `app/Zephyr/Zephyr/Ride/RideSound.swift`, `app/Zephyr/Zephyr/Ride/WorldScene+Atmosphere.swift`, `app/Zephyr/Zephyr/Components/RideConditionsMenu.swift`
+- Mac, iPad: `app/Zephyr/Zephyr/Ride/RideConditions.swift`, `app/Zephyr/Zephyr/Ride/RideSound.swift`, `app/Zephyr/Zephyr/Ride/WorldScene+Atmosphere.swift`, `app/Zephyr/Zephyr/Ride/World/AirAndWeather.swift`, `app/Zephyr/Zephyr/Ride/World/WeatherEffects.swift`, `app/Zephyr/Zephyr/Components/RideConditionsMenu.swift`
 - Engine: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/WorldClock.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/WorldWeather.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Atmosphere.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/Soundscape.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SoundSynth.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SynthVoices.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/SoundRecordings.swift`, `app/Zephyr/Zephyr/Ride/Sounds/`, `scripts/ride-sounds.py`
 - iPhone/iPad: `app/Zephyr/Zephyr/Ride/Remote/`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`
