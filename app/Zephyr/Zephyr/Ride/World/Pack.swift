@@ -74,7 +74,8 @@ final class Pack {
             riders[k].lean.update(speed: bot.speed, curvature: route.curvature(at: bot.distance), dt: Double(dt))
             rider.avatar.lean(riders[k].lean.angle)
             riders[k].crank += Float(bot.cadence / 60 * 2 * .pi) * dt
-            rider.avatar.pedal(crank: riders[k].crank, speed: Float(bot.speed), dt: dt)
+            rider.avatar.pedal(crank: riders[k].crank, speed: Float(bot.speed), dt: dt,
+                               standing: Float(riders[k].posture.standing), sprint: Float(riders[k].posture.sprint))
             riders[k].posture.update(grade: route.smoothedGrade(at: bot.distance, ahead: 30), cadence: bot.cadence,
                                      power: bot.power, ftp: bot.ftp, dt: Double(dt))
         }

@@ -22,6 +22,11 @@ final class RiderAvatar {
     private let rearLight = ModelEntity(mesh: .generateSphere(radius: 0.024),
                                         materials: [UnlitMaterial(color: .init(Theme.World.rearLight))])
     private var wheelAngle: Float = 0
+    /// Zephyr World's body and bike, worn near the camera when the app carries them.
+    var dressed: Dressed?
+    /// The body piece where it rests, and the swing of the whole bike under a standing rider this frame.
+    private var bodyRest = Transform()
+    private(set) var rock = matrix_identity_float4x4
 
     // The bike's geometry, metres.
     nonisolated static let wheelRadius: Float = 0.34
@@ -138,7 +143,16 @@ final class RiderAvatar {
             shins.append(add(shin, models[1].clone(recursive: false)))
             shoes.append(add(shoe, models[2].clone(recursive: false)))
         }
+        bodyRest = bodyPiece.transform
+        dressed = dress(kit: kit)
+        showDetail()
         pedal(crank: 0, speed: 0, dt: 0)
+    }
+
+    /// Each piece's transform in world space as if the bike didn't swing, for Zephyr World, which swings it itself.
+    var linkPieces: [simd_float4x4] {
+        let unrock = root.transformMatrix(relativeTo: nil) * rock.inverse
+        return pieces.map { unrock * $0.entity.transformMatrix(relativeTo: root) }
     }
 
     @discardableResult
@@ -166,15 +180,24 @@ final class RiderAvatar {
     var farMaterial: (any RealityKit.Material)?
     private(set) var isNear = true
 
-    /// Swaps every piece to its full meshes and materials, or to one clustered mesh painted from a strip of colours.
+    /// Swaps every piece to its full meshes and materials (or Zephyr World's body and bike), or to one clustered mesh
+    /// painted from a strip of colours.
     func detail(near: Bool) {
         guard near != isNear else { return }
         isNear = near
-        let far = near ? nil : (farMaterial ?? makeFarMaterial())
+        showDetail()
+    }
+
+    private func showDetail() {
+        let far = isNear ? nil : (farMaterial ?? makeFarMaterial())
         for d in details {
-            d.model.model?.mesh = near ? d.near : d.far
-            d.model.model?.materials = far.map { [$0] } ?? d.nearMaterials
+            if isNear, dressed != nil {
+                d.model.model = nil
+            } else {
+                d.model.model = ModelComponent(mesh: isNear ? d.near : d.far, materials: far.map { [$0] } ?? d.nearMaterials)
+            }
         }
+        dressed?.parts.forEach { $0.isEnabled = isNear }
     }
 
     /// Fabric has sheen, the helmet and shoes a lacquered shell.
@@ -239,11 +262,16 @@ final class RiderAvatar {
         root.orientation *= simd_quatf(angle: Float(angle), axis: [0, 0, 1])
     }
 
-    /// Turns the cranks and the wheels; the legs follow the pedals with a two-bone knee bent forward.
-    func pedal(crank: Float, speed: Float, dt: Float) {
+    /// Turns the cranks and the wheels; the legs follow the pedals with a two-bone knee bent forward. Out of the saddle
+    /// (`standing`, `sprint` from 0 to 1) the bike swings under the rider, and a dressed rider's body follows the pedals.
+    func pedal(crank: Float, speed: Float, dt: Float, standing: Float = 0, sprint: Float = 0) {
+        var legs: [RiderPose.Leg] = []
         wheelAngle -= speed / Self.wheelRadius * dt
-        for wheel in wheels { wheel.orientation = simd_quatf(angle: wheelAngle, axis: [1, 0, 0]) }
-        crankArm.orientation = simd_quatf(angle: -crank, axis: [1, 0, 0])
+        for (wheel, axle) in zip(wheels, [Self.rearAxle, Self.frontAxle]) {
+            wheel.transform = Transform(rotation: simd_quatf(angle: wheelAngle, axis: [1, 0, 0]), translation: sized(axle))
+        }
+        crankArm.transform = Transform(scale: SIMD3(repeating: frameScale), rotation: simd_quatf(angle: -crank, axis: [1, 0, 0]),
+                                       translation: sized(Self.bottomBracket))
         for leg in 0..<2 {
             let angle = crank + Float(leg) * .pi
             let x: Float = leg == 0 ? 0.1 : -0.1
@@ -265,7 +293,13 @@ final class RiderAvatar {
             shoes[leg].position = sized(pedalPoint + SIMD3(0, 0.03, 0))
             shoes[leg].orientation = simd_quatf(angle: 0.25 - 0.2 * sin(angle), axis: [1, 0, 0])
             for piece in [thighs[leg], shins[leg], shoes[leg]] { piece.scale = SIMD3(repeating: frameScale) }
+            legs.append(.init(hip: sized(hip), knee: sized(knee), ankle: sized(ankle), toe: shoes[leg].orientation.act([0, -0.26, -0.966])))
         }
+        let roll = RiderPose.roll(crank: crank, standing: standing, sprint: sprint)
+        rock = simd_float4x4(simd_quatf(angle: roll, axis: [0, 0, 1]))
+        pieces[0].entity.transform = bodyRest
+        for piece in pieces { piece.entity.transform = Transform(matrix: rock * piece.entity.transform.matrix) }
+        if isNear { dressed?.pose.pose(crank: crank, standing: standing, sprint: sprint, roll: roll, legs: legs) }
     }
 }
 

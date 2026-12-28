@@ -20,7 +20,7 @@ extension RiderAvatar {
         if let cached = farMeshes[index] { return cached }
         var merged = WorldMesh()
         for (i, mesh) in meshes.enumerated() {
-            let far = mesh.clustered(cell: 0.025)
+            let far = mesh.clustered(cell: 0.05)
             let u = (Float(firstSlot + i) + 0.5) / Float(farSlots)
             merged.append(far.isEmpty ? mesh : far) { _ in SIMD2(u, 0.5) }
         }

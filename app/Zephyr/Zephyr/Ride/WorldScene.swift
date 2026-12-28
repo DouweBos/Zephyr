@@ -156,7 +156,7 @@ final class WorldScene {
         lean.update(speed: speed, curvature: route.curvature(at: distance), dt: Double(dt))
         avatar.lean(lean.angle)
         crank += Float(cadence / 60 * 2 * .pi) * dt
-        avatar.pedal(crank: crank, speed: Float(speed), dt: dt)
+        avatar.pedal(crank: crank, speed: Float(speed), dt: dt, standing: Float(posture.standing), sprint: Float(posture.sprint))
         let grade = route.smoothedGrade(at: distance, ahead: 30)
         posture.update(grade: grade, cadence: cadence, power: power, ftp: ftp, dt: Double(dt))
         pack.update(route: route, group: group, dt: dt)
@@ -286,7 +286,7 @@ final class WorldScene {
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
         WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: camera.camera.fieldOfViewInDegrees,
-                        riders: riders.map { $0.pieces.map { $0.entity.transformMatrix(relativeTo: nil) } },
+                        riders: riders.map(\.linkPieces),
                         standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
                         sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) })
     }

@@ -1,0 +1,106 @@
+{
+ "rider_0": [
+  "kit_jersey",
+  "kit_accent",
+  "kit_gripper",
+  "kit_bibs",
+  "kit_skin",
+  "kit_hair",
+  "kit_glove",
+  "kit_sock",
+  "kit_brows_eyebrow001",
+  "kit_helmet",
+  "kit_strap",
+  "kit_lens",
+  "kit_frame",
+  "kit_hair_short02"
+ ],
+ "rider_1": [
+  "kit_jersey",
+  "kit_accent",
+  "kit_gripper",
+  "kit_bibs",
+  "kit_skin",
+  "kit_hair",
+  "kit_glove",
+  "kit_sock",
+  "kit_brows_eyebrow009",
+  "kit_helmet",
+  "kit_strap",
+  "kit_lens",
+  "kit_frame",
+  "kit_hair_short04"
+ ],
+ "rider_2": [
+  "kit_jersey",
+  "kit_accent",
+  "kit_gripper",
+  "kit_bibs",
+  "kit_skin",
+  "kit_hair",
+  "kit_glove",
+  "kit_sock",
+  "kit_brows_eyebrow006",
+  "kit_helmet",
+  "kit_strap",
+  "kit_lens",
+  "kit_frame",
+  "kit_hair_ponytail01"
+ ],
+ "rider_3": [
+  "kit_jersey",
+  "kit_accent",
+  "kit_gripper",
+  "kit_bibs",
+  "kit_skin",
+  "kit_hair",
+  "kit_glove",
+  "kit_sock",
+  "kit_brows_eyebrow003",
+  "kit_helmet",
+  "kit_strap",
+  "kit_lens",
+  "kit_frame",
+  "kit_hair_short01"
+ ],
+ "bike_frame": [
+  "bike_carbon",
+  "bike_bottle",
+  "bike_chain",
+  "bike_paint",
+  "bike_rubber",
+  "bike_metal",
+  "bike_saddle",
+  "bike_tape"
+ ],
+ "bike_wheel_front": [
+  "bike_rim",
+  "bike_tyre",
+  "bike_carbon",
+  "bike_metal",
+  "bike_rotor"
+ ],
+ "bike_wheel_rear": [
+  "bike_rim",
+  "bike_tyre",
+  "bike_carbon",
+  "bike_metal",
+  "bike_rotor"
+ ],
+ "bike_crank": [
+  "bike_metal",
+  "bike_ring",
+  "bike_carbon"
+ ],
+ "bike_pedal": [
+  "bike_carbon",
+  "bike_metal"
+ ],
+ "bike_shoe": [
+  "shoe_dial",
+  "bike_rubber",
+  "shoe_sole",
+  "shoe_accent",
+  "shoe_upper"
+ ]
+}

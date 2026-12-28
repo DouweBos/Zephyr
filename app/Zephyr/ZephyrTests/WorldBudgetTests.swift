@@ -70,16 +70,18 @@ struct WorldBudgetTests {
 
     /// A phone's budget for what the camera draws at 60 fps on an A17-class iPhone.
     static let drawCallBudget = 600
-    /// The world's share of a phone's 1.5M triangles, riders aside.
+    static let triangleBudget = 1_500_000
+    /// The world's share of it, riders aside.
     static let sceneryTriangleBudget = 1_200_000
     nonisolated static let views = ["polder", "hills", "village", "alpine-climb", "ventoux-forest", "alpe-hairpins", "fort-street"]
 
-    @Test func distantRidersAreATenthTheTrianglesInADozenDrawCalls() {
+    @Test func distantRidersAreAQuarterTheTrianglesInADozenDrawCalls() {
         let rider = RiderAvatar()
+        #expect(rider.dressed != nil)
         let near = Self.cost(of: rider.root)
         rider.detail(near: false)
         let far = Self.cost(of: rider.root)
-        #expect(far.triangles * 8 < near.triangles)
+        #expect(far.triangles * 4 < near.triangles && near.triangles < 40_000)
         #expect(far.drawCalls <= 12 && near.drawCalls > 30)
         rider.detail(near: true)
         #expect(Self.cost(of: rider.root).triangles == near.triangles)
@@ -110,5 +112,6 @@ struct WorldBudgetTests {
         try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
         #expect(cost.drawCalls <= Self.drawCallBudget)
         #expect(scenery <= Self.sceneryTriangleBudget)
+        #expect(cost.triangles <= Self.triangleBudget)
     }
 }
