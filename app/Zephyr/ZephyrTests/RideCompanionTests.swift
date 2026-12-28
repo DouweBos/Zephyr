@@ -88,7 +88,8 @@ struct RideCompanionTests {
         let mac = AppSession.mock(), phone = AppSession.mock()
         _ = try riding(mac)
         let client = phone.rideRemoteClient
-        client.grace = .milliseconds(100)
+        // The grace runs out when the test says, so a busy machine can't stretch or race it.
+        client.wait = { _ in }
         client.receive(.hello(RideRemoteHello()))
         client.receive(mac.rideRemoteMessage)
         #expect(phone.showsRideRemote && !client.isReconnecting)
@@ -100,7 +101,7 @@ struct RideCompanionTests {
         // A dropped link the Mac doesn't come back on lets the ride go after the grace.
         client.linkLost()
         #expect(phone.showsRideRemote && client.isReconnecting)
-        try await Task.sleep(for: .milliseconds(400))
+        await client.holding?.value
         #expect(!phone.showsRideRemote && client.status == nil)
         // The Mac saying its ride closed closes the companion at once.
         client.receive(mac.rideRemoteMessage)

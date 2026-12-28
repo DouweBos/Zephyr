@@ -29,12 +29,14 @@ final class RideRemoteClient {
     @ObservationIgnored var statusChanged: (RideRemoteStatus?) -> Void = { _ in }
     /// How long a ride is held after the link drops before the companion lets it go.
     @ObservationIgnored var grace: Duration = .seconds(6)
+    /// Waits out the grace and the retry; tests pass their own so the hold ends when they say, not on a busy clock.
+    @ObservationIgnored var wait: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     @ObservationIgnored private var browser: NWBrowser?
     @ObservationIgnored private var endpoints: [NWEndpoint] = []
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var connection: NWConnection?
     @ObservationIgnored private var deframer = RideRemoteCodec.Deframer()
-    @ObservationIgnored private var holding: Task<Void, Never>?
+    @ObservationIgnored private(set) var holding: Task<Void, Never>?
     @ObservationIgnored private var retrying: Task<Void, Never>?
 
     var isConnected: Bool { connection != nil }
@@ -96,8 +98,8 @@ final class RideRemoteClient {
         closeConnection()
         if status != nil { hold() }
         retrying?.cancel()
-        retrying = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+        retrying = Task { [weak self, wait] in
+            await wait(.seconds(1))
             guard let self, !Task.isCancelled, self.browser != nil else { return }
             self.attempt += 1
             self.connectIfNeeded()
@@ -106,8 +108,8 @@ final class RideRemoteClient {
 
     private func hold() {
         holding?.cancel()
-        holding = Task { [weak self, grace] in
-            try? await Task.sleep(for: grace)
+        holding = Task { [weak self, grace, wait] in
+            await wait(grace)
             guard let self, !Task.isCancelled, !self.isLive else { return }
             self.release()
         }
