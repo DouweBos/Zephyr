@@ -3,6 +3,7 @@ import type { RoutePattern } from "../lib/routes";
 import { Placeholder } from "./Placeholder";
 import { Achievements } from "./Achievements";
 import { Activities, ActivityDetail } from "./Activities";
+import { Library } from "./Library";
 import { Onboarding } from "./Onboarding";
 import { Plan } from "./Plan";
 import { Progress } from "./Progress";
@@ -10,6 +11,8 @@ import { SessionDetail } from "./SessionDetail";
 import { Shape } from "./Shape";
 import { SignIn } from "./SignIn";
 import { Today } from "./Today";
+import { WorkoutBuilder } from "./WorkoutBuilder";
+import { WorkoutDetail } from "./WorkoutDetail";
 
 export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/today": Today,
@@ -20,10 +23,10 @@ export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/progress/achievements": Achievements,
   "/activities": Activities,
   "/activities/:id": ActivityDetail,
-  "/library": Placeholder,
-  "/library/new": Placeholder,
-  "/library/yours/:id": Placeholder,
-  "/library/:workoutId": Placeholder,
+  "/library": Library,
+  "/library/new": WorkoutBuilder,
+  "/library/yours/:id": WorkoutBuilder,
+  "/library/:workoutId": WorkoutDetail,
   "/sample-plans": Placeholder,
   "/sample-plans/:id": Placeholder,
   "/connections": Placeholder,
