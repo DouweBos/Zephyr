@@ -22,8 +22,9 @@ pub fn rgba8(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, size: (u32
     texture.create_view(&Default::default())
 }
 
+/// Opaque, as Godot's hint_default_black: before the land cover arrives its alpha reads as vineyard there too.
 pub fn black(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    rgba8(device, queue, "black", (1, 1), &[0, 0, 0, 0])
+    rgba8(device, queue, "black", (1, 1), &[0, 0, 0, 255])
 }
 
 /// Four octaves of value noise, one per channel, each tiling over 256 texels.
@@ -52,5 +53,45 @@ pub fn detail(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
             }
         }
     }
-    rgba8(device, queue, "detail", (N, N), &texels)
+    mipmapped(device, queue, "detail", N, texels)
+}
+
+/// A square power-of-two RGBA texture with its box-filtered mip chain, so ground far off samples it without shimmer.
+fn mipmapped(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, size: u32, mut texels: Vec<u8>) -> wgpu::TextureView {
+    let levels = size.ilog2() + 1;
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+        mip_level_count: levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let mut n = size;
+    for level in 0..levels {
+        let extent = wgpu::Extent3d { width: n, height: n, depth_or_array_layers: 1 };
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &texture, mip_level: level, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &texels,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(n * 4), rows_per_image: None },
+            extent,
+        );
+        if n == 1 {
+            break;
+        }
+        let half = n / 2;
+        let at = |x: u32, y: u32, c: u32| texels[((y * n + x) * 4 + c) as usize] as u32;
+        texels = (0..half * half * 4)
+            .map(|i| {
+                let (c, p) = (i % 4, i / 4);
+                let (x, y) = (p % half * 2, p / half * 2);
+                ((at(x, y, c) + at(x + 1, y, c) + at(x, y + 1, c) + at(x + 1, y + 1, c) + 2) / 4) as u8
+            })
+            .collect();
+        n = half;
+    }
+    texture.create_view(&Default::default())
 }

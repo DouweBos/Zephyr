@@ -143,7 +143,15 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{source}").into()),
             })
         };
-        let surfaces_module = module("surfaces", include_str!("shaders/surfaces.wgsl"));
+        let surfaces_source = [
+            include_str!("shaders/paint.wgsl"),
+            include_str!("shaders/terrain.wgsl"),
+            include_str!("shaders/road.wgsl"),
+            include_str!("shaders/water.wgsl"),
+            include_str!("shaders/surfaces.wgsl"),
+        ]
+        .join("\n");
+        let surfaces_module = module("surfaces", &surfaces_source);
         let sky_module = module("sky", include_str!("shaders/sky.wgsl"));
         let float = wgpu::TextureSampleType::Float { filterable: true };
         let d2 = wgpu::TextureViewDimension::D2;

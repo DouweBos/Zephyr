@@ -52,6 +52,7 @@ struct VertexOut {
     @location(3) color: vec4<f32>,
     @location(4) now: vec4<f32>,
     @location(5) before: vec4<f32>,
+    @location(6) origin: vec3<f32>,  // the instance's position, for materials that vary house by house
 };
 
 struct FragmentOut {
@@ -75,6 +76,7 @@ fn vs_main(v: VertexIn) -> VertexOut {
     out.color = vec4<f32>(srgb_to_linear(v.color.rgb), v.color.a);
     out.now = g.clip_from_world * world;
     out.before = g.prev_clip_from_world * world;
+    out.origin = v.m3.xyz;
     return out;
 }
 
@@ -224,8 +226,8 @@ fn occlusion(before: vec4<f32>) -> f32 {
     return textureSampleLevel(ao_tex, linear_clamp, uv, 0.0).r;
 }
 
-// The whole surface: albedo lit by the stylized sun and the sky's fill, then hazed.
-fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> FragmentOut {
+// Albedo lit by the stylized sun and the sky's fill, before haze, for surfaces that add their own reflection or glow.
+fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> vec3<f32> {
     var n = normalize(normal);
     if (!front) {
         n = -n;
@@ -233,9 +235,18 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
     let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
-    let lit = albedo * (light.diffuse + fill) + light.specular;
+    return albedo * (light.diffuse + fill) + light.specular;
+}
+
+// A lit colour hazed once, with its motion.
+fn finish(in: VertexOut, color: vec3<f32>) -> FragmentOut {
     var out: FragmentOut;
-    out.color = vec4<f32>(haze(lit, in.world), 1.0);
+    out.color = vec4<f32>(haze(color, in.world), 1.0);
     out.motion = motion(in);
     return out;
+}
+
+// The whole surface: albedo lit by the stylized sun and the sky's fill, then hazed.
+fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> FragmentOut {
+    return finish(in, lit(in, front, albedo, normal, roughness, specular, kind));
 }

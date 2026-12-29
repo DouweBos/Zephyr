@@ -1,9 +1,9 @@
-// Surface materials, one fragment entry point each, appended to common.wgsl. Each material's own file replaces its
-// entry here as Zephyr World's shaders are ported (terrain.gdshader, road.gdshader, sea.gdshader, …).
+// The rest of the surface materials: plain paint, riders, leaves, window glass, bark, the Stelvio's snow walls and ice.
+// Terrain, road, water and the masonry live in their own files (terrain.wgsl, road.wgsl, water.wgsl, paint.wgsl).
 
 @fragment
 fn fs_plain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    return shade(in, front, in.color.rgb, in.normal, 0.8, 0.3, 0u);
+    return shade(in, front, in.color.rgb, in.normal, 0.6, 0.5, 0u);
 }
 
 @fragment
@@ -18,71 +18,104 @@ fn fs_foliage(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     return shade(in, front, albedo, in.normal, 0.9, 0.15, 2u);
 }
 
+// Window glass and lamp globes (night_glass.gdshader), by day: a painted sky reflection over a dim warm room, brighter
+// toward the sky and at grazing angles. Alpha 1 is a lamp's globe. No night yet: the frame has no lamps' level.
 @fragment
 fn fs_glass(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    var out = shade(in, front, in.color.rgb, in.normal, 0.1, 1.0, 0u);
-    let view = normalize(in.world - g.camera.xyz);
-    let fresnel = pow(1.0 - abs(dot(view, normalize(in.normal))), 3.0);
-    out.color = vec4<f32>(mix(out.color.rgb, haze(sky_color(reflect(view, normalize(in.normal))), in.world), 0.2 + 0.5 * fresnel), 1.0);
-    return out;
+    if (in.color.a > 0.5) {
+        return shade(in, front, vec3<f32>(0.9, 0.88, 0.82), in.normal, 0.4, 0.5, 0u);
+    }
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let view = normalize(g.camera.xyz - in.world);
+    let house = floor(in.origin.xz);
+    let pane = floor(in.world.xz * 0.7) + floor(in.world.y * 0.55) * 17.0 + house;
+    let r = reflect(-view, n);
+    let sky = smoothstep(-0.25, 0.5, r.y);
+    let grazing = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
+    // A pale band of reflected sky across each pane, the room showing through below it.
+    let band = smoothstep(0.35, 0.6, fract(in.world.y * 0.55 + hash(pane) * 0.3));
+    let day = mix(ROOM * (0.8 + 0.4 * hash(pane + 1.7)), SKY_TINT, clamp(0.25 + 0.45 * sky + 0.3 * grazing + 0.15 * band, 0.0, 0.9));
+    return finish(in, lit(in, true, day, n, 0.2, 0.5, 0u) + day * 0.35);
 }
 
-// The land cover's regions at a point: dunes, marsh, heath and vineyard weights.
-fn land_at(p: vec2<f32>) -> vec4<f32> {
-    let uv = (vec2<f32>(p.x, -p.y) - land.xy) / land.zw;
-    return textureSampleLevel(land_cover, linear_clamp, uv, 0.0);
-}
-
+// Bark (look.gd's pbr("pine_bark")): the photograph's mean colour as soft noise a few decimetres across.
 @fragment
-fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    let p = in.world.xz;
-    let height = in.world.y - g.camera.w;
-    let drift = fbm(p * 0.004) * 0.6 + fbm(p * 0.021 + 3.0) * 0.4;
-    var c = mix(vec3<f32>(0.4, 0.55, 0.17), vec3<f32>(0.5, 0.62, 0.21), smoothstep(0.35, 0.7, drift));
-    c = mix(c, vec3<f32>(0.66, 0.68, 0.3), smoothstep(0.6, 0.82, fbm(p * 0.012 + 9.0)) * 0.55);
-    let lc = land_at(p);
-    c = mix(c, vec3<f32>(0.89, 0.82, 0.63), smoothstep(0.25, 0.65, lc.r));
-    c = mix(c, vec3<f32>(0.56, 0.6, 0.28), smoothstep(0.25, 0.65, lc.g));
-    c = mix(c, vec3<f32>(0.42, 0.37, 0.3), smoothstep(0.25, 0.65, lc.b));
-    c = mix(c, vec3<f32>(0.66, 0.51, 0.35), smoothstep(0.3, 0.7, lc.a));
-    let forest = floor(in.uv.x / 100.0) / 9.0;
-    c = mix(c, vec3<f32>(0.2, 0.32, 0.12), forest * 0.85);
-    let slope = 1.0 - normalize(in.normal).y;
-    c = mix(c, vec3<f32>(0.6, 0.59, 0.55), smoothstep(0.36, 0.43, slope));
-    let beach = smoothstep(4.0, 1.5, height) * smoothstep(0.25, 0.1, slope);
-    c = mix(c, vec3<f32>(0.89, 0.82, 0.63), beach);
-    let verge = 1.0 - smoothstep(8.0, 20.0, in.uv.x - 100.0 * floor(in.uv.x / 100.0));
-    c = mix(c, vec3<f32>(0.36, 0.48, 0.16), verge);
-    return shade(in, front, c, in.normal, 0.95, 0.3, 1u);
+fn fs_bark(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    let n = normalize(in.normal);
+    let side = wall_side(in.world, n);
+    let albedo = in.color.rgb * mix(0.86, 1.1, fbm(side * vec2<f32>(3.0, 1.2)));
+    return shade(in, front, albedo, in.normal, 0.85, 0.5, 0u);
 }
 
+// The Stelvio's ploughed snow walls (snow_wall.gdshader): the cut face shows the winter's layers with dirty partings,
+// wet at the foot; crest and back are clean snow. Any steep face counts as cut: the model's axes don't reach here.
 @fragment
-fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    let surface = floor((in.uv.x + 10.0) / 20.0);
-    let x = in.uv.x - 20.0 * surface;
-    let rp = vec2<f32>(x, in.uv.y);
-    let rollers = noise(vec2<f32>(x * 0.6, in.uv.y * 0.05)) - 0.5;
-    let stretch = noise(vec2<f32>(x * 0.08, in.uv.y * 0.018) + 11.0) - 0.5;
-    var c = vec3<f32>(0.33, 0.32, 0.3) * (0.93 + rollers * 0.3 + stretch * 0.26 + (noise(rp * 0.7) - 0.5) * 0.14);
-    let cls = i32(floor((surface + 0.5) / 8.0));
-    let hw = select(select(select(select(select(1.9, 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0);
-    // Edge lines a hand inside the edge, a dashed centre line on the wider roads.
-    let edge = 1.0 - smoothstep(0.06, 0.08, abs(abs(x) - (hw - 0.25)));
-    let dash = step(0.5, fract(in.uv.y / 9.0)) * (1.0 - smoothstep(0.05, 0.07, abs(x))) * f32(cls == 0 || cls == 1 || cls == 4);
-    c = mix(c, vec3<f32>(0.9, 0.89, 0.85), max(edge * f32(cls != 2 && cls != 5), dash) * keep(rp, 4.0));
-    c = mix(c, vec3<f32>(0.36, 0.48, 0.16), smoothstep(hw + 0.1, hw + 0.6, abs(x)));
-    return shade(in, front, c, in.normal, 0.82, 0.3, 1u);
+fn fs_snow_wall(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    let n = normalize(in.normal);
+    let world = in.world;
+    let rise = world.y - in.origin.y + 0.1;
+    let along = dot(world.xz, normalize(vec2<f32>(-n.z, n.x) + 1e-4));
+    let cut = 1.0 - smoothstep(0.4, 0.7, abs(n.y));
+    let uv = mix(world.xz, vec2<f32>(along, world.y), cut) / 2.5;
+    let px = pixel_metres(uv * 2.5);
+    var snow = art_white(SNOW_WHITE * vec3<f32>(0.95, 0.99, 1.06)) * mix(0.88, 1.04, noise(uv * 1.5)) * mix(1.0, 0.82, cut);
+    snow = mix(snow, paint_strokes(snow, uv * 2.5, px), 0.35);
+    // Layers about 17 cm thick by height, gently wavy, so they run on from one run of wall to the next.
+    let y = world.y * 6.0 + sin(along * 0.29) * 0.35 + sin(along * 1.3) * 0.08;
+    let layer = floor(y);
+    let f = fract(y);
+    let h = fract(sin(vec3<f32>(layer, layer + 5.0, layer + 17.0) * 12.9898) * 43758.5453);
+    var strata = snow * mix(0.6, 1.0, h.x) * mix(vec3<f32>(1.0), vec3<f32>(0.98, 0.97, 1.03), h.y);
+    let parting = (1.0 - smoothstep(0.0, 0.16, f)) * mix(0.3, 1.0, h.z);
+    strata = mix(strata, vec3<f32>(0.38, 0.35, 0.31), parting * 0.8);
+    var colour = mix(snow, strata, cut);
+    let grit = (1.0 - smoothstep(0.1, 0.7, rise)) * cut;
+    colour = mix(colour, colour * vec3<f32>(0.78, 0.75, 0.7), grit * 0.6);
+    let wet = 1.0 - smoothstep(0.05, 0.35, rise + sin(along * 2.3) * 0.04);
+    colour = mix(colour, colour * vec3<f32>(0.42, 0.43, 0.44), wet * 0.9);
+    return shade(in, front, colour, in.normal, mix(mix(0.8, 0.7, cut), 0.15, wet), 0.45, 0u);
 }
 
+// Glacier seracs (ice.gdshader): old ice weathered white-grey, bluer where freshly broken, banded with dirty winters,
+// cracked through, under snow on its tops. Zephyr World builds its own serac blocks; on the app's, every face is open.
 @fragment
-fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    let view = normalize(in.world - g.camera.xyz);
-    let t = g.sun_color.w;
-    let ripple = vec2<f32>(noise(in.world.xz * 0.15 + t * 0.2), noise(in.world.xz * 0.15 - t * 0.17 + 9.0)) - 0.5;
-    let n = normalize(vec3<f32>(ripple.x * 0.12, 1.0, ripple.y * 0.12));
-    var out = shade(in, front, vec3<f32>(0.03, 0.12, 0.14), n, 0.05, 0.6, 0u);
-    let fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0);
-    let reflected = sky_color(reflect(view, n));
-    out.color = vec4<f32>(haze(mix(out.color.rgb, reflected, fresnel), in.world), 1.0);
-    return out;
+fn fs_ice(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    let world = in.world;
+    var face = normalize(cross(dpdx(world), dpdy(world)));
+    face *= sign(dot(face, g.camera.xyz - world));
+    var n = normalize(in.normal);
+    n *= sign(dot(n, face));
+    let local = world - in.origin;
+    let rise = clamp(local.y / 30.0, 0.0, 1.0);
+    let top = smoothstep(0.7, 0.9, face.y);
+    let side_uv = vec2<f32>(dot(world.xz, normalize(vec2<f32>(face.z, -face.x) + 1e-4)), world.y) / 9.0;
+    var snow = SNOW_WHITE * vec3<f32>(0.97, 1.0, 1.05) * mix(mix(0.92, 1.02, noise(world.xz * 0.6)), 0.95, step(abs(face.y), 0.6));
+    snow *= mix(vec3<f32>(1.0), vec3<f32>(0.72, 0.82, 0.95), smoothstep(0.0, -0.6, face.y));
+    let fresh = smoothstep(0.55, 0.85, hash(floor(face.xz * 6.0 + 3.0)));
+    var ice = mix(vec3<f32>(0.3, 0.38, 0.46), vec3<f32>(0.13, 0.29, 0.5), fresh * 0.8);
+    let deep = clamp(pow(1.0 - rise, 3.0) * 0.45, 0.0, 1.0);
+    ice = mix(ice, vec3<f32>(0.03, 0.17, 0.38), deep);
+    // The winters' layers, wavy, of every thickness; some dark with rock dust.
+    let ly = local.y * 0.3 + sin(local.x * 0.23 + local.z * 0.13) * 0.4 + noise(local.xz * 0.2) * 0.5;
+    let layer = floor(ly);
+    let thick = 0.03 + 0.16 * hash(vec2<f32>(layer, 1.7));
+    let band = smoothstep(thick + 0.04, thick, abs(fract(ly) - 0.5));
+    let dirty = step(0.45, hash(vec2<f32>(layer, 9.1)));
+    let clean = mix(vec3<f32>(0.17, 0.35, 0.57), vec3<f32>(0.74, 0.8, 0.85), step(0.5, hash(vec2<f32>(layer, 4.3))));
+    let dirt = mix(clean, vec3<f32>(0.22, 0.2, 0.18), dirty);
+    ice = mix(ice, dirt, band * (1.0 - deep * 0.5) * mix(0.65, 1.0, noise(world.xz * 0.2)));
+    let runnel = smoothstep(0.8, 1.0, sin(side_uv.x * 45.0 + sin(side_uv.y * 3.0) * 2.0));
+    let streak = smoothstep(0.35, 0.8, noise(vec2<f32>(side_uv.x * 14.0, side_uv.y * 1.2)));
+    ice *= (1.0 - runnel * 0.18) * mix(1.0, 0.72, streak * (1.0 - deep));
+    let patch_ = noise(side_uv * 3.0) * 0.6 + noise(side_uv * 9.0 + 2.0) * 0.4;
+    ice *= mix(vec3<f32>(0.55, 0.68, 0.82), vec3<f32>(1.1), smoothstep(0.25, 0.75, patch_));
+    let line = 1.0 - abs(noise(side_uv * vec2<f32>(5.0, 2.5) + 1.3) * 2.0 - 1.0);
+    let line2 = 1.0 - abs(noise(side_uv * vec2<f32>(11.0, 7.0) + 4.1) * 2.0 - 1.0);
+    ice = mix(ice, vec3<f32>(0.03, 0.13, 0.28), max(smoothstep(0.9, 0.975, line), smoothstep(0.93, 0.985, line2) * 0.8) * (1.0 - deep));
+    let albedo = mix(ice, snow, top);
+    let rough = mix(mix(0.45, 0.7, band * dirty), 0.8, top);
+    return shade(in, true, albedo, normalize(mix(n, face, 0.85)), rough, 0.25, 0u);
 }
