@@ -7,6 +7,7 @@ pub mod climb_data;
 pub mod climb_island;
 pub mod design;
 pub mod hairpins;
+pub mod import;
 pub mod land;
 pub mod landmarks;
 pub mod life;
