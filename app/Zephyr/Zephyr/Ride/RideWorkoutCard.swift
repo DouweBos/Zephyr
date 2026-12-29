@@ -25,7 +25,7 @@ struct RideWorkoutCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Next").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                         Text(next.label).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                        Text(next.freeRide ? "Free ride" : player.nextTargetWatts.map { "\($0) W" } ?? "All out")
+                        Text(Self.nextTarget(next, watts: player.nextTargetWatts))
                             .font(.monoCaption)
                             .foregroundStyle(Theme.zone(next.target(at: 0) / ftp))
                     }
@@ -56,9 +56,12 @@ struct RideWorkoutCard: View {
                     Text("ERG").font(.sectionLabel).foregroundStyle(Theme.accent).accessibilityLabel("ERG holds the target")
                 }
             }
-            Text(player.targetWatts.map { "\($0) W" } ?? (player.current?.freeRide == true ? "Free ride" : "All out"))
+            Text(currentTarget)
                 .font(.metricLarge)
                 .foregroundStyle(player.current?.freeRide == true ? Theme.textPrimary : Theme.zone(zoneFraction))
+            if let guide = player.guideWatts {
+                Text("About \(guide) W as a guide").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            }
             if let cadence = player.current?.cadence {
                 Text("\(cadence) rpm").font(.monoCaption).foregroundStyle(Theme.textSecondary)
             }
@@ -78,6 +81,18 @@ struct RideWorkoutCard: View {
         }
     }
 
+    private var currentTarget: String {
+        if let watts = player.targetWatts { return "\(watts) W" }
+        if player.current?.freeRide == true { return "Free ride" }
+        return player.guideWatts != nil ? "By feel" : "All out"
+    }
+
+    static func nextTarget(_ next: ResolvedInterval, watts: Int?) -> String {
+        if next.freeRide { return "Free ride" }
+        if next.maxSustainable { return "By feel" }
+        return watts.map { "\($0) W" } ?? "All out"
+    }
+
     private var zoneFraction: Double { (player.askedWatts ?? 0) / ftp }
 
     private func column(_ label: String, _ value: String) -> some View {
@@ -94,6 +109,7 @@ struct RideWorkoutCard: View {
         case .off: "Riding the road"
         case .allOut: "All out: riding the road"
         case .freeRide: "Free ride: riding the road"
+        case .maxSustainable: "Maximal sustainable effort: riding the road"
         case .eased: "Cadence low: ERG eased, riding the road"
         }
     }
@@ -105,6 +121,17 @@ struct RideWorkoutCard: View {
     player.skipInterval()
     player.advance(by: 95)
     return RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 291)
+        .padding()
+        .frame(width: 900)
+        .background(Theme.background)
+}
+
+#Preview("Ride workout card, maximal sustainable") {
+    let template = WorkoutLibrary.templates(in: .vo2max)[0].atMaxSustainableEffort()
+    var player = WorkoutPlayer(template: template, ftp: 260)
+    player.skipInterval()
+    player.advance(by: 95)
+    return RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 301)
         .padding()
         .frame(width: 900)
         .background(Theme.background)

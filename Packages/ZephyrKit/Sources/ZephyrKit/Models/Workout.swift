@@ -104,11 +104,13 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
   public var allOut: Bool
   /// Ridden as the rider likes with the trainer released; the power is only the expected effort, for load and the profile.
   public var freeRide: Bool
+  /// Ridden at the rider's maximal sustainable effort with the trainer released; the power is only a guide.
+  public var maxSustainable: Bool
   public var cues: [WorkoutCue]
 
   public init(
     kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil, allOut: Bool = false,
-    freeRide: Bool = false, cues: [WorkoutCue] = []
+    freeRide: Bool = false, maxSustainable: Bool = false, cues: [WorkoutCue] = []
   ) {
     self.kind = kind
     self.durationSec = durationSec
@@ -117,10 +119,11 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     self.cadence = cadence
     self.allOut = allOut
     self.freeRide = freeRide
+    self.maxSustainable = maxSustainable
     self.cues = cues
   }
 
-  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut, freeRide, cues }
+  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut, freeRide, maxSustainable, cues }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -131,11 +134,12 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     cadence = try container.decodeIfPresent(Int.self, forKey: .cadence)
     allOut = try container.decodeIfPresent(Bool.self, forKey: .allOut) ?? false
     freeRide = try container.decodeIfPresent(Bool.self, forKey: .freeRide) ?? false
+    maxSustainable = try container.decodeIfPresent(Bool.self, forKey: .maxSustainable) ?? false
     cues = try container.decodeIfPresent([WorkoutCue].self, forKey: .cues) ?? []
   }
 
-  /// No ERG target: the trainer is released for an all-out effort or a free ride.
-  public var releasesTrainer: Bool { allOut || freeRide }
+  /// No ERG target: the trainer is released for an all-out effort, a free ride or a maximal sustainable rep.
+  public var releasesTrainer: Bool { allOut || freeRide || maxSustainable }
   public var isRamp: Bool { kind == .warmup || kind == .cooldown }
   /// The ERG target: the middle of the range (ramps are handled per second by the player).
   public var target: Double { (powerLow + powerHigh) / 2 }

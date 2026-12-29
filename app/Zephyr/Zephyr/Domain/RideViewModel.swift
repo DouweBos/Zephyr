@@ -42,6 +42,7 @@ final class RideViewModel {
     @ObservationIgnored private let profile: AthleteProfile
 
     init(session: PlannedSession?, template: WorkoutTemplate, ftp: Double, profile: AthleteProfile, trainer: any TrainerControlling) {
+        let template = profile.asRidden(template)
         self.profile = profile
         self.session = session
         self.template = template

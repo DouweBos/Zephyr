@@ -23,6 +23,7 @@ extension ZephyrRideSession {
     /// as `session` in the plan; any workout before it stops counting.
     func startWorkout(_ template: WorkoutTemplate, session: PlannedSession? = nil) {
         guard phase != .finished, !isRidingWorkout else { return }
+        let template = profile.asRidden(template)
         let at = recorder.seconds
         if phase == .riding, at > 0 { lapMarks.append(at) }
         handOver()

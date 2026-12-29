@@ -15,6 +15,7 @@ Status: observed
 - Long-ride workouts place their efforts for fatigue resistance (late, or fresh and again tired) and are used only as the week's long ride; the evidence on prior work and durability is in [Fitness tests](fitness-tests.md).
 - Indoors, steady endurance blocks of 20 minutes or more are trimmed by a quarter (no coasting). Outdoors, every single-value target gets a ±3% band. Both are convention: Zephyr; indoor power is far steadier than outdoor at the same mean [E14], and riders choose less power indoors at the same effort [E13].
 - Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time (convention: Coggan normalized power without its 30 s window; see [Training load](training-load.md)). A sprint-heavy session, one with any effort under 30 s at 150% or more, is scored as NP would score it: the targets second by second, a 30 s rolling mean, then the fourth-power mean, so a 10 s sprint at 180% counts as its 30 s average rather than as minutes at 180% (convention: Coggan NP's 30 s window [Training load](training-load.md) E11).
+- The rider can ride a VO2max workout's reps at maximal sustainable effort instead of its % [E1] [E2] [E3]: chosen per workout family in the profile (so every length and every replan keeps it), its reps of 30 s or more at 105% or more release the trainer and are ridden by feel, their watts shown only as a guide and still used for load and the plan. Shorter bursts and all-out blocks are unchanged.
 
 ## Parameters
 
@@ -27,6 +28,7 @@ Status: observed
 | Tempo | 78–85% | convention: Coggan zone 3 (76–90%); no study found |
 | Sweet spot | 84–94% | convention: coaching practice; no controlled study found, and threshold-heavy training did worse than polarized in trained riders [E9] [E10] [E11] |
 | Threshold | 95–102%, over-unders 95/105–110% | convention: Coggan zone 4; long sub-maximal reps work [E3]; no study found for over-unders |
+| Maximal sustainable reps | VO2max steps of 30 s or more at 105% or more | [E1] [E2] [E3] prescribe 30 s to 8 min reps at maximal sustainable effort; convention: Zephyr for 105% (the bottom of VO2max targets) and the 30 s floor (shorter bursts stay on ERG) |
 | VO2max, long reps | 2 min 123–128%, 3 min 118–122%, 4 min 114–118%, 5 min 112–116%, 6 min 110–114% | [E3]: the tolerable intensity falls as reps lengthen, and 4 × 8 min at a lower intensity beat 4 × 4 min; convention: Zephyr for the exact values |
 | VO2max, short reps | 30/30 at 125%, 40/20 at 120%, 30/15 at 118% | [E1] [E2]: 30/15 beat effort-matched 5-min reps in trained cyclists, ridden at maximal sustainable effort, not a fixed %; [E5] for 30/30 (runners); no study found for 40/20 |
 | Hard-start VO2max reps | 30 s at 140% into 110% | [E4]: varied-power reps add time above 90% of VO2max |
@@ -50,7 +52,7 @@ Status: observed
 - [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `LibraryTests.swift#libraryCoversTorqueAndEveryTest`
 - [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `LibraryTests.swift#indoorEnduranceIsShorterAndOutdoorGetsABand`
 - [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. test `SprintLoadTests.swift#sprintHeavySessionsScoreWithAThirtySecondSmoothedIF` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a VO2max short- or long-rep session, when the rider chooses maximal sustainable effort for it, then its reps ride RPE-led or with the trainer released, the % only a guide [E1] [E3]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a VO2max short- or long-rep session, when the rider chooses maximal sustainable effort for it, then its reps ride RPE-led or with the trainer released, the % only a guide [E1] [E3]. test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given the torque sessions, when the catalog is read, then they're at 60 rpm near threshold and the 70 rpm, 84% low-cadence tempo is gone [E7] [E8]. test `TorqueCatalogTests.swift#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -80,7 +82,7 @@ Last reviewed: 2026-12-24
 
 Disagreements and gaps:
 
-- The studies behind short reps prescribe them at maximal sustainable effort, not a fixed % [E1] [E2] [E3]; a fixed % can sit in a different domain for each rider [E18].
+- The studies behind short reps prescribe them at maximal sustainable effort, not a fixed % [E1] [E2] [E3]; a fixed % can sit in a different domain for each rider [E18]. The rider can now choose that per workout; the % stays the default so ERG riders keep a target.
 - No study of 40/20 was found; the studied short-interval format is 30/15 [E1] [E2].
 - Sweet spot and over-unders have no controlled evidence; threshold-heavy weeks did worse than polarized ones in trained riders [E9] [E10] [E11], though not in time-limited amateurs specifically.
 - Low-cadence work helps at 60–70 rpm and high intensity [E6] [E7] but not at 40 rpm and moderate intensity [E8]; the 70 rpm low-cadence tempo had no direct evidence and is gone: every grinding block is at 60 rpm and 85% or more.
@@ -97,6 +99,7 @@ None.
 - `worker/src/catalog.ts`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutCatalog.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLibrary.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Library/MaxSustainableEffort.swift`
 - `app/Zephyr/Zephyr/Domain/CatalogStore.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutNotation.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLength.swift`

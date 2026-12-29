@@ -133,6 +133,9 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var soreness: [String: Int]?
   /// FTP predictions, one a week, each checked against the eFTP when its day comes; tunes later predictions.
   public var ftpPredictions: [FTPPredictionRecord]?
+  /// VO2max workout families the rider rides at maximal sustainable effort instead of the % target; nil rides them all
+  /// to target.
+  public var maxSustainableFamilies: [String]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
   /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.

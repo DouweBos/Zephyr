@@ -160,6 +160,7 @@ final class ZephyrRideSession {
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
          world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
          event: RideEvent? = nil, feel: TrainerFeel = .standard) {
+        let template = template.map { profile.asRidden($0) }
         self.route = freeRide?.route ?? route
         self.feel = feel
         self.freeRide = freeRide

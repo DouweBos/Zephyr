@@ -173,6 +173,11 @@ final class TrainingStore {
     }
 
     /// The check-in's second question; kept beside it in the profile, without re-planning the week.
+    /// Kept per workout family in the profile, so replans and every length of the session keep it.
+    func setMaxSustainableEffort(_ on: Bool, for template: WorkoutTemplate) {
+        updateProfile { $0.setMaxSustainableEffort(on, for: template.family) }
+    }
+
     func recordSoreness(_ soreness: Soreness) {
         profile.recordSoreness(soreness, on: now())
         profile.updatedAt = now()

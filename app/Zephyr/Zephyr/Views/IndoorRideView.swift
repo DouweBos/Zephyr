@@ -149,6 +149,8 @@ private struct RidingView: View {
             BigNumber(label: "Target", value: "All out", unit: "", color: Theme.zone(1.2))
         } else if player.current?.freeRide == true {
             BigNumber(label: "Target", value: "Free ride", unit: "", color: Theme.textSecondary)
+        } else if let guide = player.guideWatts {
+            BigNumber(label: "By feel, guide", value: String(guide), unit: "W", color: Theme.zone(Double(guide) / ride.ftp))
         } else {
             BigNumber(label: "Target", value: player.targetWatts.map(String.init) ?? "–", unit: "W",
                       color: Theme.zone(Double(player.targetWatts ?? 0) / ride.ftp))

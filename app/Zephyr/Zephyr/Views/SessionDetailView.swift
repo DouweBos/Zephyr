@@ -30,7 +30,7 @@ struct SessionDetailView: View {
                             }
                         }
                         if let template = session.rideTemplate, let variant = session.kind.variant {
-                            RideDetail(session: session, template: template, variant: variant)
+                            SessionRideDetail(session: session, template: template, variant: variant)
                         } else if let template = session.strengthTemplate {
                             StrengthPlanList(template: template, equipment: training.profile.equipment)
                         }
@@ -157,91 +157,6 @@ struct SessionDetailView: View {
     }
 }
 
-private struct RideDetail: View {
-    @Environment(AppSession.self) private var app
-    let session: PlannedSession
-    let template: WorkoutTemplate
-    let variant: RideVariant
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            if session.status == .planned {
-                Picker("Where", selection: Binding(
-                    get: { variant },
-                    set: { app.training.setVariant($0, for: session) }
-                )) {
-                    ForEach(RideVariant.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityLabel("Indoor or outdoor")
-            }
-            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                WorkoutProfileView(steps: template.steps(for: variant), height: 96)
-                StepList(steps: template.steps(for: variant), ftp: app.training.ftp)
-            }
-            .card()
-            if variant == .outdoor {
-                outdoor
-            }
-        }
-    }
-
-    private var outdoor: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Label("Where to ride it", systemImage: "map").font(.cardTitle)
-            Text(template.category.outdoorCue).font(.subheadline).foregroundStyle(Theme.textSecondary)
-            if let verdict = app.weather.verdict(for: session, thresholds: app.training.profile.weather), let hour = verdict.headline {
-                Divider()
-                HStack {
-                    Image(systemName: hour.symbol).foregroundStyle(verdict.passes ? Theme.success : Theme.warning)
-                    Text(verdict.passes
-                         ? "\(hour.condition), \(Int(hour.temperatureC.rounded()))°"
-                         : verdict.issues.map(\.title).joined(separator: " · "))
-                        .font(.subheadline)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .card()
-    }
-}
-
-private struct StepList: View {
-    let steps: [WorkoutStep]
-    let ftp: Double
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                HStack {
-                    RoundedRectangle(cornerRadius: 2).fill(Theme.zone(step.target)).frame(width: 4, height: 18)
-                    Text(label(step)).font(.subheadline).foregroundStyle(Theme.textPrimary)
-                    Spacer()
-                    Text(Format.clock(step.durationSec)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
-                    Text(watts(step)).font(.monoCaption).frame(minWidth: 84, alignment: .trailing)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func label(_ step: WorkoutStep) -> String {
-        let base = switch step.kind {
-        case .warmup: "Warm-up"
-        case .cooldown: "Cool-down"
-        case .recovery: "Recover"
-        case .interval: "Interval"
-        case .steady: "Steady"
-        }
-        return step.cadence.map { "\(base) · \($0) rpm" } ?? base
-    }
-
-    private func watts(_ step: WorkoutStep) -> String {
-        let low = Int((step.powerLow * ftp).rounded()), high = Int((step.powerHigh * ftp).rounded())
-        return low == high ? "\(low) W" : "\(low)–\(high) W"
-    }
-}
-
 struct StrengthPlanList: View {
     let template: StrengthSessionTemplate
     let equipment: Equipment
@@ -278,6 +193,15 @@ struct StrengthPlanList: View {
     let app = AppSession.preview()
     let id = app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.status == .planned }?.id ?? ""
     NavigationStack { SessionDetailView(sessionID: id) }.environment(app)
+}
+
+#Preview("Session detail, maximal sustainable effort") {
+    let app = AppSession.preview()
+    let session = app.training.plan.weeks.flatMap(\.sessions).first {
+        $0.status == .planned && $0.rideTemplate?.offersMaxSustainableEffort == true
+    }
+    if let template = session?.rideTemplate { app.training.setMaxSustainableEffort(true, for: template) }
+    return NavigationStack { SessionDetailView(sessionID: session?.id ?? "") }.environment(app)
 }
 
 #Preview("Session detail, strength") {
