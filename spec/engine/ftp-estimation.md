@@ -36,11 +36,11 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a curve made from known CP and W′, when it's fitted, then both come back. test `MetricsTests.swift#criticalPowerRecoversModelParameters`
-- [Engine] Given too few points for a fit, when FTP is estimated, then it falls back to 93% of 20 minutes. test `MetricsTests.swift#criticalPowerFallsBackToTwentyMinutes`
-- [Engine] Given the fixture history, when FTP is estimated, then it's in a realistic range. test `MetricsTests.swift#fixturesGiveARealisticEFTP`
-- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. test `FTPConfidenceTests.swift#ageingHardEffortsLowerTheConfidence` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. test `FTPConfidenceTests.swift#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a curve made from known CP and W′, when it's fitted, then both come back. test `MetricsTests.swift#criticalPowerRecoversModelParameters`, test `metrics-load.test.ts#criticalPowerRecoversModelParameters`
+- [Engine] Given too few points for a fit, when FTP is estimated, then it falls back to 93% of 20 minutes. test `MetricsTests.swift#criticalPowerFallsBackToTwentyMinutes`, test `metrics-load.test.ts#criticalPowerFallsBackToTwentyMinutes`
+- [Engine] Given the fixture history, when FTP is estimated, then it's in a realistic range. test `MetricsTests.swift#fixturesGiveARealisticEFTP`, test `metrics-load.test.ts#fixturesGiveARealisticEFTP`
+- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. test `FTPConfidenceTests.swift#ageingHardEffortsLowerTheConfidence`, test `metrics-load.test.ts#ageingHardEffortsLowerTheConfidence` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. test `FTPConfidenceTests.swift#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted`, test `metrics-load.test.ts#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -75,3 +75,7 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/CriticalPower.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/PowerCurve.swift`
+- `engine/src/metrics/criticalPower.ts`
+- `engine/src/metrics/powerCurve.ts`
+- `engine/test/metrics-load.test.ts`
+- `engine/test/metrics-curve.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/CurveGoldenTests.swift`)

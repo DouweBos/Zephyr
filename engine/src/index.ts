@@ -27,3 +27,8 @@ export * from "./library/notation";
 export * from "./library/strength";
 export * from "./library/workout";
 export * from "./metrics/zones";
+export * from "./metrics/criticalPower";
+export * from "./metrics/fitness";
+export * from "./metrics/fitnessTest";
+export * from "./metrics/load";
+export * from "./metrics/powerCurve";
