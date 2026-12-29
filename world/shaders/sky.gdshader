@@ -40,9 +40,10 @@ float fog_amount(vec3 v) {
 	return fog * (1.0 - smoothstep(0.0, 0.6, v.y) * 0.6);
 }
 
-// Cloud density at `p` (metres, y up from the ground): a drifting weather map decides where cumulus gather and how
-// high they heap, the billow noise read squashed (cells wider than tall) at two scales turned against each other gives
-// clouds of many sizes on flat bases, and finer billows erode them: cauliflower at the top, wisps at the base and edges.
+// Cloud density at `p` (metres, y up from the ground): a broad drifting weather map, read blurred so its fine octaves
+// can't break it into scraps, places a few large cumulus a few kilometres across with open sky between (more and
+// bigger as the sky fills); each heaps into a dome, tallest in its middle, and the billow noise only erodes it:
+// cauliflower lobes at the top, wisps at the base and edges.
 float density(vec3 p, float c, bool detail) {
 	// Mips by distance, not the screen's derivatives: those jump where neighbouring rays part at a cloud's edge.
 	float foot = log2(max(length(p) * 0.0023, 1.0));
@@ -50,32 +51,28 @@ float density(vec3 p, float c, bool detail) {
 	if (h < 0.0 || h > 1.0) {
 		return 0.0;
 	}
-	vec2 uv = p.xz / 16000.0 + cloud_drift;
-	float weather = textureLod(cloud_noise, uv, foot - 4.95).r * 0.7 + textureLod(cloud_noise, uv * 3.7 + 0.37, foot - 3.06).r * 0.3;
-	// A clear sky (0.12) keeps a scattering of fair-weather clouds with plenty of blue between.
-	float edge = 0.66 - c * 0.49;
-	float cover = smoothstep(edge, edge + 0.25, weather);
+	vec2 uv = p.xz / 19000.0 + cloud_drift * 0.84;
+	float weather = textureLod(cloud_noise, uv, 2.6).r * 0.8 + textureLod(cloud_noise, uv * 2.3 + 0.37, 2.2).r * 0.2;
+	// Blurred, the map sits in about 0.3-0.7: a clear sky (0.12) keeps only its highest crests, a few clouds.
+	float edge = 0.665 - c * 0.34;
+	float cover = smoothstep(edge, edge + 0.17 - c * 0.04, weather);
 	if (cover <= 0.0) {
 		return 0.0;
 	}
-	// Fair-weather cumulus are wider than tall, heaped higher as the sky fills.
-	float top = mix(0.16, 0.7, cover);
-	float profile = smoothstep(0.0, 0.03, h) * smoothstep(top, top * 0.35, h);
+	// Each cloud a dome: low at its rim, heaped toward its middle, higher as the sky fills.
+	float top = mix(0.5, 0.75, c) * (0.45 + 0.55 * cover);
+	float profile = smoothstep(0.0, 0.04, h) * smoothstep(top, top * 0.3, h);
 	vec3 m = p + vec3(cloud_drift.x, 0.0, cloud_drift.y) * 16000.0;
-	float big = textureLod(cloud_detail, m / vec3(5200.0, 2600.0, 5200.0), foot - 6.3).r;
-	float shape = big;
-	// The light's march through the cloud does without the small cells: it only needs the broad mass.
-	if (detail) {
-		vec3 r = vec3(0.8 * m.x + 0.6 * m.z, m.y, -0.6 * m.x + 0.8 * m.z);
-		shape = max(big, textureLod(cloud_detail, r / vec3(2100.0, 1050.0, 2100.0) + 0.41, foot - 5.04).r * 0.9);
-	}
-	float d = clamp((shape * profile - (1.0 - cover)) / max(cover, 0.05), 0.0, 1.0);
+	vec3 r = vec3(0.8 * m.x + 0.6 * m.z, m.y, -0.6 * m.x + 0.8 * m.z);
+	float shape = textureLod(cloud_detail, m / vec3(2600.0, 1500.0, 2600.0), foot - 5.2).r * 0.6
+		+ textureLod(cloud_detail, r / vec3(1200.0, 800.0, 1200.0) + 0.41, foot - 4.1).r * 0.4;
+	float d = clamp((cover * profile - (1.0 - shape) * 0.55) / 0.22, 0.0, 1.0);
 	if (detail && d > 0.0) {
-		vec3 q = m / 900.0;
-		float billow = textureLod(cloud_detail, q, foot - 3.81).r * 0.65
-			+ textureLod(cloud_detail, q.zxy * 2.6 + 0.37, foot - 2.43).r * 0.35;
-		float up = clamp(h / top, 0.0, 1.0);
-		d = clamp((d - (1.0 - billow) * mix(0.5, 0.3, up)) / 0.5, 0.0, 1.0);
+		vec3 q = r.zyx / 520.0;
+		float billow = textureLod(cloud_detail, q, foot - 3.0).r * 0.65
+			+ textureLod(cloud_detail, q.zxy * 2.7 + 0.37, foot - 1.6).r * 0.35;
+		float up = clamp(h / max(top, 0.05), 0.0, 1.0);
+		d = clamp((d - (1.0 - billow) * mix(0.5, 0.34, up)) / 0.4, 0.0, 1.0);
 	}
 	return d;
 }
@@ -111,7 +108,7 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 		if (d > 0.003) {
 			// Light reaching here through the cloud: steps toward the sun or moon, longer each time.
 			float od = 0.0;
-			float reach = 80.0;
+			float reach = 80.0 * (0.6 + 0.8 * jitter);
 			vec3 q = p;
 			for (int j = 0; j < light_steps; j++) {
 				q += key * reach;
@@ -136,6 +133,75 @@ vec4 march_clouds(vec3 v, vec3 key, vec3 key_light, vec3 ambient, int steps, flo
 	return vec4(light * haze, mix(1.0, trans, haze));
 }
 
+// Fair weather's cumulus heads along the horizon, painted in angle rather than marched: one in most of fourteen
+// sectors round the sky, each a few overlapping rounded masses on a flat base a degree or so up, 10-26 degrees wide and
+// 4-13 tall, their outlines broken by billows. `q` is (bearing, elevation) in degrees; returns the signed distance in
+// degrees into the nearest mass (positive inside).
+const float BANK_SECTOR = 360.0 / 14.0;
+
+float bank_head(vec2 q, float cell) {
+	float id = mod(cell, 14.0);
+	float there = hash13(vec3(id, 3.0, 11.0));
+	if (there < 0.22) {
+		return -20.0;
+	}
+	float lift = hash13(vec3(id, 23.0, 5.0));
+	float spread = hash13(vec3(id, 53.0, 9.0));
+	float shear = hash13(vec3(id, 7.0, 2.0)) - 0.5;
+	float w = mix(10.0, 26.0, spread);
+	float h = mix(4.0, 13.0, lift * lift) * mix(0.7, 1.0, spread);
+	float x = q.x - (cell + 0.5 + shear * 0.4) * BANK_SECTOR;
+	float base = 0.6 + 0.8 * hash13(vec3(id, 31.0, 1.0));
+	float y = q.y - base;
+	vec4 cx = vec4(-0.3, -0.04 + shear * 0.2, 0.26, 0.06) * w;
+	vec4 cy = vec4(0.32, 0.62, 0.36, 0.95) * h;
+	vec4 r = vec4(0.24, 0.3, 0.22, 0.17) * w * mix(0.8, 1.15, lift);
+	vec4 dx = x - cx;
+	vec4 dy = (y - cy) * vec4(1.15);
+	vec4 mass = r - sqrt(dx * dx + dy * dy);
+	return min(max(max(mass.x, mass.y), max(mass.z, mass.w)), y * 1.6);
+}
+
+float bank_mass(vec2 q) {
+	// Billows break the outline: broad lobes and fine cauliflower, seamless round the sky.
+	vec2 uv = vec2(q.x / 360.0, q.y / 360.0);
+	float lobe = texture(cloud_noise, uv * 6.0 + vec2(0.31, 0.17)).r - 0.5;
+	float fine = texture(cloud_noise, uv * 23.0 + vec2(0.7, 0.4)).r - 0.5;
+	vec2 w = q + vec2(lobe * 3.0, 0.0);
+	float i = floor(w.x / BANK_SECTOR);
+	float body = max(bank_head(w, i), bank_head(w, i + 1.0));
+	body = max(body, bank_head(w, i - 1.0));
+	return body + lobe * 2.6 + fine * 1.6;
+}
+
+// The bank's light and how much of the sky it hides along `v`: lit tops toward the sun, cool flat bases, silver rims,
+// sinking into the horizon's haze.
+vec4 cloud_bank(vec3 v, vec3 key, vec3 lit, vec3 shade, vec3 sky, float fair) {
+	if (fair <= 0.0 || v.y > 0.32) {
+		return vec4(0.0);
+	}
+	float bearing = degrees(atan(v.z, v.x)) + 360.0 * cloud_drift.x * 0.35;
+	vec2 q = vec2(mod(bearing, 360.0), degrees(asin(clamp(v.y, 0.0, 1.0))));
+	float mass = bank_mass(q);
+	float alpha = smoothstep(-0.15, 0.5, mass) * fair;
+	if (alpha <= 0.0) {
+		return vec4(0.0);
+	}
+	vec2 sun_q = vec2(degrees(atan(key.z, key.x)), degrees(asin(clamp(key.y, -1.0, 1.0))));
+	float across = sin(radians(sun_q.x - q.x));
+	vec2 toward = normalize(vec2(-across * 1.5, 0.5 + max(key.y, 0.0)));
+	float behind = bank_mass(q + toward * 2.5);
+	// Inside a head the light falls off with the cloud between this point and the sun; tops catch the most.
+	float direct = exp(-0.22 * max(behind, 0.0));
+	float cap = smoothstep(0.0, 9.0, q.y);
+	float rim = 1.0 - smoothstep(0.0, 2.0, mass);
+	float light = clamp(0.18 + 0.62 * direct + 0.25 * cap + 0.15 * rim, 0.0, 1.0);
+	vec3 col = mix(shade, lit, light);
+	// The air in front of a far bank: low down it melts into the horizon's haze.
+	col = mix(col, sky, 0.4 * (1.0 - smoothstep(0.5, 6.0, q.y)));
+	return vec4(col * alpha, alpha);
+}
+
 // The sky and its clouds along `v` (y >= 0), without the sun's disc, the moon or stars.
 vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	float moon_up = smoothstep(-0.05, 0.1, m.y);
@@ -155,8 +221,10 @@ vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	if (AT_CUBEMAP_PASS) {
 		col = mix(col, vec3(sky_luma) * vec3(1.0, 0.97, 1.02), SHADE_PALE * day_sky);
 	} else {
-		col *= mix(vec3(1.0), vec3(0.9, 0.96, 1.1), day_sky);
-		col = max(mix(vec3(sky_luma), col, 1.0 + SKY_SATURATION * day_sky), vec3(0.0));
+		// Richest overhead; a pale milky band stays along the horizon, as painted skies keep one.
+		float overhead = smoothstep(0.0, 0.35, v.y);
+		col *= mix(vec3(1.0), vec3(0.9, 0.96, 1.1), day_sky * overhead);
+		col = max(mix(vec3(sky_luma), col, 1.0 + SKY_SATURATION * day_sky * mix(0.2, 1.0, overhead)), vec3(0.0));
 	}
 	// The clouds are lit by the sun or, once it's down, the moon, through the air's colour at their height.
 	vec3 sun_l = sun_light * adapt;
@@ -171,7 +239,16 @@ vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	vec3 sky_top = zenith * adapt + vec3(0.003, 0.0035, 0.005) * night;
 	// Lit from above by the sky and from below by the sunlit land, warm at the ends of the day.
 	vec3 ambient = sky_top * 0.85 + sun_l * (max(s.y, 0.0) * 0.012 + 0.006 * smoothstep(0.0, 0.05, s.y));
-	vec4 cl = march_clouds(v, key, key_light, ambient, steps, jitter);
+	// Fair weather keeps its far cumulus as the horizon bank: the marched layer thins out low down, where its distant
+	// clouds would crowd into a band of small scraps.
+	float fair = 1.0 - smoothstep(0.2, 0.42, clouds);
+	float keep = 1.0 - fair * (1.0 - smoothstep(0.08, 0.3, v.y));
+	vec4 cl = march_clouds(v, key, key_light, ambient, keep < 0.03 ? 0 : steps, jitter);
+	cl = vec4(cl.rgb * keep, mix(1.0, cl.a, keep));
+	vec3 bank_lit = key_light * 1.25 + ambient;
+	vec3 bank_shade = mix(col, ambient, 0.5) * vec3(0.78, 0.82, 0.9);
+	vec4 bank = cloud_bank(v, key, bank_lit, bank_shade, col, fair * (by_moon ? 0.0 : 1.0));
+	cl = vec4(cl.rgb + bank.rgb * cl.a, cl.a * (1.0 - bank.a));
 	// By night the cloud's underside glows faintly with the towns' light.
 	cl.rgb += vec3(0.0022, 0.0021, 0.0022) * night * (1.0 - cl.a);
 	vec3 sky = col * cl.a + cl.rgb;
