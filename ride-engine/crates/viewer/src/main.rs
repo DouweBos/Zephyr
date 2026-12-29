@@ -1,6 +1,6 @@
 //! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
 //!
-//!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl]
+//!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>]
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -12,11 +12,13 @@ struct Args {
     out: PathBuf,
     size: (u32, u32),
     gl: bool,
+    /// Zephyr World's assets, to dress the scene with its trees and riders.
+    assets: Option<PathBuf>,
 }
 
 fn args() -> Result<Args, String> {
     let mut rest = std::env::args().skip(1);
-    let (mut positional, mut size, mut gl) = (Vec::new(), (1920, 1080), false);
+    let (mut positional, mut size, mut gl, mut assets) = (Vec::new(), (1920, 1080), false, None);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -25,12 +27,13 @@ fn args() -> Result<Args, String> {
                 size = (w.parse().map_err(|_| "bad width")?, h.parse().map_err(|_| "bad height")?);
             }
             "--gl" => gl = true,
+            "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
         .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl]")?;
-    Ok(Args { recording, out, size, gl })
+    Ok(Args { recording, out, size, gl, assets })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -53,6 +56,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut reader = zwl::Reader::new();
     reader.feed(&bytes);
     let mut scene = render::Scene::default();
+    if let Some(dir) = &args.assets {
+        scene.set_assets(&device, &queue, assets::Library::from_dir(dir));
+    }
     let mut count = 0;
     while let Some(message) = reader.next() {
         scene.apply(&device, &queue, message?);

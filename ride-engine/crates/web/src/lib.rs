@@ -34,6 +34,21 @@ impl RideEngine {
         format!("{:?}", self.engine.backend)
     }
 
+    /// The asset files under Zephyr World's `world/assets` the engine dresses the world with, to fetch.
+    pub fn asset_files() -> js_sys::Array {
+        ride_core::assets::FILES.iter().map(|f| JsValue::from_str(f)).collect()
+    }
+
+    /// One asset file's bytes, by its path from `asset_files`.
+    pub fn load_asset(&mut self, name: &str, bytes: Vec<u8>) {
+        self.engine.load_asset(name, bytes);
+    }
+
+    /// Dresses the world with the assets loaded so far; call before feeding the stream.
+    pub fn dress(&mut self) {
+        self.engine.dress();
+    }
+
     /// WorldLink bytes, in whatever pieces they arrive.
     pub fn feed(&mut self, bytes: &[u8]) {
         self.engine.feed(bytes);

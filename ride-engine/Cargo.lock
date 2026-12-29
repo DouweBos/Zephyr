@@ -1092,6 +1092,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "render"
 version = "0.1.0"
 dependencies = [
+ "assets",
  "bytemuck",
  "glam",
  "log",
@@ -1109,6 +1110,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 name = "ride_core"
 version = "0.1.0"
 dependencies = [
+ "assets",
  "glam",
  "log",
  "render",
@@ -1343,6 +1345,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "viewer"
 version = "0.1.0"
 dependencies = [
+ "assets",
  "env_logger",
  "image",
  "pollster",

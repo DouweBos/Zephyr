@@ -11,3 +11,4 @@ render.workspace = true
 wgpu.workspace = true
 glam.workspace = true
 log.workspace = true
+assets.workspace = true

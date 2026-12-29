@@ -1,0 +1,344 @@
+//! rider_body.gd: a rider's body is one of the MakeHuman racers, skinned and posed each frame. It wears a kit in the
+//! app's colours over the photographed skin nearest its tone, with its own helmet and glasses, and the app's sculpted
+//! parts it replaces are left out (world_view.gd's `_add_rider`).
+
+use std::collections::HashMap;
+
+use bytemuck::{Pod, Zeroable};
+use glam::Mat4;
+use wgpu::util::DeviceExt;
+
+use super::material::{self, Layouts, MaterialGpu, Mode, Params, BIBS, MAX_JOINTS};
+use super::pose::RiderPose;
+use super::skeleton::Skeleton;
+use super::Textures;
+
+const COVERS: [&str; 13] =
+    ["jersey", "accent", "gripper", "bibs", "skin", "hair", "glove", "sock", "shoe", "sole", "helmet", "vent", "strap"];
+const JERSEY: u8 = 0;
+const ACCENT: u8 = 1;
+const BIBS_COVER: u8 = 3;
+const SKIN: u8 = 4;
+const HAIR: u8 = 5;
+/// The app's RiderAvatar.Finish raw values the dressing reads.
+const PLAIN: u8 = 0;
+const PAINT: u8 = 5;
+const LENS: u8 = 7;
+const HAIR_COLOURS: [[f32; 3]; 7] = [
+    [0.13, 0.08, 0.05], [0.42, 0.3, 0.17], [0.3, 0.12, 0.06], [0.035, 0.03, 0.028], [0.22, 0.15, 0.09], [0.5, 0.42, 0.3],
+    [0.07, 0.05, 0.04],
+];
+const MIRRORS: [[f32; 3]; 5] = [[0.15, 0.45, 0.95], [1.0, 0.45, 0.1], [0.95, 0.8, 0.2], [0.55, 0.35, 0.9], [0.9, 0.2, 0.25]];
+const DESIGNS: usize = 6;
+
+/// The rider's Garage look (the app's WorldLink.look), sent before their rider.
+#[derive(Clone, Debug)]
+pub struct Look {
+    pub design: u8,
+    pub sponsor: u8,
+    pub helmet: [f32; 3],
+    pub lens: [f32; 3],
+    pub hair: [f32; 3],
+    pub fade: [f32; 3],
+    pub rims: u32,
+    pub tan_walls: bool,
+}
+
+impl Look {
+    /// Decodes a look message's payload, with its rider's index.
+    pub fn decode(p: &[u8]) -> Option<(u8, Look)> {
+        let mut c = zwl::Cursor::new(p);
+        let index = c.u8().ok()?;
+        let (design, sponsor) = (c.u8().ok()?, c.u8().ok()?);
+        let (helmet, lens, hair, fade) = (c.vec3().ok()?, c.vec3().ok()?, c.vec3().ok()?, c.vec3().ok()?);
+        let rims = c.u8().ok()? as u32;
+        let tan_walls = c.u8().ok()? == 1;
+        Some((index, Look { design, sponsor, helmet, lens, hair, fade, rims, tan_walls }))
+    }
+}
+
+/// What the dressing takes from the app's parts it leaves out: the kit's colours by cover, the bike's paint, bottle and shoes.
+pub struct Paints {
+    pub kit: HashMap<u8, zwl::Surface>,
+    pub paint: [f32; 3],
+    pub bottle: [f32; 3],
+    pub shoe: [f32; 3],
+}
+
+/// Whether the app's part `s` on piece `k` stays, given a dressed body and (`bike`) the generated bike; what it
+/// leaves out lands in `paints`.
+pub fn keeps(k: usize, s: &zwl::Surface, bike: bool, paints: &mut Paints) -> bool {
+    match s.cover {
+        Some(c) if c <= 7 => {
+            paints.kit.insert(c, s.clone());
+            false
+        }
+        Some(c) if bike && [8, 9, 12].contains(&c) => {
+            if c == 8 {
+                paints.shoe = s.color;
+            }
+            false
+        }
+        Some(c) if k == 0 && (10..=12).contains(&c) => false,
+        _ if k == 0 && s.finish == LENS => false,
+        None if bike && k == 0 => {
+            if s.finish == PAINT {
+                paints.paint = s.color;
+            } else if s.finish == PLAIN {
+                paints.bottle = s.color;
+            }
+            false
+        }
+        _ => !(bike && (1..=3).contains(&k)) && !s.mesh.is_empty(),
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct SkinnedVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub uv: [f32; 2],
+    pub color: [u16; 4],
+    pub joints: [u16; 4],
+    pub weights: [f32; 4],
+}
+
+impl SkinnedVertex {
+    pub const ATTRIBUTES: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+        0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Unorm16x4, 8 => Uint16x4, 9 => Float32x4
+    ];
+
+    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: size_of::<SkinnedVertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &Self::ATTRIBUTES,
+        }
+    }
+}
+
+pub struct BodyPart {
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+    pub count: u32,
+    pub material: MaterialGpu,
+}
+
+pub struct DressedRider {
+    skeleton: Skeleton,
+    pose: RiderPose,
+    pub parts: Vec<BodyPart>,
+    joints: wgpu::Buffer,
+    pub joints_group: wgpu::BindGroup,
+    /// Roughly where the body is this frame, for culling.
+    pub centre: glam::Vec3,
+}
+
+fn lum(c: [f32; 3]) -> f32 {
+    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+
+fn near(a: [f32; 3], b: [f32; 3]) -> bool {
+    glam::Vec3::from(a).distance(glam::Vec3::from(b)) < 0.35
+}
+
+fn scaled(c: [f32; 3], k: f32) -> [f32; 3] {
+    c.map(|v| v * k)
+}
+
+fn lin4(c: [f32; 3], w: f32) -> [f32; 4] {
+    let l = material::linear(c);
+    [l[0], l[1], l[2], w]
+}
+
+pub struct Bodies {
+    /// bodies.json: each build's sex and the frame size it was baked on.
+    pub builds: Vec<(bool, f32)>,
+    /// skins.json: each photographed skin's mean colour and sex.
+    pub skins: Vec<(String, [f32; 3], bool)>,
+}
+
+impl Bodies {
+    pub fn load(library: &assets::Library) -> Option<Bodies> {
+        let builds = library.json("generated/rider/bodies.json")?;
+        let builds = builds
+            .as_array()?
+            .iter()
+            .map(|b| (b["female"].as_bool().unwrap_or(false), b["size"].as_f64().unwrap_or(1.0) as f32))
+            .collect();
+        let skins = library.json("generated/rider/skins.json")?;
+        let skins = skins
+            .as_object()?
+            .iter()
+            .map(|(name, s)| {
+                let m = &s["mean"];
+                let mean = [0, 1, 2].map(|i| m[i].as_f64().unwrap_or(0.5) as f32);
+                (name.clone(), mean, s["female"].as_bool().unwrap_or(false))
+            })
+            .collect();
+        Some(Bodies { builds, skins })
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn dress(
+    device: &wgpu::Device,
+    library: &assets::Library,
+    layouts: &Layouts,
+    textures: &mut Textures,
+    bodies: &Bodies,
+    r: &zwl::Rider,
+    paints: &Paints,
+    look: Option<&Look>,
+) -> Option<DressedRider> {
+    let index = r.index as usize;
+    let build = r.build as usize % bodies.builds.len().max(1);
+    let female = bodies.builds.get(build)?.0;
+    let model = library.model(&format!("generated/rider/rider_{build}.glb"))?;
+    let skin = model.skins.first()?;
+    let skeleton = Skeleton::new(&model, skin);
+    let pose = RiderPose::new(&skeleton, r.frame_scale);
+    let colour = |c: u8| paints.kit.get(&c).map(|s| s.color);
+    let tone = colour(SKIN).unwrap_or([0.0; 3]);
+    let mut jersey = colour(JERSEY).unwrap_or([0.8, 0.1, 0.1]);
+    let mut accent = colour(ACCENT).unwrap_or([1.0; 3]);
+    // A kit colour near the rider's skin tone reads as bare skin: the accent leads, trimmed in navy.
+    if look.is_none() {
+        if near(jersey, tone) {
+            jersey = accent;
+            accent = [0.08, 0.1, 0.16];
+        } else if near(accent, tone) {
+            accent = [0.08, 0.1, 0.16];
+        }
+    }
+    let bibs = colour(BIBS_COVER).unwrap_or([0.05; 3]);
+    let mut hair = HAIR_COLOURS[index % HAIR_COLOURS.len()];
+    if let Some(l) = look {
+        hair = l.hair;
+    } else if lum(tone) < 0.25 {
+        hair = HAIR_COLOURS[if index % 2 == 0 { 3 } else { 6 }];
+    }
+    let kit = |base: [f32; 3], accent: [f32; 3], bibs_flag: bool, design: usize| {
+        let third = if lum(base) + lum(accent) > 0.9 { [0.06, 0.06, 0.07] } else { [0.95, 0.95, 0.93] };
+        Params {
+            base: lin4(base, Mode::Kit as u32 as f32),
+            accent: lin4(accent, design as f32),
+            third: lin4(third, if bibs_flag { 0.68 } else { 0.62 }),
+            shorts: lin4(bibs, 0.0),
+            column: [0.0, 0.0, 0.0, if bibs_flag { BIBS as f32 } else { 0.0 }],
+            extra: [0.35, 0.0, 0.0, 0.0],
+            ..Default::default()
+        }
+    };
+    let design = look.map_or((index * 5 + 2) % DESIGNS, |l| l.design as usize);
+    let helmet = look.map_or([[0.92, 0.92, 0.9], jersey, [0.06, 0.06, 0.07], accent][index % 4], |l| l.helmet);
+    let lens = look.map_or(MIRRORS[(index * 3 + 1) % MIRRORS.len()], |l| l.lens);
+    let white = textures.white.clone();
+    let material_for = |name: &str, textures: &mut Textures| -> Option<(Params, wgpu::TextureView, wgpu::TextureView)> {
+        let name = name.trim_start_matches("kit_");
+        let cover = COVERS.iter().position(|c| *c == name).map(|c| c as u8);
+        let plain = |c: [f32; 3], rough: f32, metal: f32| Some((Params::plain(c, rough, metal), white.clone(), white.clone()));
+        match cover {
+            Some(JERSEY) => Some((kit(jersey, accent, false, design), white.clone(), white.clone())),
+            Some(BIBS_COVER) => Some((kit(bibs, jersey, true, design), white.clone(), white.clone())),
+            Some(SKIN) => {
+                let c = tone;
+                let (pick, mean, _) = bodies
+                    .skins
+                    .iter()
+                    .filter(|s| s.2 == female)
+                    .min_by(|a, b| (lum(a.1) - lum(c)).abs().total_cmp(&(lum(b.1) - lum(c)).abs()))?;
+                let photo = textures.get(library, &format!("generated/rider/skin_{pick}.jpg"), true, 1024);
+                let face = textures.get(library, &format!("generated/rider/face_{build}.png"), false, 1024);
+                let stubble = if female { 0.0 } else { [0.35, 0.75, 0.15, 0.55][index % 4] };
+                let mut p = Params::plain([1.0; 3], 0.5, 0.0).mode(Mode::Skin);
+                p.base = [c[0] / mean[0], c[1] / mean[1], c[2] / mean[2], Mode::Skin as u32 as f32];
+                p.extra = [0.3, stubble, 0.0, 0.0];
+                p.stubble = lin4(scaled(hair, 0.4), 0.0);
+                Some((p, photo, face))
+            }
+            Some(HAIR) => plain(scaled(hair, 0.65), 0.8, 0.0),
+            Some(c) if c <= 7 => {
+                let s = paints.kit.get(&c)?;
+                plain(s.color, s.roughness, s.metallic)
+            }
+            _ if name.starts_with("brows_") => {
+                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, 512);
+                let mut p = Params::plain(scaled(hair, 0.8), 0.8, 0.0).mode(Mode::Cutout);
+                p.shorts[3] = 0.4;
+                Some((p, t, white.clone()))
+            }
+            _ if name.starts_with("hair_") => {
+                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, 1024);
+                let mut p = Params::plain(hair, 0.5, 0.0).mode(Mode::Hair);
+                p.extra[0] = 0.35;
+                Some((p, t, white.clone()))
+            }
+            _ => match name {
+                "helmet" => plain(helmet, 0.3, 0.0),
+                "vent" => plain([0.03, 0.03, 0.035], 0.7, 0.0),
+                "lens" => plain(lens, 0.06, 1.0),
+                "strap" => plain([0.04, 0.04, 0.045], 0.8, 0.0),
+                "frame" => plain(if index % 2 == 0 { [0.92, 0.92, 0.9] } else { [0.03, 0.03, 0.035] }, 0.3, 0.0),
+                _ => None,
+            },
+        }
+    };
+    let mut parts = Vec::new();
+    for p in model.merged() {
+        if p.joints.is_empty() || p.indices.is_empty() {
+            continue;
+        }
+        let Some((params, t0, t1)) = material_for(&p.material, textures) else { continue };
+        let vertices: Vec<SkinnedVertex> = (0..p.positions.len())
+            .map(|i| SkinnedVertex {
+                position: p.positions[i],
+                normal: p.normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
+                uv: p.uvs.get(i).copied().unwrap_or_default(),
+                color: p.colors.get(i).map_or([65535; 4], |c| c.map(|v| v as u16 * 257)),
+                joints: p.joints[i],
+                weights: p.weights.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 0.0]),
+            })
+            .collect();
+        parts.push(BodyPart {
+            vertices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("body"),
+                contents: bytemuck::cast_slice(&vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            }),
+            indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("body"),
+                contents: bytemuck::cast_slice(&p.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
+            count: p.indices.len() as u32,
+            material: material::material(device, layouts, &textures.sampler, params, &t0, &t1),
+        });
+    }
+    let joints = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("joints"),
+        size: (MAX_JOINTS * 64) as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let joints_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("joints"),
+        layout: &layouts.joints,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: joints.as_entire_binding() }],
+    });
+    Some(DressedRider { skeleton, pose, parts, joints, joints_group, centre: glam::Vec3::ZERO })
+}
+
+impl DressedRider {
+    /// Poses the body for this frame: `pieces` are the app's transforms, swung here under a standing rider.
+    pub fn pose(&mut self, queue: &wgpu::Queue, pieces: &mut [Mat4], standing: f32, sprint: f32) {
+        if pieces.is_empty() {
+            return;
+        }
+        self.pose.pose(&mut self.skeleton, pieces, standing, sprint);
+        let skeleton_world = pieces[0] * self.pose.unsize;
+        self.centre = skeleton_world.transform_point3(glam::Vec3::new(0.0, 0.8, 0.0));
+        queue.write_buffer(&self.joints, 0, bytemuck::cast_slice(&self.skeleton.joints(skeleton_world)));
+    }
+}
