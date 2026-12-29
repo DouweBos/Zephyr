@@ -136,6 +136,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   /// VO2max workout families the rider rides at maximal sustainable effort instead of the % target; nil rides them all
   /// to target.
   public var maxSustainableFamilies: [String]?
+  /// The rider's own RPE-to-TSS mapping, fitted from rated rides with power; nil scores RPE conventionally.
+  public var rpeCalibration: RPECalibration?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
   /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.

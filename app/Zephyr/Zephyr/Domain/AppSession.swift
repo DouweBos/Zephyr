@@ -21,6 +21,7 @@ final class AppSession {
     let health: HealthStore
     /// Plan in your calendar: planned sessions in a calendar of Zephyr's own, in memory in the mock.
     let calendarSync: CalendarSyncStore
+    let reminders: any RatingReminding
     @ObservationIgnored let trainer: any TrainerControlling
     /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
     let shifters: HardwareShifters
@@ -122,7 +123,7 @@ final class AppSession {
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
          placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil,
          claudeAccount: Bool = LaunchOptions.claudeAccount, claudeRoot: URL? = nil,
-         fan: (any FanControlling)? = nil) {
+         fan: (any FanControlling)? = nil, reminders: (any RatingReminding)? = nil) {
         #if os(macOS)
         // The rider's own Claude folder: their accounts, CLI config and chats go with them.
         makeAssistant = {
@@ -147,6 +148,7 @@ final class AppSession {
                                 training: training, defaults: preferences ?? .standard, owner: rider?.id, riderName: riderName)
         self.trainer = trainer
         self.isMock = isMock
+        self.reminders = reminders ?? (isMock ? MockRatingReminders() : NotificationRatingReminders.shared)
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
         self.placeSearch = placeSearch ?? (isMock ? MockPlaceSearch() : MapKitPlaceSearch())
         self.fan = FanStore(device: fan ?? (isMock ? MockFan(connected: LaunchOptions.mockSensors) : BluetoothFan()),
@@ -166,6 +168,7 @@ final class AppSession {
 
     /// `launch` is the app's first session: it also runs the launch flags. A rider switched to later only loads.
     func start(launch: Bool = true) async {
+        reminders.onOpen = { [weak self] url in Task { await self?.handleOpenURL(url) } }
         shifters.start()
         fan.device.reconnectRemembered()
         if launch, let tab = LaunchOptions.tab { selectedTab = tab }
@@ -448,9 +451,15 @@ final class AppSession {
 
     func logStrength(_ log: StrengthLog) {
         let activity = training.logStrength(log, sessionID: strength?.session?.id)
+        if let reminder = RatingReminder.after(activity, finishedAt: training.now()) { reminders.schedule(reminder) }
         strength = nil
         Haptics.play(.success)
         show("Strength logged. \(Int(activity.tss ?? 0)) TSS.")
+    }
+
+    func rateActivity(id: String, rpe: Int) {
+        training.rateActivity(id: id, rpe: rpe)
+        reminders.cancel(id: RatingReminder.id(for: id))
     }
 
     func completeOnboarding(_ profile: AthleteProfile) {

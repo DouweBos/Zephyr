@@ -48,7 +48,7 @@ public enum TrainingLoad {
     }
     if let log = activity.strength {
       let template = StrengthLibrary.session(id: log.templateID)
-      activity.tss = StrengthLoad.estimate(log: log, template: template)
+      activity.tss = StrengthLoad.estimate(log: log, template: template, calibration: profile.rpeCalibration ?? .conventional)
       return (activity, .strength)
     }
     if let np = activity.normalizedPower ?? activity.avgPower, np > 0 {

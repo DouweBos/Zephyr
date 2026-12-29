@@ -11,6 +11,8 @@ Status: observed
 
 - Session RPE scaled to TSS: hours × (RPE / 10)² × 100, so an hour at RPE 10 equals an hour at FTP (convention: Zephyr). Session RPE × minutes [E8] is a valid load measure for cycling [E1] and for lifting [E2] [E3], but no study maps it to TSS, and TSS and session RPE load sit on different slopes ([Training load](training-load.md)).
 - From a log: one session RPE for the whole session when the rider rated it, as the session-RPE method asks [E8]; else the average set RPE (per-set ratings run above a session rating [E3]); else the session's prescribed RPE. Times the share of planned sets completed, 0.3 to 1.2 (convention: Zephyr).
+- Calibrated from the rider's own rides: once 20 rides of 20 minutes or more have both a session RPE and a power-based TSS, TSS per hour = 100 × scale × (RPE/10)^exponent is fitted to them (least squares on the logs; scale 0.5–1.5, exponent 1–3, the exponent held at 2 when the ratings barely vary) and replaces the conventional mapping for strength (convention: Zephyr; session RPE tracks measured load within a person, on their own scale [E1] [E8]). Planned strength sessions keep the conventional estimate.
+- Rated 30 minutes after: a finished strength session gets a reminder 30 minutes later that opens it to rate (or confirm the rating given at Finish), as the session-RPE method takes it [E8]. Rides are rated from their detail too, for the calibration.
 - No extra for heavy weights: session RPE already rises with %1RM at less total work [E2] [E3], so an uplift would count load twice.
 
 ## Parameters
@@ -24,7 +26,8 @@ Status: observed
 | RPE source | session rating, else set average, else prescribed | [E8]: one rating for the whole session; [E3]: set ratings run higher |
 | Default RPE | 7 | convention: Zephyr; the template's prescribed RPE is used first |
 | Completed-sets share | 0.3–1.2 | convention: Zephyr |
-| RPE-to-TSS calibration | from 20 rides with RPE and power (planned) | unreviewed |
+| RPE-to-TSS calibration | from 20 rides of ≥ 20 min with RPE and power; scale 0.5–1.5, exponent 1–3 | convention: Zephyr; [E1] [E8] support a per-person scale; 20 rides spans a few weeks of easy and hard rides; the bounds keep one odd rating from swinging load |
+| Rating reminder | 30 min after the session | [E8]: session RPE is taken about 30 minutes after |
 
 ## Rules
 
@@ -33,8 +36,8 @@ Status: observed
 - [Engine] Given a strength log, when it's scored, then load counts completed sets and their RPE. test `LibraryTests.swift#strengthLogLoadCountsCompletedSetsAndRPE`
 - [Engine] Given a session RPE, when the log is scored, then it wins over set ratings, and heavier weights at the same ratings add nothing. test `LibraryTests.swift#sessionRPEWinsAndHeavyWeightsAddNothing`
 - [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`
-- [Engine] Given a strength session finished, when 30 minutes have passed, then the rider is reminded to rate it, as the studies took the rating [E2] [E3] [E8]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a strength session finished, when 30 minutes have passed, then the rider is reminded to rate it, as the studies took the rating [E2] [E3] [E8]. test `RatingReminderTests.swift#aStrengthSessionIsRemindedThirtyMinutesAfter` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). test `RPECalibrationTests.swift#twentyRatedRidesWithPowerCalibrateTheMapping` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -70,3 +73,6 @@ None.
 ## Implementations
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Strength.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/RPECalibration.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Library/StrengthRating.swift`
+- `app/Zephyr/Zephyr/Domain/RatingReminders.swift`

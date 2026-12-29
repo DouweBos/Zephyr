@@ -348,6 +348,31 @@ final class TrainingStore {
         return added
     }
 
+    /// The rider's effort rating: a strength session's sets its load, a ride's calibrates RPE to TSS once there are 20.
+    func rateActivity(id: String, rpe: Int) {
+        guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
+        if activities[index].strength != nil {
+            activities[index].strength?.sessionRPE = Double(rpe)
+            activities[index].strength?.updatedAt = now()
+        } else {
+            activities[index].sessionRPE = Double(rpe)
+        }
+        let calibration = RPECalibration.fit(activities: activities)
+        if calibration != profile.rpeCalibration {
+            profile.rpeCalibration = calibration
+            profile.updatedAt = now()
+            markChanged("settings", "settings")
+        }
+        // Other devices rescore their strength sessions from the synced calibration, so only this one is sent.
+        for i in activities.indices where activities[i].strength != nil {
+            activities[i] = TrainingLoad.score(activities[i], ftp: ftp, profile: profile).0
+        }
+        markChanged(Self.changeKind(activities[index]), id)
+        recompute()
+        refreshPlan()
+        persist()
+    }
+
     /// Removes an activity here and, through its tombstone, on every synced device; it's never re-imported.
     func deleteActivity(id: String) {
         guard let index = activities.firstIndex(where: { $0.id == id }) else { return }

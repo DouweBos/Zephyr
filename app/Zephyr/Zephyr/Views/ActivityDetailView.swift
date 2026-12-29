@@ -20,6 +20,7 @@ struct ActivityDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                         header(activity)
+                        if activity.strength != nil || activity.sport.isRide { effort(activity) }
                         if !stills.isEmpty { RideGalleryStrip(stills: stills).card() }
                         if let latlng = activity.streams?.latlng, latlng.count > 1 { ActivityRouteMap(latlng: latlng) }
                         if let streams = activity.streams {
@@ -52,6 +53,14 @@ struct ActivityDetailView: View {
             }
         }
         .background(Theme.background)
+    }
+
+    private func effort(_ activity: Activity) -> some View {
+        let rating = (activity.strength?.sessionRPE ?? activity.sessionRPE).map { Int($0.rounded()) }
+        let rated = training.profile.rpeCalibration == nil ? RPECalibration.ratedRides(training.activities) : nil
+        return EffortRatingCard(rating: rating, isStrength: activity.strength != nil, ratedRides: rated) {
+            app.rateActivity(id: activity.id, rpe: $0)
+        }
     }
 
     private func header(_ activity: Activity) -> some View {

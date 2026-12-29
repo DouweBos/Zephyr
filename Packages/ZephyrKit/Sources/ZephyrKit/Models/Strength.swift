@@ -208,21 +208,22 @@ public struct StrengthLog: Codable, Hashable, Sendable, Identifiable {
 
 /// Training stress for strength work, so it counts toward fatigue alongside rides.
 public enum StrengthLoad {
-  /// Session-RPE scaled to TSS: an hour at RPE 10 equals an hour at FTP (100).
-  public static func estimate(minutes: Int, rpe: Double) -> Double {
-    let intensity = min(max(rpe, 1), 10) / 10
-    return Double(minutes) / 60 * intensity * intensity * 100
+  /// Session-RPE scaled to TSS: an hour at RPE 10 equals an hour at FTP (100), until the rider's own rides calibrate it.
+  public static func estimate(minutes: Int, rpe: Double, calibration: RPECalibration = .conventional) -> Double {
+    Double(minutes) / 60 * calibration.tssPerHour(rpe: rpe)
   }
 
   /// From a log: the session RPE, else the average set RPE, else the prescribed one. No extra for heavy weights:
   /// session RPE already rises with load.
-  public static func estimate(log: StrengthLog, template: StrengthSessionTemplate?) -> Double {
+  public static func estimate(
+    log: StrengthLog, template: StrengthSessionTemplate?, calibration: RPECalibration = .conventional
+  ) -> Double {
     let sets = log.exercises.flatMap(\.sets).filter(\.completed)
     guard !sets.isEmpty else { return 0 }
     let rated = sets.compactMap(\.rpe)
     let rpe = log.sessionRPE ?? (rated.isEmpty ? template?.averageRPE ?? 7 : rated.reduce(0, +) / Double(rated.count))
     let plannedSets = template?.exercises.reduce(0) { $0 + $1.sets } ?? sets.count
     let completion = min(Double(sets.count) / Double(max(plannedSets, 1)), 1.2)
-    return estimate(minutes: log.durationMinutes, rpe: rpe) * max(completion, 0.3)
+    return estimate(minutes: log.durationMinutes, rpe: rpe, calibration: calibration) * max(completion, 0.3)
   }
 }

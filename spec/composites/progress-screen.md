@@ -28,7 +28,7 @@ Status: observed
 9. Time in zones card.
 10. New bests card.
 11. Gallery: the stills Zephyr Ride kept from the latest six rides, each opening its ride's detail; hidden without stills ([Ride gallery](ride-gallery.md)).
-12. Activity detail, from a still or an activity row: date and source, name, time, load, NP, distance and heart rate, the planned session it completed, "View on Strava" for a ride from Strava, the stills, a map of the GPS track, a chart per stream (power, heart rate, cadence, speed, elevation) with its average and highest, time in zones and the laps.
+12. Activity detail, from a still or an activity row: date and source, name, time, load, NP, distance and heart rate, the planned session it completed, "View on Strava" for a ride from Strava, the stills, a map of the GPS track, a chart per stream (power, heart rate, cadence, speed, elevation) with its average and highest, time in zones and the laps. A strength session or ride has "How hard was it?" (session RPE 1–10) under its header. (observed)
 13. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
 14. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
 
@@ -80,6 +80,7 @@ Status: observed
 - [Mac] [iPhone] Given an activity deleted on another device, when sync pulls, then it's removed here too. test `SyncTests.swift#pulledDeleteRemovesTheActivity` (confirmed by @DouweBos)
 - [Mac] [iPhone] Given an activity edited here after it was deleted elsewhere, when sync pulls, then the newer edit wins. test `SyncTests.swift#newerLocalEditBeatsAPulledDelete`
 - [Mac] [iPhone] Given an activity, when the rider opens it, then a detail shows its streams (power, heart rate, cadence, speed, elevation). test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink`, test `ActivitySeriesTests.swift#everyStreamBecomesABoundedChartLine`, preview `Activity detail` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a strength session or ride, when the rider rates it in its detail, then a strength rating sets its load and ride ratings with power count towards calibrating RPE to load, the card saying how many of 20 there are ([Strength load](../engine/strength-load.md)). test `EffortRatingTests.swift#ratedRidesWithPowerCalibrateStrengthLoad`, preview `Effort rating` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given an activity that came from Strava or was uploaded to it, when its detail shows, then it links out with "View on Strava" ([Route import](../engine/route-import.md)). test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink`, test `ActivitySeriesTests.swift#onlyStravaRidesLinkToStrava` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
@@ -103,6 +104,6 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/EffortRatingCard.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/EffortRatingCard.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/ActivitySeries.swift`

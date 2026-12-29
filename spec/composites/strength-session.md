@@ -37,7 +37,7 @@ Status: observed
 - [Mac] [iPhone] Given no equipment, when the session opens, then every exercise is bodyweight with no weights. test `StrengthTests.swift#noEquipmentMeansBodyweight`
 - [Mac] [iPhone] Given done sets, when the user taps Finish, then the session is saved as a strength activity with a load estimate from duration, effort and completed sets. test `StrengthTests.swift#loggingAddsALoadedActivity`
 - [Mac] [iPhone] Given a set just done, when the rider moves on, then a rest timer runs before the next set. test `StrengthTests.swift#aDoneSetStartsTheRestBeforeTheNextOne`, test `StrengthRestTests.swift#aDoneSetStartsTheExercisesRestUntilTheLastSet`, preview `Rest timer` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a strength session finished, when 30 minutes have passed, then a reminder asks the rider to rate it ([Strength load](../engine/strength-load.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a strength session finished, when 30 minutes have passed, then a reminder asks the rider to rate it, tapping it opens the session to rate, and rating it sets the load and clears the reminder ([Strength load](../engine/strength-load.md)). test `EffortRatingTests.swift#aFinishedStrengthSessionIsRemindedAndRatingItSetsTheLoad` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -59,8 +59,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: the rating reminder (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: the rating reminder (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 
