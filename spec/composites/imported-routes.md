@@ -13,11 +13,11 @@ Status: observed
 
 1. **Your routes** section in Zephyr Ride's route picker, under All and under its routes' styles, after the classic climbs: the title "Your routes" and **Build a route** and **Import GPX** buttons beside it.
 2. **Import card**, while a route builds: the file's route name, what's happening ("Downloading the map", "Downloading the terrain", "Shaping the island"), a progress bar and Cancel.
-3. **Route cards**, one per imported route, as a classic climb's: the route's name, where it starts ("from Huy") and whether it's a loop or out and back, its profile, distance, climbing and climbs, up to three of its climbs with their length and average gradient ("0.8 km at 10.7%"), and the time at the rider's FTP. Its context menu has Delete.
+3. **Route cards**, one per imported route, as a classic climb's: the route's name, where it starts ("from Huy") and whether it's a loop or out and back, its profile, distance, climbing and climbs, up to three of its climbs with their length and average gradient ("0.8 km at 10.7%"), and the time at the rider's FTP. Its context menu has Edit route (for a route drawn in the builder) and Delete.
 4. **Attribution** under the section: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" and the terrain tiles' sources, as their licences ask; the route detail of an imported route carries it too.
-5. **Route builder**, a sheet from Build a route, titled "Build a route", with Cancel and **Build island** in its toolbar:
-   - **The map**, filling most of the sheet: OpenFreeMap's map drawn in the world's paints (land, fields, woods and parks, towns, water and rivers, roads by class with cycleways in the cycle lane's red and motorways, which aren't ridden, in asphalt grey; buildings close in), town and village names over it, more of them closer in. The drawn route in the accent on a white casing, its points as numbered accent dots. A search field at the top left ("Find a town or climb"), zoom in and out buttons at the top right with Show the whole route once there's a route, and "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" always visible in the bottom right corner. While a tile downloads a coarser one stands in.
-   - **The panel** beside the map (below it on a narrow window): the route's name field, Out and back or Loop, a card with the lap's distance and climbing in metric type, its elevation profile with its climbs shaded (or how to start), and whether it rides round or out and back; Undo and Clear; the map and terrain attribution.
+5. **Route builder**, a sheet from Build a route, titled "Build a route" (or "Edit route" when reopened from a route's Edit route), with Cancel and **Build island** in its toolbar:
+   - **The map**, filling most of the sheet: OpenFreeMap's map drawn in the world's paints (land, fields, woods and parks, towns, water and rivers, roads by class with cycleways in the cycle lane's red and motorways, which aren't ridden, in asphalt grey; buildings close in), town and village names over it, more of them closer in. The drawn route in the accent on a white casing, its points as numbered accent dots, the selected one larger with a thicker white ring. A search field at the top left ("Find a town or climb"), zoom in and out buttons at the top right with Show the whole route once there's a route, and "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" always visible in the bottom right corner. While a tile downloads a coarser one stands in.
+   - **The panel** beside the map (below it on a narrow window): the route's name field, Out and back or Loop, a card with the lap's distance and climbing in metric type, its elevation profile with its climbs shaded (or how to start), and whether it rides round or out and back; Undo and Clear; Remove point N while a point is selected; once there's a route, "Drag a point to move it, click the line to add one, or select a point and press Delete to remove it."; the map and terrain attribution.
 6. **The island:** the route's real road, ground and land cover moored in the sea off Aeolia with Aeolia on the horizon, its woods, fields, rock and water from the map, houses wherever the map has a village (chalets in the mountains, plastered and stone houses lower down), its climbs timed with arches and, from 2 km, kilometre boards, as the classic climbs are dressed ([Classic climbs](climb-islands.md)).
 
 ## States
@@ -85,7 +85,11 @@ Status: observed
 - [Mac] Given an import building, when the rider clicks Cancel, then it stops and nothing is added. no coverage: cancelling mid-download isn't tested
 - [Mac] Given an imported route's card, when the rider chooses Delete from its context menu, then the route goes. test `ImportedRouteStoreTests.swift#deletingARouteTakesItsIslandAway`
 - [Mac] Given the route picker, when the rider clicks Build a route, then the route builder opens. preview `Your routes`
-- [Mac] Given the builder's map, when the rider clicks it, then a point is added there, moved onto the nearest road; dragging moves the map, pinching or the zoom buttons (⌘= and ⌘−) zoom it, and Show the whole route frames the line. no coverage: map gestures aren't UI-tested
+- [Mac] Given the builder's map, when the rider clicks it away from the route, then a point is added there, moved onto the nearest road; dragging away from a point moves the map, pinching or the zoom buttons (⌘= and ⌘−) zoom it, and Show the whole route frames the line. no coverage: map gestures aren't UI-tested
+- [Mac] Given a drawn route, when the rider drags one of its points, then it follows the pointer and, let go, moves onto the nearest road there with the legs either side routed to it again. test `RouteBuilderTests.swift#draggingAPointMovesItOntoTheRoadThereAndRoutesItsLegsAgain` (observed)
+- [Mac] Given a drawn route, when the rider clicks on its line, then a point is inserted there between the leg's two points (after the last on a loop's way back) and selected. test `RouteBuilderTests.swift#clickingTheLineInsertsAPointThere` (observed)
+- [Mac] Given a point clicked to select it, when the rider presses Delete, chooses Remove point from the map's context menu (over a point, or for the selected one) or clicks Remove point N, then it goes and its neighbours are joined along the roads, a loop closing again. test `RouteBuilderTests.swift#removingAPointJoinsItsNeighboursAlongTheRoads` (observed)
+- [Mac] Given a route drawn in the builder, when the rider chooses Edit route from its card's context menu, then the builder reopens on its points, shape and typed name, routed again, and Build island replaces the route with the edit. test `RouteBuilderTests.swift#editRouteReopensTheBuilderOnItsPointsAndReplacesTheRoute` (observed)
 - [Mac] Given a drawn route, when the rider clicks Undo (⌘Z) or Clear, then the last point or every point goes, and the distance, climbing and profile follow. test `RoadRouterTests.swift#undoClearAndTheLoopShapeTheDrawnLine`
 - [Mac] Given Out and back or Loop, when the rider switches, then a loop routes its last point back to the first and the lap's distance and climbing follow. test `RouteBuilderTests.swift#aLoopRoutesBackToItsStart`
 - [Mac] Given a place typed in the search field, when the rider presses Return, then the map moves there, or a toast says it wasn't found. test `RouteBuilderTests.swift#searchMovesTheMapToThePlace`
@@ -104,13 +108,12 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map (observed) |
+| Mac      | Leads          | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
-- Edit a drawn route after building it (reopen it in the builder)? It's kept only as its island now. Owner: Douwe.
-- Drag a point or the line to reshape the route, as Komoot and Strava's builders do? Clicks and Undo only for now. Owner: Douwe.
+- Drag the line itself to pull a new point out of it, as Komoot does? Clicking the line inserts a point, then it drags. Owner: Douwe.
 - Strava's starred segments as live timers on imported routes and the classic climbs, after the route builder. Owner: Douwe.
 - Syncing imported routes through the Worker. Owner: Douwe.
 

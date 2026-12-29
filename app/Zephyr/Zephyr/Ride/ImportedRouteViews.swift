@@ -52,6 +52,10 @@ struct ImportedRoutesSection: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        if let plan = store.climb(for: route)?.plan {
+                            Button("Edit route", systemImage: "pencil") { openEditor(route, plan: plan) }
+                                .disabled(store.importing != nil)
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { store.delete(route) }
                     }
                 }
@@ -63,7 +67,10 @@ struct ImportedRoutesSection: View {
         }
         .sheet(item: $builder) { model in
             NavigationStack {
-                RouteBuilderView(model: model) { track in Task { await app.buildRoute(track) } }
+                RouteBuilderView(model: model) { built in
+                    Task { await app.buildRoute(built.track, plan: built.plan, replacing: built.editing) }
+                }
+                .task { await model.reopen(in: CGSize(width: 780, height: 700)) }
             }
             .frame(minWidth: 900, idealWidth: 1100, minHeight: 620, idealHeight: 760)
         }
@@ -71,6 +78,11 @@ struct ImportedRoutesSection: View {
     }
 
     private func openBuilder() { builder = RouteBuilderModel(store: store, search: app.placeSearch) }
+
+    /// Reopens a drawn route's points in the builder; building it replaces the route.
+    private func openEditor(_ route: Route, plan: DrawnRoute.Plan) {
+        builder = RouteBuilderModel(store: store, search: app.placeSearch, editing: route, plan: plan)
+    }
 
     /// `-ZephyrBuildRoute`: the builder on its points, routed in turn, then built and ridden when asked.
     private func openFromLaunch() async {
@@ -83,7 +95,7 @@ struct ImportedRoutesSection: View {
         model.frame(in: CGSize(width: 780, height: 700))
         guard launch.build, model.canBuild else { return }
         builder = nil
-        await app.buildRoute(model.track, rideWhenBuilt: true)
+        await app.buildRoute(model.track, plan: model.plan, rideWhenBuilt: true)
     }
 }
 

@@ -40,6 +40,8 @@ nonisolated public struct ClimbData: Sendable {
   public let origin: (lat: Double, lon: Double)?
   /// An imported route's climbs the map named, by their tops in metres along the road.
   public let climbNames: [(topM: Double, name: String)]
+  /// A route drawn in the route builder: its points and shape, to reopen it there.
+  public let plan: DrawnRoute.Plan?
 
   /// The bundled climb, or nil if it isn't bundled.
   public static func load(_ id: String) -> ClimbData? {
@@ -70,6 +72,10 @@ nonisolated public struct ClimbData: Sendable {
     roadClass = file.roadClass.flatMap(RoadClass.init(rawValue:))
     origin = file.origin.map { ($0.lat, $0.lon) }
     climbNames = (file.climbs ?? []).map { ($0.top, $0.name) }
+    plan = file.drawn.map { d in
+      DrawnRoute.Plan(points: d.points.filter { $0.count == 2 }.map { RoadRouter.Point(lat: $0[0], lon: $0[1]) },
+                      shape: DrawnRoute.Shape(rawValue: d.shape) ?? .outAndBack, name: d.name)
+    }
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }
@@ -164,6 +170,7 @@ nonisolated struct ClimbFile: Codable, Sendable {
   }
   struct Origin: Codable, Sendable { let lat: Double, lon: Double }
   struct NamedClimb: Codable, Sendable { let top: Double, name: String }
+  struct Drawn: Codable, Sendable { let points: [[Double]], shape: String, name: String? }
   struct Stretch: Codable, Sendable {
     let start: Double, end: Double, surface: String
     init(start: Double, end: Double, surface: String) {
@@ -199,4 +206,6 @@ nonisolated struct ClimbFile: Codable, Sendable {
   var roadClass: String?
   /// An imported route's climbs named from the map.
   var climbs: [NamedClimb]?
+  /// A drawn route's points and shape.
+  var drawn: Drawn?
 }

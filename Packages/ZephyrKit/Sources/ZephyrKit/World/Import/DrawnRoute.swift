@@ -59,6 +59,66 @@ nonisolated public struct DrawnRoute: Hashable, Sendable {
     self.shape = shape
   }
 
+  // MARK: - Editing
+
+  /// Moves point `k` to the end of `arriving` (or to `point` for the first), with the legs either side routed again;
+  /// a loop's closing way is worked out again when its first or last point moves.
+  public mutating func move(_ k: Int, to point: RoadRouter.Point, arriving: RoadRouter.Leg?, leaving: RoadRouter.Leg?) {
+    guard waypoints.indices.contains(k) else { return }
+    waypoints[k] = arriving?.points.last ?? point
+    if k > 0, let arriving { legs[k - 1] = arriving }
+    if k < legs.count, let leaving { legs[k] = leaving }
+    if k == 0 || k == waypoints.count - 1 { closing = nil }
+  }
+
+  /// A point inserted as point `k` (1 up to the number of points, that last into a loop's closing way), reached
+  /// along `arriving` and left along `leaving`.
+  public mutating func insert(at k: Int, arriving: RoadRouter.Leg, leaving: RoadRouter.Leg) {
+    guard (1...waypoints.count).contains(k), let point = arriving.points.last else { return }
+    waypoints.insert(point, at: k)
+    if k - 1 < legs.count {
+      legs[k - 1] = arriving
+      legs.insert(leaving, at: k)
+    } else {
+      legs.append(arriving)
+      closing = leaving
+    }
+  }
+
+  /// Takes point `k` out, `joining` its neighbours where it had two; a loop's closing way is worked out again when
+  /// its first or last point goes.
+  public mutating func remove(_ k: Int, joining: RoadRouter.Leg?) {
+    guard waypoints.indices.contains(k) else { return }
+    let last = waypoints.count - 1
+    waypoints.remove(at: k)
+    if k == 0 || k == last {
+      if !legs.isEmpty { legs.remove(at: k == 0 ? 0 : legs.count - 1) }
+      closing = nil
+    } else if let joining {
+      legs[k - 1] = joining
+      legs.remove(at: k)
+    }
+    rejoin()
+  }
+
+  /// The points and shape, kept with a built route so the builder can reopen it.
+  public struct Plan: Hashable, Sendable {
+    public let points: [RoadRouter.Point]
+    public let shape: Shape
+    /// The name the rider typed, if any.
+    public let name: String?
+
+    public init(points: [RoadRouter.Point], shape: Shape, name: String?) {
+      self.points = points
+      self.shape = shape
+      self.name = name
+    }
+  }
+
+  public func plan(name: String) -> Plan {
+    Plan(points: waypoints, shape: shape, name: name.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty)
+  }
+
   /// A loop needs its closing way before it's complete.
   public var needsClosing: Bool { shape == .loop && legs.count >= 1 && closing == nil }
 

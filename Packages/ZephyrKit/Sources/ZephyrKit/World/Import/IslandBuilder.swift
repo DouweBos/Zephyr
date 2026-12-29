@@ -53,8 +53,8 @@ nonisolated public struct IslandBuilder: Sendable {
     self.source = source
   }
 
-  /// Named as the file is, else `fallback`, else after the town it starts from.
-  public func build(_ track: GPXTrack, name fallback: String?,
+  /// Named as the file is, else `fallback`, else after the town it starts from; a drawn route keeps its `plan`.
+  public func build(_ track: GPXTrack, name fallback: String?, plan: DrawnRoute.Plan? = nil,
                     progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws -> ImportedClimb {
     let track = try track.validated()
     let frame = track.frame, ride = Self.outbound(track.resampled(smoothingM: 0), isLoop: track.isLoop), gpx = ride.line
@@ -96,8 +96,11 @@ nonisolated public struct IslandBuilder: Sendable {
     let heights = Self.roadHeights(snapped.line, gpx: gpx, dem: dem)
     let grid = Self.ground(bounds: bounds, step: o.gridM, dem: dem, fallback: heights.min() ?? 0)
     let cover = map.coverGrid(bounds: bounds, step: o.coverM)
-    let file = Self.file(track: track, name: fallback, frame: frame, line: snapped, heights: heights, loop: ride.isLoop,
+    var file = Self.file(track: track, name: fallback, frame: frame, line: snapped, heights: heights, loop: ride.isLoop,
                          grid: grid, cover: cover, steps: (o.gridM, o.coverM), bounds: bounds, map: map)
+    file.drawn = plan.map { p in
+      ClimbFile.Drawn(points: p.points.map { [($0.lat * 1e6).rounded() / 1e6, ($0.lon * 1e6).rounded() / 1e6] }, shape: p.shape.rawValue, name: p.name)
+    }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     let json = try encoder.encode(file)

@@ -56,6 +56,86 @@ struct RouteBuilderTests {
         #expect(abs(model.lapM - model.drawn.drawnM) < 1)
     }
 
+    /// Legs join up: each leg runs from its point to the next, within the router's snapping.
+    private func joined(_ drawn: DrawnRoute) -> Bool {
+        drawn.legs.indices.allSatisfy { k in
+            Self.metres(drawn.legs[k].points[drawn.legs[k].points.count - 1], drawn.waypoints[k + 1]) < 2
+                && Self.metres(drawn.legs[k].points[0], drawn.waypoints[k]) < 2
+        }
+    }
+
+    static func metres(_ a: RoadRouter.Point, _ b: RoadRouter.Point) -> Double {
+        let frame = GeoFrame(lat: a.lat, lon: a.lon), q = frame.xy(lat: b.lat, lon: b.lon)
+        return hypot(q.x, q.y)
+    }
+
+    @Test func draggingAPointMovesItOntoTheRoadThereAndRoutesItsLegsAgain() async {
+        let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
+        let size = CGSize(width: 900, height: 700)
+        await model.plot(Self.points, shape: .outAndBack)
+        model.frame(in: size)
+        let before = model.drawn
+        // The second point is found under a click on it, and dragged elsewhere it moves there along the roads.
+        #expect(model.waypoint(at: model.camera.point(before.waypoints[1], in: size), in: size) == 1)
+        model.move(1, to: Self.point(8431, 5519, u: 0.6, v: 0.5))
+        await model.settle()
+        #expect(model.errorMessage == nil && model.drawn.waypoints.count == 3 && model.selected == 1)
+        #expect(Self.metres(model.drawn.waypoints[1], before.waypoints[1]) > 200)
+        #expect(model.drawn.waypoints[0] == before.waypoints[0] && model.drawn.waypoints[2] == before.waypoints[2])
+        #expect(joined(model.drawn) && model.drawn.drawnM != before.drawnM && model.profile != nil)
+    }
+
+    @Test func clickingTheLineInsertsAPointThere() async throws {
+        let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
+        let size = CGSize(width: 900, height: 700)
+        await model.plot(Array(Self.points.prefix(2)), shape: .outAndBack)
+        model.frame(in: size)
+        let leg = model.drawn.legs[0].points, middle = leg[leg.count / 2]
+        let click = model.camera.point(middle, in: size)
+        #expect(model.waypoint(at: click, in: size) == nil)
+        let hit = try #require(model.leg(at: click, in: size))
+        #expect(hit == 0)
+        model.insert(model.camera.location(at: click, in: size), onLeg: hit)
+        await model.settle()
+        #expect(model.drawn.waypoints.count == 3 && model.drawn.legs.count == 2 && model.selected == 1)
+        #expect(Self.metres(model.drawn.waypoints[1], middle) < 30 && joined(model.drawn))
+    }
+
+    @Test func removingAPointJoinsItsNeighboursAlongTheRoads() async {
+        let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
+        await model.plot(Self.points, shape: .loop)
+        let first = model.drawn.waypoints[0], last = model.drawn.waypoints[2]
+        model.select(1)
+        model.removeSelected()
+        await model.settle()
+        #expect(model.drawn.waypoints == [first, last] && model.drawn.legs.count == 1 && joined(model.drawn))
+        // A loop still closes once its points change.
+        #expect(model.drawn.closing != nil && model.selected == nil && model.canBuild)
+    }
+
+    @Test func editRouteReopensTheBuilderOnItsPointsAndReplacesTheRoute() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = store()
+        let drawing = RouteBuilderModel(store: store, search: MockPlaceSearch())
+        await drawing.plot(Self.points, shape: .loop)
+        drawing.setName("Huy hills")
+        let route = try #require(await store.build(drawing.track, name: nil, plan: drawing.plan))
+        let plan = try #require(store.climb(for: route)?.plan)
+        #expect(plan.shape == .loop && plan.name == "Huy hills" && plan.points.count == 3)
+        // Reopened, the builder routes the same points again under the same name and shape.
+        let editing = RouteBuilderModel(store: store, search: MockPlaceSearch(), editing: route, plan: plan)
+        await editing.reopen(in: CGSize(width: 900, height: 700))
+        #expect(editing.editing == route.id && editing.name == "Huy hills" && editing.drawn.shape == .loop)
+        #expect(zip(editing.drawn.waypoints, drawing.drawn.waypoints).allSatisfy { Self.metres($0, $1) < 2 })
+        #expect(abs(editing.lapM - drawing.lapM) < 20)
+        // Edited and built, it takes the old route's place.
+        editing.remove(1)
+        await editing.settle()
+        let edited = try #require(await store.build(editing.track, name: nil, plan: editing.plan, replacing: editing.editing))
+        #expect(edited.id != route.id && store.routes.map(\.id) == [edited.id] && edited.name == "Huy hills")
+        #expect(store.climb(for: edited)?.plan?.points.count == 2)
+    }
+
     @Test func searchMovesTheMapToThePlace() async {
         let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
         await model.find("Huy")

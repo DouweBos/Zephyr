@@ -85,19 +85,19 @@ final class ImportedRouteStore {
     }
 
     /// Builds a route into an island, a file's or one drawn in the route builder, named `fallback` if it has no name,
-    /// or with neither after the town it starts from.
+    /// or with neither after the town it starts from. A drawn route keeps its `plan`; an edit replaces `replacing`.
     @discardableResult
-    func build(_ track: GPXTrack, name fallback: String?) async -> Route? {
+    func build(_ track: GPXTrack, name fallback: String?, plan: DrawnRoute.Plan? = nil, replacing: String? = nil) async -> Route? {
         guard importing == nil else { return nil }
         errorMessage = nil
         importing = Importing(name: track.name ?? fallback ?? "Your route")
         let builder = builder
         let job = Task { [weak self] () -> Route? in
             do {
-                let built = try await builder.build(track, name: fallback) { progress in
+                let built = try await builder.build(track, name: fallback, plan: plan) { progress in
                     Task { @MainActor [weak self] in self?.importing?.progress = progress }
                 }
-                return await self?.add(built)
+                return await self?.add(built, replacing: replacing)
             } catch is CancellationError {
                 return nil
             } catch {
@@ -129,10 +129,15 @@ final class ImportedRouteStore {
         refresh()
     }
 
-    private func add(_ built: ImportedClimb) async -> Route? {
+    private func add(_ built: ImportedClimb, replacing: String? = nil) async -> Route? {
         if let directory {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? built.json.write(to: directory.appendingPathComponent("\(built.climb.id).json"), options: .atomic)
+        }
+        // An edited route takes the place of the one it was edited from.
+        if let replacing, replacing != built.climb.id, let k = climbs.firstIndex(where: { $0.id == replacing }) {
+            climbs[k] = built.climb
+            if let file = directory?.appendingPathComponent("\(replacing).json") { try? FileManager.default.removeItem(at: file) }
         }
         // The same file again replaces its island in place.
         if let k = climbs.firstIndex(where: { $0.id == built.climb.id }) { climbs[k] = built.climb } else { climbs.append(built.climb) }

@@ -1,8 +1,8 @@
 // Ride/RouteBuilderView.swift
 // Zephyr
 //
-// Build a route: the map beside a panel with the route's name, out and back or loop, its distance, climbing and
-// profile, Undo and Clear, and Build island, which builds it as an imported route would be.
+// Build or edit a route: the map beside a panel with the route's name, out and back or loop, its distance, climbing
+// and profile, Undo, Clear and Remove point, and Build island, which builds it as an imported route would be.
 
 import SwiftUI
 import ZephyrKit
@@ -10,8 +10,8 @@ import ZephyrKit
 struct RouteBuilderView: View {
     @Environment(\.dismiss) private var dismiss
     let model: RouteBuilderModel
-    /// Builds the track into an island; the sheet closes and the route picker shows its progress.
-    let build: (GPXTrack) -> Void
+    /// Builds the model's track into an island; the sheet closes and the route picker shows its progress.
+    let build: (RouteBuilderModel) -> Void
     @State private var query = ""
 
     var body: some View {
@@ -28,12 +28,12 @@ struct RouteBuilderView: View {
             }
         }
         .background(Theme.background)
-        .navigationTitle("Build a route")
+        .navigationTitle(model.editing == nil ? "Build a route" : "Edit route")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Build island") {
-                    build(model.track)
+                    build(model)
                     dismiss()
                 }
                 .disabled(!model.canBuild)
@@ -95,6 +95,16 @@ struct RouteBuilderView: View {
                         .accessibilityLabel("Clear the route")
                 }
                 .disabled(model.drawn.isEmpty || model.isRouting)
+                if let k = model.selected {
+                    Button(role: .destructive) { model.remove(k) } label: { Label("Remove point \(k + 1)", systemImage: "minus.circle") }
+                        .disabled(model.isRouting)
+                        .accessibilityLabel("Remove point \(k + 1) from the route")
+                }
+                if !model.drawn.isEmpty {
+                    Text("Drag a point to move it, click the line to add one, or select a point and press Delete to remove it.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
                 ImportedRouteAttribution()
             }
             .padding(Theme.Spacing.lg)

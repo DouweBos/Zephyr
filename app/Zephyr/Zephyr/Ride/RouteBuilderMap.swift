@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The route builder's map: OpenFreeMap's tiles painted in the world's colours, place names, the drawn route in the
-// accent with its numbered points. Click to add a point, drag to move, pinch or the zoom buttons to zoom. Its
+// accent with its numbered points. Click to add a point or select one, click the line to insert one, drag a point
+// to move it, Delete or the context menu to remove it; drag elsewhere to pan, pinch or the zoom buttons to zoom. Its
 // attribution stays in the corner, as OpenMapTiles' and OpenStreetMap's licences ask.
 
 import SwiftUI
@@ -12,6 +13,14 @@ struct RouteBuilderMap: View {
     let model: RouteBuilderModel
     @State private var dragStart: MapCamera?
     @State private var zoomStart: MapCamera?
+    /// A point being dragged, drawn where the pointer is until it's let go and routed there.
+    @State private var pointDrag: PointDrag?
+    @State private var hover: CGPoint?
+
+    private struct PointDrag: Equatable {
+        let index: Int
+        var location: CGPoint
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -25,9 +34,20 @@ struct RouteBuilderMap: View {
             }
             .background(Theme.World.paint(.water))
             .contentShape(Rectangle())
-            .gesture(drag)
+            .gesture(drag(in: geo.size))
             .simultaneousGesture(magnify(in: geo.size))
-            .onTapGesture(coordinateSpace: .local) { point in model.add(model.camera.location(at: point, in: geo.size)) }
+            .onTapGesture(coordinateSpace: .local) { point in tap(point, in: geo.size) }
+            .onContinuousHover { phase in
+                if case .active(let point) = phase { hover = point } else { hover = nil }
+            }
+            .contextMenu { pointMenu(in: geo.size) }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.delete, .deleteForward]) { _ in
+                guard model.selected != nil else { return .ignored }
+                model.removeSelected()
+                return .handled
+            }
             .overlay(alignment: .topTrailing) { zoomButtons(in: geo.size) }
         }
         .overlay(alignment: .bottomTrailing) { attribution }
@@ -36,14 +56,46 @@ struct RouteBuilderMap: View {
         .accessibilityValue(model.drawn.isEmpty ? "No points yet" : "\(model.drawn.waypoints.count) points, \(Format.km(model.lapM))")
     }
 
-    private var drag: some Gesture {
+    /// A click on a point selects it, on the line inserts a point there, anywhere else adds the next point.
+    private func tap(_ point: CGPoint, in size: CGSize) {
+        let location = model.camera.location(at: point, in: size)
+        if let k = model.waypoint(at: point, in: size) {
+            model.select(k)
+        } else if let leg = model.leg(at: point, in: size) {
+            model.insert(location, onLeg: leg)
+        } else {
+            model.select(nil)
+            model.add(location)
+        }
+    }
+
+    /// Dragging a point moves it; dragging anywhere else pans the map.
+    private func drag(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
+                if dragStart == nil, pointDrag == nil, let k = model.waypoint(at: value.startLocation, in: size) {
+                    pointDrag = PointDrag(index: k, location: value.location)
+                }
+                if pointDrag != nil {
+                    pointDrag?.location = value.location
+                    return
+                }
                 let start = dragStart ?? model.camera
                 dragStart = start
                 model.pan(by: value.translation, from: start)
             }
-            .onEnded { _ in dragStart = nil }
+            .onEnded { value in
+                if let moved = pointDrag { model.move(moved.index, to: model.camera.location(at: value.location, in: size)) }
+                pointDrag = nil
+                dragStart = nil
+            }
+    }
+
+    /// Remove point for the point under the pointer, or the selected one.
+    @ViewBuilder private func pointMenu(in size: CGSize) -> some View {
+        if let k = hover.flatMap({ model.waypoint(at: $0, in: size) }) ?? model.selected {
+            Button("Remove point \(k + 1)", systemImage: "trash", role: .destructive) { model.remove(k) }
+        }
     }
 
     private func magnify(in size: CGSize) -> some Gesture {
@@ -107,10 +159,11 @@ struct RouteBuilderMap: View {
             context.stroke(path, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
         }
         for (k, p) in model.drawn.waypoints.enumerated() {
-            let c = camera.point(p, in: size), r = 10.0
+            let c = pointDrag?.index == k ? pointDrag!.location : camera.point(p, in: size)
+            let picked = model.selected == k || pointDrag?.index == k, r = picked ? 12.0 : 10.0
             let circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
             context.fill(circle, with: .color(Theme.accent))
-            context.stroke(circle, with: .color(Theme.World.signWhite), lineWidth: 2)
+            context.stroke(circle, with: .color(Theme.World.signWhite), lineWidth: picked ? 4 : 2)
             let label = context.resolve(Text("\(k + 1)").font(.caption2.weight(.bold)).foregroundStyle(Theme.World.signWhite))
             context.draw(label, at: c)
         }
