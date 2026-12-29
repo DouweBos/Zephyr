@@ -168,7 +168,8 @@ static func _kit(base: Color, accent: Color, index: int, bibs: bool, design := -
 	m.set_shader_parameter("sponsor_back", 3 + (brand if sponsor >= 0 else (brand + 1) % 4))
 	m.set_shader_parameter("bibs", bibs)
 	m.set_shader_parameter("debug_rest", OS.get_environment("ZEPHYR_WORLD_DEBUG") == "kit")
-	m.set_shader_parameter("roughness", 0.42 if bibs else 0.62)
+	# Bib lycra is matte up close: its sheen comes at grazing angles (RIM), not as highlights.
+	m.set_shader_parameter("roughness", 0.68 if bibs else 0.62)
 	var weave := "bi_stretch" if bibs else "cotton_jersey"
 	m.set_shader_parameter("weave", load(Look.PH + "textures/%s/%s_nor_gl_1k.jpg" % [weave, weave]))
 	m.set_shader_parameter("weave_rough", load(Look.PH + "textures/%s/%s_rough_1k.jpg" % [weave, weave]))

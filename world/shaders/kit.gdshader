@@ -104,8 +104,8 @@ void fragment() {
 	NORMAL_MAP = texture(weave, uv).rgb;
 	NORMAL_MAP_DEPTH = 0.25;
 	ROUGHNESS = roughness * (0.9 + 0.2 * texture(weave_rough, uv).r);
-	SPECULAR = bibs ? 0.5 : 0.35;
+	SPECULAR = 0.35;
 	// Lycra keeps a faint sheen at grazing angles.
-	RIM = bibs ? 0.12 : 0.05;
+	RIM = bibs ? 0.2 : 0.05;
 	RIM_TINT = 0.6;
 }
