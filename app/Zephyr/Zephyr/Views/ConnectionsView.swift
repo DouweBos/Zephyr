@@ -1,7 +1,7 @@
 // Views/ConnectionsView.swift
 // Zephyr
 //
-// Strava, Garmin and Zwift: connect each through the Worker's OAuth, import rides and send the coming week.
+// Strava, Garmin, Zwift and intervals.icu: connect each through the Worker's OAuth, import rides and send the coming week.
 
 import AuthenticationServices
 import SwiftUI
@@ -31,6 +31,8 @@ struct ConnectionsContent: View {
                 ForEach(connections.providers, id: \.providerID) { provider in
                     ProviderCard(provider: provider, isConnecting: connecting == provider.providerID,
                                  lastDelivery: connections.lastDelivery[provider.providerID],
+                                 pushesPlan: pushesPlan(provider),
+                                 lastCalendarSync: connections.lastCalendarSync[provider.providerID],
                                  connect: { connect(provider.providerID) },
                                  disconnect: { Task { await connections.disconnect(provider.providerID) } })
                 }
@@ -68,6 +70,14 @@ struct ConnectionsContent: View {
         }
     }
 
+    /// The calendar opt-in, for a connected provider that has a calendar.
+    private func pushesPlan(_ provider: ProviderConnection) -> Binding<Bool>? {
+        let id = provider.providerID
+        guard provider.capabilities.contains(.calendar), provider.status.isConnected else { return nil }
+        return Binding(get: { connections.pushesPlan(to: id) },
+                       set: { on in Task { await connections.setPushesPlan(on, to: id); report() } })
+    }
+
     private func connect(_ id: ProviderID) {
         connecting = id
         Task {
@@ -88,83 +98,6 @@ struct ConnectionsContent: View {
         if let message = connections.message {
             app.show(message)
             connections.dismissMessage()
-        }
-    }
-}
-
-private struct ProviderCard: View {
-    let provider: ProviderConnection
-    let isConnecting: Bool
-    let lastDelivery: Date?
-    let connect: () -> Void
-    let disconnect: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            HStack(alignment: .top, spacing: Theme.Spacing.md) {
-                Image(systemName: provider.providerID.symbol)
-                    .font(.title3)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: Theme.Radius.tile))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(provider.providerID.name).font(.cardTitle)
-                    Text(statusText).font(.subheadline).foregroundStyle(statusColor)
-                }
-                Spacer()
-                button
-            }
-            Text(provider.providerID.blurb).font(.subheadline).foregroundStyle(Theme.textSecondary)
-            HStack(spacing: Theme.Spacing.sm) {
-                ForEach(provider.capabilities.sorted { $0.rawValue < $1.rawValue }, id: \.self) { capability in
-                    Text(capability.title)
-                        .font(.caption.weight(.medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Theme.subtleFill, in: Capsule())
-                }
-            }
-            if let lastDelivery {
-                Text("Workouts sent \(lastDelivery.formatted(.relative(presentation: .named)))")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        }
-        .card()
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder private var button: some View {
-        if isConnecting {
-            ProgressView().controlSize(.small)
-        } else if provider.status.isConnected {
-            Button("Disconnect", role: .destructive, action: disconnect)
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Disconnect \(provider.providerID.name)")
-        } else {
-            Button("Connect", action: connect)
-                .buttonStyle(.borderedProminent)
-                .accessibilityLabel("Connect \(provider.providerID.name)")
-        }
-    }
-
-    private var statusText: String {
-        switch provider.status {
-        case .connected(let athlete, _): athlete.map { "Connected as \($0)" } ?? "Connected"
-        case .connecting: "Connecting"
-        case .disconnected: "Not connected"
-        case .needsAttention(let reason): reason
-        case .unavailable(let reason): reason
-        }
-    }
-
-    private var statusColor: Color {
-        switch provider.status {
-        case .connected: Theme.success
-        case .needsAttention: Theme.warning
-        case .unavailable: Theme.danger
-        default: Theme.textSecondary
         }
     }
 }

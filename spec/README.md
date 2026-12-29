@@ -154,6 +154,7 @@ Close gaps continuously:
 
 ### Components
 
+- [Provider card](components/provider-card.md)
 - [Session card](components/session-card.md)
 - [Workout profile](components/workout-profile.md)
 - [Weather swap card](components/weather-swap-card.md)

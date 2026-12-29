@@ -1,8 +1,8 @@
 // Domain/ConnectionsStore.swift
 // Zephyr
 //
-// Strava, Garmin and Zwift behind ZephyrKit's provider protocols: connecting, importing rides and sending
-// the coming week's sessions. The planner never sees which provider a ride came from.
+// Strava, Garmin, Zwift and intervals.icu behind ZephyrKit's provider protocols: connecting, importing rides, sending
+// the coming week's sessions and keeping calendars in step with the plan. The planner never sees which provider a ride came from.
 
 import Foundation
 import Observation
@@ -19,6 +19,12 @@ final class ConnectionsStore {
     private(set) var lastDelivery: [ProviderID: Date] = [:]
     private(set) var zwiftFolder: ZwiftFolderState = .off
     private(set) var message: String?
+    /// Providers whose calendar the rider asked Zephyr to keep in step with the plan, and when each last was.
+    private(set) var calendarProviders: Set<ProviderID>
+    private(set) var lastCalendarSync: [ProviderID: Date] = [:]
+    @ObservationIgnored private var calendarPushed: [ProviderID: [PlannedWorkout]] = [:]
+    /// The rider's own suite; nil (the mock) keeps the toggle in memory.
+    @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let training: TrainingStore
     /// Where .zwo files go on the Mac; nil when Zwift isn't installed.
     @ObservationIgnored private let zwiftDirectory: () -> URL?
@@ -29,11 +35,17 @@ final class ConnectionsStore {
         case failed(String)
     }
 
-    init(providers: [ProviderConnection], training: TrainingStore, zwiftDirectory: @escaping () -> URL? = { nil }) {
+    init(providers: [ProviderConnection], training: TrainingStore, zwiftDirectory: @escaping () -> URL? = { nil },
+         defaults: UserDefaults? = nil) {
         self.providers = providers
         self.training = training
         self.zwiftDirectory = zwiftDirectory
+        self.defaults = defaults
+        let saved = defaults?.stringArray(forKey: Self.calendarKey) ?? []
+        calendarProviders = Set(saved.compactMap(ProviderID.init(rawValue:)))
     }
+
+    private static let calendarKey = "calendarProviders"
 
     func provider(_ id: ProviderID) -> ProviderConnection? { providers.first { $0.providerID == id } }
 
@@ -65,6 +77,8 @@ final class ConnectionsStore {
     func disconnect(_ id: ProviderID) async {
         do {
             try await provider(id)?.disconnect()
+            calendarPushed[id] = nil
+            lastCalendarSync[id] = nil
         } catch {
             message = error.localizedDescription
         }
@@ -103,10 +117,12 @@ final class ConnectionsStore {
         }
     }
 
-    /// Garmin gets every ride (it guides outdoor ones too); Zwift only the indoor ones, with absolute watts.
+    /// Garmin gets every ride (it guides outdoor ones too); Zwift only the indoor ones, with absolute watts. A calendar
+    /// (intervals.icu) only gets the plan when the rider opted in, and then as a full sync that also clears dropped days.
     func sendUpcomingWorkouts() async {
         let ftp = training.ftp
-        for provider in providers where provider.status.isConnected && provider.capabilities.contains(.workouts) {
+        for provider in providers where provider.status.isConnected && provider.capabilities.contains(.workouts)
+            && !provider.capabilities.contains(.calendar) {
             let rides = upcomingRides(indoorOnly: provider.providerID == .zwift)
             let workouts = rides.map { PlannedWorkout(session: $0.0, template: $0.1, ftp: ftp) }
             guard !workouts.isEmpty else { continue }
@@ -119,6 +135,8 @@ final class ConnectionsStore {
                 message = "\(provider.providerID.name): \(error.localizedDescription)"
             }
         }
+        calendarPushed = [:]
+        await syncCalendars()
         syncZwiftFolder()
     }
 
@@ -196,5 +214,59 @@ final class ConnectionsStore {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(ZwoWriter.fileName(for: session, template: template))
         try? ZwoWriter.xml(for: template, ftp: training.ftp).write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+}
+
+// MARK: - Calendars
+
+extension ConnectionsStore {
+    /// The days a calendar sync owns: today and the six after it, like Send the next 7 days.
+    static func calendarWindow(now: Date = .now) -> (from: Date, to: Date) {
+        let start = Calendar.training.startOfDay(for: now)
+        return (start, start.addingTimeInterval(6 * 86_400))
+    }
+
+    func pushesPlan(to id: ProviderID) -> Bool { calendarProviders.contains(id) }
+
+    /// Turning it on puts the coming week on that calendar; turning it off takes Zephyr's entries back off.
+    func setPushesPlan(_ on: Bool, to id: ProviderID) async {
+        if on { calendarProviders.insert(id) } else { calendarProviders.remove(id) }
+        defaults?.set(calendarProviders.map(\.rawValue).sorted(), forKey: Self.calendarKey)
+        calendarPushed[id] = nil
+        guard let calendar = provider(id) as? any CalendarDestination, calendar.status.isConnected else { return }
+        await syncCalendar(calendar, workouts: on ? upcomingWorkouts() : [], announce: true)
+    }
+
+    /// Keeps each opted-in calendar in step with the plan; a week that hasn't changed since the last sync isn't sent again.
+    func syncCalendars() async {
+        let workouts = upcomingWorkouts()
+        for id in calendarProviders.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let calendar = provider(id) as? any CalendarDestination, calendar.status.isConnected,
+                  calendar.capabilities.contains(.calendar), calendarPushed[id] != workouts else { continue }
+            await syncCalendar(calendar, workouts: workouts, announce: false)
+        }
+    }
+
+    private func upcomingWorkouts() -> [PlannedWorkout] {
+        let ftp = training.ftp
+        let last = ISO8601.day(Self.calendarWindow().to)
+        return upcomingRides(indoorOnly: false).map { PlannedWorkout(session: $0.0, template: $0.1, ftp: ftp) }.filter { $0.date <= last }
+    }
+
+    private func syncCalendar(_ calendar: any CalendarDestination, workouts: [PlannedWorkout], announce: Bool) async {
+        let id = calendar.providerID
+        let window = Self.calendarWindow()
+        do {
+            let result = try await calendar.syncCalendar(workouts, from: window.from, to: window.to)
+            calendarPushed[id] = workouts
+            lastCalendarSync[id] = .now
+            guard announce else { return }
+            let sent = result.results.filter { $0.status == .sent }.count
+            message = workouts.isEmpty
+                ? "Took Zephyr's workouts off \(id.name)."
+                : "Put \(sent) \(sent == 1 ? "workout" : "workouts") on \(id.name)."
+        } catch {
+            message = "\(id.name): \(error.localizedDescription)"
+        }
     }
 }

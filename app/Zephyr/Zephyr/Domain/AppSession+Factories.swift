@@ -77,7 +77,8 @@ extension AppSession {
             .appendingPathComponent("Zephyr/Tiles", isDirectory: true)
         return AppSession(
             catalog: device.catalog, training: training,
-            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
+            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory,
+                                         defaults: storage?.defaults),
             weather: device.weather,
             account: AccountStore(auth: device.auth, api: api, syncDefaults: storage?.defaults,
                                   fitDirectory: storage?.subdirectory("PendingFIT"), riderID: rider?.id,
@@ -162,7 +163,8 @@ extension AppSession {
         [
             MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
             MockConnection(.garmin, connected: true),
-            MockConnection(.zwift, connected: false)
+            MockConnection(.zwift, connected: false),
+            MockConnection(.intervals, connected: false)
         ]
     }
 

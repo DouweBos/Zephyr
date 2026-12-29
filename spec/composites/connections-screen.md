@@ -1,6 +1,6 @@
 # Connections screen
 
-Strava, Garmin and Zwift: connecting each through Zephyr's server (OAuth in the browser), importing rides, and sending the next seven days of workouts; on the Mac, the Zwift workouts folder too.
+Strava, Garmin, Zwift and intervals.icu: connecting each through Zephyr's server (OAuth in the browser), importing rides, sending the next seven days of workouts, uploading finished rides to intervals.icu and, when the rider opts in, keeping the plan on its calendar; on the Mac, the Zwift workouts folder too.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -11,7 +11,7 @@ Strava, Garmin and Zwift: connecting each through Zephyr's server (OAuth in the 
 Status: observed
 
 1. When signed out: a banner asking to sign in, since tokens live on the server.
-2. A card per service: icon, name, status ("Connected as Sam Rider"), Connect or Disconnect, what it does, capability chips, when workouts were last sent.
+2. A [Provider card](../components/provider-card.md) per service: icon, name, status ("Connected as Sam Rider"), Connect or Disconnect, what it does, capability chips, when workouts were last sent; for intervals.icu, connected, the "Keep my plan on the intervals.icu calendar" toggle.
 3. Mac: the Zwift workouts folder card with its path, file count and Sync now.
 4. Import rides and Send the next 7 days, with the last import time.
 
@@ -26,6 +26,8 @@ Status: observed
 | Connected | "Connected as …" in green, Disconnect |
 | Needs attention / unavailable | The reason in warning / danger color |
 | Importing | "Importing", button disabled |
+| intervals.icu connected, plan off | Toggle off; rides still upload |
+| intervals.icu connected, plan on | Toggle on; "The next 7 days, kept up to date as your plan changes. Updated …" |
 | Zwift folder missing (Mac) | "Zwift isn't installed" |
 | Zwift folder synced (Mac) | "5 workouts in …/Zwift/Workouts/123456, 2 minutes ago" |
 
@@ -37,6 +39,11 @@ Status: observed
 - [Mac] Given Zwift installed, when the plan changes or the user taps Sync now, then the next seven days' indoor sessions are .zwo files in Zwift's folder, and only Zephyr's own files are replaced. test `ConnectionsTests.swift#zwiftFolderGetsTheIndoorWeek`
 - [Mac] [iPhone] Given rides arriving from two services, when they're the same ride, then it's kept once. test `TodayTests.swift#importAddsNewRidesOnce`
 - [Mac] [iPhone] Given each state, when the screen shows, then the card matches the table. preview `Connections`
+- [Mac] [iPhone] Given intervals.icu connected, when a ride finished in Zephyr uploads its FIT with the next sync, then the server passes it on to intervals.icu; if intervals.icu can't take it yet the file stays waiting on the device and goes again with the next sync, and a file intervals.icu refuses for good isn't retried. test `FITUploadTests.swift#aWaitingFITSurvivesARelaunchAndARetry`
+- [Mac] [iPhone] Given intervals.icu connected with the plan toggle off, when the user taps Send the next 7 days, then nothing goes to intervals.icu. test `IntervalsConnectionTests.swift#thePlanGoesOnTheCalendarOnlyWhenTheRiderOptsIn`
+- [Mac] [iPhone] Given the plan toggle on, when the plan changes (a re-plan, a swap, a sync) or the user taps Send the next 7 days, then the intervals.icu calendar holds exactly the planned rides from today through the sixth day after, in Zephyr's watts: changed ones updated in place, dropped ones removed, the rider's own entries untouched; a week that hasn't changed isn't sent again. test `IntervalsConnectionTests.swift#anUnchangedWeekIsNotSentAgain`
+- [Mac] [iPhone] Given the plan toggle, when it's set, then it's kept for this rider only. test `IntervalsConnectionTests.swift#theOptInIsKeptPerRider`
+- [Mac] [iPhone] Given intervals.icu connected, when rides import, then rides other devices sent it come in as summaries; Strava-sourced ones (intervals.icu doesn't share them) and Zephyr's own uploads are skipped, and a ride already here from another service is kept once. test `TodayTests.swift#importAddsNewRidesOnce`
 
 ## Interactions
 
@@ -44,6 +51,7 @@ Status: observed
 
 - [Mac] [iPhone] Given a connected service, when the user taps Disconnect, then the server forgets its tokens and the card shows Not connected. test `ConnectionsTests.swift#disconnectDropsTheConnection`
 - [Mac] [iPhone] Given connected services, when the user taps Send the next 7 days, then Garmin gets every ride and Zwift the indoor ones, in watts. test `PlanTests.swift#sendWorkoutsReachesGarminWithTheComingWeek`
+- [Mac] [iPhone] Given intervals.icu connected, when the user turns the plan toggle on, then the coming week goes on its calendar and a toast says how many; turned off, Zephyr's workouts come back off it. test `IntervalsConnectionTests.swift#turningItOffTakesZephyrsWorkoutsBackOff`
 
 ## Platform notes
 
@@ -62,6 +70,9 @@ Status: observed
 | iPhone   | Leads      | Reached from Settings |
 
 ## Open questions
+
+- intervals.icu: should the plan toggle default to on once connected? Owner: Douwe.
+- intervals.icu: should rides finished before connecting be backfilled? Today only rides finished after connecting go up. Owner: Douwe.
 
 - Should sending workouts run automatically after every re-plan? Owner: Douwe.
 

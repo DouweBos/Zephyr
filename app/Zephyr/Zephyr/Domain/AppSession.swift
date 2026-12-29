@@ -156,7 +156,7 @@ final class AppSession {
         await calendarSync.sync()
         if launch, let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
-        if isSignedIn { connections.syncZwiftFolder() }
+        await keepDestinationsInStep()
         started = true
     }
 
@@ -201,6 +201,7 @@ final class AppSession {
             await settle(autoSyncDelay)
             guard !Task.isCancelled, let self else { return }
             await account.sync(training)
+            await connections.syncCalendars()
         }
     }
 
@@ -217,7 +218,14 @@ final class AppSession {
             show(message)
             connections.dismissMessage()
         }
-        if isSignedIn { connections.syncZwiftFolder() }
+        await keepDestinationsInStep()
+    }
+
+    /// The Zwift folder and opted-in calendars follow the plan after anything that may have changed it.
+    private func keepDestinationsInStep() async {
+        guard isSignedIn else { return }
+        connections.syncZwiftFolder()
+        await connections.syncCalendars()
     }
 
     private func run(_ action: ZephyrAction) async {
