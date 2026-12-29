@@ -14,10 +14,19 @@ struct AssistantComposer: View {
     @FocusState private var focused: Bool
 
     private var commands: [AssistantSlashCommand] { AssistantSlashCommands.suggestions(for: chat.draft) }
+    /// The `@query` being typed at the end of the draft, where the caret sits while typing.
+    private var mentionQuery: (range: NSRange, query: String)? {
+        AssistantMentions.query(in: chat.draft, caret: (chat.draft as NSString).length, excluding: chat.draftMentions.map(\.token))
+    }
+    private var mentionCandidates: [AssistantMention] {
+        mentionQuery.map { AssistantMentionSearch.candidates(for: $0.query, in: app) } ?? []
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            if !commands.isEmpty {
+            if mentionQuery != nil {
+                MentionPicker(candidates: mentionCandidates) { pickMention($0) }
+            } else if !commands.isEmpty {
                 SlashCommandMenu(commands: commands) { command in
                     chat.draft = "/\(command.name)" + (command.argumentHint.isEmpty ? "" : " ")
                     focused = true
@@ -42,8 +51,11 @@ struct AssistantComposer: View {
                     .textFieldStyle(.plain)
                     .lineLimit(1...8)
                     .focused($focused)
-                    .onSubmit { chat.sendDraft() }
-                    .onKeyPress(.tab) { chat.acceptFollowUp() ? .handled : .ignored }
+                    .onSubmit { submit() }
+                    .onKeyPress(.tab) {
+                        if let first = mentionCandidates.first, mentionQuery != nil { pickMention(first); return .handled }
+                        return chat.acceptFollowUp() ? .handled : .ignored
+                    }
                     .accessibilityLabel("Message to Claude")
                 if chat.isRunning {
                     Button("Stop", systemImage: "stop.circle.fill") { chat.stop() }
@@ -67,6 +79,18 @@ struct AssistantComposer: View {
         }
         .padding(Theme.Spacing.md)
         .onChange(of: chat.composerFocusRequest, initial: true) { focused = true }
+    }
+
+    /// Return picks the first mention while the picker is open, else sends.
+    private func submit() {
+        if mentionQuery != nil, let first = mentionCandidates.first { return pickMention(first) }
+        chat.sendDraft()
+    }
+
+    private func pickMention(_ mention: AssistantMention) {
+        guard let range = mentionQuery?.range else { return }
+        chat.insertMention(mention, replacing: range)
+        focused = true
     }
 
     private var footnote: String {

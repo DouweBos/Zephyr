@@ -21,6 +21,7 @@ Status: observed
 8. Time in zones card.
 9. New bests card.
 10. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
+11. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
 
 ## States
 
@@ -53,6 +54,7 @@ Status: observed
 
 Status: observed
 
+- [Mac] Given Progress, when the user picks Ask Claude About Fitness, then the assistant opens with fitness and form mentioned and "How's my fitness trending?" ready to send. preview `Ask Claude` (observed)
 - [Mac] [iPhone] Given the totals card, when the user picks 7 days, 4 weeks or Year, then the totals follow. preview `Totals`
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`

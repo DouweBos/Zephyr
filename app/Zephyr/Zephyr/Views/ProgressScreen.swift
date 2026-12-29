@@ -54,6 +54,11 @@ struct ProgressScreen: View {
             }
             .background(Theme.background)
             .navigationTitle("Progress")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    AskClaudeButton(link: .screen("progress"), question: "How's my fitness trending?", title: "Ask Claude About Fitness")
+                }
+            }
         }
     }
 }

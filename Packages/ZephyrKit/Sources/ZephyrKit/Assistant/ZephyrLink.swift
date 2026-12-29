@@ -3,7 +3,7 @@ import Foundation
 /// Links the assistant writes into its answers so sessions, workouts, rides and routes become cards that open in Zephyr:
 /// zephyr://session/<id>, zephyr://workout/<id>, zephyr://activity/<id>, zephyr://route/<id>, zephyr://screen/<name>.
 /// `zephyr://connections/…` stays the OAuth callback and is never one of these.
-nonisolated public enum ZephyrLink: Hashable, Sendable {
+nonisolated public enum ZephyrLink: Hashable, Sendable, Identifiable {
   case session(id: String)
   case workout(id: String)
   case activity(id: String)
@@ -11,6 +11,8 @@ nonisolated public enum ZephyrLink: Hashable, Sendable {
   case screen(String)
 
   public static let scheme = "zephyr"
+
+  public var id: String { url.absoluteString }
 
   /// The screens a link or the navigate tool can open.
   public static let screens = ["today", "plan", "progress", "library", "zephyrRide", "connections", "samplePlans", "settings"]

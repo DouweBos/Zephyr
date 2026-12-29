@@ -233,6 +233,8 @@ final class AppSession {
     }
 
     func handleOpenURL(_ url: URL) async {
+        // zephyr://session/…, /workout/…, /route/… from the assistant's answers; everything else is an OAuth callback.
+        if let link = ZephyrLink(url: url) { return open(link) }
         await connections.handleCallback(url)
     }
 

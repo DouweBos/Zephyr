@@ -66,6 +66,9 @@ struct RideSummaryCard: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
+                    AskClaudeButton(link: .activity(id: activity.id), question: "How did this ride go?", before: done)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                 }
             }
         }

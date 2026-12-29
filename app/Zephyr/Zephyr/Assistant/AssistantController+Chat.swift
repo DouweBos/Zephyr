@@ -46,5 +46,11 @@ extension AssistantController {
         if open { tabs.active.requestComposerFocus() }
     }
 
+    /// Ask Claude from a screen: opens the panel on a chat with the item mentioned, ready for the question.
+    func ask(about mention: AssistantMention, question: String? = nil) {
+        let chat = tabs.active.isRunning ? tabs.newTab() : tabs.active
+        isPanelOpen = true
+        chat.mention(mention, asking: question)
+    }
 }
 #endif

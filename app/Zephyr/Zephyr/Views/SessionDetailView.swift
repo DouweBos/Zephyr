@@ -130,6 +130,9 @@ struct SessionDetailView: View {
                 }
             }
         }
+        ToolbarItem(placement: .primaryAction) {
+            AskClaudeButton(link: .session(id: session.id))
+        }
         if session.kind.isRide, let file = app.connections.zwoFile(for: session) {
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: file) { Label("Share as .zwo", systemImage: "square.and.arrow.up") }

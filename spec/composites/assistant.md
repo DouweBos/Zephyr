@@ -5,7 +5,7 @@ Claude as a coach beside every screen on the Mac: it reads the rider's plan, rid
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Settings and onboarding](settings-onboarding.md), [Replanning](../engine/replanning.md)<br>
-**Used by:** [Settings and onboarding](settings-onboarding.md), [App shell](app-shell.md)
+**Used by:** [Settings and onboarding](settings-onboarding.md), [App shell](app-shell.md), [Session detail](session-detail.md), [Progress](progress-screen.md)
 
 ## Anatomy
 
@@ -26,6 +26,12 @@ Status: observed
 7. **Greeting** (an empty chat): what Claude can do, four questions to start from, and a hint about `@` and `/`.
 8. **Transcript:** the rider's messages on the right, Claude's answers as Markdown with their links, each tool call as one line ("Reading your plan", then "Read your plan", with a tick, a cross, or a raised hand while it waits for the rider's yes) that expands to its result, a change row with Undo under every plan change, and a quiet time and cost footer per turn.
 9. **Composer:** follow-up chips above it while empty, the `/` menu while a command is typed, messages queued behind a running turn, the field with Send (or Stop while Claude answers), and a footnote naming the Claude account and model.
+
+### Cards, mentions and Ask Claude
+
+10. **Reference cards** under an answer for what it links to, up to four: a session or workout with its profile, minutes and TSS (and Key), a ride with its time, TSS, power and distance, a route with its length, climbing and elevation profile. Each opens where it lives.
+11. **Mention picker** above the composer while `@` is typed: this week's and next week's sessions, recent rides, the library's workouts and the routes, best matches first, with a symbol and a second line each.
+12. **Ask Claude:** a sparkles button on a session's detail, the ride summary and Progress (fitness), and Training › Ask Claude About Today.
 
 ## States
 
@@ -60,6 +66,14 @@ Status: observed
 | No CLI in this build | A banner saying so |
 | A turn failed | A banner with the error |
 
+### Cards and mentions
+
+| State | What shows |
+| ----- | ---------- |
+| A link to something that no longer exists | No card for it; the link stays in the text |
+| `@` with nothing typed after it | The sessions nearest today |
+| `@` matching nothing | "Nothing matches." |
+
 ## Rules
 
 Status: observed
@@ -90,6 +104,12 @@ Status: observed
 - [Mac] Given an empty chat, when it shows, then the greeting offers questions to start from. preview `Assistant panel`
 - [Mac] Given the system prompt, when a run starts, then it frames Claude as the rider's coach working through Zephyr's tools, with the engine's rules for load, FTP, zones, periodization, the week planner, replanning, readiness and weather. test `AssistantChatKitTests.swift#slashCommandsExpandOrActLocallyAndFollowUpsAreCleaned`
 
+### Cards, mentions and Ask Claude
+
+- [Mac] Given an answer linking sessions, workouts, rides or routes, when it shows, then a card for each sits under it. preview `Reference cards`, test `AssistantLinksTests.swift#aCardAndTheMentionPicker`
+- [Mac] Given a mention picked with `@`, when the message is sent, then Claude gets it as a zephyr:// link and the bubble shows its name. test `AssistantChatKitTests.swift#mentionsAreSentAsZephyrLinksAndShownByName`, test `AssistantMCPTests.swift#zephyrLinksRoundTripAndComeOutOfAnswers`, test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem`
+- [Mac] Given `@` and some letters, when the picker shows, then it finds sessions, workouts, rides and routes, each repeated name once. test `AssistantLinksTests.swift#atFindsSessionsWorkoutsRidesAndRoutes`, preview `Mention picker`
+
 ## Interactions
 
 Status: observed
@@ -107,6 +127,12 @@ Status: observed
 - [Mac] Given follow-up chips, when the user picks one or presses Tab in an empty composer, then it fills the composer and isn't sent. preview `Assistant composer`
 - [Mac] Given Chat History, when the user picks a chat, then it opens in its tab or a new one. preview `Assistant tabs`
 - [Mac] Given a turn running, when the user sends another message, then it waits under the composer and goes once the turn ends; Stop ends the turn and keeps the queue. test `AssistantChatTests.swift#aMessageSentDuringATurnWaitsForIt`
+
+### Cards, mentions and Ask Claude
+
+- [Mac] Given a card or a link in an answer, when the user clicks it, then a session opens in Plan (or Today, if it's today's), and a workout, ride or route opens in a sheet over the screen; the panel stays. test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem`
+- [Mac] Given the mention picker, when the user clicks a row, presses Return or Tab, then its `@name` goes in the composer. preview `Mention picker`
+- [Mac] Given a session's detail, the ride summary, Progress or the Training menu, when the user picks Ask Claude, then the panel opens on a chat with the item mentioned, ready for the question. test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem`, preview `Ask Claude`
 
 ## Platform notes
 
@@ -138,3 +164,4 @@ Status: observed
 - Mac: `app/Zephyr/Zephyr/Assistant/AssistantController.swift`, `app/Zephyr/Zephyr/Assistant/ClaudeLoginSession.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeAccountsSection.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeLoginSheet.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/ClaudeEnvironment.swift`, `scripts/fetch-claude.sh`
 - Tools: `app/Zephyr/Zephyr/Assistant/ZephyrTools.swift`, `app/Zephyr/Zephyr/Assistant/ZephyrToolCatalog.swift`, `app/Zephyr/Zephyr/Assistant/MCPServer.swift`, `app/Zephyr/Zephyr/Domain/AppSession+PlanCommands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/MCPDispatcher.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
 - Panel: `app/Zephyr/Zephyr/Assistant/AssistantViewModel.swift`, `app/Zephyr/Zephyr/Assistant/AssistantTabs.swift`, `app/Zephyr/Zephyr/Views/Assistant/AssistantPanel.swift`, `app/Zephyr/Zephyr/Views/Assistant/DockedPanelSplit.swift`, `app/Zephyr/Zephyr/Mocks/MockAssistantScript.swift`
+- Cards and mentions: `app/Zephyr/Zephyr/Views/Assistant/AssistantReferenceCards.swift`, `app/Zephyr/Zephyr/Views/Assistant/MentionPicker.swift`, `app/Zephyr/Zephyr/Components/AskClaudeButton.swift`

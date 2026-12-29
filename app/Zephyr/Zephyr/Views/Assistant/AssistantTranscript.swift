@@ -48,7 +48,10 @@ struct TranscriptRow: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, Theme.Spacing.xxl)
         case .assistant(let text):
-            AssistantAnswer(text: text)
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                AssistantAnswer(text: text)
+                AssistantReferenceCards(text: text)
+            }
         case .tool(let call):
             ToolCallRow(call: call)
         case .footer(let cost, let seconds):

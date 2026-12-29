@@ -34,6 +34,12 @@ struct ZephyrCommands: Commands {
             Button("Sync Now") { app.perform(.syncNow) }
                 .keyboardShortcut("s", modifiers: [.command, .option])
             Button("Refresh Weather") { app.perform(.refreshWeather) }
+            Divider()
+            Button("Ask Claude About Today") {
+                let today = app.training.todaysSessions.first
+                app.askAssistant(about: today.map { .session(id: $0.id) } ?? .screen("today"),
+                                 question: today == nil ? "What should I do today?" : nil)
+            }
         }
         CommandGroup(after: .sidebar) {
             ForEach(Array(AppTab.tabs(signedIn: app.isSignedIn).enumerated()), id: \.element) { index, tab in

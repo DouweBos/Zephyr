@@ -17,7 +17,7 @@ Status: observed
 4. Rides: an Outdoor/Indoor picker, the workout profile and step list (time and watts), and for outdoor rides where to ride it and the forecast.
 5. Strength: the exercises for the rider's equipment, with sets × reps.
 6. A bottom bar with Start ride / Ride indoors now / Start strength while the session is planned.
-7. Toolbar: Share as .zwo for rides; Swap for a custom workout while the session is planned and the rider is signed in, opening the [Workout builder](workout-builder.md)'s swap sheet.
+7. Toolbar: Share as .zwo for rides; Swap for a custom workout while the session is planned and the rider is signed in, opening the [Workout builder](workout-builder.md)'s swap sheet; on the Mac, signed in, Ask Claude, opening the [Assistant](assistant.md) with the session mentioned. (observed)
 
 ## States
 
@@ -48,6 +48,7 @@ Status: observed
 - [Mac] [iPhone] Given a planned ride, when the user switches Outdoor/Indoor, then the steps, duration and load update and the plan keeps the choice. preview `Session detail`
 - [Mac] [iPhone] Given a swapped session, when the user taps Undo, then the original session returns. test `TodayTests.swift#weatherSwapAppliesAndUndoes`
 - [Mac] [iPhone] Given a planned session, when the user picks Swap for a custom workout, picks one of their own and taps Swap, then the session becomes it with its load and the plan reacts as the [Custom workouts](../engine/custom-workouts.md) spec says. test `WorkoutBuilderTests.swift#swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack`
+- [Mac] Given a session, when the user picks Ask Claude, then the assistant opens with the session mentioned, ready for the question. test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem` (observed)
 - [Mac] [iPhone] Given a ride, when the user taps Share as .zwo, then the share sheet offers the workout file in absolute watts. no coverage: share sheets aren't UI-tested
 
 ## Platform notes

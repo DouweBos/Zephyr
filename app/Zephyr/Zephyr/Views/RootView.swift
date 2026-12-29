@@ -62,6 +62,9 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $app.showsSignIn, onDismiss: app.signInDismissed) { SignInView() }
+        #if os(macOS)
+        .sheet(item: Binding(get: { app.openedLink }, set: { app.openedLink = $0 })) { OpenedLinkSheet(link: $0) }
+        #endif
         .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
     }
 
