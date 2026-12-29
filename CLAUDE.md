@@ -81,6 +81,7 @@ swift build -c release --product zephyr-island          # once; then .build/rele
 - MCP (stdio): register with `claude mcp add zephyr-island -- <repo>/.build/release/zephyr-island mcp --design <repo>/Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`. Its `render` tool returns the map as an image.
 - `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design (`TEST_RUNNER_ZEPHYR_AEOLIA_DESIGN` for xcodebuild's tests), to render an edited copy without touching the shipped file.
 - Experiment on a copy under `/tmp` and keep edits to the real design to deliberate ones.
+- Assets: `zephyr-island assets list|show <id>|check [<id>]|snapshot <id> [--variant v] [--angle a] [--compare <id>] [--out png]` (MCP `assets_*`) lists the world's model files (`world/assets/generated/`, modelled ones in `world/assets/models/<category>/<id>.glb` with `_mid`/`_far` levels and a `<id>.json` sidecar), vets them against the budgets (`assets check` exits 3 on errors: run it on a new model file before the world uses it) and renders stills in Zephyr World (`world/scenes/asset_viewer.tscn`; code models like `house-2` through the gallery from ModelGalleryTests' models message). Stills need Godot and an imported `world/` (the first run imports it).
 
 ## ZephyrAuth
 

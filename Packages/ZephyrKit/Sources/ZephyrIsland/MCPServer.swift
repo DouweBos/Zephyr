@@ -9,7 +9,8 @@ public final class IslandMCPServer {
     island's centre); heights, widths and radii metres. Start with summary, list and render (it returns an image) to see \
     the island; every edit is saved straight away and answers with the errors it left, new issues and the routes it \
     changed. Keep validate clean: roads joined and on land, grades within limits (walls 14% at most), all routes \
-    resolving, climbs climbing. Undo and redo step back and forth; batch makes several edits all or none.
+    resolving, climbs climbing. Undo and redo step back and forth; batch makes several edits all or none. The assets_ tools \
+    list, vet (budgets, levels of detail, scale, pivot) and render the world's smaller models, code-built or modelled files.
     """
 
   let tool: IslandTool
@@ -73,7 +74,7 @@ public final class IslandMCPServer {
     IslandCommand.all.map { command in
       var tool = DesignJSON.object([("name", .string(command.toolName)), ("description", .string(command.summary)),
                                     ("inputSchema", command.schema)])
-      let readOnly = command.kind == .query || command.name == "history"
+      let readOnly = command.kind == .query || command.kind == .asset || command.name == "history"
       tool["annotations"] = .object([("readOnlyHint", .bool(readOnly)), ("destructiveHint", .bool(command.name.hasPrefix("remove")))])
       return tool
     }

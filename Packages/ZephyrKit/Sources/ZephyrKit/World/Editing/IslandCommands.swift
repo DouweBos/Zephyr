@@ -3,7 +3,7 @@ import Foundation
 /// The island editor's commands, one table for the CLI (`zephyr-island <name> --args '{…}'`) and the MCP tools (the
 /// name with underscores): each with its arguments as a JSON schema. Edits change the design; queries read it.
 nonisolated public struct IslandCommand: Sendable {
-  public enum Kind: Sendable { case edit, query, session }
+  public enum Kind: Sendable { case edit, query, session, asset }
 
   public struct Param: Sendable {
     public enum Shape: Sendable {
@@ -281,5 +281,39 @@ nonisolated extension IslandCommand {
     IslandCommand(name: "reload", kind: .session, summary: "Re-read the design file, dropping undo and redo: after it changed on disk.", params: []),
   ]
 
-  public static let all = edits + queries + session
+  /// The world's smaller models: model files listed and vetted; files and the app's code models rendered.
+  public static let assets: [IslandCommand] = [
+    IslandCommand(name: "assets-list", kind: .asset,
+        summary: "List the world's model files (bikes, riders, spectators, animals, buildings, trees, nature, props): levels, counts, variants.",
+        params: [
+      Param("category", .oneOf(WorldAsset.Category.allCases.map(\.rawValue)), "Only this category."),
+      Param("search", .string, "Only ids or names containing this."),
+    ]),
+    IslandCommand(name: "assets-show", kind: .asset,
+        summary: "One asset in full: levels with triangles, vertices, size and textures, variants, animations and its checks.", params: [
+      Param("id", .string, "The asset's id, as assets-list gives it (trees/broadleaf_0).", required: true),
+    ]),
+    IslandCommand(name: "assets-check", kind: .asset,
+        summary: "Vet assets against the world's budgets: triangles and vertices per level, textures, missing levels, scale, pivot.",
+        params: [
+      Param("id", .string, "One asset (every asset if unset)."),
+    ]),
+    IslandCommand(name: "assets-snapshot", kind: .asset,
+        summary: "Render an asset alone in Zephyr World (its shaders and light) as a PNG; MCP returns the image. Needs Godot.", params: [
+      Param("id", .string, "A model file's id, or a code model's <kind>-<variant> (house-2, from ModelGalleryTests' models message).",
+            required: true),
+      Param("compare", .string, "Another model file to stand beside it."),
+      Param("variant", .string, "A variant by name: a spectator's gesture, an animal's pose, a rider's kit-<colour>."),
+      Param("angle", .oneOf(AssetViewerSpec.angles), "Where the camera looks from (three-quarter if unset)."),
+      Param("levels", .oneOf(AssetViewerSpec.levelViews), "Levels of detail to show side by side, or one (all if unset)."),
+      Param("time", .oneOf(AssetViewerSpec.times), "Time of day (midday if unset)."),
+      Param("weather", .oneOf(AssetViewerSpec.weathers), "Weather (clear if unset)."),
+      Param("wireframe", .boolean, "Draw the triangles' edges."),
+      Param("backdrop", .oneOf(["ground", "plain"]), "Stand it on grass or against the sky alone."),
+      Param("size", .string, "Pixels as WIDTHxHEIGHT (960x640 if unset)."),
+      Param("out", .string, "PNG path to write (a temporary file if unset)."),
+    ]),
+  ]
+
+  public static let all = edits + queries + session + assets
 }

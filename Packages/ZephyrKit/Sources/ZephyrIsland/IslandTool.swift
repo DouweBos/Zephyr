@@ -15,10 +15,13 @@ public final class IslandTool {
   /// The CLI keeps undo and redo here between runs; the MCP server keeps them in memory.
   let journalURL: URL?
   let autosave: Bool
+  public let assets: AssetTool
 
   public init(designURL: URL, journal: Bool, autosave: Bool = true) throws {
     self.designURL = designURL.standardizedFileURL
     self.autosave = autosave
+    assets = AssetTool(repository: AssetLocations.repository(from: designURL.deletingLastPathComponent())
+      ?? AssetLocations.repository(from: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)))
     journalURL = journal ? Self.journalURL(for: self.designURL) : nil
     editor = try Self.open(self.designURL, journal: journalURL)
   }
@@ -56,6 +59,8 @@ public final class IslandTool {
       }
     case .session:
       return try session(command.name, args: args, dryRun: dryRun)
+    case .asset:
+      return try assets.run(command.name, args: args)
     case .query:
       switch command.name {
       case "render":
