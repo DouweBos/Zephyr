@@ -3,6 +3,7 @@ import type { ActivityBrief, Progression, ProgressRange, ProgressView, SamplePla
 import { create } from "zustand";
 import { api, failureText } from "../lib/api";
 import { onPlanChange } from "./plan";
+import { useProfile } from "./profile";
 
 interface Loadable<T> {
   data: T | null;
@@ -85,4 +86,6 @@ export const useSamplePlans = create<SampleState>((set, get) => ({
 onPlanChange(() => {
   if (useToday.getState().data) void useToday.getState().load({ silent: true });
   if (useProgress.getState().data) void useProgress.getState().load({ silent: true });
+  // Breaks, nudges and the limiter live in the profile.
+  if (useProfile.getState().profile) void useProfile.getState().load();
 });

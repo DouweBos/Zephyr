@@ -3,9 +3,10 @@ import type { RoutePattern } from "../lib/routes";
 import { Placeholder } from "./Placeholder";
 import { Onboarding } from "./Onboarding";
 import { SignIn } from "./SignIn";
+import { Today } from "./Today";
 
 export const SCREENS: Record<RoutePattern, ComponentType> = {
-  "/today": Placeholder,
+  "/today": Today,
   "/plan": Placeholder,
   "/plan/shape": Placeholder,
   "/sessions/:id": Placeholder,

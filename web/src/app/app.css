@@ -1060,3 +1060,37 @@ textarea.input {
 .badge svg {
   color: var(--accent);
 }
+
+.wrap-chips {
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.chip.static {
+  cursor: default;
+  background: var(--surface-raised);
+}
+
+.checkin {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.checkin legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.cant-train .icon-button {
+  width: auto;
+  border-radius: 999px;
+  padding: 0 var(--space-3);
+}
