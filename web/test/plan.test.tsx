@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, mondayOf, today } from "../src/app/lib/dates";
 import { Plan } from "../src/app/screens/Plan";
 import { SessionDetail } from "../src/app/screens/SessionDetail";
@@ -29,13 +29,13 @@ beforeEach(() => {
 });
 
 describe("Plan", () => {
-  it("shows the backend's four weeks with their phases, and today's session", async () => {
+  it("shows the backend's four weeks with their phases, and today's session linking its detail", async () => {
     mockApi({ "GET /api/plan": plan(4) });
     render(<Plan />);
     expect(await screen.findByRole("region", { name: "This week" })).toBeTruthy();
     expect(screen.getAllByRole("region", { name: /week/i })).toHaveLength(4);
     expect(screen.getByText("Recovery · week 4 of 4")).toBeTruthy();
-    expect(screen.getByText("Endurance 60")).toBeTruthy();
+    expect(screen.getByText("Endurance 60").closest("a")?.getAttribute("href")).toBe("/app/sessions/s1");
   });
 
   it("offers Move to with the days left this week, so dragging is never the only way", () => {
@@ -81,8 +81,16 @@ describe("Session detail", () => {
     expect(await screen.findByRole("heading", { name: "Endurance 60" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Workout profile/ })).toBeTruthy();
     expect(screen.getAllByText("163 W").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /Share as .zwo/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /start|ride now/i })).toBeNull();
+    const saved: string[] = [];
+    URL.createObjectURL = () => "blob:zwo";
+    URL.revokeObjectURL = () => {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Share as .zwo/ }));
+    expect(saved).toEqual(["Endurance-60.zwo"]);
+    click.mockRestore();
   });
 
   it("says Session not found when the plan no longer has it", async () => {

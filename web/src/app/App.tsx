@@ -88,7 +88,9 @@ export function App() {
   if (signedIn && (!field(profile, "onboarded", false) || route.pattern === "/onboarding")) {
     return (
       <>
-        <Onboarding />
+        <div className="contents" inert={!online}>
+          <Onboarding />
+        </div>
         {overlay}
       </>
     );
@@ -96,9 +98,12 @@ export function App() {
   const Screen: ComponentType = SCREENS[route.pattern!];
   return (
     <>
-      <Shell>
-        <Screen key={route.path} />
-      </Shell>
+      {/* Inert while offline, so nothing behind the overlay edits. */}
+      <div className="contents" inert={!online}>
+        <Shell>
+          <Screen key={route.path} />
+        </Shell>
+      </div>
       {overlay}
     </>
   );

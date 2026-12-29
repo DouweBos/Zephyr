@@ -70,6 +70,10 @@ p {
 
 /* Shell: sidebar from 600 px (icons only to 900), phone bar and tab bar below. */
 
+.contents {
+  display: contents;
+}
+
 .app-shell {
   min-height: 100vh;
   display: grid;

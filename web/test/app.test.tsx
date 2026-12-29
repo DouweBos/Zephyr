@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/app/App";
 import { useSession } from "../src/app/auth/session";
 import { useProfile } from "../src/app/stores/profile";
+import { useNetwork } from "../src/app/stores/network";
 import { mockApi } from "./fetch";
 
 const CONFIG = { clerkPublishableKey: "", providers: [] };
@@ -17,6 +18,7 @@ const start = useSession.getState().start;
 beforeEach(() => {
   useSession.setState({ status: "loading", account: null, config: null, expired: false, start });
   useProfile.setState({ profile: null, error: null, loading: false });
+  useNetwork.setState({ online: true });
 });
 
 describe("app shell", () => {
@@ -64,5 +66,30 @@ describe("app shell", () => {
     at("/app/sample-plans");
     render(<App />);
     expect(await screen.findByText("Couldn't reach Zephyr")).toBeTruthy();
+  });
+
+  it("covers the screen when offline, leaving nothing behind it to edit", async () => {
+    window.localStorage.setItem("zephyr.devToken", "dev");
+    const onboarded = { fields: { onboarded: { value: true, updatedAt: 1 } } };
+    mockApi({ "GET /api/config": CONFIG, "GET /api/catalog": CATALOG, "GET /api/profile": onboarded });
+    at("/app/settings");
+    render(<App />);
+    const nav = await screen.findByRole("navigation", { name: "Zephyr" });
+    act(() => useNetwork.getState().set(false));
+    expect(screen.getByRole("alertdialog", { name: "You're offline" })).toBeTruthy();
+    expect(nav.closest("[inert]")).not.toBeNull();
+  });
+
+  it("opens the sidebar's items with ⌘1 to ⌘7 or Ctrl", async () => {
+    window.localStorage.setItem("zephyr.devToken", "dev");
+    const onboarded = { fields: { onboarded: { value: true, updatedAt: 1 } } };
+    mockApi({ "GET /api/config": CONFIG, "GET /api/catalog": CATALOG, "GET /api/profile": onboarded });
+    at("/app/settings");
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Zephyr" });
+    fireEvent.keyDown(window, { key: "4", metaKey: true });
+    expect(window.location.pathname).toBe("/app/library");
+    fireEvent.keyDown(window, { key: "7", ctrlKey: true });
+    expect(window.location.pathname).toBe("/app/settings");
   });
 });
