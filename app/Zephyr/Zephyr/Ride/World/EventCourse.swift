@@ -28,9 +28,6 @@ nonisolated struct EventCourse: Equatable, Sendable {
 
     /// One barrier's length; the pen runs this far behind the start beyond the field's rows.
     static let barrierM = 2.5
-    static let penSlackM = 6.0
-    /// A finish this close to the start, round a loop, shares its arch.
-    static let sharedArchM = 25.0
 
     init(name: String, placed: [Placed]) {
         self.name = name
@@ -39,20 +36,12 @@ nonisolated struct EventCourse: Equatable, Sendable {
 
     init(run: EventRun, route: Route, riders: Int) {
         name = run.name
-        var placed: [Placed] = []
-        let lap = route.lengthM
-        let apart = lap > 0 && route.isLoop
-            ? abs(remainder(run.finishM - run.startM, lap)) : abs(run.finishM - run.startM)
-        if apart < Self.sharedArchM {
-            placed.append(Self.place(.startFinish, route: route, at: run.finishM))
-        } else {
-            placed.append(Self.place(.start, route: route, at: run.startM))
-            placed.append(Self.place(.finish, route: route, at: run.finishM))
+        let layout = EventCourseLayout(run: run, route: route, riders: riders)
+        var placed = layout.gates.map { gate in
+            Self.place(gate.arch == .start ? .start : gate.arch == .finish ? .finish : .startFinish, route: route, at: gate.metres)
         }
-        if run.isRace {
-            let rows = Double(riders / 3 + 1)
-            let depth = rows * GroupRide.penRowM + Self.penSlackM
-            for back in stride(from: Self.barrierM / 2, to: depth, by: Self.barrierM) {
+        if let pen = layout.pen {
+            for back in stride(from: Self.barrierM / 2, to: pen.upperBound - pen.lowerBound, by: Self.barrierM) {
                 for side in [-1.0, 1.0] {
                     if let barrier = Self.barrier(route: route, at: run.startM - back, side: side) { placed.append(barrier) }
                 }

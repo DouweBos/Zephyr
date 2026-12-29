@@ -97,7 +97,9 @@ struct FlatRideView: View {
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom,
                             pack: ride.group.bots.filter(\.isOnRoad).map(\.distance), rivals: ride.rivalDistances,
                             placements: ride.workout?.placements ?? [],
-                            junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide), style: .flat)
+                            junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide),
+                            course: ride.group.run.map { EventCourseLayout(run: $0, route: ride.route, riders: ride.group.riders.count) },
+                            style: .flat)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
             }
             .frame(minHeight: 200, maxHeight: .infinity)

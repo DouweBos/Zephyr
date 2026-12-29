@@ -16,8 +16,9 @@ struct RideScreen: View {
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @FocusState private var focused: Bool
-    /// Zephyr World draws the ride; without it, or once it's gone, the flat ride view does.
-    @State private var showsWorld = RideScreen.worldAvailable
+    /// Zephyr World draws the ride; without it, once it's gone, or when the rider chose it, the flat ride view does.
+    @State private var showsWorld = RideScreen.opensWorld(available: RideScreen.worldAvailable,
+                                                          prefersFlat: ZephyrPreferences.ridesFlat())
 
     var body: some View {
         ZStack {
@@ -120,6 +121,9 @@ struct RideScreen: View {
     #else
     static let worldAvailable = false
     #endif
+
+    /// A ride opens in Zephyr World only when it's there and the rider hasn't chosen the flat view.
+    static func opensWorld(available: Bool, prefersFlat: Bool) -> Bool { available && !prefersFlat }
 
     @ViewBuilder private var world: some View {
         #if os(macOS)

@@ -87,3 +87,21 @@ struct RoadSurfaceTests {
     #expect(RoadSurface.asphalt.vibrationCrr == 0 && RoadSurface.boardwalk.vibrationCrr == 0)
   }
 }
+
+struct RouteFilterTests {
+  @Test func gravelAndCobblesChipsShowOnlyRoutesWithThatSurface() throws {
+    let gravel = RouteLibrary.all.filter(RouteFilter.surface(.gravel).matches).map(\.id)
+    let cobbles = RouteLibrary.all.filter(RouteFilter.surface(.cobbles).matches).map(\.id)
+    #expect(gravel.contains("pinewood-gravel") && cobbles.contains("polder-classic") && cobbles.contains("koppenberg"))
+    #expect(!gravel.contains("polder-loop") && !cobbles.contains("col-du-vent"))
+    // A village centre's paving alone doesn't make a route cobbled.
+    for id in cobbles {
+      let route = try #require(RouteLibrary.route(id: id))
+      #expect(route.surfaceShares.contains { $0.surface == .cobbles && $0.metres >= RouteFilter.surfaceMinimumM })
+    }
+    #expect(!cobbles.contains("ridgeway"))
+    // Styles still filter by style, All shows everything.
+    #expect(RouteLibrary.all.filter(RouteFilter.style(.alpine).matches).allSatisfy { $0.style == .alpine })
+    #expect(RouteLibrary.all.filter(RouteFilter.all.matches).count == RouteLibrary.all.count)
+  }
+}

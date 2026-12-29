@@ -139,6 +139,8 @@ enum ZephyrPreferences {
         static let autoSyncZwift = "ZephyrAutoSyncZwift"
         static let autoSendGarmin = "ZephyrAutoSendGarmin"
         static let ridesFullScreen = "ZephyrRidesFullScreen"
+        /// Rides open in the flat ride view rather than Zephyr World (also `-ZephyrRidesFlat YES`); this Mac's choice.
+        static let ridesFlat = "ZephyrRidesFlat"
         static let showsNameTags = "ZephyrShowsNameTags"
         static let rideHUDLayout = "ZephyrRideHUDLayout"
         /// Zephyr Ride's time of day and weather (`WorldClock`, `WorldWeather` raw values; also launch flags, e.g.
@@ -190,6 +192,7 @@ enum ZephyrPreferences {
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.
     static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) as? Bool ?? true }
+    static func ridesFlat(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: Key.ridesFlat) }
 }
 
 enum AppConfig {

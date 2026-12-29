@@ -141,6 +141,7 @@ private struct AccountSection: View {
 #if os(macOS)
 private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.ridesFullScreen, store: .standard) private var fullScreen = true
+    @AppStorage(ZephyrPreferences.Key.ridesFlat, store: .standard) private var ridesFlat = false
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @AppStorage(ZephyrPreferences.Key.worldClock) private var clock = RideConditions.defaultClock
@@ -152,6 +153,10 @@ private struct RideSection: View {
         Section {
             NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
             Toggle("Full screen while riding", isOn: $fullScreen)
+            Toggle(isOn: $ridesFlat) {
+                Text("Flat ride view")
+                Text("Ride on a map and numbers instead of Zephyr World, for an older Mac or a smaller screen.")
+            }
             Toggle("Names over riders", isOn: $showsNameTags)
             Picker("Ride screen", selection: $layout) {
                 ForEach(RideHUDLayout.allCases) { Text($0.title).tag($0) }

@@ -75,6 +75,8 @@ struct RideMinimap: View {
     /// Riding free: the junction ahead and the road the chosen turn takes past it.
     var junction: Junction?
     var turnRoad: [RoadSample] = []
+    /// An event's arches, their lines and a race's pen, drawn where Zephyr World stands them.
+    var course: EventCourseLayout?
     var style = Style.hud
 
     /// How far Nearby sees and what it marks: the HUD's tight view round the rider, the companion's wider one up the
@@ -209,8 +211,9 @@ struct RideMinimap: View {
             let start = route.position(at: segment.startM)
             dot(frame.point(start.x, start.y), radius: 3.5, color: segment.segment.kind.color, in: &context)
         }
-        drawPack(in: &context, frame: frame)
         var placed: [CGRect] = []
+        if let course { drawCourse(course, in: &context, frame: frame, width: line, placed: &placed) }
+        drawPack(in: &context, frame: frame)
         if style.marksAhead { labelMarks(in: &context, frame: frame, placed: &placed) }
         labelTowns(in: &context, frame: frame, placed: &placed)
         arrow(at: frame.point(here.x, here.y), heading: here.heading, in: &context)

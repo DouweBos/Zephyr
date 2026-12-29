@@ -199,3 +199,28 @@ struct EventRaceTests {
     #expect(drawn.allSatisfy { abs($0.distance - you) <= max(GroupRide.drawnKeepM, nearest) + 1 })
   }
 }
+
+struct EventCourseLayoutTests {
+  @Test func archesStandAtTheStartAndFinishWithARacesPenBehindTheStart() throws {
+    // A summit finish: its own arch at the top, the start's at the foot, the pen behind the start as deep as the field.
+    let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let summit = RideEvent(id: "s", kind: .race, name: "Summit Showdown", start: .now, routeID: "alpe-dhuez", laps: 1, fieldSize: 24,
+                           finish: .summit)
+    let race = GroupRide(event: summit, route: alpe, yourKg: 72, yourFTP: 230, at: -GroupRide.penAheadM(count: 24), seed: 7)
+    let run = try #require(race.run)
+    let layout = EventCourseLayout(run: run, route: alpe, riders: race.riders.count)
+    #expect(layout.gates.map(\.arch) == [.start, .finish])
+    #expect(layout.gates.last?.metres == run.finishM && layout.gates.first?.metres == run.startM)
+    let pen = try #require(layout.pen)
+    #expect(pen.upperBound == run.startM && race.riders.allSatisfy { $0.distance >= pen.lowerBound })
+    // A loop crit shares one arch; a group ride has no pen.
+    let crit = try #require(RouteLibrary.route(id: "harbour-crit"))
+    let loop = RideEvent(id: "c", kind: .race, name: "Harbour Crit City", start: .now, routeID: "harbour-crit", laps: 2, fieldSize: 24)
+    let critRun = try #require(GroupRide(event: loop, route: crit, yourKg: 72, yourFTP: 230, at: 0, seed: 7).run)
+    #expect(EventCourseLayout(run: critRun, route: crit, riders: 24).gates.map(\.arch) == [.startFinish])
+    let social = RideEvent(id: "g", kind: .groupRide, name: "Coffee Ride", start: .now, routeID: "harbour-loop", laps: 1, fieldSize: 12)
+    let loopRoute = try #require(RouteLibrary.route(id: "harbour-loop"))
+    let groupRun = try #require(GroupRide(event: social, route: loopRoute, yourKg: 72, yourFTP: 230, at: 0, seed: 7).run)
+    #expect(EventCourseLayout(run: groupRun, route: loopRoute, riders: 12).pen == nil)
+  }
+}

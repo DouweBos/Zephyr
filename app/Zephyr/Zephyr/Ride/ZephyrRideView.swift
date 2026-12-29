@@ -21,7 +21,7 @@ struct ZephyrRideView: View {
 
 struct RoutePickerView: View {
     @Environment(AppSession.self) private var app
-    @State private var style: RouteStyle?
+    @State private var filter = RouteFilter.all
     @State private var showsWorkout = false
 
     private var todaysRide: PlannedSession? {
@@ -38,16 +38,13 @@ struct RoutePickerView: View {
                     app.choosePacePartner($0)
                 }
                 garageCard
-                HStack(spacing: Theme.Spacing.sm) {
-                    chip(nil, title: "All")
-                    ForEach(RouteStyle.allCases) { chip($0, title: $0.title) }
-                }
-                if style == nil || style == .classic { classicClimbs }
-                if style == nil || app.importedRoutes.routes.contains(where: { $0.style == style }) {
-                    ImportedRoutesSection(style: style, columns: columns)
+                RouteFilterChips(filter: $filter)
+                if ClimbRoutes.all.contains(where: filter.matches) { classicClimbs }
+                if filter == .all || app.importedRoutes.routes.contains(where: filter.matches) {
+                    ImportedRoutesSection(filter: filter, columns: columns)
                 }
                 LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                    ForEach(RouteLibrary.aeolia.filter { style == nil || $0.style == style }) { route in
+                    ForEach(RouteLibrary.aeolia.filter(filter.matches)) { route in
                         NavigationLink { RouteDetailView(route: route) } label: { RouteCard(route: route) }
                             .buttonStyle(.plain)
                     }
@@ -82,7 +79,7 @@ struct RoutePickerView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Classic climbs").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
             LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                ForEach(ClimbRoutes.all) { route in
+                ForEach(ClimbRoutes.all.filter(filter.matches)) { route in
                     if let island = ClimbRoutes.island(for: route) {
                         NavigationLink { RouteDetailView(route: route) } label: {
                             ClassicClimbCard(route: route, island: island, badge: app.routeBadge(for: route.id))
@@ -99,22 +96,9 @@ struct RoutePickerView: View {
 
     /// The whole island, no route: turn where you like at each junction.
     private var freeRideCard: some View {
-        Button { app.startZephyrRide(route: AppSession.freeRideStart.route) } label: {
-            HStack(spacing: Theme.Spacing.md) {
-                Image(systemName: "map").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Free ride").font(.headline).foregroundStyle(Theme.textPrimary)
-                    Text("Roam Aeolia from Market Square: pick your turn at each junction with the arrow keys.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "play.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
-            }
-            .card()
+        FreeRideCard(lastRoad: app.freeRideMemory.last?.roadName()) { fromMarketSquare in
+            app.startZephyrRide(route: AppSession.freeRideStart.route, fromMarketSquare: fromMarketSquare)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Free ride round the island")
     }
 
     /// Your rider, kit and bike, as Zephyr Ride draws them.
@@ -167,11 +151,27 @@ struct RoutePickerView: View {
             .buttonStyle(.plain)
         }
     }
+}
 
-    private func chip(_ value: RouteStyle?, title: String) -> some View {
-        let selected = style == value
-        return Button { style = value } label: {
-            Text(title)
+/// The route picker's filter: All, each style, then the Gravel and Cobbles surfaces.
+struct RouteFilterChips: View {
+    @Binding var filter: RouteFilter
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.sm) {
+                button(.all)
+                ForEach(RouteStyle.allCases) { button(.style($0)) }
+                Divider().frame(height: 18)
+                ForEach(RouteFilter.surfaces) { button(.surface($0)) }
+            }
+        }
+    }
+
+    private func button(_ value: RouteFilter) -> some View {
+        let selected = filter == value
+        return Button { filter = value } label: {
+            Text(value.title)
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.vertical, 6)
@@ -179,8 +179,14 @@ struct RoutePickerView: View {
                 .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(value.style == nil && value != .all ? "\(value.title) routes" : value.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
+
+#Preview("Route filter chips") {
+    @Previewable @State var filter = RouteFilter.surface(.gravel)
+    RouteFilterChips(filter: $filter).padding().background(Theme.background)
 }
 
 struct RouteCard: View {

@@ -14,7 +14,7 @@ extension UTType {
 
 struct ImportedRoutesSection: View {
     @Environment(AppSession.self) private var app
-    let style: RouteStyle?
+    let filter: RouteFilter
     let columns: [GridItem]
     @State private var picking = false
     @State private var builder: RouteBuilderModel?
@@ -45,7 +45,7 @@ struct ImportedRoutesSection: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                ForEach(store.routes.filter { style == nil || $0.style == style }) { route in
+                ForEach(store.routes.filter(filter.matches)) { route in
                     NavigationLink { RouteDetailView(route: route) } label: {
                         ImportedRouteCard(route: route, side: store.climb(for: route)?.side ?? "",
                                           isLoop: store.climb(for: route)?.isLoop ?? true, badge: app.routeBadge(for: route.id))
@@ -187,7 +187,7 @@ struct ImportedRouteAttribution: View {
     NavigationStack {
         ScrollView {
             VStack(alignment: .leading) {
-                ImportedRoutesSection(style: nil, columns: [GridItem(.adaptive(minimum: 260))])
+                ImportedRoutesSection(filter: .all, columns: [GridItem(.adaptive(minimum: 260))])
                 if let route = RouteLibrary.route(id: "alpe-dhuez") {
                     ImportedRouteCard(route: route, side: "from Le Bourg-d'Oisans", isLoop: false)
                     ImportedRouteAttribution()

@@ -57,14 +57,18 @@ extension AppSession {
 
     /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
     func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
-                         startM: Double? = nil, event: RideEvent? = nil) {
+                         startM: Double? = nil, event: RideEvent? = nil, fromMarketSquare: Bool = false) {
         if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
         // A workout target partner only rides a workout, a zone partner only a ride without one.
         let partner = zephyrRidePartner.flatMap { $0.isWorkoutTarget == (workout != nil) ? $0 : nil }
-        let ride = ZephyrRideSession(route: route, freeRide: route.id == FreeRide.routeID ? Self.freeRideStart : nil,
+        // A free ride carries on where the last ended; a start given in metres (`-ZephyrRouteKm`) counts from Market Square.
+        let free = route.id == FreeRide.routeID
+            ? freeRideMemory.start(fromMarketSquare: fromMarketSquare || startM != nil).freeRide() : nil
+        let ride = ZephyrRideSession(route: route, freeRide: free?.ride,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
-                                     session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
+                                     session: workout == nil ? nil : pending?.session, startM: startM ?? free?.startM,
+                                     ftp: training.ftp,
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: rideConditions,
@@ -84,7 +88,10 @@ extension AppSession {
         ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
         ride.onShift = { [shifters] up in shifters.zwift.buzz(up: up) }
         ride.gallery.store = galleryStore
-        ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onFinish = { [weak self, weak ride] activity in
+            if let ride, let free = ride.freeRide { self?.freeRideMemory.remember(free.spot(at: ride.distance)) }
+            self?.finishRide(activity)
+        }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }
         }
@@ -165,12 +172,8 @@ extension AppSession {
         }
     }
 
-    /// Free rides start in Market Square, heading up Market Lane along the brook towards the Downs.
-    static var freeRideStart: FreeRide {
-        let world = WorldMap.aeolia
-        let road = world.roads.first { $0.name == "Market Lane" } ?? world.roads[0]
-        return FreeRide(start: Traversal(road: road.id, forward: road.from == "market"))
-    }
+    /// Market Square's free ride; its route's id is what starts a free ride, wherever the last one ended.
+    static var freeRideStart: FreeRide { FreeRideSpot.marketSquare().freeRide().ride }
 
     /// A route's badge, only when signed in: signed out, whatever history is on the Mac isn't the rider's to show.
     func routeBadge(for routeID: String) -> RouteBadge? {

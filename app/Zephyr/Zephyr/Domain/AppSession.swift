@@ -59,6 +59,8 @@ final class AppSession {
     private(set) var ride: RideViewModel?
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
+    /// Where this rider's last free ride ended.
+    let freeRideMemory: FreeRideMemory
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
     var opensZephyrRideWorkout = false
     /// The pace partner picked for the next ride: one of your zones' partners for a route or free ride, or the steady
@@ -156,6 +158,7 @@ final class AppSession {
         self.fan = FanStore(device: fan ?? (isMock ? MockFan(connected: LaunchOptions.mockSensors) : BluetoothFan()),
                             defaults: isMock && preferences == nil ? nil : self.preferences)
         self.shifters = shifters ?? HardwareShifters(defaults: isMock ? nil : .standard)
+        self.freeRideMemory = FreeRideMemory(defaults: isMock && preferences == nil ? nil : self.preferences)
         self.shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }

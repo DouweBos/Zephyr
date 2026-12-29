@@ -30,6 +30,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | Zephyr World not in the app (a Debug build without `-ZephyrWorldProject`, or a bad path) | The flat view from the start, with no loading card: the ride is ready at once |
 | Zephyr World doesn't connect within 60 s, or stalls before it's ready | The loading card gives way to the flat view and a ride waiting for the world starts |
 | Zephyr World quits mid-ride | The flat view in the world's place; the clock, the trainer and the recording carry on |
+| The rider chose the flat view (Settings › Zephyr Ride › "Flat ride view", this Mac's setting) | The flat view from the start; Zephyr World isn't started (confirmed by Douwe, 2026-12-29) |
+| An event | Its arch over a dashed line across the road on the map, labelled "START", "FINISH" or "START · FINISH", and a race's pen behind the start drawn wide in white round the accent (confirmed by Douwe, 2026-12-29) |
 | Free ride | The junction card; no workout card |
 | Finished | The summary, as over the world |
 
@@ -48,7 +50,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - [Mac] Given the flat view, when the rider uses the ride's keys (Space, W, L, E, the arrows), then they do what they do over the world; C, the camera, does nothing, and the controls have no camera or names buttons. no coverage: key presses aren't driven in unit tests
-- [Mac] Given a rider who'd rather not have the world (an older Mac, a smaller screen), when they choose the flat view in Settings, then rides open in the flat ride view. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a rider who'd rather not have the world (an older Mac, a smaller screen), when they choose the flat view in Settings, then rides open in the flat ride view. test `FlatRideTests.swift#theRiderCanChooseTheFlatViewInSettings` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -63,7 +65,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Not built yet: the flat view as a choice (decided 2026-12-29) |
+| Mac | Leads | The flat view as a choice: Settings › Zephyr Ride › "Flat ride view", this Mac's setting, also `-ZephyrRidesFlat YES` |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
@@ -73,3 +75,4 @@ None.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/FlatRideView.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/MinimapTiles.swift`, `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/DesignSystem/RideSurface.swift`
+- Mac: `app/Zephyr/Zephyr/Components/RideMinimap+Course.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventCourseLayout.swift`

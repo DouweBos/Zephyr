@@ -70,6 +70,16 @@ struct FlatRideTests {
         #expect(ride.phase == .riding)
     }
 
+    @Test func theRiderCanChooseTheFlatViewInSettings() throws {
+        let defaults = try #require(UserDefaults(suiteName: "zephyr.tests.flat.\(UUID().uuidString)"))
+        #expect(!ZephyrPreferences.ridesFlat(in: defaults))
+        #expect(RideScreen.opensWorld(available: true, prefersFlat: ZephyrPreferences.ridesFlat(in: defaults)))
+        defaults.set(true, forKey: ZephyrPreferences.Key.ridesFlat)
+        // Chosen, a ride opens flat even with Zephyr World there; without the world it's flat either way.
+        #expect(!RideScreen.opensWorld(available: true, prefersFlat: ZephyrPreferences.ridesFlat(in: defaults)))
+        #expect(!RideScreen.opensWorld(available: false, prefersFlat: false))
+    }
+
     @Test func theFlatViewRenders() throws {
         for (name, workout, layout) in [("flat-ride-workout", true, RideHUDLayout.advanced), ("flat-ride-free", false, .advanced),
                                         ("flat-ride-simple", true, .simple)] {
@@ -93,5 +103,27 @@ struct FlatRideTests {
             RunLoop.main.run(until: .now.addingTimeInterval(0.3))
             try SnapshotWriter.save(try #require(renderer.cgImage), name: name)
         }
+    }
+
+    @Test func anEventsArchLinesAndPenShowInTheFlatView() throws {
+        let app = AppSession.mock()
+        let event = RideEvent(id: "flat-race", kind: .race, name: "Harbour Crit City", start: .now.addingTimeInterval(20),
+                              routeID: "harbour-crit", laps: 2, fieldSize: 24)
+        app.joinEvent(event, penSeconds: 20)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        let run = try #require(ride.group.run)
+        let course = EventCourseLayout(run: run, route: ride.route, riders: ride.group.riders.count)
+        // A loop crit: one Start · Finish arch over its line, the field in the pen behind it.
+        #expect(course.gates.map(\.arch) == [.startFinish])
+        let pen = try #require(course.pen)
+        #expect(ride.group.riders.allSatisfy { pen.contains($0.distance) || $0.distance >= run.startM - 1 })
+        MinimapBackdrop.prepare()
+        RideMinimap(route: ride.route, distance: ride.distance, style: .flat).prepareGround(size: CGSize(width: 1000, height: 600))
+        let view = FlatRideView(ride: ride, showsWorkouts: .constant(false), isFullScreen: false, layout: .advanced)
+        let renderer = ImageRenderer(content: view.environment(app).environment(\.colorScheme, .light).frame(width: 1280, height: 820))
+        renderer.scale = 1
+        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        try SnapshotWriter.save(try #require(renderer.cgImage), name: "flat-ride-race-pen")
     }
 }

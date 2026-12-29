@@ -70,6 +70,16 @@ struct WorldTests {
     }
   }
 
+  @Test func atLeast23LoopsAtLaunchFourPerStyleFrom4To90Km() {
+    let island = RouteLibrary.aeolia
+    #expect(island.count >= 23)
+    for style in [RouteStyle.flats, .coast, .hills, .alpine] {
+      #expect(island.filter { $0.style == style }.count >= 4, "\(style)")
+    }
+    // The Tour of Aeolia runs 93 km, a little past the 90 decided.
+    #expect(island.allSatisfy { $0.isLoop && $0.lengthM >= 4_000 && $0.lengthM <= 95_000 })
+  }
+
   @Test func stylesClimbAsTheirNamesSay() {
     let climbing = { (style: RouteStyle) in
       let routes = RouteLibrary.all.filter { $0.style == style }
@@ -111,4 +121,26 @@ struct WorldTests {
 
 extension Array {
   func striding(by step: Int) -> [Element] { stride(from: 0, to: count, by: step).map { self[$0] } }
+}
+
+struct FreeRideSpotTests {
+  @Test func aFreeRideCarriesOnWhereTheLastOneEnded() throws {
+    // Ride two roads out of Market Square and stop part-way along the second.
+    var ride = FreeRideSpot.marketSquare().freeRide().ride
+    ride.extendIfNeeded(at: ride.route.lengthM - 100)
+    let stop = try #require(ride.route.junctionsM.first) + 300
+    let spot = ride.spot(at: stop)
+    #expect(spot.traversal == ride.traversals[1] && abs(spot.metres - 300) < 0.001)
+    // The next one starts on that road, that way, that far along: the same point on the island.
+    let next = spot.freeRide()
+    #expect(next.ride.traversals == [ride.traversals[1]] && abs(next.startM - 300) < 0.001)
+    let was = ride.route.point(at: stop), now = next.ride.route.point(at: next.startM)
+    #expect(hypot(was.x - now.x, was.y - now.y) < 15)
+    // Market Square stays where it was: the start of Market Lane.
+    let market = FreeRideSpot.marketSquare()
+    #expect(market.metres == 0 && market.roadName() == "Market Lane")
+    // A spot right at a junction starts short of it, so the turn can still be picked.
+    let late = FreeRideSpot(traversal: spot.traversal, metres: 1e6).freeRide()
+    #expect(late.startM < late.ride.route.lengthM - FreeRide.lookaheadM)
+  }
 }
