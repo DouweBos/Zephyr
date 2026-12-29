@@ -226,6 +226,16 @@ nonisolated extension IslandEditor {
       let row = try coastRow(x: v[0].number ?? 0, y: v[1].number ?? 0, kind: kind ?? v[2].string ?? "",
                              height: height ?? (v.count > 3 ? v[3].number : nil))
       try doc.modify([.key("coast"), .index(index)]) { $0 = row }
+
+    case let .addRidge(name, line, slope):
+      guard !name.isEmpty else { throw EditError("a ridge needs a name") }
+      guard !line.isEmpty, line.allSatisfy({ $0.count == 3 }) else { throw EditError("a ridge's line is [[x, y, crest m], …]") }
+      for p in line { try checkPoint(p[0], p[1]) }
+      guard slope.isFinite, slope > 0 else { throw EditError("slope is metres of fall a km, more than 0") }
+      try append(.object([("name", .string(name)), ("slope", .number(slope)), ("line", .array(line.map { .numbers($0) }))]),
+                 to: "ridges", in: &doc)
+    case let .removeRidge(pick):
+      try remove(at: try find(pick, in: doc["ridges"]?.array ?? [], what: "ridge"), from: "ridges", in: &doc)
     }
   }
 }

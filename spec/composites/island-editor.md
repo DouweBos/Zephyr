@@ -31,6 +31,7 @@ The same table (`IslandCommand.all`) drives the CLI's `help` and MCP's `tools/li
 | Landmarks | add-landmark, move-landmark, remove-landmark: at a point, moored, or beside a road a share of the way along it |
 | Bridges | set-bridge: a climb island's bridgehead junction, foot, heading, build and name |
 | Coast | move-coast-point, insert-coast-point, remove-coast-point (it keeps eight), set-coast-point (beach, cliff with its height, dyke, dune or flat): the land grows or shrinks with it (observed) |
+| Ridges | add-ridge (a crest line or a knoll, with how steeply its flanks fall), remove-ridge (observed) |
 | Queries | summary, list, show-road, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
 | Session | batch (several edits, all or none), undo, redo, history, save, reload |
 | Assets | assets-list, assets-show, assets-check, assets-snapshot (CLI: `assets list\|show <id>\|check [<id>]\|snapshot <id>`) |
@@ -75,6 +76,7 @@ Status: observed
 - [Mac] Given land cover painted over a region, when the ground is built, then the paint's biome rules there. test `IslandEditorTests.swift#aPaintedRegionChangesTheGround`
 - [Mac] Given towns, landmarks and bridges, when they're placed, moved and removed, then the design holds them and a landmark name shared by several must be picked by index. test `IslandEditorTests.swift#townsAndCentresArePlacedAtJunctions`, test `IslandEditorTests.swift#landmarksArePlacedMovedAndRemoved`, test `IslandEditorTests.swift#aBridgeIsReAnchored`, test `IslandEditorTests.swift#theShippedBridgesAreTheOnesTheWorldBuilds`
 - [Mac] Given the coast, when a point is moved out to sea, added, retyped and removed, then the land grows where it moved, only cliffs keep a height, unknown kinds and points are refused and `coast` lists the points (observed). test `IslandEditorTests.swift#theCoastIsMovedReshapedAndRetyped`
+- [Mac] Given a knoll added, when the ground is built, then it rises there, a crest without heights or a flat slope is refused, and removing it leaves the file as it was (observed). test `IslandEditorTests.swift#aRidgeRaisesTheGround`
 - [Mac] Given any edit, when it's spelled as a command and arguments, then it reads back as the same edit, and unknown or missing arguments are named. test `IslandEditorTests.swift#everyEditReadsBackFromItsCommandAndArguments`
 - [Mac] Given the shipped island, when it's validated, then it has no errors, and the preview's roads, route lengths and profiles are the world's. test `IslandValidationTests.swift#theShippedIslandHasNoProblems`, test `IslandValidationTests.swift#thePreviewBuildsTheSameRoadsAsTheWorld`, test `IslandValidationTests.swift#routeLengthsAndClimbingMatchTheRouteLibrary`, test `IslandValidationTests.swift#aProfileFollowsTheRoadFromItsStart`
 - [Mac] Given an edit that breaks the island, when it's validated, then it names the routes and segments it broke, a split network, a road out to sea, roads meeting away from a junction, a road over its grade, a flattened climb, a landmark on the road and a bridge onto land. test `IslandValidationTests.swift#removingARoadBreaksTheRoutesThatRideIt`, test `IslandValidationTests.swift#aRoadToNowhereSplitsTheNetwork`, test `IslandValidationTests.swift#aRoadOutToSeaIsCaught`, test `IslandValidationTests.swift#roadsMeetingAwayFromAJunctionAreCaught`, test `IslandValidationTests.swift#aSteepRoadIsCaught`, test `IslandValidationTests.swift#aFlattenedClimbIsCaught`, test `IslandValidationTests.swift#aLandmarkOnTheRoadIsCaught`, test `IslandValidationTests.swift#aBridgeFromNowhereOrOntoLandIsCaught`
@@ -116,7 +118,7 @@ Status: observed
 ## Open questions
 
 - The asset budgets are conventions from today's models; should they come from a frame-time budget once 112's files land? Owner: Douwe.
-- The coast commands came with decision 108's bigger island; should ridge, river and flat edits follow? Owner: Douwe.
+- The coast and ridge commands came with decision 108's bigger island; should river, canal and flat edits follow? Owner: Douwe.
 
 ## Implementations
 

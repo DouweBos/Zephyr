@@ -172,6 +172,8 @@ nonisolated extension IslandEdit {
     case "remove-coast-point": self = .removeCoastPoint(index: try a.integer("index"))
     case "set-coast-point":
       self = .setCoastPoint(index: try a.integer("index"), kind: try a.optionalString("kind"), height: try a.optionalNumber("height"))
+    case "add-ridge": self = .addRidge(name: try a.string("name"), line: try a.points("line"), slope: try a.number("slope"))
+    case "remove-ridge": self = .removeRidge(try a.pick("ridge"))
     default: throw EditError("no edit called \(command)")
     }
   }
@@ -208,6 +210,8 @@ nonisolated extension IslandEdit {
     case .insertCoastPoint: "insert-coast-point"
     case .removeCoastPoint: "remove-coast-point"
     case .setCoastPoint: "set-coast-point"
+    case .addRidge: "add-ridge"
+    case .removeRidge: "remove-ridge"
     }
   }
 
@@ -272,6 +276,8 @@ nonisolated extension IslandEdit {
       put("index", num(Double(i))); put("x", num(x)); put("y", num(y)); put("kind", str(kind)); put("height", num(height))
     case let .removeCoastPoint(i): put("index", num(Double(i)))
     case let .setCoastPoint(i, kind, height): put("index", num(Double(i))); put("kind", str(kind)); put("height", num(height))
+    case let .addRidge(name, line, slope): put("name", str(name)); put("line", .array(line.map { .numbers($0) })); put("slope", num(slope))
+    case let .removeRidge(p): put("ridge", pick(p))
     }
     return o
   }

@@ -256,6 +256,15 @@ nonisolated extension IslandCommand {
       Param("kind", .oneOf(coastKinds), "beach, cliff, dyke, dune or flat."),
       Param("height", .number, "A cliff's height above the sea, metres."),
     ]),
+    IslandCommand(name: "add-ridge", kind: .edit,
+        summary: "Raise a ridge or knoll: the ground rises to its crest line and falls away on its flanks.", params: [
+      Param("name", .string, "Its name.", required: true),
+      Param("line", .path, "Its crest, [[x, y, crest m], …] km and metres; one point makes a knoll.", required: true),
+      Param("slope", .number, "How steeply its flanks fall, metres a km (Beacon Hill's knoll 150, the Vent ridge 500).", required: true),
+    ]),
+    IslandCommand(name: "remove-ridge", kind: .edit, summary: "Remove a ridge or knoll.", params: [
+      Param("ridge", .pick, "Its index or unique name.", required: true),
+    ]),
   ]
 
   public static let queries: [IslandCommand] = [
