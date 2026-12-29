@@ -24,6 +24,8 @@ public struct Rider: Codable, Hashable, Sendable, Identifiable {
 public struct RiderRoster: Codable, Hashable, Sendable {
   public private(set) var riders: [Rider]
   public private(set) var activeRiderID: String?
+  /// The rider who chose "Start as me without asking": Zephyr opens as them, without the picker, until changed.
+  public private(set) var startsAsID: String?
 
   public init(riders: [Rider] = [], activeRiderID: String? = nil) {
     self.riders = riders
@@ -39,8 +41,21 @@ public struct RiderRoster: Codable, Hashable, Sendable {
     active ?? riders.max { ($0.lastActive ?? .distantPast) < ($1.lastActive ?? .distantPast) } ?? riders.first
   }
 
-  /// "Who's riding?" asks at launch whenever more than one rider is signed in, unless one was named.
-  public func asksAtLaunch(requested: String?) -> Bool { requested == nil && riders.count > 1 }
+  /// The rider who starts without asking, while they're still on the device.
+  public var startsAs: Rider? { startsAsID.flatMap(rider) }
+
+  /// Who opens at launch: the rider named, else the one who starts without asking, else the last to ride.
+  public func launchRider(requested: String? = nil) -> Rider? {
+    requested.flatMap(rider) ?? startsAs ?? lastRider
+  }
+
+  /// "Who's riding?" asks at launch whenever more than one rider is signed in, unless one was named or starts without asking.
+  public func asksAtLaunch(requested: String?) -> Bool { requested == nil && startsAs == nil && riders.count > 1 }
+
+  /// "Start as me without asking" for this rider, or nil to ask again.
+  public mutating func startWithoutAsking(as id: String?) {
+    startsAsID = id.flatMap { rider($0)?.id }
+  }
 
   /// Adds the account as a rider, or refreshes their name and picture; their place in the list stays.
   public mutating func add(_ account: SignedInAccount) {
@@ -59,6 +74,7 @@ public struct RiderRoster: Codable, Hashable, Sendable {
   public mutating func remove(_ id: String) {
     riders.removeAll { $0.id == id }
     if activeRiderID == id { activeRiderID = nil }
+    if startsAsID == id { startsAsID = nil }
   }
 
   /// Every account signed in on the device is a rider; riders whose session has gone stay, to sign in again.

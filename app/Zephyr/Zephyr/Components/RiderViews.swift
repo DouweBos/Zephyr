@@ -33,8 +33,12 @@ struct RiderChoice: Identifiable, Equatable {
 /// "Who's riding?": every rider signed in on this Mac, the last one first in focus, and Add rider.
 struct RiderPickerView: View {
     let choices: [RiderChoice]
-    let choose: (Rider) -> Void
+    /// Whether a rider already starts without asking (the picker came from the switcher).
+    var startsWithoutAsking = false
+    /// The rider picked, and whether Zephyr should open as them from now on without asking.
+    let choose: (Rider, Bool) -> Void
     let add: () -> Void
+    @State private var startAsMe: Bool?
 
     var body: some View {
         VStack(spacing: Theme.Spacing.xl) {
@@ -42,7 +46,7 @@ struct RiderPickerView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 170), spacing: Theme.Spacing.lg)],
                       spacing: Theme.Spacing.lg) {
                 ForEach(choices) { choice in
-                    Button { choose(choice.rider) } label: { tile(choice) }
+                    Button { choose(choice.rider, startAsMe ?? startsWithoutAsking) } label: { tile(choice) }
                         .buttonStyle(.plain)
                         .accessibilityLabel(label(choice))
                         .keyboardShortcut(choice.isDefault ? .defaultAction : nil)
@@ -64,6 +68,12 @@ struct RiderPickerView: View {
                 .accessibilityLabel("Add rider")
             }
             .frame(maxWidth: 560)
+            Toggle("Start as me without asking", isOn: Binding(get: { startAsMe ?? startsWithoutAsking }, set: { startAsMe = $0 }))
+                .accessibilityHint("Zephyr opens as the rider you pick next, without asking who's riding")
+            Text("Pick yourself with this on and Zephyr opens as you from now on. Who's Riding? in the switcher asks again.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
         }
         .padding(Theme.Spacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,6 +114,9 @@ struct RiderSwitcher: View {
     let switchTo: (Rider) -> Void
     let add: () -> Void
     let showPicker: () -> Void
+    /// The rider Zephyr opens as without asking, if one chose it; the menu offers to ask again.
+    var startsAs: Rider?
+    var askAtLaunch: () -> Void = {}
 
     var body: some View {
         Menu {
@@ -121,6 +134,9 @@ struct RiderSwitcher: View {
             Button("Add Rider", systemImage: "person.badge.plus", action: add).disabled(isRiding)
             if choices.count > 1 {
                 Button("Who's Riding?", systemImage: "person.2", action: showPicker).disabled(isRiding)
+            }
+            if startsAs != nil {
+                Button("Ask Who's Riding at Launch", systemImage: "person.crop.circle.badge.questionmark", action: askAtLaunch)
             }
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
@@ -150,7 +166,7 @@ extension RiderChoice {
 }
 
 #Preview("Who's riding") {
-    RiderPickerView(choices: RiderChoice.previews, choose: { _ in }, add: {})
+    RiderPickerView(choices: RiderChoice.previews, choose: { _, _ in }, add: {})
         .frame(width: 720, height: 480)
 }
 

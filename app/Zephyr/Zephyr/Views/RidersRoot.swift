@@ -12,7 +12,8 @@ struct RidersRoot: View {
 
     var body: some View {
         if riders.showsPicker {
-            RiderPickerView(choices: riders.choices, choose: { rider in Task { await riders.choose(rider) } },
+            RiderPickerView(choices: riders.choices, startsWithoutAsking: riders.startsWithoutAsking != nil,
+                            choose: { rider, alone in Task { await riders.choose(rider, startWithoutAsking: alone) } },
                             add: riders.addRider)
                 .task { await riders.prepare() }
         } else {

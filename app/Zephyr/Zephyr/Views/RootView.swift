@@ -118,7 +118,7 @@ struct RootView: View {
         if let riders {
             RiderSwitcher(active: riders.active, choices: riders.choices, isRiding: riders.isRiding,
                           switchTo: { rider in Task { await riders.switchTo(rider) } }, add: riders.addRider,
-                          showPicker: riders.showPicker)
+                          showPicker: riders.showPicker, startsAs: riders.startsWithoutAsking, askAtLaunch: riders.askAtLaunch)
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.vertical, Theme.Spacing.sm)
         }

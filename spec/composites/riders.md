@@ -11,12 +11,12 @@ Several riders share one Mac and its trainer, each with their own Zephyr account
 
 Status: observed
 
-1. **Who's riding?** covers the window at launch while more than one rider is signed in on the Mac: a tile per rider (initials in the accent circle, their name), the rider who rode last outlined and under "Rode last" (Return picks them), a rider whose session has ended dimmed under "Sign in again", and an Add rider tile.
-2. **Rider switcher** at the foot of the Mac's sidebar: the rider's initials and name; its menu lists every rider (the riding one ticked, one needing to sign in again says so), then Add Rider and, with more than one rider, Who's Riding?.
+1. **Who's riding?** covers the window at launch while more than one rider is signed in on the Mac: a tile per rider (initials in the accent circle, their name), the rider who rode last outlined and under "Rode last" (Return picks them), a rider whose session has ended dimmed under "Sign in again", and an Add rider tile; under them a "Start as me without asking" switch with a line saying Zephyr opens as the rider picked with it on, and Who's Riding? in the switcher asks again. (confirmed by Douwe, 2026-12-29)
+2. **Rider switcher** at the foot of the Mac's sidebar: the rider's initials and name; its menu lists every rider (the riding one ticked, one needing to sign in again says so), then Add Rider and, with more than one rider, Who's Riding?; while a rider starts without asking, Ask Who's Riding at Launch. (confirmed by Douwe, 2026-12-29)
 3. **App menu:** Switch Rider (each rider, the riding one ticked) and Add Rider, under Check for Updates.
 4. **Add a rider:** the [sign-in sheet](account-sign-in.md) titled "Add a rider", saying each rider gets their own plan, rides and settings on this Mac.
 5. **What's the rider's and what's the Mac's:**
-   - The rider's: plan, rides and their streams, FTP and zones, readiness and Health markers, custom workouts, imported routes and their islands, ride galleries, Claude accounts and assistant chats ([Assistant](assistant.md); observed), waiting FIT uploads, sync state, connections (their tokens stay in their account on the Worker), Garage kit, levels and badges, the interrupted-ride checkpoint, and personal settings (trainer feel, HUD layout and name tags, the world's clock, weather and volume, whether the power meter supplies power, the minimap's zoom, the smart fan's mode and curves), and their own heart-rate strap, power meter and cadence sensor.
+   - The rider's: their Zwift profile folder (confirmed by Douwe, 2026-12-29), plan, rides and their streams, FTP and zones, readiness and Health markers, custom workouts, imported routes and their islands, ride galleries, Claude accounts and assistant chats ([Assistant](assistant.md); observed), waiting FIT uploads, sync state, connections (their tokens stay in their account on the Worker), Garage kit, levels and badges, the interrupted-ride checkpoint, and personal settings (trainer feel, HUD layout and name tags, the world's clock, weather and volume, whether the power meter supplies power, the minimap's zoom, the smart fan's mode and curves), and their own heart-rate strap, power meter and cadence sensor.
    - The Mac's: the paired trainer, the smart fan (observed) and the shifters with their buttons, the world, map tile and catalog caches, appearance, rides full screen, beta updates, the Edge remote and the Apple TV's name, window layout.
 
 ## States
@@ -28,6 +28,7 @@ Status: observed
 | One rider signed in | No picker; the switcher shows them, with Add Rider |
 | Several riders, at launch | Who's riding?, the last rider outlined |
 | `-ZephyrRider <name>` (mock) | That rider at once, no picker |
+| A rider chose "Start as me without asking" | That rider at once at every launch, no picker, until Ask Who's Riding at Launch or they sign out (confirmed by Douwe, 2026-12-29) |
 | A rider chosen or switched to | Their shell, rebuilt from their own data; a sync runs |
 | A rider whose session ended | Their tile dimmed under "Sign in again"; picked, their (still local) data shows behind "Sign in as <name>" |
 | Adding a rider from the picker | Nobody's screens behind the sign-in sheet; closing it leaves the signed-out shell with the switcher |
@@ -50,7 +51,7 @@ Status: observed
 - [Mac] Given several riders, when the Mac hosts a ride for the companion, then it names the rider, and only a phone signed in to that rider's account (or to none) drives it. test `RidersTests.swift#theCompanionNamesTheRiderAndOnlyTheirPhoneDrivesTheRide`
 - [Mac] Given sign-in with several sessions allowed, when riders sign in one after another, then each keeps their own session and token; with only one session allowed, a new sign-in replaces the active rider's session, whose data stays on the Mac until they sign in again. test `RiderRosterTests.swift#mockAccountsSignInBesideEachOtherWithTheirOwnTokens`, test `RiderRosterTests.swift#withOneAccountAllowedASignInReplacesTheActiveOne`
 - [Mac] Given rider ids from sign-in, when they name folders and settings suites, then only letters, digits, `-` and `_` are kept. test `RiderRosterTests.swift#storageKeysAreSafeFolderNames`
-- [Mac] Given several riders with Zwift, when the Zwift folder syncs, then each rider's workouts go into their own Zwift profile folder rather than the active rider's. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given several riders with Zwift, when the Zwift folder syncs, then each rider's workouts go into their own Zwift profile folder rather than the active rider's. test `ConnectionsTests.swift#eachRidersWorkoutsGoIntoTheirOwnZwiftProfileFolder`, preview `Zwift profiles` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -60,7 +61,7 @@ Status: observed
 - [Mac] Given the switcher or the app menu, when the user picks another rider, then Zephyr switches to them. no coverage: menus aren't UI-tested
 - [Mac] Given the switcher, when the user picks Who's Riding?, then the picker covers the window. no coverage: menus aren't UI-tested
 - [Mac] [iPhone] Given Settings, when a rider signs out, then the note under the button has said their plan, rides and settings leave this device and stay in their account. no coverage: settings copy isn't UI-tested
-- [Mac] Given the rider picker, when a rider chooses "Start as me without asking", then Zephyr opens as them from then on without the picker. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given the rider picker, when a rider chooses "Start as me without asking", then Zephyr opens as them from then on without the picker. test `RidersTests.swift#startAsMeWithoutAskingSkipsThePickerFromThenOn`, test `RiderRosterTests.swift#aRiderWhoStartsWithoutAskingOpensUntilTheyLeave`, preview `Who's riding` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -76,7 +77,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Not built yet: per-rider Zwift folders, start as me without asking (decided 2026-12-29) |
+| Mac | Leads | |
 | iPhone   | Not applicable | One person's phone: sign-out removes local data, signing in as someone else replaces the rider |
 
 ## Open questions

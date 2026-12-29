@@ -21,9 +21,9 @@ struct RiderSnapshotTests {
     @Test func thePickerAndSwitcherRender() throws {
         let riders = Riders.mock(device: .mock(signedIn: true, riders: 3), requested: nil)
         #expect(riders.showsPicker)
-        try Self.render(RiderPickerView(choices: RiderChoice.previews, choose: { _ in }, add: {}), name: "picker",
+        try Self.render(RiderPickerView(choices: RiderChoice.previews, choose: { _, _ in }, add: {}), name: "picker",
                         size: CGSize(width: 900, height: 560))
-        try Self.render(RiderPickerView(choices: RiderChoice.previews, choose: { _ in }, add: {}), name: "picker-dark",
+        try Self.render(RiderPickerView(choices: RiderChoice.previews, choose: { _, _ in }, add: {}), name: "picker-dark",
                         size: CGSize(width: 900, height: 560), scheme: .dark)
         try Self.render(RiderSwitcher(active: riders.active, choices: riders.choices, isRiding: false, switchTo: { _ in },
                                       add: {}, showPicker: {}).padding().background(Theme.background),

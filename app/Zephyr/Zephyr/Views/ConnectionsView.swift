@@ -37,7 +37,10 @@ struct ConnectionsContent: View {
                                  disconnect: { Task { await connections.disconnect(provider.providerID) } })
                 }
                 #if os(macOS)
-                ZwiftFolderCard(state: connections.zwiftFolder) { connections.syncZwiftFolder() }
+                ZwiftFolderCard(state: connections.zwiftFolder, profiles: connections.zwiftProfiles,
+                                profile: connections.zwiftProfile, choose: connections.chooseZwiftProfile) {
+                    connections.syncZwiftFolder()
+                }
                 #endif
                 actions
             }
@@ -103,8 +106,12 @@ struct ConnectionsContent: View {
 }
 
 #if os(macOS)
-private struct ZwiftFolderCard: View {
+struct ZwiftFolderCard: View {
     let state: ConnectionsStore.ZwiftFolderState
+    /// Zwift's numbered profile folders; with several, each rider picks their own.
+    var profiles: [String] = []
+    var profile: String?
+    var choose: (String) -> Void = { _ in }
     let sync: () -> Void
 
     var body: some View {
@@ -115,6 +122,18 @@ private struct ZwiftFolderCard: View {
                 Button("Sync now", action: sync).buttonStyle(.bordered)
             }
             Text(detail).font(.subheadline).foregroundStyle(Theme.textSecondary)
+            if profiles.count > 1 {
+                Picker("Your Zwift profile", selection: Binding(get: { profile ?? "" }, set: choose)) {
+                    if profile == nil { Text("Pick yours").tag("") }
+                    ForEach(profiles, id: \.self) { Text("Zwift profile \($0)").tag($0) }
+                }
+                .accessibilityHint("The numbered folder Zwift keeps for your Zwift account; riders sharing this Mac each pick their own")
+                if profile == nil {
+                    Text("Zwift keeps a folder per account. Pick yours so your workouts don't land in another rider's Zwift.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.warning)
+                }
+            }
             Text("Without Zwift partner access, Zephyr writes the next 7 days of indoor sessions as .zwo files "
                  + "where Zwift finds them, in your watts.")
                 .font(.caption)
@@ -138,3 +157,16 @@ private struct ZwiftFolderCard: View {
 #Preview("Connections") {
     ConnectionsView().environment(AppSession.preview())
 }
+
+#if os(macOS)
+#Preview("Zwift profiles") {
+    VStack {
+        ZwiftFolderCard(state: .synced(URL(fileURLWithPath: "/Users/sam/Documents/Zwift/Workouts/123456"), count: 4, at: .now),
+                        profiles: ["123456", "987654"], profile: nil, sync: {})
+        ZwiftFolderCard(state: .synced(URL(fileURLWithPath: "/Users/sam/Documents/Zwift/Workouts/987654"), count: 4, at: .now),
+                        profiles: ["123456", "987654"], profile: "987654", sync: {})
+    }
+    .padding()
+    .background(Theme.background)
+}
+#endif

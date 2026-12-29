@@ -18,6 +18,8 @@ final class ConnectionsStore {
     private(set) var lastImport: Date?
     private(set) var lastDelivery: [ProviderID: Date] = [:]
     private(set) var zwiftFolder: ZwiftFolderState = .off
+    /// The Zwift profile folder this rider picked, when Zwift holds several (riders sharing the Mac each have one).
+    private(set) var zwiftProfile: String?
     private(set) var message: String?
     /// Providers whose calendar the rider asked Zephyr to keep in step with the plan, and when each last was.
     private(set) var calendarProviders: Set<ProviderID>
@@ -43,9 +45,11 @@ final class ConnectionsStore {
         self.defaults = defaults
         let saved = defaults?.stringArray(forKey: Self.calendarKey) ?? []
         calendarProviders = Set(saved.compactMap(ProviderID.init(rawValue:)))
+        zwiftProfile = defaults?.string(forKey: Self.zwiftProfileKey)
     }
 
     private static let calendarKey = "calendarProviders"
+    private static let zwiftProfileKey = "zwiftProfileFolder"
 
     func provider(_ id: ProviderID) -> ProviderConnection? { providers.first { $0.providerID == id } }
 
@@ -143,7 +147,7 @@ final class ConnectionsStore {
     /// Without Zwift partner access the Mac keeps .zwo files in Zwift's workouts folder in step with the plan.
     func syncZwiftFolder() {
         #if os(macOS)
-        guard let directory = zwiftDirectory() else {
+        guard let directory = riderZwiftDirectory() else {
             zwiftFolder = .failed("Zwift isn't installed (no Documents/Zwift/Workouts folder).")
             return
         }
@@ -157,14 +161,45 @@ final class ConnectionsStore {
         #endif
     }
 
+    /// The numbered profile folders Zwift made under its workouts folder, one per Zwift account that rode on this Mac.
+    var zwiftProfiles: [String] {
+        guard let base = zwiftDirectory() else { return [] }
+        return Self.zwiftProfiles(in: base)
+    }
+
+    static func zwiftProfiles(in base: URL) -> [String] {
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? []
+        return entries.filter { !$0.isEmpty && $0.allSatisfy(\.isNumber) }.sorted()
+    }
+
+    /// This rider's folder: the profile they picked, else Zwift's only (or first) profile; a folder without profiles is used as is.
+    func riderZwiftDirectory() -> URL? {
+        guard let base = zwiftDirectory() else { return nil }
+        let profiles = Self.zwiftProfiles(in: base)
+        guard let first = profiles.first else { return base }
+        let chosen = zwiftProfile.flatMap { profiles.contains($0) ? $0 : nil } ?? first
+        return base.appendingPathComponent(chosen, isDirectory: true)
+    }
+
+    /// Picks the rider's own Zwift profile folder; the plan's workouts move there with the next sync.
+    func chooseZwiftProfile(_ id: String) {
+        guard id != zwiftProfile else { return }
+        // Zephyr's files leave the folder the rider no longer uses, so the other rider's Zwift doesn't show them.
+        #if os(macOS)
+        if let previous = riderZwiftDirectory() { try? ZwoFolderSync(directory: previous).sync(sessions: [], ftp: training.ftp) }
+        #endif
+        zwiftProfile = id
+        defaults?.set(id, forKey: Self.zwiftProfileKey)
+        syncZwiftFolder()
+    }
+
     #if os(macOS)
-    /// `~/Documents/Zwift/Workouts/<your Zwift id>/`: the numbered folder Zwift made, or a Zephyr one beside them.
+    /// `~/Documents/Zwift/Workouts/`, whose numbered folders are Zwift's profiles, or a Zephyr folder in it while there are none.
     static func installedZwiftDirectory() -> URL? {
         if let override = LaunchOptions.zwiftFolder { return override }
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Zwift/Workouts")
-        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return nil }
-        let user = entries.filter { $0.allSatisfy(\.isNumber) }.min()
-        return root.appendingPathComponent(user ?? "Zephyr", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: root.path) else { return nil }
+        return zwiftProfiles(in: root).isEmpty ? root.appendingPathComponent("Zephyr", isDirectory: true) : root
     }
     #endif
 
@@ -201,7 +236,7 @@ final class ConnectionsStore {
     /// Writes one workout to the Zwift folder beside the plan's, under a name the plan's sync never removes.
     @discardableResult
     func saveToZwiftFolder(_ template: WorkoutTemplate) -> URL? {
-        guard let directory = zwiftDirectory() else {
+        guard let directory = riderZwiftDirectory() else {
             message = "Zwift isn't installed (no Documents/Zwift/Workouts folder)."
             return nil
         }

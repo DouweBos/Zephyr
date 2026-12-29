@@ -42,7 +42,7 @@ final class Riders {
         let named = requested.flatMap { name in
             roster.riders.first { $0.id == name || $0.profile.firstName?.lowercased() == name || $0.profile.email == name }
         }
-        let first = named ?? roster.lastRider
+        let first = roster.launchRider(requested: named?.id)
         showsPicker = allowsSeveral && roster.asksAtLaunch(requested: named?.id)
         roster.activate(first?.id)
         self.roster = roster
@@ -111,9 +111,11 @@ final class Riders {
 
     // MARK: - Switching
 
-    /// From the picker: whoever was picked rides, the picker goes.
-    func choose(_ rider: Rider) async {
+    /// From the picker: whoever was picked rides, the picker goes; `startWithoutAsking` opens as them from then on.
+    func choose(_ rider: Rider, startWithoutAsking: Bool = false) async {
         showsPicker = false
+        roster.startWithoutAsking(as: startWithoutAsking ? rider.id : nil)
+        save()
         if rider.id != session.rider?.id { await switchTo(rider) }
     }
 
@@ -144,6 +146,14 @@ final class Riders {
         showsPicker = false
         session.addingRider = true
         session.showsSignIn = true
+    }
+
+    var startsWithoutAsking: Rider? { roster.startsAs }
+
+    /// From the switcher: Who's riding? asks at launch again.
+    func askAtLaunch() {
+        roster.startWithoutAsking(as: nil)
+        save()
     }
 
     func showPicker() {

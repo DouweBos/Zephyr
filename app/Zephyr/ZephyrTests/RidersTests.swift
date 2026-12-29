@@ -26,6 +26,29 @@ struct RidersTests {
         #expect(!riders(1, requested: nil).showsPicker)
     }
 
+    @Test func startAsMeWithoutAskingSkipsThePickerFromThenOn() async throws {
+        let suite = "riders-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let device = SharedDevice.mock(signedIn: true, riders: 2)
+        func launch() -> Riders {
+            Riders(device: device, allowsSeveral: true, rosterDefaults: defaults, storage: { RiderStorage.mock($0) },
+                   makeSession: { AppSession.mock(rider: $0, device: device) })
+        }
+        let first = launch()
+        #expect(first.showsPicker)
+        let alex = try #require(first.riders.first { $0.id == "mock-alex" })
+        await first.choose(alex, startWithoutAsking: true)
+        #expect(first.startsWithoutAsking?.id == "mock-alex")
+
+        let next = launch()
+        #expect(!next.showsPicker, "no picker from then on")
+        #expect(next.active?.id == "mock-alex")
+
+        next.askAtLaunch()
+        #expect(launch().showsPicker, "Ask Who's Riding at Launch brings it back")
+    }
+
     @Test func oneRidersDataNeverLoadsForAnother() async throws {
         let riders = riders()
         let sam = riders.session

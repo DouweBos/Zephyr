@@ -26,6 +26,27 @@ struct RiderRosterTests {
     #expect(!roster.asksAtLaunch(requested: alex.id))
   }
 
+  @Test func aRiderWhoStartsWithoutAskingOpensUntilTheyLeave() throws {
+    var roster = RiderRoster()
+    roster.add(sam)
+    roster.add(alex)
+    roster.activate(alex.id)
+    roster.startWithoutAsking(as: sam.id)
+    #expect(!roster.asksAtLaunch(requested: nil))
+    #expect(roster.launchRider()?.id == sam.id)
+    #expect(roster.launchRider(requested: alex.id)?.id == alex.id)
+    let decoded = try JSONDecoder().decode(RiderRoster.self, from: JSONEncoder().encode(roster))
+    #expect(decoded.startsAs?.id == sam.id)
+    roster.startWithoutAsking(as: nil)
+    #expect(roster.asksAtLaunch(requested: nil))
+    roster.startWithoutAsking(as: sam.id)
+    roster.remove(sam.id)
+    roster.add(MockAccountAuth.fixtures[2])
+    #expect(roster.startsAs == nil && roster.asksAtLaunch(requested: nil))
+    roster.startWithoutAsking(as: "nobody")
+    #expect(roster.startsAsID == nil)
+  }
+
   @Test func theLastRiderIsTheDefault() {
     var roster = RiderRoster()
     roster.add(sam)

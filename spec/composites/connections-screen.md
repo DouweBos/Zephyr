@@ -12,7 +12,7 @@ Status: observed
 
 1. When signed out: a banner asking to sign in, since tokens live on the server.
 2. A [Provider card](../components/provider-card.md) per service: icon, name, status ("Connected as Sam Rider"), Connect or Disconnect, what it does, capability chips, when workouts were last sent; for intervals.icu, connected, the "Keep my plan on the intervals.icu calendar" toggle.
-3. Mac: the Zwift workouts folder card with its path, file count and Sync now.
+3. Mac: the Zwift workouts folder card with its path, file count and Sync now; when Zwift holds several profile folders (one per Zwift account that rode on the Mac), a "Your Zwift profile" picker, warning "Pick yours" until the rider does. The choice is the rider's. (confirmed by Douwe, 2026-12-29)
 4. Import rides and Send the next 7 days, with the last import time.
 
 ## States
@@ -30,6 +30,7 @@ Status: observed
 | intervals.icu connected, plan on | Toggle on; "The next 7 days, kept up to date as your plan changes. Updated …" |
 | Zwift folder missing (Mac) | "Zwift isn't installed" |
 | Zwift folder synced (Mac) | "5 workouts in …/Zwift/Workouts/123456, 2 minutes ago" |
+| Several Zwift profiles, none picked (Mac) | The picker on "Pick yours" and a warning line; workouts go to the first profile meanwhile (confirmed by Douwe, 2026-12-29) |
 
 ## Rules
 
@@ -58,7 +59,7 @@ Status: observed
 
 Status: observed
 
-- **Mac:** the Zwift folder card; Zwift reads `~/Documents/Zwift/Workouts/<id>/`.
+- **Mac:** the Zwift folder card; Zwift reads `~/Documents/Zwift/Workouts/<id>/`, one numbered folder per Zwift account; with none yet, Zephyr writes to a `Zephyr` folder there. Picking another profile clears Zephyr's files from the old one.
 - **iPhone:** no folder; rides are shared as .zwo from the session detail.
 
 ## Conformance
