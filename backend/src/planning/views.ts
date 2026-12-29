@@ -1,5 +1,5 @@
 // Read routes the engine computes on demand: Today, Progress, achievements and the public sample plans.
-import { ProgressRange } from "@zephyr/api";
+import { ProgressRange, type ProgressView, type SamplePlansView, type TodayView } from "@zephyr/api";
 import {
   type Activity,
   addedExtraMinutes,
@@ -101,7 +101,7 @@ export async function getToday(ctx: Ctx): Promise<Response> {
     streak: progression.streak,
     comingUp: sessions.filter((s) => s.date >= cal.addDays(today, 1) && s.status === "planned").slice(0, COMING_UP),
     recent: rider.activities.slice(-RECENT).reverse().map(brief),
-  });
+  } satisfies TodayView);
 }
 
 const RANGE_DAYS: Record<ProgressRange, number | undefined> = { "4w": 28, "12w": 84, "1y": 365, all: undefined };
@@ -151,7 +151,7 @@ export async function getProgress(ctx: Ctx): Promise<Response> {
       return template ? stepsFor(template, "indoor") : undefined;
     }),
     bests: powerRecords(activities, start),
-  });
+  } satisfies ProgressView);
 }
 
 export async function getAchievements(ctx: Ctx): Promise<Response> {
@@ -177,5 +177,5 @@ export async function getSamplePlans(ctx: Ctx): Promise<Response> {
   return json({
     hours,
     plans: focuses.map((f) => ({ focus: f, plan: samplePlan(engine, f, hours, engine.now) })),
-  });
+  } satisfies SamplePlansView);
 }

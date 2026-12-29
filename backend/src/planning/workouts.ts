@@ -1,5 +1,5 @@
 // The rider's own workouts: saved in workout notation, imported from files and previewed, all through the engine.
-import { CustomWorkoutBody, WorkoutPreviewRequest } from "@zephyr/api";
+import { CustomWorkoutBody, WorkoutPreviewRequest, type WorkoutImportView } from "@zephyr/api";
 import {
   type CustomWorkout,
   customTemplate,
@@ -80,7 +80,7 @@ export async function importWorkoutFile(ctx: Ctx): Promise<Response> {
   try {
     const imported = importWorkout(bytes, fileName, importContextFor(rider.state.profile, derive(rider).ftp));
     const workout = importedCustomWorkout(imported, `custom-${crypto.randomUUID()}`, nowInstant(ctx.now));
-    return json({ format: imported.format, notes: imported.notes, adjustedOpenSteps: imported.adjustedOpenSteps, workout, preview: previewWorkout(workout) ?? null });
+    return json({ format: imported.format, notes: imported.notes, adjustedOpenSteps: imported.adjustedOpenSteps, workout, preview: previewWorkout(workout) ?? null } satisfies WorkoutImportView);
   } catch (err) {
     if (err instanceof WorkoutImportError) return refused(err.message);
     throw err;
