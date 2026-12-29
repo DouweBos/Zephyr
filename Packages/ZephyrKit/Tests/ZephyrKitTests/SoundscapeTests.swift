@@ -5,9 +5,9 @@ import Testing
 struct SoundscapeTests {
   private func input(speed: Double = 10, cadence: Double = 90, power: Double = 200, surface: RoadSurface = .asphalt,
                      ambience: Ambience = .fields, atmosphere: Atmosphere = .afternoon, crowd: Double = 0,
-                     paused: Bool = false) -> Soundscape.Input {
+                     townSquare: Double = 0, paused: Bool = false) -> Soundscape.Input {
     Soundscape.Input(speed: speed, cadence: cadence, power: power, surface: surface, ambience: ambience,
-                     atmosphere: atmosphere, crowd: crowd, paused: paused)
+                     atmosphere: atmosphere, crowd: crowd, townSquare: townSquare, paused: paused)
   }
 
   /// RMS of each channel over `seconds` of the synth playing `levels`, after a second to settle.
@@ -65,7 +65,8 @@ struct SoundscapeTests {
   }
 
   @Test func everyLayerSoundsAndNothingClips() {
-    var all = Soundscape.levels(input(speed: 18, cadence: 110, power: 900, surface: .cobbles, ambience: .coast, crowd: 1))
+    var all = Soundscape.levels(input(speed: 18, cadence: 110, power: 900, surface: .cobbles, ambience: .coast, crowd: 1,
+                                      townSquare: 1))
     all.rain = 1
     all.gusts = 1
     var peak = Float(0)
@@ -116,6 +117,26 @@ struct SoundscapeTests {
     #expect(Soundscape.crowd(on: route, at: climb.startM - 10) < 1)
   }
 
+  @Test func townSquaresWithPeopleMurmur() throws {
+    // Full in the square where its knots of people stand, fading out down the street, silent out of town and in hamlets.
+    for square in WorldLife.squares { #expect(WorldLife.townSquare(x: square.x + 40, y: square.y) == 1) }
+    let market = try #require(WorldMap.aeolia.junction("market"))
+    #expect(WorldLife.townSquare(x: market.x + 115, y: market.y) > 0.4 && WorldLife.townSquare(x: market.x + 115, y: market.y) < 0.6)
+    #expect(WorldLife.townSquare(x: market.x + 400, y: market.y) == 0)
+    let hamlets = Town.aeolia.filter { $0.kind == .hamlet }.compactMap { WorldMap.aeolia.junction($0.junction) }
+    #expect(hamlets.allSatisfy { j in WorldLife.squares.allSatisfy { hypot($0.x - j.x, $0.y - j.y) > 1 } })
+    #expect(WorldLife.squares.count == Town.aeolia.filter { $0.kind != .hamlet }.count)
+    // Mixed under the country's bed, and heard while stopped.
+    let square = Soundscape.levels(input(townSquare: 1, paused: true))
+    #expect(square.murmur > 0.2 && square.murmur < square.ambienceLevel)
+    #expect(Soundscape.levels(input()).murmur == 0)
+    var murmur = SoundLevels()
+    murmur.ambienceLevel = 0
+    murmur.murmur = square.murmur
+    let heard = loudness(murmur, seconds: 2)
+    #expect(heard.left > 0.003 && heard.right > 0.003)
+  }
+
   @Test func theCountryFollowsTheIsland() {
     #expect(Ambience.at(x: 0, y: 0, elevationM: 1_200) == .pass)
     #expect(Ambience.at(x: -9_000, y: 0, elevationM: 5.5) == .fields)
@@ -138,6 +159,7 @@ struct SoundscapeTests {
       ("cobbles", input(speed: 9, surface: .cobbles), nil),
       ("gravel", input(speed: 8, surface: .gravel, ambience: .woods), nil),
       ("boardwalk", input(speed: 7, surface: .boardwalk, ambience: .coast), nil),
+      ("town-square", input(speed: 6, surface: .bricks, townSquare: 1), nil),
       ("descent", input(speed: 17, cadence: 0, power: 0, ambience: .pass), nil),
       ("summit", input(speed: 4, cadence: 70, power: 300, ambience: .pass, crowd: 1), .segmentFinish),
       ("night-rain", input(speed: 9, atmosphere: night), .segmentStart),

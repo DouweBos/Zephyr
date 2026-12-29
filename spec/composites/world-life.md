@@ -56,7 +56,7 @@ Status: observed
 - [Mac] Given a standing fan's gesture, when Zephyr World poses its arms, then each arm is a two-joint chain on the build's own shoulder and elbow (make_people.py leaves each arm vertex its elbow): the upper arm turns at the shoulder, the forearm bends forward at the elbow between straight and about 140 degrees and never back past straight, and skin shared between two bones turns by part of the angle so the shoulder and elbow keep their shape: clapping hands meet in front of the chest and part between claps, a wave's forearm sways up from a raised upper arm, a cheer lifts bent arms like goalposts while the rider is far and straight up in a V as they pass, and no hand or forearm passes through the chest or head; a vest's armholes sit inside the shoulder, so the arm turns out of the vest rather than dragging it. test `SpectatorArmsTests.swift#elbowsBendForwardWithinWhatAnElbowDoes`, test `SpectatorArmsTests.swift#handsAndForearmsStayOutsideTheBody`, test `SpectatorArmsTests.swift#clappingHandsMeetInFrontOfTheChest`; checked by rendering every build in every gesture from front, three-quarter and side, near and far (observed)
 - [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1600x900, then it holds 60 fps with the GPU at about 11.3 ms, the spectators adding under 1 ms (about 0.75 ms; people models of 2,500 triangles near, 260–500 far). no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` (observed)
 - [Mac] Given an ERG workout, when the rider passes a crowd, then it cheers the same: it's scenery and never changes resistance. no coverage: life has no path to the trainer (observed)
-- [Mac] Given a town square with people, when the rider passes, then a crowd's sound plays. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a town square with people, when the rider passes, then a crowd's sound plays: a synthesized murmur of overlapping voices (no recording) within 70 m of the square's junction, fading out by 160 m, under the wind and road. test `SoundscapeTests.swift#townSquaresWithPeopleMurmur`, test `SoundscapeTests.swift#everyLayerSoundsAndNothingClips` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -82,7 +82,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Zephyr World animates it all; not built yet: the crowd's sound (decided 2026-12-29) |
+| Mac | Leads | Zephyr World animates it all and town squares murmur |
 | iPhone   | Not applicable | The ride companion |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 

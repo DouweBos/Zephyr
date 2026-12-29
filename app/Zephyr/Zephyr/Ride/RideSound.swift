@@ -72,7 +72,7 @@ final class RideSound {
         let input = Soundscape.Input(speed: ride.speed, cadence: riding ? ride.metrics.cadence ?? 0 : 0,
                                      power: riding ? ride.metrics.power ?? 0 : 0, surface: ride.surface, ambience: ambience,
                                      atmosphere: ride.atmosphere, crowd: Soundscape.crowd(on: ride.route, at: ride.distance),
-                                     paused: !riding)
+                                     townSquare: WorldLife.townSquare(x: here.x, y: here.y), paused: !riding)
         synth.set(Soundscape.levels(input))
         synth.setVolume(ride.conditions.loudness)
         for cue in ride.takeCues() { synth.cue(cue) }
