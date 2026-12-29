@@ -1027,6 +1027,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ride_ffi"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "pollster",
+ "ride_core",
+ "wgpu",
+]
+
+[[package]]
 name = "ride_web"
 version = "0.1.0"
 dependencies = [
