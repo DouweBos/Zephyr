@@ -49,7 +49,8 @@ nonisolated extension TileKey {
     private static let farTilesMemo = WorldMemo<[TileKey]>()
 
     private static func farTiles(on map: WorldMap) -> [TileKey] {
-        var spans = [(-4, -3, 3, 2)]
+        let e = IslandTerrain.extent
+        var spans = [(Int(floor(e.minX / 4096)), Int(floor(e.minY / 4096)), Int(floor(e.maxX / 4096)), Int(floor(e.maxY / 4096)))]
         for island in map.islands {
             spans.append((Int(floor(island.minX / 4096)), Int(floor(island.minY / 4096)),
                           Int(floor(island.maxX / 4096)), Int(floor(island.maxY / 4096))))
