@@ -4,6 +4,17 @@ import Foundation
 nonisolated public struct ImportedClimb: Sendable {
   public let climb: ClimbData
   public let json: Data
+
+  /// An island file read back, as one synced from another Mac; nil if it isn't one.
+  public init?(json: Data) {
+    guard let climb = ClimbData.read(json) else { return nil }
+    self.init(climb: climb, json: json)
+  }
+
+  init(climb: ClimbData, json: Data) {
+    self.climb = climb
+    self.json = json
+  }
 }
 
 /// Builds a climb island from a GPX file on the device, as `world/tools/make_climbs.py` builds the bundled ones

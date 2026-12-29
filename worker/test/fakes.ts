@@ -37,4 +37,8 @@ export class MemoryR2 {
       arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     };
   }
+
+  async delete(key: string) {
+    this.objects.delete(key);
+  }
 }

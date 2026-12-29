@@ -26,6 +26,8 @@ final class AccountStore {
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
+    /// The imported routes this rider shares between their Macs, synced after the training data.
+    @ObservationIgnored weak var routes: (any RouteSyncStore)?
     /// Zephyr rides waiting to go up as FIT once their record has synced; kept, on disk too, until an upload succeeds.
     @ObservationIgnored private(set) var pendingFIT: [String: Data] = [:]
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
@@ -146,6 +148,8 @@ final class AccountStore {
                 return
             }
             await uploadPendingFIT()
+            // Routes are big and optional: one that fails goes again with the next sync, holding nothing else up.
+            if let routes { _ = try? await RouteSync.sync(routes, api: api) }
         } while syncAgain
     }
 

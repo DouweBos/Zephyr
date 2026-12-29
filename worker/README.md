@@ -21,6 +21,7 @@ On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own sess
 
 - `src/router.ts`: route table, auth, per-user / per-IP rate limits
 - `src/sync.ts`, `src/fit.ts`: `/v1/sync`, `/v1/fit/:id`
+- `src/importedRoutes.ts`: `/v1/routes` (the rider's imported routes, tombstones too), `PUT|GET|DELETE /v1/routes/:id?updatedAt=` (an island file in R2 beside the FIT files, last write wins), so routes built on one Mac reach the rider's others
 - `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line
 - `src/providers/routes.ts`: the generic authorize / callback / activities / workouts / webhook routes
 - `src/providers/{strava,garmin,zwift,intervals}.ts`: provider modules. Strava and intervals.icu take finished rides (`PUT /v1/fit/:id` forwards the FIT to each; a retryable failure answers 502 so the app keeps it, and a KV marker keeps a provider that took it from getting it twice); `POST /v1/providers/:id/backfill {days ≤ 90}` sends a rider's stored rides once, as offered on connecting intervals.icu. Strava asks for `activity:write` for uploads. intervals.icu also takes calendar syncs (`PUT /v1/providers/intervals/calendar`). Zwift's endpoints sit in one `ZWIFT` constant and still need confirming once partner access is granted

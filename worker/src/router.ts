@@ -17,6 +17,7 @@ import {
   webhook,
 } from "./providers/routes";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
+import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
 import { getSync, putSync } from "./sync";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -41,6 +42,10 @@ const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/v1\/sync$/, handler: getSync, auth: true },
   { method: "PUT", pattern: /^\/v1\/fit\/([^/]+)$/, handler: putFit, auth: true },
   { method: "GET", pattern: /^\/v1\/fit\/([^/]+)$/, handler: getFit, auth: true },
+  { method: "GET", pattern: /^\/v1\/routes$/, handler: listRoutes, auth: true },
+  { method: "PUT", pattern: /^\/v1\/routes\/([^/]+)$/, handler: putRoute, auth: true },
+  { method: "GET", pattern: /^\/v1\/routes\/([^/]+)$/, handler: getRoute, auth: true },
+  { method: "DELETE", pattern: /^\/v1\/routes\/([^/]+)$/, handler: deleteRoute, auth: true },
   { method: "GET", pattern: /^\/v1\/providers$/, handler: listProviders, auth: true },
   { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/authorize$/, handler: authorize, auth: true },
   { method: "DELETE", pattern: /^\/v1\/providers\/([a-z]+)$/, handler: disconnectProvider, auth: true },

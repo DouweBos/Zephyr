@@ -56,7 +56,9 @@ struct ImportedRouteStoreTests {
         await store.loading?.value
         #expect(store.routes.isEmpty)
         #expect(moored.ids.isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("Routes").path).isEmpty)
+        // No island left; only the tombstone that tells the rider's other Macs.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("Routes").path) == [ImportedRouteStore.stampsFile])
+        #expect(store.routeTombstones[route.id] != nil && store.routeStamps.isEmpty)
     }
 }
 

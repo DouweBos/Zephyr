@@ -161,6 +161,11 @@ final class AppSession {
         self.freeRideMemory = FreeRideMemory(defaults: isMock && preferences == nil ? nil : self.preferences)
         self.shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
+        #if os(macOS)
+        // Routes are ridden on the Mac only, so only Macs share them.
+        account.routes = self.importedRoutes
+        self.importedRoutes.onChange = { [weak self] in self?.scheduleSync() }
+        #endif
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }

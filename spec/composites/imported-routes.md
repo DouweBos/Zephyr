@@ -68,8 +68,8 @@ Status: observed
 - [Mac] Given a click with no road near, or the map offline, when it's routed, then a toast says why and nothing is added. test `RouteBuilderTests.swift#aPointThatCantBeRoutedSaysWhyAndAddsNothing`
 - [Mac] Given an imported island, when its minimap or the flat view's map shows, then its ground is painted from its own land cover (fields, woods, rock, villages, rivers and lakes) with soft, irregular edges and its real relief, the sea round it, never the empty grey past the island, as the bundled islands' map looks. test `MinimapGroundTests.swift#anImportedIslandsGroundIsPaintedFromItsCoverOverTheSea`
 - [Mac] Given a ride starting on an imported island, when its map shows, then its ground paints within a second or two of the ride starting rather than tile by tile over most of a minute. test `MinimapGroundTests.swift#aSharpTilePaintsQuickly`
-- Imported routes stay on the Mac that imported them; they don't sync. The tiles they were built from are kept in the Mac's caches, the islands in Application Support.
-- [Mac] Given routes imported on one Mac, when the rider signs in on another, then the routes sync to it through the Worker. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- Imported routes sync between the rider's Macs through the Worker with each sync: a route built, rebuilt or edited goes up whole as its island file and comes down on the others, the newer copy winning; one deleted leaves a tombstone so every Mac drops it. The iPhone doesn't take them, as it never rides them. The tiles they were built from are kept in each Mac's caches, the islands in Application Support.
+- [Mac] Given routes imported on one Mac, when the rider signs in on another, then the routes sync to it through the Worker. test `RouteSyncAppTests.swift#routesImportedOnOneMacSyncToTheOther` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -111,7 +111,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed); not built yet: dragging the line, syncing routes (decided 2026-12-29) |
+| Mac | Leads | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions

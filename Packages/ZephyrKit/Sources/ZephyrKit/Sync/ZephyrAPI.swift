@@ -149,6 +149,35 @@ public final class ZephyrAPI: Sendable {
     _ = try await perform(request)
   }
 
+  /// The rider's imported routes in the account, deleted ones as tombstones.
+  public func importedRoutes() async throws -> [RouteSync.Entry] {
+    struct Response: Decodable { var routes: [RouteSync.Entry] }
+    let response: Response = try await get("v1/routes")
+    return response.routes
+  }
+
+  /// Puts an island file in the account; false where the account's copy is newer.
+  @discardableResult
+  public func putRoute(id: String, json: Data, updatedAt: Double) async throws -> Bool {
+    var request = try await request("PUT", "v1/routes/\(id)?updatedAt=\(Int(updatedAt))")
+    request.httpBody = json
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    return try JSONDecoder.zephyr.decode(Accepted.self, from: try await perform(request)).accepted
+  }
+
+  public func routeFile(id: String) async throws -> Data {
+    try await perform(try await request("GET", "v1/routes/\(id)"))
+  }
+
+  /// Leaves a tombstone for the route in the account; false where the account's copy is newer.
+  @discardableResult
+  public func deleteRoute(id: String, updatedAt: Double) async throws -> Bool {
+    let request = try await request("DELETE", "v1/routes/\(id)?updatedAt=\(Int(updatedAt))")
+    return try JSONDecoder.zephyr.decode(Accepted.self, from: try await perform(request)).accepted
+  }
+
+  private struct Accepted: Decodable { var accepted: Bool }
+
   public func providers() async throws -> [ProviderState] { try await get("v1/providers") }
 
   public func authorize(_ provider: ProviderID) async throws -> URL {

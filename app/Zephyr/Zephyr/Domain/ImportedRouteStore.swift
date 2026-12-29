@@ -23,7 +23,9 @@ final class ImportedRouteStore {
     private(set) var errorMessage: String?
 
     /// Where the built islands are kept; nil keeps them for this launch only.
-    @ObservationIgnored private let directory: URL?
+    @ObservationIgnored let directory: URL?
+    /// Island files kept in memory where there's no directory (the mock), for sync.
+    @ObservationIgnored var files: [String: Data] = [:]
     @ObservationIgnored private let builder: IslandBuilder
     /// Where the route builder's map and roads come from: the same tiles and cache as the islands.
     @ObservationIgnored let tiles: MapTileSource
@@ -34,6 +36,15 @@ final class ImportedRouteStore {
     /// Moors the islands in the world rides use, and reads their routes back; tests keep a world of their own.
     @ObservationIgnored private let moor: ([ClimbData]) -> Void
     @ObservationIgnored private let routesIn: @Sendable ([ClimbData]) -> [Route]
+    /// When each route last changed here and when routes were deleted here, for sync between the rider's Macs.
+    @ObservationIgnored var stamps = Stamps()
+    /// Called after the rider adds or deletes a route, so it syncs to their other Macs.
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    struct Stamps: Codable, Equatable {
+        var routes: [String: Double] = [:]
+        var tombstones: [String: Double] = [:]
+    }
 
     init(directory: URL?, tileCache: URL?, transport: any HTTPTransport, moor: @escaping ([ClimbData]) -> Void = WorldMap.moor,
          routes: @escaping @Sendable ([ClimbData]) -> [Route] = { _ in ImportedRoutes.all() }) {
@@ -43,6 +54,7 @@ final class ImportedRouteStore {
         tiles = MapTileSource(transport: transport, cache: tileCache)
         builder = IslandBuilder(source: tiles)
         climbs = Self.saved(in: directory)
+        stamps = Self.savedStamps(in: directory, climbs: climbs)
         moor(climbs)
         if !climbs.isEmpty { refresh() }
     }
@@ -125,17 +137,35 @@ final class ImportedRouteStore {
     func dismissError() { errorMessage = nil }
 
     func delete(_ route: Route) {
-        climbs.removeAll { $0.id == route.id }
-        if let file = directory?.appendingPathComponent("\(route.id).json") { try? FileManager.default.removeItem(at: file) }
-        routes.removeAll { $0.id == route.id }
+        remove(id: route.id)
+        stamp(deleted: route.id)
+        onChange?()
+    }
+
+    /// Takes a route's island out, from the world and the disk.
+    func remove(id: String) {
+        climbs.removeAll { $0.id == id }
+        if let file = directory?.appendingPathComponent("\(id).json") { try? FileManager.default.removeItem(at: file) }
+        routes.removeAll { $0.id == id }
         moor(climbs)
         refresh()
     }
 
     private func add(_ built: ImportedClimb, replacing: String? = nil) async -> Route? {
+        let route = await take(built, replacing: replacing)
+        stamp(built.climb.id)
+        if let replacing, replacing != built.climb.id { stamp(deleted: replacing) }
+        onChange?()
+        return route
+    }
+
+    /// Keeps an island and moors it, one built here or synced from another Mac.
+    func take(_ built: ImportedClimb, replacing: String? = nil) async -> Route? {
         if let directory {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? built.json.write(to: directory.appendingPathComponent("\(built.climb.id).json"), options: .atomic)
+        } else {
+            files[built.climb.id] = built.json
         }
         // An edited route takes the place of the one it was edited from.
         if let replacing, replacing != built.climb.id, let k = climbs.firstIndex(where: { $0.id == replacing }) {
