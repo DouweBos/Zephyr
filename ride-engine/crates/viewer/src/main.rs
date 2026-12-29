@@ -20,6 +20,8 @@ struct Args {
     /// Fed after the recording, as Godot's --atmosphere= lays an hour and weather over a replay.
     atmosphere: Option<PathBuf>,
     ground: bool,
+    near_kind: Option<(u8, usize)>,
+    crowd: bool,
 }
 
 fn args() -> Result<Args, String> {
@@ -27,6 +29,7 @@ fn args() -> Result<Args, String> {
     let (mut positional, mut size, mut gl, mut assets, mut pose) = (Vec::new(), (1920, 1080), false, None, None::<(f32, f32)>);
     let mut atmosphere = None;
     let mut ground = true;
+    let (mut near_kind, mut crowd) = (None, false);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -43,12 +46,18 @@ fn args() -> Result<Args, String> {
             "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
             "--no-ground" => ground = false,
+            "--crowd" => crowd = true,
+            "--near-kind" => {
+                let s = rest.next().ok_or("--near-kind needs kind[:index]")?;
+                let (k, i) = s.split_once(':').unwrap_or((&s, "0"));
+                near_kind = Some((k.parse().map_err(|_| "bad kind")?, i.parse().map_err(|_| "bad index")?));
+            }
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
-        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground]")?;
-    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground })
+        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd]")?;
+    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -90,6 +99,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         started.elapsed()
     );
 
+    // --near-kind 38[:n]: the camera 14 m from the nth placement of that scenery kind (life's included), to look at it.
+    if let Some((kind, index)) = args.near_kind {
+        let mut keys: Vec<_> = scene.tiles.keys().copied().collect();
+        keys.sort_by_key(|k| (std::cmp::Reverse(k.level), k.x, k.y));
+        let spots: Vec<glam::Vec3> = keys
+            .iter()
+            .flat_map(|k| scene.tiles[k].life.iter())
+            .filter(|i| i.kind == kind)
+            .map(|i| glam::Mat4::from_cols_array_2d(&i.transform.to_cols()).w_axis.truncate())
+            .collect();
+        if let Some(&at) = spots.get(index) {
+            let eye = at + glam::Vec3::new(10.0, 4.0, 10.0);
+            let back = (eye - at - glam::Vec3::Y).normalize();
+            let right = glam::Vec3::Y.cross(back).normalize();
+            let up = back.cross(right);
+            scene.camera.transform = glam::Mat4::from_cols(right.extend(0.0), up.extend(0.0), back.extend(0.0), eye.extend(1.0));
+            eprintln!("looking at {kind} {index} of {} at {at}", spots.len());
+            if args.crowd {
+                add_crowd(&mut scene, keys[0], at);
+            }
+        }
+    }
     let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
     renderer.ground_cover = args.ground;
     let (width, height) = args.size;
@@ -161,4 +192,23 @@ fn read_back(
         pixels.extend_from_slice(&mapped[y * row as usize..y * row as usize + width as usize * 4]);
     }
     Ok(image::RgbaImage::from_raw(width, height, pixels).ok_or("bad image size")?)
+}
+
+/// --crowd: every build of fan in every gesture in rows at `at`, facing the camera, with a flag and bunting behind.
+fn add_crowd(scene: &mut render::Scene, key: zwl::TileKey, at: glam::Vec3) {
+    let facing = glam::Mat3::from_rotation_y(std::f32::consts::FRAC_PI_4 + std::f32::consts::PI);
+    let basis = [facing.x_axis.to_array(), facing.y_axis.to_array(), facing.z_axis.to_array()];
+    let place = |kind, variant, x: f32, z: f32| {
+        let o = at + facing * glam::Vec3::new(x, 0.0, z);
+        zwl::Instance { kind, variant, transform: zwl::Transform { basis, origin: o.to_array() } }
+    };
+    let Some(tile) = scene.tiles.get_mut(&key) else { return };
+    let life = std::sync::Arc::make_mut(&mut tile.life);
+    for pose in 0..9u8 {
+        for build in 0..8u8 {
+            life.push(place(37, pose * 8 + build, (build as f32 - 3.5) * 0.9, pose as f32 * 1.3 - 4.0));
+        }
+    }
+    life.push(place(41, 2, -5.0, 8.0));
+    life.push(place(42, 0, 5.0, 8.0));
 }

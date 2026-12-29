@@ -9,6 +9,7 @@ mod draw;
 pub mod dressing;
 pub mod atmosphere;
 mod ground;
+mod life;
 pub mod mesh;
 mod post;
 pub mod scene;
@@ -161,6 +162,7 @@ pub struct Renderer {
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
     ground: ground::GroundCover,
+    life: Option<life::Life>,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -348,6 +350,7 @@ impl Renderer {
             ao: ao::Ao::new(device),
             batches: batch::Batches::default(),
             dressing: None,
+            life: None,
             ground,
             targets: None,
             frame: 0,
@@ -479,6 +482,14 @@ impl Renderer {
             let common = include_str!("shaders/common.wgsl");
             self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
         }
+        if let (None, Some(d)) = (&self.life, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.life = Some(life::Life::new(device, &self.layout, &self.shadows.layout, common, &targets, &d.library));
+        }
+        if let Some(life) = &mut self.life {
+            life.update(device, queue, scene);
+        }
         self.batches.update(device, &mut encoder, scene);
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         if self.ground_cover {
@@ -511,6 +522,9 @@ impl Renderer {
             }
             if let Some(dressing) = &self.dressing {
                 dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+            }
+            if let Some(life) = &self.life {
+                life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
             }
         }
 
@@ -559,6 +573,10 @@ impl Renderer {
             }
             if self.ground_cover {
                 self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(life) = &self.life {
+                pass.set_bind_group(0, &bind_group, &[]);
+                life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             pass.set_pipeline(&self.sky.pipeline);

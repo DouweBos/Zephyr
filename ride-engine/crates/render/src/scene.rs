@@ -25,6 +25,8 @@ pub struct Tile {
     pub groups: Vec<Group>,
     /// Zephyr World's trees standing in for the app's, when its assets are there.
     pub trees: Vec<TreeGroup>,
+    /// The fans, animals, flags and bunting life.rs draws, when Zephyr World's life models are there.
+    pub life: std::sync::Arc<Vec<zwl::Instance>>,
 }
 
 pub struct RiderPiece {
@@ -188,7 +190,7 @@ impl Scene {
         };
         let key = zwl::TileKey { level: u8::MAX, x: 0, y: 0 };
         let surfaces = GpuMesh::new(device, &plane, [255, 255, 255], Material::Water).into_iter().collect();
-        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new() });
+        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new(), life: Default::default() });
     }
 
     fn add_tile(&mut self, device: &wgpu::Device, mut t: zwl::Tile) {
@@ -205,6 +207,7 @@ impl Scene {
                 (!parts.is_empty()).then_some((lo, hi))
             })
         });
+        let life = self.dressing.as_ref().map_or_else(Default::default, |d| crate::life::take(&d.library, &mut t.instances));
         let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();
         for i in &t.instances {
             by_model.entry((i.kind, i.variant)).or_default().push(Instance { model: i.transform.to_cols() });
@@ -214,7 +217,7 @@ impl Scene {
             .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
             .collect();
         groups.sort_by_key(|g| g.model);
-        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees });
+        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life });
     }
 
     fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {
