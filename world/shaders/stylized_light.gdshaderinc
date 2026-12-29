@@ -59,11 +59,18 @@ void light() {
 		DIFFUSE_LIGHT += sun * shadow * ramp / PI;
 		// Cast shadows deeper and cool: where the sun is blocked, some of its warm bounce in the fill is taken back.
 		DIFFUSE_LIGHT -= sun * (1.0 - ATTENUATION) * smoothstep(0.0, 0.3, ndl) * SHADOW_TAKE / PI;
+#if defined(STYLIZED_RIDER)
+		// Kit and skin are matte: no highlight facing the sun, only a soft sheen where the surface turns away from the
+		// eye, as lycra and jersey fabric show (a lobe here put two glossy spots on the bibs with the sun behind you).
+		float graze = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * graze * SPECULAR_AMOUNT * 0.5 * smoothstep(0.0, 0.2, ndl) / PI;
+#else
 		vec3 h = normalize(LIGHT + VIEW);
 		float power = exp2(10.0 * (1.0 - ROUGHNESS) + 1.0);
 		float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(h, VIEW), 0.0, 1.0), 5.0);
 		float lobe = pow(max(dot(NORMAL, h), 0.0), power) * (power + 2.0) * 0.125;
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lobe * fresnel * SPECULAR_AMOUNT * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
+#endif
 	}
 }
 #endif
