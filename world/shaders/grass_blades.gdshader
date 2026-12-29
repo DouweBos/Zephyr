@@ -101,7 +101,8 @@ void vertex() {
 
 void fragment() {
 	// Darker down in the sward, warmer and lighter at the tips.
-	float lift = part > 1.5 ? 1.0 : mix(0.46, 1.0, pow(tip, 0.7));
+	// Interpolation leaves `tip` a hair below 0 at a blade's root, where pow() is NaN and glow blooms it into a flash.
+	float lift = part > 1.5 ? 1.0 : mix(0.46, 1.0, pow(max(tip, 0.0), 0.7));
 	vec3 c = tone * lift * mix(vec3(1.0), vec3(1.04, 1.04, 0.88), smoothstep(0.6, 1.0, tip));
 	ALBEDO = c;
 	ROUGHNESS = 0.85;
