@@ -5,6 +5,9 @@
 
 import SwiftUI
 import ZephyrKit
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct ZephyrApp: App {
@@ -26,6 +29,8 @@ struct ZephyrApp: App {
         _riders = State(initialValue: riders)
         RiderAvatar.prewarm()
         #if os(macOS)
+        // Hosting tests: no Dock icon, no focus and no window, so tests holding the main thread never beachball on screen.
+        if LaunchOptions.hostsTests { NSApplication.shared.setActivationPolicy(.prohibited) }
         _remote = State(initialValue: EdgeRemote { [weak riders] in riders?.session })
         WorldWarmUp.shared.startIfNeeded()
         // Painted while the Mac is idle at launch: once a ride's world is building, the cores are all taken.
@@ -39,6 +44,7 @@ struct ZephyrApp: App {
             main.environment(updater).environment(remote).frame(minWidth: 820, minHeight: 600).modifier(OpensSettingsAtLaunch())
         }
             .defaultSize(width: 1120, height: 780)
+            .defaultLaunchBehavior(LaunchOptions.hostsTests ? .suppressed : .automatic)
             .commands { ZephyrCommands(riders: riders, updater: updater) }
         Settings {
             SettingsView()

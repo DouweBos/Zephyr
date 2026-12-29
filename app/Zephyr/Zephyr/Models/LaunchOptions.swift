@@ -122,6 +122,9 @@ enum LaunchOptions {
         }
     }
 
+    /// True while the app is the host of a test run: it shows no window and never takes focus.
+    static var hostsTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+
     /// True while running inside Xcode previews or unit tests, where nothing should touch disk or network.
     static var isSandboxed: Bool {
         ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
