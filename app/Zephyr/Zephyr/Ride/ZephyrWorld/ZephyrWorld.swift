@@ -8,6 +8,7 @@
 import Foundation
 import Network
 import os
+import simd
 
 @MainActor
 final class ZephyrWorld {
@@ -36,6 +37,8 @@ final class ZephyrWorld {
     private var received = Data()
     private var viewSize: (size: CGSize, scale: Double)?
     private(set) var streamer: WorldLinkStreamer?
+    /// A gallery still is written (its id), or couldn't be.
+    var onSnapped: (UInt32, Bool) -> Void = { _, _ in }
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrWorld")
 
     init(background: Bool = false) {
@@ -144,6 +147,13 @@ final class ZephyrWorld {
         streamer?.update(scene, x: x, y: y)
     }
 
+    /// Asks the renderer for a gallery still; without one connected it can't be taken.
+    func snap(_ id: UInt32, camera: WorldLink.StillCamera, to file: URL) {
+        guard isConnected, let connection else { return onSnapped(id, false) }
+        connection.send(content: WorldLink.snap(id: id, camera: camera, size: RideGallery.size, quality: RideGallery.quality, path: file.path),
+                        completion: .idempotent)
+    }
+
     /// The view the world fills has a new size; the renderer draws at it.
     func resize(width: Double, height: Double, scale: Double) {
         guard width > 0, height > 0 else { return }
@@ -195,6 +205,8 @@ final class ZephyrWorld {
                 tilesBuilt = Int(count)
                 lastProgress = .now
             }
+        case .snapped:
+            if let id = word { onSnapped(id, payload.count > 4 && payload[payload.startIndex + 4] == 1) }
         case .ready:
             isReady = true
             log.info("Zephyr World ready")

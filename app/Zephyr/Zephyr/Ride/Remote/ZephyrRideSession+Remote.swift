@@ -89,7 +89,7 @@ extension ZephyrRideSession {
         case .turn(let turn): setTurn(turn)
         case .pacePartner(let pace): changePartner(to: pace)
         case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival,
-             .cycleCamera, .camera:
+             .cycleCamera, .camera, .snapPhoto:
             performRideAction(command)
         }
     }
@@ -103,9 +103,17 @@ extension ZephyrRideSession {
         case .trainerDifficulty(let percent): setDifficulty(Double(percent) / 100)
         case .stickyBottle: takeBottle()
         case .rival(let id): toggleRival(id)
+        case .cycleCamera, .camera, .snapPhoto: performCameraAction(command)
+        // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
+        default: break
+        }
+    }
+
+    private func performCameraAction(_ command: RideRemoteCommand) {
+        switch command {
         case .cycleCamera: cycleCamera()
         case .camera(let camera): setCamera(camera)
-        // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
+        case .snapPhoto: snapPhoto()
         default: break
         }
     }

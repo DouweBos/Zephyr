@@ -27,6 +27,8 @@ struct ZephyrWorldView: View {
     /// The rider's Garage look.
     var look: RiderLook?
     var showsNameTags = true
+    /// The ride's gallery, whose stills it asks the renderer for.
+    var gallery: RideGallery?
     var title = "Zephyr Ride"
     /// How far the world has got, as it changes.
     var onLoad: (WorldLoad) -> Void = { _ in }
@@ -79,6 +81,8 @@ struct ZephyrWorldView: View {
             return route().position(at: distance())
         }
         driver.onLoad = onLoad
+        driver.gallery = gallery
+        driver.world.onSnapped = { [weak gallery] id, ok in gallery?.written(id, ok: ok) }
         driver.start()
         self.driver = driver
     }
@@ -92,6 +96,7 @@ final class WorldDriver: NSObject {
     @ObservationIgnored let world = ZephyrWorld()
     private(set) var phase = ZephyrWorld.Phase.starting
     @ObservationIgnored var onLoad: (WorldLoad) -> Void = { _ in }
+    @ObservationIgnored var gallery: RideGallery?
     @ObservationIgnored private let pose: (WorldScene, Float) -> RoutePosition
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval?
@@ -120,6 +125,14 @@ final class WorldDriver: NSObject {
         last = link.timestamp
         let here = pose(scene, dt)
         world.feed(scene, x: here.x, y: here.y)
+        // Asked once the renderer is there to draw them; until then they wait.
+        for request in world.isConnected ? gallery?.takeRequests() ?? [] : [] {
+            guard let still = scene.stillCamera(for: request.moment) else {
+                gallery?.written(request.id, ok: false)
+                continue
+            }
+            world.snap(request.id, camera: still, to: request.file)
+        }
         if world.phase != phase { phase = world.phase }
         let rounded = world.load.rounded
         if rounded != load {

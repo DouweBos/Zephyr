@@ -79,6 +79,7 @@ struct RideControls: View {
                                 }
                             }
                         }
+                    GlassIconButton(symbol: "camera.aperture", label: "Take a photo for the ride's gallery") { ride.snapPhoto() }
                     GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
                                     isOn: showsNameTags) { showsNameTags.toggle() }
                 }

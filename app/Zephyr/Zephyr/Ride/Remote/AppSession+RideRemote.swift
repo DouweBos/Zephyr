@@ -31,9 +31,13 @@ extension AppSession {
         let planLine = ride.plannedSession.map {
             RideSummaryCard.planLine($0.title, cutShort: RideSummaryCard.isCutShort(activity, for: $0))
         }
-        return .init(isSaved: true, durationSec: activity.durationSec, distanceM: activity.distanceM ?? 0,
-                     climbedM: activity.elevationM ?? 0, tss: activity.tss, normalizedPower: activity.normalizedPower,
-                     planLine: planLine, eventResult: activity.eventResult)
+        var summary = RideRemoteStatus.Summary(isSaved: true, durationSec: activity.durationSec, distanceM: activity.distanceM ?? 0,
+                                               climbedM: activity.elevationM ?? 0, tss: activity.tss,
+                                               normalizedPower: activity.normalizedPower, planLine: planLine,
+                                               eventResult: activity.eventResult)
+        let stills = ride.gallery.phoneStills
+        summary.gallery = stills.isEmpty ? nil : stills
+        return summary
     }
 
     func performRideRemote(_ command: RideRemoteCommand) {

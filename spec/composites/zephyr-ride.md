@@ -4,7 +4,7 @@ Riding indoors through Zephyr's own 3D world on the Mac's big screen: Aeolia, on
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Imported routes](imported-routes.md), [Ride events](ride-events.md), [Indoor ride](indoor-ride.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Workout profile](../components/workout-profile.md), [Ride simulation](../engine/ride-simulation.md), [Segments](../engine/segments.md)<br>
+**Uses:** [Imported routes](imported-routes.md), [Ride events](ride-events.md), [Indoor ride](indoor-ride.md), [Garage](garage.md), [Ride gallery](ride-gallery.md), [Trainer pairing](../components/trainer-pairing.md), [Workout profile](../components/workout-profile.md), [Ride simulation](../engine/ride-simulation.md), [Segments](../engine/segments.md)<br>
 **Used by:** [App shell](app-shell.md), [Library screen](library-screen.md)
 
 ## Anatomy
@@ -60,6 +60,12 @@ Six cameras, in the order C steps through them and on the number keys 1 to 6; th
 6. **Side**: beside you at 3.6 m, level with the bike.
 
 No camera goes under the ground or loses you behind a hill: the eased ones are lifted until the hillside is out of the line between them and you. Riders of the group that come within 2.5 m of any camera fade, as for the chase camera ([Zephyr World](zephyr-world.md)). The [flat ride view](flat-ride-view.md) has no cameras.
+
+### Gallery
+
+Status: observed
+
+Zephyr World takes stills at a climb's top, a sprint or race finish, a new level or badge, a few landmarks on the way, and whenever the rider presses P or clicks Take a photo (`camera.aperture`) in the controls; the summary shows them in a gallery strip, one opening full size to share or show in Finder ([Ride gallery](ride-gallery.md)).
 
 ### Clean view
 

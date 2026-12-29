@@ -189,6 +189,10 @@ struct RideCompanionTests {
         trainer.simulate(power: 180)
         tick(free, seconds: 240, from: &clock)
         try render(app, free, name: "companion-partner")
+        free.gallery.store = RideGalleryStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("companion-gallery"))
+        defer { try? FileManager.default.removeItem(at: free.gallery.store.root) }
+        try still(free, .scenic, "Harbour light")
+        try still(free, .manual, "Your shot at 0:04:00")
         free.finish()
         try render(app, free, name: "companion-finished")
     }
@@ -254,6 +258,24 @@ struct RideCompanionTests {
         #expect(ride.remoteStatus.event?.fence != nil)
         try render(app, ride, name: "companion-group-ride-fence")
         app.closeZephyrRide()
+    }
+
+    /// A gallery still as Zephyr World would write it: sky over sea over land.
+    private func still(_ ride: ZephyrRideSession, _ kind: RideMoment.Kind, _ caption: String) throws {
+        #expect(ride.gallery.request(RideMoment(kind: kind, caption: caption, second: ride.recorder.seconds, distance: ride.distance)))
+        let context = try #require(CGContext(data: nil, width: 320, height: 180, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        for (k, color) in [(0, CGColor(red: 0.45, green: 0.7, blue: 0.35, alpha: 1)), (60, CGColor(red: 0.2, green: 0.45, blue: 0.7, alpha: 1)),
+                           (100, CGColor(red: 0.6, green: 0.8, blue: 0.95, alpha: 1))] {
+            context.setFillColor(color)
+            context.fill(CGRect(x: 0, y: k, width: 320, height: 180 - k))
+        }
+        for request in ride.gallery.takeRequests() {
+            try FileManager.default.createDirectory(at: request.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let image = try #require(context.makeImage())
+            try #require(RideGallery.jpeg(image, quality: 0.8)).write(to: request.file)
+            ride.gallery.written(request.id, ok: true)
+        }
     }
 
     /// The phone's screen for the Mac's ride as the Mac would send it, at an iPhone's width.

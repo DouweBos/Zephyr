@@ -55,6 +55,11 @@ struct RideScreen: View {
             return .handled
         }
         .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
+        .onKeyPress("p") {
+            guard showsWorld else { return .ignored }
+            ride.snapPhoto()
+            return .handled
+        }
         .onKeyPress("h") {
             guard showsWorld else { return .ignored }
             ride.toggleCleanView()
@@ -116,7 +121,8 @@ struct RideScreen: View {
                         cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
                         atmosphere: { ride.atmosphere }, camera: { ride.camera }, look: app.training.profile.riderLook,
-                        showsNameTags: showsNameTags && !ride.isCleanView, title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
+                        showsNameTags: showsNameTags && !ride.isCleanView, gallery: ride.gallery, title: ride.title,
+                        onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
     }

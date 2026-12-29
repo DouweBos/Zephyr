@@ -37,6 +37,10 @@ final class WorldScene {
     private(set) var course: EventCourse?
 
     private var rig = RideCameraRig()
+    /// The rider and the camera as last posed, for the gallery's stills.
+    private var subject: RideCameraSubject?
+    private var shot: RideCameraShot?
+    private let stillEye = Entity()
     private var crank: Float = 0
     private var shakeClock: Float = 0
     private var posture = SaddlePosture()
@@ -81,10 +85,25 @@ final class WorldScene {
                                         lane: lane, speed: speed, crank: crank, cadence: cadence, standing: Float(posture.standing),
                                         sprint: Float(posture.sprint), lean: Float(lean.angle), frameScale: avatar.frameScale)
         let shot = rig.shot(subject, dt: dt, fieldOfView: Self.fieldOfView)
+        self.subject = subject
+        self.shot = shot
         fieldOfView = shot.fieldOfView
         // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
         let buzz: Float = cameraMode == .firstPerson ? 1 : 1.4
         camera.look(at: shot.look + shake * 0.6, from: shot.from + shake * buzz, upVector: shot.up, relativeTo: nil)
+    }
+
+    /// The camera a gallery still of `moment` is taken from, as Zephyr World places it; nil before the first pose.
+    func stillCamera(for moment: RideMoment) -> WorldLink.StillCamera? {
+        guard let subject, let shot else { return nil }
+        let focus = moment.focusX.flatMap { x in
+            moment.focusY.map { y in SIMD3(Float(x), rig.height(at: SIMD3(Float(x), 0, Float(-y))), Float(-y)) }
+        }
+        let still = rig.stillShot(moment.kind, subject, focus: focus, current: shot)
+        stillEye.look(at: still.look, from: still.from, upVector: still.up, relativeTo: nil)
+        // The rider's own shot through their eye is drawn as they see it, without their head.
+        let throughEye = cameraMode == .firstPerson && (moment.kind == .manual || (moment.kind == .scenic && focus == nil))
+        return WorldLink.StillCamera(transform: stillEye.transformMatrix(relativeTo: nil), fieldOfView: still.fieldOfView, throughEye: throughEye)
     }
 
     /// You first, then the pack.

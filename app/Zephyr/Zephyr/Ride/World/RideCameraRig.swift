@@ -248,7 +248,7 @@ struct RideCameraRig {
     }
 
     /// Raised until the hillside no longer stands between the camera and the rider.
-    private func lifted(_ from: SIMD3<Float>, toSee target: SIMD3<Float>) -> SIMD3<Float> {
+    func lifted(_ from: SIMD3<Float>, toSee target: SIMD3<Float>) -> SIMD3<Float> {
         var from = from
         for _ in 0..<8 where !clear(from, target) { from.y += 1 }
         return from

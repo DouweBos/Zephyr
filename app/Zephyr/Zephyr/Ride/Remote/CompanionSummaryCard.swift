@@ -27,6 +27,7 @@ struct CompanionSummaryCard: View {
                     Label(planLine, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(Theme.success)
                 }
                 if let result = summary.eventResult { EventResultCard(result: result) }
+                if let gallery = summary.gallery, !gallery.isEmpty { CompanionGalleryStrip(stills: gallery) }
             } else {
                 Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
             }

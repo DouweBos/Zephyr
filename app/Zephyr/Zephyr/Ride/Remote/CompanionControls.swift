@@ -77,6 +77,7 @@ struct CompanionControlBar: View {
             }
             if let camera = status.camera {
                 Section("Camera") {
+                    Button { tap(.snapPhoto, .tap) } label: { Label("Take a photo", systemImage: "camera.aperture") }
                     ForEach(RideCamera.allCases, id: \.self) { choice in
                         Button { tap(.camera(choice), .tap) } label: {
                             Label(choice.title, systemImage: choice == camera ? "checkmark" : choice.symbol)

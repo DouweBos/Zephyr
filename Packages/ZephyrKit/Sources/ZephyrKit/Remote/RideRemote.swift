@@ -99,6 +99,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var planLine: String?
     /// The event's result saved with it.
     public var eventResult: EventResult?
+    /// Small JPEGs of the ride's gallery, in the order taken; nil from an older Mac.
+    public var gallery: [Still]?
 
     public init(isSaved: Bool, durationSec: Int = 0, distanceM: Double = 0, climbedM: Double = 0, tss: Double? = nil,
                 normalizedPower: Double? = nil, planLine: String? = nil, eventResult: EventResult? = nil) {
@@ -110,6 +112,31 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
       self.normalizedPower = normalizedPower
       self.planLine = planLine
       self.eventResult = eventResult
+    }
+  }
+
+  /// One still of the ride's gallery as the phone shows it: what it was and a thumbnail a few kilobytes big.
+  public struct Still: Codable, Hashable, Sendable {
+    public var kind: RideMoment.Kind
+    public var caption: String
+    public var jpeg: Data
+
+    public init(kind: RideMoment.Kind, caption: String, jpeg: Data) {
+      self.kind = kind
+      self.caption = caption
+      self.jpeg = jpeg
+    }
+
+    /// The thumbnails cross twice a second inside the status, which must stay under the stream's limit: as many as fit
+    /// in `budget` bytes, in order.
+    public static let budget = 36 * 1024
+
+    public static func fitting(_ stills: [Still], budget: Int = Still.budget) -> [Still] {
+      var left = budget
+      return stills.prefix { still in
+        left -= still.jpeg.count
+        return left >= 0
+      }.map { $0 }
     }
   }
 
@@ -241,6 +268,8 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   /// The next camera, or a chosen one, in Zephyr World; an older Mac skips them.
   case cycleCamera
   case camera(RideCamera)
+  /// A still of the ride for its gallery, from the camera showing.
+  case snapPhoto
 }
 
 /// The first message each way: which protocol the sender speaks.

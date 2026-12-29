@@ -1,8 +1,8 @@
 // Ride/RideSummaryCard.swift
 // Zephyr
 //
-// After a Zephyr Ride: what it was, how the workout went, the segments, what the plan made of it, and the XP, level and
-// badges it earned.
+// After a Zephyr Ride: what it was, its gallery, how the workout went, the segments, what the plan made of it, and the XP,
+// level and badges it earned.
 
 import SwiftUI
 import ZephyrKit
@@ -31,6 +31,7 @@ struct RideSummaryCard: View {
                 }
                 if let result = activity.eventResult { EventResultCard(result: result) }
                 routeAndTrace(activity)
+                if !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
                 // A test is judged by what it measured, not by intervals hit, as indoors.
                 if ride.workoutPart?.template.test == nil, let compliance = ride.compliance {
                     ComplianceSummaryView(compliance: compliance)

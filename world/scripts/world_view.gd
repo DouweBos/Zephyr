@@ -58,6 +58,7 @@ var bikes := {}
 ## The rider's Garage look by rider index (the app's WorldLink.look), sent before their rider; bots have none.
 var looks := {}
 var tags := NameTags.new()
+var stills := Stills.new()
 var grass := Scatter.new()
 var link := StreamPeerTCP.new()
 var linked := false
@@ -130,6 +131,8 @@ func _ready() -> void:
 	add_child(_sea())
 	add_child(grass)
 	add_child(tags)
+	add_child(stills)
+	stills.done.connect(_snapped)
 	_own_models()
 	if OS.get_environment("ZEPHYR_WORLD_DEBUG") == "terrain":
 		terrain_material.set_shader_parameter("debug_view", 1)
@@ -222,6 +225,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 		LinkReaderScript.ATMOSPHERE: atmos.read(p)
 		LinkReaderScript.RIDER: _add_rider(p)
 		LinkReaderScript.LAND_COVER: Look.land_cover(terrain_material, p)
+		LinkReaderScript.SNAP: stills.ask(p)
 		LinkReaderScript.COURSE:
 			# An event's arches, lines and pen: one set per ride, replaced if it's sent again.
 			var old := get_node_or_null("EventCourse")
@@ -537,6 +541,13 @@ func _send_surface() -> void:
 	var payload := PackedByteArray([0, 0, 0, 0])
 	payload.encode_u32(0, int(context))
 	_reply(LinkReaderScript.Reply.SURFACE, payload)
+
+
+## A gallery still is written (or couldn't be): its id and whether it's there.
+func _snapped(id: int, written: bool) -> void:
+	var payload := PackedByteArray([0, 0, 0, 0, 1 if written else 0])
+	payload.encode_u32(0, id)
+	_reply(LinkReaderScript.Reply.SNAPPED, payload)
 
 
 func _reply(type: int, payload: PackedByteArray) -> void:

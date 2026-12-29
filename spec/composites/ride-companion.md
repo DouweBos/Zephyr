@@ -4,7 +4,7 @@ The iPhone while Zephyr Ride rides on the Mac, as Zwift Companion is to Zwift: o
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Zephyr Ride](zephyr-ride.md), [Workout profile](../components/workout-profile.md), [Achievements and levels](achievements.md)<br>
+**Uses:** [Zephyr Ride](zephyr-ride.md), [Workout profile](../components/workout-profile.md), [Achievements and levels](achievements.md), [Ride gallery](ride-gallery.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -105,6 +105,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given the companion, when the rider taps End, then it asks first, from the End button ("End ride" or keep riding), and only then ends the Mac's ride. no coverage: dialogs aren't driven in unit tests
 - [iPhone] Given More, when the rider picks Workout, then the picker opens; a workout tapped there starts on the Mac from here, Back to free ride drops the workout. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`, preview `Companion workout picker`
 - [iPhone] Given a Mac drawing its ride in Zephyr World, when the rider opens More, then a Camera section lists the six cameras with a check by the one showing; picking one changes the Mac's camera, which the status sends back (an older Mac sends no camera and the section doesn't show). test `RideCameraTests.swift#cameraCommandsAndTheShownCameraCrossTheStream`, test `RideCameraTests.swift#cAndTheCommandsChangeTheRidesCamera` (observed)
+- [iPhone] Given a ride on the Mac, when the rider chooses Take a photo in More's Camera section or the ride's summary arrives with stills, then the Mac takes a still, and the summary shows the stills' thumbnails with their captions ([Ride gallery](ride-gallery.md)). test `RideGalleryStoreTests.swift#theCompanionTakesAShot`, test `RideGalleryTests.swift#thumbnailsCrossToThePhoneWithinTheStreamsLimit`, preview `Companion gallery` (observed)
 - [iPhone] Given More, when the rider picks a pace partner, then the Mac's group re-forms round them. test `RideCompanionTests.swift#workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`
 - [iPhone] Given the map, when the rider taps its zoom, then it switches between Nearby and the whole route. no coverage: button presses aren't driven in unit tests; preview `Companion cards` shows it
 - [iPhone] Given a Mac riding nearby on the same network, when Zephyr is in the foreground, then a banner offers "Control your ride on the Mac"; tapping it opens the remote. preview `Ride remote banner` (observed)

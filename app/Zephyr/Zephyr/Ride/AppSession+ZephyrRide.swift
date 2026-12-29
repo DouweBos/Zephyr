@@ -71,6 +71,7 @@ extension AppSession {
     /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up.
     func wire(_ ride: ZephyrRideSession) {
         ride.onFeelChange = { ZephyrPreferences.save($0) }
+        ride.gallery.store = isMock ? .temporary : .standard
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }
@@ -111,6 +112,7 @@ extension AppSession {
 
     func closeZephyrRide() {
         if zephyrRide?.phase == .riding { zephyrRide?.discard() }
+        if let ride = zephyrRide, ride.savedActivity == nil { ride.gallery.discard() }
         // A resumed ride closed before it rode on is still on disk: offer it again.
         if let ride = zephyrRide, ride.resumes, ride.phase == .ready { unfinishedRide = checkpoints.load() }
         zephyrRide = nil

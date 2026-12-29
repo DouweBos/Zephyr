@@ -135,6 +135,8 @@ final class ZephyrRideSession {
     /// The clean view: every panel and the controls hidden over the world; and when it last came on, for its hint.
     var isCleanView = false
     var cleanViewSince: Date?
+    /// The stills Zephyr World takes of the ride.
+    let gallery = RideGallery()
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
@@ -303,6 +305,7 @@ final class ZephyrRideSession {
         partner = group.partnerStatus
         refreshSegments()
         refreshEvent()
+        watchGallery()
         announce()
         // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
         if var player, !player.isFinished {

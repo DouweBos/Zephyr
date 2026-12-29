@@ -41,6 +41,8 @@ struct RideScript: Equatable {
         case camera(RideCamera)
         /// The clean view on or off.
         case clean(Bool)
+        /// A still for the gallery from the camera showing, as P takes.
+        case snap
     }
 
     struct Step: Equatable {
@@ -81,6 +83,7 @@ struct RideScript: Equatable {
             case "press": ControllerButton(rawValue: argument).map(Action.press)
             case "camera": RideCamera(scriptName: argument).map(Action.camera)
             case "clean": ["on", "off"].contains(argument) ? .clean(argument == "on") : nil
+            case "snap": .snap
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -136,6 +139,7 @@ extension AppSession {
         case .press(let button): shifters.press(button)
         case .camera(let camera): ride.setCamera(camera)
         case .clean(let on): ride.setCleanView(on)
+        case .snap: ride.snapPhoto()
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
     }

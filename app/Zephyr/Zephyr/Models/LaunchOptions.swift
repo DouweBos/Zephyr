@@ -101,6 +101,8 @@ enum LaunchOptions {
     /// Where the mock keeps a ride's checkpoint, and what to do with one found at launch (`resume`, `save`, `discard`).
     static var checkpointFolder: URL? { defaults.string(forKey: "ZephyrCheckpointFolder").map { URL(fileURLWithPath: $0) } }
     static var unfinishedRide: String? { defaults.string(forKey: "ZephyrUnfinishedRide") }
+    /// Where the mock keeps ride galleries' stills (`-ZephyrGalleryFolder <path>`), else a scratch folder.
+    static var galleryFolder: URL? { defaults.string(forKey: "ZephyrGalleryFolder").map { URL(fileURLWithPath: $0) } }
     static var zwiftFolder: URL? { defaults.string(forKey: "ZephyrZwiftFolder").map { URL(fileURLWithPath: $0) } }
 
     static var appearance: ColorScheme? {

@@ -25,6 +25,8 @@ nonisolated enum WorldLink {
         case landCover
         /// An event's start and finish arches, painted lines and pen barriers, once the ride is an event (EventCourse).
         case course
+        /// A still for the ride's gallery: drawn once offscreen from its own camera and written as a JPEG where it says.
+        case snap
     }
 
     /// What the renderer sends back, framed the same way.
@@ -38,6 +40,8 @@ nonisolated enum WorldLink {
         case progress
         /// The tiles round the rider are in and its cover is lifting: the ride can begin.
         case ready
+        /// A still asked for by `snap` (u32 id) is written (u8 1) or couldn't be (0).
+        case snapped
     }
 
     /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
@@ -209,6 +213,30 @@ nonisolated enum WorldLink {
         return out.message(.course)
     }
 
+    /// Where a gallery still is taken from, and whether it's through the rider's eye (drawn without their head).
+    struct StillCamera {
+        var transform: simd_float4x4
+        var fieldOfView: Float
+        var throughEye = false
+    }
+
+    /// A gallery still: its id, the camera's transform and field of view, the picture's size in pixels, the JPEG's
+    /// quality (0–100), through the rider's eye (u8), then the file to write, its path's length in two bytes.
+    static func snap(id: UInt32, camera: StillCamera, size: (width: Int, height: Int), quality: Int, path: String) -> Data {
+        var out = Writer()
+        out.u32(id)
+        out.transform(camera.transform)
+        out.f32(camera.fieldOfView)
+        out.u16(UInt16(size.width))
+        out.u16(UInt16(size.height))
+        out.u8(UInt8(quality))
+        out.u8(camera.throughEye ? 1 : 0)
+        let bytes = Array(path.utf8)
+        out.u16(UInt16(bytes.count))
+        out.data.append(contentsOf: bytes)
+        return out.message(.snap)
+    }
+
     /// The size, in points, of the view the world fills, and its scale.
     static func view(width: Double, height: Double, scale: Double) -> Data {
         var out = Writer()
@@ -248,6 +276,7 @@ nonisolated enum WorldLink {
         var data = Data()
 
         mutating func u8(_ v: UInt8) { data.append(v) }
+        mutating func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         mutating func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         mutating func i32(_ v: Int32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         mutating func f32(_ v: Float) { u32(v.bitPattern) }
