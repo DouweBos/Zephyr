@@ -106,6 +106,7 @@ Status: observed
 - **Mac:** Settings is the Settings window (⌘,); Connections and Library are sidebar items instead of rows here; Updates is Mac-only (Sparkle).
 - **iPhone:** Settings is a tab and reaches Connections and the library. Health's switch is iPhone-only: HealthKit holds no data on the Mac. (observed)
 - **Mock:** `-ZephyrMock` offers the switch on both platforms, reading a fixture watch whose HRV dips over the last four mornings, so the Mac can drive it headlessly; `-ZephyrHealth YES` starts it on. (observed)
+- **Web:** no Health reading (a read-only line about the iPhone's Health), calendar, trainer, Zephyr Ride, trainer defaults, Claude or Updates sections; appearance is kept per browser; onboarding builds the plan on the backend. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -115,6 +116,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

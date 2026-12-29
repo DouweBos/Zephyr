@@ -69,6 +69,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Segments.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentTimer.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentEffort.swift`

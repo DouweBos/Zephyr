@@ -53,6 +53,7 @@ Status: observed
 Status: observed
 
 - **Mac:** Library is its own sidebar item, so Plan has no Library button.
+- **Web:** drag with pointer or touch plus Move to in each session's menu; from 1200 px each week is seven columns. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -62,6 +63,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | Long-press drag, or Move to from the context menu (observed) |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

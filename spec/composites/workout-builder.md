@@ -97,6 +97,7 @@ Status: observed
 
 - **Mac:** the builder and swap sheet open at least 620 × 720 and 560 × 640; Save to Zwift's workouts is Mac only, where Zwift's folder is.
 - **iPhone:** sheets fill the screen, the summary card pinned under the navigation bar; values and − / + keep one line at large text by wrapping the label above.
+- **Web:** the same; load and profile previews come from the backend. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -106,6 +107,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | Checked in snapshot renders at 390 pt, not on a device |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

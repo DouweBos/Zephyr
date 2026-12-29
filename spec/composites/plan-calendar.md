@@ -91,6 +91,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Not applicable | EventKit is Apple only; see the subscription feed question in [Zephyr for web](web-app.md) |
 
 ## Open questions
 

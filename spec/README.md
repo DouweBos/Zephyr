@@ -6,6 +6,12 @@ Living documents describing how Zephyr's features look and behave, state by stat
 
 Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). There is no iPad app. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
+**Zephyr for web** (proposed, not built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it never rides ([Zephyr for web](composites/web-app.md)). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by @DouweBos (owner), 2026-12-29 backend decision).
+
+### Adding a platform
+
+A new platform gets its tag (`[Web]`) and a row in every spec's Conformance table, Missing until built or Not applicable with the reason; its own platform spec says what it keeps and leaves out of each screen, and each screen's Platform notes gets a line for it.
+
 A spec describes each leading platform's behaviour; where a platform doesn't have a feature, its Conformance row says Not applicable and why.
 
 ## Levels
@@ -44,16 +50,17 @@ Anything a test or a look at the app could check is a line tagged with the platf
 - [iPhone] Given a swap was applied, when the user taps Undo, then the original session returns. no coverage: swap undo isn't UI-tested yet
 ```
 
-The tags are `[Mac]` and `[iPhone]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
+The tags are `[Mac]`, `[iPhone]` and `[Web]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
 
 ### Status
 
 Every section but Open questions and Implementations starts with a `Status:` line, so readers know what has been signed off:
 
+- `Status: proposed` — written ahead of the code and not yet agreed; nothing is built to it yet.
 - `Status: observed` — read from the code or seen in the running app; not yet agreed as intended. A backfill starts here, and it may record today's bugs.
 - `Status: confirmed by @name in 1a2b3c4` — the engineer agreed this is the intended UX. Name who, and where (a commit, a PR, a conversation).
 
-One line that differs from its section gets a trailing `(observed)` or `(confirmed by @name)`. A guess is neither: it goes under Open questions.
+One line that differs from its section gets a trailing `(proposed)`, `(observed)` or `(confirmed by @name)`. A guess is neither: it goes under Open questions.
 
 ## Engine specs
 
@@ -128,6 +135,8 @@ Close gaps continuously:
 - [Riders on one Mac](composites/riders.md)
 - [Edge remote](composites/edge-remote.md)
 - [Assistant](composites/assistant.md)
+- [Zephyr backend](composites/backend.md)
+- [Zephyr for web](composites/web-app.md)
 
 ### Engine
 

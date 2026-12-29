@@ -332,6 +332,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Aeolia, the classic climb islands, free ride and named loops; FIT goes to Strava (and intervals.icu) through the Worker with the next sync, not to Garmin, whose partner API has no upload; 26 routes, the Tour of Aeolia 93 km against the 90 km decided |
 | iPhone   | Leads      | The [ride companion](ride-companion.md); FIT uploads of its indoor rides |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

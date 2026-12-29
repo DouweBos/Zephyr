@@ -82,6 +82,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Not built yet: Zwift Play encrypted handshake (decided 2026-12-29; not pinned from public sources, see Open questions) |
 | iPhone   | Matches    |       |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](../composites/web-app.md)) |
 
 ## Open questions
 

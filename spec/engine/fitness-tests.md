@@ -90,5 +90,7 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; test protocols and results move to the backend's TypeScript engine, and riding a test (the workout player) stays in Swift on the devices ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/FitnessTest.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutPlayer.swift`

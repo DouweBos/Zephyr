@@ -137,6 +137,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | -------- | ------- | ----- |
 | Mac      | Leads   | Hosts the ride for the phone |
 | iPhone | Leads | The ride companion; view-only second phones (the Mac flags each phone's status `viewOnly`, a field an older phone reads past); not built yet: Live Activity push updates (decided 2026-12-29) |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

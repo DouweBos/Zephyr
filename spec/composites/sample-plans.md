@@ -48,6 +48,7 @@ Status: observed
 
 - **iPhone:** a tab while signed out; signed in, a row under Settings › Services, beside the workout library.
 - **Mac:** a sidebar item, signed in or out; signed in it sits after Library.
+- **Web:** the signed-out landing screen, as on iPhone; starting from a plan signs in, then onboards. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -57,6 +58,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

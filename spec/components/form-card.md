@@ -53,6 +53,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| Web | Missing | Not built; see [Zephyr for web](../composites/web-app.md) |
 
 ## Open questions
 

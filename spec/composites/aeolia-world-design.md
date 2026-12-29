@@ -269,6 +269,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Leads | Build status above says what's still planned |
 | iPhone | Leads | same island, drawn as the companion's map |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

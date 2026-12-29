@@ -87,6 +87,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Zephyr World draws it with photographed materials |
 | iPhone   | Not applicable | The ride companion |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

@@ -84,6 +84,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads |  |
 | iPhone | Leads |  |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](../composites/web-app.md)) |
 
 ## Open questions
 

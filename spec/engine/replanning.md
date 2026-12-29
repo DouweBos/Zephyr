@@ -97,6 +97,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted at cut-over ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanBreak.swift`

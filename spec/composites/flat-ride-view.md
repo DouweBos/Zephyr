@@ -67,6 +67,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | -------- | -------------- | ----- |
 | Mac | Leads | The flat view as a choice: Settings › Zephyr Ride › "Flat ride view", this Mac's setting, also `-ZephyrRidesFlat YES` |
 | iPhone   | Not applicable | The ride companion |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

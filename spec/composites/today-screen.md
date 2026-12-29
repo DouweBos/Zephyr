@@ -77,6 +77,7 @@ Status: observed
 
 - **iPhone:** pull to refresh syncs and sends workouts; haptics confirm swaps.
 - **Mac:** content is centered at 720 pt wide in the detail column. A planned ride's button reads "Ride in Zephyr Ride" and opens Zephyr Ride on the route matched to it (Ride indoors does the same for an outdoor ride, so a weather swap indoors lands in the world); the plain ERG ride stays in the session detail. (observed)
+- **Web:** no start buttons (the card says to ride it on the Mac or iPhone), no Zephyr Ride events or Ride anyway; Refresh instead of pull to refresh. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -86,6 +87,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

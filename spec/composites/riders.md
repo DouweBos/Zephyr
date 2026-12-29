@@ -79,6 +79,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac | Leads | |
 | iPhone   | Not applicable | One person's phone: sign-out removes local data, signing in as someone else replaces the rider |
+| Web | Not applicable | One account per browser |
 
 ## Open questions
 

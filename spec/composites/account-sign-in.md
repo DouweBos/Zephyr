@@ -60,6 +60,7 @@ Status: observed
 
 - **Mac:** Apple sign-in goes through the web, because the Developer ID build carries no Sign in with Apple entitlement.
 - **Mac:** several accounts can be signed in at once for [riders sharing the Mac](riders.md); with Clerk in single-session mode a new sign-in replaces the active session. (observed)
+- **Web:** the same methods through Clerk JS: Apple, Google, an email code, and username and password. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -69,6 +70,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

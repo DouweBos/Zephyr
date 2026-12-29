@@ -313,6 +313,8 @@ Two reviews on this date: the first covered drafting and the group; the second t
 
 ## Implementations
 
+Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RidePhysics.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Drafting.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide.swift`

@@ -81,6 +81,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Built and tested against the mock fan only; never run against a real Headwind. |
 | iPhone   | Leads          | The companion's Fan section only (see Platform notes). |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](../composites/web-app.md)) |
 
 ## Open questions
 

@@ -176,6 +176,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac | Leads | Rides draw in Zephyr's window under the HUD, from the helper bundled in Release builds or the project (`-ZephyrWorldProject`, after `world/tools/build-host.sh`). Warm, the world shows 2.5 to 5 s after the ride opens. A new helper (an install or update) starts cold, about 80 s to the road while macOS compiles its GPU pipelines, so Zephyr warms it in the background first (Rules); a ride opened before that finishes loads cold, with the loading card's stage and bar showing throughout. The renderer draws at the scale of the screen its hidden window is on, so a window on a second screen of another scale is scaled; not built yet: red cycle lanes on the polder's main roads (decided 2026-12-29) |
 | iPhone   | Not applicable | The ride companion |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

@@ -31,7 +31,7 @@ const ENGINE_SECTIONS = [
 ];
 const BASIS = /\[E\d+\]|convention: \S|unreviewed/;
 const WITHOUT_STATUS = new Set(["Open questions", "Implementations"]);
-const PLATFORMS = ["Mac", "iPhone"];
+const PLATFORMS = ["Mac", "iPhone", "Web"];
 const CONFORMANCE = [
   "Leads",
   "Matches",
@@ -128,10 +128,10 @@ function checkSpec(file: string): string[] {
           heading.i,
           `"${heading.title}" needs a \`Status:\` line right under its heading`,
         );
-      } else if (!/^Status: (observed|confirmed by .*[@#].*)$/.test(first)) {
+      } else if (!/^Status: (observed|proposed|confirmed by .*[@#].*)$/.test(first)) {
         report(
           heading.i,
-          "Status is `observed` or `confirmed by <@person or #ref>`",
+          "Status is `observed`, `proposed` or `confirmed by <@person or #ref>`",
         );
       }
     }

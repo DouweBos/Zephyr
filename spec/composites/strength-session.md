@@ -61,6 +61,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Not applicable | A live guided session, done with the iPhone or Mac |
 
 ## Open questions
 

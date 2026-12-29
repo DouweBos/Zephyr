@@ -75,6 +75,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/CyclingSensors.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/PowerMatch.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/RideSensors.swift`

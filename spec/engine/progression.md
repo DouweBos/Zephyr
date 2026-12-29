@@ -120,6 +120,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; XP, levels, achievements, streaks and garage unlocks move to the backend's TypeScript engine, and ride progress during a ride stays in Swift on the devices ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/XP.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/Level.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`

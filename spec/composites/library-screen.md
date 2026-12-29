@@ -61,6 +61,7 @@ Status: observed
 Status: observed
 
 - **iPhone:** reached from Plan's toolbar rather than a tab when signed in; a tab when signed out.
+- **Web:** no Start in Zephyr Ride or Ride it now; a workout file dropped on the list imports. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -70,6 +71,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

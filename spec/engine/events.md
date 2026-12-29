@@ -137,6 +137,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; the event schedule and the plan's offers move to the backend's TypeScript engine, and riding an event (group ride, race, results) stays in Swift on the Mac ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Events/RideEvent.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventSchedule.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventLoad.swift`

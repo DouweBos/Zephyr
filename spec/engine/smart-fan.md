@@ -67,5 +67,7 @@ Disagreements and gaps: the implementations differ on padding (some send 2 or 3 
 
 ## Implementations
 
+Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/SmartFan.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/Headwind.swift`

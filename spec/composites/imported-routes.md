@@ -113,6 +113,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac | Leads | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed) |
 | iPhone   | Not applicable | The ride companion |
+| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

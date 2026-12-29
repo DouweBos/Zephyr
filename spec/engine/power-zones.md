@@ -66,5 +66,7 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine becomes authoritative for zones and FTP, and the devices keep only the zone lookup a live ride needs, fed by the zones the backend sends ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Zones.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutBreakdown.swift`

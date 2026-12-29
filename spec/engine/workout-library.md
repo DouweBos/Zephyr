@@ -95,6 +95,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted at cut-over ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `worker/catalog/catalog.json`
 - `worker/src/catalog.ts`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutCatalog.swift`

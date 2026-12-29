@@ -91,6 +91,8 @@ None.
 
 ## Implementations
 
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests. The live ride's NP, IF and TSS stay in Swift for the ride screen, kept in step by shared fixtures ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingLoad.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessModel.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessForecast.swift`

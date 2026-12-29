@@ -89,6 +89,8 @@ Status: observed
 
 None.
 
+- **Web:** no ride gallery or Ask Claude. See [Zephyr for web](web-app.md). (proposed)
+
 ## Conformance
 
 Status: observed
@@ -97,6 +99,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Zephyr doesn't upload to Strava, so only rides imported from Strava link there (observed) |
 | iPhone | Leads | No gallery: stills stay on the Mac (observed) |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

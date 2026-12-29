@@ -62,6 +62,7 @@ Status: observed
 Status: observed
 
 - **Mac:** settings live in the Settings window, as on every Mac app; the Edge Remote is Mac-only because the Edge pairs with the Mac over Bluetooth.
+- **Web:** phone widths get the iPhone's tab bar (Today, Plan, Progress, Settings), wide ones the Mac's sidebar without Zephyr Ride or the Edge Remote; no rider switcher or assistant. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -71,6 +72,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

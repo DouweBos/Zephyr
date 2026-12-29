@@ -184,6 +184,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          |       |
 | iPhone   | Matches        | Through the Mac (decided 2026-12-29). The sheet's states are proved on the Mac's render of the shared view only; no iOS simulator snapshot |
+| Web | Not applicable | Runs on the Mac through the rider's own Claude accounts; Zephyr has no cloud AI |
 
 ## Open questions
 

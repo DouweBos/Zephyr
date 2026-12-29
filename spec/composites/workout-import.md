@@ -75,6 +75,7 @@ Status: observed
 
 - **Mac:** drop from Finder and Open With as well as the picker; the preview opens at least 620 × 720. The Mac's share menu doesn't list Zephyr (that would need a share extension); Open With covers files.
 - **iPhone:** the Files picker, a file tapped in Files and the share sheet, as iPhone has no Finder to drag from; files open in place, and a shared copy iOS puts in Documents/Inbox is removed once read. The preview fills the screen.
+- **Web:** files come from the browser's file picker or a drop, and the backend parses them. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -84,6 +85,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Open With checked through the open-URL handler and the declared document types, not by Finder |
 | iPhone | Leads | Checked in snapshot renders at 390 pt, not on a device; Files and the share sheet not tried on a device |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

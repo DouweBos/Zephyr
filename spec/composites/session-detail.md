@@ -60,6 +60,7 @@ Status: observed
 
 - **iPhone:** the share sheet is how a .zwo reaches Zwift without partner access (AirDrop, Files).
 - **Mac:** Zephyr also keeps the folder Zwift reads in step automatically. A ride's bar has "Ride in Zephyr Ride" (Zephyr Ride on the route matched to it) and "Ride without the world" (the indoor ERG ride). (observed)
+- **Web:** no start bar or Ask Claude; Share as .zwo downloads the file. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 
@@ -69,6 +70,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

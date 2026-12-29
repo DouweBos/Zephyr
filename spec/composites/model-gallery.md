@@ -66,6 +66,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Rendering the gallery opens a window briefly, as `render-recordings.sh` does |
 | iPhone   | Not applicable | The ride companion has no world |
+| Web | Not applicable | A world tool |
 
 ## Open questions
 

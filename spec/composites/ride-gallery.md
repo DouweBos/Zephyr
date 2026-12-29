@@ -79,6 +79,7 @@ Status: observed
 | -------- | ------- | ----- |
 | Mac | Leads | Observed through Zephyr World's off-screen stills (observed) |
 | iPhone | Matches | Thumbnails and Take a photo by design; the full stills stay on the Mac; drift: so Progress on the iPhone has no gallery to show (observed) |
+| Web | Not applicable | Ride stills |
 
 ## Open questions
 
