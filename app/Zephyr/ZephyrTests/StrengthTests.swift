@@ -56,4 +56,23 @@ struct StrengthTests {
         session.rateSession(14)
         #expect(session.sessionRPE == 10)
     }
+
+    @Test func aDoneSetStartsTheRestBeforeTheNextOne() throws {
+        let session = model()
+        let first = try #require(session.exercises.first)
+        let prescription = try #require(session.prescription(for: first))
+        let now = Date(timeIntervalSince1970: 1_000)
+        session.toggleSet(exercise: first.exerciseID, set: first.sets[0].id, now: now)
+        let rest = try #require(session.rest)
+        #expect(rest.seconds == prescription.restSec && rest.remaining(at: now) == prescription.restSec)
+        session.extendRest()
+        #expect(session.rest?.seconds == prescription.restSec + 15)
+        session.endRest()
+        #expect(session.rest == nil)
+        // The session's last set has nothing to rest for.
+        let sets = session.exercises.flatMap { exercise in exercise.sets.map { (exercise.exerciseID, $0.id) } }
+        for (exercise, set) in sets.dropFirst() { session.toggleSet(exercise: exercise, set: set, now: now) }
+        #expect(session.completedSets == session.totalSets)
+        #expect(session.rest == nil)
+    }
 }

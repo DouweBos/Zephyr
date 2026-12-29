@@ -15,6 +15,7 @@ Status: observed
 3. "How hard was it?": a session effort picker, Not rated or 1–10 with a name (Easy, Moderate, Hard, Very hard, Maximal).
 4. Notes.
 5. Toolbar: Cancel, Finish (enabled once a set is done).
+6. A rest bar floating at the bottom after a set is ticked off: "Rest", the time left with a ring running down, +15 s and Skip; it goes when the rest is over (with a haptic on iPhone), and there's none after the session's last set.
 
 ## States
 
@@ -35,7 +36,7 @@ Status: observed
 - [Mac] [iPhone] Given a template, when the session opens, then every exercise lists its prescribed sets and reps. test `StrengthTests.swift#setsFollowThePrescription`
 - [Mac] [iPhone] Given no equipment, when the session opens, then every exercise is bodyweight with no weights. test `StrengthTests.swift#noEquipmentMeansBodyweight`
 - [Mac] [iPhone] Given done sets, when the user taps Finish, then the session is saved as a strength activity with a load estimate from duration, effort and completed sets. test `StrengthTests.swift#loggingAddsALoadedActivity`
-- [Mac] [iPhone] Given a set just done, when the rider moves on, then a rest timer runs before the next set. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a set just done, when the rider moves on, then a rest timer runs before the next set. test `StrengthTests.swift#aDoneSetStartsTheRestBeforeTheNextOne`, test `StrengthRestTests.swift#aDoneSetStartsTheExercisesRestUntilTheLastSet`, preview `Rest timer` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given a strength session finished, when 30 minutes have passed, then a reminder asks the rider to rate it ([Strength load](../engine/strength-load.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
@@ -58,8 +59,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: rest timers, the rating reminder (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: rest timers, the rating reminder (decided 2026-12-29) |
+| Mac | Leads | Not built yet: the rating reminder (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: the rating reminder (decided 2026-12-29) |
 
 ## Open questions
 
@@ -67,5 +68,6 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`
+- Mac: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`, `app/Zephyr/Zephyr/Components/RestTimerBar.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/StrengthSessionView.swift`, `app/Zephyr/Zephyr/Domain/StrengthSessionModel.swift`, `app/Zephyr/Zephyr/Components/RestTimerBar.swift`
+- Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Models/StrengthRest.swift`

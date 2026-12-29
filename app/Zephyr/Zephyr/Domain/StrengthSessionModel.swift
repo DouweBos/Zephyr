@@ -17,6 +17,8 @@ final class StrengthSessionModel {
     var notes = ""
     /// One rating for the whole session, the way session RPE is measured.
     private(set) var sessionRPE: Int?
+    /// The rest running before the next set, from the set just ticked off.
+    private(set) var rest: StrengthRest?
 
     init(template: StrengthSessionTemplate, equipment: Equipment, history: [Activity], now: Date = .now) {
         self.template = template
@@ -44,9 +46,18 @@ final class StrengthSessionModel {
         sessionRPE = rpe.map { min(max($0, 1), 10) }
     }
 
-    func toggleSet(exercise: String, set: UUID) {
+    /// Ticking a set off starts the exercise's rest before the next one; unticking leaves a running rest as it is.
+    func toggleSet(exercise: String, set: UUID, now: Date = .now) {
         update(exercise, set) { $0.completed.toggle() }
+        if let next = StrengthRest.after(completing: set, in: exercises, template: template, at: now) {
+            rest = next
+        } else if exercises.first(where: { $0.exerciseID == exercise })?.sets.first(where: { $0.id == set })?.completed == true {
+            rest = nil
+        }
     }
+
+    func extendRest(by seconds: Int = 15) { rest?.extend(by: seconds) }
+    func endRest() { rest = nil }
 
     func setReps(_ reps: Int, exercise: String, set: UUID) {
         update(exercise, set) { $0.reps = max(0, reps) }

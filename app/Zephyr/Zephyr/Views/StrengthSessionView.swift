@@ -1,7 +1,8 @@
 // Views/StrengthSessionView.swift
 // Zephyr
 //
-// Logging a strength session: each exercise's variant for your equipment, sets you tick off, reps and weight.
+// Logging a strength session: each exercise's variant for your equipment, sets you tick off, reps and weight, and the
+// rest before the next set.
 
 import SwiftUI
 import ZephyrKit
@@ -35,6 +36,20 @@ struct StrengthSessionView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.background)
+            .safeAreaInset(edge: .bottom) {
+                if let rest = model.rest {
+                    RestTimerBar(rest: rest, onExtend: { model.extendRest() }, onSkip: { model.endRest() })
+                        .padding(Theme.Spacing.md)
+                        .frame(maxWidth: 640)
+                }
+            }
+            .task(id: model.rest?.endsAt) {
+                guard let end = model.rest?.endsAt else { return }
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+                guard !Task.isCancelled, model.rest?.endsAt == end else { return }
+                Haptics.play(.success)
+                model.endRest()
+            }
             .navigationTitle(model.template.name)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
