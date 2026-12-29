@@ -1,0 +1,200 @@
+//! Shapes one point of Aeolia's ground from its design, for `AeoliaLand`'s grid: regions, then ridges, valleys,
+//! lakes and flats, then the coast.
+
+use crate::design::{Biome, CoastKind, Flat as FlatPlan, Region as RegionPlan};
+use crate::land::{channel, AeoliaLand, Coast, Lake, Ridge, Water, SEABED, SEED};
+use crate::noise;
+use crate::shapes::{smooth_max, Polygon};
+use crate::swift::{smax, smoothstep};
+
+/// Regions blend into each other over this far either side of their edge, metres.
+pub const REGION_BLEND: f64 = 700.0;
+
+/// Fine relief by biome, metres: flat polders and marsh, hummocky dunes, broken rock up high.
+pub fn detail(b: Biome) -> f64 {
+    match b {
+        Biome::Meadow => 2.5,
+        Biome::Polder => 0.12,
+        Biome::Dunes => 2.0,
+        Biome::Marsh => 0.15,
+        Biome::Fields => 2.5,
+        Biome::Heath => 3.0,
+        Biome::Vineyard => 2.5,
+        Biome::Forest => 6.0,
+        Biome::Alpine => 16.0,
+    }
+}
+
+struct FlatRegion {
+    base: f64,
+    relief: f64,
+    scale: f64,
+    forest: f64,
+    detail: f64,
+    biome: usize,
+    weight: f64,
+}
+
+pub struct Shaper<'a> {
+    coast: &'a Coast,
+    fallback: &'a RegionPlan,
+    ridges: &'a [Ridge],
+    waters: Vec<&'a Water>,
+    lakes: &'a [Lake],
+    flats: &'a [FlatPlan],
+    flat: Vec<FlatRegion>,
+    shapes: Vec<&'a Polygon>,
+}
+
+impl<'a> Shaper<'a> {
+    pub fn new(land: &'a AeoliaLand) -> Self {
+        Self {
+            coast: &land.coast,
+            fallback: &land.design.default,
+            ridges: &land.ridges,
+            waters: land.waters.iter().filter(|w| !w.canal).collect(),
+            lakes: &land.lakes,
+            flats: &land.design.flats,
+            flat: land
+                .regions
+                .iter()
+                .map(|r| FlatRegion {
+                    base: r.plan.base,
+                    relief: r.plan.relief,
+                    scale: r.plan.scale * 1000.0,
+                    forest: r.plan.forest,
+                    detail: detail(r.plan.biome),
+                    biome: r.biome,
+                    weight: r.plan.weight,
+                })
+                .collect(),
+            shapes: land.regions.iter().map(|r| &r.shape).collect(),
+        }
+    }
+
+    pub fn cell(&self, x: f64, y: f64, out: &mut [f32]) {
+        let seed = SEED;
+        let (mut total, mut h, mut detail_sum, mut forest) = (0.0, 0.0, 0.0, 0.0);
+        for (k, r) in self.flat.iter().enumerate() {
+            let d = self.shapes[k].distance(x, y, REGION_BLEND * 2.0);
+            let w = smoothstep(-REGION_BLEND, REGION_BLEND, d) * r.weight;
+            if w <= 0.0 {
+                continue;
+            }
+            let roll = noise::fbm(x / r.scale, y / r.scale, 4, seed.wrapping_add(1).wrapping_add(k as u64)) * 0.5 + 0.5;
+            h += w * (r.base + r.relief * roll);
+            detail_sum += w * r.detail;
+            forest += w * r.forest;
+            out[channel::BIOMES + r.biome] += w as f32;
+            total += w;
+        }
+        if total < 1.0 {
+            let w = 1.0 - total;
+            let r = self.fallback;
+            let roll = noise::fbm(x / (r.scale * 1000.0), y / (r.scale * 1000.0), 4, seed.wrapping_add(1)) * 0.5 + 0.5;
+            h += w * (r.base + r.relief * roll);
+            detail_sum += w * detail(r.biome);
+            forest += w * r.forest;
+            // The fallback's weight goes to the first biome whatever its own, as ZephyrKit has it.
+            out[channel::BIOMES] += w as f32;
+            total = 1.0;
+        }
+        h /= total;
+        detail_sum /= total;
+        forest /= total;
+        for b in 0..9 {
+            out[channel::BIOMES + b] /= total as f32;
+        }
+        let wander = 1.0 + 0.28 * noise::fbm(x / 650.0, y / 650.0, 3, seed.wrapping_add(3));
+        for ridge in self.ridges {
+            if ridge.line.is_far(x, y, ridge.reach()) {
+                continue;
+            }
+            let (d, segment, t) = ridge.line.nearest(x, y);
+            let crest = ridge.crest(segment, t);
+            let cone = crest - ridge.slope * d * wander / 1000.0;
+            if cone <= h - 60.0 {
+                continue;
+            }
+            let rough = noise::ridged(x / 900.0, y / 900.0, 4, seed.wrapping_add(4)) * crate::swift::smin(1.0, crest / 900.0) * 90.0;
+            h = smooth_max(h, cone + rough * smoothstep(crest, crest * 0.5, crest - cone), 60.0);
+        }
+        h = self.valleys(x, y, h);
+        h = self.lakes_and_flats(x, y, h);
+        let (shaped, inland) = self.shore(x, y, h);
+        out[channel::HEIGHT] = shaped as f32;
+        out[channel::DETAIL] = (detail_sum * smoothstep(-20.0, 120.0, inland)) as f32;
+        out[channel::COAST] = inland as f32;
+        out[channel::FOREST] = forest as f32;
+    }
+
+    fn valleys(&self, x: f64, y: f64, ground: f64) -> f64 {
+        let mut h = ground;
+        for water in &self.waters {
+            let Some((floor_w, side)) = water.valley else { continue };
+            if water.line.is_far(x, y, floor_w + side) {
+                continue;
+            }
+            let (d, segment, t) = water.line.nearest(x, y);
+            let floor = water.level(segment, t) + 1.5;
+            if h <= floor {
+                continue;
+            }
+            h = floor + (h - floor) * smoothstep(floor_w, floor_w + side, d);
+        }
+        h
+    }
+
+    fn lakes_and_flats(&self, x: f64, y: f64, ground: f64) -> f64 {
+        let mut h = ground;
+        for lake in self.lakes {
+            let d = lake.shape.distance(x, y, 300.0);
+            if d <= -300.0 {
+                continue;
+            }
+            if d > 0.0 {
+                h = crate::swift::smin(h, lake.level - 1.0 - 6.0 * smoothstep(0.0, 220.0, d));
+            } else {
+                h = crate::swift::smin(smax(h, lake.level + 0.5 - d * 0.02), lake.level + 0.8 + d * d * 0.0011);
+            }
+        }
+        let wander = 1.0 + noise::fbm(x / 770.0, y / 770.0, 3, 0xBA75) * 0.35;
+        for flat in self.flats {
+            let d = (x / 1000.0 - flat.x).hypot(y / 1000.0 - flat.y) * wander;
+            h += (flat.level - h) * smoothstep(flat.outer, flat.inner, d);
+        }
+        h
+    }
+
+    fn shore(&self, x: f64, y: f64, ground: f64) -> (f64, f64) {
+        let coast = self.coast;
+        let (raw, edge, t) = coast.shape.signed_distance(x, y);
+        let n = coast.kinds.len();
+        let next = (edge + 1) % n;
+        let dyke = coast.kinds[edge] == CoastKind::Dyke && coast.kinds[next] == CoastKind::Dyke;
+        let d = raw + if dyke { 0.0 } else { noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(5)) * 60.0 };
+        let cliff = coast.heights[edge] + (coast.heights[next] - coast.heights[edge]) * t;
+        let land = |kind: CoastKind| -> f64 {
+            match kind {
+                CoastKind::Beach => ground + (1.4 - ground) * smoothstep(900.0, 60.0, d),
+                CoastKind::Flat => ground + (0.9 - ground) * smoothstep(500.0, 30.0, d),
+                CoastKind::Dune => ground + (2.5 - ground) * smoothstep(250.0, 20.0, d),
+                CoastKind::Dyke => ground,
+                CoastKind::Cliff => {
+                    let top = smax(ground * smoothstep(0.0, 600.0, d), cliff * smoothstep(1200.0, 400.0, d));
+                    smax(ground, top) * smoothstep(0.0, 70.0, d) + (-1.0) * (1.0 - smoothstep(0.0, 70.0, d))
+                }
+            }
+        };
+        let a = land(coast.kinds[edge]);
+        let b = land(coast.kinds[next]);
+        let on_land = a + (b - a) * if t < 0.5 { 0.0 } else { (t - 0.5) * 2.0 };
+        let steep = (if coast.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
+            + (if coast.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
+        if d >= 0.0 {
+            return (-1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d), d);
+        }
+        let depth = smoothstep(0.0, 1600.0 - 1200.0 * steep, -d);
+        (-1.0 + (SEABED + 1.0) * depth, d)
+    }
+}

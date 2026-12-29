@@ -77,7 +77,10 @@ Status: proposed
 
 - [Mac] [Web] Given the same recording, when the engine and Godot both render it, then the comparison is written side by side until Godot is retired. no coverage: not built yet
 - [Mac] Given the same island, when the Swift builder and the Rust builder both stream it, then their `WorldLink` bytes are equal before the Rust one is switched on. no coverage: not built yet
-- [Mac] Given an island editor command, when it runs through the Rust model, then its JSON answer and the saved `aeolia.json` match the Swift model's. no coverage: not built yet
+- [Mac] Given an island editor command, when it runs through the Rust model, then its JSON answer and the saved `aeolia.json` match the Swift model's. test `IslandGoldenTests.swift#theToolAnswersAsTheTranscriptRecords`, test `transcript.rs#the_tool_answers_as_swift_did`
+- [Mac] [Web] Given Aeolia's design and the climb data, when the Rust world crate builds the world, then its ground, roads, routes, segments, landmarks, life and climb boards equal the Swift world's bit for bit. test `WorldGoldenTests.swift`, test `land.rs#fn land_fields`, test `routes.rs#fn climb_signs`
+- [Mac] [Web] Given a GPX file or a drawn route and the recorded tiles, when the Rust import builds its island or routes its legs, then the island file (grids unpacked) and legs equal the Swift import's bit for bit. test `ImportGoldenTests.swift`, test `import.rs#fn islands`
+- Parity check: `ZEPHYR_WRITE_GOLDENS=1 swift test --filter 'WorldGoldenTests|ImportGoldenTests|IslandGoldenTests'` (or `scripts/write-goldens.sh`) rewrites `ride-engine/tests/golden/world/` and `ride-engine/tests/golden/island/`; `cargo test -p world -p island` in `ride-engine/` replays them, numbers at tolerance 0 and the editor's output byte for byte. Two outputs are left out of the comparison by design: `render`'s PNG pixels (labels drawn with ab_glyph, not CoreText) and Swift-only error wording (DecodingError descriptions), neither of which the transcript exercises.
 - [Mac] [Web] Given a ride script, when it plays in the engine, then the ride's numbers and FIT file match the Swift ride's: every trainer command each second, the ride's state, the saved activity, its compliance and event result, and the FIT bytes. test `ride.rs#rides_as_swift`
 - [Mac] [Web] Given ZephyrKit's `Golden/Sim` suites, when `scripts/write-goldens.sh` rewrites `ride-engine/tests/golden/sim/` and `cargo test -p sim` reads it, then the `sim` crate's routes, seeded random, physics, drafting, pace partners, group rides, races, race watch, segments, events, trainer bytes and feel, workout player, recorder, director and FIT match ZephyrKit's exactly (tolerance 0: Rust and Swift share the Mac's libm, and Swift's random algorithms are replicated). test `group.rs#group_rides_match_swift`, test `events.rs#schedule_matches_swift`, test `trainer_bytes.rs#ftms_matches_swift`, test `workout_recorder.rs#fit_files_match_swift_bytes`
 
@@ -101,7 +104,7 @@ Status: proposed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Missing | In progress: the `sim` crate (ride simulation, events, trainer logic, workout player, recorder and FIT ported and at parity with ZephyrKit) is not yet called by the app; Zephyr World (Godot) renders |
+| Mac | Missing | In progress: the `sim` crate (ride simulation, events, trainer logic, workout player, recorder and FIT) and the world design, GPX import and island editor (`world`, `island`) are ported to Rust at parity with ZephyrKit but not yet switched on; the renderer runs in `ride-viewer`, the browser and an AppKit host; Zephyr World (Godot) renders |
 | iPhone | Missing | Not started; the iPhone is the companion today |
 | Web | Missing | Not started; the web plans only |
 
@@ -111,4 +114,4 @@ Status: proposed
 
 ## Implementations
 
-- Mac: `ride-engine/crates/sim/` (ride simulation, events, trainer logic, workout player, ride loop; checked by `ride-engine/crates/sim/tests/` against `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/Sim/`). Still to replace: `world/`, `app/Zephyr/Zephyr/Ride/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/`
+- Mac: `ride-engine/crates/sim/` (ride simulation, events, trainer logic, workout player, ride loop; checked by `ride-engine/crates/sim/tests/` against `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/Sim/`), `ride-engine/crates/world/` (world design and GPX import, builds for `wasm32-unknown-unknown`), `ride-engine/crates/island/` (the `zephyr-island` CLI and MCP server); together they replace `world/`, `app/Zephyr/Zephyr/Ride/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/`

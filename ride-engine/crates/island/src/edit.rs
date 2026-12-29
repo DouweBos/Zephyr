@@ -1,0 +1,316 @@
+//! One change to Aeolia's design (spec/composites/island-editor.md): the CLI and MCP tools make these, so each is
+//! scriptable, undoable and tested. Positions in km (x east, y north); heights, widths and radii in metres.
+use crate::commands::{self, Kind};
+use crate::json::Json;
+
+pub type R<T> = Result<T, String>;
+
+/// Which landmark or region: its index in the design, or its name where that's unique.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pick {
+    Index(i64),
+    Name(String),
+}
+
+/// Where a landmark stands: at a point, moored afloat, or beside a road a share of the way along it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Spot {
+    Point(f64, f64),
+    Moored(f64, f64),
+    Road(String, f64, f64),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RoadSettings {
+    pub name: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub road_class: Option<String>,
+    pub radius: Option<f64>,
+    pub wiggle: Option<f64>,
+    pub grade: Option<String>,
+    pub max_grade: Option<f64>,
+    pub lift: Option<f64>,
+    pub reach: Option<f64>,
+    pub smoothing: Option<f64>,
+    pub patched: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RegionSettings {
+    pub name: Option<String>,
+    pub biome: Option<String>,
+    pub base: Option<f64>,
+    pub relief: Option<f64>,
+    pub scale: Option<f64>,
+    pub forest: Option<f64>,
+    pub weight: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BridgeSettings {
+    pub bridgehead: Option<String>,
+    pub foot: Option<Vec<f64>>,
+    pub heading: Option<f64>,
+    pub kind: Option<String>,
+    pub name: Option<String>,
+    /// None leaves it; `Some(None)` clears it, keeping the climb's real heights.
+    pub foot_elevation: Option<Option<f64>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Edit {
+    AddJunction { id: String, name: String, x: f64, y: f64, elevation: Option<f64> },
+    MoveJunction { id: String, x: f64, y: f64 },
+    RenameJunction { id: String, name: String },
+    SetJunctionElevation { id: String, elevation: Option<f64> },
+    RemoveJunction { id: String },
+    AddRoad { name: String, from: String, to: String, path: Vec<Vec<f64>>, settings: RoadSettings },
+    RemoveRoad { name: String },
+    SetRoad { name: String, settings: RoadSettings },
+    MoveRoadPoint { road: String, index: i64, x: f64, y: f64 },
+    InsertRoadPoint { road: String, index: i64, x: f64, y: f64, radius: Option<f64> },
+    RemoveRoadPoint { road: String, index: i64 },
+    SetRoadPoint { road: String, index: i64, radius: Option<f64>, pin: Option<f64> },
+    PaintRegion { polygon: Vec<Vec<f64>>, settings: RegionSettings },
+    SetRegion { pick: Pick, settings: RegionSettings },
+    RemoveRegion { pick: Pick },
+    MoveRegionPoint { pick: Pick, index: i64, x: f64, y: f64 },
+    InsertRegionPoint { pick: Pick, index: i64, x: f64, y: f64 },
+    RemoveRegionPoint { pick: Pick, index: i64 },
+    SetTown { junction: String, kind: String },
+    RemoveTown { junction: String },
+    SetCentre { junction: String, paving: String, metres: f64 },
+    AddLandmark { kind: String, name: String, spot: Spot, heading: Option<f64> },
+    MoveLandmark { pick: Pick, spot: Spot, heading: Option<f64> },
+    RemoveLandmark { pick: Pick },
+    SetBridge { island: String, settings: BridgeSettings },
+}
+
+/// Reads arguments, naming what's missing or the wrong shape.
+struct Args<'a> {
+    node: &'a Json,
+    command: &'a str,
+}
+
+impl Args<'_> {
+    fn has(&self, key: &str) -> bool {
+        self.node.get(key).is_some_and(|v| !v.is_null())
+    }
+    fn string(&self, key: &str) -> R<String> {
+        self.node.str_at(key).map(String::from).ok_or_else(|| format!("{} needs {key} (a string)", self.command))
+    }
+    fn opt_string(&self, key: &str) -> R<Option<String>> {
+        if self.has(key) { self.string(key).map(Some) } else { Ok(None) }
+    }
+    fn number(&self, key: &str) -> R<f64> {
+        match self.node.get(key).and_then(|v| v.as_num()) {
+            Some(v) if v.is_finite() => Ok(v),
+            _ => Err(format!("{} needs {key} (a number)", self.command)),
+        }
+    }
+    fn opt_number(&self, key: &str) -> R<Option<f64>> {
+        if self.has(key) { self.number(key).map(Some) } else { Ok(None) }
+    }
+    fn integer(&self, key: &str) -> R<i64> {
+        let v = self.number(key)?;
+        if v != v.round() {
+            return Err(format!("{key} is a whole number"));
+        }
+        Ok(v as i64)
+    }
+    fn opt_bool(&self, key: &str) -> R<Option<bool>> {
+        if !self.has(key) {
+            return Ok(None);
+        }
+        self.node.get(key).and_then(|v| v.as_bool()).map(Some).ok_or_else(|| format!("{key} is true or false"))
+    }
+    fn point(&self, key: &str) -> R<(f64, f64)> {
+        match self.node.get(key).and_then(|v| v.numbers_of()) {
+            Some(v) if v.len() == 2 => Ok((v[0], v[1])),
+            _ => Err(format!("{key} is [x, y] in km")),
+        }
+    }
+    fn points(&self, key: &str, required: bool) -> R<Vec<Vec<f64>>> {
+        let Some(list) = self.node.get(key).and_then(|v| v.as_array()) else {
+            if required {
+                return Err(format!("{} needs {key} (a list of [x, y] points in km)", self.command));
+            }
+            return Ok(vec![]);
+        };
+        list.iter()
+            .map(|p| match (p.numbers_of(), p.as_array()) {
+                (Some(v), Some(a)) if v.len() == a.len() && v.len() >= 2 => Ok(v),
+                _ => Err(format!("each point in {key} is [x, y, …] numbers")),
+            })
+            .collect()
+    }
+    fn pick(&self, key: &str) -> R<Pick> {
+        if let Some(n) = self.node.get(key).and_then(|v| v.as_num()) {
+            if n == n.round() {
+                return Ok(Pick::Index(n as i64));
+            }
+        }
+        if let Some(s) = self.node.str_at(key) {
+            return Ok(swift_int(s).map(Pick::Index).unwrap_or_else(|| Pick::Name(s.into())));
+        }
+        Err(format!("{} needs {key} (an index or a name)", self.command))
+    }
+    fn road_settings(&self) -> R<RoadSettings> {
+        Ok(RoadSettings {
+            road_class: self.opt_string("class")?,
+            radius: self.opt_number("radius")?,
+            wiggle: self.opt_number("wiggle")?,
+            grade: self.opt_string("grade")?,
+            max_grade: self.opt_number("maxGrade")?,
+            lift: self.opt_number("lift")?,
+            reach: self.opt_number("reach")?,
+            smoothing: self.opt_number("smoothing")?,
+            patched: self.opt_bool("patched")?,
+            ..Default::default()
+        })
+    }
+    fn region_settings(&self) -> R<RegionSettings> {
+        Ok(RegionSettings {
+            name: self.opt_string("name")?,
+            biome: self.opt_string("biome")?,
+            base: self.opt_number("base")?,
+            relief: self.opt_number("relief")?,
+            scale: self.opt_number("scale")?,
+            forest: self.opt_number("forest")?,
+            weight: self.opt_number("weight")?,
+        })
+    }
+    fn spot(&self) -> R<Spot> {
+        if self.has("road") {
+            let road = self.string("road")?;
+            let fraction = self.opt_number("fraction")?.unwrap_or(0.5);
+            return Ok(Spot::Road(road, fraction, self.opt_number("side")?.unwrap_or(0.0)));
+        }
+        if self.has("moored") {
+            let p = self.point("moored")?;
+            return Ok(Spot::Moored(p.0, p.1));
+        }
+        if self.has("point") {
+            let p = self.point("point")?;
+            return Ok(Spot::Point(p.0, p.1));
+        }
+        Err(format!("{} needs point, moored or road", self.command))
+    }
+    /// Unknown keys are a typo an agent should hear about.
+    fn check_keys(&self, allowed: &[&str]) -> R<()> {
+        for (key, _) in self.node.members().map(|m| m.as_slice()).unwrap_or(&[]) {
+            if !allowed.contains(&key.as_str()) {
+                return Err(format!("{} has no argument {key}; it takes {}", self.command, allowed.join(", ")));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Swift's `Int(String)`: an optional sign and decimal digits.
+pub fn swift_int(s: &str) -> Option<i64> {
+    let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    s.strip_prefix('+').unwrap_or(s).parse().ok()
+}
+
+impl Edit {
+    /// The edit a command and its arguments spell.
+    pub fn new(command: &str, args: &Json) -> R<Edit> {
+        let spec = commands::named(command).filter(|c| c.kind == Kind::Edit).ok_or_else(|| format!("no edit called {command}"))?;
+        let empty = Json::object(vec![]);
+        let node = if args.members().is_some() { args } else { &empty };
+        let a = Args { node, command: &spec.name };
+        let names: Vec<&str> = spec.params.iter().map(|p| p.name.as_str()).collect();
+        a.check_keys(&names)?;
+        use Edit::*;
+        Ok(match spec.name.as_str() {
+            "add-junction" => AddJunction {
+                id: a.string("id")?,
+                name: a.string("name")?,
+                x: a.number("x")?,
+                y: a.number("y")?,
+                elevation: a.opt_number("elevation")?,
+            },
+            "move-junction" => MoveJunction { id: a.string("junction")?, x: a.number("x")?, y: a.number("y")? },
+            "rename-junction" => RenameJunction { id: a.string("junction")?, name: a.string("name")? },
+            "set-junction-elevation" => {
+                if args.get("elevation").is_none() {
+                    return Err("set-junction-elevation needs elevation (metres, or null)".into());
+                }
+                SetJunctionElevation { id: a.string("junction")?, elevation: a.opt_number("elevation")? }
+            }
+            "remove-junction" => RemoveJunction { id: a.string("junction")? },
+            "add-road" => AddRoad {
+                name: a.string("name")?,
+                from: a.string("from")?,
+                to: a.string("to")?,
+                path: a.points("path", false)?,
+                settings: a.road_settings()?,
+            },
+            "remove-road" => RemoveRoad { name: a.string("road")? },
+            "set-road" => {
+                let mut s = a.road_settings()?;
+                s.name = a.opt_string("name")?;
+                s.from = a.opt_string("from")?;
+                s.to = a.opt_string("to")?;
+                SetRoad { name: a.string("road")?, settings: s }
+            }
+            "move-road-point" => {
+                MoveRoadPoint { road: a.string("road")?, index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? }
+            }
+            "insert-road-point" => InsertRoadPoint {
+                road: a.string("road")?,
+                index: a.integer("index")?,
+                x: a.number("x")?,
+                y: a.number("y")?,
+                radius: a.opt_number("radius")?,
+            },
+            "remove-road-point" => RemoveRoadPoint { road: a.string("road")?, index: a.integer("index")? },
+            "set-road-point" => SetRoadPoint {
+                road: a.string("road")?,
+                index: a.integer("index")?,
+                radius: a.opt_number("radius")?,
+                pin: a.opt_number("pin")?,
+            },
+            "paint-region" => PaintRegion { polygon: a.points("polygon", true)?, settings: a.region_settings()? },
+            "set-region" => SetRegion { pick: a.pick("region")?, settings: a.region_settings()? },
+            "remove-region" => RemoveRegion { pick: a.pick("region")? },
+            "move-region-point" => {
+                MoveRegionPoint { pick: a.pick("region")?, index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? }
+            }
+            "insert-region-point" => {
+                InsertRegionPoint { pick: a.pick("region")?, index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? }
+            }
+            "remove-region-point" => RemoveRegionPoint { pick: a.pick("region")?, index: a.integer("index")? },
+            "set-town" => SetTown { junction: a.string("junction")?, kind: a.string("kind")? },
+            "remove-town" => RemoveTown { junction: a.string("junction")? },
+            "set-centre" => {
+                SetCentre { junction: a.string("junction")?, paving: a.string("paving")?, metres: a.number("metres")? }
+            }
+            "add-landmark" => {
+                AddLandmark { kind: a.string("kind")?, name: a.string("name")?, spot: a.spot()?, heading: a.opt_number("heading")? }
+            }
+            "move-landmark" => MoveLandmark { pick: a.pick("landmark")?, spot: a.spot()?, heading: a.opt_number("heading")? },
+            "remove-landmark" => RemoveLandmark { pick: a.pick("landmark")? },
+            "set-bridge" => {
+                let mut s = BridgeSettings { bridgehead: a.opt_string("bridgehead")?, ..Default::default() };
+                if a.has("foot") {
+                    let p = a.point("foot")?;
+                    s.foot = Some(vec![p.0, p.1]);
+                }
+                s.heading = a.opt_number("heading")?;
+                s.kind = a.opt_string("kind")?;
+                s.name = a.opt_string("name")?;
+                if args.get("footElevation").is_some() {
+                    s.foot_elevation = Some(a.opt_number("footElevation")?);
+                }
+                SetBridge { island: a.string("island")?, settings: s }
+            }
+            _ => return Err(format!("no edit called {command}")),
+        })
+    }
+}

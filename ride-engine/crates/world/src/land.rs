@@ -1,0 +1,331 @@
+//! Aeolia's ground shaped from its design (ZephyrKit `AeoliaLand`): the broad shape on a 40 m grid, channels and
+//! fine detail read exactly.
+
+use crate::design::{AeoliaDesign, Biome, CoastKind, CoastPoint, Region as RegionPlan};
+use crate::noise;
+use crate::shaper::Shaper;
+use crate::shapes::{p, Field, Polygon, Polyline, P};
+use crate::swift::{smax, smin, smoothstep};
+
+pub mod channel {
+    pub const HEIGHT: usize = 0;
+    pub const DETAIL: usize = 1;
+    pub const COAST: usize = 2;
+    pub const BIOMES: usize = 3;
+    pub const FOREST: usize = BIOMES + 9;
+    pub const COUNT: usize = FOREST + 1;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Extent {
+    pub min_x: f64,
+    pub min_y: f64,
+    pub max_x: f64,
+    pub max_y: f64,
+}
+
+pub const EXTENT: Extent = Extent { min_x: -14_000.0, min_y: -12_500.0, max_x: 13_500.0, max_y: 12_500.0 };
+pub const STEP: f64 = 40.0;
+pub const SEABED: f64 = -30.0;
+pub const SEED: u64 = 0xAE0_11B;
+/// A harbour's front reaches this far from its town's centre, metres, fading over the outer 40%.
+pub const HARBOUR_REACH: f64 = 700.0;
+pub const APRON_LEVEL: f64 = 1.4;
+pub const BASIN_DEPTH: f64 = -3.5;
+/// How far inland of the coast line a flat shore reaches the sea, metres: where a harbour's wall stands.
+pub const QUAY_INLAND: f64 = 22.0;
+pub const SEA_LEVEL: f64 = 0.0;
+
+#[derive(Clone, Debug)]
+pub struct Coast {
+    pub shape: Polygon,
+    pub kinds: Vec<CoastKind>,
+    pub heights: Vec<f64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub plan: RegionPlan,
+    pub shape: Polygon,
+    pub biome: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ridge {
+    pub line: Polyline,
+    pub crests: Vec<f64>,
+    pub slope: f64,
+}
+
+impl Ridge {
+    /// How far out its flanks reach before meeting sea level, metres.
+    pub fn reach(&self) -> f64 {
+        self.crests.iter().copied().reduce(smax).unwrap_or(0.0) / self.slope * 1000.0
+    }
+    pub fn crest(&self, segment: usize, t: f64) -> f64 {
+        let c = &self.crests;
+        c[segment] + (c[(c.len() - 1).min(segment + 1)] - c[segment]) * t
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Water {
+    pub name: String,
+    pub line: Polyline,
+    pub levels: Vec<f64>,
+    pub widths: Vec<f64>,
+    pub canal: bool,
+    pub valley: Option<(f64, f64)>,
+}
+
+impl Water {
+    pub fn level(&self, segment: usize, t: f64) -> f64 {
+        let l = &self.levels;
+        l[segment] + (l[(l.len() - 1).min(segment + 1)] - l[segment]) * t
+    }
+    pub fn width(&self, segment: usize, t: f64) -> f64 {
+        let w = &self.widths;
+        w[segment] + (w[(w.len() - 1).min(segment + 1)] - w[segment]) * t
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Lake {
+    pub shape: Polygon,
+    pub level: f64,
+}
+
+pub struct AeoliaLand {
+    pub design: AeoliaDesign,
+    pub coast: Coast,
+    pub regions: Vec<Region>,
+    pub ridges: Vec<Ridge>,
+    pub waters: Vec<Water>,
+    pub lakes: Vec<Lake>,
+    pub clearings: Vec<(f64, f64, f64)>,
+    /// The harbour towns' centres, metres: their fronts are quays.
+    pub harbours: Vec<P>,
+    pub grid: Field,
+}
+
+fn km_line(line: &[Vec<f64>]) -> Polyline {
+    Polyline::new(line.iter().map(|q| p(q[0] * 1000.0, q[1] * 1000.0)).collect())
+}
+
+impl AeoliaLand {
+    pub fn new(design: AeoliaDesign) -> Self {
+        Self::with_grid(design, None)
+    }
+
+    /// `grid`, when given, is this design's grid as built before (the island editor keeps them on disk).
+    pub fn with_grid(design: AeoliaDesign, cached: Option<Field>) -> Self {
+        let coast = smooth_coast(&design.coast);
+        let regions: Vec<Region> =
+            design.regions.iter().map(|r| Region { plan: r.clone(), shape: Polygon::km(&r.polygon), biome: r.biome.index() }).collect();
+        let ridges = design
+            .ridges
+            .iter()
+            .map(|r| Ridge { line: km_line(&r.line), crests: r.line.iter().map(|q| q[2]).collect(), slope: r.slope })
+            .collect();
+        let waters: Vec<Water> = design
+            .rivers
+            .iter()
+            .map(|r| Water {
+                name: r.name.clone(),
+                line: km_line(&r.line),
+                levels: r.line.iter().map(|q| q[2]).collect(),
+                widths: r.line.iter().map(|q| q[3]).collect(),
+                canal: r.canal,
+                valley: if r.valley.len() == 2 { Some((r.valley[0], r.valley[1])) } else { None },
+            })
+            .collect();
+        let lakes = design.lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level }).collect();
+        let clearings = design.clearings.iter().map(|c| (c[0] * 1000.0, c[1] * 1000.0, c[2] * 1000.0)).collect();
+        let harbour_ids: Vec<&String> = design.towns.iter().filter(|t| t.len() > 1 && t[1] == "harbour").map(|t| &t[0]).collect();
+        let harbours = design.junctions.iter().filter(|j| harbour_ids.contains(&&j.id)).map(|j| p(j.x * 1000.0, j.y * 1000.0)).collect();
+        let mut land = Self {
+            design,
+            coast,
+            regions,
+            ridges,
+            waters,
+            lakes,
+            clearings,
+            harbours,
+            grid: Field { min_x: 0.0, min_y: 0.0, step: 1.0, nx: 0, ny: 0, channels: 0, values: vec![] },
+        };
+        land.grid = match cached {
+            Some(g) => g,
+            None => {
+                let shaper = Shaper::new(&land);
+                let e = EXTENT;
+                Field::fill(e.min_x, e.min_y, e.max_x, e.max_y, STEP, channel::COUNT, |x, y, out| shaper.cell(x, y, out))
+            }
+        };
+        land
+    }
+
+    /// The ground before any road is cut in: the grid's shape, its fine detail, and river and canal channels.
+    pub fn height(&self, x: f64, y: f64) -> f64 {
+        self.harbour_front(x, y, self.channels(x, y, self.ground(x, y)))
+    }
+
+    /// In a harbour town the land runs flat at quay height to the water's edge and the sea is dredged deep in front.
+    pub fn harbour_front(&self, x: f64, y: f64, h: f64) -> f64 {
+        let reach = HARBOUR_REACH;
+        for town in &self.harbours {
+            if !((town.x - x).abs() < reach && (town.y - y).abs() < reach) {
+                continue;
+            }
+            let w = smoothstep(reach, reach * 0.6, (town.x - x).hypot(town.y - y));
+            if w <= 0.0 {
+                continue;
+            }
+            let d = self.inland(x, y) - QUAY_INLAND;
+            if d >= 0.0 {
+                return h + (smax(h, APRON_LEVEL) - h) * w * smoothstep(-1.0, 3.0, d) * smoothstep(45.0, 15.0, d);
+            }
+            return h + (smin(h, BASIN_DEPTH) - h) * w * smoothstep(-1.0, -9.0, d) * smoothstep(-240.0, -140.0, d);
+        }
+        h
+    }
+
+    /// How much a point lies on a sea cliff's face or brink (0 to 1).
+    pub fn sea_cliff(&self, x: f64, y: f64) -> f64 {
+        let inland = self.inland(x, y);
+        if !(inland < 170.0 && inland > -40.0) {
+            return 0.0;
+        }
+        let (_, edge, t) = self.coast.shape.signed_distance(x, y);
+        let next = (edge + 1) % self.coast.kinds.len();
+        let steep = (if self.coast.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
+            + (if self.coast.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
+        steep * smoothstep(170.0, 100.0, inland)
+    }
+
+    /// The grid's shape and its fine detail, before the channels.
+    pub fn ground(&self, x: f64, y: f64) -> f64 {
+        if !self.grid.contains(x, y) {
+            return SEABED;
+        }
+        let mut h = self.grid.smooth(x, y, channel::HEIGHT);
+        let amplitude = self.grid.value(x, y, channel::DETAIL);
+        if amplitude > 0.01 {
+            h += noise::fbm(x / 55.0, y / 55.0, 3, SEED.wrapping_add(2)) * amplitude;
+        }
+        h
+    }
+
+    /// Rivers and canals cut their beds below their water.
+    pub fn channels(&self, x: f64, y: f64, ground: f64) -> f64 {
+        let mut h = ground;
+        for water in &self.waters {
+            if water.line.is_far(x, y, 60.0) {
+                continue;
+            }
+            let (d, segment, t) = water.line.nearest(x, y);
+            let width = water.width(segment, t);
+            if !(width > 0.0 && d < width / 2.0 + 40.0) {
+                continue;
+            }
+            let level = water.level(segment, t);
+            let bed = level - if water.canal { 1.2 } else { smin(2.5, 0.8 + width * 0.06) };
+            h = smin(h, bed + smax(0.0, d - width * 0.3) * 0.45);
+        }
+        h
+    }
+
+    /// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
+    pub fn lake_distance(&self, x: f64, y: f64, beyond: f64) -> f64 {
+        self.lakes.iter().map(|l| -l.shape.distance(x, y, beyond)).reduce(smin).unwrap_or(beyond)
+    }
+
+    /// The water's surface where a river, canal or lake lies, metres; None on dry land and at sea.
+    pub fn water_level(&self, x: f64, y: f64) -> Option<f64> {
+        for lake in &self.lakes {
+            if lake.shape.distance(x, y, 60.0) > -40.0 {
+                return Some(lake.level);
+            }
+        }
+        for water in &self.waters {
+            if water.line.is_far(x, y, 40.0) {
+                continue;
+            }
+            let (d, segment, t) = water.line.nearest(x, y);
+            let width = water.width(segment, t);
+            if width > 0.0 && d < width / 2.0 + 6.0 {
+                return Some(water.level(segment, t));
+            }
+        }
+        None
+    }
+
+    /// How much of a biome a point is; they sum to 1.
+    pub fn biome(&self, biome: Biome, x: f64, y: f64) -> f64 {
+        self.grid.value(x, y, channel::BIOMES + biome.index())
+    }
+
+    /// Metres inland from the shore; negative out at sea.
+    pub fn inland(&self, x: f64, y: f64) -> f64 {
+        self.grid.value(x, y, channel::COAST)
+    }
+
+    /// How much of a point is woodland (0 to 1).
+    pub fn forest(&self, x: f64, y: f64, elevation_m: f64) -> f64 {
+        let share = self.grid.value(x, y, channel::FOREST);
+        if share <= 0.005 {
+            return 0.0;
+        }
+        let clumps = noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(9)) * 0.5 + 0.5;
+        let mut w = smoothstep(1.05 - share - 0.12, 1.05 - share + 0.12, clumps);
+        w *= smoothstep(1250.0, 1050.0, elevation_m) * smoothstep(3.0, 8.0, elevation_m);
+        for &(cx, cy, r) in &self.clearings {
+            if (cx - x).abs() < r && (cy - y).abs() < r {
+                w *= smoothstep(r * 0.6, r, (cx - x).hypot(cy - y));
+            }
+        }
+        if self.water_level(x, y).is_some() {
+            return 0.0;
+        }
+        w
+    }
+
+    /// The country a point belongs to (`IslandTerrain.style`).
+    pub fn style(&self, x: f64, y: f64) -> crate::route::RouteStyle {
+        use crate::route::RouteStyle;
+        if self.biome(Biome::Alpine, x, y) > 0.4 && self.height(x, y) > 300.0 {
+            return RouteStyle::Alpine;
+        }
+        if self.biome(Biome::Polder, x, y) > 0.5 {
+            return RouteStyle::Flats;
+        }
+        if self.inland(x, y) < 900.0 {
+            return RouteStyle::Coast;
+        }
+        RouteStyle::Hills
+    }
+}
+
+/// The coast as a smooth closed curve, each point keeping its stretch's kind and cliff height.
+pub fn smooth_coast(points: &[CoastPoint]) -> Coast {
+    let n = points.len();
+    let (mut shape, mut kinds, mut heights) = (vec![], vec![], vec![]);
+    for i in 0..n {
+        let (p0, p1, p2, p3) = (&points[(i + n - 1) % n], &points[i], &points[(i + 1) % n], &points[(i + 2) % n]);
+        let straight = p1.kind == CoastKind::Dyke && p2.kind == CoastKind::Dyke;
+        for k in 0..8 {
+            let t = k as f64 / 8.0;
+            let cr = |a: f64, b: f64, c: f64, d: f64| {
+                if straight {
+                    b + (c - b) * t
+                } else {
+                    0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+                }
+            };
+            shape.push(p(cr(p0.x, p1.x, p2.x, p3.x) * 1000.0, cr(p0.y, p1.y, p2.y, p3.y) * 1000.0));
+            kinds.push(if t < 0.5 { p1.kind } else { p2.kind });
+            heights.push(p1.height + (p2.height - p1.height) * t);
+        }
+    }
+    Coast { shape: Polygon::new(shape), kinds, heights }
+}
