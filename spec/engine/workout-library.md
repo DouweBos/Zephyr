@@ -14,7 +14,7 @@ Status: observed
 - Every hard workout also comes in 30 to 240 minutes: the same core set with endurance at 65% around it (a quarter of the extra, up to 20 minutes, before, the rest after), or a trimmed warm-up (10 min) and cool-down (5 min) at 45 minutes or less. Recovery, endurance, tests and long-ride workouts keep their written lengths. A length that would make the session too dense (IF ≥ 1.1) is dropped. (convention: Zephyr)
 - Long-ride workouts place their efforts for fatigue resistance (late, or fresh and again tired) and are used only as the week's long ride; the evidence on prior work and durability is in [Fitness tests](fitness-tests.md).
 - Indoors, steady endurance blocks of 20 minutes or more are trimmed by a quarter (no coasting). Outdoors, every single-value target gets a ±3% band. Both are convention: Zephyr; indoor power is far steadier than outdoor at the same mean [E14], and riders choose less power indoors at the same effort [E13].
-- Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time (convention: Coggan normalized power without its 30 s window; see [Training load](training-load.md)).
+- Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time (convention: Coggan normalized power without its 30 s window; see [Training load](training-load.md)). A sprint-heavy session, one with any effort under 30 s at 150% or more, is scored as NP would score it: the targets second by second, a 30 s rolling mean, then the fourth-power mean, so a 10 s sprint at 180% counts as its 30 s average rather than as minutes at 180% (convention: Coggan NP's 30 s window [Training load](training-load.md) E11).
 
 ## Parameters
 
@@ -49,7 +49,7 @@ Status: observed
 - [Engine] Given a sprint workout, when it's ridden, then every sprint releases the trainer and 30 s sprints get 8 minutes to recover. test `LibraryTests.swift#sprintsReleaseTheTrainerAndRecoverFully`
 - [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `LibraryTests.swift#libraryCoversTorqueAndEveryTest`
 - [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `LibraryTests.swift#indoorEnduranceIsShorterAndOutdoorGetsABand`
-- [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. test `SprintLoadTests.swift#sprintHeavySessionsScoreWithAThirtySecondSmoothedIF` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a VO2max short- or long-rep session, when the rider chooses maximal sustainable effort for it, then its reps ride RPE-led or with the trainer released, the % only a guide [E1] [E3]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 - [Engine] Given the torque sessions, when the catalog is read, then they're at 60 rpm near threshold and the 70 rpm, 84% low-cadence tempo is gone [E7] [E8]. test `TorqueCatalogTests.swift#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo` (confirmed by Douwe, 2026-12-29)
 
@@ -85,7 +85,7 @@ Disagreements and gaps:
 - Sweet spot and over-unders have no controlled evidence; threshold-heavy weeks did worse than polarized ones in trained riders [E9] [E10] [E11], though not in time-limited amateurs specifically.
 - Low-cadence work helps at 60–70 rpm and high intensity [E6] [E7] but not at 40 rpm and moderate intensity [E8]; the 70 rpm low-cadence tempo had no direct evidence and is gone: every grinding block is at 60 rpm and 85% or more.
 - No study supports the 25% indoor trim or the ±3% band; mean power matches indoors and out over 20 min [E14] but not at the same effort over 40 km [E13].
-- Nothing tests whether target-based fourth-power IF overstates very short sprints; it remains a modelling question ([Training load](training-load.md)).
+- Nothing tests whether target-based fourth-power IF overstates very short sprints; sprint-heavy sessions now use NP's 30 s window, itself unvalidated ([Training load](training-load.md)).
 
 ## Open questions
 

@@ -202,13 +202,44 @@ public struct WorkoutTemplate: Codable, Hashable, Sendable, Identifiable {
 
   public func durationMinutes(for variant: RideVariant = .outdoor) -> Int { durationSec(for: variant) / 60 }
 
-  /// Normalized-power intensity factor: fourth-power mean of the targets, as NP would see a perfect execution.
+  /// Normalized-power intensity factor: fourth-power mean of the targets, as NP would see a perfect execution. Sprints
+  /// are smoothed over 30 s first, as NP smooths them, so a few seconds at 180% don't score as minutes of it.
   public func intensityFactor(for variant: RideVariant = .outdoor) -> Double {
     let steps = steps(for: variant)
     let total = Double(steps.reduce(0) { $0 + $1.durationSec })
     guard total > 0 else { return 0 }
+    if Self.isSprintHeavy(steps) { return Self.smoothedIntensity(steps) }
     let fourth = steps.reduce(0.0) { $0 + pow($1.target, 4) * Double($1.durationSec) }
     return pow(fourth / total, 0.25)
+  }
+
+  /// Sprint efforts are under the 30 s NP window and far above threshold.
+  static let sprintSeconds = 30
+  static let sprintTarget = 1.5
+
+  static func isSprintHeavy(_ steps: [WorkoutStep]) -> Bool {
+    steps.contains { $0.durationSec < sprintSeconds && $0.target >= sprintTarget }
+  }
+
+  /// NP's way: targets second by second (ramps interpolated), a 30 s rolling mean, then the fourth-power mean.
+  static func smoothedIntensity(_ steps: [WorkoutStep]) -> Double {
+    var series: [Double] = []
+    for step in steps {
+      let n = step.durationSec
+      for i in 0..<n {
+        series.append(step.isRamp && n > 1 ? step.powerLow + (step.powerHigh - step.powerLow) * Double(i) / Double(n - 1)
+                                           : step.target)
+      }
+    }
+    let window = sprintSeconds
+    guard series.count >= window else { return pow(series.map { pow($0, 4) }.reduce(0, +) / Double(max(series.count, 1)), 0.25) }
+    var sum = series[0..<window].reduce(0, +)
+    var fourth = pow(sum / Double(window), 4)
+    for i in window..<series.count {
+      sum += series[i] - series[i - window]
+      fourth += pow(sum / Double(window), 4)
+    }
+    return pow(fourth / Double(series.count - window + 1), 0.25)
   }
 
   public func tss(for variant: RideVariant = .outdoor) -> Double {
