@@ -3,7 +3,7 @@
 //
 // An event on the companion, as the Mac's HUD has it: the pen's countdown, then the race card with a sprint or KOM
 // line's points over it, and your finish once you're over the line; a group ride's fence and sticky bottle; rivals
-// picked from the phone.
+// picked from the phone; after your line, who the Mac is watching and the results coming in.
 
 import SwiftUI
 import ZephyrKit
@@ -23,7 +23,9 @@ struct CompanionEventCard: View {
                 if let fence = event.fence { FenceCard(status: fence).frame(maxWidth: .infinity) }
                 if event.leftEvent == true { LeftEventCard().frame(maxWidth: .infinity) }
                 if let catchUp = event.catchUp { CatchUpCard(status: catchUp, take: { send(.stickyBottle) }, width: nil) }
-                if let finish = event.finish {
+                if let watching = event.watching {
+                    RaceWatchCompanionCard(status: watching)
+                } else if let finish = event.finish {
                     EventFinishCard(result: finish, width: nil)
                 } else if let position = event.position {
                     RacePositionCard(position: position, distanceM: event.distanceM, width: nil)
@@ -88,6 +90,13 @@ extension RideRemoteStatus.EventStatus {
         return event
     }()
 
+    /// After your line, the Mac watching the leader in.
+    static let watchingPreview: RideRemoteStatus.EventStatus = {
+        var event = RideRemoteStatus.EventStatus(name: "Harbour Crit City", kind: .race, distanceM: 12_600)
+        event.watching = .preview
+        return event
+    }()
+
     static let resultPreview = EventResult(
         eventID: "e", kind: .race, name: "Harbour Crit City", place: 4, fieldSize: 31, category: .c, categoryPlace: 3, categorySize: 22,
         seconds: 1_460, gapSeconds: 6, sprintPoints: 8,
@@ -101,6 +110,7 @@ extension RideRemoteStatus.EventStatus {
             CompanionEventCard(event: .preview)
             CompanionEventCard(event: .init(name: "Summit Showdown", kind: .race, distanceM: 13_800, penSeconds: 42))
             CompanionEventCard(event: .groupRidePreview)
+            CompanionEventCard(event: .watchingPreview)
             CompanionEventCard(event: .init(name: "Harbour Crit City", kind: .race, distanceM: 12_600,
                                             finish: RideRemoteStatus.EventStatus.resultPreview))
         }

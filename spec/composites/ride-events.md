@@ -20,7 +20,11 @@ Status: observed
 5. **Line banner:** at each sprint or KOM line, for 8 s at the top: the line's name and lap in its colour, the first three with their points, and "You took 2nd: 8 points" when you scored.
 6. **Finish:** a FINISH arch over a chequered line (one START · FINISH arch on a loop race; at the top of the climb on a summit finish); for 20 s after your line, the race card gives way to a finish card: "Finished", "4th of 31", "3rd of 22 in C", your time, the gap and your points, and the top five so far. A group ride's finish says "Done with the group". The ride rides on until you end it.
 7. **Rivals** (observed): "Pick rivals" in a race's pen, or "Rivals · 2" on the race card, opens a picker over the ride: "RIVALS", "You · 3.2 W/kg at FTP", your rivals, then "Quick picks": "Around me" (within 5% of your W/kg at FTP), "Easier" and "Faster", four each nearest your strength first, each row a star, the name, the category and the W/kg; a click picks or lets go. Rivals are starred in the group list, drawn as larger accent dots on the minimap, listed on the race card, and in the finish card and summary as "You beat Ines Duarte: 4th to 9th" or "Emre Aslan beat you: 2nd to 4th".
-8. **Watch the rest of the race:** not built. After your line the ride rides on as before; a race camera on the leaders or your rival needs a camera mode Zephyr World doesn't have (see Open questions).
+8. **Watch the rest of the race** (observed): over a race's line with riders still racing, "Watch the rest of the race" (`eye`) sits under the finish card (and the race card after it). Clicked, the ride's own panels give way to two cards over the world while the camera follows one rider of the field home ([Events](../engine/events.md)):
+   - **Watching**, top left: "WATCHING", the rider's name, "Leader · 3rd on the road · 2.4 km to go" (over the line: "Leader · finished 3rd"), the targets Leader (`flag.fill`), Rival (`star.fill`, off without rivals) and Next in (`flag.checkered`), the one followed lit, the cameras Chase, High, Side, Roadside and Drone (the rider's eye is yours alone), the one showing lit, and Done.
+   - **Results**, top right: "RESULTS" with "12 on the road" ("All in" at the end), then every rider in race order: place, an eye on the rider watched or a star on a rival, the name ("You" in the accent), the category, and the time over the line or the distance left; it scrolls to the rider watched and fills in as they cross. Clicking a name watches that rider.
+   - Your rider rolls on past the line out of shot. The trainer eases to a flat spin (0% in SIM, no draft or road feel) whatever the field rides, and the recording stays as it was at your line: the activity, its laps and the ride's checkpoint end there. The finish card's 20 s and the race card don't come back.
+   - When the last rider is in and has had 5 s on camera over the line, or on Done or Esc, the ride ends at your line and its summary shows, the event's card with the whole field's results so far.
 9. **Group ride fence** (observed): off the front of a group ride, past the fence 50 m ahead of the leader, a warning card under the top: "Ahead of the group by 6 s · ease off" with "12 m past the fence"; in the last 10 s "Ease off or you leave the event · 8". Dropping back clears it. Run out, "You left the event · riding on as a free ride" for 8 s; the ride goes on with the field still on the road, and the summary's event card says "Left the event after 24:10, off the front past the fence, and rode on free."
 10. **Sticky bottle** (observed): dropped from a group ride, a card in the right column: "Too far behind · 85 m to the group", a Sticky bottle button, and "A tow back to the group's tail; your power and the plan's load don't change." Taken, it reads "On the bottle · 34 m to go" until you're on the group's wheel; then the button reads "Again in 2:45", disabled, until it's ready. Group rides only; the summary's event card says "Caught back on once with the sticky bottle".
 11. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
@@ -54,6 +58,10 @@ Status: observed
 | Ride | On the bottle | "On the bottle" with the metres to go, no button (observed) |
 | Ride | Bottle cooling down | The button reads "Again in …", disabled (observed) |
 | Ride | Group workout | The workout card in ERG, as any workout; the group list shows the nearest of the field |
+| Ride | Over a race's line, riders still racing | "Watch the rest of the race" under the finish or race card (observed) |
+| Ride | Watching | The Watching and Results cards over the world; no numbers, group, map or controls; the trainer flat, nothing recorded (observed) |
+| Ride | Watching, rider followed over the line | Held on them for 5 s, "finished 3rd" on the card, then the next of the target (observed) |
+| Ride | Watching, the field all in | "All in"; after the last rider's 5 s the summary (observed) |
 
 ## Rules
 
@@ -75,6 +83,10 @@ Status: observed
 - [Mac] Given a group ride, when you ride off the front past the fence and stay there, then the fence card counts down, you leave the event, a lap closes its part, the result says you left, and a stand-in is judged on the part before. test `RideGroupRideTests.swift#aGroupRideLeftAtTheFenceKeepsItsEventPart`, preview `Group ride fence`, preview `Event result, left at the fence` (observed)
 - [Mac] Given a group ride you're dropped from, when you take the sticky bottle, then you're towed back up the road with your recorded power, NP, load and the trainer's SIM as they'd be without it, and the result counts the bottle. test `RideGroupRideTests.swift#theStickyBottleNeverTouchesPowerTheTrainerOrTheLoad`, preview `Group ride catch-up` (observed)
 - [Mac] [iPhone] Given today's events, when Today shows, then the plan's offers (or the next starts) show in their card; the iPhone's are read-only. preview `Today's events`
+- [Mac] Given a race, when you're over the line with riders still racing, then you can watch the rest; not before the line, nor once the field is in. test `RaceWatchAppTests.swift#noWatchBeforeTheLineNorOutsideARace`, preview `Watching the race` (observed)
+- [Mac] Given watching after your line, when you pedal on, then nothing more is recorded (the activity ends at the line, however long after it you started watching), the trainer holds a flat spin with no draft, pause does nothing, and the rider's eye isn't offered. test `RaceWatchAppTests.swift#theRecordingStopsAtTheLineAndTheTrainerSpinsEasy` (observed)
+- [Mac] Given watching, when you pick the leader, a rival, the next in or a name in the results, or step with the arrows, then the camera follows that rider in Zephyr World, the riders drawn gathered round them. test `RaceWatchAppTests.swift#theCameraFollowsWhoYouPickAndTheFieldDrawnGathersRoundThem`, preview `Watching the race` (observed)
+- [Mac] Given watching, when the last rider is in, then the watch ends and the summary's result has the whole field's times. test `RaceWatchAppTests.swift#theLastRiderInEndsTheWatchWithTheWholeResult` (observed)
 
 ## Interactions
 
@@ -82,13 +94,15 @@ Status: observed
 
 - [Mac] Given an event row or offer, when the user clicks it, then its detail opens. preview `Event detail`
 - [Mac] Given an event whose pen is open, when the user clicks Join (or Join anyway), then Zephyr Ride opens in its pen; a group ride or workout under way joins at once. test `RideEventTests.swift#thePenHoldsTheRideUntilTheGun`
-- [Mac] Given `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort; `bottle` takes a group ride's sticky bottle and `rival <name|around|easier|faster>` picks a race rival. no coverage: a launch flag, driven by hand and in the live checks
+- [Mac] Given `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<id>` with the mock, when the app launches, then it joins that event with a pen of `-ZephyrEventPenS` seconds (20 by default), and `watts <n>` in a ride script sets the mock rider's effort; `bottle` takes a group ride's sticky bottle, `rival <name|around|easier|faster>` picks a race rival and `watch leader|rival|next|<name>` waits for your line, then watches the rest of the race (`watch done` leaves); while watching the script's seconds run on from the line. no coverage: a launch flag, driven by hand and in the live checks
+- [Mac] Given over a race's line, when the user clicks Watch the rest of the race, then the watch starts on the leader. test `RaceWatchAppTests.swift#theRecordingStopsAtTheLineAndTheTrainerSpinsEasy` (observed)
+- [Mac] Given watching, when the user presses ← or →, then the camera steps to the rider ahead or behind among those still racing; C and the number keys change the camera as when riding; Done, Return or Esc (once the clean view is off) end the ride at your line and show its summary. test `RaceWatchAppTests.swift#theCameraFollowsWhoYouPickAndTheFieldDrawnGathersRoundThem` (observed)
 
 ## Platform notes
 
 Status: observed
 
-- **iPhone:** no Zephyr Ride of its own, so no joining. Today's card shows the same calendar read-only, worked out on the phone from the day and its plan, with no change to the companion's protocol. During an event ridden on the Mac, the [companion](ride-companion.md) shows the pen's countdown, the race card, line banners, the finish card and the result in its summary, as the Mac does.
+- **iPhone:** no Zephyr Ride of its own, so no joining. Today's card shows the same calendar read-only, worked out on the phone from the day and its plan, with no change to the companion's protocol. During an event ridden on the Mac, the [companion](ride-companion.md) shows the pen's countdown, the race card, line banners, the finish card and the result in its summary, as the Mac does; while the Mac watches the rest of a race, "Watching on the Mac", the rider's name and line, and the top ten, you and the rider watched, read-only (observed).
 
 ## Conformance
 
@@ -96,15 +110,15 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Calendar, joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results |
-| iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event |
+| Mac      | Leads      | Calendar, joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race |
+| iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event, and who the Mac is watching |
 
 ## Open questions
 
-- Watch the rest of the race (JOIN Ride steps your rider off the road and keeps the world loaded on a race camera): Zephyr World only cycles cameras round your own rider, so it needs a camera that follows another rider and a way to take yours off the road over WorldLink, from world/ owners. Until then the ride rides on after the line. Owner: Douwe.
+- Watching, your rider rolls on past the line out of shot rather than stepping off the road as JOIN Ride's does; the flat ride view shows the two cards over its plain background with no camera to follow. Should either change? Owner: Douwe.
 - The arches, lines and pen are drawn in Zephyr World only; the flat ride view and the iPhone's RealityKit world don't draw them yet. Owner: Douwe.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Ride/Events/GroupRideCards.swift`, `app/Zephyr/Zephyr/Ride/Events/RivalViews.swift`, `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/Events/GroupRideCards.swift`, `app/Zephyr/Zephyr/Ride/Events/RivalViews.swift`, `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Watch.swift`, `app/Zephyr/Zephyr/Ride/Events/RaceWatchViews.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
 - iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`, `app/Zephyr/Zephyr/Ride/Remote/CompanionEventCard.swift`

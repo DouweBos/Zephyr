@@ -31,7 +31,8 @@ Status: observed
 - **The race card's neighbours.** Your race position names the riders just ahead and behind you in race order, their gaps timed over the line where both have crossed, estimated where one has, and by the road at the speed of whoever's behind where neither has; the time to the finish is the distance to go at your average speed since the gun (your speed now in the first minute) (convention: JOIN Ride's race card; observed).
 - **Rivals.** In a race, from the pen to the line, you can pick riders of the field as rivals, offered by W/kg at FTP next to yours: around you within 5%, easier and faster, nearest your strength first (convention: JOIN Ride's quick picks; unreviewed for 5%). The race position lists each rival's place and gap, the rider list marks them, and the result says for each their place and whether you beat them over the line (beating means finishing ahead; a rival still out is beaten by your finishing). Picking a rival changes nothing about the race (convention: Zephyr; observed).
 - **Points and results.** The first six over each sprint and KOM line, lap by lap, score 10, 8, 6, 4, 2 and 1 (convention: Zephyr). Places are by time over the finish, then by distance for riders still out. The result keeps the place, the field, the category place, the time, the gap to the winner, the points and the top ten (with the rider added), and is saved on the activity. A rider over the line with the field's most sprint or KOM points (more than none, ties shared) takes that points jersey, as in a stage race's points and mountains classifications (convention: Zephyr; observed).
-- **The worlds draw fifteen.** A field bigger than the worlds carry draws the fifteen bots nearest the rider, each keeping their slot until they're 250 m off and someone nearer waits, so nobody changes kit in sight (convention: Zephyr).
+- **The worlds draw fifteen.** A field bigger than the worlds carry draws the fifteen bots nearest the rider (or the rider watched, below), each keeping their slot until they're 250 m off and someone nearer waits, so nobody changes kit in sight; the rider watched is always among them (convention: Zephyr).
+- **Watching the rest of the race** (observed). Over a race's line with riders still racing, you can watch the field in: the camera follows one rider still on the road to the line (never you). *Leader* is the front of those still racing, kept while within 10 m of the front so a sprint doesn't cut back and forth; *Next to finish* is the one due over the line soonest at their speed, kept while within 2 s of the soonest; *Rival* is your rivals still racing in race order, asked again it moves to the next, and with none it's the leader; a rider picked from the results, or stepped to ahead or behind among those still racing, is followed until they're in. A rider followed over the line stays on camera for 5 s, then the camera moves on: to the next leader or next to finish, the next rival still racing (else the leader), and from a picked rider to the leader. The results fill in live: those over the line by time, the rest by how far they have to go. Once the whole field is in and the last rider followed has had their 5 s, the watch ends (convention: Zephyr, as a race broadcast follows the field home; JOIN Ride's race camera).
 - **XP.** An event finished adds a quarter of its time XP, unless it overrode the plan (a planned session it completed outside its on-plan band); a rest day's event earns it too (convention: Zephyr, [Progression](progression.md)).
 
 ## Parameters
@@ -62,6 +63,8 @@ Status: observed
 | Group ride fence | 50 m ahead of the leader; 30 s countdown, the last 10 s a final warning | convention: JOIN Ride (a fence and countdown); unreviewed for the values |
 | Sticky bottle | from 20 m behind the group's last rider; a tow of up to 30 s at their speed + up to 4 m/s, done within 3 m; 3 min between | convention: JOIN Ride (a sticky bottle with a cooldown); unreviewed for the values |
 | Drawn riders | 15 nearest, kept to 250 m | convention: Zephyr |
+| Watch: held over the line | 5 s | convention: Zephyr; observed |
+| Watch: leader and next to finish kept | within 10 m of the front; within 2 s of the soonest | convention: Zephyr; observed |
 | Event XP | +25% of time XP | convention: Zephyr |
 
 ## Rules
@@ -95,6 +98,12 @@ Status: observed
 - [Engine] Given a race or a group workout, when you're dropped, then there's no sticky bottle. test `EventGroupRideTests.swift#theBottleIsOnlyForGroupRides` (observed)
 - [Engine] Given a race, when you ride off its front, then there's no fence. test `EventGroupRideTests.swift#onlyAGroupRideHasAFence` (observed)
 - [Engine] Given a field of 40, when the race spreads out, then the worlds draw the fifteen nearest you. test `EventRaceTests.swift#theWorldsKeepDrawingTheRidersNearestYou`
+- [Engine] Given you over a race's line, when the leader or the next to finish is watched, then it's the front of those still racing, or the one due in soonest at their speed. test `RaceWatchTests.swift#theLeaderAndTheNextToFinishAreTheFrontOfThoseStillRacing` (observed)
+- [Engine] Given rivals still racing, when a rival is watched and asked for again, then the camera goes through them in race order; with none it's the leader. test `RaceWatchTests.swift#rivalsCycleInRaceOrderAndWithoutOneItsTheLeader` (observed)
+- [Engine] Given a rider picked to watch, when you step ahead or behind, then it's the next rider still racing that way; you can't be picked. test `RaceWatchTests.swift#aPickedRiderAndStepsAlongTheField` (observed)
+- [Engine] Given a rider watched over the line, when 5 s have passed, then the camera moves on to the leader of those left. test `RaceWatchTests.swift#aRiderOverTheLineIsHeldThenTheCameraMovesOn` (observed)
+- [Engine] Given a race watched to the end, when riders cross, then the results fill in by time and the watch ends once every rider is in. test `RaceWatchTests.swift#theResultsFillInLiveUntilTheLastRiderIsIn` (observed)
+- [Engine] Given a field of 40 and a rider watched far from you, when the riders drawn are worked out, then the rider watched is among them. test `RaceWatchTests.swift#theRidersDrawnGatherRoundTheRiderWatched` (observed)
 
 ## Evidence
 
@@ -135,4 +144,5 @@ Disagreements and gaps:
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Fence.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Bottle.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Rivals.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RaceWatch.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`

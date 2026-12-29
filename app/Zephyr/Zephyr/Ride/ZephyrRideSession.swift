@@ -56,7 +56,7 @@ final class ZephyrRideSession {
     /// Riding a steady session on a partner at its target (not a zone partner), who stays for the ride.
     @ObservationIgnored let partnerIsSessionTarget: Bool
     var player: WorkoutPlayer?
-    private(set) var recorder = RideRecorder()
+    var recorder = RideRecorder()
     private(set) var displayPower: Int?
     private(set) var savedActivity: Activity?
     /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
@@ -130,6 +130,11 @@ final class ZephyrRideSession {
     var catchUp: CatchUpStatus?
     /// The race's riders you picked as rivals.
     var rivalIDs: Set<Int> = []
+    /// Watching the rest of the race after your line, and what it shows, once a second; the ride as it stood at the line.
+    @ObservationIgnored var watch: RaceWatch?
+    var watchStatus: RaceWatchStatus?
+    @ObservationIgnored var atFinish: RideCheckpoint?
+    @ObservationIgnored var watchSeconds = 0
     /// The camera Zephyr World shows the ride through, kept for the next ride.
     var camera = ZephyrPreferences.rideCamera()
     /// The clean view: every panel and the controls hidden over the world; and when it last came on, for its hint.
@@ -284,7 +289,8 @@ final class ZephyrRideSession {
         draftTicks += 1
         distance += speed * dt
         growRoad()
-        timeSegments(power: power, dt: dt)
+        // Past the line while watching, nothing more is yours to time.
+        if watch == nil { timeSegments(power: power, dt: dt) }
         climbed += max(0, route.elevation(at: distance) - before)
         // A hair under a second, so a sped-up clock's rounding never stretches a ride second to 21 ticks.
         guard now.timeIntervalSince(lastSecond) >= 0.999 else { return }
@@ -293,6 +299,7 @@ final class ZephyrRideSession {
     }
 
     func second() {
+        if watch != nil { return watchSecond() }
         recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource)
         recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
         recordGear()
@@ -354,7 +361,7 @@ final class ZephyrRideSession {
     }
 
     func togglePause() {
-        guard phase == .riding else { return }
+        guard phase == .riding, watch == nil else { return }
         isPaused.toggle()
         player?.togglePause()
         if isPaused { speed = 0 }
@@ -400,8 +407,9 @@ final class ZephyrRideSession {
         var activity = recorder.activity(name: event?.name ?? workoutPart?.template.name ?? route.name,
                                          sessionID: plannedSession?.id ?? eventSession?.id, ftp: ftp, profile: profile)
         activity.eventResult = eventResult()
-        activity.distanceM = ridden
-        activity.elevationM = climbed
+        // Watched on from the line, the activity is the ride to it.
+        activity.distanceM = watch != nil ? atFinish.map { $0.distance - $0.startM } ?? ridden : ridden
+        activity.elevationM = watch != nil ? atFinish?.climbed ?? climbed : climbed
         if freeRide == nil { activity.routeID = route.id }
         activity.workoutID = workoutPart?.template.id
         activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
@@ -449,6 +457,7 @@ final class ZephyrRideSession {
     /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
     /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
     func pushTrainer() {
+        if watch != nil { return apply(director.commands(for: Self.watchingResistance, feel: .off)) }
         let road = TrainerDirector.Road(grade: feel.roadGrade(on: route, at: distance), crr: surface.crr, draft: draft, feel: feel,
                                         gear: gears.gear, cadence: gearCadence.value ?? metrics.cadence, massKg: physics.massKg)
         let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
@@ -456,7 +465,7 @@ final class ZephyrRideSession {
         apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))
     }
 
-    private func apply(_ commands: [TrainerCommand]) {
+    func apply(_ commands: [TrainerCommand]) {
         for command in commands {
             switch command {
             case .targetPower(let watts): trainer.setTargetPower(watts)

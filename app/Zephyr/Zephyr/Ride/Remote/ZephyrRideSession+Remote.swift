@@ -53,6 +53,7 @@ extension ZephyrRideSession {
             event.leftEvent = showsLeftCard ? true : nil
             event.catchUp = catchUp
             event.rivalPicks = racePosition?.finished == true ? nil : rivalPicks
+            event.watching = watchStatus.map(Self.forThePhone)
             return event
         }
         status.rivals = rivalIDs.isEmpty ? nil : rivalDistances
@@ -60,6 +61,13 @@ extension ZephyrRideSession {
         status.trainerDifficulty = Int((feel.difficulty * 100).rounded())
         status.camera = camera
         return status
+    }
+
+    /// The watch for the phone's narrower card: the top ten, you and the rider watched.
+    static func forThePhone(_ status: RaceWatchStatus) -> RaceWatchStatus {
+        RaceWatchStatus(target: status.target, riderID: status.riderID, riderName: status.riderName, place: status.place,
+                        metresToGo: status.metresToGo, finished: status.finished, racing: status.racing,
+                        rows: status.rows.filter { $0.place <= 10 || $0.isYou || $0.isWatched })
     }
 
     /// The road, workout and partners for the phone, sent once and again when its key changes.

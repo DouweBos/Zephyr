@@ -215,8 +215,8 @@ nonisolated extension GroupRide {
     "Quinn Doyle", "Rosa Lind", "Sven Aalto", "Tess Kramer", "Uma Patel", "Viggo Dahl", "Wanda Kurz", "Xavi Soler"
   ]
 
-  /// The riders the worlds draw, at most `maxBots`: every bot when the field fits, otherwise those nearest you, each
-  /// keeping their slot until they're far behind or ahead, so nobody changes kit in sight.
+  /// The riders the worlds draw, at most `maxBots`: every bot when the field fits, otherwise those nearest you (or the
+  /// rider watched), each keeping their slot until they're far behind or ahead, so nobody changes kit in sight.
   public var drawn: [GroupRider] {
     guard riders.count - 1 > Self.maxBots else { return Array(bots) }
     return drawnSlots.map { riders[$0] }
@@ -226,7 +226,8 @@ nonisolated extension GroupRide {
 
   mutating func redrawSlots() {
     guard riders.count - 1 > Self.maxBots else { return }
-    let here = you.distance
+    let focus = focusID.flatMap { id in riders.firstIndex { $0.id == id } }
+    let here = focus.map { riders[$0].distance } ?? you.distance
     let held = Set(drawnSlots)
     var waiting = riders.indices.dropFirst().filter { !held.contains($0) && riders[$0].isOnRoad }
       .sorted { abs(riders[$0].distance - here) < abs(riders[$1].distance - here) }
@@ -237,6 +238,17 @@ nonisolated extension GroupRide {
       drawnSlots[slot] = next
       waiting.removeFirst()
     }
+    // The rider watched is always drawn, in place of whoever's furthest from them.
+    if let focus, !drawnSlots.contains(focus),
+       let far = drawnSlots.indices.max(by: { abs(riders[drawnSlots[$0]].distance - here) < abs(riders[drawnSlots[$1]].distance - here) }) {
+      drawnSlots[far] = focus
+    }
+  }
+
+  /// The camera follows `id` (nil: you again); the riders drawn gather round them at once.
+  public mutating func focus(on id: Int?) {
+    focusID = id == 0 ? nil : id
+    redrawSlots()
   }
 
   /// Once a second in an event: lines and the finish, the pace at the front, and the race's moves.

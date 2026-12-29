@@ -20,6 +20,8 @@ struct ZephyrWorldView: View {
     var power: () -> Double? = { nil }
     var ftp: Double?
     var group: () -> GroupRide? = { nil }
+    /// The rider the camera follows when it isn't you (a race watched after your line); the tiles stream round them.
+    var watching: () -> Int? = { nil }
     /// The hour and weather, read every frame.
     var atmosphere: () -> Atmosphere = { .afternoon }
     /// The ride's camera, read every frame.
@@ -77,8 +79,8 @@ struct ZephyrWorldView: View {
             scene.atmosphere = atmosphere()
             scene.cameraMode = camera()
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
-                         group: group(), dt: dt)
-            return route().position(at: distance())
+                         group: group(), watching: watching(), dt: dt)
+            return route().position(at: scene.focusDistance)
         }
         driver.onLoad = onLoad
         driver.gallery = gallery

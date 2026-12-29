@@ -232,6 +232,7 @@ struct RideEventSide: View {
             } else if let position = ride.racePosition {
                 RacePositionCard(position: position, distanceM: event.distanceM, ride: ride)
             }
+            if ride.canWatch { WatchRaceButton { ride.watchRace() } }
             if let catchUp = ride.catchUp { CatchUpCard(status: catchUp) { ride.takeBottle() } }
         }
     }

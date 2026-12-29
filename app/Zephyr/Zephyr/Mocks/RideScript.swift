@@ -43,6 +43,9 @@ struct RideScript: Equatable {
         case clean(Bool)
         /// A still for the gallery from the camera showing, as P takes.
         case snap
+        /// In a race: once over the line (it waits for it), watch the `leader`, a `rival`, the `next` to finish or a rider by
+        /// name; `done` leaves.
+        case watch(String)
     }
 
     struct Step: Equatable {
@@ -84,6 +87,7 @@ struct RideScript: Equatable {
             case "camera": RideCamera(scriptName: argument).map(Action.camera)
             case "clean": ["on", "off"].contains(argument) ? .clean(argument == "on") : nil
             case "snap": .snap
+            case "watch": argument.isEmpty ? nil : .watch(argument)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -97,6 +101,11 @@ struct RideScript: Equatable {
         return due.map(\.action)
     }
 
+    /// Puts `action` back at the front, due at `second`, ahead of everything after it.
+    mutating func postpone(_ action: Action, to second: Int) {
+        steps.insert(Step(second: second, action: action), at: 0)
+    }
+
     var isEmpty: Bool { steps.isEmpty }
 }
 
@@ -106,7 +115,15 @@ extension AppSession {
     func play(_ script: RideScript) async {
         var script = script
         while !script.isEmpty, let ride = zephyrRide {
-            for action in script.due(at: ride.recorder.seconds) { perform(action, in: ride) }
+            let second = ride.scriptSecond, due = script.due(at: second)
+            for (k, action) in due.enumerated() {
+                // Watching waits for your line, and what follows it with it, so a script needn't know when that is.
+                if case .watch(let who) = action, who != "done", ride.isRace, ride.phase == .riding, !ride.canWatch, !ride.isWatching {
+                    for later in due[k...].reversed() { script.postpone(later, to: second + 1) }
+                    break
+                }
+                perform(action, in: ride)
+            }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -140,7 +157,20 @@ extension AppSession {
         case .camera(let camera): ride.setCamera(camera)
         case .clean(let on): ride.setCleanView(on)
         case .snap: ride.snapPhoto()
+        case .watch(let who): watch(who, in: ride)
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
+        }
+    }
+
+    private func watch(_ who: String, in ride: ZephyrRideSession) {
+        switch who {
+        case "done": ride.stopWatching()
+        case "leader": ride.watchRace(.leader)
+        case "rival": ride.watchRace(.rival)
+        case "next": ride.watchRace(.nextToFinish)
+        default:
+            guard let rider = ride.group.bots.first(where: { $0.name.localizedCaseInsensitiveContains(who) }) else { return }
+            ride.watchRace(.rider(rider.id))
         }
     }
 

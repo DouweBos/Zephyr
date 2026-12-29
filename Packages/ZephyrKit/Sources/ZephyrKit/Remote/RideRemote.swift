@@ -69,6 +69,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var leftEvent: Bool?
     public var catchUp: CatchUpStatus?
     public var rivalPicks: RivalPicks?
+    /// Watching the rest of a race after your line: who the Mac's camera follows and the results so far.
+    public var watching: RaceWatchStatus?
 
     public init(name: String, kind: RideEvent.Kind, distanceM: Double, penSeconds: Double? = nil, position: RacePosition? = nil,
                 line: LineResult? = nil, finish: EventResult? = nil) {

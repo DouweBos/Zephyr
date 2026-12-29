@@ -10,10 +10,12 @@ import ZephyrKit
 
 extension ZephyrRideSession {
     func cycleCamera() {
-        setCamera(camera.next)
+        // Watching another rider there's no rider's eye: theirs isn't yours to look through.
+        setCamera(isWatching && camera.next == .firstPerson ? camera.next.next : camera.next)
     }
 
     func setCamera(_ camera: RideCamera) {
+        guard !(isWatching && camera == .firstPerson) else { return }
         self.camera = camera
         UserDefaults.standard.set(camera.rawValue, forKey: ZephyrPreferences.Key.rideCamera)
     }

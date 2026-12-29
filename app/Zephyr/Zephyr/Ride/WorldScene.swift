@@ -37,6 +37,9 @@ final class WorldScene {
     private(set) var course: EventCourse?
 
     private var rig = RideCameraRig()
+    /// The rider the camera follows when it isn't you, and where on the road the camera is, for the tiles round it.
+    private var watched: Int?
+    private(set) var focusDistance = 0.0
     /// The rider and the camera as last posed, for the gallery's stills.
     private var subject: RideCameraSubject?
     private var shot: RideCameraShot?
@@ -54,10 +57,11 @@ final class WorldScene {
         root.addChild(pack.root)
     }
 
-    /// Moves everything to the rider's place on the road and the group round them; `dt` smooths the camera. Without a
-    /// group (a still) the riders stand at their starting places.
+    /// Moves everything to the rider's place on the road and the group round them; `dt` smooths the camera, which follows
+    /// the bot `watching` when given (a race watched after your line). Without a group (a still) the riders stand at their
+    /// starting places.
     func update(route: Route, distance: Double, cadence: Double, speed: Double, power: Double? = nil, group: GroupRide? = nil,
-                dt: Float) {
+                watching: Int? = nil, dt: Float) {
         let group = group ?? pack.stillGroup(route: route, distance: distance)
         let here = route.position(at: distance)
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
@@ -81,9 +85,16 @@ final class WorldScene {
         self.group = group
         if course == nil, let run = group.run { course = EventCourse(run: run, route: route, riders: group.riders.count) }
 
-        let subject = RideCameraSubject(route: route, distance: distance, position: position, forward: forward, right: right,
+        var subject = RideCameraSubject(route: route, distance: distance, position: position, forward: forward, right: right,
                                         lane: lane, speed: speed, crank: crank, cadence: cadence, standing: Float(posture.standing),
                                         sprint: Float(posture.sprint), lean: Float(lean.angle), frameScale: avatar.frameScale)
+        let followed = watching.flatMap { id in watchedSubject(id, route: route, group: group) }
+        if watching != watched {
+            watched = watching
+            rig.cut()
+        }
+        if let followed { subject = followed }
+        focusDistance = subject.distance
         let shot = rig.shot(subject, dt: dt, fieldOfView: Self.fieldOfView)
         self.subject = subject
         self.shot = shot
@@ -91,6 +102,20 @@ final class WorldScene {
         // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
         let buzz: Float = cameraMode == .firstPerson ? 1 : 1.4
         camera.look(at: shot.look + shake * 0.6, from: shot.from + shake * buzz, upVector: shot.up, relativeTo: nil)
+    }
+
+    /// The bot `id` as the camera follows them, posed by the pack; nil when they aren't drawn.
+    private func watchedSubject(_ id: Int, route: Route, group: GroupRide) -> RideCameraSubject? {
+        guard let k = group.drawn.firstIndex(where: { $0.id == id }), k < pack.riders.count else { return nil }
+        let bot = group.drawn[k], rider = pack.riders[k]
+        let here = route.position(at: bot.distance)
+        let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
+        let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
+        let lane = Float(bot.lane - route.laneShift(at: bot.distance))
+        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
+        return RideCameraSubject(route: route, distance: bot.distance, position: position, forward: forward, right: right, lane: lane,
+                                 speed: bot.speed, crank: rider.crank, cadence: bot.cadence, standing: Float(rider.posture.standing),
+                                 sprint: Float(rider.posture.sprint), lean: Float(rider.lean.angle), frameScale: rider.avatar.frameScale)
     }
 
     /// The camera a gallery still of `moment` is taken from, as Zephyr World places it; nil before the first pose.

@@ -27,6 +27,8 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   public internal(set) var run: EventRun?
   /// Which riders the worlds draw when the field is bigger than they carry, by slot (see `drawn`).
   var drawnSlots: [Int] = []
+  /// The rider the camera follows when it isn't you (watching a race after your line): the worlds draw those round them.
+  public internal(set) var focusID: Int?
 
   /// Bots within this many metres of you ride with you; further off they ride their own pace.
   public static let contactM = 150.0

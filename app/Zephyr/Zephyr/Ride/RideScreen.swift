@@ -25,6 +25,8 @@ struct RideScreen: View {
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
                                 progress: app.lastRideProgress) { app.closeZephyrRide() }
+            } else if ride.isWatching, !ride.isCleanView {
+                RaceWatchOverlay(ride: ride).padding(Theme.Spacing.lg)
             } else if !showsWorld {
                 FlatRideView(ride: ride, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, layout: layout)
             } else if !ride.isWorldReady {
@@ -92,6 +94,10 @@ struct RideScreen: View {
                 ride.setCleanView(false)
                 return .handled
             }
+            if ride.isWatching {
+                ride.stopWatching()
+                return .handled
+            }
             guard RideWindow.isFullScreen else { return .ignored }
             RideWindow.toggle()
             return .handled
@@ -120,7 +126,8 @@ struct RideScreen: View {
         ZephyrWorldView(route: { ride.route }, distance: { ride.distance },
                         cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                        atmosphere: { ride.atmosphere }, camera: { ride.camera }, look: app.training.profile.riderLook,
+                        watching: { ride.watchedRiderID }, atmosphere: { ride.atmosphere }, camera: { ride.worldCamera },
+                        look: app.training.profile.riderLook,
                         showsNameTags: showsNameTags && ride.showsWorldOverlays, gallery: ride.gallery, title: ride.title,
                         onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
@@ -135,7 +142,9 @@ struct RideScreen: View {
 
     /// Riding free the arrows pick the next turn (again to go straight on); otherwise they change the camera.
     private func turnOrCycle(_ turn: Turn) -> KeyPress.Result {
-        if ride.freeRide != nil {
+        if ride.isWatching {
+            ride.watchStep(ahead: turn == .left)
+        } else if ride.freeRide != nil {
             ride.setTurn(ride.nextTurn == turn ? .straight : turn)
         } else {
             ride.cycleCamera()

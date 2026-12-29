@@ -73,6 +73,7 @@ extension ZephyrRideSession {
         }
         if eventFinishedSec == nil, run.finishTimes[0] != nil {
             eventFinishedSec = recorder.seconds
+            keepFinish()
             if !run.isRace { markLap() }
             cue(.segmentFinish)
         }
