@@ -482,7 +482,7 @@ impl Renderer {
         self.batches.update(device, &mut encoder, scene);
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         if self.ground_cover {
-            self.ground.update(device, &scene.ground, &ground::TreeModels::from(scene.models.keys()), eye);
+            self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye);
             self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
             self.ground.extend_draws(scene, eye, false, &mut ground_draws);
         }
@@ -510,7 +510,7 @@ impl Renderer {
                 d.issue(&mut pass);
             }
             if let Some(dressing) = &self.dressing {
-                dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+                dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
         }
 
@@ -547,7 +547,7 @@ impl Renderer {
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, select);
             draw::riders(&mut pass, scene, select);
             if let Some(dressing) = &self.dressing {
-                dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
+                dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
             }
             let mut bound = None;
             for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {

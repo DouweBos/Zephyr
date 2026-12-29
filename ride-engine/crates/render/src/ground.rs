@@ -59,6 +59,8 @@ struct TuftChunk {
 /// A layer's chunk of instanced meshes: the props' and trees' models with where they stand.
 pub struct PropChunk {
     pub groups: Vec<(props::MeshId, wgpu::Buffer, u32)>,
+    /// Zephyr World's own trees, drawn by the dressing.
+    pub trees: Vec<crate::dressing::TreeGroup>,
     pub min: [f32; 3],
     pub max: [f32; 3],
 }
@@ -258,7 +260,7 @@ impl GroundCover {
             Layer::Far => self.cover.far(ground, origin, &mut rng, near, models),
             Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK),
         };
-        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed));
+        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && layer == Layer::Far));
     }
 
     /// Draws the shrubs' and hedges' leaf cards, cut out by the leaf picture, then the tufts, in the scene pass.
@@ -343,6 +345,16 @@ impl GroundCover {
             }
         }
     }
+
+    /// The woods' trees for the dressing to draw; for the sun only those within its shadow reach.
+    pub fn trees(&self, eye: Vec3, shadow: bool) -> Vec<&crate::dressing::TreeGroup> {
+        let at = Vec2::new(eye.x, eye.z);
+        self.chunks
+            .iter()
+            .filter(|((l, x, z), _)| !shadow || chunk_distance(at, *x, *z, l.size()) < TREE_SHADOW_RADIUS)
+            .flat_map(|(_, c)| &c.trees)
+            .collect()
+    }
 }
 
 /// One prop mesh to draw with the scene's material pipelines, with its instances and world bounds for culling.
@@ -407,10 +419,17 @@ fn tuft_chunk(device: &wgpu::Device, origin: Vec2, kinds: [Vec<cards::Tuft>; bla
     }
 }
 
-fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props::MeshId, glam::Mat4)>) -> PropChunk {
+fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props::MeshId, glam::Mat4)>, own: bool) -> PropChunk {
     let mut by: HashMap<props::MeshId, Vec<Instance>> = HashMap::new();
+    let mut own_trees: HashMap<(u8, u8), Vec<glam::Mat4>> = HashMap::new();
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for (id, m) in placed {
+        if let (true, props::MeshId::App(k, v)) = (own, id) {
+            if k <= 2 {
+                own_trees.entry((k, v)).or_default().push(m);
+                continue;
+            }
+        }
         lo = lo.min(m.w_axis.y - 2.0);
         hi = hi.max(m.w_axis.y + 30.0 * m.y_axis.length());
         by.entry(id).or_default().push(Instance { model: m.to_cols_array_2d() });
@@ -426,6 +445,8 @@ fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props
             (id, buffer, list.len() as u32)
         })
         .collect();
+    // Zephyr World's trees at their own size (ground_cover.gd places its own models unscaled).
+    let trees = own_trees.into_iter().map(|((k, v), list)| crate::dressing::trees::group(device, k, v as usize, &list, 1.0, 12.0)).collect();
     let pad = 8.0;
-    PropChunk { groups, min: [origin.x - pad, lo, origin.y - pad], max: [origin.x + size + pad, hi, origin.y + size + pad] }
+    PropChunk { groups, trees, min: [origin.x - pad, lo, origin.y - pad], max: [origin.x + size + pad, hi, origin.y + size + pad] }
 }

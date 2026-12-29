@@ -32,17 +32,31 @@ pub enum MeshId {
     App(u8, u8),
 }
 
-/// The app's trees and rocks the far layer and the stones draw, by scenery kind.
+/// The trees and rocks the far layer and the stones draw, by scenery kind and variant: Zephyr World's own trees
+/// where the scene is dressed (`own`, drawn by the dressing at their own size), else the app's models.
 #[derive(Default)]
 pub struct TreeModels {
     pub broadleaf: Vec<(u8, u8)>,
     pub conifer: Vec<(u8, u8)>,
     pub shrub: Vec<(u8, u8)>,
     pub rock: Vec<(u8, u8)>,
+    pub own: bool,
 }
 
 impl TreeModels {
-    pub fn from<'a>(keys: impl Iterator<Item = &'a (u8, u8)>) -> Self {
+    pub fn new(scene: &crate::Scene) -> Self {
+        let mut t = Self::from(scene.models.keys());
+        if let Some(d) = &scene.dressing {
+            let own = |kind: u8| (0..d.trees.get(&kind).map_or(0, |v| v.len())).map(|v| (kind, v as u8)).collect::<Vec<_>>();
+            let (b, c, s) = (own(0), own(2), own(1));
+            if !b.is_empty() && !c.is_empty() && !s.is_empty() {
+                (t.broadleaf, t.conifer, t.shrub, t.own) = (b, c, s, true);
+            }
+        }
+        t
+    }
+
+    fn from<'a>(keys: impl Iterator<Item = &'a (u8, u8)>) -> Self {
         let mut t = Self::default();
         for &k in keys {
             match k.0 {

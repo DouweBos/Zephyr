@@ -5,7 +5,7 @@ use glam::Vec3;
 
 use super::material::Layouts;
 use super::rider::SkinnedVertex;
-use super::trees::{Part, LOD_MARGIN, LOD_NEAR};
+use super::trees::{Part, TreeGroup, LOD_MARGIN, LOD_NEAR};
 use crate::mesh::{Instance, Vertex};
 use crate::scene::Scene;
 use crate::targets::{DEPTH, HDR, MOTION};
@@ -83,12 +83,13 @@ impl Pass {
         }
     }
 
-    /// The trees' draws for an eye at `eye` (None: the sun's, which casts from the mid models alone).
-    fn tree_draws<'a>(scene: &'a Scene, sees: Sees, eye: Option<Vec3>) -> Vec<TreeDraw<'a>> {
+    /// The trees' draws for an eye at `eye` (None: the sun's, which casts from the mid models alone); `extra` are
+    /// groups placed by the renderer itself (the ground cover's woods).
+    fn tree_draws<'a>(scene: &'a Scene, extra: &[&'a TreeGroup], sees: Sees, eye: Option<Vec3>) -> Vec<TreeDraw<'a>> {
         let Some(dressing) = &scene.dressing else { return Vec::new() };
         let mut out = Vec::new();
-        for tile in scene.tiles.values() {
-            for g in &tile.trees {
+        for tile in scene.tiles.values().map(|t| t.trees.iter().collect::<Vec<_>>()).chain([extra.to_vec()]) {
+            for g in tile {
                 if !sees(g.min.into(), g.max.into()) {
                     continue;
                 }
@@ -142,9 +143,9 @@ impl Pass {
     }
 
     /// Draws the dressing into the scene pass, whose group 0 (the world) is already bound.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, sees: Sees) {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees) {
         let eye = scene.camera.transform.w_axis.truncate();
-        let draws = Self::tree_draws(scene, sees, Some(eye));
+        let draws = Self::tree_draws(scene, extra, sees, Some(eye));
         for (pipeline, bark) in [(&self.leaves, false), (&self.bark, true)] {
             pass.set_pipeline(pipeline);
             for d in draws.iter().filter(|d| d.part.bark == bark) {
@@ -155,10 +156,10 @@ impl Pass {
     }
 
     /// Draws the dressing's shadow casters into one cascade, whose group 0 is `light`.
-    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, light: &wgpu::BindGroup, sees: Sees) {
+    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], light: &wgpu::BindGroup, sees: Sees) {
         pass.set_pipeline(&self.tree_shadow);
         pass.set_bind_group(0, light, &[]);
-        for d in Self::tree_draws(scene, sees, None) {
+        for d in Self::tree_draws(scene, extra, sees, None) {
             Self::issue(pass, &d);
         }
         self.bodies(pass, scene, &self.body_shadow, sees);
