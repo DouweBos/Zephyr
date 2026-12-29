@@ -160,17 +160,24 @@ nonisolated extension Scenery {
     }
 
     /// Lanes run between hedgerows, dry-stone walls or open verges, a few hundred metres of each, side by side; a
-    /// Flemish climb's between hedges and open fields only.
+    /// Flemish climb's between hedges and open fields only. The inside of a bend keeps a clear verge, so the chase
+    /// camera looking across it sees the road rather than a wall of bushes.
     private static func laneEdges(_ road: Road, flemish: Bool, key: TileKey, map: WorldMap, into out: inout SceneryMeshes) {
         let hw = road.halfWidth
         for (metres, e) in edges(road, step: 2.5, key: key, map: map) where !inTownCore(x: e.x, y: e.y) {
             let tick = Int(metres / 2.5)
             for side in [1.0, -1.0] {
                 let block = Int(metres / 220) &* 31 &+ road.id &* 7 &+ (side > 0 ? 0 : 3)
-                let p = e.at(hw + 1.9, side: side)
+                let inside = insideTurn(road, at: metres, side: side)
+                guard inside < bendClearTurn else { continue }
+                let p = e.at(hw + 1.9 + 4 * smoothstep(bendClearTurn * 0.4, bendClearTurn, inside), side: side)
                 guard abs(map.height(x: p.x, y: p.y) - e.elevation) < 1.5 else { continue }
                 switch flemish && block % 5 == 3 ? 0 : block % 5 {
                 case 0, 1, 2:
+                    // Where the lane bends hard, a shrub set from one stretch can stand inside the next one's bend.
+                    if inside > bendClearTurn * 0.3, insideBend(road, near: metres, x: p.x, y: p.y) { continue }
+                    // Nor on the inside of another lane's bend where two run close.
+                    if let hit = map.nearestRoad(x: p.x, y: p.y), hit.road != road.id, insideBend(hit, x: p.x, y: p.y, map: map) { continue }
                     let v = (tick &+ block) % shrubs.count
                     out.place(.shrub, variant: v, key.level > 0 ? shrubFar : shrubs[v],
                               transform: place(p.x, p.y, map.height(x: p.x, y: p.y) - 0.3, turn: Float(tick) * 1.7,
@@ -182,5 +189,48 @@ nonisolated extension Scenery {
                 }
             }
         }
+    }
+
+    /// A bend's turn, radians per metre (1 / radius), at which its inside verge is left clear of hedgerow: about 55 m.
+    static let bendClearTurn = 1.0 / 55
+
+    /// Whether a point beside a road lies on the inside of a bend tighter than `bendClearTurn`.
+    static func insideBend(_ road: RoadHit, x: Double, y: Double, map: WorldMap) -> Bool {
+        // Back to the centre line, then 12 m either way along it.
+        let dir = (x: cos(road.heading), y: sin(road.heading)), right = (x: sin(road.heading), y: -cos(road.heading))
+        let foot = (x: x - right.x * road.distanceM * road.side, y: y - right.y * road.distanceM * road.side)
+        guard let a = map.nearestRoad(x: foot.x - dir.x * 12, y: foot.y - dir.y * 12),
+              let b = map.nearestRoad(x: foot.x + dir.x * 12, y: foot.y + dir.y * 12), a.road == road.road, b.road == road.road else {
+            return false
+        }
+        let turn = remainder(b.heading - a.heading, 2 * .pi) / 24
+        return abs(turn) > bendClearTurn && turn * road.side < 0
+    }
+
+    /// Whether a point lies on the inside of a bend of `road` tighter than `bendClearTurn`, judged where the road
+    /// passes closest to it within 25 m of `metres`.
+    static func insideBend(_ road: Road, near metres: Double, x: Double, y: Double) -> Bool {
+        var best = (d: Double.infinity, m: metres)
+        for m in stride(from: max(0, metres - 25), through: min(road.lengthM, metres + 25), by: 1) {
+            let q = point(on: road, at: m), d = hypot(q.x - x, q.y - y)
+            if d < best.d { best = (d, m) }
+        }
+        let q = point(on: road, at: best.m)
+        // The point is left of the road (side -1) where the cross product is positive.
+        let side = cos(q.heading) * (y - q.y) - sin(q.heading) * (x - q.x) > 0 ? -1.0 : 1.0
+        return insideTurn(road, at: best.m, side: side) > bendClearTurn
+    }
+
+    /// The sharpest turn toward `side` (1 right, -1 left) within 10 m either way, 0 if it bends away: a lane's polyline
+    /// can kink at a sample, so a bend's inside verge is judged by the whole bend, S-bends each side by its own.
+    static func insideTurn(_ road: Road, at metres: Double, side: Double) -> Double {
+        // Positive turn is to the left, whose inside is the left.
+        stride(from: metres - 10, through: metres + 10, by: 2.5).map { max(0, -side * bendTurn(road, at: $0)) }.max() ?? 0
+    }
+
+    /// How sharply a road turns at a point, radians per metre over 24 m, positive to the left.
+    static func bendTurn(_ road: Road, at metres: Double) -> Double {
+        let a = point(on: road, at: max(0, metres - 12)).heading, b = point(on: road, at: min(road.lengthM, metres + 12)).heading
+        return remainder(b - a, 2 * .pi) / 24
     }
 }

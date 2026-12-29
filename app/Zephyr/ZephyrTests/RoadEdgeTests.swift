@@ -43,6 +43,32 @@ struct RoadEdgeTests {
         #expect(checked > 50)
     }
 
+    @Test func theInsideOfALaneBendKeepsAClearVerge() throws {
+        let island = try #require(map.islands.first { $0.id == "koppenberg" })
+        let lanes = map.roads.filter { road in
+            road.roadClass == .lane && (road.to == island.topJunction || road.name == "Vine Lane" || road.name == "Coombe Lane")
+        }
+        var bends = 0
+        for road in lanes {
+            for metres in stride(from: 40.0, to: road.lengthM - 40, by: 10) {
+                let turn = Scenery.bendTurn(road, at: metres)
+                guard abs(turn) > Scenery.bendClearTurn else { continue }
+                let p = Scenery.point(on: road, at: metres)
+                let key = TileKey(level: 0, x: Int(floor(p.x / 256)), y: Int(floor(p.y / 256)))
+                // A point on the inside verge, 2 m past the tarmac's edge.
+                let side = turn > 0 ? -1.0 : 1.0
+                let out = (road.halfWidth + 2) * side
+                let inside = (x: p.x + sin(p.heading) * out, y: p.y - cos(p.heading) * out)
+                let crowding = Scenery.scatter(key, map: map).instances.filter { item in
+                    item.kind == .shrub && hypot(Double(item.transform.columns.3.x) - inside.x, -Double(item.transform.columns.3.z) - inside.y) < 2
+                }
+                #expect(crowding.isEmpty, "\(road.name) at \(Int(metres)) m")
+                bends += 1
+            }
+        }
+        #expect(bends > 5)
+    }
+
     @Test func hairpinsAreWalledRoundTheirOutside() throws {
         let island = try #require(map.islands.first { $0.id == "alpe-dhuez" })
         let road = try #require(map.roads.first { $0.to == island.topJunction })

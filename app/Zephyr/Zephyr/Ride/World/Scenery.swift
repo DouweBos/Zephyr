@@ -158,10 +158,13 @@ nonisolated enum Scenery {
             }
         }
 
-        /// Whether, at `scale`, it stays off the road and its verge (`clearM`, as beside a main road).
+        /// Whether, at `scale`, it stays off the road and its verge (`clearM`, as beside a main road), and a shrub off the
+        /// inside verge of a tight bend, where the chase camera looks across it.
         func clearsRoad(x: Double, y: Double, scale: Float, map: WorldMap) -> Bool {
-            guard spreadM > 0 else { return true }
-            return (map.nearestRoad(x: x, y: y)?.roadsideM ?? .infinity) - spreadM * Double(scale * self.scale) > Scenery.clearM
+            guard spreadM > 0, let road = map.nearestRoad(x: x, y: y) else { return true }
+            let reach = road.roadsideM - spreadM * Double(scale * self.scale)
+            if kind == .shrub, reach < Scenery.clearM + 5, Scenery.insideBend(road, x: x, y: y, map: map) { return false }
+            return reach > Scenery.clearM
         }
 
         static func broadleaf(_ v: Int) -> Choice {
