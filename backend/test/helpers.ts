@@ -2,7 +2,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import type { Env } from "../src/env";
 import { handleRequest } from "../src/router";
 import { createD1 } from "./d1";
-import { MemoryKV, MemoryR2 } from "./fakes";
+import { MemoryKV, MemoryR2, riderLocks } from "./fakes";
 
 export const ISSUER = "https://clerk.test.local";
 export const BASE = "http://localhost:8787";
@@ -50,7 +50,7 @@ export function makeService(overrides: Partial<Env> = {}) {
   const issuer = makeIssuer();
   const kv = new MemoryKV();
   const r2 = new MemoryR2();
-  const env: Env = {
+  const env = {
     DB: createD1(),
     KV: kv as unknown as KVNamespace,
     FIT: r2 as unknown as R2Bucket,
@@ -72,7 +72,8 @@ export function makeService(overrides: Partial<Env> = {}) {
     INTERVALS_CLIENT_ID: "icu-id",
     INTERVALS_CLIENT_SECRET: "icu-secret",
     ...overrides,
-  };
+  } as Env;
+  env.RIDER_LOCK ??= riderLocks(env);
   const pending: Promise<unknown>[] = [];
   const token = (sub = "user_1") => issuer.mint({ sub });
   return {

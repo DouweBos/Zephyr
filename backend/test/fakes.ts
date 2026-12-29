@@ -1,3 +1,6 @@
+import type { Env } from "../src/env";
+import { RiderLock } from "../src/riderLock";
+
 // In-memory stand-ins for the KV and R2 bindings, covering only the calls the worker makes.
 
 export class MemoryKV {
@@ -41,4 +44,22 @@ export class MemoryR2 {
   async delete(key: string) {
     this.objects.delete(key);
   }
+}
+
+/** The RIDER_LOCK namespace in memory: one RiderLock per rider, as Cloudflare keeps one per id. */
+export function riderLocks(env: Env): DurableObjectNamespace & { instances: Map<string, RiderLock> } {
+  const instances = new Map<string, RiderLock>();
+  return {
+    instances,
+    idFromName: (name: string) => name,
+    get(id: string) {
+      let lock = instances.get(id);
+      if (!lock) {
+        lock = new RiderLock({} as DurableObjectState, env);
+        instances.set(id, lock);
+      }
+      const target = lock;
+      return { fetch: (input: string, init?: RequestInit) => target.fetch(new Request(input, init)) };
+    },
+  } as unknown as DurableObjectNamespace & { instances: Map<string, RiderLock> };
 }

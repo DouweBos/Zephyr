@@ -6,6 +6,7 @@ export type ErrorCode =
   | "too_large"
   | "rate_limited"
   | "internal"
+  | "not_implemented"
   | "provider_error"
   | "unavailable";
 
@@ -17,6 +18,7 @@ const STATUS: Record<ErrorCode, number> = {
   too_large: 413,
   rate_limited: 429,
   internal: 500,
+  not_implemented: 501,
   provider_error: 502,
   unavailable: 503,
 };

@@ -5,6 +5,14 @@ compatibility_flags = ["nodejs_compat"]
 
 routes = [{ pattern = "zephyr.houwert.dev", custom_domain = true }]
 
+[[durable_objects.bindings]]
+name = "RIDER_LOCK"
+class_name = "RiderLock"
+
+[[migrations]]
+tag = "rider-lock"
+new_sqlite_classes = ["RiderLock"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "zephyr"

@@ -19,6 +19,19 @@ import {
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
+import {
+  deleteActivity,
+  getActivity,
+  getChanges,
+  getPlan,
+  getProfile,
+  listActivities,
+  notImplemented,
+  patchProfile,
+  postCheckin,
+  postPlanOps,
+  putHealthDays,
+} from "./planning/routes";
 import { getSync, putSync } from "./sync";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -39,6 +52,29 @@ const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/config$/, handler: config, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/catalog$/, handler: getCatalog, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
+  // The planning model (spec/composites/backend.md); 501 where the engine isn't ported yet.
+  { method: "GET", pattern: /^\/api\/sample-plans$/, handler: notImplemented, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/api\/profile$/, handler: getProfile, auth: true },
+  { method: "PATCH", pattern: /^\/api\/profile$/, handler: patchProfile, auth: true },
+  { method: "POST", pattern: /^\/api\/onboarding$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/plan$/, handler: getPlan, auth: true },
+  { method: "POST", pattern: /^\/api\/plan\/ops$/, handler: postPlanOps, auth: true },
+  { method: "GET", pattern: /^\/api\/today$/, handler: notImplemented, auth: true },
+  { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
+  { method: "GET", pattern: /^\/api\/progress$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/achievements$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/activities$/, handler: listActivities, auth: true },
+  { method: "GET", pattern: /^\/api\/activities\/([^/]+)$/, handler: getActivity, auth: true },
+  { method: "DELETE", pattern: /^\/api\/activities\/([^/]+)$/, handler: deleteActivity, auth: true },
+  { method: "PUT", pattern: /^\/api\/strength\/([^/]+)$/, handler: notImplemented, auth: true },
+  { method: "POST", pattern: /^\/api\/workouts\/import$/, handler: notImplemented, auth: true },
+  { method: "POST", pattern: /^\/api\/workouts\/preview$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
+  { method: "PUT", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
+  { method: "DELETE", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
+  { method: "PUT", pattern: /^\/api\/health\/days$/, handler: putHealthDays, auth: true },
+  { method: "GET", pattern: /^\/api\/changes$/, handler: getChanges, auth: true },
+  // Retires when the Apple apps switch to the routes above.
   { method: "PUT", pattern: /^\/api\/sync$/, handler: putSync, auth: true },
   { method: "GET", pattern: /^\/api\/sync$/, handler: getSync, auth: true },
   { method: "PUT", pattern: /^\/api\/fit\/([^/]+)$/, handler: putFit, auth: true },
