@@ -4,14 +4,14 @@ import { CloudOff, RefreshCw, WifiOff } from "lucide-react";
 import { matchRoute } from "../lib/routes";
 import { captureScreen } from "../lib/telemetry";
 
-export function Page({ title, subtitle, actions, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, subtitle, actions, children, wide }: { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     document.title = `${title} · Zephyr`;
     const pattern = matchRoute(window.location.pathname);
     if (pattern) captureScreen(pattern);
   }, [title]);
   return (
-    <div className="page">
+    <div className={wide ? "page wide" : "page"}>
       <header className="page-header">
         <div>
           <h1>{title}</h1>

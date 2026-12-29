@@ -1,0 +1,94 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { addDays, mondayOf, today } from "../src/app/lib/dates";
+import { Plan } from "../src/app/screens/Plan";
+import { SessionDetail } from "../src/app/screens/SessionDetail";
+import { usePlan } from "../src/app/stores/plan";
+import { useProfile } from "../src/app/stores/profile";
+import { useToast } from "../src/app/stores/toast";
+import { useToday } from "../src/app/stores/views";
+import { moveTargets } from "../src/app/ui/sessionActions";
+import { mockApi } from "./fetch";
+import { session, todayView, useFixtureCatalog } from "./fixtures";
+
+const monday = mondayOf(today());
+const weeks = [0, 7, 14, 21].map((d, i) => ({ start: addDays(monday, d), phase: i === 3 ? "recovery" : "base", cycle: 1, weekInCycle: i + 1, targetTSS: 300 }));
+const plan = (revision: number, day = today()) => ({
+  revision,
+  engineVersion: "0.1.0",
+  weeks,
+  sessions: [{ id: "s1", date: day, session: session("s1", "end-60") }],
+});
+
+beforeEach(() => {
+  useFixtureCatalog();
+  usePlan.setState({ plan: null, error: null, busy: null, loading: false });
+  useProfile.setState({ profile: { fields: {} } });
+  useToday.setState({ data: todayView(), error: null, loading: false });
+  useToast.setState({ toast: null });
+});
+
+describe("Plan", () => {
+  it("shows the backend's four weeks with their phases, and today's session", async () => {
+    mockApi({ "GET /api/plan": plan(4) });
+    render(<Plan />);
+    expect(await screen.findByRole("region", { name: "This week" })).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: /week/i })).toHaveLength(4);
+    expect(screen.getByText("Recovery · week 4 of 4")).toBeTruthy();
+    expect(screen.getByText("Endurance 60")).toBeTruthy();
+  });
+
+  it("offers Move to with the days left this week, so dragging is never the only way", () => {
+    const targets = moveTargets(today());
+    expect(targets).not.toContain(today());
+    expect(targets.every((d) => d > today() && d <= addDays(monday, 6))).toBe(true);
+    expect(moveTargets(addDays(monday, 9))).toEqual([]);
+  });
+
+  it("sends a move as one op and then shows the plan the backend answers, never a local guess", async () => {
+    const target = moveTargets(today())[0];
+    if (!target) return; // Sunday: no day left to move to.
+    let revision = 4;
+    const calls = mockApi({
+      "GET /api/plan": () => plan(revision, revision === 5 ? target : today()),
+      "POST /api/plan/ops": () => {
+        revision = 5;
+        return { applied: true, plan: plan(5, target), changed: ["s1"] };
+      },
+    });
+    render(<Plan />);
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Endurance 60" }));
+    const menu = screen.getByRole("menu");
+    fireEvent.click(within(menu).getAllByRole("menuitem")[0]!);
+    await waitFor(() => expect(usePlan.getState().plan?.revision).toBe(5));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ baseRevision: 4, op: { kind: "move", sessionId: "s1", to: target } });
+    expect(useToast.getState().toast?.text).toBe("Moved.");
+  });
+
+  it("says No plan yet with Build my plan when there are no weeks", async () => {
+    mockApi({ "GET /api/plan": { revision: 0, engineVersion: null, weeks: [], sessions: [] } });
+    render(<Plan />);
+    expect(await screen.findByText("No plan yet")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Build my plan" })).toBeTruthy();
+  });
+});
+
+describe("Session detail", () => {
+  it("shows a ride's profile and steps in watts, Share as .zwo, and no start control", async () => {
+    window.history.replaceState(null, "", "/app/sessions/s1");
+    mockApi({ "GET /api/plan": plan(4) });
+    render(<SessionDetail />);
+    expect(await screen.findByRole("heading", { name: "Endurance 60" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Workout profile/ })).toBeTruthy();
+    expect(screen.getAllByText("163 W").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Share as .zwo/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /start|ride now/i })).toBeNull();
+  });
+
+  it("says Session not found when the plan no longer has it", async () => {
+    window.history.replaceState(null, "", "/app/sessions/gone");
+    mockApi({ "GET /api/plan": plan(4) });
+    render(<SessionDetail />);
+    expect(await screen.findByText("Session not found")).toBeTruthy();
+  });
+});
