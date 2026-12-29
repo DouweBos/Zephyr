@@ -1,0 +1,48 @@
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+/** The landing page at `/` and the app at `/app/`, as argus.houwert.dev serves them; assets stay at the root. */
+const PAGES = ["index.html", "app/index.html"];
+
+/** Subresource Integrity on each page's entry script and stylesheet, pinning the HTML to the bundle it shipped with. */
+function subresourceIntegrity(): Plugin {
+  return {
+    name: "zephyr-sri",
+    apply: "build",
+    writeBundle(options) {
+      const outDir = options.dir!;
+      for (const page of PAGES) {
+        const htmlPath = join(outDir, page);
+        const html = readFileSync(htmlPath, "utf8").replace(
+          /(<(?:script|link)\b[^>]*?(?:src|href)=")(\/assets\/[^"]+)(")/g,
+          (_tag: string, start: string, url: string, end: string) => {
+            const digest = createHash("sha384").update(readFileSync(join(outDir, url.slice(1)))).digest("base64");
+            return `${start}${url}${end} integrity="sha384-${digest}"`;
+          },
+        );
+        writeFileSync(htmlPath, html);
+      }
+    },
+  };
+}
+
+export default defineConfig({
+  base: "/",
+  plugins: [react(), subresourceIntegrity()],
+  // `npm run dev:backend` serves the API on 8787; the dev server forwards to it so the app stays same-origin.
+  server: { proxy: { "/api": "http://localhost:8787" } },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    // Inlined assets would need `data:` in more CSP directives.
+    assetsInlineLimit: 0,
+    rollupOptions: {
+      input: Object.fromEntries(
+        PAGES.map((page) => [page.replace(/\/?index\.html$/, "") || "landing", resolve(__dirname, page)]),
+      ),
+    },
+  },
+});

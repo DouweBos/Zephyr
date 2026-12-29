@@ -1,0 +1,25 @@
+name: CI
+
+# The TypeScript workspace: api/, engine/, backend/ and web/. The Swift side is checked locally and by Release.
+
+on:
+  push:
+    branches: [main]
+    paths: ["api/**", "engine/**", "backend/**", "web/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["api/**", "engine/**", "backend/**", "web/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:web

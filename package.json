@@ -1,0 +1,23 @@
+{
+  "name": "zephyr",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "api",
+    "engine",
+    "backend",
+    "web"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:web": "npm run build -w @zephyr/web",
+    "dev:web": "npm run dev -w @zephyr/web",
+    "dev:backend": "npm run dev -w @zephyr/backend",
+    "deploy": "npm run deploy -w @zephyr/backend"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
+  }
+}
