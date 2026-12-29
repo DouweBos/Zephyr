@@ -123,7 +123,8 @@ final class AppSession {
         #if os(macOS)
         // The rider's own Claude folder: their accounts, CLI config and chats go with them.
         makeAssistant = {
-            isMock ? .mock(signedIn: claudeAccount) : AssistantController(root: claudeRoot ?? AssistantController.liveRoot, isMock: false)
+            isMock ? .mock(signedIn: claudeAccount) : AssistantController(root: claudeRoot ?? AssistantController.liveRoot, isMock: false,
+                                                                          defaults: preferences ?? .standard)
         }
         #endif
         self.rider = rider
@@ -254,6 +255,7 @@ final class AppSession {
         await connections.syncCalendars()
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func run(_ action: ZephyrAction) async {
         switch action {
         case .startRide:
@@ -278,6 +280,10 @@ final class AppSession {
             await weather.refresh()
         case .signOut:
             if let onSignOut { await onSignOut() } else { await account.signOut() }
+        case .toggleAssistant:
+            #if os(macOS)
+            assistant.togglePanel()
+            #endif
         }
     }
 

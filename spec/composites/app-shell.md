@@ -13,6 +13,7 @@ Status: observed
 - Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library, Sample plans and Connections are reached from Plan and Settings. While the Mac rides, the [ride companion](ride-companion.md) covers the tabs. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 - Signed in, Mac: sidebar with Today, Plan, Progress, Zephyr Ride, Library, Sample Plans, Connections, Edge Remote; settings in the Settings window (⌘,).
 - Mac, signed in or out: the [rider switcher](riders.md) at the foot of the sidebar, and "Who's riding?" over the window at launch while several riders are signed in. (observed)
+- Signed in, Mac: the [Assistant](assistant.md) docked on the right of every screen, full height, toggled by the toolbar's sparkles button; it stays put as the rider moves between screens and makes way while Zephyr Ride rides. (observed)
 - Signed out, iPhone: tab bar with Sample Plans, Library, Settings (sign-in and appearance only).
 - Signed out, Mac: sidebar with Sample Plans, Library and Zephyr Ride (offline, no account needed); the Settings window offers sign-in and appearance.
 - A toast floats over the bottom edge, in glass.
@@ -49,6 +50,7 @@ Status: observed
 Status: observed
 
 - [Mac] Given the Mac, when the user presses ⌘1 to ⌘8, then the matching sidebar item opens. no coverage: menus aren't UI-tested
+- [Mac] Given the Mac signed in, when the user presses ⌃⌘A or clicks the toolbar's sparkles, then the assistant shows or hides beside the screen. test `AssistantChatTests.swift#theToolbarToggleShowsAndHidesThePanel` (observed)
 - [Mac] [iPhone] Given a toast, when the user taps its close button, then it goes away. preview `Root`
 
 ## Platform notes

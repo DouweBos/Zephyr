@@ -18,6 +18,8 @@ enum ZephyrAction: String, CaseIterable {
     case sendWorkouts
     case refreshWeather
     case signOut
+    /// Shows or hides the assistant beside the screen (Mac).
+    case toggleAssistant
 
     /// Everything but signing out touches the rider's own plan, rides or location, so it needs an account.
     var isPersonal: Bool { self != .signOut }

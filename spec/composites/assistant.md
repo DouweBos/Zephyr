@@ -5,7 +5,7 @@ Claude as a coach beside every screen on the Mac: it reads the rider's plan, rid
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Settings and onboarding](settings-onboarding.md), [Replanning](../engine/replanning.md)<br>
-**Used by:** [Settings and onboarding](settings-onboarding.md)
+**Used by:** [Settings and onboarding](settings-onboarding.md), [App shell](app-shell.md)
 
 ## Anatomy
 
@@ -18,6 +18,14 @@ Status: observed
 ### Tools
 
 4. **Zephyr's tools**, which Claude calls while it answers. Reads: today (sessions, readiness with every factor, form), the plan by week with each session's note and any swap or move, one session with its steps in watts and zones, why the plan changed (the last replan and every changed session), rides and one ride's stats, laps and bests, fitness, fatigue and form with the forecast, FTP with its estimate and prediction, power and heart-rate zones, the rider's profile, workout search and one workout, and the routes. Actions: ease the next days, ride a session indoors, another workout like it, swap for a library workout, move a session to another day this week, skip a session, schedule a workout on a day, and open something in Zephyr.
+
+### Panel
+
+5. **Docked panel:** a full-height panel on the right of every screen behind a draggable hairline, toggled from the toolbar's sparkles button, View › Show Assistant or ⌃⌘A.
+6. **Tabs:** a chip per open chat (a dot for running or a problem, its first question as the name, a close button), then Chat History (a searchable popover of saved chats, each deletable) and New Chat.
+7. **Greeting** (an empty chat): what Claude can do, four questions to start from, and a hint about `@` and `/`.
+8. **Transcript:** the rider's messages on the right, Claude's answers as Markdown with their links, each tool call as one line ("Reading your plan", then "Read your plan", with a tick, a cross, or a raised hand while it waits for the rider's yes) that expands to its result, a change row with Undo under every plan change, and a quiet time and cost footer per turn.
+9. **Composer:** follow-up chips above it while empty, the `/` menu while a command is typed, messages queued behind a running turn, the field with Send (or Stop while Claude answers), and a footnote naming the Claude account and model.
 
 ## States
 
@@ -33,6 +41,24 @@ Status: observed
 | Signing in | The sheet: starting, then "Finish signing in in your browser" with Open Sign-In Page, then checking the account |
 | Signed in | "Signed in · email · plan" and Done |
 | Sign-in failed or cancelled | The CLI's last lines, Try Again |
+
+### Panel
+
+| State | What shows |
+| ----- | ---------- |
+| Signed out of Zephyr | No panel and no toggle |
+| Hidden | The screen alone; the toolbar's toggle off |
+| Riding in Zephyr Ride | No panel, so the world has the window; it comes back after the ride |
+| Empty chat | The greeting |
+| Claude answering | The tab's dot in the accent, a spinner under the transcript, Stop instead of Send |
+| A plan change done | Its change row with Undo |
+| A plan change undone | The row struck through, "Undone: …" |
+| A destructive action asked for | The tool line with a raised hand; Claude asks the rider in one line |
+| No Claude account | A banner: add one, never the Mac's own login, with Add Account |
+| An account to sign in again | A banner with Sign In |
+| Limit reached | A banner to try later or switch accounts |
+| No CLI in this build | A banner saying so |
+| A turn failed | A banner with the error |
 
 ## Rules
 
@@ -50,10 +76,19 @@ Status: observed
 
 - [Mac] Given Zephyr's tools, when Claude lists or calls them, then they answer over JSON-RPC on a loopback port, only with the run's own bearer token. test `AssistantMCPTests.swift#theDispatcherListsAndCallsToolsOverJSONRPC`, test `AssistantMCPTests.swift#onlyRequestsWithTheTokenReachTheTools`
 - [Mac] Given the mock rider, when Claude calls any read, then it answers from the rider's own plan, rides and fitness. test `ZephyrToolsTests.swift#everyReadAnswersFromTheRidersStores`
-- [Mac] Given a plan action, when Claude calls it, then it goes through Zephyr's planner like the app's own buttons, says what changed with the planner's warnings, and returns a change the rider can undo. test `ZephyrToolsTests.swift#skippingWaitsForTheRidersYesThenUndoes`
+- [Mac] Given a plan action, when Claude calls it, then it goes through Zephyr's planner like the app's own buttons, says what changed with the planner's warnings, and returns a change the rider can undo. test `ZephyrToolsTests.swift#skippingWaitsForTheRidersYesThenUndoes`, test `AssistantChatTests.swift#aPlanChangeGoesThroughThePlannerAndUndoPutsItBack`
 - [Mac] Given a destructive action (ease the next days, skip), when Claude calls it, then nothing changes until the rider says yes in their next message; Claude can't confirm its own question. test `ZephyrToolsTests.swift#skippingWaitsForTheRidersYesThenUndoes`, test `AssistantMCPTests.swift#aChangeUndoesOnceAndADestructiveOneWaitsForTheRidersNextMessage`
 - [Mac] Given a move, when the session is a hard one, then it never lands next to another hard day, in the past or in another week. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne`
 - [Mac] Given the rider is signed out of Zephyr, when Claude calls a tool, then there's nothing to read or change. test `ZephyrToolsTests.swift#signedOutThereIsNothingToReadAndOpeningGoesThroughTheSession`
+
+### Panel
+
+- [Mac] Given a question, when it's sent, then the turn streams into the transcript: its tool calls, then the answer with its links, then follow-up suggestions. test `AssistantChatTests.swift#aQuestionRunsTheScriptThroughTheRealToolsAndLinksTodaysSession`, preview `Assistant transcript`
+- [Mac] Given no Claude account, when the rider asks, then the chat asks for one and nothing runs. test `AssistantChatTests.swift#withoutAnAccountTheChatAsksForOneAndNeverRuns`, preview `Assistant panel, no account`
+- [Mac] Given a chat, when it changes, then it's saved in the rider's Claude folder, and reopening it resumes its Claude session only under the account it ran as. test `AssistantChatTests.swift#chatsSaveAndReopenResumingOnlyUnderTheSameAccount`
+- [Mac] Given the panel, when it's open, then it sits beside the screen at the width it was left at, and the screen keeps at least its minimum width. preview `Docked panel split`, test `AssistantChatTests.swift#thePanelSitsBesideAScreen`
+- [Mac] Given an empty chat, when it shows, then the greeting offers questions to start from. preview `Assistant panel`
+- [Mac] Given the system prompt, when a run starts, then it frames Claude as the rider's coach working through Zephyr's tools, with the engine's rules for load, FTP, zones, periodization, the week planner, replanning, readiness and weather. test `AssistantChatKitTests.swift#slashCommandsExpandOrActLocallyAndFollowUpsAreCleaned`
 
 ## Interactions
 
@@ -63,14 +98,24 @@ Status: observed
 - [Mac] Given an account, when the user picks Remove, then Zephyr signs it out of the CLI and deletes its folder and chats. test `ClaudeAccountsTests.swift#theFirstAccountRunsTheAssistantAndRemovingItTakesItsFolder`
 - [Mac] Given the mock, when the user adds an account, then a fixture account appears without running the CLI. test `AssistantSettingsTests.swift#theMockAddsAFixtureAccountWithoutTheCLI`
 
+### Panel
+
+- [Mac] Given any screen, when the user clicks the toolbar's sparkles, picks View › Show Assistant or presses ⌃⌘A, then the panel shows or hides. test `AssistantChatTests.swift#theToolbarToggleShowsAndHidesThePanel`
+- [Mac] Given the hairline, when the user drags it, then the panel resizes and keeps that width. preview `Docked panel split`
+- [Mac] Given a plan change in the transcript, when the user clicks Undo, then the plan is as it was. test `AssistantChatTests.swift#aPlanChangeGoesThroughThePlannerAndUndoPutsItBack`
+- [Mac] Given the composer, when the user types `/`, then the commands show (today, why, week, tired, find, ftp, clear, model); `/clear` starts a new chat and `/model` switches the model without reaching Claude. test `AssistantChatTests.swift#slashCommandsActInZephyrAndTabsComeAndGo`, preview `Slash commands`
+- [Mac] Given follow-up chips, when the user picks one or presses Tab in an empty composer, then it fills the composer and isn't sent. preview `Assistant composer`
+- [Mac] Given Chat History, when the user picks a chat, then it opens in its tab or a new one. preview `Assistant tabs`
+- [Mac] Given a turn running, when the user sends another message, then it waits under the composer and goes once the turn ends; Stop ends the turn and keeps the queue. test `AssistantChatTests.swift#aMessageSentDuringATurnWaitsForIt`
+
 ## Platform notes
 
 Status: observed
 
 - **iPhone:** no assistant: the CLI runs only on the Mac, and a phone has no place for it. Nothing the assistant does is iPhone-specific; plan changes it makes sync like any other.
-- **Accounts per rider:** a Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder; switching rider stops their tool server, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
+- **Accounts per rider:** a Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder, with their chats and panel width; switching rider stops the last rider's chats, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
 - **No cloud model:** nothing goes through Zephyr's Worker; the CLI talks to Anthropic as the rider's own account.
-- **Mock:** `-ZephyrMock` never runs the CLI: it starts with a fixture account (`-ZephyrClaudeAccount NO` for none) and adding one adds another fixture account.
+- **Mock:** `-ZephyrMock` never runs the CLI: it starts with a fixture account (`-ZephyrClaudeAccount NO` for none) and adding one adds another fixture account. Turns replay a script that calls Zephyr's real tools on the fixture rider, so cards, changes and Undo all work offline.
 - **The planner decides:** the assistant never edits the plan itself; every change is one of the app's own plan commands, so the planner's rules (no hard days back to back, enough time on the day) hold for it too.
 - **Debug:** a build without `scripts/fetch-claude.sh` can run another CLI with `-ZephyrClaudeCLI <path>`.
 
@@ -92,3 +137,4 @@ Status: observed
 
 - Mac: `app/Zephyr/Zephyr/Assistant/AssistantController.swift`, `app/Zephyr/Zephyr/Assistant/ClaudeLoginSession.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeAccountsSection.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeLoginSheet.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/ClaudeEnvironment.swift`, `scripts/fetch-claude.sh`
 - Tools: `app/Zephyr/Zephyr/Assistant/ZephyrTools.swift`, `app/Zephyr/Zephyr/Assistant/ZephyrToolCatalog.swift`, `app/Zephyr/Zephyr/Assistant/MCPServer.swift`, `app/Zephyr/Zephyr/Domain/AppSession+PlanCommands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/MCPDispatcher.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
+- Panel: `app/Zephyr/Zephyr/Assistant/AssistantViewModel.swift`, `app/Zephyr/Zephyr/Assistant/AssistantTabs.swift`, `app/Zephyr/Zephyr/Views/Assistant/AssistantPanel.swift`, `app/Zephyr/Zephyr/Views/Assistant/DockedPanelSplit.swift`, `app/Zephyr/Zephyr/Mocks/MockAssistantScript.swift`

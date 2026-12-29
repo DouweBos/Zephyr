@@ -30,12 +30,34 @@ final class AssistantController {
     @ObservationIgnored private(set) var tools: ZephyrTools?
     /// The mock never runs the CLI: turns replay a script, and adding an account adds a fixture one.
     let isMock: Bool
+    /// Panel and model choices; the mock keeps them for the run only.
+    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private var tabsStorage: AssistantTabs?
+    /// How long the mock's script waits between lines, so a turn reads as streaming; tests set it to zero.
+    @ObservationIgnored var scriptPause: Duration = .milliseconds(250)
+
+    /// Whether the panel is docked beside the screen, remembered between launches.
+    var isPanelOpen: Bool { didSet { defaults?.set(isPanelOpen, forKey: Key.panelOpen) } }
+    /// The panel's width, remembered between launches.
+    var panelWidth: Double { didSet { defaults?.set(panelWidth, forKey: Key.panelWidth) } }
+    /// The model chats run on, set with `/model`.
+    var model: String { didSet { defaults?.set(model, forKey: Key.model) } }
+
+    private enum Key {
+        static let panelOpen = "assistant.panelOpen"
+        static let panelWidth = "assistant.panelWidth"
+        static let model = "assistant.model"
+    }
 
     enum LoginOrigin { case settings, onboarding, panel }
 
-    init(root: URL, isMock: Bool) {
+    init(root: URL, isMock: Bool, defaults: UserDefaults? = .standard) {
         store = ClaudeAccountStore(root: root)
         self.isMock = isMock
+        self.defaults = isMock ? nil : defaults
+        isPanelOpen = self.defaults?.bool(forKey: Key.panelOpen) ?? false
+        panelWidth = self.defaults?.object(forKey: Key.panelWidth) as? Double ?? 400
+        model = self.defaults?.string(forKey: Key.model) ?? "sonnet"
         reloadAccounts()
         if !isMock { locateCLI() }
     }
@@ -57,6 +79,23 @@ final class AssistantController {
                                               subscriptionType: "max")
 
     var hasAccount: Bool { activeAccount != nil }
+
+    /// The rider's chats, saved under their Claude folder (in memory for the mock).
+    var tabs: AssistantTabs {
+        if let tabsStorage { return tabsStorage }
+        let folder = isMock ? nil : store.environment.root.appendingPathComponent("Chats")
+        let made = AssistantTabs(claude: self, store: AssistantHistoryStore(folder: folder))
+        tabsStorage = made
+        return made
+    }
+
+    /// The mock's stand-in for the CLI, answering from a script through the real tools.
+    func scripted() -> ScriptedClaude {
+        ScriptedClaude(tools: try? makeTools(), suggestions: MockAssistantScript.followUps,
+                       pause: scriptPause) { [weak self] prompt, turn in
+            MockAssistantScript.lines(for: prompt, turn: turn, app: self?.app)
+        }
+    }
 
     // MARK: CLI
 
@@ -197,8 +236,9 @@ final class AssistantController {
         server = nil
     }
 
-    /// Stops everything running for this rider: a sign-in in flight and the tool server.
+    /// Stops everything running for this rider: chats, a sign-in in flight and the tool server.
     func shutDown() {
+        tabsStorage?.conversations.forEach { $0.stop() }
         login?.cancel()
         stopServer()
     }

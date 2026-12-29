@@ -27,7 +27,13 @@ struct RootView: View {
                 #if os(iOS)
                 tabs
                 #else
-                sidebar
+                DockedPanelSplit(showsPanel: showsAssistant,
+                                 width: Binding(get: { app.assistant.panelWidth }, set: { app.assistant.panelWidth = $0 })) {
+                    sidebar
+                } panel: {
+                    AssistantPanel()
+                }
+                .animation(.snappy, value: showsAssistant)
                 #endif
             }
         }
@@ -85,6 +91,23 @@ struct RootView: View {
             content(for: app.selectedTab)
         }
         .onChange(of: app.zephyrRide != nil, initial: true) { _, riding in foldSidebar(riding) }
+        .toolbar {
+            if app.isSignedIn {
+                ToolbarItem(placement: .primaryAction) {
+                    Toggle(isOn: Binding(get: { app.assistant.isPanelOpen }, set: { _ in app.perform(.toggleAssistant) })) {
+                        Label("Assistant", systemImage: "sparkles")
+                    }
+                    .toggleStyle(.button)
+                    .labelStyle(.iconOnly)
+                    .help(app.assistant.isPanelOpen ? "Hide Assistant (⌃⌘A)" : "Show Assistant (⌃⌘A)")
+                }
+            }
+        }
+    }
+
+    /// Docked beside every screen once signed in; Zephyr Ride's world takes the whole window.
+    private var showsAssistant: Bool {
+        app.isSignedIn && app.assistant.isPanelOpen && app.zephyrRide == nil
     }
 
     /// Who rides now, at the sidebar's foot; absent outside the multi-rider host (previews of a lone session).

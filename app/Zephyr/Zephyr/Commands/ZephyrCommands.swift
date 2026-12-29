@@ -41,6 +41,9 @@ struct ZephyrCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }
             Divider()
+            Button(app.assistant.isPanelOpen ? "Hide Assistant" : "Show Assistant") { app.perform(.toggleAssistant) }
+                .keyboardShortcut("a", modifiers: [.command, .control])
+            Divider()
         }
     }
 
