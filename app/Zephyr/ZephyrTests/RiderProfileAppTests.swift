@@ -33,11 +33,14 @@ struct RiderProfileAppTests {
         #expect((training.riderProfile.score(.map)?.rawScore ?? 0) > mens)
     }
 
-    @Test func aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest() {
+    @Test func aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest() throws {
         let training = AppSession.mock().training
         #expect(training.riderProfile.score(.ftp)?.isHandSet == false)
+        // The mock's clock is the real one, so the stamp falls between two reads of it.
+        let before = training.now()
         training.updateProfile { $0.ftpOverride = 333 }
-        #expect(training.profile.ftpSetAt == training.now())
+        let stamp = try #require(training.profile.ftpSetAt)
+        #expect(stamp >= before && stamp <= training.now())
         #expect(training.riderProfile.score(.ftp)?.watts == 333 && training.riderProfile.score(.ftp)?.isHandSet == true)
         training.updateProfile { $0.ftpOverride = nil }
         #expect(training.profile.ftpSetAt == nil && training.riderProfile.score(.ftp)?.isHandSet == false)

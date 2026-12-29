@@ -15,7 +15,8 @@ struct MinimapGroundTests {
 
     @Test func aTileLandingOffTheMainActorBumpsTheGroundRevision() async throws {
         let key = freshKey(), before = MinimapTiles.revision.count
-        let deadline = Date.now.addingTimeInterval(60)
+        // Generous: with the whole suite drawing at once, the painters and the main actor are slow to come round.
+        let deadline = Date.now.addingTimeInterval(300)
         // A few tiles paint at a time; asked again each beat, as a redraw would, until this one's turn comes.
         while MinimapTiles.images[key] == nil, Date.now < deadline {
             _ = MinimapTiles.tiles([key])
