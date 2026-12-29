@@ -1,6 +1,7 @@
 //! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
 //!
 //!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>] [--standing s] [--sprint s]
+//!                 [--atmosphere <file.zwl[.gz]>]
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -16,11 +17,14 @@ struct Args {
     assets: Option<PathBuf>,
     /// Every dressed rider held out of the saddle and sprinting by these, 0 to 1.
     pose: Option<(f32, f32)>,
+    /// Fed after the recording, as Godot's --atmosphere= lays an hour and weather over a replay.
+    atmosphere: Option<PathBuf>,
 }
 
 fn args() -> Result<Args, String> {
     let mut rest = std::env::args().skip(1);
     let (mut positional, mut size, mut gl, mut assets, mut pose) = (Vec::new(), (1920, 1080), false, None, None::<(f32, f32)>);
+    let mut atmosphere = None;
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -35,12 +39,13 @@ fn args() -> Result<Args, String> {
                 if arg == "--standing" { p.0 = v } else { p.1 = v }
             }
             "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
+            "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
-        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl]")?;
-    Ok(Args { recording, out, size, gl, assets, pose })
+        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>]")?;
+    Ok(Args { recording, out, size, gl, assets, pose, atmosphere })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -62,6 +67,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = zwl::read_recording(&args.recording)?;
     let mut reader = zwl::Reader::new();
     reader.feed(&bytes);
+    if let Some(path) = &args.atmosphere {
+        reader.feed(&zwl::read_recording(path)?);
+    }
     let mut scene = render::Scene::default();
     scene.pose_override = args.pose;
     if let Some(dir) = &args.assets {

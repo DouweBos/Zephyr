@@ -8,6 +8,8 @@ struct Post {
     params: vec4<f32>,
     // xy this frame's jitter in render pixels
     jitter: vec4<f32>,
+    // x rain, y daylight, z time in seconds, w the wind across the view
+    weather: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -70,6 +72,13 @@ fn history_sample(uv: vec2<f32>) -> vec3<f32> {
     return max(c / weight, vec3<f32>(0.0));
 }
 
+// Zero for non-finite values: one NaN fragment otherwise spreads through history and bloom into a black block.
+// Tested on the bits, since Metal's fast math folds `x != x` away.
+fn finite(c: vec3<f32>) -> vec3<f32> {
+    let bad = (bitcast<vec3<u32>>(c) & vec3<u32>(0x7f800000u)) == vec3<u32>(0x7f800000u);
+    return select(c, vec3<f32>(0.0), bad);
+}
+
 @fragment
 fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     let render = post.sizes.xy;
@@ -85,7 +94,7 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = clamp(base + vec2<i32>(x, y), vec2<i32>(0), limit);
-            let c = to_ycocg(soft(textureLoad(scene, at, 0).rgb));
+            let c = to_ycocg(soft(finite(textureLoad(scene, at, 0).rgb)));
             m1 += c;
             m2 += c * c;
             let d = length(vec2<f32>(at) - src);
@@ -98,13 +107,13 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     }
     let mean = m1 / 9.0;
     let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3<f32>(0.0)));
-    let motion = textureLoad(motion_tex, nearest, 0).xy;
+    let motion = finite(vec3<f32>(textureLoad(motion_tex, nearest, 0).xy, 0.0)).xy;
     let previous = in.uv - motion;
     var weight = post.params.x;
     if (any(previous < vec2<f32>(0.0)) || any(previous > vec2<f32>(1.0))) {
         weight = 0.0;
     }
-    let past = to_ycocg(soft(history_sample(previous)));
+    let past = to_ycocg(soft(finite(history_sample(previous))));
     let clipped = clamp(past, mean - sigma * 1.25, mean + sigma * 1.25);
     // Upscaling: an output pixel far from any render sample leans on history more.
     let coverage = clamp(1.0 - best, 0.25, 1.0);
@@ -150,9 +159,20 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
     return b * rrt;
 }
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/effects/tonemap.glsl
+// Godot's ACES: its exposure bias of 1.8 on the colour and on the white point, the white through the curve alone.
 fn tonemap(c: vec3<f32>) -> vec3<f32> {
-    let white = 6.0;
-    return clamp(aces(c) / aces(vec3<f32>(white)), vec3<f32>(0.0), vec3<f32>(1.0));
+    let w = 6.0 * 1.8;
+    let white = (w * (w + 0.0245786) - 0.000090537) / (w * (0.983729 * w + 0.4329510) + 0.238081);
+    return clamp(aces(c * 1.8) / white, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // Zephyr World's grade (stylized.gd `graded`), in display space after the tonemap.
@@ -174,20 +194,43 @@ fn grade(c: vec3<f32>) -> vec3<f32> {
 
 @group(0) @binding(5) var bloom: texture_2d<f32>;
 
-fn to_srgb(c: vec3<f32>) -> vec3<f32> {
-    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+fn rain_hash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
-fn to_linear(c: vec3<f32>) -> vec3<f32> {
-    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+// Falling rain (atmosphere.gd's streaks): faint thin streaks in three depths, leaning with the wind, drawn after the
+// temporal resolve so they don't smear. How much of the pixel a streak covers.
+fn rain_streaks(uv: vec2<f32>) -> f32 {
+    let aspect = post.sizes.z / post.sizes.w;
+    var cover = 0.0;
+    for (var i = 0; i < 3; i++) {
+        let depth = f32(i);
+        let cells = vec2<f32>(90.0, 7.0) * (1.0 + depth * 0.8);
+        var p = vec2<f32>(uv.x * aspect, uv.y);
+        p.x += p.y * clamp(post.weather.w * 0.03, -0.3, 0.3);
+        p.y -= post.weather.z * (1.6 - depth * 0.35);
+        let q = p * cells;
+        let cell = floor(q);
+        let f = fract(q);
+        let h = rain_hash(cell + depth * 17.0);
+        let x = 0.15 + 0.7 * fract(h * 13.7);
+        let width = (0.9 + depth * 0.2) * cells.x / post.sizes.w;
+        let along = smoothstep(0.0, 0.2, f.y) * smoothstep(0.75, 0.45, f.y + fract(h * 7.3) * 0.25);
+        cover += step(0.6, h) * (1.0 - smoothstep(0.0, width, abs(f.x - x))) * along * (0.9 - depth * 0.25);
+    }
+    return clamp(cover, 0.0, 1.0);
 }
 
 @fragment
 fn fs_output(in: Screen) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(scene, clamp_sampler, in.uv, 0.0).rgb;
     c += textureSampleLevel(bloom, clamp_sampler, in.uv, 0.0).rgb * post.params.z;
-    // Godot grades display values (its LUT sits after the sRGB encode); the target encodes again on write.
-    c = to_linear(grade(to_srgb(tonemap(c * post.params.y))));
+    if (post.weather.x > 0.03) {
+        // Unshaded pale streaks, darkened toward night; Godot's are a centimetre wide, so most cover a pixel thinly.
+        let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
+        c = mix(c, streak, rain_streaks(in.uv) * 0.07 * clamp(post.weather.x, 0.0, 1.0));
+    }
+    c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y))));
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
     c *= mix(1.0, 0.79, smoothstep(0.55, 1.0, r));

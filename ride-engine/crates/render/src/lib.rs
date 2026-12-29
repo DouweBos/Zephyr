@@ -7,15 +7,17 @@ mod ao;
 mod batch;
 mod draw;
 pub mod dressing;
+pub mod atmosphere;
 pub mod mesh;
 mod post;
 pub mod scene;
 mod shadow;
+mod sky;
 mod targets;
 mod textures;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4Swizzles};
+use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
 use wgpu::util::DeviceExt;
 
 use draw::Frustum;
@@ -45,6 +47,11 @@ struct Globals {
     shadow: [f32; 4],
     wind: [f32; 4],
     view: [f32; 4],
+    sky_sunward: [f32; 4],
+    fog: [f32; 4],
+    fog_params: [f32; 4],
+    air: [f32; 4],
+    weather: [f32; 4],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -64,6 +71,23 @@ pub struct Look {
     pub ao_radius: f32,
     pub ao_intensity: f32,
     pub ao_power: f32,
+    /// Toward the key light (sun or moon) when the atmosphere moves it; otherwise the scene's sun stands.
+    pub sun_direction: Option<Vec3>,
+    pub sky_sunward: Vec3,
+    pub fog_color: Vec3,
+    pub aerial: f32,
+    pub sun_scatter: f32,
+    pub air_color: Vec3,
+    pub air_density: f32,
+    pub air_length: f32,
+    pub air_anisotropy: f32,
+    /// x street lamps lit, y daylight, z cloud cover, w fog.
+    pub weather: Vec4,
+    pub wetness: f32,
+    pub rain: f32,
+    /// xy downwind, z plants' sway strength, w wind speed in m/s.
+    pub wind: Vec4,
+    pub sky: atmosphere::SkyUniform,
 }
 
 impl Default for Look {
@@ -85,6 +109,20 @@ impl Default for Look {
             ao_radius: 1.0,
             ao_intensity: 3.4,
             ao_power: 1.8,
+            sun_direction: None,
+            sky_sunward: Vec3::new(1.3, 1.3, 1.3),
+            fog_color: Vec3::new(1.0, 1.15, 1.3),
+            aerial: 0.35,
+            sun_scatter: 0.22,
+            air_color: Vec3::new(1.0, 0.93, 0.82),
+            air_density: 0.0016,
+            air_length: 160.0,
+            air_anisotropy: 0.45,
+            weather: Vec4::new(0.0, 1.0, 0.12, 0.0),
+            wetness: 0.0,
+            rain: 0.0,
+            wind: Vec4::new(1.0, 0.0, 0.85, 2.5),
+            sky: Default::default(),
         }
     }
 }
@@ -102,7 +140,7 @@ pub struct Renderer {
     /// The share of the output's size the scene renders at, 0.5–1; the temporal resolve upsamples the rest.
     pub render_scale: f32,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,
-    sky: wgpu::RenderPipeline,
+    sky: sky::Sky,
     shadow_pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     globals: wgpu::Buffer,
@@ -156,7 +194,6 @@ impl Renderer {
         ]
         .join("\n");
         let surfaces_module = module("surfaces", &surfaces_source);
-        let sky_module = module("sky", include_str!("shaders/sky.wgsl"));
         let float = wgpu::TextureSampleType::Float { filterable: true };
         let d2 = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -217,7 +254,7 @@ impl Renderer {
                 (m, p)
             })
             .collect();
-        let sky = scene_pipeline("sky", &sky_module, "vs_sky", "fs_sky", &[], false, wgpu::CompareFunction::Always);
+        let sky = sky::Sky::new(device, queue, &layout, common);
 
         let shadows = shadow::Shadows::new(device);
         let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -386,8 +423,11 @@ impl Renderer {
         };
         self.previous = Some((clip_from_world, eye));
 
+        // The hour and weather from the link, or the afternoon Zephyr World starts on.
+        self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
         let look = self.look;
-        let cascades = shadow::cascades(scene.camera.transform, fov, aspect, scene.sun);
+        let sun = look.sun_direction.unwrap_or(scene.sun);
+        let cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),
             clip_from_world: clip_from_world.to_cols_array_2d(),
@@ -395,16 +435,28 @@ impl Renderer {
             world_from_clip: clip_from_world.inverse().to_cols_array_2d(),
             shadow_from_world: cascades.map(|m| m.to_cols_array_2d()),
             camera: eye.extend(scene.sea_level).to_array(),
-            sun: scene.sun.extend(look.sun_energy).to_array(),
+            sun: sun.extend(look.sun_energy).to_array(),
             sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
             ambient: look.ambient.extend(look.exposure).to_array(),
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
             sky_horizon: look.sky_horizon.extend(1.0).to_array(),
-            haze: [look.haze_density, look.haze_falloff, 0.0, 0.0],
+            haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
-            wind: [1.0, 0.0, 0.3, 0.0],
+            wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
+            sky_sunward: look.sky_sunward.extend(0.0).to_array(),
+            fog: look.fog_color.extend(look.aerial).to_array(),
+            fog_params: [look.sun_scatter, look.air_density, look.air_length, look.air_anisotropy],
+            air: look.air_color.extend(0.0).to_array(),
+            weather: look.weather.to_array(),
         };
+        let mut sky = look.sky;
+        let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);
+        sky.drift[0] = dx;
+        sky.drift[1] = dy;
+        sky.drift[2] = fov / render.1 as f32;
+        sky.moon_light[3] = (self.frame % 64) as f32;
+        queue.write_buffer(&self.sky.uniform, 0, bytemuck::bytes_of(&sky));
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         for (buffer, m) in self.shadows.uniforms.iter().zip(&cascades) {
             queue.write_buffer(buffer, 0, bytemuck::bytes_of(&m.to_cols_array_2d()));
@@ -468,8 +520,6 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &bind_group, &[]);
-            pass.set_pipeline(&self.sky);
-            pass.draw(0..3, 0..1);
             let surfaces = &self.surfaces;
             let select = |pass: &mut wgpu::RenderPass<'_>, m: Material| {
                 let (_, pipeline) = surfaces.iter().find(|(s, _)| *s == m).unwrap();
@@ -481,6 +531,10 @@ impl Renderer {
             if let Some(dressing) = &self.dressing {
                 dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
             }
+            // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
+            pass.set_pipeline(&self.sky.pipeline);
+            pass.set_bind_group(1, &self.sky.bind_group, &[]);
+            pass.draw(0..3, 0..1);
         }
 
         let view_projection = Mat4::from_translation(offset) * projection;
@@ -499,6 +553,7 @@ impl Renderer {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
             jitter: [jitter.0, jitter.1, 0.0, 0.0],
+            weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
         self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view);
         queue.submit([encoder.finish()]);

@@ -143,7 +143,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // Sampled a mip or two soft: the leaves merge into clusters with clean edges, sharpening up close.
     let c = textureSampleBias(tex0, mat_sampler, in.uv, select(0.75, mix(2.0, 0.6, near_leaf), crown));
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
-    let facing = abs(dot(normalize(cross(dpdx(in.world), dpdy(in.world))), eye_to / max(dist, 1e-3)));
+    let fn_ = cross(dpdx(in.world), dpdy(in.world)); let facing = abs(dot(fn_ * inverseSqrt(max(dot(fn_, fn_), 1e-20)), eye_to / max(dist, 1e-3)));
     let t = ign(in.clip.xy, g.sun_color.w);
     if (t < in.lod.x || t >= in.lod.y || t > smoothstep(0.8, 2.4, dist)) {
         discard;

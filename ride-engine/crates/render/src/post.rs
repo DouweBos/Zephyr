@@ -11,6 +11,8 @@ pub struct PostUniform {
     pub sizes: [f32; 4],
     pub params: [f32; 4],
     pub jitter: [f32; 4],
+    /// x rain, y daylight, z time in seconds, w the wind across the view
+    pub weather: [f32; 4],
 }
 
 pub struct Post {
