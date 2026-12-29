@@ -7,12 +7,13 @@ import ZephyrKit
 /// target, a dropout falls back to the trainer, and the ride is saved with its power source.
 @MainActor
 struct SensorRideTests {
+    /// Steps by hand on the mock's own clock; seeded trainers ride the same noise every run.
     private func step(_ trainer: MockTrainer, seconds: Int) {
         for _ in 0..<(seconds * 2) { trainer.step() }
     }
 
     @Test func powerMatchHoldsThePowerMeterOnTheErgTarget() {
-        let trainer = MockTrainer(connected: true, sensors: true)
+        let trainer = MockTrainer(connected: true, sensors: true, seed: 7)
         step(trainer, seconds: 5)
         trainer.setTargetPower(200)
         step(trainer, seconds: 90)
@@ -37,7 +38,7 @@ struct SensorRideTests {
     }
 
     @Test func powerMatchPausesThroughRepsOfThirtySecondsOrLess() throws {
-        let trainer = MockTrainer(connected: true, sensors: true)
+        let trainer = MockTrainer(connected: true, sensors: true, seed: 7)
         step(trainer, seconds: 5)
         trainer.setTargetPower(200)
         step(trainer, seconds: 90)

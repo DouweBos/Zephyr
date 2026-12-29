@@ -172,6 +172,10 @@ struct RideSensorsTests {
     _ = sensors.setTarget(200, at: 0)
     ride(&sensors, from: 0, seconds: 40, meter: 140, trainerReads: 200.0 / 140)
     #expect(sensors.resend(at: 39) == 230, "60 W off is capped at 15% of the target")
+    // The quiet meter's last reading, still inside the dropout window, teaches nothing beside the trainer riding on.
+    let learned = sensors.match.offset
+    for time in [40.5, 41.5, 42.5] { sensors.trainer(power: 260, cadence: 90, at: time) }
+    #expect(sensors.match.offset == learned)
     // The meter drops out: the plain target goes back at once and ride power is the trainer's.
     sensors.trainer(power: 200, cadence: 90, at: 43.5)
     #expect(!sensors.matches(at: 43.5))

@@ -42,6 +42,8 @@ final class MockTrainer: TrainerControlling {
     @ObservationIgnored private(set) var clock: TimeInterval = 0
     @ObservationIgnored private var trainerPower = 0.0
     @ObservationIgnored private var crank = CrankEvent(revolutions: 0, eventTime: 0)
+    /// The rider's noise; a test passes a seed to ride the same numbers every run.
+    @ObservationIgnored private var noise: SeededRandom
     /// Off, the power meter stops sending (a flat battery), as `meter off` in a ride script.
     @ObservationIgnored var meterSends = true
     @ObservationIgnored private var preferences: UserDefaults?
@@ -50,7 +52,8 @@ final class MockTrainer: TrainerControlling {
     @ObservationIgnored private let memory: UserDefaults?
 
     init(connected: Bool = false, sensors: Bool = false, usesPowerMeter: Bool = true, roadFeel: Bool = false,
-         memory: UserDefaults? = nil) {
+         memory: UserDefaults? = nil, seed: UInt64 = .random(in: .min ... .max)) {
+        noise = SeededRandom(seed: seed)
         supportsRoadFeel = roadFeel
         self.memory = memory
         self.sensors.usesPowerMeter = usesPowerMeter
@@ -129,7 +132,8 @@ final class MockTrainer: TrainerControlling {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500 / LaunchOptions.rideSpeed))
-                self?.step()
+                guard let self else { return }
+                self.step()
             }
         }
     }
@@ -230,8 +234,8 @@ final class MockTrainer: TrainerControlling {
     func step() {
         clock += 0.5
         let goal = Double(trainerTarget ?? Int(baseWatts + (grade ?? 0) * 1500))
-        trainerPower = max(0, trainerPower + (goal - trainerPower) * 0.35 + Double.random(in: -8...8))
-        let rpm = 88 + Double.random(in: -3...3)
+        trainerPower = max(0, trainerPower + (goal - trainerPower) * 0.35 + Double.random(in: -8...8, using: &noise))
+        let rpm = 88 + Double.random(in: -3...3, using: &noise)
         sensors.trainer(power: trainerPower.rounded(), cadence: rpm.rounded(), at: clock)
         // One crank turn a report, timed at the cadence ridden.
         crank = CrankEvent(revolutions: crank.revolutions &+ 1, eventTime: crank.eventTime &+ UInt16((60 / rpm * 1024).rounded()))

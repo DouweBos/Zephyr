@@ -36,6 +36,9 @@ nonisolated public struct RideSensors: Hashable, Sendable {
 
   /// A sensor silent this long has dropped out; its role falls back to the next source.
   public static let staleAfterS = 3.0
+  /// Power match learns only from a trainer and meter reading this close in time: a meter going quiet keeps its last
+  /// reading fresh for the dropout window, and pairing it with the trainer still riding would teach a wrong offset.
+  public static let pairS = 1.0
   /// A corrected target is resent once it moves this much.
   public static let resendStepW = 2
 
@@ -138,7 +141,8 @@ nonisolated public struct RideSensors: Hashable, Sendable {
   }
 
   private mutating func learn(at time: TimeInterval) {
-    guard !matchPaused, let trainer = fresh(trainerPower, at: time), let meter = fresh(meterPower, at: time) else { return }
+    guard !matchPaused, let trainerPower, let meterPower, abs(trainerPower.at - meterPower.at) <= Self.pairS,
+          let trainer = fresh(trainerPower, at: time), let meter = fresh(meterPower, at: time) else { return }
     match.observe(trainer: trainer, meter: meter, at: time)
   }
 
