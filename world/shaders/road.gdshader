@@ -35,6 +35,11 @@ float noise(vec2 p) {
 }
 
 #include "res://shaders/weather.gdshaderinc"
+uniform sampler2D turf_detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+vec3 turf_texture(vec2 p) {
+	vec3 t = vec3(texture(turf_detail, p / 2.2 + 0.71).r, texture(turf_detail, p / 6.0).r, texture(turf_detail, p / 23.0 + 0.37).r);
+	return smoothstep(vec3(0.28), vec3(0.72), t);
+}
 #include "res://shaders/stylized_paint.gdshaderinc"
 #include "res://shaders/stylized_light.gdshaderinc"
 
@@ -186,7 +191,7 @@ void fragment() {
 		vec2 tilt = vec2(0.0);
 		vec3 turf = verge_green;
 		if (grass > 0.0) {
-			turf = turf_paint(world_pos.xz, art_green(verge_green), dist, 1.0, 0.0, vec4(0.86, 0.8, 0.3, 0.16), tilt);
+			turf = turf_paint(world_pos.xz, art_green(verge_green), dist, 1.0, 0.0, vec4(0.86, 0.8, 0.3, 0.16), turf_texture(world_pos.xz), tilt);
 		}
 		vec3 verge = turf;
 		if (cls == 3 || cls == 4) {

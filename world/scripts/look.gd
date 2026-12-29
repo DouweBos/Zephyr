@@ -104,18 +104,42 @@ static func textured(shader_path: String, maps: Dictionary) -> ShaderMaterial:
 
 
 static func road_material() -> ShaderMaterial:
-	return textured("res://shaders/road.gdshader", {
+	var m := textured("res://shaders/road.gdshader", {
 		"asphalt_normal": "asphalt_02/asphalt_02_nor_gl_2k.jpg",
 	})
+	m.set_shader_parameter("turf_detail", turf_detail())
+	return m
 
 
 static func terrain_material() -> ShaderMaterial:
-	return textured("res://shaders/terrain.gdshader", {
+	var m := textured("res://shaders/terrain.gdshader", {
 		"grass_normal": "leafy_grass/leafy_grass_nor_gl_2k.jpg",
 		"dirt_normal": "forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
 		"rock_normal": "aerial_rocks_02/aerial_rocks_02_nor_gl_2k.jpg",
 		"sand_normal": "coast_sand_01/coast_sand_01_nor_gl_2k.jpg",
 	})
+	m.set_shader_parameter("turf_detail", turf_detail())
+	return m
+
+
+static var _turf_detail: ImageTexture
+
+
+## The turf's clumps as a tiling, mipmapped texture rather than math: sampled anisotropically, its detail holds across
+## the fields out to a hundred metres or more, where noise fading by a pixel's footprint along the view had gone flat.
+static func turf_detail() -> ImageTexture:
+	if _turf_detail == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 71
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 1.0 / 48.0
+		noise.fractal_octaves = 3
+		noise.fractal_gain = 0.55
+		var image := noise.get_seamless_image(512, 512, false, false, 0.1, true)
+		image.convert(Image.FORMAT_L8)
+		image.generate_mipmaps()
+		_turf_detail = ImageTexture.create_from_image(image)
+	return _turf_detail
 
 
 static var land_cover_image: Image

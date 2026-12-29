@@ -56,6 +56,11 @@ float noise(vec2 p) {
 float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2; }
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 #include "res://shaders/weather.gdshaderinc"
+uniform sampler2D turf_detail : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+vec3 turf_texture(vec2 p) {
+	vec3 t = vec3(texture(turf_detail, p / 2.2 + 0.71).r, texture(turf_detail, p / 6.0).r, texture(turf_detail, p / 23.0 + 0.37).r);
+	return smoothstep(vec3(0.28), vec3(0.72), t);
+}
 #include "res://shaders/stylized_paint.gdshaderinc"
 #define STYLIZED_GROUND
 #include "res://shaders/stylized_light.gdshaderinc"
@@ -268,7 +273,7 @@ void fragment() {
 	vec4 bloom = mix(vec4(0.88, 0.8, 0.28, 0.2), vec4(0.86, 0.88, 0.8, 0.2), max(pasture, shore));
 	bloom = mix(bloom, vec4(0.7, 0.58, 0.8, 0.26), clamp(alp, 0.0, 1.0) * (1.0 - tundra));
 	bloom.a *= (1.0 - dunes * 0.7) * (1.0 - polder * (1.0 - pasture) * 0.8) * (1.0 - forest);
-	vec3 painted = green > 0.0 ? turf_paint(p, art_green(color), dist, down, 0.0, bloom, tilt) : color;
+	vec3 painted = green > 0.0 ? turf_paint(p, art_green(color), dist, down, 0.0, bloom, turf_texture(p), tilt) : color;
 	vec3 brushed = green < 1.0 ? paint_strokes(color, p, pixel_metres(p)) : color;
 	color = mix(brushed, painted, green);
 	nmap = mix(nmap, normalize(vec3(tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));
