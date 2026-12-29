@@ -57,6 +57,7 @@ var queue: Array = []
 var coarse := {}
 var blade_material := ShaderMaterial.new()
 var shrubs: Array[Mesh] = []
+var hedges: Array[Mesh] = []
 var stones: Array[Mesh] = []
 var patches := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
@@ -68,6 +69,7 @@ var runs := FastNoiseLite.new()
 func _ready() -> void:
 	blade_material.shader = load("res://shaders/grass_blades.gdshader")
 	shrubs = Clumps.shrubs(4, Color(0.75, 0.85, 0.6))
+	hedges = Clumps.hedges(3, Color(0.8, 0.9, 0.62))
 	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
 	patches.seed = 31
 	patches.frequency = 0.035
@@ -639,8 +641,9 @@ func _framing(x: float, z: float, s: Array) -> float:
 	return 0.7 if region.b > 0.4 else 1.0
 
 
-## Hedgerows along the road in runs: shrubs packed shoulder to shoulder in a band just past the kept verge, taller and
-## denser where the region is hedged, found from a 4 m grid of the ground's road distance so only the band is searched.
+## Hedgerows along the road in runs, in a band just past the kept verge, found from a 4 m grid of the ground's road
+## distance so only the band is searched: clipped hedges where the region is hedged (bar some overgrown stretches),
+## wild scrub of packed shrubs elsewhere.
 func _hedges(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	for gj in int(BIG_CHUNK / 4.0):
 		for gi in int(BIG_CHUNK / 4.0):
@@ -650,6 +653,10 @@ func _hedges(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) ->
 			if c.is_empty() or absf(fmod((c[2] as Vector2).x, 100.0) - (HEDGE_BAND.x + HEDGE_BAND.y) * 0.5) > 4.5:
 				continue
 			var run := runs.get_noise_2d(cx, cz)
+			var g0 := _ground(cx, cz, rng, true)
+			if not g0.is_empty() and _framing(cx, cz, g0) >= 0.9 and detail.get_noise_2d(cx * 0.04, cz * 0.04) > -0.3:
+				_hedge_row(groups, cx, cz, rng)
+				continue
 			for k in 4:
 				var x := cx + rng.randf_range(-2.0, 2.0)
 				var z := cz + rng.randf_range(-2.0, 2.0)
@@ -666,6 +673,49 @@ func _hedges(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) ->
 				var tall := rng.randf_range(1.25, 1.7) * lerpf(0.7, 1.0, thick)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size * 1.25, size * tall, size * 1.25))
 				_add(groups, shrubs[rng.randi() % shrubs.size()], Transform3D(basis, Vector3(x, road_height(x, z, g[0]) - 0.15, z)))
+
+
+## Metres from the road's centre line a clipped hedge runs at, and how often a run breaks for a gate.
+const HEDGE_LINE := 9.7
+const GATE_CHANCE := 0.06
+
+
+## The clipped hedge segments whose middles fall in the 4 m cell round cx, cz: set along the road at HEDGE_LINE, at
+## whole multiples of a segment's length along its direction, so neighbouring cells continue one unbroken run.
+func _hedge_row(groups: Dictionary, cx: float, cz: float, rng: RandomNumberGenerator) -> void:
+	var r0 := _roadside(cx, cz)
+	var grad := Vector2(_roadside(cx + 1.5, cz) - _roadside(cx - 1.5, cz), _roadside(cx, cz + 1.5) - _roadside(cx, cz - 1.5)) / 3.0
+	# Where two roads' distances meet (a junction, a fork) the field has no clean direction: no hedge.
+	if grad.length() < 0.6:
+		return
+	var n := grad.normalized()
+	var t := Vector2(-n.y, n.x)
+	var p0 := Vector2(cx, cz) + n * (HEDGE_LINE - r0)
+	var length := Clumps.HEDGE.x
+	var s0 := p0.dot(t)
+	for k in range(floori((s0 - 4.0) / length), ceili((s0 + 4.0) / length) + 1):
+		var p := p0 + t * (k * length - s0)
+		if absf(p.x - cx) > 2.0 or absf(p.y - cz) > 2.0 or p.x - cx == 2.0 or p.y - cz == 2.0:
+			continue
+		var lane := floorf(p0.dot(n) / 40.0)
+		if runs.get_noise_2d(p.x, p.y) < -0.15 or _hash(Vector2(k, lane)) < GATE_CHANCE:
+			continue
+		var g := _ground(p.x, p.y, rng, true)
+		if g.is_empty() or g[3] < HEDGE_BAND.x or g[3] > HEDGE_BAND.y or on_tarmac(p.x, p.y, 1.6):
+			continue
+		# Where the app's ground rises into a grassy bank behind it, the bank encloses the road instead.
+		var behind := sample(p.x + n.x * 4.5, p.y + n.y * 4.5)
+		if not behind.is_empty() and float(behind[0]) - float(g[0]) > 0.9:
+			continue
+		var tall := 1.0 + 0.18 * detail.get_noise_2d(p.x * 0.05, p.y * 0.05)
+		var basis := Basis(Vector3.UP, atan2(-t.y, t.x)).scaled(Vector3(1.0, tall, 1.0))
+		var mesh := hedges[int(_hash(Vector2(k, lane + 0.5)) * hedges.size()) % hedges.size()]
+		_add(groups, mesh, Transform3D(basis, Vector3(p.x, road_height(p.x, p.y, g[0]) - 0.25, p.y)))
+
+
+func _roadside(x: float, z: float) -> float:
+	var s := sample(x, z)
+	return 99.0 if s.is_empty() else fmod((s[2] as Vector2).x, 100.0)
 
 
 ## Woods where the noise rises, lone trees and thickets elsewhere; conifers take over with height.

@@ -26,11 +26,19 @@ uniform float photo_detail = 0.5;
 // A columnar crown (a poplar's): its widest radius and the heights it runs between, in model metres; x 0 for a round
 // crown. Cards reaching past its lobed spindle are drawn in to it, so it reads as one soft column of leaf masses.
 uniform vec3 column = vec3(0.0);
+// A clipped hedge's half extents (along, up, across; its foot at y 0), x 0 for none: its cards take the normals of a
+// rounded box, so the run lights as flat faces and a flat top. `solid` is its opaque core, painted from the leaf
+// texture across it.
+uniform vec3 box = vec3(0.0);
+uniform bool solid = false;
 
 // The paint include wants a noise; only its art_green is used here.
 float noise(vec2 p) { return 0.5; }
 #include "res://shaders/stylized_paint.gdshaderinc"
 #define STYLIZED_CROWN crown_cards
+// A clipped hedge's face in its own shade still reads leafy green, not a black wall.
+#define CROWN_WRAP (box.x > 0.0 ? 0.9 : 0.35)
+#define CROWN_KEEP (box.x > 0.0 ? 0.5 : 0.28)
 #include "res://shaders/stylized_light.gdshaderinc"
 
 float leaf_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -86,6 +94,11 @@ void vertex() {
 	if (column.x > 0.0) {
 		out_n = column_n;
 	}
+	if (box.x > 0.0) {
+		vec3 q = (VERTEX - vec3(0.0, box.y, 0.0)) / box;
+		// Across and up only, so segments laid end to end light as one run.
+		out_n = normalize(vec3(0.0, q.y * q.y * q.y / box.y + 1e-3, q.z * q.z * q.z / box.z));
+	}
 	NORMAL = normalize(mix(NORMAL, out_n, crown_cards ? 0.85 : 0.6));
 	variety = crown_cards && bake == 0 ? tree_variety(INSTANCE_CUSTOM.xyz) : vec3(1.0);
 	lod = lod_range(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD);
@@ -101,8 +114,14 @@ void fragment() {
 	// Sampled a mip or two softer: the leaves merge into clusters with soft, clean edges, not a photo's leaf noise. Up
 	// close a crown sharpens and its masses' edges break into leaf-sized scallops, so it reads as leaf clusters.
 	float near_leaf = crown_cards && column.x == 0.0 && bake == 0 ? 1.0 - smoothstep(6.0, 28.0, length(VERTEX)) : 0.0;
-	vec4 c = texture(albedo_tex, UV, crown_cards ? mix(2.0, 0.6, near_leaf) : 0.75);
-	float a = use_alpha_tex ? texture(alpha_tex, UV, 0.75).r : texture(albedo_tex, UV, 0.75).a;
+	vec2 uv = solid ? UV * 0.6 : UV;
+	vec4 c = texture(albedo_tex, uv, crown_cards ? mix(2.0, 0.6, near_leaf) : 0.75);
+	float a = use_alpha_tex ? texture(alpha_tex, uv, 0.75).r : texture(albedo_tex, uv, 0.75).a;
+	if (solid) {
+		// The core shows only through the cards' gaps: their leaf colour a shade deeper, never cut.
+		c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.rgb, 0.5) * mix(0.8, 1.0, c.a);
+		a = 1.0;
+	}
 	float leafy = 0.5;
 	if (near_leaf > 0.0) {
 		vec2 q = UV * vec2(55.0, 27.5);
@@ -126,7 +145,7 @@ void fragment() {
 	ALBEDO = base * mix(1.0, l, column.x > 0.0 ? photo_detail * 0.3 : photo_detail) * shade;
 	ALBEDO *= mix(0.72, 1.0, crease);
 	AO = mix(0.35, 1.0, depth) * mix(0.6, 1.0, crease);
-	if (crown_cards) {
+	if (crown_cards && !solid) {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
 		// A poplar's column takes only cards facing the eye, or its edge-on ones streak across it.

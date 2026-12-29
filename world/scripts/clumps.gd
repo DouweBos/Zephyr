@@ -40,6 +40,93 @@ static func shrubs(count: int, tint: Color) -> Array[Mesh]:
 	return out
 
 
+## Length, height and width of a clipped hedge's segment at size 1, in metres; segments overlap a little either end.
+const HEDGE := Vector3(2.4, 1.35, 0.95)
+
+
+## `count` segments of clipped hedgerow, laid end to end along x: a flat-topped box of leaf-mass cards with a darker
+## solid core, so a run reads as one continuous trimmed hedge with a straight top and a leafy face.
+static func hedges(count: int, tint: Color) -> Array[Mesh]:
+	var material := _material("broadleaf", tint, true)
+	material.set_shader_parameter("sway", 0.015)
+	material.set_shader_parameter("sway_height", HEDGE.y)
+	material.set_shader_parameter("alpha_cut", 0.45)
+	material.set_shader_parameter("translucency", 0.5)
+	material.set_shader_parameter("box", HEDGE * 0.5)
+	var core_material := material.duplicate() as ShaderMaterial
+	core_material.set_shader_parameter("solid", true)
+	var half := HEDGE * 0.5
+	var out: Array[Mesh] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for k in count:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var reach := half.x + 0.2
+		# The two faces, then the top's outer rows leaning out over them, and a few lying flat along the middle.
+		for side in [-1.0, 1.0]:
+			for i in 6:
+				for j in 3:
+					var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 6.0)
+					var y := lerpf(0.1, HEDGE.y - 0.45, (j + rng.randf_range(0.3, 0.7)) / 3.0)
+					var depth := rng.randf_range(0.82, 1.0)
+					var facing := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.05, 0.2), side).normalized()
+					var size := rng.randf_range(0.5, 0.65)
+					_card(st, Vector3(x, y - size * 0.3, side * half.z * depth), facing, Vector3.UP, size, size,
+						rng.randi() % 2, Color(depth, rng.randf(), depth * depth))
+			for i in 6:
+				var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 6.0)
+				var facing := Vector3(rng.randf_range(-0.2, 0.2), 0.7, side * 0.7).normalized()
+				var size := rng.randf_range(0.5, 0.6)
+				_card(st, Vector3(x, HEDGE.y - size * 0.75, side * half.z * 0.9), facing, Vector3.UP, size, size,
+					rng.randi() % 2, Color(1.0, rng.randf(), 1.0))
+		for i in 5:
+			var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 5.0)
+			_card(st, Vector3(x, HEDGE.y - 0.08, -0.3), Vector3.UP, Vector3.BACK, 0.6, 0.6, rng.randi() % 2,
+				Color(1.0, rng.randf(), 1.0))
+		st.generate_tangents()
+		var mesh := st.commit()
+		mesh.surface_set_material(0, material)
+		_hedge_core(mesh, core_material, half)
+		out.append(mesh)
+	return out
+
+
+## The hedge's dense middle, a box with chamfered top edges just inside the cards, so no light shows through a run.
+static func _hedge_core(mesh: ArrayMesh, material: Material, half: Vector3) -> void:
+	var w := half.z * 0.78
+	var h := HEDGE.y * 0.93
+	var b := 0.18
+	var profile := [Vector2(-w, 0.0), Vector2(-w, h - b), Vector2(-w + b, h), Vector2(w - b, h), Vector2(w, h - b), Vector2(w, 0.0)]
+	var normals := [Vector2(-1, 0), Vector2(-1, 1).normalized(), Vector2(-0.4, 1).normalized(), Vector2(0.4, 1).normalized(),
+		Vector2(1, 1).normalized(), Vector2(1, 0)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := -half.x - 0.1
+	var x1 := half.x + 0.1
+	for i in profile.size() - 1:
+		var quad := [[x0, i], [x1, i], [x1, i + 1], [x0, i + 1]]
+		for c in [0, 2, 1, 0, 3, 2]:
+			var q: Array = quad[c]
+			var p: Vector2 = profile[q[1]]
+			var n: Vector2 = normals[q[1]]
+			st.set_color(Color(0.8, 0.5, 0.64))
+			st.set_normal(Vector3(0, n.y, n.x))
+			st.set_uv(Vector2(q[0], p.y))
+			st.add_vertex(Vector3(q[0], p.y, p.x))
+	# End caps, for where a run stops at a gate.
+	for x in [x0, x1]:
+		for i in range(1, profile.size() - 1):
+			for p in [profile[0], profile[i], profile[i + 1]]:
+				st.set_color(Color(0.8, 0.5, 0.64))
+				st.set_normal(Vector3(signf(x), 0, 0))
+				st.set_uv(Vector2(p.x, p.y))
+				st.add_vertex(Vector3(x, p.y, p.x))
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_material(1, material)
+
+
 static func _material(card: String, tint: Color, crown: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/foliage.gdshader")

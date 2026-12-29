@@ -4,6 +4,14 @@
 // tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges) or STYLIZED_RIDER
 // for riders (a softer ramp from a brighter floor, so kit colours stay bold on the shaded side).
 
+// How far a crown's light wraps round it, and how much sun it keeps inside its own cast shadow.
+#ifndef CROWN_WRAP
+#define CROWN_WRAP 0.35
+#endif
+#ifndef CROWN_KEEP
+#define CROWN_KEEP 0.28
+#endif
+
 #ifndef SHADOW_TAKE
 #define SHADOW_TAKE vec3(0.046, 0.042, 0.035)
 #endif
@@ -36,8 +44,8 @@ void light() {
 #elif defined(STYLIZED_CROWN)
 		ramp = stylized_ramp(ndl);
 		if (STYLIZED_CROWN) {
-			ramp = stylized_ramp(clamp((ndl + 0.35) / 1.35, 0.0, 1.0) * 2.0 - 1.0);
-			shadow = mix(0.28, 1.0, ATTENUATION);
+			ramp = stylized_ramp(clamp((ndl + CROWN_WRAP) / (1.0 + CROWN_WRAP), 0.0, 1.0) * 2.0 - 1.0);
+			shadow = mix(CROWN_KEEP, 1.0, ATTENUATION);
 			float forward = max(0.0, dot(-VIEW, LIGHT));
 			float thin = 1.0 - smoothstep(0.06, 0.86, abs(dot(NORMAL, VIEW)));
 			DIFFUSE_LIGHT += LIGHT_COLOR * shadow * vec3(0.19, 0.16, 0.068) * 3.0 * forward * forward * (0.32 + 0.68 * forward)
