@@ -39,10 +39,24 @@ function subresourceIntegrity(): Plugin {
   };
 }
 
+/** In dev, deep links under /app load the app's page as the Worker's fallback does in production. */
+function appFallback(): Plugin {
+  return {
+    name: "zephyr-app-fallback",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split("?")[0] ?? "";
+        if ((path === "/app" || path.startsWith("/app/")) && !path.slice(5).includes(".")) req.url = "/app/index.html";
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: "/",
   define: { __ZEPHYR_VERSION__: JSON.stringify(appVersion()) },
-  plugins: [react(), subresourceIntegrity()],
+  plugins: [react(), subresourceIntegrity(), appFallback()],
   // `npm run dev:backend` serves the API on 8787; the dev server forwards to it so the app stays same-origin.
   server: { proxy: { "/api": "http://localhost:8787" } },
   build: {

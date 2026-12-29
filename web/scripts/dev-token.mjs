@@ -20,7 +20,8 @@ const { n, e } = key.export({ format: "jwk" });
 const jwks = JSON.stringify({ keys: [{ kty: "RSA", kid: KID, alg: "RS256", n, e }] });
 
 const lines = (existsSync(varsPath) ? readFileSync(varsPath, "utf8") : "").split("\n").filter((l) => l && !/^ZEPHYR_DEV_(ISSUER|JWKS)=/.test(l));
-lines.push(`ZEPHYR_DEV_ISSUER=${ISSUER}`, `ZEPHYR_DEV_JWKS=${jwks}`);
+// Single quotes keep the JSON whole through the .dev.vars parser.
+lines.push(`ZEPHYR_DEV_ISSUER=${ISSUER}`, `ZEPHYR_DEV_JWKS='${jwks}'`);
 writeFileSync(varsPath, `${lines.join("\n")}\n`, { mode: 0o600 });
 
 const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
