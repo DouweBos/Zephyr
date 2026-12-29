@@ -7,7 +7,7 @@ The browser client: Zephyr's planning in any browser, from a phone to a desktop.
 **Uses:** [Zephyr backend](backend.md), [Telemetry](telemetry.md), [Account sign-in](account-sign-in.md), [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Shape your training](shape-training.md), [Progress screen](progress-screen.md), [Achievements and levels](achievements.md), [Library screen](library-screen.md), [Workout builder](workout-builder.md), [Workout import](workout-import.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md)<br>
 **Used by:** none
 
-It lives at `zephyr.houwert.dev/app`, beside a landing page at `zephyr.houwert.dev` and the API under `/api`, all served by the backend's one Worker. Only the scaffold is built: the landing page and a signed-out placeholder at `/app`. (confirmed by @DouweBos (owner), 2026-12-29)
+It lives at `zephyr.houwert.dev/app`, beside a landing page at `zephyr.houwert.dev` and the API under `/api`, all served by the backend's one Worker. The planning app is built on the live backend: every screen below, signed in through Clerk. (observed)
 
 ## Anatomy
 
@@ -86,33 +86,33 @@ Status: proposed
 
 Status: proposed
 
-- [Web] Given any screen, when it shows, then it has no control that starts a ride, a strength session or anything under Zephyr Ride, until the [Ride engine](ride-engine.md) brings riding to the web. no coverage: not built yet
-- [Web] Given signed out, when a personal action runs, then Sign in opens and returns to the same place after. no coverage: not built yet
-- [Web] Given the plan, when Plan shows, then it is the backend's latest revision, the same the Mac and iPhone show. no coverage: not built yet
-- [Web] Given an edit (move, swap, ease, shape, another like this, make longer), when the rider makes it, then it goes to the backend as one op and the screen shows the plan the backend answers, never a local guess. no coverage: not built yet
-- [Web] Given the browser is offline, when any screen shows, then the offline state covers it and no edit is possible. no coverage: not built yet
+- [Web] Given any screen, when it shows, then it has no control that starts a ride, a strength session or anything under Zephyr Ride, until the [Ride engine](ride-engine.md) brings riding to the web. test `today.test.tsx#shows skeletons until the backend answers, then the week line, today's session and no start button`, test `plan.test.tsx#shows a ride's profile and steps in watts, Share as .zwo, and no start control`
+- [Web] Given signed out, when a personal action runs, then Sign in opens and returns to the same place after. test `app.test.tsx#lands signed out on Sample plans with the read-only shell, and sends a personal route to Sign in`, test `samplePlans.test.tsx#signs in before starting a plan, then returns to onboarding with its focus and hours`
+- [Web] Given the plan, when Plan shows, then it is the backend's latest revision, the same the Mac and iPhone show. test `plan.test.tsx#shows the backend's four weeks with their phases, and today's session linking its detail`
+- [Web] Given an edit (move, swap, ease, shape, another like this, make longer), when the rider makes it, then it goes to the backend as one op and the screen shows the plan the backend answers, never a local guess; a refused op keeps the plan and toasts the planner's reason. test `plan.test.tsx#sends a move as one op and then shows the plan the backend answers, never a local guess`, test `today.test.tsx#sends Another workout like this as one op and shows the planner's refusal, keeping the plan`
+- [Web] Given the browser is offline, when any screen shows, then the offline state covers it and no edit is possible. test `app.test.tsx#covers the screen when offline, leaving nothing behind it to edit`
 - [Web] Given any colour on screen, when it renders, then it comes from a Theme token's CSS property, in light and dark. no coverage: nothing yet checks that the CSS uses only token properties; the tokens themselves match the asset catalog, test `theme.test.ts#matches the apps' asset catalog in light and dark`
 - [Web] Given a link to any screen under `/app`, when it's opened or reloaded, then the app's page loads at that path and is kept out of search. test `site.test.ts#falls back to the app's page for a deep link under /app, kept out of search`
-- [Web] Given any width from 320 px to a desktop, when a screen shows, then nothing scrolls sideways and every control stays reachable. no coverage: not built yet
-- [Web] Given the sign-in sheet, when it shows, then it offers Apple, Google, an email code, and username and password, as the apps do. no coverage: not built yet
+- [Web] Given any width from 320 px to a desktop, when a screen shows, then nothing scrolls sideways and every control stays reachable. no coverage: jsdom has no layout; checked by eye at 390 and 1280 px, light and dark
+- [Web] Given the sign-in sheet, when it shows, then it offers Apple, Google, an email code, and username and password, as the apps do. no coverage: Clerk's component draws the methods from the instance's settings
 
 ### Accessibility
 
-- [Web] Given any control, when a screen reader reaches it, then it has a label matching the apps' accessibility label. no coverage: not built yet
-- [Web] Given only a keyboard, when the rider uses Plan, then each session's menu offers Move to with the days left this week, so dragging is never the only way. no coverage: not built yet
-- [Web] Given text zoomed to 200%, when any screen shows, then it reflows without clipping. no coverage: not built yet
+- [Web] Given any control, when a screen reader reaches it, then it has a label matching the apps' accessibility label. no coverage: the screen tests find controls by their labels, but nothing compares them with the apps'
+- [Web] Given only a keyboard, when the rider uses Plan, then each session's menu offers Move to with the days left this week, so dragging is never the only way. test `plan.test.tsx#offers Move to with the days left this week, so dragging is never the only way`
+- [Web] Given text zoomed to 200%, when any screen shows, then it reflows without clipping. no coverage: jsdom has no layout
 - Contrast meets WCAG 2.2 AA in both appearances; focus is always visible; motion follows reduced motion; zones and form never rely on colour alone (each has its label or number).
 
 ## Interactions
 
 Status: proposed
 
-- [Web] Given a session card, when the rider clicks or taps it, then its session detail opens at `/sessions/:id`. no coverage: not built yet
-- [Web] Given a session this week on Plan, when the rider drags it to another day (pointer or touch), then it moves by the planner's rules, or stays with a toast giving the reason. no coverage: not built yet
-- [Web] Given Connect on a provider card, when the rider clicks it, then the provider's sign-in opens in the same tab and returns to `/connections` with the result. no coverage: not built yet
-- [Web] Given Share as .zwo, when the rider clicks it, then the browser downloads the workout file. no coverage: not built yet
-- [Web] Given a workout file dropped on the library, when the backend parses it, then it lands in Your workouts, or a red banner says why not. no coverage: not built yet
-- [Web] Given a hardware keyboard on the wide layout, when the rider presses ⌘1 to ⌘7 (Ctrl elsewhere), then the matching sidebar item opens. no coverage: not built yet
+- [Web] Given a session card, when the rider clicks or taps it, then its session detail opens at `/sessions/:id`. test `plan.test.tsx#shows the backend's four weeks with their phases, and today's session linking its detail`
+- [Web] Given a session this week on Plan, when the rider drags it to another day (pointer or touch), then it moves by the planner's rules, or stays with a toast giving the reason. no coverage: jsdom doesn't simulate drag and drop; the drop sends the same op as Move to, whose test covers it
+- [Web] Given Connect on a provider card, when the rider clicks it, then the provider's sign-in opens in the same tab and returns to `/connections` with the result. no coverage: no provider has a registered app yet, and the backend's callback still returns to `zephyr://` (see Platform notes)
+- [Web] Given Share as .zwo, when the rider clicks it, then the browser downloads the workout file. test `plan.test.tsx#shows a ride's profile and steps in watts, Share as .zwo, and no start control`
+- [Web] Given a workout file dropped on the library, when the backend parses it, then it lands in Your workouts, or a red banner says why not. test `library.test.tsx#imports a dropped file through the backend, or shows a red banner saying why not`
+- [Web] Given a hardware keyboard on the wide layout, when the rider presses ⌘1 to ⌘7 (Ctrl elsewhere), then the matching sidebar item opens. test `app.test.tsx#opens the sidebar's items with ⌘1 to ⌘7 or Ctrl`
 
 ## Platform notes
 
@@ -123,7 +123,10 @@ Status: proposed
 - **Web:** no Health reading (browsers have no Health access); readiness uses what the iPhone synced.
 - **Web:** no calendar integration for now (EventKit is Apple only); an iCal subscription feed served by the backend comes later. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Web:** no offline cache or queue, unlike the apps: no ride happens in a browser tab yet, and a cache would add conflicts for little gain; revisit when the [Ride engine](ride-engine.md) brings rides to the web.
-- **Web:** OAuth returns to `/app/connections` instead of the `zephyr://` scheme; the backend records where to return in the OAuth state and allows only its own origin.
+- **Web:** OAuth returns to `/app/connections` instead of the `zephyr://` scheme; the backend records where to return in the OAuth state and allows only its own origin. Drift: the backend's callback still redirects to `zephyr://` only, so Connect is offered but can't complete in a browser yet. (observed)
+- **Web:** drift from the Shell list: the phone's top bar shows Zephyr and the account's initials, not the page title (each page carries its own title); Sign in, Shape your training and the workout builder are pages at their routes rather than sheets, and the only sheets are Swap for your own workout and confirmations. (observed)
+- **Web:** drift from the Screens table, not built yet: the re-plan banner, How it went and the done card's compliance, the activity map and stream charts, Shape's "held back" reasons (the backend doesn't answer them yet), Send workouts and Send the next 7 days (the backend's push takes workouts the client builds), Import rides, intervals.icu's calendar toggle and backfill, and the training area for weather (the site's permissions policy blocks geolocation). The Settings line links Zephyr's home page until the Mac download and App Store pages exist. (observed)
+- **Web:** the library, workout detail, builder preview and .zwo files read the catalog with the engine's pure helpers (`@zephyr/engine/src/…`: steps, load, zones, notation), never its planner; everything that plans or changes the plan is the backend's. (observed)
 
 ### Architecture
 
@@ -132,7 +135,7 @@ Status: proposed
 - **Auth:** Clerk JS from the instance's frontend API at a pinned version with Subresource Integrity, as Argus's web client does; the session token goes to `/api` as a Bearer token like the apps', on the same origin.
 - **Hosting:** `zephyr.houwert.dev/app`, with a landing page at `zephyr.houwert.dev`, following argus.houwert.dev: one Vite build with two pages (the landing page at `/`, the app at `/app/`), served as static assets by the backend's Worker, which falls back to the app's page for any path under `/app` so deep links and reloads work. Security headers on every response: a CSP allowing this origin's scripts, Clerk and Turnstile, and `connect-src` to this origin, Clerk and PostHog; no framing, sniffing or referrer; `/app` is kept out of search. Static privacy and terms pages at `/privacy` and `/terms`, linked from the landing page's footer, serve as the sign-in providers' required links. (observed) The API is same-origin under `/api`. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Theme:** a build script reads the asset catalog's colour sets into CSS custom properties, so the apps and the web share one source of truth.
-- **Telemetry:** PostHog as the Mac and iPhone do it ([Telemetry](telemetry.md)): the shared Houwert project on the EU host, a random install id kept in local storage, never identified or linked to the account, no autocapture or replay. Every event, the heartbeat included, carries `product: "zephyr"` and `client: "web"`. "Just count me" (the default) sends one pageview per visit with only the product and app version; "Share anonymous data" (the Settings toggle "Anonymous usage & crash reports") adds screens as route patterns (never ids), the shared event names and scrubbed exceptions. Nothing on the never-sent list leaves the browser. Not built yet. (confirmed by @DouweBos (owner), 2026-12-29)
+- **Telemetry:** PostHog as the Mac and iPhone do it ([Telemetry](telemetry.md)): the shared Houwert project on the EU host, a random install id kept in local storage, never identified or linked to the account, no autocapture or replay. Every event, the heartbeat included, carries `product: "zephyr"` and `client: "web"`. "Just count me" (the default) sends one pageview per visit with only the product and app version; "Share anonymous data" (the Settings toggle "Anonymous usage & crash reports") adds screens as route patterns (never ids), the shared event names and scrubbed exceptions. Nothing on the never-sent list leaves the browser. (confirmed by @DouweBos (owner), 2026-12-29) Built, inert until the build has a PostHog key (`VITE_POSTHOG_KEY`). (observed)
 
 ## Conformance
 
@@ -142,7 +145,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Not applicable | This spec is the web client; the Mac's screens have their own specs |
 | iPhone | Not applicable | This spec is the web client; the iPhone's screens have their own specs |
-| Web | Partial | The shell (sidebar, icon sidebar, phone tab bar, toasts, sheets, offline and failure states), Clerk sign-in and routing under `/app` are built; screens land one by one |
+| Web | Drift | Shell, sign-in, onboarding, Today, Plan with session detail and Shape, Progress with achievements and activities, Library with workout detail, builder and import, Sample plans, Settings and Connections are built on the backend; the gaps are listed under Platform notes |
 
 ## Open questions
 
