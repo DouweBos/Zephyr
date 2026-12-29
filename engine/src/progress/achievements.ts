@@ -8,7 +8,8 @@ import { complianceScore } from "../library/compliance";
 import { estimateCriticalPower } from "../metrics/criticalPower";
 import { isRealFTPChange, testFTPFromCurve } from "../metrics/fitnessTest";
 import { mergeCurves } from "../metrics/powerCurve";
-import { PROGRESS_CYCLE_LENGTH, rideVerdict } from "./standIns";
+import { CYCLE_LENGTH } from "../planning/periodization";
+import { verdict } from "../planning/replanner";
 import { bestStreak, type StreakDay, streakMilestones } from "./streak";
 import { activityCompliance } from "./xp";
 
@@ -236,7 +237,7 @@ function perfectWeeks(ctx: EngineContext, c: AchievementContext): Achievement {
         if (session.status !== "completed") return false;
         const activity = session.activityID === undefined ? undefined : byID.get(session.activityID);
         if (!("ride" in session.kind) || !activity) return true;
-        return rideVerdict(activity, session) !== "overdone";
+        return verdict(activity, session) !== "overdone";
       })
     );
   });
@@ -254,7 +255,7 @@ function blocks(ctx: EngineContext, c: AchievementContext): Achievement {
   for (const weeks of cycles.values()) {
     const sorted = [...weeks].sort((a, b) => byTime(a.start, b.start));
     const last = sorted[sorted.length - 1];
-    if (sorted.length !== PROGRESS_CYCLE_LENGTH || sorted[0]?.weekInCycle !== 1 || !last) continue;
+    if (sorted.length !== CYCLE_LENGTH || sorted[0]?.weekInCycle !== 1 || !last) continue;
     if (ms(ctx.cal.addDays(last.start, 7)) > today) continue;
     const sessions = sorted.flatMap((w) => w.sessions).filter((s) => s.status !== "skipped");
     const completed = sessions.filter((s) => s.status === "completed").length;

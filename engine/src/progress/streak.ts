@@ -3,7 +3,7 @@
 import type { Instant } from "../core/calendar";
 import type { EngineContext } from "../core/context";
 import type { Activity, TrainingPlan } from "../core/models";
-import { rideNeedsRecovery } from "./standIns";
+import { needsRecovery } from "../planning/replanner";
 
 /** One day of the plan and whether it was kept; absent `kept` for today while it's still open. */
 export interface StreakDay {
@@ -17,7 +17,7 @@ const ms = Date.parse;
 export function streakDays(ctx: EngineContext, plan: TrainingPlan, activities: readonly Activity[], now: Instant): StreakDay[] {
   const cal = ctx.cal;
   const today = ms(cal.startOfDay(now));
-  const hardDays = new Set(activities.filter(rideNeedsRecovery).map((a) => cal.day(a.startDate)));
+  const hardDays = new Set(activities.filter(needsRecovery).map((a) => cal.day(a.startDate)));
   const days: StreakDay[] = [];
   for (const week of [...plan.weeks].sort((a, b) => ms(a.start) - ms(b.start))) {
     for (let offset = 0; offset < 7; offset++) {
