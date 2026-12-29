@@ -65,6 +65,8 @@ Status: observed
 - [Mac] Given a drawn route, when Build island is clicked, then it builds through the same import as a GPX file and its card appears with the name typed (or "Drawn route"). test `RouteBuilderTests.swift#aDrawnRouteBuildsThroughTheImportAndKeepsItsName`
 - [Mac] Given the builder, when it shows, then OpenFreeMap's attribution is visible on the map whatever it shows. preview `Route builder map, empty`
 - [Mac] Given a click with no road near, or the map offline, when it's routed, then a toast says why and nothing is added. test `RouteBuilderTests.swift#aPointThatCantBeRoutedSaysWhyAndAddsNothing`
+- [Mac] Given an imported island, when its minimap or the flat view's map shows, then its ground is painted from its own land cover (fields, woods, rock, villages, rivers and lakes) with soft, irregular edges and its real relief, the sea round it, never the empty grey past the island, as the bundled islands' map looks. test `MinimapGroundTests.swift#anImportedIslandsGroundIsPaintedFromItsCoverOverTheSea`
+- [Mac] Given a ride starting on an imported island, when its map shows, then its ground paints within a second or two of the ride starting rather than tile by tile over most of a minute. test `MinimapGroundTests.swift#aSharpTilePaintsQuickly`
 - Imported routes stay on the Mac that imported them; they don't sync. The tiles they were built from are kept in the Mac's caches, the islands in Application Support.
 
 ### Decided

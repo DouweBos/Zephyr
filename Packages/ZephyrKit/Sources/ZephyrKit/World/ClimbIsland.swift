@@ -145,6 +145,14 @@ nonisolated public struct ClimbIsland: Sendable, Identifiable {
     return Self.seabedM + (real + lift + elevationShift - Self.seabedM) * land
   }
 
+  /// The real ground at a point, shifted as the road is, without the shore falling to the seabed: maps shade the
+  /// island's relief from this, so its coast doesn't read as a cliff. Nil off its survey.
+  public func groundHeight(x: Double, y: Double) -> Double? {
+    guard contains(x: x, y: y) else { return nil }
+    let p = local(x, y)
+    return climb.height(x: p.x, y: p.y).map { $0 + elevationShift }
+  }
+
   public func cover(x: Double, y: Double) -> ClimbCover {
     guard contains(x: x, y: y) else { return .unknown }
     let p = local(x, y)

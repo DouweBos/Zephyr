@@ -37,6 +37,8 @@ enum MinimapTiles {
     static let keptPixels = 6_000_000
 
     static let revision = MinimapGroundRevision()
+    /// Tiles painting at once: a ride's first frames want a card's worth together.
+    static let parallel = min(4, max(2, ProcessInfo.processInfo.activeProcessorCount / 3))
     private(set) static var images: [Key: CGImage] = [:]
     private static var painting: Set<Key> = []
     private static var used: [Key] = []
@@ -63,16 +65,17 @@ enum MinimapTiles {
         scales.last { $0 <= frame.metresPerPoint } ?? scales[0]
     }
 
-    /// The painted tiles round a point; the missing ones start painting, two at a time, for the next refresh.
+    /// The painted tiles round a point; the missing ones start painting, a few at a time, for the next refresh.
     static func tiles(x: Double, y: Double, ring: Int = 1) -> [(Key, CGImage)] {
         tiles(around(x: x, y: y, ring: ring))
     }
 
     static func tiles(_ wanted: [Key]) -> [(Key, CGImage)] {
-        for key in wanted where images[key] == nil && !painting.contains(key) && painting.count < 2 {
+        for key in wanted where images[key] == nil && !painting.contains(key) && painting.count < parallel {
             painting.insert(key)
             let palette = MinimapBackdrop.Palette()
-            Task.detached(priority: .utility) {
+            // Asked for by a map on screen: a ride's first frames shouldn't wait behind background work.
+            Task.detached(priority: .userInitiated) {
                 let image = paint(key, palette)
                 await MainActor.run { store(key, image) }
             }
@@ -90,6 +93,13 @@ enum MinimapTiles {
 
     static func prepare(_ keys: [Key]) {
         for key in keys where images[key] == nil { store(key, paint(key, MinimapBackdrop.Palette())) }
+    }
+
+    /// Forgets every tile, when the world's islands change under them.
+    static func clear() {
+        images = [:]
+        used = []
+        revision.bump()
     }
 
     private static func store(_ key: Key, _ image: CGImage?) {

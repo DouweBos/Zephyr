@@ -146,6 +146,8 @@ struct RideMinimap: View {
     /// The island under everything: land and sea, Nearby's sharp tiles round you, and the towns.
     private func drawLand(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
         if let backdrop = MinimapBackdrop.image {
+            // Past every island there's only open sea, never the empty background.
+            context.fill(Path(CGRect(origin: .zero, size: frame.size)), with: .color(Theme.World.paint(.water)))
             let extent = MinimapBackdrop.extent
             let topLeft = frame.point(extent.minX, extent.maxY), bottomRight = frame.point(extent.maxX, extent.minY)
             context.draw(Image(decorative: backdrop, scale: 1).interpolation(.medium),
