@@ -48,7 +48,7 @@ Status: observed
 - [Mac] Given the camera's frame, when a still is framed, then it's over the ground and clear of the hillside. no coverage: the camera rig's lift is proved for the ride's cameras (`RideCameraTests.swift#noCameraGoesUnderTheGroundOrBehindAHill`); stills share it (observed)
 - [iPhone] Given stills on the Mac, when the ride's summary reaches the companion, then it shows their thumbnails, within the stream's size limit. test `RideGalleryTests.swift#thumbnailsCrossToThePhoneWithinTheStreamsLimit`, preview `Companion gallery`
 - Stills are kept on the Mac in Application Support, beside the activity; they don't sync or upload to Strava.
-- [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. test `RideGalleryStoreTests.swift#progressShowsTheNewestSavedRidesStills`, preview `Progress gallery` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -77,8 +77,8 @@ Status: observed
 
 | Platform | Status  | Notes |
 | -------- | ------- | ----- |
-| Mac | Leads | Observed through Zephyr World's off-screen stills (observed); not built yet: the gallery in Progress (decided 2026-12-29) |
-| iPhone | Matches | Thumbnails and Take a photo by design; the full stills stay on the Mac; not built yet: the gallery in Progress (decided 2026-12-29) |
+| Mac | Leads | Observed through Zephyr World's off-screen stills (observed) |
+| iPhone | Matches | Thumbnails and Take a photo by design; the full stills stay on the Mac; drift: so Progress on the iPhone has no gallery to show (observed) |
 
 ## Open questions
 
@@ -87,6 +87,6 @@ None.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/RideGallery.swift`, `app/Zephyr/Zephyr/Ride/RideGalleryStore.swift`, `app/Zephyr/Zephyr/Ride/ZephyrRideSession+Gallery.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/RideCameraRig+Stills.swift`, `app/Zephyr/Zephyr/Components/RideGalleryViews.swift`
+- Mac: `app/Zephyr/Zephyr/Ride/World/RideCameraRig+Stills.swift`, `app/Zephyr/Zephyr/Components/RideGalleryViews.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
 - Mac: `world/scripts/stills.gd`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RideGallery.swift`

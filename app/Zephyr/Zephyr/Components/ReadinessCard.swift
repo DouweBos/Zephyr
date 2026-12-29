@@ -10,6 +10,8 @@ struct ReadinessCard: View {
     let readiness: Readiness?
     var feeling: Feeling?
     var onCheckIn: (Feeling) -> Void = { _ in }
+    /// Set on an iPhone with Health off: the card links to Settings' Health section.
+    var onOpenHealth: (() -> Void)?
 
     var body: some View {
         Group {
@@ -22,6 +24,13 @@ struct ReadinessCard: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             summary(readiness)
             checkIn
+            if let onOpenHealth {
+                Button(action: onOpenHealth) {
+                    Label("Add HRV, resting heart rate and sleep from Health", systemImage: "heart.text.square")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -124,6 +133,7 @@ struct ReadinessCard: View {
         ReadinessCard(readiness: app.training.readiness)
         ReadinessCard(readiness: app.training.readiness, feeling: .tired)
         ReadinessCard(readiness: nil)
+        ReadinessCard(readiness: app.training.readiness, onOpenHealth: {})
     }
     .padding()
     .background(Theme.background)

@@ -187,6 +187,12 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }
   public var hasPower: Bool { (streams?.power?.isEmpty == false) || avgPower != nil || meanMax != nil }
+
+  /// The activity on Strava, for its "View on Strava" link; only rides that came from Strava have one.
+  public var stravaURL: URL? {
+    guard source == .strava, let externalId, !externalId.isEmpty, externalId.allSatisfy(\.isNumber) else { return nil }
+    return URL(string: "https://www.strava.com/activities/\(externalId)")
+  }
 }
 
 /// A virtual gear shifted into, at a second of the ride.

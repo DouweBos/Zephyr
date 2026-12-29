@@ -49,7 +49,7 @@ Status: observed
 
 - [Mac] [iPhone] Given the card, when the user taps a feeling, then today's check-in is saved and synced, the score moves by its points, and the plan is left as it is. test `DashboardAppTests.swift#checkInMovesReadinessWithoutReplanning`
 - [iPhone] Given a feeling tapped, when it's saved, then a light haptic plays. no coverage: haptics have no observable output in tests
-- [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. test `ScreensTests.swift#healthOffOffersTheLinkToItsSettings`, preview `Readiness` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
@@ -57,6 +57,7 @@ Status: observed
 Status: observed
 
 - **Mac:** health markers come from the iPhone through sync; the Mac reads no Health of its own. (observed)
+- **iPhone:** the link ("Add HRV, resting heart rate and sleep from Health") shows whenever Health is available and off; Zephyr can't tell whether a watch is paired, so it doesn't wait for one. (observed)
 
 ## Conformance
 
@@ -64,8 +65,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: soreness question, sick/injured/travelling check-in, the Health link (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: soreness question, sick/injured/travelling check-in, the Health link (decided 2026-12-29) |
+| Mac | Leads | Not built yet: soreness question, sick/injured/travelling check-in (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: soreness question, sick/injured/travelling check-in (decided 2026-12-29) |
 
 ## Open questions
 

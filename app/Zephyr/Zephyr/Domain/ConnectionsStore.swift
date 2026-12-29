@@ -175,10 +175,20 @@ final class ConnectionsStore {
 
     /// Sends one workout (a custom one, say) to a destination for today, at the rider's FTP.
     func send(_ template: WorkoutTemplate, to id: ProviderID) async {
-        guard let provider = provider(id) else { return }
         let session = PlannedSession(id: template.id, date: Calendar.training.startOfDay(for: .now),
                                      kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: template.tss(for: .indoor),
                                      durationMinutes: template.durationMinutes(for: .indoor), isKey: template.category.isKey)
+        await send(session, template: template, to: id)
+    }
+
+    /// Sends one planned ride, on its own day and as planned (outdoor or indoor), from its session's detail.
+    func send(_ session: PlannedSession, to id: ProviderID) async {
+        guard let template = WorkoutLibrary.template(id: session.kind.templateID) else { return }
+        await send(session, template: template, to: id)
+    }
+
+    private func send(_ session: PlannedSession, template: WorkoutTemplate, to id: ProviderID) async {
+        guard let provider = provider(id) else { return }
         do {
             let results = try await provider.send([PlannedWorkout(session: session, template: template, ftp: training.ftp)])
             lastDelivery[id] = .now

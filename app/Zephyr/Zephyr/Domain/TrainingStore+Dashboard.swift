@@ -12,6 +12,8 @@ extension TrainingStore {
     var todaysHealth: [HealthMarker] { profile.healthMarkers(on: now()) }
     var todaysFeeling: Feeling? { profile.feeling(on: now()) }
     var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
+    /// The block's next landmark for the block card: the coming recovery week or the next test.
+    var nextMilestone: BlockMilestone? { BlockMilestone.next(in: plan, today: now()) }
 
     func totals(days: Int) -> ActivityTotals {
         let end = now()

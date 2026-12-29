@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import simd
+import SwiftUI
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -75,6 +76,27 @@ struct RideGalleryStoreTests {
         store.prune(keeping: 3)
         let kept = store.galleries().map(\.lastPathComponent)
         #expect(kept == ["ride-4", "ride-2"], "the newest three, less the unsaved ride-3")
+    }
+
+    @Test func progressShowsTheNewestSavedRidesStills() throws {
+        let store = scratch()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        for k in 0..<4 {
+            let folder = store.folder(for: "ride-\(k)")
+            let moment = RideMoment(kind: .summit, caption: "Top \(k)", second: 60, distance: 1000)
+            let request = StillRequest(id: 1, moment: moment, file: folder.appendingPathComponent("1.jpg"))
+            try write(request)
+            store.save(.init(activityID: k == 1 ? nil : "activity-\(k)", moments: [moment], files: ["1.jpg"]), in: folder)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(k) * 1000)], ofItemAtPath: folder.path)
+        }
+        #expect(store.recentStills(rides: 2).map(\.activityID) == ["activity-3", "activity-2"])
+        // A deleted ride's stills leave the gallery; the unsaved ride never shows.
+        let shown = PastRideStill.load(from: store, activities: ["activity-3", "activity-0"])
+        #expect(shown.map(\.moment.caption) == ["Top 3", "Top 0"])
+        #expect(shown.allSatisfy { $0.thumbnail != nil })
+        try ScreensTests.render(NavigationStack { ProgressGalleryCard(stills: shown).padding().background(Theme.background) }
+                                    .environment(AppSession.mock()),
+                                name: "progress-gallery", size: CGSize(width: 520, height: 260))
     }
 
     @Test func aSnapCrossesTheLinkAndItsReplyNamesTheStill() {

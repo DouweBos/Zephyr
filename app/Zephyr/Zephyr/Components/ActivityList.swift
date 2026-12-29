@@ -1,7 +1,7 @@
 // Components/ActivityList.swift
 // Zephyr
 //
-// Activities as rows in a panel, each deletable from its context menu after a confirmation.
+// Activities as rows in a panel, each opening its detail and deletable from its context menu after a confirmation.
 
 import SwiftUI
 import ZephyrKit
@@ -18,12 +18,15 @@ struct ActivityList<Footer: View>: View {
             if let title { SectionHeader(title: title) }
             VStack(spacing: 0) {
                 ForEach(activities) { activity in
-                    ActivityRow(activity: activity)
-                        .contentShape(Rectangle())
-                        .contextMenu {
-                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = activity }
-                        }
-                        .accessibilityAction(named: "Delete") { pendingDelete = activity }
+                    NavigationLink { ActivityDetailView(activityID: activity.id) } label: {
+                        ActivityRow(activity: activity).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the activity")
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = activity }
+                    }
+                    .accessibilityAction(named: "Delete") { pendingDelete = activity }
                     if activity.id != activities.last?.id { Divider().padding(.leading, 56) }
                 }
             }
@@ -79,7 +82,10 @@ extension ActivityList where Footer == EmptyView {
 
 #Preview("Activity list") {
     let app = AppSession.preview()
-    ActivityList(title: "Recent", activities: Array(app.training.activities.suffix(4)), onDelete: { _ in })
-        .padding()
-        .background(Theme.background)
+    NavigationStack {
+        ActivityList(title: "Recent", activities: Array(app.training.activities.suffix(4)), onDelete: { _ in })
+            .padding()
+            .background(Theme.background)
+    }
+    .environment(app)
 }

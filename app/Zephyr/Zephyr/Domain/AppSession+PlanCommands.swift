@@ -19,6 +19,25 @@ extension AppSession {
         return outcome
     }
 
+    /// Plan's drag and Move to: the planner's own move, its refusal shown with the reason.
+    func moveSession(_ id: String, to day: Date) async {
+        if case .refused(let reason) = await handle(.move(sessionID: id, to: day, reason: "Moved by you")) { show(reason) }
+    }
+
+    /// One outdoor ride to the Garmin from its detail, the result shown as a toast.
+    func sendToGarmin(_ session: PlannedSession) async {
+        await connections.send(session, to: .garmin)
+        if let message = connections.message {
+            show(message)
+            connections.dismissMessage()
+        }
+    }
+
+    /// Whether the session's detail offers Send to Garmin: a planned outdoor ride and a Garmin connected.
+    func canSendToGarmin(_ session: PlannedSession) -> Bool {
+        session.isOutdoorRide && session.status == .planned && connections.workoutDestinations.contains { $0.providerID == .garmin }
+    }
+
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private func run(_ command: PlanCommand) -> PlanCommandOutcome {
         let training = training

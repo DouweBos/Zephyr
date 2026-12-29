@@ -9,6 +9,7 @@ import ZephyrKit
 struct TodayView: View {
     @Environment(AppSession.self) private var app
     @Namespace private var zoom
+    @State private var showsHealth = false
 
     private var training: TrainingStore { app.training }
 
@@ -18,12 +19,14 @@ struct TodayView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
-                    ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn)
+                    ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn,
+                                  onOpenHealth: healthLink)
                     SectionHeader(title: "Today's workout")
                     todaySection
                     TodayEventsCard()
                     weatherSection
-                    BlockProgressCard(week: training.currentWeek, activities: training.activities, trend: training.fitnessTrend)
+                    BlockProgressCard(week: training.currentWeek, activities: training.activities, trend: training.fitnessTrend,
+                                      milestone: training.nextMilestone)
                     WeekProgressCard(week: training.currentWeek, activities: training.activities,
                                      restDays: Set(Weekday.allCases.filter { training.profile.minutes(on: $0) == 0 }))
                     FormCard(point: training.today, ftp: training.ftp, weightKg: training.profile.weightKg)
@@ -51,7 +54,18 @@ struct TodayView: View {
                 }
             }
             .sessionDestination(for: .today, namespace: zoom)
+            .navigationDestination(isPresented: $showsHealth) { HealthSettingsPage() }
         }
+    }
+
+    /// Only the iPhone reads Health; with it off, the readiness card links to its settings.
+    private var healthLink: (() -> Void)? {
+        #if os(iOS)
+        guard app.health.offersOptIn else { return nil }
+        return { showsHealth = true }
+        #else
+        return nil
+        #endif
     }
 
     private var header: some View {
@@ -91,6 +105,9 @@ struct TodayView: View {
                     Button { app.openSession(session.id) } label: { SessionCard(session: session) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens the session")
+                    if session.status == .completed, let activity = training.activity(id: session.activityID) {
+                        ActivityNumbers(activity: activity)
+                    }
                     if session.status == .planned { startButton(session) }
                     if session.status == .planned, session.kind.isRide { suggestionRow(session) }
                     if let note = session.note {

@@ -1,7 +1,8 @@
 // Components/BlockProgressCard.swift
 // Zephyr
 //
-// Where the rider is in the block: the fitness trend, this week's load done, the week of the cycle and load to go.
+// Where the rider is in the block: the fitness trend, this week's load done, the week of the cycle and load to go, and
+// the next milestone.
 
 import SwiftUI
 import ZephyrKit
@@ -10,6 +11,8 @@ struct BlockProgressCard: View {
     let week: TrainingWeek?
     let activities: [Activity]
     let trend: FitnessTrend?
+    var milestone: BlockMilestone?
+    var now: Date = .now
 
     var body: some View {
         if let week {
@@ -30,9 +33,30 @@ struct BlockProgressCard: View {
                     StatRing(label: "TSS to go", value: "\(Int(max(planned - done, 0).rounded()))",
                              progress: max(planned - done, 0) / planned, color: Theme.form)
                 }
+                if let milestone {
+                    Divider()
+                    Label(Self.milestoneText(milestone, now: now), systemImage: milestone.kind == .test ? "stopwatch" : "leaf")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textPrimary)
+                }
             }
             .card()
         }
+    }
+
+    /// "Next: Recovery week from Monday 12 January, in 6 days."
+    static func milestoneText(_ milestone: BlockMilestone, now: Date) -> String {
+        let calendar = Calendar.training
+        let days = calendar.days(from: calendar.startOfDay(for: now), to: milestone.date)
+        let when = switch days {
+        case ...0: "today"
+        case 1: "tomorrow"
+        default: "in \(days) days"
+        }
+        let date = milestone.date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return milestone.kind == .test
+            ? "Next: \(milestone.name) on \(date), \(when)."
+            : "Next: \(milestone.name) from \(date), \(when)."
     }
 
     private var symbol: String {
@@ -64,7 +88,8 @@ struct BlockProgressCard: View {
 
 #Preview("Block progress") {
     let app = AppSession.preview()
-    BlockProgressCard(week: app.training.currentWeek, activities: app.training.activities, trend: app.training.fitnessTrend)
+    BlockProgressCard(week: app.training.currentWeek, activities: app.training.activities, trend: app.training.fitnessTrend,
+                      milestone: app.training.nextMilestone)
         .padding()
         .background(Theme.background)
 }

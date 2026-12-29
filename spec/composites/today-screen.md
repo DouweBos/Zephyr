@@ -33,7 +33,7 @@ Status: observed
 | ----- | ---------- |
 | Session planned today | Its card with Start ride, Start strength, or Ride outside / Ride indoors for an outdoor ride |
 | Rest day | "Rest day" with a Ride anyway button: on the Mac it opens Zephyr Ride's routes, elsewhere an easy indoor ride (observed) |
-| Session done | Its card with a green check and no start button |
+| Session done | Its card with a green check, the ride's numbers (time, load, NP, distance, heart rate) and no start button |
 | Forecast rules out an outdoor ride | A weather swap card in the Weather section |
 | Forecast fine or unknown | No Weather section |
 | A re-plan changed sessions | A positive banner listing the changes, dismissible |
@@ -51,7 +51,8 @@ Status: observed
 - [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, `TodayTests.swift#weatherFlagsOnlyTheNextFourDays`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`
 - [Mac] [iPhone] Given two weeks of history, when Today shows, then readiness, the fitness trend and the block's progress are filled. test `DashboardAppTests.swift#fixtureRiderHasReadinessTrendAndTotals`
-- [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. test `ScreensTests.swift#aDoneSessionShowsItsRideOnToday`, preview `Completed activity` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given today's session moved to another day (from Plan or by the assistant), when Today shows, then it's no longer today's workout. test `ScreensTests.swift#theAssistantsMoveLeavesTodayToo`, test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (observed)
 
 ## Interactions
 
@@ -79,8 +80,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: the done session's numbers (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: the done session's numbers (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 
@@ -88,5 +89,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/TodayView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/TodayView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`

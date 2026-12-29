@@ -22,6 +22,8 @@ enum Theme {
     static let info = Color(.info)
     static let fatigue = Color(.chartFatigue)
     static let form = Color(.chartForm)
+    /// Strava's orange, only for "View on Strava" as its brand guidelines ask.
+    static let strava = Color(.stravaOrange)
 
     static let selectionFill = accent.opacity(0.14)
     static let accentFill = accent.opacity(0.10)

@@ -79,7 +79,7 @@ private struct WeekSection: View {
             header
             VStack(spacing: 0) {
                 ForEach(week.days, id: \.self) { day in
-                    DayRow(day: day, sessions: week.sessions(on: day), zoom: zoom)
+                    DayRow(day: day, sessions: week.sessions(on: day), days: week.contains(.now) ? week.days : [], zoom: zoom)
                     if day != week.days.last { Divider().padding(.leading, 64) }
                 }
             }
@@ -119,11 +119,15 @@ private struct WeekSection: View {
     }
 }
 
+/// A day of the week; this week's planned sessions drag onto another day (or Move to from their menu), as the planner allows.
 private struct DayRow: View {
     @Environment(AppSession.self) private var app
     let day: Date
     let sessions: [PlannedSession]
+    /// This week's days, for moving; empty in later weeks, which are planned afresh.
+    let days: [Date]
     let zoom: Namespace.ID
+    @State private var isTargeted = false
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Spacing.md) {
@@ -145,18 +149,58 @@ private struct DayRow: View {
             } else {
                 VStack(spacing: Theme.Spacing.sm) {
                     ForEach(sessions) { session in
-                        Button { app.openSession(session.id) } label: {
-                            SessionCard(session: session, style: .compact)
-                        }
-                        .buttonStyle(.plain)
-                        .zoomSource(session.id, in: zoom)
-                        .opacity(session.status == .skipped ? 0.5 : 1)
+                        sessionButton(session)
                     }
                 }
             }
         }
         .padding(Theme.Spacing.md)
-        .background(isToday ? Theme.selectionFill.opacity(0.5) : .clear)
+        .background(isTargeted ? Theme.selectionFill : isToday ? Theme.selectionFill.opacity(0.5) : .clear)
+        .dropDestination(for: String.self) { ids, _ in
+            guard let id = ids.first, !days.isEmpty else { return false }
+            Task { await app.moveSession(id, to: day) }
+            Haptics.play(.tap)
+            return true
+        } isTargeted: { isTargeted = $0 && !days.isEmpty }
+    }
+
+    @ViewBuilder private func sessionButton(_ session: PlannedSession) -> some View {
+        let button = Button { app.openSession(session.id) } label: {
+            SessionCard(session: session, style: .compact)
+        }
+        .buttonStyle(.plain)
+        .zoomSource(session.id, in: zoom)
+        .opacity(session.status == .skipped ? 0.5 : 1)
+        if session.status == .planned, !targets(for: session).isEmpty {
+            button
+                .draggable(session.id) { SessionCard(session: session, style: .compact).frame(width: 280) }
+                .contextMenu { moveMenu(session) }
+                .accessibilityActions {
+                    ForEach(targets(for: session), id: \.self) { target in
+                        Button("Move to \(target.formatted(.dateTime.weekday(.wide)))") { move(session, to: target) }
+                    }
+                }
+        } else {
+            button
+        }
+    }
+
+    private func moveMenu(_ session: PlannedSession) -> some View {
+        Menu("Move to") {
+            ForEach(targets(for: session), id: \.self) { target in
+                Button(target.formatted(.dateTime.weekday(.wide))) { move(session, to: target) }
+            }
+        }
+    }
+
+    private func move(_ session: PlannedSession, to day: Date) {
+        Task { await app.moveSession(session.id, to: day) }
+    }
+
+    /// The days left this week, today included, other than the session's own.
+    private func targets(for session: PlannedSession) -> [Date] {
+        let today = Calendar.training.startOfDay(for: .now)
+        return days.filter { $0 >= today && !Calendar.training.isDate($0, inSameDayAs: session.date) }
     }
 
     private var isToday: Bool { Calendar.training.isDateInToday(day) }

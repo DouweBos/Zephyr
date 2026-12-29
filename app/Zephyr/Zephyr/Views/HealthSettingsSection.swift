@@ -103,6 +103,15 @@ struct HealthSettingsSection: View {
     }
 }
 
+/// Settings' Health section on its own page, where the readiness card links to it on iPhone.
+struct HealthSettingsPage: View {
+    var body: some View {
+        Form { HealthSettingsSection() }
+            .formStyle(.grouped)
+            .navigationTitle("Health")
+    }
+}
+
 #Preview("Health settings") {
     let app = AppSession.preview()
     Form { HealthSettingsSection() }

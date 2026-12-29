@@ -13,7 +13,7 @@ Status: observed
 
 1. When nudges are set, a banner: "Shaped: " and the nudges in words, with Change, which opens [Shape your training](shape-training.md). (observed)
 2. Per week: "This week" or "Week of 4 Jan", phase and "week 2 of 4" in the phase color, planned TSS and hours.
-3. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest".
+3. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest". This week's planned sessions drag onto another day, which highlights as a drop target; their context menu (and VoiceOver actions) has Move to with the days left this week.
 4. A footnote on how the plan rolls.
 5. Toolbar: a Plan actions menu (Send workouts, Re-plan from my rides, Ease the next days, Shape your training); on iPhone also Library.
 
@@ -45,7 +45,8 @@ Status: observed
 - [Mac] [iPhone] Given nudges set, when Plan shows, then the Shaped banner names them and Change opens Shape your training. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender` (observed)
 - [Mac] [iPhone] Given the Plan actions menu, when the user chooses Shape your training, then it opens as a sheet. preview `Shape your training` (observed)
 - [iPhone] Given the iPhone, when the user taps Library, then the library pushes. preview `Plan`
-- [Mac] [iPhone] Given a session this week, when the rider drags it to another day, then it moves by the rider's move rules ([Replanning](../engine/replanning.md)), refused next to another quality session or into the past. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a session this week, when the rider drags it to another day, then it moves by the rider's move rules ([Replanning](../engine/replanning.md)), refused next to another quality session or into the past. test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a move refused by the planner, when the session is dropped, then it stays and a toast gives the planner's reason ("That day has gone."). test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (observed)
 
 ## Platform notes
 
@@ -59,8 +60,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: dragging sessions between days (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: dragging sessions between days (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | Long-press drag, or Move to from the context menu (observed) |
 
 ## Open questions
 

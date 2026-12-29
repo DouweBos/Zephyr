@@ -22,7 +22,7 @@ struct SessionDetailView: View {
                         if let swap = session.swap { swapBanner(session, swap) }
                         if let activity = training.activity(id: session.activityID) {
                             CompletedActivityCard(activity: activity)
-                            if let compliance = activity.compliance {
+                            if let compliance = training.compliance(of: activity, for: session) {
                                 SessionComplianceCard(compliance: compliance, verdict: Replanner.verdict(activity, for: session))
                                 if !compliance.timeInZone.isEmpty {
                                     TimeInZonesCard(seconds: compliance.timeInZone, period: "This workout")
@@ -78,13 +78,22 @@ struct SessionDetailView: View {
     }
 
     private func swapBanner(_ session: PlannedSession, _ swap: SessionSwap) -> some View {
-        Banner(symbol: "arrow.triangle.swap", message: swap.kind == .custom
-                   ? "Your own workout instead of \(SessionSwap.name(of: swap.originalKind))."
-                   : "\(swap.kind.title) because of \(swap.reason).",
+        Banner(symbol: "arrow.triangle.swap", message: Self.swapMessage(swap),
                tone: .caution, actionTitle: "Undo", action: {
                    training.revertSwap(session: session)
                    Haptics.play(.tap)
                })
+    }
+
+    /// A move the rider or Claude made reads as theirs ("Moved by you from Tuesday."), a weather move by its reason.
+    static func swapMessage(_ swap: SessionSwap) -> String {
+        let day = swap.originalDate.formatted(.dateTime.weekday(.wide))
+        return switch swap.kind {
+        case .custom: "Your own workout instead of \(SessionSwap.name(of: swap.originalKind))."
+        case .move where swap.reason.hasPrefix("Moved"): "\(swap.reason) from \(day)."
+        case .move: "Moved from \(day) because of \(swap.reason)."
+        default: "\(swap.kind.title) because of \(swap.reason)."
+        }
     }
 
     private func actionBar(_ session: PlannedSession) -> some View {
@@ -127,6 +136,13 @@ struct SessionDetailView: View {
             ToolbarItem(placement: .secondaryAction) {
                 Button { swapping = session } label: {
                     Label("Swap for a custom workout", systemImage: "rectangle.2.swap")
+                }
+            }
+        }
+        if app.canSendToGarmin(session) {
+            ToolbarItem(placement: .secondaryAction) {
+                Button { Task { await app.sendToGarmin(session) } } label: {
+                    Label("Send to Garmin", systemImage: "paperplane")
                 }
             }
         }
@@ -255,25 +271,6 @@ struct StrengthPlanList: View {
             }
         }
         .panel()
-    }
-}
-
-struct CompletedActivityCard: View {
-    let activity: Activity
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            Label("Done: \(activity.name)", systemImage: "checkmark.circle.fill")
-                .font(.cardTitle)
-                .foregroundStyle(Theme.success)
-            HStack(spacing: Theme.Spacing.xl) {
-                MetricTile(label: "Time", value: Format.minutes(activity.durationSec / 60))
-                MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
-                if let np = activity.normalizedPower { MetricTile(label: "NP", value: Format.watts(np)) }
-                if let hr = activity.avgHeartRate { MetricTile(label: "HR", value: "\(Int(hr))") }
-            }
-        }
-        .card()
     }
 }
 

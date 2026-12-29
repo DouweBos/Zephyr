@@ -12,6 +12,7 @@ Status: observed
 
 1. A trend arrow and headline ("Your fitness is improving", "holding", "dropping") with the change over four weeks.
 2. Three rings: Week load (% of planned done), the phase week ("Base week", 2/4) and TSS to go.
+3. The next milestone, whichever comes first: "Next: Recovery week from Monday, January 18, in 20 days." or "Next: Ramp Test on Thursday, December 31, in 2 days." (the recovery week the rider is in doesn't count).
 
 ## States
 
@@ -31,7 +32,7 @@ Status: observed
 
 - [Mac] [iPhone] Given a week and history, when the card shows, then the trend and all three rings show. preview `Block progress`
 - [Mac] [iPhone] Given fitness over 28 days, when the trend is read, then it's improving above +2, dropping below −2, holding between. test `DashboardTests.swift#trendFollowsFitness`
-- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. test `ScreensTests.swift#theBlockCardNamesTheNextMilestone`, test `BlockMilestoneTests.swift#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `BlockMilestoneTests.swift#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -51,8 +52,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: the next milestone (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: the next milestone (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 
@@ -62,3 +63,4 @@ None.
 
 - Mac: `app/Zephyr/Zephyr/Components/BlockProgressCard.swift`
 - iPhone: `app/Zephyr/Zephyr/Components/BlockProgressCard.swift`
+- Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Planning/BlockMilestone.swift`

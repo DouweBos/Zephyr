@@ -73,11 +73,16 @@ extension AppSession {
         zephyrRide = ride
     }
 
+    /// Where this rider's ride galleries are kept: the mock's under a scratch folder.
+    var galleryStore: RideGalleryStore {
+        isMock ? .temporary : galleryRoot.map(RideGalleryStore.init(root:)) ?? .standard
+    }
+
     /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up; and the fan.
     func wire(_ ride: ZephyrRideSession) {
         ride.fan = fan
         ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
-        ride.gallery.store = isMock ? .temporary : galleryRoot.map(RideGalleryStore.init(root:)) ?? .standard
+        ride.gallery.store = galleryStore
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }

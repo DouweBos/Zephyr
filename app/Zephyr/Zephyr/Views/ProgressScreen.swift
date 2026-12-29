@@ -2,7 +2,7 @@
 // Zephyr
 //
 // Progress: the level and its achievements, fitness and form, the power curve, rider profile and eFTP, weekly load,
-// totals, time in zones, records and recent activities.
+// totals, time in zones, records, the ride gallery and recent activities.
 
 import Charts
 import SwiftUI
@@ -11,6 +11,7 @@ import ZephyrKit
 struct ProgressScreen: View {
     @Environment(AppSession.self) private var app
     @State private var range = 90
+    @State private var gallery: [PastRideStill] = []
 
     private var training: TrainingStore { app.training }
 
@@ -45,6 +46,7 @@ struct ProgressScreen: View {
                         TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
                         TimeInZonesCard(seconds: training.timeInZones(days: 28))
                         RecordsCard(records: training.records())
+                        if !gallery.isEmpty { ProgressGalleryCard(stills: gallery) }
                         ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),
                                      onDelete: { app.deleteActivity($0) },
                                      footer: { NavigationLink("All activities") { AllActivitiesView() } })
@@ -55,6 +57,9 @@ struct ProgressScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.background)
+            .task(id: training.activities.count) {
+                gallery = PastRideStill.load(from: app.galleryStore, activities: Set(training.activities.map(\.id)))
+            }
             .navigationTitle("Progress")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {

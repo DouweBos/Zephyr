@@ -24,6 +24,8 @@ final class HealthStore {
 
     /// No source (the Mac) shows what the iPhone synced instead of a switch.
     var isAvailable: Bool { source?.isAvailable ?? false }
+    /// Health could count in readiness but is off: the readiness card links to its settings.
+    var offersOptIn: Bool { isAvailable && !isEnabled }
 
     init(source: (any HealthReadingsSource)?, training: TrainingStore, defaults: UserDefaults?, enabled: Bool? = nil) {
         self.source = source

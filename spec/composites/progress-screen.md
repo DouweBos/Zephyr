@@ -27,8 +27,10 @@ Status: observed
 8. Totals card.
 9. Time in zones card.
 10. New bests card.
-11. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
-12. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
+11. Gallery: the stills Zephyr Ride kept from the latest six rides, each opening its ride's detail; hidden without stills ([Ride gallery](ride-gallery.md)).
+12. Activity detail, from a still or an activity row: date and source, name, time, load, NP, distance and heart rate, the planned session it completed, "View on Strava" for a ride from Strava, the stills, a map of the GPS track, a chart per stream (power, heart rate, cadence, speed, elevation) with its average and highest, time in zones and the laps.
+13. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
+14. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
 
 ## States
 
@@ -74,8 +76,8 @@ Status: observed
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
 - [Mac] [iPhone] Given an activity deleted on another device, when sync pulls, then it's removed here too. test `SyncTests.swift#pulledDeleteRemovesTheActivity` (confirmed by @DouweBos)
 - [Mac] [iPhone] Given an activity edited here after it was deleted elsewhere, when sync pulls, then the newer edit wins. test `SyncTests.swift#newerLocalEditBeatsAPulledDelete`
-- [Mac] [iPhone] Given an activity, when the rider opens it, then a detail shows its streams (power, heart rate, cadence, speed, elevation). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given an activity that came from Strava or was uploaded to it, when its detail shows, then it links out with "View on Strava" ([Route import](../engine/route-import.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an activity, when the rider opens it, then a detail shows its streams (power, heart rate, cadence, speed, elevation). test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink`, test `ActivitySeriesTests.swift#everyStreamBecomesABoundedChartLine`, preview `Activity detail` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an activity that came from Strava or was uploaded to it, when its detail shows, then it links out with "View on Strava" ([Route import](../engine/route-import.md)). test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink`, test `ActivitySeriesTests.swift#onlyStravaRidesLinkToStrava` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -89,8 +91,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: the activity detail and its View on Strava link (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: the activity detail and its View on Strava link (decided 2026-12-29) |
+| Mac | Leads | Zephyr doesn't upload to Strava, so only rides imported from Strava link there (observed) |
+| iPhone | Leads | No gallery: stills stay on the Mac (observed) |
 
 ## Open questions
 
@@ -98,5 +100,6 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`
+- Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/ActivitySeries.swift`

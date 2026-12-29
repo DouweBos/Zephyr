@@ -18,6 +18,13 @@ struct RideGalleryStore {
         var files: [String]
     }
 
+    /// A kept still and the activity it belongs to.
+    struct SavedStill {
+        let activityID: String
+        let moment: RideMoment
+        let file: URL
+    }
+
     static var standard: RideGalleryStore {
         RideGalleryStore(root: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Zephyr/Ride Gallery", isDirectory: true))
@@ -49,6 +56,20 @@ struct RideGalleryStore {
             return zip(manifest.moments, manifest.files).map { ($0, folder.appendingPathComponent($1)) }
         }
         return []
+    }
+
+    /// The newest saved rides' stills with their activities, newest ride first, for Progress's gallery.
+    func recentStills(rides: Int) -> [SavedStill] {
+        var stills: [SavedStill] = []
+        var kept = 0
+        for folder in galleries() where kept < rides {
+            guard let manifest = manifest(in: folder), let id = manifest.activityID, !manifest.files.isEmpty else { continue }
+            kept += 1
+            stills += zip(manifest.moments, manifest.files).map {
+                SavedStill(activityID: id, moment: $0, file: folder.appendingPathComponent($1))
+            }
+        }
+        return stills
     }
 
     /// Every ride's folder, newest first.

@@ -23,6 +23,8 @@ final class TrainingStore {
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
     private(set) var progression = Progression.empty
     @ObservationIgnored var changes: [String: Date]
+    /// Imported rides scored against their sessions, so a detail doesn't search the streams again on every draw.
+    @ObservationIgnored var complianceCache: [String: WorkoutCompliance?] = [:]
     /// Called after every change made on this device, so the session can schedule a sync.
     @ObservationIgnored var onLocalChange: (() -> Void)?
     /// Set while sync applies pulled records: those aren't local changes to push back.
