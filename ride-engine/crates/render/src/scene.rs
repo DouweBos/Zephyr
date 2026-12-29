@@ -94,7 +94,7 @@ impl Default for Scene {
 }
 
 fn instance_buffer(device: &wgpu::Device, instances: &[Instance], writable: bool) -> wgpu::Buffer {
-    let usage = wgpu::BufferUsages::VERTEX | if writable { wgpu::BufferUsages::COPY_DST } else { wgpu::BufferUsages::empty() };
+    let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_SRC | if writable { wgpu::BufferUsages::COPY_DST } else { wgpu::BufferUsages::empty() };
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
         contents: bytemuck::cast_slice(instances),

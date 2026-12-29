@@ -103,11 +103,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Back to back, as a frame loop runs them, so the CPU and GPU overlap.
     let run = Instant::now();
     let frames: u32 = std::env::var("RIDE_FRAMES").ok().and_then(|f| f.parse().ok()).unwrap_or(60);
+    let mut cpu = std::time::Duration::ZERO;
     for _ in 0..frames {
+        let t = Instant::now();
         renderer.render(&device, &queue, &scene, &view, args.size);
+        cpu += t.elapsed();
     }
     device.poll(wgpu::PollType::wait_indefinitely())?;
-    eprintln!("frame {:.2?} pipelined (mean of {frames})", run.elapsed() / frames);
+    eprintln!("frame {:.2?} pipelined, {:.2?} of it on the cpu (mean of {frames})", run.elapsed() / frames, cpu / frames);
 
     let image = read_back(&device, &queue, &target, args.size)?;
     image.save(&args.out)?;

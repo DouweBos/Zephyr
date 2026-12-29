@@ -4,6 +4,8 @@
 //! resolve that upsamples to the output (TAAU), bloom, then exposure, ACES and Zephyr World's grade.
 
 mod ao;
+mod batch;
+mod draw;
 pub mod dressing;
 pub mod mesh;
 mod post;
@@ -13,10 +15,11 @@ mod targets;
 mod textures;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
+use glam::{Mat4, Vec3, Vec4Swizzles};
 use wgpu::util::DeviceExt;
 
-use mesh::{GpuMesh, Material};
+use draw::Frustum;
+use mesh::Material;
 pub use scene::{Camera, Scene};
 use targets::{DEPTH, HDR, MOTION, Targets};
 
@@ -113,6 +116,7 @@ pub struct Renderer {
     land: Land,
     post: post::Post,
     ao: ao::Ao,
+    batches: batch::Batches,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
     targets: Option<Targets>,
@@ -298,6 +302,7 @@ impl Renderer {
             land,
             post: post::Post::new(device, queue, format),
             ao: ao::Ao::new(device),
+            batches: batch::Batches::default(),
             dressing: None,
             targets: None,
             frame: 0,
@@ -414,7 +419,7 @@ impl Renderer {
             let common = include_str!("shaders/common.wgsl");
             self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
         }
-        let draws = draws(scene, &self.identity);
+        self.batches.update(device, &mut encoder, scene);
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -431,9 +436,9 @@ impl Renderer {
             });
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
-            for d in draws.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
-                d.issue(&mut pass);
-            }
+            let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, casts);
+            draw::riders(&mut pass, scene, casts);
             if let Some(dressing) = &self.dressing {
                 dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
@@ -465,15 +470,14 @@ impl Renderer {
             pass.set_bind_group(0, &bind_group, &[]);
             pass.set_pipeline(&self.sky);
             pass.draw(0..3, 0..1);
-            let mut bound = None;
-            for d in draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
-                if bound != Some(d.mesh.material) {
-                    bound = Some(d.mesh.material);
-                    let (_, pipeline) = self.surfaces.iter().find(|(m, _)| *m == d.mesh.material).unwrap();
-                    pass.set_pipeline(pipeline);
-                }
-                d.issue(&mut pass);
-            }
+            let surfaces = &self.surfaces;
+            let select = |pass: &mut wgpu::RenderPass<'_>, m: Material| {
+                let (_, pipeline) = surfaces.iter().find(|(s, _)| *s == m).unwrap();
+                pass.set_pipeline(pipeline);
+                true
+            };
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, select);
+            draw::riders(&mut pass, scene, select);
             if let Some(dressing) = &self.dressing {
                 dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
             }
@@ -503,58 +507,6 @@ impl Renderer {
     }
 }
 
-/// One mesh to draw, with its instances and world bounds for culling.
-struct Draw<'a> {
-    mesh: &'a GpuMesh,
-    instances: &'a wgpu::Buffer,
-    count: u32,
-    min: [f32; 3],
-    max: [f32; 3],
-}
-
-impl Draw<'_> {
-    fn issue(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_vertex_buffer(0, self.mesh.vertices.slice(..));
-        pass.set_vertex_buffer(1, self.instances.slice(..));
-        pass.set_index_buffer(self.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..self.mesh.count, 0, 0..self.count);
-    }
-}
-
-/// Everything in the scene, sorted by material so each pipeline binds once; finer tiles first within a material.
-fn draws<'a>(scene: &'a Scene, identity: &'a wgpu::Buffer) -> Vec<Draw<'a>> {
-    let mut tiles: Vec<_> = scene.tiles.values().collect();
-    tiles.sort_by_key(|t| std::cmp::Reverse(t.key.level));
-    let mut out = Vec::new();
-    for tile in &tiles {
-        let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
-        for s in &tile.surfaces {
-            for i in 0..3 {
-                min[i] = min[i].min(s.min[i]);
-                max[i] = max[i].max(s.max[i]);
-            }
-            out.push(Draw { mesh: s, instances: identity, count: 1, min: s.min, max: s.max });
-        }
-        // Scenery stands on the tile's ground, up to a lighthouse's height above it.
-        max[1] += 60.0;
-        for group in &tile.groups {
-            let Some(model) = scene.models.get(&group.model) else { continue };
-            for part in &model.parts {
-                out.push(Draw { mesh: part, instances: &group.instances, count: group.count, min, max });
-            }
-        }
-    }
-    for rider in scene.riders.iter().flatten() {
-        for piece in &rider.pieces {
-            for part in &piece.parts {
-                out.push(Draw { mesh: part, instances: &piece.instance, count: 1, min: [f32::MIN; 3], max: [f32::MAX; 3] });
-            }
-        }
-    }
-    out.sort_by_key(|d| d.mesh.material);
-    out
-}
-
 /// The Halton (2, 3) sequence, centred on the pixel: the jitter the temporal resolve accumulates over.
 fn halton(i: u64) -> (f32, f32) {
     let radical = |mut i: u64, base: u64| {
@@ -567,26 +519,4 @@ fn halton(i: u64) -> (f32, f32) {
         r
     };
     (radical(i, 2) - 0.5, radical(i, 3) - 0.5)
-}
-
-/// A clip transform's side planes, to skip what's wholly outside it.
-struct Frustum([Vec4; 4]);
-
-impl Frustum {
-    fn new(m: Mat4) -> Self {
-        let r = m.transpose();
-        let (x, y, w) = (r.x_axis, r.y_axis, r.w_axis);
-        Self([w + x, w - x, w + y, w - y])
-    }
-
-    fn sees(&self, min: [f32; 3], max: [f32; 3]) -> bool {
-        self.0.iter().all(|p| {
-            let corner = Vec3::new(
-                if p.x >= 0.0 { max[0] } else { min[0] },
-                if p.y >= 0.0 { max[1] } else { min[1] },
-                if p.z >= 0.0 { max[2] } else { min[2] },
-            );
-            p.truncate().dot(corner) + p.w >= 0.0
-        })
-    }
 }
