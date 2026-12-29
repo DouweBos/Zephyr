@@ -6,7 +6,7 @@ pub mod feel;
 pub mod ftms;
 pub mod headwind;
 pub mod power_match;
-// pub mod ride_sensors; (waits for workout::activity)
+pub mod ride_sensors;
 pub mod road_feel;
 pub mod sensors;
 pub mod shifters;
@@ -15,5 +15,5 @@ pub mod zwift;
 pub use fan::{FanDirector, FanMode, FanSettings};
 pub use feel::{CadenceAverage, TrainerFeel, VirtualGears};
 pub use power_match::PowerMatch;
-// pub use ride_sensors::RideSensors;
+pub use ride_sensors::RideSensors;
 pub use road_feel::RoadFeel;

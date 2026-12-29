@@ -105,6 +105,48 @@ fn power_match_matches_swift() {
     }
 }
 
-#[cfg(any())]
 #[test]
-fn ride_sensors_match_swift() {}
+fn ride_sensors_match_swift() {
+    use sim::trainer::RideSensors;
+    use sim::trainer::ride_sensors::Sensor;
+    for (name, input, output) in golden("trainer-power-match").into_iter().filter(|c| c.0.starts_with("ride-sensors-")) {
+        let mut s = RideSensors::new(input.as_bool().unwrap());
+        for w in items(&output) {
+            let t = f(&w["t"]);
+            if let Some(tr) = w.get("trainer") {
+                s.trainer(opt(&tr[0]), opt(&tr[1]), t);
+            }
+            if let Some(m) = w.get("meter") {
+                let crank = m["crank"].as_array().map(|c| CrankEvent { revolutions: c[0].as_u64().unwrap() as u16, event_time: c[1].as_u64().unwrap() as u16 });
+                s.power_meter(&cycling_power::Measurement { power: f(&m["power"]), crank }, t);
+            }
+            if let Some(c) = w.get("cadenceSensor") {
+                let crank = Some(CrankEvent { revolutions: c[0].as_u64().unwrap() as u16, event_time: c[1].as_u64().unwrap() as u16 });
+                s.cadence_sensor(&cycling_speed_cadence::Measurement { crank }, t);
+            }
+            match w.get("forget").and_then(|v| v.as_str()) {
+                Some("powerMeter") => s.forget(Sensor::PowerMeter),
+                Some("cadenceSensor") => s.forget(Sensor::CadenceSensor),
+                Some("trainer") => s.forget(Sensor::Trainer),
+                _ => {}
+            }
+            if let Some(p) = w.get("pause") {
+                s.pause_match(p.as_bool().unwrap());
+            }
+            if let Some(st) = w.get("setTarget") {
+                assert_eq!(json!(s.set_target(st["watts"].as_i64(), t)), st["written"], "{name} {w}");
+            } else {
+                assert_eq!(json!(s.resend(t)), w["resend"], "{name} {w}");
+            }
+            let source = |sensor: Sensor| match sensor {
+                Sensor::CadenceSensor => "cadenceSensor",
+                Sensor::PowerMeter => "powerMeter",
+                Sensor::Trainer => "trainer",
+            };
+            same(&name, "power", &json!(s.power(t).map(|(w, k)| json!([w, k]))), &w["power"], 0.0);
+            same(&name, "cadence", &json!(s.cadence(t).map(|(r, k)| json!([r, source(k)]))), &w["cadence"], 0.0);
+            assert_eq!(json!(s.matches(t)), w["matches"], "{name} {w}");
+            same(&name, "offset", &json!(s.power_match.offset), &w["offset"], 0.0);
+        }
+    }
+}
