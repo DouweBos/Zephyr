@@ -83,3 +83,36 @@ pub fn golden_route(id: &str) -> sim::route::Route {
 pub fn climbs_json(climbs: &[sim::route::Climb]) -> Value {
     serde_json::to_value(climbs).unwrap()
 }
+
+/// `Golden.Seeded`: SplitMix64 with the goldens' own draws.
+pub struct SeededGolden(pub u64);
+
+impl SeededGolden {
+    pub fn next(&mut self) -> u64 {
+        let mut r = sim::rng::SeededRandom::new(self.0);
+        let v = r.next_u64();
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        v
+    }
+
+    pub fn int(&mut self, lo: i64, hi: i64) -> i64 {
+        lo + (self.next() % (hi - lo + 1) as u64) as i64
+    }
+
+    pub fn unit(&mut self) -> f64 {
+        (self.next() % 1024) as f64 / 1024.0
+    }
+
+    pub fn chance(&mut self, p: f64) -> bool {
+        self.unit() < p
+    }
+}
+
+/// Drops null fields, as Swift's synthesized `Codable` leaves out nil optionals.
+pub fn strip_nulls(v: Value) -> Value {
+    match v {
+        Value::Object(m) => Value::Object(m.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, strip_nulls(v))).collect()),
+        Value::Array(a) => Value::Array(a.into_iter().map(strip_nulls).collect()),
+        v => v,
+    }
+}
