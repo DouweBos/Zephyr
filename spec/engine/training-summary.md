@@ -10,7 +10,7 @@ The numbers Progress shows besides fitness and form: totals, time in zones, the 
 Status: observed
 
 - Totals: activities, moving time (or duration), distance, climbing and TSS for activities in the period.
-- Time in zones: each second of a power stream counts in its power zone, as time-in-zone methods do [E1] [E2]. A ride without a stream counts by the steps of the workout it was planned as, when it matched one, else its whole moving time in the zone of its normalized (or average) power, a session-goal-like fallback that shifts time towards the harder zones [E2].
+- Time in zones: each second of a power stream counts in its power zone, as time-in-zone methods do [E1] [E2]. A ride without a stream counts by the steps of the workout it was planned as, when it matched one, else its whole moving time in the zone of its normalized (or average) power, a session-goal-like fallback that shifts time towards the harder zones [E2]. Heart rate is summed too, per heart-rate zone (Z1–Z5 against threshold HR, [Power zones](power-zones.md)): each second of a heart-rate stream, else the whole moving time in the zone of the average. A ride with heart rate and no power counts in the heart-rate zones alone, not guessed into power zones from its planned steps (convention: Zephyr; time in HR zones is a standard internal-load measure [E1]).
 - Trend: the change in fitness ([Training load](training-load.md)) over 28 days. Above +2 improving, below −2 dropping, holding between (convention: Zephyr; fitness is a load measure, not a measured performance).
 - Records: for 5 s, 1 min, 5 min, 20 min and 60 min, a best in the last 28 days that beats every earlier ride. No earlier ride, no record. The record power profile reflects a rider's capacities across durations [E3]; the five durations and the 28 days are convention: Coggan power profile and Zephyr.
 - Streak: finished weeks in a row, counting back from last week, at 75% of their planned load or more (convention: Zephyr; completing more than 80% of planned training weeks went with a 7-fold chance of reaching a goal [E4]).
@@ -37,7 +37,7 @@ Status: observed
 - [Engine] Given recent and earlier rides, when records are found, then only durations that beat earlier rides count. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`
 - [Engine] Given weekly load, when the streak is counted, then it stops at the first week under 75%. test `DashboardTests.swift#streakCountsWeeksOnPlan`
 - [Engine] Given a workout, when the rider shuffles repeatedly, then each pick is a new workout of the same category that fits. test `DashboardTests.swift#shuffleCyclesThroughSimilarWorkouts`
-- [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. test `HeartRateZonesTests.swift#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 

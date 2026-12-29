@@ -25,8 +25,11 @@ struct ActivityDetailView: View {
                         if let streams = activity.streams {
                             ForEach(ActivitySeries.kinds(in: streams), id: \.self) { ActivityStreamChart(kind: $0, streams: streams) }
                         }
-                        if let power = activity.streams?.power, !power.isEmpty {
-                            TimeInZonesCard(seconds: TrainingSummary.timeInZones(power: power, ftp: training.ftp), period: "This ride")
+                        if activity.streams?.power?.isEmpty == false || activity.streams?.heartRate?.isEmpty == false {
+                            TimeInZonesCard(seconds: TrainingSummary.timeInZones(power: activity.streams?.power ?? [], ftp: training.ftp),
+                                            heartRate: TrainingSummary.timeInHeartRateZones(heartRate: activity.streams?.heartRate ?? [],
+                                                                                            thresholdHR: training.profile.thresholdHeartRate),
+                                            period: "This ride")
                         }
                         if activity.laps.count > 1 { ActivityLapsCard(laps: activity.laps) }
                         if activity.streams == nil, activity.sport.isRide {

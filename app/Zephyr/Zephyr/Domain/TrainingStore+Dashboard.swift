@@ -31,6 +31,13 @@ extension TrainingStore {
         }
     }
 
+    /// Rides with heart rate, against the rider's threshold HR; rides without power count here alone.
+    func heartRateTimeInZones(days: Int) -> [Int: Int] {
+        let since = now().addingTimeInterval(-Double(days) * 86_400)
+        return TrainingSummary.timeInHeartRateZones(activities.filter { $0.startDate >= since },
+                                                    thresholdHR: profile.thresholdHeartRate)
+    }
+
     func records(days: Int = 28) -> [PowerRecord] {
         TrainingSummary.records(activities, since: now().addingTimeInterval(-Double(days) * 86_400))
     }

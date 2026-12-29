@@ -56,7 +56,8 @@ public enum TrainingSummary {
   }
 
   /// Seconds per power zone (1–7). Power streams count second by second; a ride without one counts by its planned
-  /// workout's steps when it has one, else wholly in the zone of its intensity factor.
+  /// workout's steps when it has one and no heart rate (with heart rate it counts in the heart-rate zones alone), else
+  /// wholly in the zone of its intensity factor.
   public static func timeInZones(
     _ activities: [Activity], ftp: Double, plannedSteps: (Activity) -> [WorkoutStep]? = { _ in nil }
   ) -> [Int: Int] {
@@ -66,13 +67,39 @@ public enum TrainingSummary {
     for activity in activities where activity.sport.isRide {
       if let power = activity.streams?.power, !power.isEmpty {
         for watts in power where watts > 0 { add(watts / ftp, 1) }
-      } else if let steps = plannedSteps(activity) {
+      } else if !activity.hasHeartRate, let steps = plannedSteps(activity) {
         for step in steps { add(step.target, step.durationSec) }
       } else if let np = activity.normalizedPower ?? activity.avgPower, np > 0 {
         add(np / ftp, activity.movingSec ?? activity.durationSec)
       }
     }
     return zones
+  }
+
+  /// Seconds per heart-rate zone (1–5) against threshold HR: the stream second by second, else the whole moving time in
+  /// the zone of the average.
+  public static func timeInHeartRateZones(_ activities: [Activity], thresholdHR: Double) -> [Int: Int] {
+    guard thresholdHR > 0 else { return [:] }
+    var zones: [Int: Int] = [:]
+    for activity in activities where activity.sport.isRide {
+      if let heart = activity.streams?.heartRate, heart.contains(where: { $0 > 0 }) {
+        zones.merge(timeInHeartRateZones(heartRate: heart, thresholdHR: thresholdHR), uniquingKeysWith: +)
+      } else if let average = activity.avgHeartRate, average > 0 {
+        zones[heartRateZone(average / thresholdHR), default: 0] += activity.movingSec ?? activity.durationSec
+      }
+    }
+    return zones
+  }
+
+  public static func timeInHeartRateZones(heartRate: some Sequence<Double>, thresholdHR: Double) -> [Int: Int] {
+    guard thresholdHR > 0 else { return [:] }
+    var zones: [Int: Int] = [:]
+    for bpm in heartRate where bpm > 0 { zones[heartRateZone(bpm / thresholdHR), default: 0] += 1 }
+    return zones
+  }
+
+  static func heartRateZone(_ fraction: Double) -> Int {
+    HeartRateZones.all.last { fraction >= $0.lower }?.index ?? 1
   }
 
   /// Seconds per power zone (1–7) of a power stream, for one ride or part of one.
@@ -106,5 +133,12 @@ public enum TrainingSummary {
   /// Finished weeks in a row, counting back from last week, that reached at least 75% of their planned load.
   public static func streak(_ weeks: [(planned: Double, done: Double)]) -> Int {
     weeks.reversed().prefix { $0.planned > 0 && $0.done >= $0.planned * 0.75 }.count
+  }
+}
+
+extension Activity {
+  /// A heart-rate stream or at least an average.
+  public var hasHeartRate: Bool {
+    (streams?.heartRate?.contains { $0 > 0 } ?? false) || (avgHeartRate ?? 0) > 0
   }
 }

@@ -44,7 +44,7 @@ struct ProgressScreen: View {
                                        isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
                         TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
-                        TimeInZonesCard(seconds: training.timeInZones(days: 28))
+                        TimeInZonesCard(seconds: training.timeInZones(days: 28), heartRate: training.heartRateTimeInZones(days: 28))
                         RecordsCard(records: training.records())
                         if !gallery.isEmpty { ProgressGalleryCard(stills: gallery) }
                         ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),

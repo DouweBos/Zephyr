@@ -12,7 +12,7 @@ Three Progress cards: totals with the on-plan streak, time in power zones, and n
 Status: observed
 
 1. Totals: a period menu (7 days, 4 weeks, Year); activities, time, distance, climbing and load (a two-by-two grid when narrow); a streak line with a flame.
-2. Time in zones: a bar per power zone, Z1–Z7 in zone colors, with its time, over the last four weeks.
+2. Time in zones: a bar per power zone, Z1–Z7 in zone colors, with its time, over the last four weeks; with heart rate, a "Heart rate" group of Z1–Z5 bars below them (the power group then titled "Power"), or the heart-rate group alone when no ride had power.
 3. New bests: a trophy row per duration whose best of the last four weeks beats every earlier ride, with the gain in watts.
 
 ## States
@@ -23,7 +23,9 @@ Status: observed
 | ----- | ---------- |
 | No streak | "Hit 75% of a week's plan to start a streak" with a calendar symbol |
 | Streak | "N weeks in a row on plan" with a flame |
-| No rides with power or intensity | "Rides with power fill this in." |
+| No rides with power, intensity or heart rate | "Rides with power or heart rate fill this in." |
+| Heart rate too | "Power" and "Heart rate" groups of bars |
+| Heart rate only | The "Heart rate" group alone |
 | No new bests | "No new power bests in the last four weeks…" |
 
 ## Rules
@@ -33,7 +35,7 @@ Status: observed
 - [Mac] [iPhone] Given history, when the totals card shows, then every total and the streak show. preview `Totals`
 - [Mac] [iPhone] Given rides, when time in zones shows, then each zone's bar is its share of the time. preview `Time in zones`
 - [Mac] [iPhone] Given records, when new bests show, then each duration, its watts and its gain show. preview `Records`
-- [Mac] [iPhone] Given rides with heart rate, when time in zones shows, then heart-rate zones show beside the power zones, and alone for rides without power ([Training summary](../engine/training-summary.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given rides with heart rate, when time in zones shows, then heart-rate zones show beside the power zones, and alone for rides without power ([Training summary](../engine/training-summary.md)). preview `Time in zones`, test `HeartRateZonesTests.swift#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -53,8 +55,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: heart-rate time in zones (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: heart-rate time in zones (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 

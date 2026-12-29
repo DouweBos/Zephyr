@@ -62,9 +62,9 @@ struct TotalsCard: View {
 
 struct TimeInZonesCard: View {
     let seconds: [Int: Int]
+    /// Seconds per heart-rate zone: beside the power zones, or alone for rides without power.
+    var heartRate: [Int: Int] = [:]
     var period = "Last 4 weeks"
-
-    private var total: Int { max(seconds.values.reduce(0, +), 1) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -73,27 +73,42 @@ struct TimeInZonesCard: View {
                 Spacer()
                 Text(period).font(.caption).foregroundStyle(Theme.textSecondary)
             }
-            if seconds.isEmpty {
-                Text("Rides with power fill this in.").font(.subheadline).foregroundStyle(Theme.textSecondary)
-            } else {
-                ForEach(PowerZones.all) { zone in
-                    let value = seconds[zone.index] ?? 0
-                    HStack(spacing: Theme.Spacing.sm) {
-                        Text("Z\(zone.index)").font(.monoCaption).foregroundStyle(Theme.textSecondary).frame(width: 24, alignment: .leading)
-                        GeometryReader { proxy in
-                            Capsule().fill(Theme.zone(index: zone.index))
-                                .frame(width: max(proxy.size.width * Double(value) / Double(total), value > 0 ? 4 : 0))
-                        }
-                        .frame(height: 10)
-                        Text(Format.minutes(value / 60)).font(.monoCaption).frame(width: 64, alignment: .trailing)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Zone \(zone.index), \(zone.name)")
-                    .accessibilityValue(Format.minutes(value / 60))
-                }
+            if seconds.isEmpty && heartRate.isEmpty {
+                Text("Rides with power or heart rate fill this in.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+            if !seconds.isEmpty {
+                if !heartRate.isEmpty { groupTitle("Power") }
+                bars(PowerZones.all, seconds, kind: "Zone")
+            }
+            if !heartRate.isEmpty {
+                groupTitle("Heart rate")
+                bars(HeartRateZones.all, heartRate, kind: "Heart rate zone")
             }
         }
         .card()
+    }
+
+    private func groupTitle(_ title: String) -> some View {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+    }
+
+    @ViewBuilder private func bars(_ zones: [Zone], _ values: [Int: Int], kind: String) -> some View {
+        let total = max(values.values.reduce(0, +), 1)
+        ForEach(zones) { zone in
+            let value = values[zone.index] ?? 0
+            HStack(spacing: Theme.Spacing.sm) {
+                Text("Z\(zone.index)").font(.monoCaption).foregroundStyle(Theme.textSecondary).frame(width: 24, alignment: .leading)
+                GeometryReader { proxy in
+                    Capsule().fill(Theme.zone(index: zone.index))
+                        .frame(width: max(proxy.size.width * Double(value) / Double(total), value > 0 ? 4 : 0))
+                }
+                .frame(height: 10)
+                Text(Format.minutes(value / 60)).font(.monoCaption).frame(width: 64, alignment: .trailing)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(kind) \(zone.index), \(zone.name)")
+            .accessibilityValue(Format.minutes(value / 60))
+        }
     }
 }
 
@@ -140,7 +155,8 @@ struct RecordsCard: View {
 #Preview("Time in zones") {
     let app = AppSession.preview()
     VStack {
-        TimeInZonesCard(seconds: app.training.timeInZones(days: 28))
+        TimeInZonesCard(seconds: app.training.timeInZones(days: 28), heartRate: app.training.heartRateTimeInZones(days: 28))
+        TimeInZonesCard(seconds: [:], heartRate: [1: 1200, 2: 3600, 3: 900, 4: 300], period: "This ride")
         TimeInZonesCard(seconds: [:])
     }
     .padding()
