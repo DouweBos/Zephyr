@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+default-members = ["crates/zwl", "crates/render", "crates/ride_core", "crates/viewer"]
 
 [workspace.package]
 edition = "2024"
@@ -10,6 +11,7 @@ publish = false
 [workspace.dependencies]
 zwl = { path = "crates/zwl" }
 render = { path = "crates/render" }
+ride_core = { path = "crates/ride_core" }
 wgpu = "31"
 glam = { version = "0.34", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }

@@ -55,6 +55,8 @@ pub struct Scene {
     pub sea_level: f32,
     pub sun: Vec3,
     pub version: u32,
+    /// The first rider's position, for cameras that look at them.
+    pub focus: Vec3,
     /// Bumped whenever tiles or models change, so callers know a frame differs.
     pub revision: u64,
 }
@@ -69,6 +71,7 @@ impl Default for Scene {
             sea_level: 0.0,
             sun: Vec3::new(0.4, 0.8, 0.3).normalize(),
             version: zwl::VERSION,
+            focus: Vec3::ZERO,
             revision: 0,
         }
     }
@@ -160,11 +163,24 @@ impl Scene {
 
     fn frame(&mut self, queue: &wgpu::Queue, f: &zwl::Frame) {
         self.camera = Camera { transform: Mat4::from_cols_array_2d(&f.camera.to_cols()), field_of_view: f.field_of_view };
+        if let Some(piece) = f.riders.first().and_then(|r| r.pieces.first()) {
+            self.focus = Vec3::from(piece.origin);
+        }
         for (rider, placed) in self.riders.iter().zip(&f.riders) {
             let Some(rider) = rider else { continue };
             for (piece, at) in rider.pieces.iter().zip(&placed.pieces) {
                 queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: at.to_cols() }));
             }
         }
+    }
+}
+
+impl Scene {
+    /// Puts the camera round the focus: yaw and pitch in radians, distance in metres.
+    pub fn orbit(&mut self, yaw: f32, pitch: f32, distance: f32) {
+        let target = self.focus + Vec3::Y * 1.2;
+        let offset = Vec3::new(yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()) * distance;
+        let view = glam::camera::rh::view::look_at_mat4(target + offset, target, Vec3::Y);
+        self.camera.transform = view.inverse();
     }
 }

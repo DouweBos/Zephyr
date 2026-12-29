@@ -1,0 +1,69 @@
+import init, { RideEngine } from "./pkg/ride_web.js";
+
+// ?recording=<url of a .zwl.gz>&webgl=1 (force the WebGL2 fallback)&orbit=1 (drag to look round the rider)
+const params = new URLSearchParams(location.search);
+const status = document.getElementById("status");
+const canvas = document.getElementById("view");
+
+function fit() {
+  const scale = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(canvas.clientWidth * scale);
+  canvas.height = Math.round(canvas.clientHeight * scale);
+}
+
+window.step = "init";
+await init();
+window.step = "fit";
+fit();
+window.step = "create";
+const engine = await RideEngine.create(canvas, params.get("webgl") === "1");
+const backend = engine.backend() === "Gl" ? "WebGL2" : engine.backend() === "BrowserWebGpu" ? "WebGPU" : engine.backend();
+window.engine = engine;
+window.step = "running";
+
+let frames = 0, last = performance.now(), fps = 0;
+function frame(now) {
+  frames++;
+  if (now - last > 1000) { fps = frames * 1000 / (now - last); frames = 0; last = now; }
+  try { engine.render(); } catch (e) { console.warn(e); }
+  status.textContent = `${backend} · ${engine.tiles()} tiles · ${fps.toFixed(0)} fps`;
+  requestAnimationFrame(frame);
+}
+
+addEventListener("resize", () => { fit(); engine.resize(canvas.width, canvas.height); });
+
+if (params.get("orbit") === "1") {
+  let yaw = 0, pitch = 0.25, distance = 9, drag = null;
+  const apply = () => engine.orbit(yaw, pitch, distance);
+  canvas.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerup", () => drag = null);
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    yaw -= (e.clientX - drag[0]) * 0.005;
+    pitch = Math.max(-0.1, Math.min(1.4, pitch + (e.clientY - drag[1]) * 0.005));
+    drag = [e.clientX, e.clientY];
+    apply();
+  });
+  canvas.addEventListener("wheel", e => { distance = Math.max(2, Math.min(400, distance * Math.exp(e.deltaY * 0.001))); apply(); });
+  window.orbitApply = apply;
+}
+
+requestAnimationFrame(frame);
+
+// The recording streams in: each decompressed chunk goes straight to the engine, which keeps only a partial message.
+const url = params.get("recording") ?? "recordings/name-tags.zwl.gz";
+const response = await fetch(url);
+const total = Number(response.headers.get("content-length")) || 0;
+let body = response.body;
+if (url.endsWith(".gz")) body = body.pipeThrough(new DecompressionStream("gzip"));
+const reader = body.getReader();
+let fed = 0;
+for (;;) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  engine.feed(value);
+  fed += value.length;
+}
+if (window.orbitApply) window.orbitApply();
+document.title = `Ride engine · ${backend} · ready`;
+console.log(`fed ${(fed / 1e6).toFixed(0)} MB on ${backend}`);
