@@ -1,7 +1,7 @@
 //! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
 //!
 //!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>] [--standing s] [--sprint s]
-//!                 [--atmosphere <file.zwl[.gz]>]
+//!                 [--atmosphere <file.zwl[.gz]>] [--no-ground]
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -19,12 +19,14 @@ struct Args {
     pose: Option<(f32, f32)>,
     /// Fed after the recording, as Godot's --atmosphere= lays an hour and weather over a replay.
     atmosphere: Option<PathBuf>,
+    ground: bool,
 }
 
 fn args() -> Result<Args, String> {
     let mut rest = std::env::args().skip(1);
     let (mut positional, mut size, mut gl, mut assets, mut pose) = (Vec::new(), (1920, 1080), false, None, None::<(f32, f32)>);
     let mut atmosphere = None;
+    let mut ground = true;
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -40,12 +42,13 @@ fn args() -> Result<Args, String> {
             }
             "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
+            "--no-ground" => ground = false,
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
-        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>]")?;
-    Ok(Args { recording, out, size, gl, assets, pose, atmosphere })
+        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground]")?;
+    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -88,6 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
+    renderer.ground_cover = args.ground;
     let (width, height) = args.size;
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),

@@ -8,6 +8,7 @@ mod batch;
 mod draw;
 pub mod dressing;
 pub mod atmosphere;
+mod ground;
 pub mod mesh;
 mod post;
 pub mod scene;
@@ -139,6 +140,8 @@ pub struct Renderer {
     pub look: Look,
     /// The share of the output's size the scene renders at, 0.5–1; the temporal resolve upsamples the rest.
     pub render_scale: f32,
+    /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
+    pub ground_cover: bool,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,
     sky: sky::Sky,
     shadow_pipeline: wgpu::RenderPipeline,
@@ -157,6 +160,7 @@ pub struct Renderer {
     batches: batch::Batches,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
+    ground: ground::GroundCover,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -194,6 +198,7 @@ impl Renderer {
         ]
         .join("\n");
         let surfaces_module = module("surfaces", &surfaces_source);
+        let ground_module = module("ground", include_str!("shaders/ground.wgsl"));
         let float = wgpu::TextureSampleType::Float { filterable: true };
         let d2 = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -254,6 +259,7 @@ impl Renderer {
                 (m, p)
             })
             .collect();
+        let ground = ground::GroundCover::new(device, queue, &layout, &pipeline_layout, &ground_module, &targets);
         let sky = sky::Sky::new(device, queue, &layout, common);
 
         let shadows = shadow::Shadows::new(device);
@@ -324,6 +330,7 @@ impl Renderer {
             format,
             look: Look::default(),
             render_scale: 1.0,
+            ground_cover: true,
             surfaces,
             sky,
             shadow_pipeline,
@@ -341,6 +348,7 @@ impl Renderer {
             ao: ao::Ao::new(device),
             batches: batch::Batches::default(),
             dressing: None,
+            ground,
             targets: None,
             frame: 0,
             current: 0,
@@ -472,6 +480,13 @@ impl Renderer {
             self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
         }
         self.batches.update(device, &mut encoder, scene);
+        let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
+        if self.ground_cover {
+            self.ground.update(device, &scene.ground, &ground::TreeModels::from(scene.models.keys()), eye);
+            self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
+            self.ground.extend_draws(scene, eye, false, &mut ground_draws);
+        }
+        ground_draws.sort_by_key(|d| d.mesh.material);
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -491,6 +506,9 @@ impl Renderer {
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, casts);
             draw::riders(&mut pass, scene, casts);
+            for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
+                d.issue(&mut pass);
+            }
             if let Some(dressing) = &self.dressing {
                 dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
@@ -530,6 +548,17 @@ impl Renderer {
             draw::riders(&mut pass, scene, select);
             if let Some(dressing) = &self.dressing {
                 dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
+            }
+            let mut bound = None;
+            for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
+                if bound != Some(d.mesh.material) {
+                    bound = Some(d.mesh.material);
+                    select(&mut pass, d.mesh.material);
+                }
+                d.issue(&mut pass);
+            }
+            if self.ground_cover {
+                self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             pass.set_pipeline(&self.sky.pipeline);

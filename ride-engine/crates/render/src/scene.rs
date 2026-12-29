@@ -73,6 +73,8 @@ pub struct Scene {
     pub dressing: Option<Dressing>,
     /// Holds every dressed rider this far out of the saddle and sprinting (Zephyr World's --standing and --sprint).
     pub pose_override: Option<(f32, f32)>,
+    /// The ground the cover grows on, kept from the tiles' terrain and road.
+    pub ground: crate::ground::Ground,
 }
 
 impl Default for Scene {
@@ -92,6 +94,7 @@ impl Default for Scene {
             revision: 0,
             dressing: None,
             pose_override: None,
+            ground: Default::default(),
         }
     }
 }
@@ -140,16 +143,19 @@ impl Scene {
                 self.revision += 1;
             }
             zwl::Message::Tile(t) => {
+                self.ground.add_tile(&t);
                 self.add_tile(device, t);
                 self.revision += 1;
             }
             zwl::Message::TileRemove(key) => {
+                self.ground.remove_tile(key);
                 self.tiles.remove(&key);
                 self.revision += 1;
             }
             zwl::Message::Rider(r) => self.add_rider(device, r),
             zwl::Message::Frame(f) => self.frame(queue, &f),
             zwl::Message::LandCover(l) => {
+                self.ground.land = Some(l.clone());
                 self.land_cover = Some(l);
                 self.land_revision += 1;
             }

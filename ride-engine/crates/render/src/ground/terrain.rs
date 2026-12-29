@@ -1,0 +1,294 @@
+//! The ground the cover grows on, kept on the CPU from the stream's tiles (ground_cover.gd's `sample`, `add_road` and
+//! road cells): heights, normals and packed uvs of the level 0 to 3 grids, and where the level 0 road lies.
+
+use std::collections::HashMap;
+
+use glam::{Vec2, Vec3};
+
+/// Level 0 to 3 tiles: their cells across (the app's grids; a level 0 tile is 256 m in 4 m cells).
+const CELLS: [usize; 4] = [64, 16, 16, 16];
+pub const ROAD_CELL: f32 = 0.5;
+pub const ROAD_CHUNK: i32 = 32;
+const PER: usize = (ROAD_CHUNK * ROAD_CHUNK) as usize;
+
+/// One tile's grid: its first (cells + 1)² vertices, rows running north (island y = -z).
+pub struct Grid {
+    pub origin: Vec2,
+    pub size: f32,
+    pub cells: usize,
+    pub heights: Vec<f32>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+}
+
+/// Where the road mesh lies in a 16 m chunk of 0.5 m cells: 1 its hard surface, 2 its grass verge; the mesh's height
+/// over each, and metres from each cell to the hard surface's edge (negative on it).
+struct RoadChunk {
+    cells: [u8; PER],
+    heights: [f32; PER],
+    edges: [f32; PER],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    pub height: f32,
+    pub normal: Vec3,
+    pub uv: Vec2,
+}
+
+#[derive(Default)]
+pub struct Ground {
+    pub grids: HashMap<zwl::TileKey, Grid>,
+    roads: HashMap<(i32, i32), Box<RoadChunk>>,
+    pub land: Option<zwl::LandCover>,
+    /// Bumped as level 0 tiles arrive, so chunks built before their road was known are built again.
+    pub revision: u64,
+}
+
+impl Ground {
+    pub fn add_tile(&mut self, t: &zwl::Tile) {
+        let level = t.key.level as usize;
+        if level >= CELLS.len() {
+            return;
+        }
+        let cells = CELLS[level];
+        let n = cells + 1;
+        let m = &t.terrain;
+        if m.positions.len() >= n * n && m.uvs.len() >= n * n {
+            let size = m.positions[n - 1][0] - m.positions[0][0];
+            self.grids.insert(
+                t.key,
+                Grid {
+                    origin: Vec2::new(m.positions[0][0], m.positions[0][2]),
+                    size,
+                    cells,
+                    heights: m.positions[..n * n].iter().map(|p| p[1]).collect(),
+                    normals: m.normals[..n * n].to_vec(),
+                    uvs: m.uvs[..n * n].to_vec(),
+                },
+            );
+        }
+        if level == 0 {
+            self.add_road(&t.road);
+            // Grass stays off a quay's paving (QuayScenery: wall and apron behind its face).
+            for i in t.instances.iter().filter(|i| i.kind == 31) {
+                self.add_slab(&i.transform, Vec2::new(-9.3, -3.3), Vec2::new(0.1, 3.3));
+            }
+            self.revision += 1;
+        }
+    }
+
+    pub fn remove_tile(&mut self, key: zwl::TileKey) {
+        self.grids.remove(&key);
+        if key.level == 0 {
+            let per = (256.0 / (ROAD_CELL * ROAD_CHUNK as f32)) as i32;
+            for i in key.x * per..(key.x + 1) * per {
+                for j in -(key.y + 1) * per..-key.y * per {
+                    self.roads.remove(&(i, j));
+                }
+            }
+        }
+    }
+
+    fn chunk(&mut self, key: (i32, i32)) -> &mut RoadChunk {
+        self.roads.entry(key).or_insert_with(|| Box::new(RoadChunk { cells: [0; PER], heights: [0.0; PER], edges: [1.0; PER] }))
+    }
+
+    /// Marks the cells a level 0 tile's road triangles cover, hard surface or verge by the road shader's packed u.
+    fn add_road(&mut self, road: &zwl::Mesh) {
+        let p = &road.positions;
+        let uvs = &road.uvs;
+        for t in road.indices.chunks_exact(3) {
+            let (ia, ib, ic) = (t[0] as usize, t[1] as usize, t[2] as usize);
+            let (a, b, c) = (Vec3::from(p[ia]), Vec3::from(p[ib]), Vec3::from(p[ic]));
+            let (a2, b2, c2) = (a.truncate().with_y(a.z), b.truncate().with_y(b.z), c.truncate().with_y(c.z));
+            let area = (b2 - a2).perp_dot(c2 - a2);
+            if area.abs() < 1e-6 {
+                continue;
+            }
+            let i0 = (a.x.min(b.x).min(c.x) / ROAD_CELL).floor() as i32;
+            let i1 = (a.x.max(b.x).max(c.x) / ROAD_CELL).floor() as i32;
+            let j0 = (a.z.min(b.z).min(c.z) / ROAD_CELL).floor() as i32;
+            let j1 = (a.z.max(b.z).max(c.z) / ROAD_CELL).floor() as i32;
+            for i in i0..=i1 {
+                for j in j0..=j1 {
+                    let q = Vec2::new((i as f32 + 0.5) * ROAD_CELL, (j as f32 + 0.5) * ROAD_CELL);
+                    let u = (b2 - q).perp_dot(c2 - q) / area;
+                    let v = (c2 - q).perp_dot(a2 - q) / area;
+                    // Cells the triangle reaches into by a little count too, so the mask has no gaps between triangles.
+                    if u < -0.1 || v < -0.1 || 1.0 - u - v < -0.1 {
+                        continue;
+                    }
+                    let (packing, across) = match (uvs.get(ia), uvs.get(ib), uvs.get(ic)) {
+                        (Some(ua), Some(ub), Some(uc)) => (Some(ua[0]), ua[0] * u + ub[0] * v + uc[0] * (1.0 - u - v)),
+                        _ => (None, 0.0),
+                    };
+                    let edge = packing.map(|k| edge(k, across));
+                    let mark = edge.map_or(1, |e| if e < 0.0 { 1 } else { 2 });
+                    let at = (j.rem_euclid(ROAD_CHUNK) * ROAD_CHUNK + i.rem_euclid(ROAD_CHUNK)) as usize;
+                    let chunk = self.chunk((i.div_euclid(ROAD_CHUNK), j.div_euclid(ROAD_CHUNK)));
+                    let had = chunk.cells[at];
+                    if had != 1 {
+                        chunk.cells[at] = mark;
+                    }
+                    chunk.heights[at] = a.y * u + b.y * v + c.y * (1.0 - u - v);
+                    if let Some(e) = edge {
+                        chunk.edges[at] = if had != 0 { chunk.edges[at].min(e) } else { e };
+                    }
+                }
+            }
+        }
+    }
+
+    /// Marks the cells a paved slab covers, `lo` to `hi` in its own x and z, as road.
+    fn add_slab(&mut self, at: &zwl::Transform, lo: Vec2, hi: Vec2) {
+        let m = glam::Mat4::from_cols_array_2d(&at.to_cols());
+        let inverse = m.inverse();
+        let corners = [(lo.x, lo.y), (hi.x, lo.y), (lo.x, hi.y), (hi.x, hi.y)].map(|(x, z)| m.transform_point3(Vec3::new(x, 0.0, z)));
+        let (x0, x1) = corners.iter().fold((f32::MAX, f32::MIN), |(a, b), c| (a.min(c.x), b.max(c.x)));
+        let (z0, z1) = corners.iter().fold((f32::MAX, f32::MIN), |(a, b), c| (a.min(c.z), b.max(c.z)));
+        for i in (x0 / ROAD_CELL).floor() as i32..=(x1 / ROAD_CELL).floor() as i32 {
+            for j in (z0 / ROAD_CELL).floor() as i32..=(z1 / ROAD_CELL).floor() as i32 {
+                let local = inverse.transform_point3(Vec3::new((i as f32 + 0.5) * ROAD_CELL, at.origin[1], (j as f32 + 0.5) * ROAD_CELL));
+                if local.x < lo.x || local.x > hi.x || local.z < lo.y || local.z > hi.y {
+                    continue;
+                }
+                let at = (j.rem_euclid(ROAD_CHUNK) * ROAD_CHUNK + i.rem_euclid(ROAD_CHUNK)) as usize;
+                self.chunk((i.div_euclid(ROAD_CHUNK), j.div_euclid(ROAD_CHUNK))).cells[at] = 1;
+            }
+        }
+    }
+
+    fn cell(&self, i: i32, j: i32) -> Option<(&RoadChunk, usize)> {
+        let chunk = self.roads.get(&(i.div_euclid(ROAD_CHUNK), j.div_euclid(ROAD_CHUNK)))?;
+        Some((chunk, (j.rem_euclid(ROAD_CHUNK) * ROAD_CHUNK + i.rem_euclid(ROAD_CHUNK)) as usize))
+    }
+
+    /// Whether every level 0 tile under a square is in, so its road is known.
+    pub fn fine(&self, origin: Vec2, size: f32) -> bool {
+        let e = size - 0.01;
+        [origin, origin + Vec2::new(e, 0.0), origin + Vec2::new(0.0, e), origin + Vec2::splat(e)].iter().all(|c| {
+            self.grids.contains_key(&zwl::TileKey { level: 0, x: (c.x / 256.0).floor() as i32, y: (-c.y / 256.0).floor() as i32 })
+        })
+    }
+
+    /// Whether the road covers any point within `reach` metres of x, z (its centre and eight round it).
+    pub fn on_road(&self, x: f32, z: f32, reach: f32, tarmac_only: bool) -> bool {
+        const AROUND: [(f32, f32); 9] =
+            [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)];
+        for (dx, dz) in AROUND {
+            let i = ((x + dx * reach) / ROAD_CELL).floor() as i32;
+            let j = ((z + dz * reach) / ROAD_CELL).floor() as i32;
+            let cell = self.cell(i, j).map_or(0, |(c, at)| c.cells[at]);
+            if cell == 1 || (cell == 2 && !tarmac_only) {
+                return true;
+            }
+            if reach == 0.0 {
+                return false;
+            }
+        }
+        false
+    }
+
+    pub fn on_tarmac(&self, x: f32, z: f32, reach: f32) -> bool {
+        self.on_road(x, z, reach, true)
+    }
+
+    /// Metres from x, z to the road's hard surface edge (negative on it), interpolated between cells; 1 off the road.
+    pub fn edge_distance(&self, x: f32, z: f32) -> f32 {
+        let fx = x / ROAD_CELL - 0.5;
+        let fz = z / ROAD_CELL - 0.5;
+        let (i, j) = (fx.floor() as i32, fz.floor() as i32);
+        let d = |di: i32, dj: i32| match self.cell(i + di, j + dj) {
+            Some((c, at)) if c.cells[at] != 0 => c.edges[at],
+            _ => 1.0,
+        };
+        let (tx, tz) = (fx - i as f32, fz - j as f32);
+        let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+        lerp(lerp(d(0, 0), d(1, 0), tx), lerp(d(0, 1), d(1, 1), tx), tz)
+    }
+
+    /// The road mesh's height at x, z, or `ground` where it has none.
+    pub fn road_height(&self, x: f32, z: f32, ground: f32) -> f32 {
+        match self.cell((x / ROAD_CELL).floor() as i32, (z / ROAD_CELL).floor() as i32) {
+            Some((c, at)) if c.cells[at] != 0 => ground.max(c.heights[at]),
+            _ => ground,
+        }
+    }
+
+    /// Height, normal and packed uv under a point from the finest level 0 or 1 tile loaded there.
+    pub fn sample(&self, x: f32, z: f32) -> Option<Sample> {
+        (0..2u8).find_map(|level| {
+            let key = zwl::TileKey { level, x: (x / 256.0).floor() as i32, y: (-z / 256.0).floor() as i32 };
+            self.grids.get(&key).map(|g| g.sample(x, z))
+        })
+    }
+
+    fn land_texel(&self, x: f32, z: f32, shore: bool) -> [f32; 4] {
+        let Some(l) = &self.land else { return [0.0; 4] };
+        let (w, h) = (l.width as f32 * l.step, l.height as f32 * l.step);
+        let i = ((x - (l.min[0] - l.step * 0.5)) / w * l.width as f32).floor();
+        let j = ((-z - (l.min[1] - l.step * 0.5)) / h * l.height as f32).floor();
+        if i < 0.0 || j < 0.0 || i >= l.width as f32 || j >= l.height as f32 {
+            return [0.0; 4];
+        }
+        let texels = if shore { l.shore.as_deref() } else { Some(&l.texels[..]) };
+        let Some(t) = texels else { return [0.0; 4] };
+        let at = (j as usize * l.width as usize + i as usize) * 4;
+        [0, 1, 2, 3].map(|k| t[at + k] as f32 / 255.0)
+    }
+
+    /// The regions' weights at a point: dunes, marsh, heath, vineyard.
+    pub fn region_at(&self, x: f32, z: f32) -> [f32; 4] {
+        self.land_texel(x, z, false)
+    }
+
+    pub fn lakeshore_at(&self, x: f32, z: f32) -> f32 {
+        self.land_texel(x, z, true)[0]
+    }
+
+    pub fn sea_cliff_at(&self, x: f32, z: f32) -> f32 {
+        self.land_texel(x, z, true)[1]
+    }
+}
+
+impl Grid {
+    /// The app's triangles: a-b-c and a-c-d.
+    pub fn sample(&self, x: f32, z: f32) -> Sample {
+        let cell = self.size / self.cells as f32;
+        let n = self.cells + 1;
+        let mut fx = (x - self.origin.x) / cell;
+        let mut fy = (self.origin.y - z) / cell;
+        let i = (fx.max(0.0) as usize).min(self.cells - 1);
+        let j = (fy.max(0.0) as usize).min(self.cells - 1);
+        fx -= i as f32;
+        fy -= j as f32;
+        let a = j * n + i;
+        let c = a + n + 1;
+        let corner = if fx >= fy { a + 1 } else { a + n };
+        let (wa, wc, wk) = (1.0 - fx.max(fy), fx.min(fy), (fx - fy).abs());
+        let uv = |k: usize| Vec2::from(self.uvs[k]);
+        Sample {
+            height: self.heights[a] * wa + self.heights[c] * wc + self.heights[corner] * wk,
+            normal: Vec3::from(self.normals[a]),
+            uv: uv(a) * wa + uv(c) * wc + uv(corner) * wk,
+        }
+    }
+}
+
+/// Metres from a road point to its hard surface's edge, negative on it (road.gdshader's packing: metres across plus
+/// 20 per surface and 160 per class; -1 for a road that's hard all across).
+pub fn edge(packing: f32, u: f32) -> f32 {
+    let surface = ((packing + 10.0) / 20.0).floor();
+    let across = (u - 20.0 * surface).abs();
+    let class = ((surface + 0.5) / 8.0).floor() as i32;
+    let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
+    let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][class.clamp(0, 5) as usize];
+    if class == 0 || kind == 5 || (class == 1 && (kind == 2 || kind == 4)) {
+        return -1.0;
+    }
+    if kind == 3 {
+        return across - 2.4;
+    }
+    across - hw - if class == 3 || class == 4 { 1.1 } else { 0.04 }
+}
