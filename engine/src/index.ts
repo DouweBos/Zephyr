@@ -37,3 +37,6 @@ export * from "./metrics/readiness";
 export * from "./metrics/fatigueFit";
 export * from "./metrics/ftpPrediction";
 export * from "./metrics/rpeCalibration";
+export * from "./metrics/activitySeries";
+export * from "./metrics/riderProfile";
+export * from "./metrics/summary";
