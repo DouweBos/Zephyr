@@ -41,7 +41,7 @@ function environmentOf(value: unknown): Environment {
   return value === "sandbox" ? "sandbox" : "production";
 }
 
-/** `POST /v1/push/tokens`: `{ token, kind: "activity" | "device", environment }`. */
+/** `POST /api/push/tokens`: `{ token, kind: "activity" | "device", environment }`. */
 export async function registerToken(ctx: Ctx): Promise<Response> {
   const body = await readJson(ctx.request, 4096);
   if (!isRecord(body) || !isToken(body.token)) throw new HttpError("bad_request");
@@ -60,7 +60,7 @@ export async function registerToken(ctx: Ctx): Promise<Response> {
   return json({ ok: true });
 }
 
-/** `DELETE /v1/push/tokens/:token`: a device token the phone no longer wants pushed. */
+/** `DELETE /api/push/tokens/:token`: a device token the phone no longer wants pushed. */
 export async function unregisterToken(ctx: Ctx): Promise<Response> {
   const token = ctx.params[0];
   const devices = await readDevices(ctx.env, ctx.userId);
@@ -73,7 +73,7 @@ export async function unregisterToken(ctx: Ctx): Promise<Response> {
 }
 
 /**
- * `POST /v1/push/activity`: `{ token, event: "update" | "end", contentState, staleDate?, dismissalDate?, alert? }`, the
+ * `POST /api/push/activity`: `{ token, event: "update" | "end", contentState, staleDate?, dismissalDate?, alert? }`, the
  * companion's Live Activity kept current from the Mac while the phone is locked. Dates are seconds since 1970.
  */
 export async function pushActivity(ctx: Ctx): Promise<Response> {
@@ -112,7 +112,7 @@ export async function pushActivity(ctx: Ctx): Promise<Response> {
   return json({ delivered: true });
 }
 
-/** `POST /v1/push/notify`: `{ title, body }`, an alert on each of the rider's phones (a level or badge from a ride). */
+/** `POST /api/push/notify`: `{ title, body }`, an alert on each of the rider's phones (a level or badge from a ride). */
 export async function pushNotify(ctx: Ctx): Promise<Response> {
   const config = apnsConfig(ctx.env);
   const body = await readJson(ctx.request, 4096);

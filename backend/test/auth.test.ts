@@ -59,13 +59,13 @@ describe("JWKS fetch from the Clerk frontend API", () => {
 describe("authenticated routes", () => {
   it("401 without a token, upserts the user on first call", async () => {
     const svc = makeService();
-    expect((await svc.call("GET", "/v1/me")).status).toBe(401);
-    expect((await svc.call("GET", "/v1/me")).json).toEqual({ error: "unauthorized" });
-    const me = await svc.call("GET", "/v1/me", { token: svc.token("user_9") });
+    expect((await svc.call("GET", "/api/me")).status).toBe(401);
+    expect((await svc.call("GET", "/api/me")).json).toEqual({ error: "unauthorized" });
+    const me = await svc.call("GET", "/api/me", { token: svc.token("user_9") });
     expect(me.status).toBe(200);
     expect(me.json.userId).toBe("user_9");
     expect(typeof me.json.createdAt).toBe("number");
-    const again = await svc.call("GET", "/v1/me", { token: svc.token("user_9") });
+    const again = await svc.call("GET", "/api/me", { token: svc.token("user_9") });
     expect(again.json.createdAt).toBe(me.json.createdAt);
   });
 
@@ -74,7 +74,7 @@ describe("authenticated routes", () => {
     const { handleRequest } = await import("../src/router");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
     const res = await handleRequest(
-      new Request("https://zephyr.houwert.dev/v1/me", { headers: { authorization: `Bearer ${svc.token()}` } }),
+      new Request("https://zephyr.houwert.dev/api/me", { headers: { authorization: `Bearer ${svc.token()}` } }),
       svc.env,
       () => {},
     );
@@ -84,7 +84,7 @@ describe("authenticated routes", () => {
 
   it("serves public config", async () => {
     const svc = makeService({ CLERK_PUBLISHABLE_KEY: "pk_test_abc" });
-    const res = await svc.call("GET", "/v1/config");
+    const res = await svc.call("GET", "/api/config");
     expect(res.json.clerkPublishableKey).toBe("pk_test_abc");
     expect(res.json.providers.map((p: { id: string }) => p.id)).toEqual(["strava", "garmin", "zwift", "intervals"]);
     expect(res.json.providers[0]).toEqual({ id: "strava", name: "Strava", capabilities: ["activities", "webhooks", "uploads"] });

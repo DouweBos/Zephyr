@@ -19,7 +19,7 @@ struct CompanionPushAppTests {
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             let url = try #require(request.url)
             var code = 200
-            if url.path == "/v1/push/activity" {
+            if url.path == "/api/push/activity" {
                 let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any] ?? [:]
                 code = lock.withLock {
                     bodies.append(body)

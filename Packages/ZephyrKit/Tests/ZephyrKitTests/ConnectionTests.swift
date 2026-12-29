@@ -20,12 +20,12 @@ struct ConnectionTests {
   @Test func catalogIsFetchedWithoutATokenAndSkippedWhenUnchanged() async throws {
     let stub = StubTransport()
     let json = String(decoding: try WorkoutLibrary.catalog.encoded(), as: UTF8.self)
-    stub.responses["GET /v1/catalog"] = (200, json)
+    stub.responses["GET /api/catalog"] = (200, json)
     let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.test")!, transport: stub) { nil }
     let fetched = try #require(try await api.catalog(etag: nil))
     #expect(fetched.catalog.workouts.count == WorkoutLibrary.catalog.workouts.count)
     #expect(stub.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
-    stub.responses["GET /v1/catalog"] = (304, "")
+    stub.responses["GET /api/catalog"] = (304, "")
     #expect(try await api.catalog(etag: "\"abc\"") == nil)
     #expect(stub.requests[1].value(forHTTPHeaderField: "If-None-Match") == "\"abc\"")
   }
@@ -44,7 +44,7 @@ struct ConnectionTests {
 
   @Test func decodesTheWorkersActivityShape() async throws {
     let transport = StubTransport()
-    transport.responses["GET /v1/providers/strava/activities"] = (200, Self.workerActivity)
+    transport.responses["GET /api/providers/strava/activities"] = (200, Self.workerActivity)
     let activities = try await api(transport).activities(.strava, after: .distantPast)
     #expect(activities.count == 1)
     #expect(activities[0].streams?.latlng?.count == 3)
@@ -54,15 +54,15 @@ struct ConnectionTests {
 
   @Test func errorsCarryTheServerCode() async {
     let transport = StubTransport()
-    transport.responses["POST /v1/providers/zwift/authorize"] = (502, #"{"error":"provider_error"}"#)
+    transport.responses["POST /api/providers/zwift/authorize"] = (502, #"{"error":"provider_error"}"#)
     await #expect(throws: APIError.server(status: 502, code: "provider_error")) { try await api(transport).authorize(.zwift) }
     await #expect(throws: APIError.signedOut) { try await api(transport, token: nil).providers() }
   }
 
   @MainActor @Test func workerConnectionTracksStatusAndSendsWorkouts() async throws {
     let transport = StubTransport()
-    transport.responses["GET /v1/providers"] = (200, #"[{"id":"garmin","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
-    transport.responses["POST /v1/providers/garmin/workouts"] = (200, #"{"results":[{"id":"s1","externalId":"g1","status":"sent","message":null}]}"#)
+    transport.responses["GET /api/providers"] = (200, #"[{"id":"garmin","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
+    transport.responses["POST /api/providers/garmin/workouts"] = (200, #"{"results":[{"id":"s1","externalId":"g1","status":"sent","message":null}]}"#)
     let garmin = WorkerConnection(.garmin, api: api(transport))
     try await garmin.completeAuthorization(callback: URL(string: "zephyr://connections/garmin?status=connected")!)
     #expect(garmin.status.isConnected)
@@ -77,8 +77,8 @@ struct ConnectionTests {
 
   @MainActor @Test func intervalsSyncsItsCalendarThroughTheWorker() async throws {
     let transport = StubTransport()
-    transport.responses["GET /v1/providers"] = (200, #"[{"id":"intervals","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
-    transport.responses["PUT /v1/providers/intervals/calendar"] =
+    transport.responses["GET /api/providers"] = (200, #"[{"id":"intervals","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
+    transport.responses["PUT /api/providers/intervals/calendar"] =
       (200, #"{"results":[{"id":"s1","externalId":"901","status":"sent","message":null}],"removed":2}"#)
     let intervals = WorkerConnection(.intervals, api: api(transport))
     #expect(intervals.capabilities == [.activities, .workouts, .rideUploads, .calendar])
@@ -168,8 +168,8 @@ struct ConnectionTests {
       func apply(_ records: [SyncRecord]) { applied += records }
     }
     let transport = StubTransport()
-    transport.responses["PUT /v1/sync"] = (200, #"{"accepted":1,"now":5}"#)
-    transport.responses["GET /v1/sync"] = (200, #"{"records":[{"kind":"plan","id":"plan","updatedAt":3,"deleted":false,"payload":{"a":1}}],"now":10}"#)
+    transport.responses["PUT /api/sync"] = (200, #"{"accepted":1,"now":5}"#)
+    transport.responses["GET /api/sync"] = (200, #"{"records":[{"kind":"plan","id":"plan","updatedAt":3,"deleted":false,"payload":{"a":1}}],"now":10}"#)
     let defaults = UserDefaults(suiteName: UUID().uuidString)!
     let engine = SyncEngine(api: api(transport), defaults: defaults)
     let store = Store()

@@ -32,7 +32,7 @@ async function connect(svc: Service, user = "user_1") {
 describe("intervals.icu OAuth", () => {
   it("asks for activity and calendar write with PKCE, and stores the never-expiring token with the athlete", async () => {
     const svc = makeService();
-    const auth = await svc.call("POST", "/v1/providers/intervals/authorize", { token: svc.token() });
+    const auth = await svc.call("POST", "/api/providers/intervals/authorize", { token: svc.token() });
     const url = new URL(auth.json.url);
     expect(url.origin + url.pathname).toBe("https://intervals.icu/oauth/authorize");
     expect(url.searchParams.get("scope")).toBe("ACTIVITY:WRITE,CALENDAR:WRITE");
@@ -45,7 +45,7 @@ describe("intervals.icu OAuth", () => {
         token_type: "Bearer", access_token: "icu-at", scope: "ACTIVITY:WRITE,CALENDAR:WRITE", athlete: { id: "i123", name: "Sam Rider" },
       }),
     });
-    const cb = await svc.call("GET", `/oauth/intervals/callback?code=abc&state=${state}`);
+    const cb = await svc.call("GET", `/api/oauth/intervals/callback?code=abc&state=${state}`);
     expect(cb.headers.get("location")).toBe("zephyr://connections/intervals?status=connected");
     const form = new URLSearchParams(seen[0].body);
     expect(form.get("client_secret")).toBe("icu-secret");
@@ -53,7 +53,7 @@ describe("intervals.icu OAuth", () => {
     expect(svc.kv.data.get("tokens:intervals:user_1")!.value).not.toContain("icu-at");
     expect(await getTokens(svc.env, "intervals", "user_1")).toMatchObject({ accessToken: "icu-at", refreshToken: null, athleteId: "i123", athleteName: "Sam Rider" });
 
-    const list = await svc.call("GET", "/v1/providers", { token: svc.token() });
+    const list = await svc.call("GET", "/api/providers", { token: svc.token() });
     expect(list.json.find((p: { id: string }) => p.id === "intervals")).toMatchObject({ connected: true, athleteName: "Sam Rider" });
   });
 
@@ -61,7 +61,7 @@ describe("intervals.icu OAuth", () => {
     const svc = makeService();
     await connect(svc);
     const { seen } = mockFetch({ "DELETE https://intervals.icu/api/v1/disconnect-app": jsonReply({}) });
-    expect((await svc.call("DELETE", "/v1/providers/intervals", { token: svc.token() })).status).toBe(200);
+    expect((await svc.call("DELETE", "/api/providers/intervals", { token: svc.token() })).status).toBe(200);
     expect(seen[0].headers.get("authorization")).toBe("Bearer icu-at");
     expect(await getTokens(svc.env, "intervals", "user_1")).toBeNull();
   });
@@ -85,7 +85,7 @@ describe("intervals.icu calendar", () => {
     const { seen } = mockFetch({
       [`POST ${ATHLETE}/events/bulk`]: jsonReply([{ id: 901, external_id: "zephyr:w-1" }]),
     });
-    const res = await svc.call("POST", "/v1/providers/intervals/workouts", { token: svc.token(), body: { workouts: [workout("w-1", "2026-12-30")] } });
+    const res = await svc.call("POST", "/api/providers/intervals/workouts", { token: svc.token(), body: { workouts: [workout("w-1", "2026-12-30")] } });
     expect(res.json.results).toEqual([{ id: "w-1", externalId: "901", status: "sent", message: null }]);
     const sent = new URL(seen[0].url);
     expect(sent.searchParams.get("upsert")).toBe("true");
@@ -110,7 +110,7 @@ describe("intervals.icu calendar", () => {
       ]),
       [`PUT ${ATHLETE}/events/bulk-delete`]: jsonReply({ eventsDeleted: 1 }),
     });
-    const res = await svc.call("PUT", "/v1/providers/intervals/calendar", {
+    const res = await svc.call("PUT", "/api/providers/intervals/calendar", {
       token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [workout("w-1", "2026-12-30")] },
     });
     expect(res.status).toBe(200);
@@ -127,21 +127,21 @@ describe("intervals.icu calendar", () => {
       [`GET ${ATHLETE}/events`]: jsonReply([{ id: 902, external_id: "zephyr:w-1" }]),
       [`PUT ${ATHLETE}/events/bulk-delete`]: jsonReply({ eventsDeleted: 1 }),
     });
-    const res = await svc.call("PUT", "/v1/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
+    const res = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
     expect(res.json).toEqual({ results: [], removed: 1 });
     expect(seen.map((s) => s.method)).toEqual(["GET", "PUT"]);
-    const tooLong = await svc.call("PUT", "/v1/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-01-01", to: "2026-12-31", workouts: [] } });
+    const tooLong = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-01-01", to: "2026-12-31", workouts: [] } });
     expect(tooLong.status).toBe(400);
-    const outside = await svc.call("PUT", "/v1/providers/intervals/calendar", {
+    const outside = await svc.call("PUT", "/api/providers/intervals/calendar", {
       token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [workout("w-1", "2027-02-01")] },
     });
     expect(outside.status).toBe(400);
-    expect((await svc.call("PUT", "/v1/providers/strava/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } })).status).toBe(404);
+    expect((await svc.call("PUT", "/api/providers/strava/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } })).status).toBe(404);
   });
 
   it("404s a calendar sync when not connected", async () => {
     const svc = makeService();
-    const res = await svc.call("PUT", "/v1/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
+    const res = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
     expect(res.status).toBe(404);
   });
 });
@@ -153,7 +153,7 @@ describe("intervals.icu ride uploads", () => {
     const svc = makeService();
     await connect(svc);
     const { seen } = mockFetch({ [`POST ${ATHLETE}/activities`]: jsonReply({ id: "i55", activities: [{ id: "i55" }] }, 201) });
-    const put = await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
+    const put = await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
     expect(put.status).toBe(200);
     expect(put.json.uploads).toEqual({ intervals: "sent" });
     const url = new URL(seen[0].url);
@@ -167,7 +167,7 @@ describe("intervals.icu ride uploads", () => {
     const svc = makeService();
     await connect(svc);
     mockFetch({ [`POST ${ATHLETE}/activities`]: jsonReply({ error: "busy" }, 429) });
-    const put = await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
+    const put = await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
     expect(put.status).toBe(502);
     expect(svc.r2.objects.has("users/user_1/fit/zephyr-ride-1.fit")).toBe(true);
   });
@@ -176,7 +176,7 @@ describe("intervals.icu ride uploads", () => {
     const svc = makeService();
     await connect(svc);
     mockFetch({ [`POST ${ATHLETE}/activities`]: jsonReply({ error: "bad file" }, 422) });
-    const put = await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
+    const put = await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
     expect(put.status).toBe(200);
     expect(put.json.uploads).toEqual({ intervals: "rejected" });
   });
@@ -184,7 +184,7 @@ describe("intervals.icu ride uploads", () => {
   it("never calls intervals.icu for a rider who isn't connected", async () => {
     const svc = makeService();
     const { fn } = mockFetch({});
-    expect((await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).json.uploads).toEqual({});
+    expect((await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).json.uploads).toEqual({});
     expect(fn).not.toHaveBeenCalled();
   });
 });
@@ -205,7 +205,7 @@ describe("intervals.icu activities", () => {
       ]),
     });
     const after = Math.floor(Date.parse("2026-12-20T12:00:00Z") / 1000);
-    const res = await svc.call("GET", `/v1/providers/intervals/activities?after=${after}`, { token: svc.token() });
+    const res = await svc.call("GET", `/api/providers/intervals/activities?after=${after}`, { token: svc.token() });
     expect(new URL(seen[0].url).searchParams.get("oldest")).toBe("2026-12-20");
     expect(res.json.activities).toHaveLength(1);
     expect(res.json.activities[0]).toMatchObject({

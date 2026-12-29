@@ -38,7 +38,7 @@ struct RouteSyncAppTests {
     }
 }
 
-/// The Worker's `/v1/routes` in memory, last write wins as it does.
+/// The Worker's `/api/routes` in memory, last write wins as it does.
 final class RouteWorker: HTTPTransport {
     private let state = Mutex<(entries: [String: RouteSync.Entry], files: [String: Data])>(([:], [:]))
 

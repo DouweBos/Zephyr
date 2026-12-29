@@ -13,7 +13,7 @@ ZEPHYR_BUNDLE_ID_PREFIX = dev.houwert.zephyr
 SLASH = /
 // The Zephyr Worker: sync, provider OAuth and webhooks.
 ZEPHYR_API_BASE_URL = https:$(SLASH)$(SLASH)zephyr.houwert.dev
-// Empty: the app asks the Worker's /v1/config for Clerk's publishable key.
+// Empty: the app asks the Worker's /api/config for Clerk's publishable key.
 ZEPHYR_CLERK_PUBLISHABLE_KEY =
 
 // WeatherKit, HealthKit and Sign in with Apple need a provisioning profile with

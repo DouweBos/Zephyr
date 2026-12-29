@@ -4,7 +4,7 @@ import Foundation
 import ZephyrKit
 
 /// Clerk behind `AccountAuthenticating`: Sign in with Apple (native on iPhone, web on the Mac), Google in a web
-/// authentication session, an emailed code, and a username with a password. The publishable key comes from the Worker's /v1/config (or the
+/// authentication session, an emailed code, and a username with a password. The publishable key comes from the Worker's /api/config (or the
 /// xcconfig), so nothing is baked in.
 @MainActor
 public final class ClerkAccountAuth: AccountAuthenticating {

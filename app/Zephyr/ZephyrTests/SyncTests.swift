@@ -108,7 +108,7 @@ final class SyncGate {
     }
 }
 
-/// Serves `/v1/sync`: accepts every push and pulls nothing.
+/// Serves `/api/sync`: accepts every push and pulls nothing.
 final class SyncTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var pushed: [[String]] = []
@@ -127,14 +127,14 @@ final class SyncTransport: HTTPTransport, @unchecked Sendable {
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
-        if url.path.contains("/v1/fit/"), request.httpMethod == "PUT" {
+        if url.path.contains("/api/fit/"), request.httpMethod == "PUT" {
             if failsFIT {
                 return (Data("{\"error\":\"unavailable\"}".utf8), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)
             }
             lock.withLock { fits[url.lastPathComponent] = request.httpBody ?? Data() }
             return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
-        guard url.path.hasSuffix("/v1/sync") else { throw URLError(.notConnectedToInternet) }
+        guard url.path.hasSuffix("/api/sync") else { throw URLError(.notConnectedToInternet) }
         let body: Data
         if request.httpMethod == "PUT" {
             struct Push: Decodable { var records: [SyncRecord] }

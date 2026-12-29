@@ -80,7 +80,7 @@ final class AccountStore {
     /// Reads the session without configuring; the mock needs no key, so it starts in its signed-in state at once.
     func readSession() { refreshState() }
 
-    /// Configures Clerk from the xcconfig or the Worker's /v1/config, then reads the session.
+    /// Configures Clerk from the xcconfig or the Worker's /api/config, then reads the session.
     func load() async {
         do {
             let key: String

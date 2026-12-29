@@ -1,6 +1,6 @@
 import Foundation
 
-/// The workouts, exercises and strength sessions Zephyr plans from, as the Worker serves them at `/v1/catalog`.
+/// The workouts, exercises and strength sessions Zephyr plans from, as the Worker serves them at `/api/catalog`.
 /// Lengths, load and plans are derived on the device; the catalog only holds what's written.
 public struct WorkoutCatalog: Codable, Hashable, Sendable {
   public struct Workout: Codable, Hashable, Sendable {

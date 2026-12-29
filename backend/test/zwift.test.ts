@@ -58,8 +58,8 @@ describe("Zwift webhook", () => {
 
   it("rejects a missing or wrong signature", async () => {
     const svc = makeService();
-    expect((await svc.call("POST", "/webhooks/zwift", { raw: body })).status).toBe(401);
-    const bad = await svc.call("POST", "/webhooks/zwift", { raw: body, headers: { "x-zwift-signature": sign("wrong") } });
+    expect((await svc.call("POST", "/api/webhooks/zwift", { raw: body })).status).toBe(401);
+    const bad = await svc.call("POST", "/api/webhooks/zwift", { raw: body, headers: { "x-zwift-signature": sign("wrong") } });
     expect(bad.status).toBe(401);
   });
 
@@ -68,7 +68,7 @@ describe("Zwift webhook", () => {
     const db = rawDb(svc.env.DB);
     db.prepare("INSERT INTO users VALUES ('user_1', 1)").run();
     db.prepare("INSERT INTO provider_links VALUES ('zwift','99','user_1',1)").run();
-    const res = await svc.call("POST", "/webhooks/zwift", { raw: body, headers: { "x-zwift-signature": sign("zwift-hook") } });
+    const res = await svc.call("POST", "/api/webhooks/zwift", { raw: body, headers: { "x-zwift-signature": sign("zwift-hook") } });
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ ok: true, stored: 1 });
     const a = JSON.parse((db.prepare("SELECT payload FROM provider_activities").get() as { payload: string }).payload);

@@ -48,7 +48,7 @@ struct CompanionPushTests {
     try await api.pushCompanion(token: "abc123", end: false, state: state, date: now.addingTimeInterval(60), urgent: true)
     try await api.registerPushToken("abc123", kind: .activity, environment: .sandbox)
     let requests = transport.requests.withLock { $0 }
-    #expect(requests.map(\.url?.path) == ["/v1/push/activity", "/v1/push/tokens"])
+    #expect(requests.map(\.url?.path) == ["/api/push/activity", "/api/push/tokens"])
     let data = try #require(requests[0].httpBody)
     let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect(body["token"] as? String == "abc123" && body["event"] as? String == "update" && body["urgent"] as? Bool == true)

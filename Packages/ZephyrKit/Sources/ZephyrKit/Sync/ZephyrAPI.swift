@@ -113,11 +113,11 @@ public final class ZephyrAPI: Sendable {
     self.token = token
   }
 
-  public func config() async throws -> ServerConfig { try await get("v1/config", authenticated: false) }
+  public func config() async throws -> ServerConfig { try await get("api/config", authenticated: false) }
 
   /// The public workout catalog; nil when the server's copy still matches `etag`.
   public func catalog(etag: String?) async throws -> (catalog: WorkoutCatalog, data: Data, etag: String?)? {
-    var request = try await request("GET", "v1/catalog", authenticated: false)
+    var request = try await request("GET", "api/catalog", authenticated: false)
     if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
     let (data, response) = try await transport.send(request)
     if response.statusCode == 304 { return nil }
@@ -127,7 +127,7 @@ public final class ZephyrAPI: Sendable {
 
   public func pull(since: Double) async throws -> (records: [SyncRecord], now: Double) {
     struct Response: Decodable { var records: [SyncRecord]; var now: Double }
-    let response: Response = try await get("v1/sync?since=\(Int(since))")
+    let response: Response = try await get("api/sync?since=\(Int(since))")
     return (response.records, response.now)
   }
 
@@ -136,14 +136,14 @@ public final class ZephyrAPI: Sendable {
     struct Response: Decodable { var accepted: Int }
     var accepted = 0
     for chunk in stride(from: 0, to: records.count, by: 500).map({ Array(records[$0..<min($0 + 500, records.count)]) }) {
-      let response: Response = try await send("PUT", "v1/sync", body: Body(records: chunk))
+      let response: Response = try await send("PUT", "api/sync", body: Body(records: chunk))
       accepted += response.accepted
     }
     return accepted
   }
 
   public func uploadFIT(_ data: Data, activityID: String) async throws {
-    var request = try await request("PUT", "v1/fit/\(activityID)")
+    var request = try await request("PUT", "api/fit/\(activityID)")
     request.httpBody = data
     request.setValue("application/vnd.ant.fit", forHTTPHeaderField: "Content-Type")
     _ = try await perform(request)
@@ -152,68 +152,68 @@ public final class ZephyrAPI: Sendable {
   /// The rider's imported routes in the account, deleted ones as tombstones.
   public func importedRoutes() async throws -> [RouteSync.Entry] {
     struct Response: Decodable { var routes: [RouteSync.Entry] }
-    let response: Response = try await get("v1/routes")
+    let response: Response = try await get("api/routes")
     return response.routes
   }
 
   /// Puts an island file in the account; false where the account's copy is newer.
   @discardableResult
   public func putRoute(id: String, json: Data, updatedAt: Double) async throws -> Bool {
-    var request = try await request("PUT", "v1/routes/\(id)?updatedAt=\(Int(updatedAt))")
+    var request = try await request("PUT", "api/routes/\(id)?updatedAt=\(Int(updatedAt))")
     request.httpBody = json
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     return try JSONDecoder.zephyr.decode(Accepted.self, from: try await perform(request)).accepted
   }
 
   public func routeFile(id: String) async throws -> Data {
-    try await perform(try await request("GET", "v1/routes/\(id)"))
+    try await perform(try await request("GET", "api/routes/\(id)"))
   }
 
   /// Leaves a tombstone for the route in the account; false where the account's copy is newer.
   @discardableResult
   public func deleteRoute(id: String, updatedAt: Double) async throws -> Bool {
-    let request = try await request("DELETE", "v1/routes/\(id)?updatedAt=\(Int(updatedAt))")
+    let request = try await request("DELETE", "api/routes/\(id)?updatedAt=\(Int(updatedAt))")
     return try JSONDecoder.zephyr.decode(Accepted.self, from: try await perform(request)).accepted
   }
 
   private struct Accepted: Decodable { var accepted: Bool }
 
-  public func providers() async throws -> [ProviderState] { try await get("v1/providers") }
+  public func providers() async throws -> [ProviderState] { try await get("api/providers") }
 
   public func authorize(_ provider: ProviderID) async throws -> URL {
     struct Response: Decodable { var url: URL }
-    let response: Response = try await send("POST", "v1/providers/\(provider.rawValue)/authorize", body: [String: String]())
+    let response: Response = try await send("POST", "api/providers/\(provider.rawValue)/authorize", body: [String: String]())
     return response.url
   }
 
   public func disconnect(_ provider: ProviderID) async throws {
-    let _: [String: Bool] = try await send("DELETE", "v1/providers/\(provider.rawValue)", body: Optional<String>.none)
+    let _: [String: Bool] = try await send("DELETE", "api/providers/\(provider.rawValue)", body: Optional<String>.none)
   }
 
   public func activities(_ provider: ProviderID, after: Date) async throws -> [Activity] {
     struct Response: Decodable { var activities: [Activity] }
-    let response: Response = try await get("v1/providers/\(provider.rawValue)/activities?after=\(Int(after.timeIntervalSince1970))")
+    let response: Response = try await get("api/providers/\(provider.rawValue)/activities?after=\(Int(after.timeIntervalSince1970))")
     return response.activities
   }
 
   public func sendWorkouts(_ provider: ProviderID, _ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
     struct Body: Encodable { var workouts: [PlannedWorkout] }
     struct Response: Decodable { var results: [WorkoutDeliveryResult] }
-    let response: Response = try await send("POST", "v1/providers/\(provider.rawValue)/workouts", body: Body(workouts: workouts))
+    let response: Response = try await send("POST", "api/providers/\(provider.rawValue)/workouts", body: Body(workouts: workouts))
     return response.results
   }
 
   /// Makes Zephyr's planned workouts on the provider's calendar from `from` to `to` exactly `workouts`.
   public func syncCalendar(_ provider: ProviderID, from: Date, to: Date, workouts: [PlannedWorkout]) async throws -> CalendarSyncResult {
     struct Body: Encodable { var from: String; var to: String; var workouts: [PlannedWorkout] }
-    return try await send("PUT", "v1/providers/\(provider.rawValue)/calendar",
+    return try await send("PUT", "api/providers/\(provider.rawValue)/calendar",
                           body: Body(from: ISO8601.day(from), to: ISO8601.day(to), workouts: workouts))
   }
 
   /// Uploads the rider's stored Zephyr rides from the last `days` to a provider that takes rides.
   public func backfillRides(_ provider: ProviderID, days: Int) async throws -> RideBackfillResult {
     struct Body: Encodable { var days: Int }
-    return try await send("POST", "v1/providers/\(provider.rawValue)/backfill", body: Body(days: days))
+    return try await send("POST", "api/providers/\(provider.rawValue)/backfill", body: Body(days: days))
   }
 
   // MARK: - Plumbing

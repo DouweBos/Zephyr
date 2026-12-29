@@ -52,13 +52,13 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 
 - No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
 - All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.
-- Workouts are data: the catalog (workouts in `WorkoutNotation`, exercises, strength sessions) lives in `engine/catalog/catalog.json`, served at `/v1/catalog`; add sessions there, not in code. ZephyrKit tests and the debug mock read the repository copy.
+- Workouts are data: the catalog (workouts in `WorkoutNotation`, exercises, strength sessions) lives in `engine/catalog/catalog.json`, served at `/api/catalog`; add sessions there, not in code. ZephyrKit tests and the debug mock read the repository copy.
 - Keep `swift build && swift test` at the repository root green, along with the app's build and tests. Its `Package.swift` and the root one must keep the same targets and settings.
 - Fix bugs found through the app in ZephyrKit, not around them in the app.
 
 ## ZephyrAuth
 
-`Packages/ZephyrAuth` wraps Clerk (`ClerkKit`) behind `AccountAuthenticating`, modeled on Argus's ArgusAuth. Nothing else imports Clerk. The publishable key comes from the Worker's `/v1/config` unless `ZEPHYR_CLERK_PUBLISHABLE_KEY` is set in the xcconfig.
+`Packages/ZephyrAuth` wraps Clerk (`ClerkKit`) behind `AccountAuthenticating`, modeled on Argus's ArgusAuth. Nothing else imports Clerk. The publishable key comes from the Worker's `/api/config` unless `ZEPHYR_CLERK_PUBLISHABLE_KEY` is set in the xcconfig.
 
 ## Assistant (Mac)
 

@@ -20,7 +20,7 @@ describe("ride uploads to Strava", () => {
     const svc = makeService();
     await connect(svc, "strava");
     const { seen } = mockFetch({ [`POST ${STRAVA}`]: jsonReply({ id_str: "9001", status: "Your activity is still being processed." }, 201) });
-    const put = await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
+    const put = await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
     expect(put.status).toBe(200);
     expect(put.json.uploads).toEqual({ strava: "sent" });
     expect(seen[0].headers.get("authorization")).toBe("Bearer strava-at");
@@ -34,9 +34,9 @@ describe("ride uploads to Strava", () => {
     const svc = makeService();
     await connect(svc, "strava");
     mockFetch({ [`POST ${STRAVA}`]: jsonReply({ message: "Authorization Error" }, 401) });
-    expect((await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).json.uploads).toEqual({ strava: "rejected" });
+    expect((await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).json.uploads).toEqual({ strava: "rejected" });
     mockFetch({ [`POST ${STRAVA}`]: jsonReply({ message: "busy" }, 503) });
-    expect((await svc.call("PUT", "/v1/fit/zephyr-ride-2", { token: svc.token(), raw: fit })).status).toBe(502);
+    expect((await svc.call("PUT", "/api/fit/zephyr-ride-2", { token: svc.token(), raw: fit })).status).toBe(502);
   });
 
   it("never sends a ride twice to a provider that took it when another one failed", async () => {
@@ -44,10 +44,10 @@ describe("ride uploads to Strava", () => {
     await connect(svc, "strava");
     await connect(svc, "intervals");
     const first = mockFetch({ [`POST ${STRAVA}`]: jsonReply({ id_str: "1" }, 201), [`POST ${ICU}`]: jsonReply({ error: "busy" }, 429) });
-    expect((await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).status).toBe(502);
+    expect((await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit })).status).toBe(502);
     expect(first.seen.map((r) => new URL(r.url).host)).toEqual(["www.strava.com", "intervals.icu"]);
     const retry = mockFetch({ [`POST ${STRAVA}`]: jsonReply({ id_str: "2" }, 201), [`POST ${ICU}`]: jsonReply({ id: "i1" }, 201) });
-    const put = await svc.call("PUT", "/v1/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
+    const put = await svc.call("PUT", "/api/fit/zephyr-ride-1", { token: svc.token(), raw: fit });
     expect(put.json.uploads).toEqual({ strava: "sent", intervals: "sent" });
     expect(retry.seen.map((r) => new URL(r.url).host)).toEqual(["intervals.icu"]);
   });
@@ -56,12 +56,12 @@ describe("ride uploads to Strava", () => {
 describe("backfilling rides on connecting", () => {
   async function storeRide(svc: Service, id: string, startedAt: string) {
     const token = svc.token();
-    await svc.call("PUT", "/v1/sync", {
+    await svc.call("PUT", "/api/sync", {
       token,
       body: { records: [{ kind: "workout", id, updatedAt: Date.now(), deleted: false, payload: { startDate: startedAt, source: "zephyr" } }] },
     });
     mockFetch({});
-    await svc.call("PUT", `/v1/fit/${id}`, { token, raw: fit });
+    await svc.call("PUT", `/api/fit/${id}`, { token, raw: fit });
   }
 
   it("uploads the last 90 days of stored rides to intervals.icu, skipping older ones and ones it already has", async () => {
@@ -72,11 +72,11 @@ describe("backfilling rides on connecting", () => {
     await storeRide(svc, "old", day(120));
     await connect(svc, "intervals");
     const { seen } = mockFetch({ [`POST ${ICU}`]: jsonReply({ id: "i1" }, 201) });
-    const res = await svc.call("POST", "/v1/providers/intervals/backfill", { token: svc.token(), body: { days: 90 } });
+    const res = await svc.call("POST", "/api/providers/intervals/backfill", { token: svc.token(), body: { days: 90 } });
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ rides: 2, sent: 2, already: 0, rejected: 0, failed: 0 });
     expect(seen.map((r) => new URL(r.url).searchParams.get("external_id")).sort()).toEqual(["zephyr:month", "zephyr:recent"]);
-    const again = await svc.call("POST", "/v1/providers/intervals/backfill", { token: svc.token(), body: { days: 90 } });
+    const again = await svc.call("POST", "/api/providers/intervals/backfill", { token: svc.token(), body: { days: 90 } });
     expect(again.json).toMatchObject({ sent: 0, already: 2 });
   });
 
@@ -84,8 +84,8 @@ describe("backfilling rides on connecting", () => {
     const svc = makeService();
     const token = svc.token();
     await connect(svc, "intervals");
-    expect((await svc.call("POST", "/v1/providers/intervals/backfill", { token, body: { days: 365 } })).status).toBe(400);
-    expect((await svc.call("POST", "/v1/providers/garmin/backfill", { token, body: { days: 90 } })).status).toBe(404);
-    expect((await svc.call("POST", "/v1/providers/strava/backfill", { token, body: { days: 90 } })).status).toBe(404);
+    expect((await svc.call("POST", "/api/providers/intervals/backfill", { token, body: { days: 365 } })).status).toBe(400);
+    expect((await svc.call("POST", "/api/providers/garmin/backfill", { token, body: { days: 90 } })).status).toBe(404);
+    expect((await svc.call("POST", "/api/providers/strava/backfill", { token, body: { days: 90 } })).status).toBe(404);
   });
 });

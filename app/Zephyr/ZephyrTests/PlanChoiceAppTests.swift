@@ -90,7 +90,7 @@ final class PlanTransport: HTTPTransport, @unchecked Sendable {
     var pushedIDs: [String] { lock.withLock { pushed.flatMap(\.self) } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        guard let url = request.url, url.path.hasSuffix("/v1/sync") else { throw URLError(.notConnectedToInternet) }
+        guard let url = request.url, url.path.hasSuffix("/api/sync") else { throw URLError(.notConnectedToInternet) }
         let body: Data
         if request.httpMethod == "PUT" {
             struct Push: Decodable { var records: [SyncRecord] }

@@ -24,7 +24,7 @@ function provider(ctx: Ctx): Provider {
 /** Localhost serves its own callback so `wrangler dev` round-trips work. */
 function redirectUri(env: Env, url: URL, id: string): string {
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  return `${local ? url.origin : originOf(env)}/oauth/${id}/callback`;
+  return `${local ? url.origin : originOf(env)}/api/oauth/${id}/callback`;
 }
 
 function appRedirect(env: Env, id: string, status: "connected" | "error", reason?: string): Response {
