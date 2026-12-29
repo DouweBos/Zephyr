@@ -142,11 +142,12 @@ extension AppSession {
     }
 
     /// `-ZephyrCalendar YES` starts it on, `denied` with access refused; never the rider's calendars.
-    static func mockCalendarSync(_ calendar: (any PlanCalendarWriting)?, training: TrainingStore, owner: String?) -> CalendarSyncStore {
+    static func mockCalendarSync(_ calendar: (any PlanCalendarWriting)?, training: TrainingStore, owner: String?,
+                                 riderName: String? = nil) -> CalendarSyncStore {
         let option = LaunchOptions.calendar?.lowercased()
         let access: PlanCalendarAccess = option == "denied" ? .denied : option == "yes" ? .granted : .notDetermined
         return CalendarSyncStore(calendar: calendar ?? MockPlanCalendar(access: access), training: training, defaults: nil,
-                                 owner: owner, enabled: calendar == nil && access == .granted)
+                                 owner: owner, riderName: riderName, enabled: calendar == nil && access == .granted)
     }
 
     static func preview(onboarded: Bool = true, calendar: MockPlanCalendar? = nil, claudeAccount: Bool = true) -> AppSession {

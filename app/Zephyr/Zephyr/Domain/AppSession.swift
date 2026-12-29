@@ -141,9 +141,10 @@ final class AppSession {
         self.account = account
         health = HealthStore(source: isMock ? MockHealthSource() : HealthStore.liveSource(), training: training,
                              defaults: isMock ? nil : preferences ?? .standard, enabled: isMock ? LaunchOptions.health : nil)
-        calendarSync = isMock ? Self.mockCalendarSync(calendar, training: training, owner: rider?.id)
+        let riderName = rider.map { $0.profile.firstName ?? $0.profile.displayName }
+        calendarSync = isMock ? Self.mockCalendarSync(calendar, training: training, owner: rider?.id, riderName: riderName)
             : CalendarSyncStore(calendar: calendar ?? EventKitPlanCalendar(defaults: preferences ?? .standard, owner: rider?.id),
-                                training: training, defaults: preferences ?? .standard, owner: rider?.id)
+                                training: training, defaults: preferences ?? .standard, owner: rider?.id, riderName: riderName)
         self.trainer = trainer
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())

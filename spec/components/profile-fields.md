@@ -11,7 +11,7 @@ The rider's settings as form sections and pickers, shared by Settings and onboar
 Status: observed
 
 - Training: focus, hours per week, strength sessions per week (0–2), strength equipment, smart trainer.
-- Available time: a stepper per weekday in 15-minute steps; 0 reads "Rest".
+- Available time: a stepper per weekday in 15-minute steps; 0 reads "Rest". A Training times switch (off by default) adds a time picker beside each day with time, starting at 18:00 on weekdays and 09:00 at the weekend, which [Plan in your calendar](../composites/plan-calendar.md) books as timed blocks. (confirmed by Douwe, 2026-12-29)
 - You: weight, Sex (Not set, Female, Male; optional, picking the rider profile's women's or men's table) (confirmed by Douwe, 2026-12-29), Set FTP by hand (then FTP), Plan fitness tests, max and resting heart rate, Set threshold heart rate (then threshold HR, 100–210 bpm), Fatigue fades over (4–12 days, default 7); the footer gives the estimate, says tests come every other cycle, and explains threshold HR and the fatigue constant.
 - Weather swaps: rain chance, wind, colder than, hotter than.
 - Focus picker: a selectable row per focus with its summary.
@@ -26,6 +26,7 @@ Status: observed
 | FTP set by hand | FTP stepper; footer names the estimate it overrides |
 | Threshold HR set | Threshold HR stepper; rides without power are scored against it |
 | Day with no time | "Rest" |
+| Training times on | A time picker beside each day with time |
 
 ## Rules
 
@@ -33,6 +34,7 @@ Status: observed
 
 - [Mac] [iPhone] Given the sections, when they show, then every value has a labelled control. preview `Profile fields`
 - [Mac] [iPhone] Given the focus picker, when a focus is chosen, then it's checked and tinted. preview `Focus picker`
+- [Mac] [iPhone] Given Training times on, when Available time shows, then each day with time has its training time beside its minutes. preview `Training times` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 

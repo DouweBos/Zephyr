@@ -1,8 +1,8 @@
 // Domain/CalendarSyncStore.swift
 // Zephyr
 //
-// Plan in your calendar: opted into from Settings, keeps each planned session from today on as an all-day event in a
-// calendar of Zephyr's own, following the plan as it changes.
+// Plan in your calendar: opted into from Settings, keeps each planned session from today on as an event in a calendar
+// of Zephyr's own (all day, or timed at the rider's training time), following the plan as it changes.
 
 import Foundation
 import Observation
@@ -16,6 +16,8 @@ enum PlanCalendarAccess: Equatable, Sendable {
 @MainActor
 protocol PlanCalendarWriting: AnyObject {
     var access: PlanCalendarAccess { get }
+    /// What Zephyr's calendar is called: "Zephyr · Sam" for a known rider.
+    var title: String { get set }
     /// Asks for full access; true once allowed.
     func requestAccess() async throws -> Bool
     /// The events in Zephyr's calendar between the dates, making the calendar if it's missing.
@@ -47,7 +49,8 @@ final class CalendarSyncStore {
     static let enabledKey = "ZephyrPlanCalendar"
 
     init(calendar: any PlanCalendarWriting, training: TrainingStore, defaults: UserDefaults?, owner: String? = nil,
-         enabled: Bool? = nil) {
+         riderName: String? = nil, enabled: Bool? = nil) {
+        calendar.title = PlanCalendar.calendarTitle(for: riderName)
         self.calendar = calendar
         self.training = training
         self.defaults = defaults
@@ -93,7 +96,7 @@ final class CalendarSyncStore {
         defer { isSyncing = false }
         let today = training.now()
         let desired = PlanCalendar.events(for: training.plan, from: today, ftp: training.ftp, equipment: training.profile.equipment,
-                                           owner: owner)
+                                           owner: owner, times: training.profile.trainingTimes, activities: training.activities)
         do {
             let start = Calendar.training.startOfDay(for: today)
             let existing = try calendar.events(from: start, to: PlanCalendar.searchEnd(for: training.plan, from: today))
@@ -107,11 +110,14 @@ final class CalendarSyncStore {
         }
     }
 
-    /// Follows the plan (and the FTP its targets are scaled to) wherever it changes: here, a replan or a sync pull.
+    /// Follows the plan (the FTP its targets are scaled to, the training times, the rides that finish it) wherever it
+    /// changes: here, a replan or a sync pull.
     func observePlan() {
         withObservationTracking {
             _ = training.plan
             _ = training.ftp
+            _ = training.profile.trainingTimes
+            _ = training.activities
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.scheduleSync()

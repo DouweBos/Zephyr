@@ -7,17 +7,23 @@
 import Foundation
 import ZephyrKit
 
-/// One event as Zephyr wants it: all day on the session's day.
+/// One event as Zephyr wants it: all day on the session's day, or a timed block when the rider set a training time.
 struct PlanCalendarEvent: Hashable, Sendable {
     var sessionID: String
     var title: String
     var day: Date
     var notes: String
+    /// When the block starts; nil is all day.
+    var start: Date?
+    var minutes: Int = 0
     /// The rider whose plan it is, so riders sharing a Mac never touch each other's events.
     var owner: String?
 
     /// Marks the event as this rider's Zephyr event and opens Zephyr from Calendar.
     var url: URL { PlanCalendar.url(for: sessionID, owner: owner) }
+    var end: Date? { start?.addingTimeInterval(Double(max(minutes, 15)) * 60) }
+    /// A timed block alerts ahead of it; an all-day event never does.
+    var alertMinutes: Int? { start == nil ? nil : PlanCalendar.alertMinutes }
 }
 
 /// An event already in the Zephyr calendar; `sessionID` is nil for one Zephyr didn't write for this rider.
@@ -27,6 +33,8 @@ struct PlanCalendarRecord: Hashable, Sendable {
     var title: String
     var day: Date
     var notes: String
+    /// A timed event's start; nil for an all-day one.
+    var start: Date?
 }
 
 struct PlanCalendarDiff: Hashable, Sendable {
@@ -50,6 +58,14 @@ struct PlanCalendarDiff: Hashable, Sendable {
 
 enum PlanCalendar {
     static let calendarTitle = "Zephyr"
+    /// Half an hour's warning: time to change and fill bottles before a timed session (convention: Zephyr).
+    static let alertMinutes = 30
+
+    /// "Zephyr · Sam" for a known rider, so riders sharing a Mac each find their own calendar; "Zephyr" otherwise.
+    static func calendarTitle(for riderName: String?) -> String {
+        let first = riderName?.split(separator: " ").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return first.isEmpty ? calendarTitle : "\(calendarTitle) · \(first)"
+    }
     static let urlPrefix = "zephyr://session/"
 
     static func url(for sessionID: String, owner: String? = nil) -> URL {
@@ -70,20 +86,52 @@ enum PlanCalendar {
         return rider == owner && !id.isEmpty ? id : nil
     }
 
-    /// Every session from today on that isn't skipped.
+    /// Every session from today on that isn't skipped. A day with a training time gets timed blocks one after another
+    /// (rides before strength); a finished session says it's done with its ride's numbers.
     static func events(for plan: TrainingPlan, from today: Date, ftp: Double, equipment: Equipment = .home,
-                       owner: String? = nil, calendar: Calendar = .training) -> [PlanCalendarEvent] {
+                       owner: String? = nil, times: [Weekday: Int]? = nil, activities: [Activity] = [],
+                       calendar: Calendar = .training) -> [PlanCalendarEvent] {
         let start = calendar.startOfDay(for: today)
-        return plan.weeks.flatMap(\.sessions)
+        let byID = Dictionary(activities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let sessions = plan.weeks.flatMap(\.sessions)
             .filter { $0.date >= start && $0.status != .skipped }
-            .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
-            .map { event(for: $0, ftp: ftp, equipment: equipment, owner: owner, calendar: calendar) }
+            .sorted { ($0.date, $0.kind.isStrength ? 1 : 0, $0.id) < ($1.date, $1.kind.isStrength ? 1 : 0, $1.id) }
+        var next: [Date: Date] = [:]
+        return sessions.map { session in
+            var event = event(for: session, ftp: ftp, equipment: equipment, owner: owner,
+                              activity: session.activityID.flatMap { byID[$0] }, calendar: calendar)
+            if let minute = times?[Weekday(date: session.date, calendar: calendar)],
+               let first = calendar.date(byAdding: .minute, value: minute, to: event.day) {
+                let begins = next[event.day] ?? first
+                event.start = begins
+                next[event.day] = begins.addingTimeInterval(Double(event.minutes) * 60)
+            }
+            return event
+        }
     }
 
     static func event(for session: PlannedSession, ftp: Double, equipment: Equipment = .home, owner: String? = nil,
-                      calendar: Calendar = .training) -> PlanCalendarEvent {
-        PlanCalendarEvent(sessionID: session.id, title: session.title, day: calendar.startOfDay(for: session.date),
-                          notes: notes(for: session, ftp: ftp, equipment: equipment), owner: owner)
+                      activity: Activity? = nil, calendar: Calendar = .training) -> PlanCalendarEvent {
+        let done = session.status == .completed
+        var notes = notes(for: session, ftp: ftp, equipment: equipment)
+        if done { notes = doneLine(activity) + "\n\n" + notes }
+        let minutes = done ? (activity.map { $0.durationSec / 60 } ?? session.durationMinutes) : session.durationMinutes
+        return PlanCalendarEvent(sessionID: session.id, title: done ? "Done: \(session.title)" : session.title,
+                                 day: calendar.startOfDay(for: session.date), notes: notes, minutes: minutes, owner: owner)
+    }
+
+    /// "Done: 1:02:15 · 78 TSS · 215 W avg · 142 bpm avg · 31.4 km", from what the activity recorded.
+    static func doneLine(_ activity: Activity?) -> String {
+        guard let activity else { return "Done." }
+        var parts = [Format.clock(activity.durationSec)]
+        if let tss = activity.tss { parts.append(Format.tss(tss)) }
+        if let power = activity.avgPower { parts.append("\(Int(power.rounded())) W avg") }
+        if let np = activity.normalizedPower { parts.append("\(Int(np.rounded())) W NP") }
+        if let hr = activity.avgHeartRate { parts.append("\(Int(hr.rounded())) bpm avg") }
+        if let metres = activity.distanceM, metres > 0 {
+            parts.append("\((metres / 1000).formatted(.number.precision(.fractionLength(1)))) km")
+        }
+        return "Done: " + parts.joined(separator: " · ")
     }
 
     /// The last day an existing event is looked for: well past the plan, so events a shorter plan dropped still go.
@@ -107,7 +155,8 @@ enum PlanCalendar {
                 diff.inserts.append(event)
                 continue
             }
-            if record.title != event.title || record.notes != event.notes || !calendar.isDate(record.day, inSameDayAs: event.day) {
+            if record.title != event.title || record.notes != event.notes || !calendar.isDate(record.day, inSameDayAs: event.day)
+                || record.start != event.start {
                 diff.updates.append((record.identifier, event))
             }
         }

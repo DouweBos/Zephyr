@@ -16,13 +16,15 @@ Settings' Calendar section (signed in), on both platforms:
 1. "Plan in your calendar", a switch, off until the rider turns it on.
 2. On: a "Calendar" row naming the Zephyr calendar and how many sessions it holds, through which day; a spinner while it updates.
 3. Access refused: a line saying Zephyr can't reach the calendars and where to allow it, and Open Settings.
-4. A footer: Zephyr keeps a calendar called Zephyr with each planned session on its day, all day, with its purpose, targets and load; it follows the plan as it changes and only ever touches its own events.
+4. A footer: Zephyr keeps a calendar of its own, named for the rider, with each planned session on its day, all day or at the rider's training time with an alert half an hour before, with its purpose, targets and load, a finished one saying it's done with the ride's numbers; it follows the plan as it changes and only ever touches its own events.
+
+The calendar is called "Zephyr · <first name>" for a signed-in rider ("Zephyr" with no name), so riders sharing a Mac each find their own; it's renamed if the rider's name changes. (confirmed by Douwe, 2026-12-29)
 
 Each planned session from today on becomes one event in the Zephyr calendar:
 
-1. Title: the session's name, as on its card ("Sweet Spot 3×12", "Foundation Strength A").
-2. All day, on the session's planned day. Zephyr doesn't know when the rider trains, so it never guesses a time.
-3. Notes: the workout's purpose; its duration, planned load and indoor or outdoor; for a ride, its main efforts with watts at the rider's FTP (up to four); for strength, its exercises with sets and reps; and a last line saying Zephyr planned it and keeps it up to date.
+1. Title: the session's name, as on its card ("Sweet Spot 3×12", "Foundation Strength A"); "Done: Sweet Spot 3×12" once finished. (confirmed by Douwe, 2026-12-29)
+2. All day, on the session's planned day, unless the rider set a training time for that weekday (under Available time in [Profile fields](../components/profile-fields.md)): then a timed block from that time for the session's duration, the day's rides first and strength right after, with an alert 30 minutes before (convention: Zephyr, time to change and fill bottles). Without a time Zephyr never guesses one. (confirmed by Douwe, 2026-12-29)
+3. Notes: once finished, a first line "Done: 1:02:15 · 78 TSS · 215 W avg · 232 W NP · 142 bpm avg · 31.4 km" from what the ride recorded ("Done." when no ride is linked); then the workout's purpose; its duration, planned load and indoor or outdoor; for a ride, its main efforts with watts at the rider's FTP (up to four); for strength, its exercises with sets and reps; and a last line saying Zephyr planned it and keeps it up to date.
 4. A link back to Zephyr, which also marks the event as this rider's Zephyr event.
 
 ## States
@@ -34,8 +36,8 @@ Status: observed
 | Off | The switch and the footer |
 | Asking | The switch on while the system asks for calendar access |
 | On, updating | The Calendar row with a spinner |
-| On, up to date | "Zephyr · N sessions through <day>" |
-| On, nothing planned ahead | "Zephyr · no sessions ahead" |
+| On, up to date | "Zephyr · Sam · N sessions through <day>" |
+| On, nothing planned ahead | "Zephyr · Sam · no sessions ahead" |
 | Access refused | The switch off, the refused line and Open Settings |
 | Turning off | A dialog: remove the events and keep the calendar, remove them and delete the calendar, or cancel |
 | Calendar write failed | The error in red under the row; the next plan change tries again |
@@ -55,8 +57,8 @@ Status: observed
 - [Mac] [iPhone] Given the switch on, when the plan changes on this device or arrives from sync, then the calendar updates within a couple of seconds, once the changes settle. test `CalendarSyncTests.swift#planChangesReachTheCalendar`
 - [Mac] [iPhone] Given the Calendar section, when it shows off, on or refused, then it shows the switch, the calendar row or the refused line with Open Settings. preview `Calendar settings, off`, preview `Calendar settings, on`, preview `Calendar settings, denied`, test `CalendarSyncTests.swift#theSettingsStatesRender`
 - [Mac] [iPhone] Given tests or `-ZephyrMock`, when the calendar updates, then it writes to an in-memory calendar and logs the events it would write, never to the rider's calendars. test `CalendarSyncTests.swift#eachSessionFromTodayBecomesOneAllDayEvent`
-- [Mac] [iPhone] Given several riders on one Mac, when their calendars are written, then each carries the rider's name ("Zephyr · Sam"). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a finished session, when its event is written, then it says it's done and carries the ride's numbers. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given several riders on one Mac, when their calendars are written, then each carries the rider's name ("Zephyr · Sam"). test `CalendarEventTests.swift#eachRidersCalendarCarriesTheirName` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a finished session, when its event is written, then it says it's done and carries the ride's numbers. test `CalendarEventTests.swift#aFinishedSessionSaysDoneWithTheRidesNumbers` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -71,7 +73,7 @@ Status: observed
 - [Mac] [iPhone] Given the switch on, when the rider turns it off and picks remove and keep the calendar, then every Zephyr event goes and the calendar stays; picking delete removes the calendar too; cancel leaves it on. test `CalendarSyncTests.swift#turningOffRemovesZephyrsEventsAndOptionallyTheCalendar`
 - [Mac] [iPhone] Given refused, when the rider taps Open Settings, then the system's calendar privacy settings open (System Settings on the Mac, Zephyr's page in Settings on the iPhone). no coverage: opening system settings isn't driven in unit tests
 - [Mac] [iPhone] Given an event, when the rider opens its link in Calendar, then Zephyr opens. no coverage: URL opening isn't driven in unit tests
-- [Mac] [iPhone] Given the rider picks a training time per weekday, beside the available minutes, when sessions are written, then they're timed blocks with alerts instead of all-day events. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the rider picks a training time per weekday, beside the available minutes, when sessions are written, then they're timed blocks with alerts instead of all-day events. test `CalendarEventTests.swift#trainingTimesMakeTimedBlocksWithAlerts`, test `CalendarEventTests.swift#theStoreWritesTimedBlocksOnceTheRiderSetsTimes`, preview `Training times` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -87,8 +89,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: training times, riders' names, done events (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: training times, riders' names, done events (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 

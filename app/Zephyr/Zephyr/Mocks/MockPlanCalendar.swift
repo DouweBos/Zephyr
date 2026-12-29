@@ -10,6 +10,7 @@ import OSLog
 @MainActor
 final class MockPlanCalendar: PlanCalendarWriting {
     private(set) var access: PlanCalendarAccess
+    var title = PlanCalendar.calendarTitle
     private let grants: Bool
     private(set) var accessRequests = 0
     /// Every event in the calendar by identifier, the rider's own included.
@@ -68,10 +69,13 @@ final class MockPlanCalendar: PlanCalendarWriting {
     }
 
     private static func record(_ event: PlanCalendarEvent, identifier: String) -> PlanCalendarRecord {
-        PlanCalendarRecord(identifier: identifier, sessionID: event.sessionID, title: event.title, day: event.day, notes: event.notes)
+        PlanCalendarRecord(identifier: identifier, sessionID: event.sessionID, title: event.title, day: event.day, notes: event.notes,
+                           start: event.start)
     }
 
     private static func describe(_ event: PlanCalendarEvent) -> String {
-        "\(event.day.formatted(.iso8601.year().month().day())) all day: \(event.title) [\(event.url.absoluteString)]"
+        let when = event.start.map { "\($0.formatted(.iso8601)) for \(event.minutes) min, alert \(PlanCalendar.alertMinutes) min before" }
+            ?? "all day"
+        return "\(event.day.formatted(.iso8601.year().month().day())) \(when): \(event.title) [\(event.url.absoluteString)]"
     }
 }

@@ -98,6 +98,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var weeklyHours: Double
   /// Minutes available per weekday; 0 is a rest day.
   public var availability: [Weekday: Int]
+  /// When the rider trains on each weekday, in minutes after midnight; a day without one stays all day in the calendar.
+  public var trainingTimes: [Weekday: Int]?
   public var equipment: Equipment
   public var hasSmartTrainer: Bool
   public var weightKg: Double
@@ -178,6 +180,9 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   ]
 
   public func minutes(on day: Weekday) -> Int { availability[day] ?? 0 }
+
+  /// Minutes after midnight the rider starts training that day, if they set one.
+  public func trainingTime(on day: Weekday) -> Int? { trainingTimes?[day] }
 
   public var includesTests: Bool { plansTests ?? true }
 

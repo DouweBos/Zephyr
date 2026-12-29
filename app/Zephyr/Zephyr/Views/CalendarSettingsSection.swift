@@ -47,12 +47,15 @@ struct CalendarSettingsSection: View {
         }
     }
 
-    static let explanation = "Zephyr keeps a calendar called Zephyr with each planned session on its day, all day, with "
-        + "its purpose, targets and load. It follows your plan as it changes and only ever touches its own events."
+    static let explanation = "Zephyr keeps a calendar of its own, named for you, with each planned session on its day: all day, "
+        + "or at your training time with an alert half an hour before (set times under Available time). Each carries its purpose, "
+        + "targets and load, and a finished one says it's done with the ride's numbers. It follows your plan as it changes and "
+        + "only ever touches its own events."
 
     private var summary: String {
-        guard sync.sessionCount > 0, let last = sync.lastDay else { return "Zephyr · no sessions ahead" }
-        return "Zephyr · \(sync.sessionCount) sessions through \(Format.dayMonth(last))"
+        let title = sync.calendar.title
+        guard sync.sessionCount > 0, let last = sync.lastDay else { return "\(title) · no sessions ahead" }
+        return "\(title) · \(sync.sessionCount) sessions through \(Format.dayMonth(last))"
     }
 
     #if os(macOS)

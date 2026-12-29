@@ -13,6 +13,7 @@ final class EventKitPlanCalendar: PlanCalendarWriting {
     private let defaults: UserDefaults
     /// The rider whose events these are: another rider's on this Mac read as not Zephyr's.
     private let owner: String?
+    var title = PlanCalendar.calendarTitle
     static let calendarKey = "ZephyrPlanCalendarIdentifier"
 
     init(defaults: UserDefaults, owner: String?) {
@@ -39,7 +40,8 @@ final class EventKitPlanCalendar: PlanCalendarWriting {
         }
         .map { event in
             PlanCalendarRecord(identifier: event.eventIdentifier, sessionID: PlanCalendar.sessionID(from: event.url, owner: owner),
-                               title: event.title ?? "", day: event.startDate, notes: event.notes ?? "")
+                               title: event.title ?? "", day: event.startDate, notes: event.notes ?? "",
+                               start: event.isAllDay ? nil : event.startDate)
         }
         .reduce(into: [String: PlanCalendarRecord]()) { $0[$1.identifier] = $1 }
         .values.sorted { $0.identifier < $1.identifier }
@@ -86,9 +88,16 @@ final class EventKitPlanCalendar: PlanCalendarWriting {
 
     private func fill(_ event: EKEvent, with wanted: PlanCalendarEvent) {
         event.title = wanted.title
-        event.isAllDay = true
-        event.startDate = wanted.day
-        event.endDate = wanted.day
+        if let start = wanted.start, let end = wanted.end {
+            event.isAllDay = false
+            event.startDate = start
+            event.endDate = end
+        } else {
+            event.isAllDay = true
+            event.startDate = wanted.day
+            event.endDate = wanted.day
+        }
+        event.alarms = wanted.alertMinutes.map { [EKAlarm(relativeOffset: -Double($0) * 60)] }
         event.notes = wanted.notes
         event.url = wanted.url
     }
@@ -100,14 +109,21 @@ final class EventKitPlanCalendar: PlanCalendarWriting {
     /// The calendar made before, else one called Zephyr already holding this rider's events (iCloud from another device),
     /// else a new one beside the default calendar.
     private func zephyrCalendar() throws -> EKCalendar {
-        if let calendar = storedCalendar() { return calendar }
-        if let adopted = store.calendars(for: .event).first(where: { $0.title == PlanCalendar.calendarTitle
+        if let calendar = storedCalendar() {
+            // Follows the rider's name if it changes.
+            if calendar.title != title, calendar.allowsContentModifications {
+                calendar.title = title
+                try store.saveCalendar(calendar, commit: true)
+            }
+            return calendar
+        }
+        if let adopted = store.calendars(for: .event).first(where: { $0.title.hasPrefix(PlanCalendar.calendarTitle)
             && $0.allowsContentModifications && holdsZephyrEvents($0) }) {
             defaults.set(adopted.calendarIdentifier, forKey: Self.calendarKey)
             return adopted
         }
         let calendar = EKCalendar(for: .event, eventStore: store)
-        calendar.title = PlanCalendar.calendarTitle
+        calendar.title = title
         guard let source = store.defaultCalendarForNewEvents?.source
             ?? store.sources.first(where: { $0.sourceType == .calDAV || $0.sourceType == .local }) else {
             throw PlanCalendarError.noSource

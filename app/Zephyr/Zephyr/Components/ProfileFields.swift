@@ -41,22 +41,49 @@ struct AvailabilityEditor: View {
     var body: some View {
         VStack(spacing: Theme.Spacing.xs) {
             ForEach(Weekday.allCases) { day in
-                Stepper(value: Binding(
-                    get: { profile.minutes(on: day) },
-                    set: { profile.availability[day] = $0 }
-                ), in: 0...360, step: 15) {
-                    HStack {
-                        Text(day.title)
-                        Spacer()
-                        Text(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
-                            .font(.monoCaption)
-                            .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: Theme.Spacing.sm) {
+                    Stepper(value: Binding(
+                        get: { profile.minutes(on: day) },
+                        set: { profile.availability[day] = $0 }
+                    ), in: 0...360, step: 15) {
+                        HStack {
+                            Text(day.title)
+                            Spacer()
+                            Text(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
+                                .font(.monoCaption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityLabel("\(day.title) available time")
+                    .accessibilityValue(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
+                    if profile.trainingTimes != nil, profile.minutes(on: day) > 0 {
+                        DatePicker("\(day.title) training time", selection: time(on: day), displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .accessibilityLabel("\(day.title) training time")
                     }
                 }
-                .accessibilityLabel("\(day.title) available time")
-                .accessibilityValue(profile.minutes(on: day) == 0 ? "Rest" : Format.minutes(profile.minutes(on: day)))
             }
+            Toggle("Training times", isOn: Binding(
+                get: { profile.trainingTimes != nil },
+                set: { profile.trainingTimes = $0 ? Self.defaultTimes : nil }
+            ))
         }
+    }
+
+    /// Evenings on weekdays, mornings at the weekend, until the rider sets their own.
+    static let defaultTimes: [Weekday: Int] = Dictionary(uniqueKeysWithValues: Weekday.allCases.map {
+        ($0, $0 >= .saturday ? 9 * 60 : 18 * 60)
+    })
+
+    private func time(on day: Weekday) -> Binding<Date> {
+        let midnight = Calendar.current.startOfDay(for: .now)
+        return Binding(
+            get: { midnight.addingTimeInterval(Double(profile.trainingTime(on: day) ?? Self.defaultTimes[day] ?? 18 * 60) * 60) },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                profile.trainingTimes?[day] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
     }
 }
 
@@ -98,7 +125,8 @@ struct TrainingFields: View {
         } header: {
             Text("Available time")
         } footer: {
-            Text("Zephyr fits sessions into these windows and keeps long rides for the days with the most time.")
+            Text("Zephyr fits sessions into these windows and keeps long rides for the days with the most time. "
+                 + "With training times, Plan in your calendar books each session as a timed block with an alert.")
         }
     }
 }
@@ -201,6 +229,15 @@ struct WeatherFields: View {
         WeatherFields(thresholds: $profile.weather)
     }
     .formStyle(.grouped)
+}
+
+#Preview("Training times") {
+    @Previewable @State var profile: AthleteProfile = {
+        var profile = Fixtures.athlete
+        profile.trainingTimes = AvailabilityEditor.defaultTimes
+        return profile
+    }()
+    Form { TrainingFields(profile: $profile) }.formStyle(.grouped)
 }
 
 #Preview("Focus picker") {
