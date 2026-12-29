@@ -32,7 +32,8 @@ struct SettingsView: View {
                             Text(ShapeTrainingModel.summary(of: app.training.profile.trainingBias) ?? "More or less of each kind of training.")
                         }
                         RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP,
-                                    estimateNote: app.training.estimate.confidenceNote)
+                                    estimateNote: app.training.estimate.confidenceNote,
+                                    fittedFatigueDays: app.training.fittedFatigueDays)
                         WeatherFields(thresholds: profile.weather)
                         HealthSettingsSection().id(SettingsFocus.health)
                         CalendarSettingsSection()

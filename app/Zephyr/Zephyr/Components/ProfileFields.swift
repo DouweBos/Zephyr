@@ -136,6 +136,8 @@ struct RiderFields: View {
     let estimatedFTP: Double
     /// Why the estimate may read low, when its hard efforts are getting old.
     var estimateNote: String?
+    /// The fatigue constant fitted from the rider's year, which stands in for the 7-day default.
+    var fittedFatigueDays: Double?
 
     var body: some View {
         Section {
@@ -176,9 +178,11 @@ struct RiderFields: View {
                 }
             }
             LabeledContent("Fatigue fades over") {
-                Stepper("\(Int(profile.fatigueTimeConstant)) days", value: Binding(
-                    get: { profile.fatigueTimeConstant },
-                    set: { profile.fatigueDays = $0 == FitnessModel.fatigueDays ? nil : $0 }
+                let standard = fittedFatigueDays ?? FitnessModel.fatigueDays
+                let days = profile.fatigueDays == nil ? standard : profile.fatigueTimeConstant
+                Stepper("\(Int(days)) days", value: Binding(
+                    get: { days },
+                    set: { profile.fatigueDays = $0 == standard ? nil : $0 }
                 ), in: 4...12, step: 1)
             }
         } header: {
@@ -191,7 +195,8 @@ struct RiderFields: View {
                  + " Fitness tests come every other cycle; a test can set your FTP when it's done."
                  + " Sex is optional: it picks the women's or men's table your rider profile is scored on (men's when not set)."
                  + " Threshold heart rate scores rides without power; measured is better than the 90% of max guess."
-                 + " Fatigue fades over 7 days for most riders; older or slower-recovering riders may want longer.")
+                 + (fittedFatigueDays.map { " Fatigue fades over \(Int($0)) days for you, fitted from your last year of rides." }
+                    ?? " Fatigue fades over 7 days for most riders; older or slower-recovering riders may want longer."))
         }
     }
 }

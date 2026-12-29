@@ -22,6 +22,8 @@ final class TrainingStore {
     var dismissedAddedLoadDay: String?
     private(set) var fitnessSeries: [FitnessPoint] = []
     private(set) var estimate: CriticalPowerEstimate
+    /// Fitted from a year of the rider's rides; nil until there's a year, or when the default fits as well.
+    private(set) var fittedFatigueDays: Double?
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
     private(set) var progression = Progression.empty
     @ObservationIgnored private var awaitsRoutes = false
@@ -72,7 +74,7 @@ final class TrainingStore {
     /// Fitness carried through the planned weeks; computed, so every replan, swap or skip redraws it.
     var fitnessForecast: [FitnessPoint] {
         guard let today else { return [] }
-        return FitnessForecast.project(from: today, plan: plan, fatigueDays: profile.fatigueTimeConstant)
+        return FitnessForecast.project(from: today, plan: plan, fatigueDays: fatigueDays)
     }
     var form: Double { today?.form ?? 0 }
     var formState: FormState { FormState(form: form) }
@@ -362,11 +364,16 @@ final class TrainingStore {
 
     // MARK: - Plumbing
 
+    /// The rider's own setting, else the constant fitted from their year, else the conventional 7 days.
+    var fatigueDays: Double {
+        profile.fatigueDays == nil ? fittedFatigueDays ?? FitnessModel.fatigueDays : profile.fatigueTimeConstant
+    }
+
     func recompute() {
         estimate = CriticalPower.estimate(activities: activities, now: now())
+        fittedFatigueDays = FatigueFit.fit(activities: activities, now: now())
         let start = activities.first?.startDate ?? now()
-        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(),
-                                            fatigueDays: profile.fatigueTimeConstant)
+        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(), fatigueDays: fatigueDays)
     }
 
     func markChanged(_ kind: String, _ id: String) {
