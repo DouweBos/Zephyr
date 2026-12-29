@@ -19,7 +19,7 @@ final class WorldLinkStreamer {
     /// Where the rider was at the last update and how fast they're going over the ground, for the tiles ahead.
     private var last: (at: SIMD2<Double>, time: TimeInterval)?
     private(set) var velocity = SIMD2<Double>.zero
-    private var building: Set<TileKey> = []
+    private(set) var building: Set<TileKey> = []
     private var introduced = false
     /// Whether the renderer dresses the riders itself, once it has said; the riders wait for it.
     private var dressing: Bool?

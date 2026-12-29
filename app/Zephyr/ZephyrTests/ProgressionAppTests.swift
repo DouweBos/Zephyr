@@ -23,12 +23,17 @@ struct ProgressionAppTests {
         let route = try #require(RouteLibrary.route(id: "harbour-loop"))
         let before = app.training.progression
         #expect(before.badge(for: route.id)?.isEarned == false)
+        // A week before the plan began, so no planned session claims it: ridden today it may complete today's session
+        // and earn the on-plan bonus too, depending on the weekday.
+        let planStart = try #require(app.training.plan.weeks.map(\.start).min())
         var ride = Activity(id: "zephyr-new", source: .zephyr, name: route.name, sport: .virtualRide,
-                            startDate: .now.addingTimeInterval(-3600), durationSec: 3000, distanceM: route.lengthM + 10, tss: 45)
+                            startDate: planStart.addingTimeInterval(-7 * 86_400 + 10 * 3600), durationSec: 3000,
+                            distanceM: route.lengthM + 10, tss: 45)
         ride.routeID = route.id
         app.finishRide(ride)
         let moment = try #require(app.lastRideProgress)
         #expect(moment.xp == 500)
+        #expect(moment.bonus == .none)
         #expect(moment.routeBadges.map(\.title) == [route.name])
         #expect(app.training.progression.xp == before.xp + 500)
     }
