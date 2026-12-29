@@ -1,13 +1,16 @@
 import Foundation
 
-/// Heights from terrain tiles, by the island's local metres.
+/// Heights from terrain tiles, by the island's local metres: the finer tiles where there are any, else the coarse.
 nonisolated struct TerrainSampler: Sendable {
   let frame: GeoFrame
   let tiles: [MapTile: TerrainTile]
   let zoom: Int
+  var fine: [MapTile: TerrainTile] = [:]
+  var fineZoom = 13
 
   func height(x: Double, y: Double) -> Double? {
     let ll = frame.latLon(x: x, y: y)
+    if !fine.isEmpty, let h = fine[MapTile(lat: ll.lat, lon: ll.lon, zoom: fineZoom)]?.height(lat: ll.lat, lon: ll.lon) { return h }
     return tiles[MapTile(lat: ll.lat, lon: ll.lon, zoom: zoom)]?.height(lat: ll.lat, lon: ll.lon)
   }
 }

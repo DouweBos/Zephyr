@@ -75,7 +75,8 @@ struct IslandBuilderTests {
     let first = FixtureTransport(), again = FixtureTransport()
     let a = try await ImportFixtures.builder(first, cache: cache).build(ImportFixtures.gpx("loop"), name: "Loop")
     let b = try await ImportFixtures.builder(again, cache: cache).build(ImportFixtures.gpx("loop"), name: "Loop")
-    #expect(first.requests.filter { $0.pathExtension == "png" }.count == 2)
+    // Two zoom-12 terrain tiles, and one at zoom 13 along the road for the loop's two hairpins.
+    #expect(first.requests.filter { $0.pathExtension == "png" }.count == 3)
     #expect(first.requests.allSatisfy { $0.host == "tiles.openfreemap.org" || $0.host == "s3.amazonaws.com" })
     // Only the tile index is asked for again: OpenFreeMap re-cuts the planet under a new path each week.
     #expect(again.requests.map(\.path) == ["/planet"])

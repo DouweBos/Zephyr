@@ -2,9 +2,10 @@ import Foundation
 import Synchronization
 @testable import ZephyrKit
 
-/// Recorded OpenFreeMap and terrain tiles round the Mur de Huy, two GPX files written for the tests (a loop given as
-/// route points without heights, and an out-and-back up the Mur as a jittery track with barometer heights) and an
-/// 18 km loop drawn in the route builder.
+/// Recorded OpenFreeMap and terrain tiles round the Mur de Huy and the Alpe d'Huez's first five lacets (with the
+/// zoom-14 terrain there as the truth), GPX files written for the tests (a loop given as route points without heights,
+/// an out-and-back up the Mur as a jittery track with barometer heights, and the lacets as routed by the builder) and
+/// an 18 km loop drawn in the route builder.
 enum ImportFixtures {
   static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("Fixtures/GPXImport")

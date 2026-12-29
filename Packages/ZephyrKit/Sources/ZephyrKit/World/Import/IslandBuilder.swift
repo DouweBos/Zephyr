@@ -34,6 +34,9 @@ nonisolated public struct IslandBuilder: Sendable {
   /// Tile zooms and grid steps: roads at full detail along the route, land cover and heights a little coarser.
   public struct Options: Sendable {
     public var roadZoom = 14, coverZoom = 13, terrainZoom = 12
+    /// A road with hairpins also takes terrain at this zoom along its length, as stacked switchbacks lie closer
+    /// together than one terrain pixel at `terrainZoom`.
+    public var hairpinZoom = 13
     /// Ground is surveyed this far either side of the road (as `make_climbs.py`), the island fading out within it.
     public var marginM = 2600.0
     public var gridM = 30.0, coverM = 60.0
@@ -75,7 +78,12 @@ nonisolated public struct IslandBuilder: Sendable {
     let roadTiles = along.sorted()
     let coverTiles = MapTile.covering(south: sw.lat, west: sw.lon, north: ne.lat, east: ne.lon, zoom: o.coverZoom)
     let terrainTiles = MapTile.covering(south: sw.lat, west: sw.lon, north: ne.lat, east: ne.lon, zoom: o.terrainZoom)
-    let total = roadTiles.count + coverTiles.count + terrainTiles.count
+    let hasHairpins = !Self.hairpins(gpx.map { ($0.x, $0.y) }).isEmpty
+    let fineTiles: [MapTile] = hasHairpins ? Set(gpx.map { p -> MapTile in
+      let ll = frame.latLon(x: p.x, y: p.y)
+      return MapTile(lat: ll.lat, lon: ll.lon, zoom: o.hairpinZoom)
+    }).sorted() : []
+    let total = roadTiles.count + coverTiles.count + terrainTiles.count + fineTiles.count
     guard total <= MapTileSource.maxTiles else { throw IslandBuildError.tooManyTiles(total) }
 
     let counter = Counter(total: Double(total + 1), report: progress)
@@ -87,11 +95,12 @@ nonisolated public struct IslandBuilder: Sendable {
       counter.tick(.map)
     }
     let terrain = try await source.terrainTiles(terrainTiles) { _ in counter.tick(.terrain) }
+    let fine = try await source.terrainTiles(fineTiles) { _ in counter.tick(.terrain) }
     guard !terrain.isEmpty else { throw IslandBuildError.noTerrain }
     progress(Progress(phase: .shaping, fraction: Double(total) / Double(total + 1)))
 
     let map = MapFeatures(frame: frame, roads: roads, covers: covers)
-    let dem = TerrainSampler(frame: frame, tiles: terrain, zoom: o.terrainZoom)
+    let dem = TerrainSampler(frame: frame, tiles: terrain, zoom: o.terrainZoom, fine: fine, fineZoom: o.hairpinZoom)
     let snapped = map.snap(gpx)
     let heights = Self.roadHeights(snapped.line, gpx: gpx, dem: dem)
     let grid = Self.ground(bounds: bounds, step: o.gridM, dem: dem, fallback: heights.min() ?? 0)
@@ -133,6 +142,22 @@ nonisolated public struct IslandBuilder: Sendable {
 
   /// The way back runs within this of the way out for an out-and-back.
   static let retraceM = 25.0
+
+  /// The road turns through this much or more within `hairpinM` of its length at a hairpin.
+  public static let hairpinTurn = 140.0 * .pi / 180, hairpinM = 100.0
+
+  /// Where a line respaced every 10 m turns back on itself: each point whose ways in and out over `hairpinM` differ
+  /// by `hairpinTurn` or more.
+  static func hairpins(_ line: [(x: Double, y: Double)]) -> [Int] {
+    let k = Int(hairpinM / 2 / Route.spacing)
+    guard line.count > 2 * k else { return [] }
+    return (k..<(line.count - k)).filter { i in
+      let into = atan2(line[i].y - line[i - k].y, line[i].x - line[i - k].x)
+      let out = atan2(line[i + k].y - line[i].y, line[i + k].x - line[i].x)
+      let turn = abs(remainder(out - into, 2 * .pi))
+      return turn >= hairpinTurn
+    }
+  }
 
   /// The road's heights: the file's own, levelled onto the terrain and smoothed, where it has them; otherwise the
   /// terrain's lower envelope (stripping trees and walls from the surface model), smoothed as `make_climbs.py` does.
