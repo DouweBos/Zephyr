@@ -85,6 +85,7 @@ struct GarageOptions: View {
                 }
                 swatches("Skin", \.skin, Theme.World.skin, \.title)
                 swatches("Hair", \.hair, Theme.World.hair, \.title)
+                ChoiceCards(title: "Hair style", options: RiderLook.HairStyle.allCases, selection: hairStyle, name: \.title)
             }
             Section("Kit") {
                 Picker("Design", selection: bind(\.design)) {
@@ -118,6 +119,11 @@ struct GarageOptions: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// The style worn, the body's own until one's chosen; choosing one keeps it whatever body follows.
+    private var hairStyle: Binding<RiderLook.HairStyle> {
+        Binding(get: { look.wornHairStyle }, set: { style in change { $0.hairStyle = style } })
     }
 
     private func bind<Value>(_ path: WritableKeyPath<RiderLook, Value>) -> Binding<Value> {

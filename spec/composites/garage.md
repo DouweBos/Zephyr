@@ -15,7 +15,7 @@ Status: observed
 2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. It's a RealityKit turntable of Zephyr's own code-built rider and bike in the look's colours, on both platforms; with the built-in world gone it no longer wears Zephyr World's body (confirmed by @DouweBos (owner), 2026-12-28 scope decision). Beside the options on the Mac, above them on the iPhone (300 pt).
 3. **Unlocks** (observed), first in the form: "Level 4" with "3 of 19 unlocked", the next unlock ("Next: 80 mm rims at level 5") and a footer: "XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most."
 4. **Options**, in a grouped form, each choice taking effect on the stage at once:
-   - **Rider:** body (Climber, Rouleur, Woman, Sprinter: Zephyr World's four bodies, each on a bike sized to their legs), skin (five tones), hair colour (six).
+   - **Rider:** body (Climber, Rouleur, Woman, Sprinter: Zephyr World's four bodies, each on a bike sized to their legs), skin (five tones), hair colour (six), hair style (Crew cut, Swept crop, Tousled crop, Bob, Ponytail: a card each, the body's own style chosen until the rider picks one, which then stays whatever body follows). Zephyr World cuts the chosen style; the stage keeps its own code-built hair.
    - **Kit:** design (Side panels, Sash, Chest hoop, Halftone, Chevron, Yoke), sponsor (Polderwind, Klimmer, Noordkaap, Dijkzicht: invented names, chest and back), jersey and accent colours, socks, shoes (twelve paints each).
    - **Helmet and glasses:** helmet colour, lens tint (smoke, or blue, fire, gold or violet mirror).
    - **Bike:** frame colour and the colour it fades into toward the back, rims (30, 50 or 80 mm deep), tan walls; a footer saying it's looks only, and that Zephyr World shows the design, sponsor, rims and fade while the stage shows the colours.
@@ -47,7 +47,7 @@ Status: observed
 - [Mac] [iPhone] Given the standard look, when levels are read, then all of it is open at level 1. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree` (observed)
 - [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
 - [Mac] Given Zephyr World is available, when the Garage shows, then its stage is rendered in Zephyr World with the printed design, sponsor and rim depth, the RealityKit turntable staying for the iPhone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given any body, when the Garage shows, then hair style is a choice of its own, a card per style. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given any body, when the Garage shows, then hair style is a choice of its own, a card per style, and Zephyr World cuts the chosen one. preview `Choice cards`, test `RiderLookTests.swift#hairStyleIsAChoiceOfItsOwnForAnyBody`, test `WorldLinkTests.swift#aGarageLookGoesWithYourRiderAndNotTheBots`, test `WorldLinkTests.swift#hairStyleRecordings` (confirmed by Douwe, 2026-12-29)
 
 
 ### Decided
@@ -60,6 +60,7 @@ Status: observed
 
 - [Mac] [iPhone] Given the stage, when the rider drags across it, then the rider turns with the drag, and keeps turning slowly after. no coverage: gestures aren't driven in unit tests
 - [Mac] [iPhone] Given a swatch, when the rider taps it, then it's chosen, ringed, its name shows beside the row's title and the stage re-dresses. preview `Swatch picker`
+- [Mac] [iPhone] Given a hair style card, when the rider taps it, then it's chosen, filled and ringed in the accent, and VoiceOver reads it as selected. preview `Choice cards` (observed)
 
 ## Platform notes
 
@@ -74,8 +75,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Route picker card and Settings; not built yet: the stage in Zephyr World, hair styles (decided 2026-12-29) |
-| iPhone | Leads | Settings; not built yet: the stage in Zephyr World, hair styles (decided 2026-12-29) |
+| Mac | Leads | Route picker card and Settings; not built yet: the stage in Zephyr World (decided 2026-12-29); hair styles show in Zephyr World only, the stage keeping its own hair |
+| iPhone | Leads | Settings; not built yet: the stage in Zephyr World (decided 2026-12-29); hair styles chosen here show in the Mac's rides |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

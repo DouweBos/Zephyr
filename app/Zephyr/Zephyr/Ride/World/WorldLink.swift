@@ -154,7 +154,7 @@ nonisolated enum WorldLink {
     }
 
     /// The Garage's choices beyond the parts' paint: the kit's design and sponsor, helmet, lens, hair and the frame's fade
-    /// colours, rim depth (mm) and tan walls. Bots send none and keep the renderer's own variety.
+    /// colours, rim depth (mm), tan walls and hair style. Bots send none and keep the renderer's own variety.
     static func look(_ index: Int, _ look: RiderLook) -> Data {
         var out = Writer()
         out.u8(UInt8(index))
@@ -166,6 +166,7 @@ nonisolated enum WorldLink {
         }
         out.u8(UInt8(look.rims.millimetres))
         out.u8(look.tanWalls ? 1 : 0)
+        out.u8(UInt8(look.wornHairStyle.rawValue))
         return out.message(.look)
     }
 

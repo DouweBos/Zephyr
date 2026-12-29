@@ -25,6 +25,11 @@ static var bodies: Array = []
 static var scenes: Array[PackedScene] = []
 static var skins := {}
 
+## The hair styles every body carries (make_rider.py's HAIR_STYLES; the app's RiderLook.HairStyle, in order).
+const HAIR_STYLES := ["short02", "short04", "short01", "bob01", "ponytail01"]
+## Each body's mesh with only one hair style's cards, by "body:style", made once.
+static var styled := {}
+
 ## Natural hair colours, picked by rider; the darkest for the darkest skin.
 const HAIR_COLOURS := [Color(0.13, 0.08, 0.05), Color(0.42, 0.3, 0.17), Color(0.3, 0.12, 0.06), Color(0.035, 0.03, 0.028),
 	Color(0.22, 0.15, 0.09), Color(0.5, 0.42, 0.3), Color(0.07, 0.05, 0.04)]
@@ -113,7 +118,11 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 	extras["strap"] = _plain(Color(0.04, 0.04, 0.045), 0.8, 0.0)
 	# Frames in white or black, against the helmet.
 	extras["frame"] = _plain(Color(0.92, 0.92, 0.9) if index % 2 == 0 else Color(0.03, 0.03, 0.035), 0.3, 0.0)
+	var style: String = variant.get("hair", "")
+	if look.has("hair_style"):
+		style = HAIR_STYLES[clampi(look.hair_style, 0, HAIR_STYLES.size() - 1)]
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		mi.mesh = _styled(mi.mesh, build % bodies.size(), style)
 		var mesh: Mesh = mi.mesh
 		for i in mesh.get_surface_count():
 			var name: String = mesh.surface_get_material(i).resource_name.trim_prefix("kit_")
@@ -128,6 +137,28 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 			elif extras.has(name):
 				mi.set_surface_override_material(i, extras[name])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## `mesh` with only `style`'s hair cards of the styles it carries, shared by every rider of that body and style.
+static func _styled(mesh: Mesh, build: int, style: String) -> Mesh:
+	var names := []
+	for i in mesh.get_surface_count():
+		names.append(mesh.surface_get_material(i).resource_name.trim_prefix("kit_"))
+	if not names.any(func(n: String) -> bool: return n.begins_with("hair_")) or style == "":
+		return mesh
+	var key := "%d:%s:%d" % [build, style, mesh.get_instance_id()]
+	if styled.has(key):
+		return styled[key]
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var name: String = names[i]
+		if name.begins_with("hair_") and name != "hair_" + style:
+			continue
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(i), [], {},
+			mesh.surface_get_format(i) & ~Mesh.ARRAY_FORMAT_BLEND_SHAPE_MASK)
+		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(i))
+	styled[key] = out
+	return out
 
 
 ## The app's skin colour over the photographed skin closest to it, its mean divided out, with the body's own face

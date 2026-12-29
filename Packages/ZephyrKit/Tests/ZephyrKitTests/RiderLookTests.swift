@@ -24,4 +24,15 @@ struct RiderLookTests {
   @Test func rimDepthsAreThreeRealSizes() {
     #expect(RiderLook.Rims.allCases.map(\.millimetres) == [30, 50, 80])
   }
+
+  @Test func hairStyleIsAChoiceOfItsOwnForAnyBody() throws {
+    // Until one's chosen each body wears its own; a chosen style stays whatever body follows, and syncs.
+    #expect(RiderLook.Build.allCases.map { RiderLook(build: $0).wornHairStyle } == [.crewCut, .swept, .ponytail, .tousled])
+    var look = RiderLook(build: .woman)
+    look.hairStyle = .bob
+    look.build = .sprinter
+    #expect(look.wornHairStyle == .bob)
+    #expect(try JSONDecoder().decode(RiderLook.self, from: JSONEncoder().encode(look)).wornHairStyle == .bob)
+    #expect(RiderLook.HairStyle.allCases.count >= 4)
+  }
 }

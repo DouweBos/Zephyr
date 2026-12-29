@@ -11,8 +11,8 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 MH = os.path.join(HERE, "..", ".cache", "mh")
 OUT = os.path.join(HERE, "..", "assets", "generated", "rider")
-# make_rider.py's HAIR styles and rider_face.py's BROWS.
-HAIR = ["short01", "short02", "short04", "ponytail01"]
+# make_rider.py's HAIR_STYLES and rider_face.py's BROWS.
+HAIR = ["short01", "short02", "short04", "ponytail01", "bob01"]
 BROWS = ["eyebrow001", "eyebrow009", "eyebrow006", "eyebrow003"]
 SKINS = {
     "young_caucasian_male": ("young_lightskinned_male_diffuse.png", False),

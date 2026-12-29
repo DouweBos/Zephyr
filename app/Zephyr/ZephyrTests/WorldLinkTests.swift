@@ -110,11 +110,15 @@ struct WorldLinkTests {
         #expect(scene.riders.dropFirst().allSatisfy { $0.look == nil })
         #expect(scene.avatar.build == .sprinter)
         let data = WorldLink.look(0, look)
-        // Type, length, index, design, sponsor, four colours, rim depth, tan walls.
+        // Type, length, index, design, sponsor, four colours, rim depth, tan walls, hair style.
         #expect(data[0] == WorldLink.Message.look.rawValue)
-        #expect(data.count == 5 + 3 + 4 * 12 + 2)
+        #expect(data.count == 5 + 3 + 4 * 12 + 3)
         #expect(data[6] == UInt8(look.design.rawValue) && data[7] == UInt8(look.sponsor.rawValue))
-        #expect(data[data.count - 2] == 80 && data[data.count - 1] == 1)
+        #expect(data[data.count - 3] == 80 && data[data.count - 2] == 1)
+        #expect(data[data.count - 1] == UInt8(RiderLook.HairStyle.tousled.rawValue))
+        var bob = look
+        bob.hairStyle = .bob
+        #expect(WorldLink.look(0, bob).last == UInt8(RiderLook.HairStyle.bob.rawValue))
     }
 
     /// A rider dressed in the Garage: Zephyr World prints the chosen design and sponsor and fits the chosen wheels.
@@ -128,6 +132,18 @@ struct WorldLinkTests {
         scene.cameraMode = .side
         scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
         try write(scene, around: route.position(at: 3000), name: "garage-rider")
+    }
+
+    /// Each hair style on the Garage's rider, side on, to look at in Zephyr World.
+    @Test(.enabled(if: recordsWorld), arguments: RiderLook.HairStyle.allCases)
+    func hairStyleRecordings(style: RiderLook.HairStyle) throws {
+        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        var look = Self.garageLook
+        look.hairStyle = style
+        let scene = WorldScene(look: look)
+        scene.cameraMode = .side
+        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        try write(scene, around: route.position(at: 3000), name: "garage-hair-\(style)")
     }
 
     @Test func tagsCarryEachBotsNameAndWattsPerKg() throws {

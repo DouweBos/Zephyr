@@ -12,7 +12,8 @@
   ],
   "width": 0.1961,
   "female": false,
-  "size": 1.0
+  "size": 1.0,
+  "hair": "short02"
  },
  {
   "head": [
@@ -27,7 +28,8 @@
   ],
   "width": 0.2006,
   "female": false,
-  "size": 1.05
+  "size": 1.05,
+  "hair": "short04"
  },
  {
   "head": [
@@ -42,7 +44,8 @@
   ],
   "width": 0.1941,
   "female": true,
-  "size": 0.96
+  "size": 0.96,
+  "hair": "ponytail01"
  },
  {
   "head": [
@@ -57,6 +60,7 @@
   ],
   "width": 0.1922,
   "female": false,
-  "size": 0.965
+  "size": 0.965,
+  "hair": "short01"
  }
 ]

@@ -231,6 +231,9 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			var index := p.u8()
 			looks[index] = {"design": p.u8(), "sponsor": p.u8(), "helmet": p.colour(), "lens": p.colour(),
 				"hair": p.colour(), "fade": p.colour(), "rims": p.u8(), "tan_walls": p.u8() == 1}
+			# Older recordings stop before the hair style.
+			if p.at < p.bytes.size():
+				looks[index]["hair_style"] = p.u8()
 		LinkReaderScript.TAGS: tags.apply(p)
 		LinkReaderScript.ATMOSPHERE: atmos.read(p)
 		LinkReaderScript.RIDER: _add_rider(p)
