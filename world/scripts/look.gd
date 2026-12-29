@@ -287,6 +287,11 @@ static func _tree_model(path: String, bark: String, tint: Color, foliage: String
 			m.set_shader_parameter("crown_cards", true)
 			if path.get_file().begins_with("poplar"):
 				m.set_shader_parameter("column", Vector3(1.5, 3.0, 22.4))
+			# A shrub is about 2 m tall: its crown's middle (0.6 of sway_height) sits in it, so its cards face out and up
+			# rather than down from a tree's height into the dark.
+			if path.get_file().begins_with("shrub"):
+				m.set_shader_parameter("sway_height", 2.0)
+				m.set_shader_parameter("shrub", true)
 			mesh.surface_set_material(i, m)
 	tree_lod(mesh, from, to)
 	return mesh

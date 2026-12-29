@@ -11,6 +11,7 @@ static func shrubs(count: int, tint: Color) -> Array[Mesh]:
 	material.set_shader_parameter("sway_height", 1.0)
 	material.set_shader_parameter("alpha_cut", 0.45)
 	material.set_shader_parameter("translucency", 0.5)
+	material.set_shader_parameter("shrub", true)
 	var out: Array[Mesh] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11

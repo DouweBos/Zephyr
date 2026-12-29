@@ -31,14 +31,17 @@ uniform vec3 column = vec3(0.0);
 // texture across it.
 uniform vec3 box = vec3(0.0);
 uniform bool solid = false;
+// A roadside shrub's dome: wrapped further and keeping more sun in its own shade, so a bush reads as a lit green mass
+// rather than a near-black one, with no pale photo highlights.
+uniform bool shrub = false;
 
 // The paint include wants a noise; only its art_green is used here.
 float noise(vec2 p) { return 0.5; }
 #include "res://shaders/stylized_paint.gdshaderinc"
 #define STYLIZED_CROWN crown_cards
 // A clipped hedge's face in its own shade still reads leafy green, not a black wall.
-#define CROWN_WRAP (box.x > 0.0 ? 0.9 : 0.35)
-#define CROWN_KEEP (box.x > 0.0 ? 0.5 : 0.28)
+#define CROWN_WRAP (box.x > 0.0 ? 0.9 : (shrub ? 0.45 : 0.35))
+#define CROWN_KEEP (box.x > 0.0 ? 0.5 : (shrub ? 0.36 : 0.28))
 #include "res://shaders/stylized_light.gdshaderinc"
 
 float leaf_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -143,13 +146,15 @@ void fragment() {
 		a = mix(a, a * (0.55 + 0.9 * leafy), near_leaf);
 	}
 	float depth = crown_cards ? COLOR.r : 1.0;
-	vec3 shade = crown_cards ? variety * (0.86 + 0.28 * COLOR.g) * mix(0.62, 1.0, depth) : vec3(1.0);
+	vec3 shade = crown_cards ? variety * (0.86 + 0.28 * COLOR.g) * mix(shrub ? 0.8 : 0.62, 1.0, depth) : vec3(1.0);
 	shade *= mix(1.0, 0.86 + 0.24 * leafy, near_leaf);
 	float l = clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.5);
-	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
+	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * (shrub ? 0.0 : 0.8));
+	// A bush's sunlit top stays a rich yellow-green rather than going minty pale through the tonemap.
+	base *= shrub ? vec3(0.98, 0.92, 0.7) : vec3(1.0);
 	ALBEDO = base * mix(1.0, l, column.x > 0.0 ? photo_detail * 0.3 : photo_detail) * shade;
 	ALBEDO *= mix(0.72, 1.0, crease);
-	AO = mix(0.35, 1.0, depth) * mix(0.6, 1.0, crease);
+	AO = mix(shrub ? 0.75 : 0.35, 1.0, depth) * mix(0.6, 1.0, crease);
 	if (crown_cards && !solid) {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
@@ -160,7 +165,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.75;
 	// Less sheen on tree leaves: cards at grazing angles otherwise mirror the sky in pale flecks.
-	SPECULAR = crown_cards ? 0.12 : 0.3;
+	SPECULAR = shrub ? 0.04 : (crown_cards ? 0.12 : 0.3);
 	// Light through a leaf comes out yellower, and mostly through the outer ones.
 	BACKLIGHT = ALBEDO * translucency * vec3(1.05, 1.1, 0.7) * mix(0.3, 1.0, depth);
 	if (bake > 0) {
