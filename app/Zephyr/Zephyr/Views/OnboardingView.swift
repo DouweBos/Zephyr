@@ -1,7 +1,8 @@
 // Views/OnboardingView.swift
 // Zephyr
 //
-// After the first sign-in: focus, time, equipment and the rider, then the plan is built. No event, no goal date.
+// After the first sign-in: focus, time, equipment, the rider and Strava (with Health on iPhone), then the plan is built.
+// No event, no goal date.
 
 import SwiftUI
 import ZephyrKit
@@ -12,7 +13,7 @@ struct OnboardingView: View {
     @State private var profile: AthleteProfile
 
     enum Step: Int, CaseIterable {
-        case welcome, focus, time, equipment, rider, coach
+        case welcome, focus, time, equipment, rider, connect, coach
 
         /// The Mac ends on the optional Claude step; the iPhone has no assistant.
         static var order: [Step] {
@@ -25,8 +26,9 @@ struct OnboardingView: View {
     }
 
     /// `seed` carries a chosen sample plan's focus and hours.
-    init(seed: AthleteProfile = AthleteProfile()) {
+    init(seed: AthleteProfile = AthleteProfile(), start: Step = .welcome) {
         _profile = State(initialValue: seed)
+        _step = State(initialValue: start)
     }
 
     var body: some View {
@@ -87,6 +89,8 @@ struct OnboardingView: View {
                 .formStyle(.grouped)
                 .frame(minHeight: 320)
                 .scrollDisabled(true)
+        case .connect:
+            OnboardingConnectStep()
         case .coach:
             #if os(macOS)
             ClaudeOnboardingStep()
@@ -135,4 +139,8 @@ struct OnboardingView: View {
 
 #Preview("Onboarding") {
     OnboardingView().environment(AppSession.preview(onboarded: false))
+}
+
+#Preview("Onboarding, connect step") {
+    OnboardingView(start: .connect).environment(AppSession.preview(onboarded: false))
 }

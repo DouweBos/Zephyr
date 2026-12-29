@@ -63,6 +63,25 @@ struct HealthAppTests {
         #expect(try #require(app.training.readiness).health == markers)
     }
 
+    @Test func theMacShowsEachSyncedMarkersWeekAndWhenItCame() throws {
+        let today = Date.now
+        var profile = AthleteProfile()
+        profile.health = HealthSyncedPreview.week(today: today)
+        let current = SyncedHealth(profile: profile, today: today)
+        #expect(SyncedHealthRows.line(current, today: today).hasPrefix("From Zephyr on your iPhone, today"))
+        #expect(current.weeks.first { $0.kind == .hrv }?.strainDays == 4)
+        let hrv = try #require(current.weeks.first { $0.kind == .hrv })
+        #expect(SyncedMarkerWeek.weekLabel(hrv) == "Last 7 days: 7 synced, 4 on the strained side of normal")
+        profile.health = HealthSyncedPreview.week(today: today, skipToday: true)
+        let behind = SyncedHealth(profile: profile, today: today)
+        #expect(SyncedHealthRows.line(behind, today: today).contains("Open Zephyr on your iPhone"))
+        try render(Form {
+            Section("Health") { SyncedHealthRows(synced: current, today: today) }
+            Section("Not synced today") { SyncedHealthRows(synced: behind, today: today) }
+            Section("Nothing synced") { SyncedHealthRows(synced: SyncedHealth(profile: AthleteProfile(), today: today), today: today) }
+        }.formStyle(.grouped), "health-settings-mac-synced", width: 560, height: 620)
+    }
+
     @Test func theOptInAndTheReadinessExplanationRender() async throws {
         let app = AppSession.mock()
         try render(Form { HealthSettingsSection() }.formStyle(.grouped).environment(app), "health-settings-off", height: 260)

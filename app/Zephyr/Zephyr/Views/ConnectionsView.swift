@@ -85,14 +85,7 @@ struct ConnectionsContent: View {
         connecting = id
         Task {
             defer { connecting = nil }
-            guard let url = await connections.authorizationURL(for: id) else { return report() }
-            // The mock hands back its callback directly; real providers go through the browser.
-            if url.scheme == "zephyr" {
-                await connections.handleCallback(url)
-            } else if let callback = try? await webAuth.authenticate(using: url, callbackURLScheme: "zephyr",
-                                                                         preferredBrowserSession: .shared) {
-                await connections.handleCallback(callback)
-            }
+            await connections.connect(id, webAuth: webAuth)
             report()
         }
     }
@@ -101,6 +94,19 @@ struct ConnectionsContent: View {
         if let message = connections.message {
             app.show(message)
             connections.dismissMessage()
+        }
+    }
+}
+
+extension ConnectionsStore {
+    /// A provider's OAuth: the mock hands back its callback directly, real providers go through the browser.
+    func connect(_ id: ProviderID, webAuth: WebAuthenticationSession) async {
+        guard let url = await authorizationURL(for: id) else { return }
+        if url.scheme == "zephyr" {
+            await handleCallback(url)
+        } else if let callback = try? await webAuth.authenticate(using: url, callbackURLScheme: "zephyr",
+                                                                 preferredBrowserSession: .shared) {
+            await handleCallback(callback)
         }
     }
 }

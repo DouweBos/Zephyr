@@ -17,8 +17,9 @@ Onboarding, one step a page with a progress bar and Back / Continue:
 2. Focus: all-round, climbing, sprint, endurance, Get started, Get back into it; Get back into it adds "Time off the bike" (Under a month, 1 to 3 months, Over 3 months), which sets how low the comeback starts ([Periodization](../engine/periodization.md)). Settings' Training section shows the same picker under Focus for Get back into it.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
-5. The rider: weight, optional sex, optional FTP, heart rates; Build my plan (iPhone).
-6. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
+5. The rider: weight, optional sex, optional FTP, heart rates.
+6. Start from your real fitness (confirmed by Douwe, 2026-12-29): a Strava card ("Imports your rides and their power", Connect Strava; connected, how many rides came in and the FTP they give, with a check), and where Health exists (iPhone) a "Use Health in readiness" card with what it reads and that readings stay on the phone; a line that both are optional and can be connected later. Build my plan (iPhone).
+7. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
 
 Started from a sample plan, the focus and hours start at that plan's.
 
@@ -26,7 +27,7 @@ Settings, a grouped form:
 
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)); after Training, a Shape your training row pushing [Shape your training](shape-training.md), its footer naming the active nudges or "More or less of each kind of training." (observed)
-3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, an "HRV from" picker when more than one watch or ring wrote HRV (Latest, the default, or one source by name), and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
+3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, an "HRV from" picker when more than one watch or ring wrote HRV (Latest, the default, or one source by name), and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: each marker the iPhone synced, its latest value and normal with seven dots for the week, and a line saying it's today's or when it last came (then to open Zephyr on the iPhone); or a line saying to turn on Health in Zephyr on the iPhone (confirmed by Douwe, 2026-12-29). See [Readiness](../engine/readiness.md).
 4. Calendar (signed in; observed): "Plan in your calendar", off until the rider turns it on, keeping the planned sessions in a calendar of Zephyr's own; see [Plan in your calendar](plan-calendar.md).
 5. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 6. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, the [Smart fan](../components/smart-fan.md) card under it (observed), with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
@@ -53,6 +54,10 @@ Status: observed
 | Health marker learning | "Learning your normal, N of 21 days" (observed) |
 | Health marker with nothing this week | "Nothing this week" (observed) |
 | Health on, nothing readable | "No data" on every row and a hint to allow Zephyr in the Health app under Sharing, Apps: Health never says whether access was refused (observed) |
+| Onboarding, connect step, Strava not connected | Connect Strava (prominent) (confirmed by Douwe, 2026-12-29) |
+| Onboarding, connect step, importing | A spinner and "Importing your rides" (confirmed by Douwe, 2026-12-29) |
+| Onboarding, connect step, connected | "Connected · N rides · FTP 262 W" in green and a check (confirmed by Douwe, 2026-12-29) |
+| Health synced to the Mac | Each marker's latest value and normal, "Yesterday" or the weekday when it isn't today's, and seven dots for the week (strain side in warning, hollow for a day with nothing); a line saying it's today's, or when it last came and to open Zephyr on the iPhone (confirmed by Douwe, 2026-12-29) |
 | Onboarding, last step | "Build my plan" |
 
 ## Rules
@@ -71,12 +76,13 @@ Status: observed
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 - [Mac] [iPhone] Given Get back into it, when the focus is chosen in onboarding or Settings, then "Time off the bike" asks how long the break was, 1 to 3 months until answered. preview `Comeback break`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
 - [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)
-- [iPhone] Given onboarding on an iPhone, when it reaches connections, then it offers Health beside Strava. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given onboarding, when it's about to build the first plan, then it offers to connect Strava first so the plan uses real fitness. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given onboarding on an iPhone, when it reaches connections, then it offers Health beside Strava. test `OnboardingConnectTests.swift#healthIsOfferedBesideStravaWhereHealthExists`, preview `Onboarding connect` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given onboarding, when it's about to build the first plan, then it offers to connect Strava first so the plan uses real fitness. test `OnboardingConnectTests.swift#stravaIsOfferedRightBeforeThePlanIsBuilt`, test `OnboardingConnectTests.swift#connectingStravaBeforeThePlanImportsRidesFirst`, preview `Onboarding, connect step` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given Health synced from the iPhone, when the Mac's Health section shows, then each marker shows its latest value, normal and the week's days, and says when it last came, asking to open Zephyr on the iPhone once today's is missing. test `HealthAppTests.swift#theMacShowsEachSyncedMarkersWeekAndWhenItCame`, test `SyncedHealthTests.swift#theMacSeesEachMarkersWeekAndWhenItLastCame`, preview `Health settings, synced from the iPhone` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
-- The Mac keeps the iPhone's Health state to one line. (confirmed by Douwe, 2026-12-29)
+- The Mac shows more of the iPhone's Health state: each marker's week and when it last synced, not one line. (confirmed by Douwe, 2026-12-29, second round)
 
 ## Interactions
 
@@ -107,8 +113,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: Health and Strava in onboarding (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: Health and Strava in onboarding (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 
@@ -116,5 +122,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
