@@ -37,6 +37,10 @@ enum LaunchOptions {
     static var calendar: String? { defaults.string(forKey: "ZephyrCalendar") }
     /// `-ZephyrSettingsPage sensors` opens Settings' Trainer and sensors page.
     static var settingsPage: String? { defaults.string(forKey: "ZephyrSettingsPage") }
+    /// `-ZephyrClaudeAccount NO` (mock) starts with no Claude account, to see the assistant ask for one.
+    static var claudeAccount: Bool { defaults.object(forKey: "ZephyrClaudeAccount") == nil || defaults.bool(forKey: "ZephyrClaudeAccount") }
+    /// `-ZephyrClaudeCLI <path>` (Debug) runs that `claude` when the build bundled none.
+    static var claudeCLI: String? { defaults.string(forKey: "ZephyrClaudeCLI") }
     static var rideWorkout: String? { defaults.string(forKey: "ZephyrRideWorkout") }
     /// `-ZephyrRideSpeed <n>` (Debug, mock only) runs Zephyr Ride and the mock trainer n times faster, to ride a whole
     /// workout in minutes.

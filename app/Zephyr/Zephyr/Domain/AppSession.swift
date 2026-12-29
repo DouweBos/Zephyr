@@ -88,6 +88,17 @@ final class AppSession {
     /// The pending debounced sync, awaited by tests.
     @ObservationIgnored private(set) var autoSync: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    #if os(macOS)
+    /// The rider's Claude accounts and assistant, made the first time something asks.
+    var assistant: AssistantController {
+        if let assistantStorage { return assistantStorage }
+        let made = makeAssistant()
+        assistantStorage = made
+        return made
+    }
+    @ObservationIgnored private var assistantStorage: AssistantController?
+    @ObservationIgnored private let makeAssistant: () -> AssistantController
+    #endif
 
     struct StrengthSessionTarget: Identifiable, Equatable {
         var id: String { session?.id ?? template.id }
@@ -99,7 +110,14 @@ final class AppSession {
          account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
          checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil,
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
-         placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil) {
+         placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil,
+         claudeAccount: Bool = LaunchOptions.claudeAccount, claudeRoot: URL? = nil) {
+        #if os(macOS)
+        // The rider's own Claude folder: their accounts, CLI config and chats go with them.
+        makeAssistant = {
+            isMock ? .mock(signedIn: claudeAccount) : AssistantController(root: claudeRoot ?? AssistantController.liveRoot, isMock: false)
+        }
+        #endif
         self.rider = rider
         self.galleryRoot = galleryRoot
         self.preferences = preferences ?? .standard

@@ -2,7 +2,7 @@
 
 A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning and as the ride's companion: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
 
-**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts (Claude included), run the real Claude CLI, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
 
 ## Repository layout
 
@@ -59,6 +59,12 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 ## ZephyrAuth
 
 `Packages/ZephyrAuth` wraps Clerk (`ClerkKit`) behind `AccountAuthenticating`, modeled on Argus's ArgusAuth. Nothing else imports Clerk. The publishable key comes from the Worker's `/v1/config` unless `ZEPHYR_CLERK_PUBLISHABLE_KEY` is set in the xcconfig.
+
+## Assistant (Mac)
+
+Claude for the rider, as Atrium does it: the `claude` CLI pinned in `scripts/claude-version` is fetched by `scripts/fetch-claude.sh` into `vendor/claude/` (ignored) and embedded as `Contents/Helpers/claude` by the Embed Claude CLI build phase (Release fails without it; Debug skips it, or runs `-ZephyrClaudeCLI <path>`). The release lane fetches it and keeps Anthropic's signature. Runs never use the Mac's Claude login: each Claude account the rider adds has its own `CLAUDE_CONFIG_DIR` under their Claude folder, inherited Claude/Anthropic variables stripped (`ClaudeEnvironment`). No model goes through the Worker.
+
+- With `-ZephyrMock` the CLI never runs: a fixture Claude account (`-ZephyrClaudeAccount NO` for none).
 
 ## Design system
 

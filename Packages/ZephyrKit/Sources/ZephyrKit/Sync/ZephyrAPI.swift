@@ -49,7 +49,7 @@ public struct ProviderState: Codable, Hashable, Sendable {
 }
 
 /// A JSON value carried opaquely in sync records.
-public enum JSONValue: Codable, Hashable, Sendable {
+nonisolated public enum JSONValue: Codable, Hashable, Sendable {
   case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
 
   public init(from decoder: Decoder) throws {
@@ -74,11 +74,11 @@ public enum JSONValue: Codable, Hashable, Sendable {
     }
   }
 
-  public init<T: Encodable>(encoding value: T) throws {
+  @MainActor public init<T: Encodable>(encoding value: T) throws {
     self = try JSONDecoder.zephyr.decode(JSONValue.self, from: JSONEncoder.zephyr.encode(value))
   }
 
-  public func decode<T: Decodable>(_ type: T.Type) throws -> T {
+  @MainActor public func decode<T: Decodable>(_ type: T.Type) throws -> T {
     try JSONDecoder.zephyr.decode(T.self, from: JSONEncoder.zephyr.encode(self))
   }
 }

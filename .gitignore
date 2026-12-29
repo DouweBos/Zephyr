@@ -43,3 +43,6 @@ worker/.dev.vars
 # Connect IQ
 garmin/bin/
 garmin/developer_key*
+
+# Claude CLI fetched by scripts/fetch-claude.sh
+vendor/claude/

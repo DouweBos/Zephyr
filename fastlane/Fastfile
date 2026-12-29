@@ -129,6 +129,8 @@ platform :mac do
     match(type: "developer_id", readonly: true, api_key: api_key, platform: "macos", skip_provisioning_profiles: true)
 
     sh("rm", "-rf", DIST)
+    # The "Embed Claude CLI" build phase copies this into Contents/Helpers; Release builds fail without it.
+    sh(File.join(ROOT, "scripts/fetch-claude.sh"))
     build_mac_app(
       project: File.join(ROOT, PROJECT),
       scheme: "Zephyr",
@@ -265,6 +267,8 @@ platform :mac do
     sh_retrying(*sign, File.join(sparkle, "Versions/B/Autoupdate"))
     sh_retrying(*sign, File.join(sparkle, "Versions/B/Updater.app"))
     sh_retrying(*sign, sparkle)
+    # The export may re-sign nested Mach-Os; put Anthropic's own signed CLI back. The outer sign must not use --deep.
+    sh("ditto", File.join(ROOT, "vendor/claude/darwin-arm64/claude"), File.join(app, "Contents/Helpers/claude"))
     sh_retrying(*sign, "--preserve-metadata=entitlements,requirements,flags", app)
     sh("codesign", "--verify", "--deep", "--strict", app)
   end

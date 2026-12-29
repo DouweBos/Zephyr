@@ -17,7 +17,8 @@ Onboarding, one step a page with a progress bar and Back / Continue:
 2. Focus: all-round, climbing, sprint, endurance.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
-5. The rider: weight, optional FTP, heart rates; Build my plan.
+5. The rider: weight, optional FTP, heart rates; Build my plan (iPhone).
+6. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
 
 Started from a sample plan, the focus and hours start at that plan's.
 
@@ -32,8 +33,9 @@ Settings, a grouped form:
 7. Appearance: System, Light, Dark.
 8. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
 9. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
-10. Mac: Updates, with beta channel and Check for Updates.
-11. Show onboarding again, and the version.
+10. Mac (signed in): Claude, the rider's own Claude accounts for the assistant, with Add Claude Account (see [Assistant](assistant.md); observed).
+11. Mac: Updates, with beta channel and Check for Updates.
+12. Show onboarding again, and the version.
 
 ## States
 
@@ -67,6 +69,7 @@ Status: observed
 - [Mac] [iPhone] Given Trainer and sensors, when it opens, then the pairing card shows on its own page. preview `Trainer and sensors` (observed)
 - [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
+- [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)
 
 ## Interactions
 

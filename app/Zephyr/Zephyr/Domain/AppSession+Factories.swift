@@ -88,7 +88,7 @@ extension AppSession {
             importedRoutes: ImportedRouteStore(directory: storage?.subdirectory("Routes"), tileCache: tiles,
                                                transport: URLSessionTransport()),
             rider: rider, preferences: storage?.defaults, shifters: device.shifters, placeSearch: device.placeSearch,
-            galleryRoot: storage?.subdirectory("Ride Gallery"))
+            galleryRoot: storage?.subdirectory("Ride Gallery"), claudeRoot: storage?.subdirectory("Claude"))
     }
 
     /// A fixture rider on the mock Mac: Sam with four months of history, Alex a lighter climber with six weeks,
@@ -120,7 +120,8 @@ extension AppSession {
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
                      transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
-                     checkpoints: (any RideCheckpointStoring)? = nil, calendar: MockPlanCalendar? = nil) -> AppSession {
+                     checkpoints: (any RideCheckpointStoring)? = nil, calendar: MockPlanCalendar? = nil,
+                     claudeAccount: Bool = LaunchOptions.claudeAccount) -> AppSession {
         let api = ZephyrAPI(baseURL: mockBaseURL, transport: transport) { "mock-token" }
         let catalog = mockCatalog(api: api)
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(for: nil, onboarded: onboarded)))
@@ -132,7 +133,7 @@ extension AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
                                   fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            isMock: true, checkpoints: checkpoints, calendar: calendar)
+            isMock: true, checkpoints: checkpoints, calendar: calendar, claudeAccount: claudeAccount)
         session.account.readSession()
         session.accountChanged()
         return session
@@ -146,8 +147,8 @@ extension AppSession {
                                  owner: owner, enabled: calendar == nil && access == .granted)
     }
 
-    static func preview(onboarded: Bool = true, calendar: MockPlanCalendar? = nil) -> AppSession {
-        let session = mock(onboarded: onboarded, signedIn: true, calendar: calendar)
+    static func preview(onboarded: Bool = true, calendar: MockPlanCalendar? = nil, claudeAccount: Bool = true) -> AppSession {
+        let session = mock(onboarded: onboarded, signedIn: true, calendar: calendar, claudeAccount: claudeAccount)
         session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
         return session
     }

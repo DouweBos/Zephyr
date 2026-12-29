@@ -1,8 +1,8 @@
 // Views/SettingsView.swift
 // Zephyr
 //
-// Account and sync, then (signed in) training, the rider, weather limits, Health, the calendar, connections (iPhone), trainer and sensors,
-// appearance and updates (Mac).
+// Account and sync, then (signed in) training, the rider, weather limits, Health, the calendar, connections (iPhone), trainer and
+// sensors, appearance, Claude accounts and updates (Mac).
 
 import SwiftUI
 import ZephyrKit
@@ -64,6 +64,7 @@ struct SettingsView: View {
                     }
                 }
                 #if os(macOS)
+                if app.isSignedIn { ClaudeAccountsSection() }
                 RideSection()
                 TrainerFeelSection()
                 UpdatesSection()

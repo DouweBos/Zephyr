@@ -11,7 +11,18 @@ struct OnboardingView: View {
     @State private var step = Step.welcome
     @State private var profile: AthleteProfile
 
-    enum Step: Int, CaseIterable { case welcome, focus, time, equipment, rider }
+    enum Step: Int, CaseIterable {
+        case welcome, focus, time, equipment, rider, coach
+
+        /// The Mac ends on the optional Claude step; the iPhone has no assistant.
+        static var order: [Step] {
+            #if os(macOS)
+            allCases
+            #else
+            allCases.filter { $0 != .coach }
+            #endif
+        }
+    }
 
     /// `seed` carries a chosen sample plan's focus and hours.
     init(seed: AthleteProfile = AthleteProfile()) {
@@ -20,10 +31,10 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ProgressView(value: Double(step.rawValue), total: Double(Step.allCases.count - 1))
+            ProgressView(value: Double(position), total: Double(Step.order.count - 1))
                 .tint(Theme.accent)
                 .padding(Theme.Spacing.lg)
-                .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+                .accessibilityLabel("Step \(position + 1) of \(Step.order.count)")
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     content
@@ -73,8 +84,14 @@ struct OnboardingView: View {
                 .formStyle(.grouped)
                 .frame(minHeight: 320)
                 .scrollDisabled(true)
+        case .coach:
+            #if os(macOS)
+            ClaudeOnboardingStep()
+            #endif
         }
     }
+
+    private var position: Int { Step.order.firstIndex(of: step) ?? 0 }
 
     private func title(_ text: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -89,7 +106,7 @@ struct OnboardingView: View {
                 Button("Back") { move(-1) }.buttonStyle(.bordered)
             }
             Spacer()
-            if step == .rider {
+            if step == Step.order.last {
                 Button("Build my plan") {
                     Haptics.play(.success)
                     app.completeOnboarding(profile)
@@ -108,7 +125,8 @@ struct OnboardingView: View {
 
     private func move(_ delta: Int) {
         Haptics.play(.tap)
-        step = Step(rawValue: step.rawValue + delta) ?? step
+        let next = position + delta
+        if Step.order.indices.contains(next) { step = Step.order[next] }
     }
 }
 

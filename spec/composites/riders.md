@@ -16,7 +16,7 @@ Status: observed
 3. **App menu:** Switch Rider (each rider, the riding one ticked) and Add Rider, under Check for Updates.
 4. **Add a rider:** the [sign-in sheet](account-sign-in.md) titled "Add a rider", saying each rider gets their own plan, rides and settings on this Mac.
 5. **What's the rider's and what's the Mac's:**
-   - The rider's: plan, rides and their streams, FTP and zones, readiness and Health markers, custom workouts, imported routes and their islands, ride galleries, waiting FIT uploads, sync state, connections (their tokens stay in their account on the Worker), Garage kit, levels and badges, the interrupted-ride checkpoint, and personal settings (trainer feel, HUD layout and name tags, the world's clock, weather and volume, whether the power meter supplies power, the minimap's zoom), and their own heart-rate strap, power meter and cadence sensor.
+   - The rider's: plan, rides and their streams, FTP and zones, readiness and Health markers, custom workouts, imported routes and their islands, ride galleries, Claude accounts and assistant chats ([Assistant](assistant.md); observed), waiting FIT uploads, sync state, connections (their tokens stay in their account on the Worker), Garage kit, levels and badges, the interrupted-ride checkpoint, and personal settings (trainer feel, HUD layout and name tags, the world's clock, weather and volume, whether the power meter supplies power, the minimap's zoom), and their own heart-rate strap, power meter and cadence sensor.
    - The Mac's: the paired trainer and the shifters with their buttons, the world, map tile and catalog caches, appearance, rides full screen, beta updates, the Edge remote and the Apple TV's name, window layout.
 
 ## States
