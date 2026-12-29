@@ -188,6 +188,8 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	var blowing := Vector2(-sin(now.wind_from), cos(now.wind_from))
 	drift += blowing * now.wind * delta * 0.0012
 	RenderingServer.global_shader_parameter_set("cloud_drift", drift)
+	# The cloud march starts at a different depth each frame, so TAA blends its grain away; a global, as for the drift.
+	RenderingServer.global_shader_parameter_set("sky_frame", float(Engine.get_frames_drawn() % 64))
 	RenderingServer.global_shader_parameter_set("wind", Vector4(blowing.x, blowing.y, clampf(0.35 + now.wind / 5.0, 0.3, 2.5), 0))
 	RenderingServer.global_shader_parameter_set("wetness", now.wetness)
 	RenderingServer.global_shader_parameter_set("rain_amount", now.rain)

@@ -22,6 +22,8 @@ uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler3D cloud_detail : filter_linear_mipmap, repeat_enable;
 // Cloud drift in sky units, moved by the wind every frame; a global, so moving it doesn't rebuild the sky's lighting.
 global uniform vec2 cloud_drift;
+// Frame index 0-63: the march's per-pixel start offset moves each frame, so TAA resolves its grain into smooth faces.
+global uniform float sky_frame;
 
 const float CLOUD_BASE = 1200.0;
 const float CLOUD_TOP = 3200.0;
@@ -275,8 +277,10 @@ void sky() {
 	if (AT_CUBEMAP_PASS) {
 		c = sky_and_clouds(up, s, m, 14, 0.5);
 	} else if (AT_HALF_RES_PASS) {
-		// A different start in each pixel trades the march's bands for a fine grain the upscale smooths.
-		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		// A different start in each pixel trades the march's bands for a fine grain, and a different one each frame lets
+		// TAA average the grain away (interleaved gradient noise, stepped along its own diagonal).
+		vec2 jp = FRAGCOORD.xy + 5.588238 * sky_frame;
+		float jitter = fract(52.9829189 * fract(dot(jp, vec2(0.06711056, 0.00583715))));
 		// Well below the horizon the land and sea hide the mirrored sky (the cubemap keeps its clouds for reflections).
 		c = sky_and_clouds(up, s, m, v.y < -0.12 ? 0 : 48, jitter);
 	} else {

@@ -47,6 +47,10 @@ cloud_drift={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+sky_frame={
+"type": "float",
+"value": 0.0
+}
 wind={
 "type": "vec4",
 "value": Vector4(0.94, -0.34, 0.85, 0)
