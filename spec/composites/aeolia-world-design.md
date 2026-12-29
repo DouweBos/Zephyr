@@ -26,7 +26,7 @@ The island is written down as a design, `aeolia.json`, and the ground is built t
 - **Flats** that level the ground for towns and harbours.
 - **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
 
-The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), grassy banks rise beside stretches of open road past its level shoulder (Look), and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
+The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), grassy banks rise beside stretches of open road past its level shoulder (Look), and polder roads run beside water-filled ditches along other stretches, and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
 
 **Authoring:** edit `aeolia.json`, then render the atlas: `ZEPHYR_ATLAS=<dir> swift test --filter AeoliaAtlas` writes the ground and roads, `python3 scripts/aeolia-atlas.py <dir>` draws `map.png` (relief, ground cover, water, roads by surface, bridges, landmarks and junction heights), `roads.png` (each road's profile against the ground) and `routes.png` (each route's profile with its segments).
 
@@ -138,6 +138,8 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Banks (sixth pass) | grassy banks and cuttings beside the roads in stretches, about 1.3 m high in the polder and 3.2 m in the hills (observed) | |
 | Roadside (sixth pass) | | clipped flat-topped hedgerows on the Downs and in the hills, with gate gaps and overgrown stretches (observed) |
 | Light (sixth pass) | shade a warmer, lighter violet-grey (observed) | |
+| Banks (eighth pass) | hill banks rising from about 9 m off the road's middle, along most of the open roadside, grassed up their face (observed) | |
+| Polder roadside (eighth pass) | ditches of open water a few metres past the verge along stretches of polder road, reed-edged | pollard willows or post-and-wire fences along the ditch's far bank in stretches (observed) |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world
@@ -220,6 +222,7 @@ Status: observed
 - [Mac] [iPhone] Given the island's roads, when the ground beside them is built, then grassy banks rise past the level shoulder along a share of the roadside (more than a tenth, less than three quarters), never higher than about 5.3 m. test `RoadBanksTests.swift#banksRiseBesideStretchesOfOpenRoad`
 - [Mac] [iPhone] Given a road with banks beside it, when its own ground is read, then the road and its verge stay where they were. test `RoadBanksTests.swift#theRoadAndItsShoulderStayWhereTheyAre`
 - [Mac] [iPhone] Given a junction or a town, when banks are built, then none rises within 20 m of a junction or in a town. test `RoadBanksTests.swift#banksKeepOffJunctionsAndTowns`
+- [Mac] [iPhone] Given the polder's roads, when the ground beside them is built, then stretches of them (more than a fifth, less than four fifths) run beside a ditch, and none off the polder (observed). test `RoadBanksTests.swift#polderRoadsRunBesideDitchesInStretches`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
 - [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`

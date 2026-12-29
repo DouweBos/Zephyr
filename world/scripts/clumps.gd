@@ -41,6 +41,82 @@ static func shrubs(count: int, tint: Color) -> Array[Mesh]:
 	return out
 
 
+## `count` pollard willows, as they stand along the polder's ditches: a stout trunk about 2 m tall swelling into a
+## knuckle, crowned by a ball of upright shoots about 2.6 m across (leaf-mass cards lit as one crown).
+static func pollards(count: int, tint: Color) -> Array[Mesh]:
+	var leaves := _material("broadleaf", tint, true)
+	leaves.set_shader_parameter("sway", 0.05)
+	# The crown's middle (0.6 of this) sits in the head, about 3 m up.
+	leaves.set_shader_parameter("sway_height", 5.0)
+	leaves.set_shader_parameter("alpha_cut", 0.45)
+	leaves.set_shader_parameter("translucency", 0.5)
+	leaves.set_shader_parameter("shrub", true)
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	var base := Look.PH + "textures/bark_willow/bark_willow_"
+	bark.set_shader_parameter("albedo_tex", Stylized.soft("bark_willow"))
+	bark.set_shader_parameter("normal_tex", load(base + "nor_gl_2k.jpg"))
+	bark.set_shader_parameter("roughness_tex", load(base + "rough_2k.jpg"))
+	var out: Array[Mesh] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	for k in count:
+		var tall := rng.randf_range(1.8, 2.3)
+		var lean := Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var head := Vector3(0, tall + 0.85, 0) + lean
+		for i in 46:
+			# Fibonacci points round the head, the shoots standing up and out.
+			var t := (i + 0.5) / 46.0
+			var y := lerpf(1.0, -0.5, t)
+			var ring := sqrt(1.0 - y * y)
+			var a := i * 2.39996 + rng.randf_range(-0.3, 0.3)
+			var dir := Vector3(cos(a) * ring, y, sin(a) * ring)
+			var depth := rng.randf_range(0.55, 1.0)
+			var at := head + dir * Vector3(1.25, 0.85, 1.25) * depth
+			var facing := (dir + Vector3(rng.randf_range(-0.3, 0.3), 0.15, rng.randf_range(-0.3, 0.3))).normalized()
+			var up := (Vector3.UP + dir * 0.35).normalized()
+			if absf(facing.dot(up)) > 0.9:
+				up = Vector3.BACK
+			var size := rng.randf_range(0.55, 0.75)
+			_card(st, at - up * size * 0.6, facing, up, size * 0.8, size * 1.3, rng.randi() % 2, Color(depth, rng.randf(), depth * depth))
+		st.generate_tangents()
+		var mesh := st.commit()
+		mesh.surface_set_material(0, leaves)
+		_trunk(mesh, bark, tall, lean, rng)
+		out.append(mesh)
+	return out
+
+
+## A pollard's trunk: a tapered, slightly leaning column swelling into a knuckle at the top where the shoots spring.
+static func _trunk(mesh: ArrayMesh, material: Material, tall: float, lean: Vector3, rng: RandomNumberGenerator) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 9
+	var rings := [[0.0, 0.26], [0.5, 0.21], [tall * 0.7, 0.2], [tall, 0.3], [tall + 0.25, 0.4], [tall + 0.5, 0.28]]
+	var wobble: Array[float] = []
+	for i in sides:
+		wobble.append(rng.randf_range(0.85, 1.15))
+	for r in rings.size() - 1:
+		for i in sides:
+			var quad := [[i, r], [i + 1, r], [i + 1, r + 1], [i, r + 1]]
+			for c in [0, 2, 1, 0, 3, 2]:
+				var q: Array = quad[c]
+				var ring: Array = rings[q[1]]
+				var a := TAU * float(q[0]) / sides
+				var radius: float = ring[1] * wobble[q[0] % sides]
+				var dir := Vector3(cos(a), 0, sin(a))
+				var y: float = ring[0]
+				st.set_color(Color(lerpf(0.7, 1.0, y / (tall + 0.5)), 1, 1))
+				st.set_normal(dir)
+				st.set_uv(Vector2(float(q[0]) / sides * 1.5, y * 0.8))
+				st.add_vertex(dir * radius + Vector3(0, y, 0) + lean * (y / tall))
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_material(1, material)
+
+
 ## Length, height and width of a clipped hedge's segment at size 1, in metres; segments overlap a little either end.
 const HEDGE := Vector3(2.4, 1.35, 0.95)
 

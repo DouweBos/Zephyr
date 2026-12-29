@@ -1,9 +1,10 @@
 import Foundation
 
 /// Grassy banks beside the roads, in stretches of a few hundred metres shaped by noise: a low berm in the polder, a
-/// bank a couple of metres high in the hills, and steeper cuttings where the road runs below the hillside. They start
-/// past the level shoulder, so the road, its verge and the ride's gradients never move, and stay off junctions, towns,
-/// quays and bridges, the dunes, the marsh and the dyke tops.
+/// bank several metres high in the hills, and steeper cuttings where the road runs below the hillside; along other
+/// stretches of polder road a water-filled ditch instead. They start past the level shoulder, so the road, its verge
+/// and the ride's gradients never move, and stay off junctions, towns, quays and bridges, the dunes, the marsh and the
+/// dyke tops.
 nonisolated struct RoadBanks: Sendable {
   /// A place banks keep clear of, out to `radius` metres and easing back in over `RoadBanks.fadeM`.
   struct Clear: Sendable {
@@ -12,17 +13,24 @@ nonisolated struct RoadBanks: Sendable {
 
   private let clears: [Int64: [Clear]]
   static let cellM = 256.0
-  static let fadeM = 60.0
+  static let fadeM = 40.0
   /// Clearance round every junction, so a bank never rises across a side road or a fork.
   static let junctionM = 45.0
   /// Clearance from either end of a bridge.
   static let bridgeM = 70.0
   /// Across the road: the bank rises from the shoulder to its crest here, holds, and eases off between these.
-  static let crest = (from: WorldMap.shoulderM + 0.4, to: WorldMap.shoulderM + 7.5)
-  static let tail = (from: 26.0, to: 42.0)
+  static let crest = (from: WorldMap.shoulderM + 0.4, to: WorldMap.shoulderM + 6.5)
+  static let tail = (from: 24.0, to: 40.0)
   /// Crest heights, metres: polder berms and hill banks.
   static let polderM = 1.3
   static let hillM = 4.4
+  /// A polder road's ditch across the road (roadside metres, as `crest`): its banks fall from `top.from` to its flat
+  /// bed between `bed`, rise again to `top.to`; `depthM` deep, the water `waterM` over the bed.
+  static let ditchTop = (from: WorldMap.shoulderM + 0.8, to: WorldMap.shoulderM + 4.4)
+  static let ditchBed = (from: WorldMap.shoulderM + 2.0, to: WorldMap.shoulderM + 3.2)
+  static let ditchM = (depth: 0.85, water: 0.3)
+  /// Where the ditch's water runs, roadside metres.
+  static let ditchMiddleM = (ditchBed.from + ditchBed.to) / 2
 
   init(junctions: [Junction], roads: [Road], islands: [ClimbIsland]) {
     var list: [Clear] = []
@@ -69,9 +77,24 @@ nonisolated struct RoadBanks: Sendable {
     return w
   }
 
-  /// How strongly a stretch of road is banked at a point (0 to 1): runs of a few hundred metres with open gaps between.
+  /// How strongly a stretch of road is banked at a point (0 to 1): runs of a few hundred metres, most of the roadside,
+  /// with open gaps between.
   static func stretch(_ x: Double, _ y: Double) -> Double {
-    smoothstep(-0.18, 0.12, Noise.fbm(x / 260, y / 260, octaves: 3, seed: 0xBA4C))
+    smoothstep(-0.3, -0.02, Noise.fbm(x / 260, y / 260, octaves: 3, seed: 0xBA4C))
+  }
+
+  /// How much a stretch of polder road runs beside a ditch rather than a berm (0 to 1): runs of a few hundred metres.
+  static func ditchStretch(_ x: Double, _ y: Double) -> Double {
+    smoothstep(-0.12, 0.12, Noise.fbm(x / 320, y / 320, octaves: 2, seed: 0xD17C))
+  }
+
+  /// How fully a roadside point is in a polder road's ditch (0 to 1): open polder away from junctions and bridges, off
+  /// the dyke tops, the boardwalk and the climbs.
+  func ditch(_ x: Double, _ y: Double, road: RoadHit, roadClass: RoadClass, onClimb: Bool) -> Double {
+    guard !onClimb, !road.bridge, road.surface != .boardwalk, roadClass != .dyke else { return 0 }
+    let polder = smoothstep(0.5, 0.8, IslandTerrain.polder(x: x, y: y))
+    guard polder > 0 else { return 0 }
+    return polder * Self.ditchStretch(x, y) * smoothstep(0.5, 1, open(x, y)) * Self.ditchClear(x, y)
   }
 
   /// Metres the ground beside `road` rises above the plain shoulder-to-hillside blend at a point, and how much of the
@@ -81,8 +104,11 @@ nonisolated struct RoadBanks: Sendable {
     guard side > Self.crest.from, side < Self.tail.to, !road.bridge, road.surface != .boardwalk, roadClass != .dyke else {
       return (0, 0)
     }
-    let amount = Self.stretch(x, y) * open(x, y)
-    guard amount > 0 else { return (0, 0) }
+    let ditch = side < Self.ditchTop.to ? self.ditch(x, y, road: road, roadClass: roadClass, onClimb: onClimb) : 0
+    let dip = ditch * Self.ditchM.depth * smoothstep(Self.ditchTop.from, Self.ditchBed.from, side)
+      * smoothstep(Self.ditchTop.to, Self.ditchBed.to, side)
+    let amount = Self.stretch(x, y) * open(x, y) * (1 - (onClimb ? 0 : Self.ditchStretch(x, y) * IslandTerrain.polder(x: x, y: y)))
+    guard amount > 0 else { return (-dip, 0) }
     let polder = onClimb ? 0 : IslandTerrain.polder(x: x, y: y)
     let bare = onClimb ? 0 : max(IslandTerrain.cover(.dunes, x: x, y: y), IslandTerrain.cover(.marsh, x: x, y: y))
     // A pass road's hillside is its bank: it gets the steeper cutting, no berm along the drop or between hairpins.
@@ -92,7 +118,7 @@ nonisolated struct RoadBanks: Sendable {
     let height = (Self.polderM + (Self.hillM - Self.polderM) * (1 - polder)) * (0.8 + 0.35 * Noise.value(x / 45, y / 45, seed: 0x5E))
     let across = smoothstep(Self.crest.from, Self.crest.to, side) * smoothstep(Self.tail.to, Self.tail.from, side)
     let w = amount * (1 - bare) * (1 - polder * (1 - Self.ditchClear(x, y)))
-    return (height * across * w * berm * uphill, w * (1 - polder))
+    return (height * across * w * berm * uphill - dip, w * (1 - polder))
   }
 
   /// The ditches' grid in the polder (every 70 m east and 210 m north): a bank stops where one passes under the road.

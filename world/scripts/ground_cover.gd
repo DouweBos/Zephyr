@@ -26,7 +26,7 @@ const TREE_LINE_BAND := Vector2(10.5, 13.5)
 const TREE_LINE_RADIUS := 360.0
 ## Level 0 and level 1 tiles: their size and cells.
 const LEVELS := [[256.0, 64], [256.0, 16]]
-enum Row { MEADOW, TALL, FLOWERS, VERGE }
+enum Row { MEADOW, TALL, FLOWERS, VERGE, REED }
 
 var ground := [{}, {}]
 ## Where the road mesh lies, in 16 m chunks of 0.5 m cells: 1 its tarmac (with kerbs, paths and shoulders), 2 the
@@ -64,12 +64,14 @@ var detail := FastNoiseLite.new()
 var woods := FastNoiseLite.new()
 ## Where the roadside runs of hedge and tree line are, tens of metres long with gaps between.
 var runs := FastNoiseLite.new()
+var polder: PolderEdges
 
 
 func _ready() -> void:
 	blade_material.shader = load("res://shaders/grass_blades.gdshader")
 	shrubs = Clumps.shrubs(4, Color(0.75, 0.85, 0.6))
 	hedges = Clumps.hedges(3, Color(0.8, 0.9, 0.62))
+	polder = PolderEdges.new()
 	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
 	patches.seed = 31
 	patches.frequency = 0.035
@@ -383,7 +385,14 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	for i in int(CHUNK * CHUNK * 2.6):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
-		var s := _ground(x, z, rng, edge)
+		var raw := sample(x, z)
+		# Down a polder road's ditch: reeds (or open water) in place of the verge.
+		var reed: Variant = polder.reed(self, x, z, raw, rng) if edge else null
+		if reed != null:
+			if not (reed as Array).is_empty():
+				cards.append(reed)
+			continue
+		var s := _ground(x, z, rng, edge, raw)
 		if s.is_empty():
 			continue
 		var roadside: float = s[3]
@@ -624,6 +633,7 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * stone), Vector3(x, s[0] - 0.15 * stone, z)))
 	if near < HEDGE_RADIUS:
 		_hedges(groups, origin, rng)
+		polder.rows(self, groups, origin, BIG_CHUNK, rng)
 	# Past BIG_SHADOW_RADIUS a shrub's shadow is a few pixels; past BIG_FADE it is gone into the field's own texture.
 	for m in groups:
 		_instances(node, m, groups[m], near < BIG_SHADOW_RADIUS, BIG_FADE)
@@ -821,15 +831,16 @@ func _bank_rise(x: float, z: float, g: Array) -> float:
 
 ## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share]. With
 ## `edge`, right up to the road, for the caller to keep off its tarmac.
-func _ground(x: float, z: float, rng: RandomNumberGenerator, edge := false) -> Array:
-	var s := sample(x, z)
+func _ground(x: float, z: float, rng: RandomNumberGenerator, edge := false, sampled := []) -> Array:
+	var s := sampled if not sampled.is_empty() else sample(x, z)
 	if s.is_empty():
 		return []
 	var uv: Vector2 = s[2]
 	var normal: Vector3 = s[1]
 	var roadside := fmod(uv.x, 100.0)
-	# Beaches lie below 3 m, but polders are fields down to their ditches.
-	if (not edge and roadside < 7.35 + rng.randf() * 0.5) or normal.y < 0.8 or s[0] < (1.0 if uv.y > 0.5 else 3.0):
+	# Beaches lie below 3 m, but polders are fields down to their ditches. A roadside bank is grassed up its steeper face.
+	var steepest := 0.66 if roadside < 26.0 and uv.y >= 0.0 else 0.8
+	if (not edge and roadside < 7.35 + rng.randf() * 0.5) or normal.y < steepest or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
 	# A sea cliff's face is bare rock (the terrain shader's sea_cliff), only its brink turfed.
 	if normal.y < 0.93 and uv.y >= 0.0 and Look.sea_cliff_at(x, z) > 0.4:

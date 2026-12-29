@@ -4,7 +4,7 @@ extends RefCounted
 # blades fanning out from a root, seed stalks and flower heads among them. Opaque blades take no alpha test, so they
 # neither shimmer under TAA nor break the GPU's hidden-surface removal the way cut-out cards do.
 
-enum Kind { MEADOW, TALL, FLOWERS, VERGE }
+enum Kind { MEADOW, TALL, FLOWERS, VERGE, REED }
 ## Blade parts, CUSTOM0.x: leaf blade, seed stalk, flower head.
 const BLADE := 0.0
 const STALK := 1.0
@@ -30,7 +30,9 @@ static func _build(kind: int, lite: bool) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 101 + kind
 	# Blades, their height range, seed stalks and flower heads per kind.
-	var spec: Array = [[48, 0.22, 0.42, 1, 0], [40, 0.42, 0.75, 4, 0], [40, 0.2, 0.36, 1, 9], [44, 0.3, 0.55, 2, 1]][kind]
+	var spec: Array = [[48, 0.22, 0.42, 1, 0], [40, 0.42, 0.75, 4, 0], [40, 0.2, 0.36, 1, 9], [44, 0.3, 0.55, 2, 1], [30, 0.9, 1.5, 4, 0]][kind]
+	# Reeds stand nearly upright.
+	var upright := 0.35 if kind == Kind.REED else 1.0
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -43,7 +45,7 @@ static func _build(kind: int, lite: bool) -> ArrayMesh:
 		# Blades lean out from the tuft's middle, more the further out they root.
 		var out := (root.normalized() if r > 0.02 else Vector3(cos(a), 0, sin(a))).rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
 		var tall := rng.randf_range(spec[1], spec[2]) * lerpf(1.0, 0.75, r / RADIUS)
-		var lean := tall * rng.randf_range(0.15, 0.6) * lerpf(0.6, 1.2, r / RADIUS)
+		var lean := tall * rng.randf_range(0.15, 0.6) * lerpf(0.6, 1.2, r / RADIUS) * upright
 		var width := rng.randf_range(0.022, 0.038) * (1.4 if lite else 1.0)
 		if keep:
 			_blade(st, root, out, tall, lean, width, BLADE, rng.randf(), lite)

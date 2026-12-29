@@ -158,6 +158,17 @@ nonisolated public final class WorldMap: Sendable {
     return harbourBasin(x: x, y: y, ground: raw + (road.elevationM - sink - raw) * w + banked.rise)
   }
 
+  /// How fully a point lies in a polder road's roadside ditch (0 to 1).
+  public func roadsideDitch(x: Double, y: Double) -> Double {
+    guard let road = nearestRoad(x: x, y: y) else { return 0 }
+    let onClimb = islands.contains { $0.contains(x: x, y: y) }
+    return banks.ditch(x, y, road: road, roadClass: roads[road.road].roadClass, onClimb: onClimb)
+  }
+
+  /// Roadside metres (`RoadHit.roadsideM`) down the middle of a polder road's ditch, and its water over the bed.
+  public static let ditchMiddleM = RoadBanks.ditchMiddleM
+  public static let ditchWaterM = RoadBanks.ditchM.water
+
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
   public func terrain(x: Double, y: Double) -> Double {
     let land = AeoliaLand.shared

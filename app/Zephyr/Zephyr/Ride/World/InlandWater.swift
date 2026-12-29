@@ -71,6 +71,49 @@ nonisolated extension TerrainTiles {
                 strip((x, y), (x + piece, y), across: (0, half))
             }
         }
+        roadsideDitches(key, map: map, into: &mesh)
         return mesh
+    }
+
+    /// The water in the ditches along stretches of polder road (`WorldMap.roadsideDitch`): a strip over each ditch's
+    /// bed, either side, following the road a sample at a time.
+    static func roadsideDitches(_ key: TileKey, map: WorldMap, into mesh: inout WorldMesh) {
+        struct Bed { let x: Double, y: Double, h: Double, nx: Double, ny: Double }
+        let half = 0.75
+        for road in map.roads where road.roadClass != .dyke {
+            let s = road.samples
+            guard s.count > 2, s.contains(where: { $0.x > key.minX - 20 && $0.x < key.minX + key.size + 20
+                && $0.y > key.minY - 20 && $0.y < key.minY + key.size + 20 }) else { continue }
+            for side in [1.0, -1.0] {
+                var last: Bed?
+                for i in 1..<(s.count - 1) {
+                    let metres = Double(i) * Route.spacing
+                    let dx = s[i + 1].x - s[i - 1].x, dy = s[i + 1].y - s[i - 1].y, l = max(1e-6, hypot(dx, dy))
+                    // The right-hand normal, then out to the ditch's middle on this side.
+                    let nx = dy / l * side, ny = -dx / l * side
+                    let out = WorldMap.ditchMiddleM - RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
+                        + road.surface(at: metres).vergeM(halfWidth: road.halfWidth(at: metres))
+                    let x = s[i].x + nx * out, y = s[i].y + ny * out
+                    let inside = x >= key.minX && x < key.minX + key.size && y >= key.minY && y < key.minY + key.size
+                    guard inside || last != nil, map.roadsideDitch(x: x, y: y) > 0.6,
+                          map.nearestRoad(x: x, y: y)?.road == road.id else { last = nil; continue }
+                    let here = Bed(x: x, y: y, h: map.height(x: x, y: y) + WorldMap.ditchWaterM, nx: nx, ny: ny)
+                    if let a = last {
+                        let ids = [world(a.x - a.nx * half, a.y - a.ny * half, a.h), world(here.x - here.nx * half, here.y - here.ny * half, here.h),
+                                   world(here.x + here.nx * half, here.y + here.ny * half, here.h), world(a.x + a.nx * half, a.y + a.ny * half, a.h)]
+                            .map { mesh.vertex($0, [0, 1, 0]) }
+                        // Facing up whichever way round the strip runs (as `strip` above winds its two cases).
+                        if (here.x - a.x) * a.ny - (here.y - a.y) * a.nx < 0 {
+                            mesh.triangle(ids[0], ids[2], ids[1])
+                            mesh.triangle(ids[0], ids[3], ids[2])
+                        } else {
+                            mesh.triangle(ids[0], ids[1], ids[2])
+                            mesh.triangle(ids[0], ids[2], ids[3])
+                        }
+                    }
+                    last = inside ? here : nil
+                }
+            }
+        }
     }
 }
