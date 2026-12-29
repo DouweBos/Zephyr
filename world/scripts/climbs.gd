@@ -170,8 +170,9 @@ static func material(model: String, part: String) -> Material:
 	return _materials[key]
 
 
-## Each island's stone tint over the palette's weathered grey.
-const STONE := {"ventoux": Color(1.12, 1.08, 1.0), "alps": Color(0.78, 0.82, 0.88), "flanders": Color(0.98, 0.92, 0.84)}
+## Each island's stone tint over the palette's weathered grey (sRGB, so a tint over 1 grows in linear: the Ventoux's
+## is kept near neutral, a pale grey limestone about #A8A399, not cream).
+const STONE := {"ventoux": Color(1.1, 1.08, 1.08), "alps": Color(0.78, 0.82, 0.88), "flanders": Color(0.98, 0.92, 0.84)}
 ## Each island's roof tiles: new, old and the odd slate or dark roof.
 const TILES := {
 	"ventoux": [Color(0.72, 0.4, 0.24), Color(0.56, 0.3, 0.2), Color(0.5, 0.36, 0.28)],

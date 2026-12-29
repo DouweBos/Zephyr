@@ -133,6 +133,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Roadside (fifth pass) | | hedgerows in runs just past the verge on the Downs and in the hills, gorse scrub on the heath, thin runs in the polder, field-edge tree lines behind them (observed) |
 | Roads (fifth pass) | asphalt wear visible from the saddle: older and newer stretches, lighter wheel paths, a darker lane middle; tar repairs with soft, wandering edges (observed) | |
 | Far ground (fifth pass) | far meadows in broad light and dark swathes with painted scrub masses on open grass (observed) | |
+| Climb palettes (fifth pass) | the Stelvio's snow walls a cooler, greyer white on their cut faces | the Ventoux's limestone a near-neutral pale grey (about #A8A399), not cream (observed) |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world
