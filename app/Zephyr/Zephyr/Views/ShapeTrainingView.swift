@@ -24,7 +24,10 @@ struct ShapeTrainingView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let changes = model.changes {
-                    PlanChangesCard(changes: changes, notes: model.notes)
+                    PlanChangesCard(changes: changes, notes: model.notes) { id in
+                        dismiss()
+                        app.showSession(id)
+                    }
                 }
                 ForEach(NudgeFocus.allCases) { focus in
                     NudgeFocusCard(focus: focus, model: model)

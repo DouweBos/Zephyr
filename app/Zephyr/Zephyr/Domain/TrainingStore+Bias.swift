@@ -14,6 +14,12 @@ extension TrainingStore {
         return PlanDayChange.changes(from: before, to: plan, from: now())
     }
 
+    /// The nudges this week plans with, for Today's one line; nil with none.
+    var activeBias: TrainingBias? {
+        let bias = (profile.trainingBias ?? .none).active(on: Calendar.training.startOfWeek(for: now()))
+        return bias.isNeutral ? nil : bias
+    }
+
     /// Where a safety rule limited the nudges in this week or the ones ahead, each said once.
     var nudgeNotes: [String] {
         let start = Calendar.training.startOfWeek(for: now())

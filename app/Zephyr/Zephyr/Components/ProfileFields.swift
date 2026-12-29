@@ -60,6 +60,20 @@ struct AvailabilityEditor: View {
     }
 }
 
+/// Get back into it: how long the break was, which sets how low the comeback starts.
+struct ComebackBreakPicker: View {
+    @Binding var profile: AthleteProfile
+
+    var body: some View {
+        Picker("Time off the bike", selection: Binding(
+            get: { profile.comebackBreak ?? .oneToThreeMonths },
+            set: { profile.comebackBreak = $0 }
+        )) {
+            ForEach(ComebackBreak.allCases) { Text($0.title).tag($0) }
+        }
+    }
+}
+
 struct TrainingFields: View {
     @Binding var profile: AthleteProfile
 
@@ -68,6 +82,7 @@ struct TrainingFields: View {
             Picker("Focus", selection: $profile.focus) {
                 ForEach(TrainingFocus.allCases) { Text($0.title).tag($0) }
             }
+            if profile.focus == .comeback { ComebackBreakPicker(profile: $profile) }
             LabeledContent("Hours per week") {
                 Stepper("\(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) h",
                         value: $profile.weeklyHours, in: 3...20, step: 0.5)
@@ -188,4 +203,13 @@ struct WeatherFields: View {
 #Preview("Focus picker") {
     @Previewable @State var focus = TrainingFocus.climbing
     FocusPicker(focus: $focus).padding().background(Theme.background)
+}
+
+#Preview("Comeback break") {
+    @Previewable @State var profile: AthleteProfile = {
+        var profile = Fixtures.athlete
+        profile.focus = .comeback
+        return profile
+    }()
+    Form { TrainingFields(profile: $profile) }.formStyle(.grouped)
 }

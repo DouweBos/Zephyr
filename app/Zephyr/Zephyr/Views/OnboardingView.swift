@@ -63,6 +63,9 @@ struct OnboardingView: View {
         case .focus:
             title("What do you want to get better at?", "This shapes which hard sessions you get. Change it any time.")
             FocusPicker(focus: $profile.focus)
+            if profile.focus == .comeback {
+                ComebackBreakPicker(profile: $profile).pickerStyle(.segmented).card()
+            }
         case .time:
             title("How much time do you have?", "Set the minutes you can ride each day. Zephyr won't plan past them.")
             Stepper("About \(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) hours a week",

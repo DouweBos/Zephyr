@@ -18,6 +18,8 @@ final class TrainingStore {
     var customWorkouts: [CustomWorkout] = []
     /// What the last re-plan changed, shown once on Today.
     private(set) var lastChanges: [ReplanChange] = []
+    /// The day the rider turned down a longer ride, so it isn't offered again that day.
+    var dismissedAddedLoadDay: String?
     private(set) var fitnessSeries: [FitnessPoint] = []
     private(set) var estimate: CriticalPowerEstimate
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
@@ -158,6 +160,10 @@ final class TrainingStore {
         profile.updatedAt = now()
         markChanged("settings", "settings")
         persist()
+        // A tired day pauses harder nudges for a few days; nothing else in the plan moves.
+        if feeling.rawValue <= Feeling.tired.rawValue, currentWeek?.sessions.contains(where: { $0.nudgedHarder == true }) == true {
+            refreshPlan()
+        }
     }
 
     /// Today's health markers from the iPhone: kept in the profile so they sync, without re-planning the week.
@@ -189,7 +195,8 @@ final class TrainingStore {
         endLimiterIfBlockOver()
         plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
         if let week = currentWeek {
-            let (replanned, changes) = Replanner.replan(week: week, activities: activities, today: now(), profile: profile, tired: tired)
+            let (replanned, changes) = Replanner.replan(week: week, activities: activities, today: now(), profile: profile, tired: tired,
+                                                        readiness: readiness?.level)
             if replanned != week {
                 plan.update(replanned)
                 markChanged("plan", plan.id)

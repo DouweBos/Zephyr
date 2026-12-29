@@ -62,7 +62,7 @@ final class HealthStore {
         let start = Calendar.training.date(byAdding: .day, value: -days, to: Calendar.training.startOfDay(for: now)) ?? now
         do {
             let read = try await source.readings(from: start, to: now)
-            readings = HealthBaseline.assess(read, on: now)
+            readings = HealthBaseline.assess(read, on: now, excluding: training.breakDays)
             training.recordHealth(HealthMarker.Kind.allCases.compactMap { readings[$0]?.marker })
         } catch {
             self.error = "Couldn't read Health: \(error.localizedDescription)"

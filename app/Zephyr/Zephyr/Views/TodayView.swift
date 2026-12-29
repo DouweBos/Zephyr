@@ -20,8 +20,13 @@ struct TodayView: View {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
                     ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn,
-                                  onOpenHealth: healthLink)
+                                  onOpenHealth: healthLink, spell: training.ongoingBreak, onBreak: app.startBreak,
+                                  onBack: app.endBreak)
                     SectionHeader(title: "Today's workout")
+                    if let bias = training.activeBias {
+                        NavigationLink { ShapeTrainingView() } label: { ActiveNudgeLine(bias: bias) }
+                            .buttonStyle(.plain)
+                    }
                     todaySection
                     TodayEventsCard()
                     weatherSection
@@ -148,12 +153,15 @@ struct TodayView: View {
         }
     }
 
-    /// Another workout like it, and an easier day when readiness says so.
+    /// Another workout like it, and what readiness suggests: a move on a low day, a longer ride on a great one.
     @ViewBuilder private func suggestionRow(_ session: PlannedSession) -> some View {
-        if session.isKey, training.readiness?.level == .recover {
-            Banner(symbol: "gauge.with.dots.needle.0percent",
-                   message: "Readiness is low today. An easy spin now and this session later will do more.",
-                   tone: .caution, actionTitle: "Make it easier", action: { app.perform(.replanTired) })
+        if let move = training.readinessMove, move.session.id == session.id {
+            Banner(symbol: "gauge.with.dots.needle.0percent", message: move.message, tone: .caution,
+                   actionTitle: move.day == nil ? "Make it easier" : "Move it", action: { app.perform(.replanTired) })
+        }
+        if let added = training.addedLoad, added.session.id == session.id {
+            Banner(symbol: "bolt.heart", message: added.message, tone: .positive, actionTitle: "Make it longer",
+                   action: { app.acceptAddedLoad(added) }, onDismiss: { app.declineAddedLoad() })
         }
         if session.rideTemplate?.test == nil {
             Button { app.shuffle(session) } label: {

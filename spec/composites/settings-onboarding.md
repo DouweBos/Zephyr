@@ -14,7 +14,7 @@ Status: observed
 Onboarding, one step a page with a progress bar and Back / Continue:
 
 1. Welcome: what Zephyr does, no race date needed.
-2. Focus: all-round, climbing, sprint, endurance.
+2. Focus: all-round, climbing, sprint, endurance, Get started, Get back into it; Get back into it adds "Time off the bike" (Under a month, 1 to 3 months, Over 3 months), which sets how low the comeback starts ([Periodization](../engine/periodization.md)). Settings' Training section shows the same picker under Focus for Get back into it.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
 5. The rider: weight, optional sex, optional FTP, heart rates; Build my plan (iPhone).
@@ -69,6 +69,7 @@ Status: observed
 - [Mac] [iPhone] Given Trainer and sensors, when it opens, then the pairing card shows on its own page. preview `Trainer and sensors` (observed)
 - [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
+- [Mac] [iPhone] Given Get back into it, when the focus is chosen in onboarding or Settings, then "Time off the bike" asks how long the break was, 1 to 3 months until answered. preview `Comeback break`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
 - [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)
 - [iPhone] Given onboarding on an iPhone, when it reaches connections, then it offers Health beside Strava. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given onboarding, when it's about to build the first plan, then it offers to connect Strava first so the plan uses real fitness. no coverage: not built yet (confirmed by Douwe, 2026-12-29)

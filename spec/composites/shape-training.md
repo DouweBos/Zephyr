@@ -12,7 +12,7 @@ Lets the rider bias their plan per kind of training: more or less of it, harder 
 Status: observed
 
 1. A line on what nudges do: Zephyr keeps the weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.
-2. After applying, a "What changed" card: each day of the next two weeks whose sessions changed, its date, the old sessions struck through above the new ones ("Rest" for none), then "Held back by the plan's rules" with each reason the planner gave; "Nothing in the next two weeks changed." when none did.
+2. After applying, a "What changed" card: each day of the next two weeks whose sessions changed, its date, the old sessions struck through above the new ones ("Rest" for none), a chevron on days with a session to open, then "Held back by the plan's rules" with each reason the planner gave; "Nothing in the next two weeks changed." when none did.
 3. A card per focus (Endurance volume, Threshold and sweet spot, VO2max, Anaerobic and sprints, Strength): its symbol, title and one-line summary, a "How much" stepper (Much less, Less, As planned, More, Much more; strength None to More), and for the three interval focuses a "How hard" stepper (Much easier to Much harder). Each stepper is minus, the step in words, plus.
 4. A Train my limiter card: the same setting as on the [Progress](progress-screen.md) rider profile card, with what it leans towards and, after it switched itself off at a block's end, a note ([Rider profile](../engine/rider-profile.md)). (confirmed by Douwe, 2026-12-29)
 5. A "How long" card: This block or Until I change it, with a line saying which.
@@ -40,7 +40,7 @@ Status: observed
 - [Mac] [iPhone] Given nudges applied, when the screen shows, then the What changed card lists each changed day before and after, and the plan's reasons. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender`
 - [Mac] [iPhone] Given any nudge, when it's shown, then it's in plain words, never a number. preview `Shape your training`
 - [Mac] [iPhone] Given a stepper, when VoiceOver reads it, then it reads the focus and step, and swiping up or down steps it. preview `Nudge stepper`
-- [Mac] [iPhone] Given an active nudge, when Today shows, then it mentions the nudge in one line. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an active nudge, when Today shows, then it mentions the nudge in one line. preview `Active nudge line`, test `ReadinessBreakTests.swift#anActiveNudgeShowsAsOneLineAndWhatChangedOpensTheDay` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -51,7 +51,7 @@ Status: observed
 - [Mac] [iPhone] Given edits, when the rider taps Apply, then the plan re-plans from today and a toast says so. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given nudges, when the rider chooses Back to my focus, then they're cleared and the plan re-plans from today. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given signed out, when nudges are applied, then sign-in shows instead. test `ShapeTrainingTests.swift#signedOutNudgesAskForSignIn`
-- [Mac] [iPhone] Given the What changed card, when the rider taps a day, then its session opens. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the What changed card, when the rider taps a day, then its session opens. preview `Plan changes`, test `ReadinessBreakTests.swift#anActiveNudgeShowsAsOneLineAndWhatChangedOpensTheDay`, `ReadinessAdviceTests.swift#aChangedDayOpensItsSession` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -67,8 +67,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: the nudge on Today, What changed links (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: the nudge on Today, What changed links (decided 2026-12-29) |
+| Mac | Leads | |
+| iPhone | Leads | |
 
 ## Open questions
 

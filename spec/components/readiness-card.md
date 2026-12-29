@@ -15,6 +15,7 @@ Status: observed
 2. The headline ("You're ready to train", "Ready for steady work", "Take it easy today"), one line of advice, and a caption naming the source: "From your training load", adding "how you feel" after a check-in and "Health" when health markers count ("From your training load, how you feel and Health"). (observed)
 3. A chip per reason: its title, detail and points (green when positive, red when negative, plain "0" when it counted for nothing), wrapping to a column when they don't fit. Health markers are reasons too: HRV, Resting HR and Sleep, each with its value and the rider's normal range ("HRV 51 ms, normal 60–64 ms −8"), at zero when normal or on the side that isn't strain. (observed)
 4. "How do you feel?" with five chips: Awful, Tired, OK, Good, Great. Today's choice is filled with the accent.
+5. "Can't train? Sick, injured or away", a menu of Sick, Injured and Travelling, below the check-in (and in the empty state). While a break lasts it replaces the check-in: the reason's symbol, "Plan paused: you're sick", "Day 3. Readiness leaves these days out of your normal." (or "From today. Rest up."), then "Feeling better?" with "I'm better, ease me back in" (on the first day "Changed your mind?" with "I can train today").
 
 ## States
 
@@ -27,7 +28,8 @@ Status: observed
 | Recover (under 50) | Danger-colored ring |
 | Checked in | The chosen chip filled, a Feeling reason among the chips, the "and how you feel" caption |
 | Health markers counted | HRV, Resting HR and Sleep chips with value, normal range and points; "and Health" in the caption (observed) |
-| Under two weeks of history | A gauge symbol and "Two weeks of rides and Zephyr can tell how ready you are each day."; no check-in |
+| Under two weeks of history | A gauge symbol and "Two weeks of rides and Zephyr can tell how ready you are each day."; no check-in; the Can't train menu |
+| Sick, injured or travelling | The paused state with its day count and "Feeling better?" instead of the check-in |
 
 ## Rules
 
@@ -37,7 +39,7 @@ Status: observed
 - [Mac] [iPhone] Given health markers synced for today, when the card shows, then each is a chip with its value, normal range and points, and the caption names Health. preview `Readiness with Health`, test `HealthAppTests.swift#theOptInAndTheReadinessExplanationRender` (observed)
 - [Mac] [iPhone] Given VoiceOver, when the summary is focused, then it reads the score, headline, advice and factors as one element; each feeling chip is its own button, "Feeling Tired", marked selected when chosen. preview `Readiness`
 - [Mac] [iPhone] Given the morning check-in, when the rider answers how they feel, then a second question asks how sore they are ([Readiness](../engine/readiness.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a rider who checked in as sick, injured or travelling, when Today shows on the following days, then the card asks whether they're better, and once they are, the plan eases them back into riding ([Replanning](../engine/replanning.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a rider who checked in as sick, injured or travelling, when Today shows on the following days, then the card asks whether they're better, and once they are, the plan eases them back into riding ([Replanning](../engine/replanning.md)). preview `Readiness break row`, test `ReadinessBreakTests.swift#comingBackAfterDaysOffEasesTheNextDays` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -50,7 +52,8 @@ Status: observed
 - [Mac] [iPhone] Given the card, when the user taps a feeling, then today's check-in is saved and synced, the score moves by its points, and the plan is left as it is. test `DashboardAppTests.swift#checkInMovesReadinessWithoutReplanning`
 - [iPhone] Given a feeling tapped, when it's saved, then a light haptic plays. no coverage: haptics have no observable output in tests
 - [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. test `ScreensTests.swift#healthOffOffersTheLinkToItsSettings`, preview `Readiness` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a break started today, when the rider says they can train after all, then it's dropped and the plan picks up as it was. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay`
 
 ## Platform notes
 
@@ -65,8 +68,8 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: soreness question, sick/injured/travelling check-in (decided 2026-12-29) |
-| iPhone | Leads | Not built yet: soreness question, sick/injured/travelling check-in (decided 2026-12-29) |
+| Mac | Leads | Not built yet: soreness question (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: soreness question (decided 2026-12-29) |
 
 ## Open questions
 
@@ -74,5 +77,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Components/ReadinessCard.swift`
-- iPhone: `app/Zephyr/Zephyr/Components/ReadinessCard.swift`
+- Mac: `app/Zephyr/Zephyr/Components/ReadinessCard.swift`, `app/Zephyr/Zephyr/Components/ReadinessBreakRow.swift`
+- iPhone: `app/Zephyr/Zephyr/Components/ReadinessCard.swift`, `app/Zephyr/Zephyr/Components/ReadinessBreakRow.swift`

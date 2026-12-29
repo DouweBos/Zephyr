@@ -12,6 +12,10 @@ struct ReadinessCard: View {
     var onCheckIn: (Feeling) -> Void = { _ in }
     /// Set on an iPhone with Health off: the card links to Settings' Health section.
     var onOpenHealth: (() -> Void)?
+    /// The break the rider checked in, while it lasts.
+    var spell: PlanBreak?
+    var onBreak: (BreakReason) -> Void = { _ in }
+    var onBack: () -> Void = {}
 
     var body: some View {
         Group {
@@ -23,7 +27,7 @@ struct ReadinessCard: View {
     private func content(_ readiness: Readiness) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             summary(readiness)
-            checkIn
+            if spell == nil { checkIn }
             if let onOpenHealth {
                 Button(action: onOpenHealth) {
                     Label("Add HRV, resting heart rate and sleep from Health", systemImage: "heart.text.square")
@@ -31,6 +35,7 @@ struct ReadinessCard: View {
                 }
                 .buttonStyle(.borderless)
             }
+            breakRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -101,7 +106,18 @@ struct ReadinessCard: View {
         }
     }
 
+    private var breakRow: some View {
+        ReadinessBreakRow(spell: spell, onBreak: onBreak, onBack: onBack)
+    }
+
     private var empty: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            emptyMessage
+            breakRow
+        }
+    }
+
+    private var emptyMessage: some View {
         HStack(spacing: Theme.Spacing.md) {
             Image(systemName: "gauge.with.dots.needle.33percent")
                 .font(.title2)
@@ -134,6 +150,8 @@ struct ReadinessCard: View {
         ReadinessCard(readiness: app.training.readiness, feeling: .tired)
         ReadinessCard(readiness: nil)
         ReadinessCard(readiness: app.training.readiness, onOpenHealth: {})
+        ReadinessCard(readiness: app.training.readiness,
+                      spell: PlanBreak(reason: .sick, start: Calendar.training.startOfDay(for: .now).addingTimeInterval(-2 * 86_400)))
     }
     .padding()
     .background(Theme.background)

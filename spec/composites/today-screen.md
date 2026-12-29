@@ -13,8 +13,8 @@ Status: observed
 
 1. Date, then the phase and week in the cycle ("Base week 2 of 4") with the phase's one-line summary.
 2. A banner listing what the last re-plan changed, when it changed something.
-3. Readiness card, with the morning check-in.
-4. Today's workout: each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.
+3. Readiness card, with the morning check-in and Can't train ([Readiness card](../components/readiness-card.md)).
+4. Today's workout: with nudges active, one line first naming them and until when ("More threshold and sweet spot, harder VO2max, until Jan 18"), opening [Shape your training](shape-training.md); each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.
 5. Zephyr Ride events: the plan's offers (today's session as a group workout, stand-ins) or the next two starts; the Mac opens one, the iPhone shows them read-only ([Ride events](ride-events.md); observed).
 6. Weather: a swap card per outdoor session in the next four days that the forecast rules out.
 7. Block progress card.
@@ -37,7 +37,10 @@ Status: observed
 | Forecast rules out an outdoor ride | A weather swap card in the Weather section |
 | Forecast fine or unknown | No Weather section |
 | A re-plan changed sessions | A positive banner listing the changes, dismissible |
-| Readiness low and a quality session today | A caution banner under the session: "Readiness is low today…" with Make it easier |
+| Readiness low and a quality session today | A caution banner under the session naming the day it would move to ("Readiness is low today. Move VO2max 5×4 to Thursday and spin easy today?") with Move it, or with Make it easier when no day has room |
+| "Great" check-in, readiness ready, an easy endurance ride today | A positive banner under it: "Feeling great and ready: make today's ride 15 minutes longer?" with Make it longer, dismissible for the day |
+| Nudges active | Their one line above today's sessions |
+| Sick, injured or travelling | Today's sessions skipped, noted "Paused while you're sick" |
 | Fitness test today | No "Another workout like this" |
 | No activities | No Recent activities section |
 
@@ -60,7 +63,8 @@ Status: observed
 
 - [Mac] [iPhone] Given a session card, when the user taps it, then the session detail opens (zooming out of the card on iPhone). preview `Today`
 - [Mac] [iPhone] Given a planned ride today, when the user taps Another workout like this (or Training › Another Workout Today on the Mac), then it becomes a different workout of the same kind and about the same length, and a toast names it; tapping again moves on to the next. test `DashboardAppTests.swift#shuffleSwapsTodaysRideForASimilarOne`
-- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Make it easier, then the next days ease as with the tired button. preview `Today`
+- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Move it (or Make it easier), then the session moves to the day the banner named and today eases, as with the tired button; nothing moves until then. preview `Today`, test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a great day, when the user taps Make it longer, then today's ride becomes its next length up; dismissed, it isn't offered again that day; nothing changes until then. test `ReadinessAdviceTests.swift#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given Recent activities, when the user taps All activities, then every activity shows by month. preview `All activities`
 - [Mac] [iPhone] Given the tired button, when the user taps it, then the next days get easier and a toast confirms. test `TodayTests.swift#tiredReplanReportsChangesOrKeepsAnEasyWeek`
 - [Mac] [iPhone] Given connected services, when the user taps Import rides (or pulls to refresh on iPhone), then new rides arrive once, without duplicates. test `TodayTests.swift#importAddsNewRidesOnce`
@@ -89,5 +93,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`
+- Mac: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`, `app/Zephyr/Zephyr/Components/ActiveNudgeLine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Breaks.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/TodayView.swift`, `app/Zephyr/Zephyr/Components/CompletedActivityCard.swift`, `app/Zephyr/Zephyr/Components/ActiveNudgeLine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Breaks.swift`
