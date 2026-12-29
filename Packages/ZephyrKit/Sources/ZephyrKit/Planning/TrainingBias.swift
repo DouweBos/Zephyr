@@ -149,6 +149,21 @@ public struct TrainingBias: Codable, Hashable, Sendable {
     return bias
   }
 
+  /// The nudges in one line, in plain words: "More threshold and sweet spot, harder VO2max"; nil with none.
+  public var summary: String? {
+    let parts = NudgeFocus.allCases.flatMap { focus -> [String] in
+      let amount = amount(focus), hard = intensity(focus)
+      var words: [String] = []
+      let much = focus == .strength && amount <= -2 ? "no" : focus.amountLabel(amount).lowercased()
+      if amount != 0 { words.append("\(much) \(focus.phrase)") }
+      if hard != 0 { words.append("\(NudgeFocus.intensityLabel(hard).lowercased()) \(focus.phrase)") }
+      return words
+    }
+    guard let first = parts.first else { return nil }
+    let line = parts.joined(separator: ", ")
+    return first.prefix(1).uppercased() + line.dropFirst()
+  }
+
   /// The nudges a week starting on `weekStart` plans with: expired ones drop out.
   public func active(on weekStart: Date) -> TrainingBias {
     TrainingBias(nudges: nudges.filter { $0.value.until.map { weekStart < $0 } ?? true })

@@ -100,6 +100,8 @@ public struct PlannedSession: Codable, Hashable, Sendable, Identifiable {
   public var swap: SessionSwap?
   /// Why the planner put or moved it here, shown on the session.
   public var note: String?
+  /// Picked harder than the category's middle by a "how hard" nudge; a tired day pauses these.
+  public var nudgedHarder: Bool?
 
   public init(
     id: String = UUID().uuidString, date: Date, kind: SessionKind, plannedTSS: Double, durationMinutes: Int,

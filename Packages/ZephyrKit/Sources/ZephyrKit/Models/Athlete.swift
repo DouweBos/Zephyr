@@ -120,6 +120,11 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var fatigueDays: Double?
   /// How the rider felt, by day (`YYYY-MM-DD`, 1 awful to 5 great). Kept in the profile so it syncs; pruned to two weeks.
   public var checkIns: [String: Int]?
+  /// Spells off the bike the rider checked in (sick, injured, travelling): the plan pauses through them and eases back
+  /// in after, and readiness leaves their days out of its baselines. Ended ones are kept six weeks.
+  public var breaks: [PlanBreak]?
+  /// Get back into it: how long the rider was off before coming back; nil plans the middle of the range.
+  public var comebackBreak: ComebackBreak?
   /// Health markers against the rider's baseline, by day, from the iPhone; a daily summary, never raw readings. Two weeks.
   public var health: [String: [HealthMarker]]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.

@@ -119,10 +119,18 @@ public enum HealthBaseline {
   /// Six hours or less costs performance whatever the rider's normal.
   static let shortSleepHours = 6.0
 
-  public static func assess(_ readings: HealthReadings, on date: Date,
+  /// `excluding` names days (`YYYY-MM-DD`) the rider marked sick, injured or away: they're left out of the baseline,
+  /// which would otherwise learn an ill rider's numbers as normal.
+  public static func assess(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [],
                             calendar: Calendar = .training) -> [HealthMarker.Kind: Reading] {
     let today = calendar.startOfDay(for: date)
-    let index = { (date: Date) in calendar.days(from: date, to: today) }
+    let days = { (date: Date) in calendar.days(from: date, to: today) }
+    // Excluded days get an index past both windows, so they count in neither the baseline nor the recent week's mean
+    // when they're older than it.
+    let index = { (date: Date) in
+      let offset = days(date)
+      return offset >= recentDays && excluding.contains(ISO8601.day(date, calendar: calendar)) ? Int.max : offset
+    }
     let hrv = daily(readings.hrv.filter { $0.value > 0 }, index: index, hourOfDay: { calendar.component(.hour, from: $0) })
     let resting = daily(readings.restingHeartRate.filter { $0.value > 0 }, index: index)
     var result: [HealthMarker.Kind: Reading] = [:]
@@ -134,8 +142,9 @@ public enum HealthBaseline {
   }
 
   /// The markers ready to count today.
-  public static func markers(_ readings: HealthReadings, on date: Date, calendar: Calendar = .training) -> [HealthMarker] {
-    let assessed = assess(readings, on: date, calendar: calendar)
+  public static func markers(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [],
+                             calendar: Calendar = .training) -> [HealthMarker] {
+    let assessed = assess(readings, on: date, excluding: excluding, calendar: calendar)
     return HealthMarker.Kind.allCases.compactMap { assessed[$0]?.marker }
   }
 

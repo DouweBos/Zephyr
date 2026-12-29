@@ -14,7 +14,10 @@ Status: observed
 - Past weeks stay in the plan once they're over, as they were left: [Progression](progression.md) reads them for perfect weeks, blocks and the plan streak, and a week is a couple of kilobytes (convention: Zephyr; observed). They used to be dropped after twelve weeks. Kept for good (confirmed by Douwe (delegated to the lead agent), 2026-12-28).
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
 - A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
+- The free riding round a planned session is an unplanned ride of its own: the load beyond the workout's part over the time beyond the session's length, judged by the extra-ride rule above, so a workout ridden as planned inside a long free ride still eases tomorrow when the free part is long or hard enough (convention: Zephyr, the same cut-offs [E1]).
 - Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
+- Readiness suggests, never moves: on a low-readiness day with a quality session it names the day the session would move to ("Move VO2max 5×4 to Thursday and spin easy today?"), and accepting runs the tired re-plan, which moves it there ([Week planner](week-planner.md)). On a "Great" check-in with readiness ready it offers today's easy endurance ride at its next length up, at most 20 minutes and a quarter longer, within the day's time; never in a recovery week, a return ramp or the day before a quality session; declined, it isn't offered again that day. Autoregulation raised load when recovered as well as cutting it [E4], by about 5% of a block's volume at a step [E4], so the step is small; a good HRV reading alone added nothing in [E5] (convention: Zephyr for 20 minutes and a quarter).
+- Sick, injured or travelling (the readiness card's check-in): the plan pauses from that day: this week's sessions on and after it are skipped, not missed, with "Paused while you're sick", nothing moves onto those days, and each week that starts while it lasts pauses too. Those days are marked so readiness leaves them out of its baseline ([Readiness](readiness.md)). Back ("I'm better"), the rest of this week and the weeks after re-plan with a return ramp: as many days as were missed, up to 21, load climbing evenly from 70% (up to a week off), 60% (8–14 days) or 50% (longer) to normal; no quality session in its first half, at most one a week in it, no fitness test, and each session in it noted "Easing back in after your break". Under 3 days off comes back as planned. A break ended the day it started is dropped. The IOC's return after respiratory illness is a symptom-gated first session at 60–70% of normal intensity, then progression once the response is normal [E9]; most illnesses cost a day or two at most [E9]; VO2max falls about 7% in three weeks off [E10], so a ramp as long as the break is cautious rather than risky (convention: Zephyr for the length, the 60% and 50% tiers and the easy first half).
 - Rider edits (asked for through the [Assistant](../composites/assistant.md)): skipping keeps the session, marked skipped, so its load leaves the week; moving trades places with whatever is on the target day, only this week and not into the past, and never puts a quality session next to another one or on a day without the minutes for it, by the same hard–easy gap as a missed session's move [E1]; scheduling a library workout swaps it into the day's planned ride, or adds it with the planner's warnings (time, hard days either side). Each is revertible like a weather move. (convention: Zephyr; observed)
 
 ## Parameters
@@ -30,7 +33,10 @@ Status: observed
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 | Rider's move | this week, today or later, ≥ 1 easy day either side of a quality session, the day's minutes | [E1] for the gap; convention: Zephyr for the week |
-| Return after sick, injured or away | a ramp scaled to the days off (planned; length to set) | unreviewed |
+| Return after sick, injured or away | days off up to 21; from 70% (≤ 7 days), 60% (8–14) or 50% load to normal; easy first half; ≤ 1 quality session a week; none under 3 days off | [E9]: a 60–70% first session after illness; [E2] [E10]: detraining over weeks; convention: Zephyr for the length and tiers |
+| Free part of a ride round a planned session | judged as an unplanned ride (the extra-ride cut-offs) | [E1]; convention: Zephyr |
+| Longer ride on a great day | next length up, ≤ 20 min and ≤ 25% of the ride, within the day's time | [E4]: about +5% a block when recovered; convention: Zephyr |
+| Harder nudges paused | 3 days after a tired or awful check-in or low readiness | [E4]: 3–4-day decision blocks; [E5]: high intensity resumed when HRV recovered; convention: Zephyr for 3 days ([Zone nudges](zone-nudges.md)) |
 
 ## Rules
 
@@ -44,7 +50,7 @@ Status: observed
 - [Engine] Given a race on an easy day, when the week replans, then it's overdone and tomorrow eases, even under the easy ride's load. test `EventPlanTests.swift#aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow` (observed)
 - [Engine] Given a race ridden for a planned session, when the week replans, then the session is completed and notes the event. test `EventPlanTests.swift#aRaceStandingInCompletesTheSessionAndSaysSo` (observed)
 - [Engine] Given a planned session ridden as planned, when the week replans, then nothing else changes. test `ReplanFromRidesTests.swift#aRideAsPlannedChangesNothingElse` (observed)
-- [Engine] Given a workout ridden inside a longer free ride, when the week replans, then it's judged on its own part: a quarter of the plan is cut short however long the ride, and a long ride round a workout ridden as planned changes nothing. test `ReplanFromRidesTests.swift#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart` (observed)
+- [Engine] Given a workout ridden inside a longer free ride, when the week replans, then it's judged on its own part: a quarter of the plan is cut short however long the ride, and a long ride round a workout ridden as planned isn't overdone. test `ReplanFromRidesTests.swift#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart` (observed)
 - [Engine] Given a quality session ridden at a quarter of its load, when the week replans, then it's completed and ridden again once later in the week. test `ReplanFromRidesTests.swift#aQualitySessionCutShortIsRiddenAgainLaterOnce` (observed)
 - [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `PlanningTests.swift#missedKeySessionMovesLaterInTheWeek`
 - [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`
@@ -54,16 +60,16 @@ Status: observed
 - [Engine] Given the rider moves a session, when it moves, then it trades places with the target day and reverts like a weather move. test `PlanEditsTests.swift#aMoveTradesPlacesAndRevertsLikeAWeatherMove` (observed)
 - [Engine] Given a quality session, when the rider moves it next to another quality session, into the past or another week, then the move is refused. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne` (observed)
 - [Engine] Given a library workout scheduled on a day, when it's planned, then it swaps the day's ride or is added with the planner's warnings. test `PlanEditsTests.swift#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings` (observed)
-- [Engine] Given a long free ride after a planned session, when the week replans, then the free part is judged as an unplanned ride too. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a fresh check-in, when the week replans, then Zephyr suggests adding load and never adds it unasked [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given the rider checks in sick, injured or travelling, when the week replans, then the plan pauses (its sessions skipped, not missed) until they're back. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a rider back from being sick, injured or away, when the plan resumes, then it eases them back with a return ramp, lower first and growing with the time off [E2] [E3]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a long free ride after a planned session, when the week replans, then the free part is judged as an unplanned ride too. test `PlanBreakTests.swift#aLongFreeRideAfterAPlannedSessionEasesTomorrowToo` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a fresh check-in, when the week replans, then Zephyr suggests adding load and never adds it unasked [E4] [E5]. test `ReadinessAdviceTests.swift#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the rider checks in sick, injured or travelling, when the week replans, then the plan pauses (its sessions skipped, not missed) until they're back. test `PlanBreakTests.swift#aSickCheckInPausesThePlanAsSkippedNotMissed`, `PlanBreakTests.swift#breaksStartEndAndForgetTheirDays` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a rider back from being sick, injured or away, when the plan resumes, then it eases them back with a return ramp, lower first and growing with the time off [E2] [E3]. test `PlanBreakTests.swift#theReturnRampStartsLowerAndGrowsWithTheTimeOff`, `PlanBreakTests.swift#theWeekBackIsLighterWithNoHardDayEarlyAndNoTest` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
 Status: observed
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 - [E1] Stanley J, Peake JM, Buchheit M (2013). Cardiac parasympathetic reactivation following exercise: implications for training prescription. Sports Med. doi:10.1007/s40279-013-0083-4. Supports: spacing quality sessions a day apart and an easy day after a hard one; autonomic recovery takes up to 24 h after low-intensity, 24–48 h after threshold and ≥ 48 h after high-intensity sessions, faster in fitter athletes; duration matters less than intensity. Indirect: an autonomic marker, not performance. Grade: moderate
 - [E2] Mujika I, Padilla S (2000). Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus. Sports Med. doi:10.2165/00007256-200030020-00002. Supports: dropping a session costs little; short-term (< 4 weeks) losses are marked in highly trained athletes and more moderate in recently trained ones. Indirect: concerns whole breaks, not single sessions. Grade: practice
@@ -74,12 +80,16 @@ Last reviewed: 2026-12-28
 - [E7] Spiering BA, Mujika I, Sharp MA, Foulis SA (2021). Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time. J Strength Cond Res. doi:10.1519/JSC.0000000000003964. Supports: endurance held for up to 15 weeks on two sessions a week or a third to two thirds less volume as long as intensity was kept. Grade: moderate
 - [E8] Hickson RC et al. (1985). Reduced training intensities and loss of aerobic power, endurance, and cardiac growth. J Appl Physiol. doi:10.1152/jappl.1985.58.2.492. Supports: cutting intensity by a third or two thirds for 15 weeks lowered VO2max and endurance (12 subjects); intensity is what has to be kept. Grade: moderate
 
+- [E9] Schwellnus M, Adami PE, Bougault V et al. (2022). International Olympic Committee (IOC) consensus statement on acute respiratory illness in athletes part 1: acute respiratory infections. Br J Sports Med. doi:10.1136/bjsports-2022-105759. Supports: return after respiratory illness is symptom-gated, starting with a 10–20-minute session at 60–70% of normal intensity and progressing once the response is normal; symptoms last about 7 days and only about 20% of illnesses cost more than a day of training; no rule ties the ramp to days missed. Grade: moderate
+- [E10] Coyle EF, Martin WH, Sinacore DR et al. (1984). Time course of loss of adaptations after stopping prolonged intense endurance training. J Appl Physiol. doi:10.1152/jappl.1984.57.6.1857. Supports: VO2max fell 7% in the first 21 days without training (7 trained subjects). Grade: limited
+
 Disagreements and gaps:
 
 - No study compares moving a missed session with dropping it. One session is small against the 10–14 days of cessation it takes to lose measurable fitness [E2] [E3], so dropping is safe; moving is a convention, kept sound by the gap rule [E1].
 - No study compares repeating a cut-short session with counting it; the rule repeats it once only where spacing allows, since one partial session costs little [E7] [E8].
 - Nothing sets how long a ride must be before its volume alone needs a recovery day; 100 TSS is a convention.
-- Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr only eases, and only on the rider's say-so. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
+- Autoregulation studies adjust load both ways from HRV and perceived recovery [E4] [E5]; Zephyr eases, and offers a small step up on a great day, always on the rider's say-so. The step up (up to 20 minutes) is larger than [E4]'s 5% a block, kept to easy riding.
+- The return ramp's length, its 60% and 50% tiers and the easy first half are conventions: the IOC gates return on symptoms and a 60–70% first session without scaling it to days missed [E9], and a symptom check before training, which Zephyr leaves to the rider's "I'm better", is what it advises. Meta-analysis shows small, non-significant performance gains for HRV-guided training (Düking et al. 2021, recorded in [Readiness](readiness.md)).
 
 ## Open questions
 
@@ -89,3 +99,5 @@ None.
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanBreak.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/ReadinessAdvice.swift`

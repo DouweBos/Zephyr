@@ -546,6 +546,104 @@
       "name" : "Core & Mobility",
       "phase" : "mobility",
       "summary" : "Easy core work for recovery weeks."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 90,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "deadlift",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 90,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "step-up",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 60,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "dead-bug",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-novice-a",
+      "name" : "First Strength A",
+      "novice" : true,
+      "phase" : "foundation",
+      "summary" : "Squats, hinges and step-ups at a weight you could lift a few more times: learn the moves before loading them."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "split-squat",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 90,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 60,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "calf-raise",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        }
+      ],
+      "id" : "str-novice-b",
+      "name" : "First Strength B",
+      "novice" : true,
+      "phase" : "foundation",
+      "summary" : "Single-leg strength and core at 10 to 12 easy reps, for riders new to lifting."
     }
   ],
   "version" : "1",
@@ -749,6 +847,54 @@
       "name" : "Endurance with Bursts 180",
       "notation" : "wu10 135@68 6x(15s@150, 285s@65) cd5",
       "summary" : "Zone 2 with short punchy efforts to keep the top end awake."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-90",
+      "name" : "Endurance with Sprints 90",
+      "notation" : "wu10 15@66 3x(3x(30s@!170, 270s@62), 5@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-120",
+      "name" : "Endurance with Sprints 120",
+      "notation" : "wu10 30@66 3x(3x(30s@!170, 270s@62), 10@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-150",
+      "name" : "Endurance with Sprints 150",
+      "notation" : "wu10 45@66 3x(3x(30s@!170, 270s@62), 15@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-180",
+      "name" : "Endurance with Sprints 180",
+      "notation" : "wu10 60@66 3x(3x(30s@!170, 270s@62), 20@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-210",
+      "name" : "Endurance with Sprints 210",
+      "notation" : "wu10 75@66 3x(3x(30s@!170, 270s@62), 25@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
+    },
+    {
+      "category" : "endurance",
+      "family" : "end-sprints",
+      "id" : "end-sprints-240",
+      "name" : "Endurance with Sprints 240",
+      "notation" : "wu10 90@66 3x(3x(30s@!170, 270s@62), 30@66) cd5",
+      "summary" : "Steady endurance with three sets of three 30-second sprints: sprint power without the cost of an interval day."
     },
     {
       "category" : "endurance",

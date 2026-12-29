@@ -35,7 +35,7 @@ public enum Periodization {
     // About 60 TSS an hour is what a well-structured week averages; that's the ceiling.
     let ceiling = hours * 60
     // Without history, start from an easy week of the chosen hours.
-    let baseline = fitness > 5 ? fitness * 7 : hours * startingTSSPerHour(focus: profile.focus)
+    let baseline = fitness > 5 ? fitness * 7 : hours * startingTSSPerHour(focus: profile.focus, comeback: profile.comebackBreak)
     // Loading weeks at 120–130% of current load climb fitness; the recovery week cuts about 45% from them, like a taper.
     let multiplier: Double = switch position.phase {
     case .base: position.weekInCycle == 1 ? 1.20 : 1.25
@@ -51,10 +51,10 @@ public enum Periodization {
   public static let startingTSSPerHour = 42.0
 
   /// The on-ramps start lower: mostly easy riding (IF about 0.55–0.6) while the habit and the base form.
-  public static func startingTSSPerHour(focus: TrainingFocus) -> Double {
+  public static func startingTSSPerHour(focus: TrainingFocus, comeback: ComebackBreak? = nil) -> Double {
     switch focus {
     case .gettingStarted: 30
-    case .comeback: 35
+    case .comeback: (comeback ?? .oneToThreeMonths).startingTSSPerHour
     case .allRound, .climbing, .sprint, .endurance: startingTSSPerHour
     }
   }
@@ -66,12 +66,19 @@ public enum Periodization {
   /// the usual 5–8 coaching guidance.
   public static func rampPoints(fitness: Double) -> Double { min(8, max(4, fitness / 8)) }
 
+  /// Cycles Get started plans one quality session a week before moving to two.
+  public static let onRampCycles = 2
+
   /// Quality sessions per week, by phase.
-  public static func keySessionCount(for phase: TrainingPhase, focus: TrainingFocus = .allRound, availableDays: Int) -> Int {
+  public static func keySessionCount(
+    for phase: TrainingPhase, focus: TrainingFocus = .allRound, cycle: Int = 1, availableDays: Int
+  ) -> Int {
     let wanted = switch (phase, focus) {
     case (.recovery, _): 1
-    // New riders get one quality session; returning riders rebuild with one in base, two once build starts.
-    case (_, .gettingStarted), (.base, .comeback): 1
+    // New riders get one quality session for two cycles, then two like everyone; returning riders rebuild with one in
+    // base, two once build starts.
+    case (_, .gettingStarted) where cycle <= onRampCycles: 1
+    case (.base, .comeback): 1
     case (.base, _), (.build, _): 2
     }
     return min(wanted, max(0, availableDays - 1))

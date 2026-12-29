@@ -10,6 +10,39 @@ public enum NudgePlanner {
   /// Each endurance step takes this much from a quality session's aim, down to the 45-minute floor.
   static let qualityMinutesStep = 10
 
+  /// The step "much more VO2max" falls back to for less-trained riders: recreational riders gain at least as much from
+  /// a more pyramidal week, so doubling the hardest sessions is kept for trained ones.
+  static let lessTrainedVO2maxCap = 1
+
+  /// The bias the week plans with: "much more VO2max" capped at more for less-trained riders.
+  static func capped(_ bias: TrainingBias, status: TrainingStatus, notes: inout [String]) -> TrainingBias {
+    guard status == .lessTrained, bias.amount(.vo2max) > lessTrainedVO2maxCap else { return bias }
+    var capped = bias
+    capped.setAmount(lessTrainedVO2maxCap, for: .vo2max)
+    notes.append("More VO2max, not much more, until your fitness is higher: newer riders do as well on a more mixed week.")
+    return capped
+  }
+
+  static let keptVO2maxNote = "Kept one VO2max session this block: a block keeps some of the hardest work."
+
+  /// "VO2max to none" still leaves one VO2max session in each block that would have had any: the first slot the
+  /// un-nudged rotation gives VO2max, as (week in cycle, quality slot). Never more than the plan would have had.
+  static func keptVO2maxSlot(
+    bias: TrainingBias, cycle: Int, focus: TrainingFocus, keyCount: (TrainingPhase) -> Int
+  ) -> (week: Int, slot: Int)? {
+    guard bias.amount(.vo2max) <= TrainingBias.range.lowerBound else { return nil }
+    for week in 1...Periodization.cycleLength {
+      let phase = Periodization.phases(forCycle: cycle)[week - 1]
+      let rotation = Periodization.keyCategories(focus: focus, phase: phase)
+      guard !rotation.isEmpty else { continue }
+      let seed = cycle * 7 + week
+      if let slot = (0..<keyCount(phase)).first(where: { rotation[(seed + $0) % rotation.count] == .vo2max }) {
+        return (week, slot)
+      }
+    }
+    return nil
+  }
+
   /// The phase's quality rotation reweighted by the nudges. A phase's categories are never added to or emptied: a
   /// nudge reweights what the phase already calls for, and a rotation of two or more kinds keeps at least two.
   static func rotation(
@@ -138,12 +171,15 @@ public struct PlanDayChange: Hashable, Sendable, Identifiable {
   public let date: Date
   public let before: [String]
   public let after: [String]
+  /// The day's first planned session after the change, for opening it; nil when the day is now a rest day.
+  public var sessionID: String?
   public var id: Date { date }
 
-  public init(date: Date, before: [String], after: [String]) {
+  public init(date: Date, before: [String], after: [String], sessionID: String? = nil) {
     self.date = date
     self.before = before
     self.after = after
+    self.sessionID = sessionID
   }
 
   /// Days from `from` on, up to `days` of them, whose planned sessions differ between the two plans.
@@ -154,7 +190,8 @@ public struct PlanDayChange: Hashable, Sendable, Identifiable {
       guard let day = calendar.date(byAdding: .day, value: offset, to: first) else { return nil }
       let before = names(in: old, on: day, calendar: calendar)
       let after = names(in: new, on: day, calendar: calendar)
-      return before == after ? nil : PlanDayChange(date: day, before: before, after: after)
+      let opens = new.week(containing: day)?.sessions(on: day, calendar: calendar).first { $0.status == .planned }?.id
+      return before == after ? nil : PlanDayChange(date: day, before: before, after: after, sessionID: opens)
     }
   }
 

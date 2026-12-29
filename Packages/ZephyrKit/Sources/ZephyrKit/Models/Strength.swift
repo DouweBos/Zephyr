@@ -107,14 +107,21 @@ public struct StrengthSessionTemplate: Codable, Hashable, Sendable, Identifiable
   public var phase: StrengthPhase
   public var summary: String
   public var exercises: [StrengthPrescription]
+  /// A first-cycles session for riders new to lifting (8–12 reps, no jumps); the on-ramps plan these before the rest.
+  public var novice: Bool?
 
-  public init(id: String, name: String, phase: StrengthPhase, summary: String, exercises: [StrengthPrescription]) {
+  public init(
+    id: String, name: String, phase: StrengthPhase, summary: String, exercises: [StrengthPrescription], novice: Bool? = nil
+  ) {
     self.id = id
     self.name = name
     self.phase = phase
     self.summary = summary
     self.exercises = exercises
+    self.novice = novice
   }
+
+  public var isNovice: Bool { novice ?? false }
 
   /// Work plus rest, with ~3 s a rep and a 10-minute warm-up.
   public var durationMinutes: Int {

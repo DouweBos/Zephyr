@@ -10,7 +10,7 @@ public struct ReplanChange: Hashable, Sendable {
 public enum Replanner {
   public static func replan(
     week: TrainingWeek, activities: [Activity], today: Date, profile: AthleteProfile, tired: Bool = false,
-    calendar: Calendar = .training
+    readiness: Readiness.Level? = nil, calendar: Calendar = .training
   ) -> (TrainingWeek, [ReplanChange]) {
     var week = week
     var changes: [ReplanChange] = []
@@ -19,25 +19,9 @@ public enum Replanner {
 
     // Match each activity to at most one planned session: the one it was ridden for (any day this week), else one
     // that day; rides to rides, strength to strength.
-    var unmatched: [Activity] = []
-    var matched: [(activity: Activity, session: PlannedSession)] = []
-    for activity in inWeek.sorted(by: { $0.startDate < $1.startDate }) {
-      let open = week.sessions.indices.filter { index in
-        let s = week.sessions[index]
-        return s.activityID == nil && s.status != .completed && (activity.sport == .strength ? s.kind.isStrength : s.kind.isRide)
-      }
-      let planned = open.first { week.sessions[$0].id == activity.plannedSessionID }
-      if let index = planned ?? open.first(where: { calendar.isDate(week.sessions[$0].date, inSameDayAs: activity.startDate) }) {
-        week.sessions[index].status = .completed
-        week.sessions[index].activityID = activity.id
-        if let event = activity.eventResult { week.sessions[index].note = "Ridden as \(event.name)" }
-        matched.append((activity, week.sessions[index]))
-      } else if let session = week.sessions.first(where: { $0.activityID == activity.id }) {
-        matched.append((activity, session))
-      } else {
-        unmatched.append(activity)
-      }
-    }
+    let (matched, unmatched) = match(inWeek, to: &week, calendar: calendar)
+
+    if let paused = pauseForBreaks(&week, profile: profile, calendar: calendar) { changes.append(paused) }
 
     // Anything planned before today that didn't happen is missed.
     for index in week.sessions.indices where week.sessions[index].status == .planned && week.sessions[index].date < todayStart {
@@ -47,8 +31,13 @@ public enum Replanner {
     // A planned ride far off its plan: ridden much harder it takes tomorrow's load like an extra ride; a quality session
     // cut well short is ridden again later in the week if there's room.
     var overdone: [Activity] = []
+    var freeRides: [Activity] = []
     for (activity, session) in matched where session.kind.isRide && activity.strength == nil {
       let verdict = verdict(activity, for: session)
+      // The free riding round a workout is an unplanned ride of its own: long or hard enough, it eases tomorrow too.
+      if verdict != .overdone, let free = freePart(of: activity, for: session), needsRecovery(free) {
+        freeRides.append(free)
+      }
       if verdict == .overdone {
         overdone.append(activity)
       } else if verdict == .cutShort, session.note?.hasPrefix(cutShortNote) != true,
@@ -61,6 +50,7 @@ public enum Replanner {
 
     // A hard or very long unplanned ride takes tomorrow's load: tomorrow becomes easy. Easy riding recovers overnight.
     let heavy = unmatched.filter(needsRecovery).map { ($0, "extra ride") } + overdone.map { ($0, "hard ride") }
+      + freeRides.map { ($0, "long ride") }
     for (extra, what) in heavy {
       let day = calendar.startOfDay(for: extra.startDate)
       guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day), tomorrow >= todayStart else { continue }
@@ -99,7 +89,48 @@ public enum Replanner {
         sessionID: session.id,
         message: moved == nil ? "Today is an easy spin instead." : "Today is easy; \(name(of: session)) moved later this week."))
     }
+
+    // A tired check-in or low readiness pauses harder nudges for a few days.
+    changes += ReadinessAdvice.pauseHarderNudges(
+      in: &week, today: today, profile: profile, lowReadiness: readiness == .recover ? today : nil, calendar: calendar)
     return (week, changes)
+  }
+
+  static func match(
+    _ activities: [Activity], to week: inout TrainingWeek, calendar: Calendar
+  ) -> (matched: [(activity: Activity, session: PlannedSession)], unmatched: [Activity]) {
+    var unmatched: [Activity] = []
+    var matched: [(activity: Activity, session: PlannedSession)] = []
+    for activity in activities.sorted(by: { $0.startDate < $1.startDate }) {
+      let open = week.sessions.indices.filter { index in
+        let s = week.sessions[index]
+        return s.activityID == nil && s.status != .completed && (activity.sport == .strength ? s.kind.isStrength : s.kind.isRide)
+      }
+      let planned = open.first { week.sessions[$0].id == activity.plannedSessionID }
+      if let index = planned ?? open.first(where: { calendar.isDate(week.sessions[$0].date, inSameDayAs: activity.startDate) }) {
+        week.sessions[index].status = .completed
+        week.sessions[index].activityID = activity.id
+        if let event = activity.eventResult { week.sessions[index].note = "Ridden as \(event.name)" }
+        matched.append((activity, week.sessions[index]))
+      } else if let session = week.sessions.first(where: { $0.activityID == activity.id }) {
+        matched.append((activity, session))
+      } else {
+        unmatched.append(activity)
+      }
+    }
+    return (matched, unmatched)
+  }
+
+  /// A break pauses the plan: its days' sessions are skipped, not missed, and an ongoing one pauses the rest of the week.
+  static func pauseForBreaks(_ week: inout TrainingWeek, profile: AthleteProfile, calendar: Calendar) -> ReplanChange? {
+    var pausedFor: BreakReason?
+    for index in week.sessions.indices where week.sessions[index].status == .planned {
+      guard let spell = profile.activeBreak(on: week.sessions[index].date, calendar: calendar) else { continue }
+      week.sessions[index].status = .skipped
+      week.sessions[index].note = pausedNote(spell.reason)
+      pausedFor = spell.reason
+    }
+    return pausedFor.map { ReplanChange(sessionID: nil, message: "Your plan is paused while you're \($0.phrase).") }
   }
 
   /// Puts a copy of `session` on the first day after `after` that has room and no hard day either side; it
@@ -110,7 +141,7 @@ public enum Replanner {
   ) -> String? {
     for day in week.days where day > after {
       let minutes = profile.minutes(on: Weekday(date: day, calendar: calendar))
-      guard minutes >= session.durationMinutes else { continue }
+      guard minutes >= session.durationMinutes, profile.activeBreak(on: day, calendar: calendar) == nil else { continue }
       let neighbours = [-1, 0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: day) }
       let clash = week.sessions.contains { other in
         other.id != session.id && other.isKey && other.status != .skipped && other.status != .missed
@@ -156,6 +187,20 @@ public enum Replanner {
     return .asPlanned
   }
 
+  /// The free riding before or after the workout in a ride that was more than it, as an unplanned ride: the load
+  /// beyond the workout's part over the time beyond the session's length.
+  static func freePart(of activity: Activity, for session: PlannedSession) -> Activity? {
+    guard let part = activity.sessionTSS, let total = activity.tss, total > part else { return nil }
+    let seconds = (activity.movingSec ?? activity.durationSec) - session.durationMinutes * 60
+    guard seconds > 0 else { return nil }
+    var free = activity
+    free.tss = total - part
+    free.sessionTSS = nil
+    free.durationSec = seconds
+    free.movingSec = nil
+    return free
+  }
+
   /// The load "much harder" is judged against: a custom workout swapped in is judged against the lighter of it and the
   /// session the week was planned around, so swapping in a harder workout eases tomorrow like any hard ride.
   static func overdoneReference(_ session: PlannedSession) -> Double {
@@ -168,6 +213,8 @@ public enum Replanner {
   /// A quality session ridden at under this share of its planned load is ridden again later in the week.
   public static let cutShortShare = 0.5
   static let cutShortNote = "Cut short"
+
+  static func pausedNote(_ reason: BreakReason) -> String { "Paused while you're \(reason.phrase)" }
 
   /// Threshold work and above needs 24–48 h; easy riding is back within a day unless it was a very long one.
   static func needsRecovery(_ activity: Activity) -> Bool {
@@ -221,7 +268,8 @@ public enum PlanGenerator {
         let recent = recentTemplates(before: start, in: plan, calendar: calendar)
         let test = testWeek(position: position, fitness: projected, profile: profile, plan: plan, start: start, calendar: calendar)
         plan.update(WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
-                                     avoiding: recent, test: test, calendar: calendar))
+                                     avoiding: recent, test: test,
+                                     status: .of(fitness: projected, focus: profile.focus), calendar: calendar))
       }
       // Fitness moves about a sixth of the way to the week's daily load each week.
       projected += (target / 7 - projected) * (1 - pow(1 - 1 / FitnessModel.fitnessDays, 7))
@@ -261,7 +309,7 @@ public enum PlanGenerator {
     let test = testWeek(position: position, fitness: fitness, profile: profile, plan: plan, start: start, calendar: calendar)
     let fresh = WeekPlanner.plan(weekStart: start, position: position, targetTSS: target, profile: profile,
                                  avoiding: recentTemplates(before: start, in: plan, calendar: calendar), test: test,
-                                 calendar: calendar)
+                                 status: .of(fitness: fitness, focus: profile.focus), calendar: calendar)
     let todayStart = calendar.startOfDay(for: today)
     let kept = plan.week(containing: today)?.sessions.filter { $0.date < todayStart || $0.status == .completed } ?? []
     var week = fresh

@@ -38,8 +38,11 @@ struct ZoneNudgeTests {
     let more = share(of: .threshold, in: keySessions(profile { $0.setAmount(2, for: .threshold) }))
     let less = share(of: .threshold, in: keySessions(profile { $0.setAmount(-1, for: .threshold) }))
     #expect(more > plain && plain > less, "\(less) < \(plain) < \(more)")
+    // "None" still keeps one VO2max session a block, never more than the plan has.
     let noVO2 = share(of: .vo2max, in: keySessions(profile { $0.setAmount(-2, for: .vo2max) }))
-    #expect(noVO2 == 0)
+    let lessVO2 = share(of: .vo2max, in: keySessions(profile { $0.setAmount(-1, for: .vo2max) }))
+    #expect(noVO2 > 0 && noVO2 <= share(of: .vo2max, in: keySessions(profile())))
+    #expect(lessVO2 < share(of: .vo2max, in: keySessions(profile())))
   }
 
   /// Each week's quality sessions under a nudge, slot by slot against the un-nudged week: a slot that changes kind
@@ -54,6 +57,8 @@ struct ZoneNudgeTests {
         var moved = 0
         for (before, after) in zip(plain, nudged) {
           guard let was = before.workout?.category, let now = after.workout?.category, was != now else { continue }
+          // "VO2max to none" keeps one VO2max session a block on purpose.
+          if focus == .vo2max, step <= -2, now == .vo2max { continue }
           moved += 1
           if step > 0 {
             #expect(focus.categories.contains(now), "\(trainingFocus) \(phase): \(was) became \(now)")
@@ -62,7 +67,9 @@ struct ZoneNudgeTests {
           }
         }
         let inPhase = Periodization.keyCategories(focus: trainingFocus, phase: phase).contains { focus.categories.contains($0) }
-        if inPhase && abs(step) == 2 && Set(Periodization.keyCategories(focus: trainingFocus, phase: phase)).count > 1 {
+        // "VO2max to none" keeps one a block, which may be all the block had.
+        let keepsAll = focus == .vo2max && step <= -2
+        if inPhase && abs(step) == 2 && !keepsAll && Set(Periodization.keyCategories(focus: trainingFocus, phase: phase)).count > 1 {
           #expect(moved > 0, "\(trainingFocus) \(phase): much \(step > 0 ? "more" : "less") \(focus) moved nothing")
         }
       }
@@ -195,7 +202,7 @@ struct ZoneNudgeTests {
     let secondWeek = calendar.date(byAdding: .day, value: 7, to: monday)!
     var bias = TrainingBias()
     bias.setAmount(2, for: .threshold)
-    bias.setAmount(-2, for: .vo2max)
+    bias.setAmount(-1, for: .vo2max)
     bias.setUntil(secondWeek)
     #expect(!bias.active(on: monday).isNeutral)
     #expect(bias.active(on: secondWeek).isNeutral)

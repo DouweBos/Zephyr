@@ -19,6 +19,9 @@ Status: observed
   - A rotation of two or more kinds keeps at least two: what a nudge emptied comes back at half a share, the largest first ("Kept some VO2max: a block mixes at least two kinds of hard session."). Threshold-only and high-intensity-free blocks did worst in trained athletes [E4] [E5].
   - A recovery week keeps its one short quality session (50 minutes at most) even when every kind it has is nudged to none ("Kept one sweet spot session: recovery weeks keep one short quality session."), never goes harder ("Recovery week stays easy: harder … picks up next week."), and keeps its 30% long ride ([Week planner](week-planner.md)).
   - Strength never rises in build or recovery weeks, nor past two a week in base.
+  - "Much more VO2max" counts as "more" for less-trained riders (the on-ramps, or fitness under 50 TSS a day, [Week planner](week-planner.md)): recreational athletes gain at least as much from a more pyramidal mix [E2] ("More VO2max, not much more, until your fitness is higher…") (convention: Zephyr for the cap at +1).
+  - "VO2max to none" keeps one VO2max session in each block that would have had any: the first slot the un-nudged rotation gives VO2max ("Kept one VO2max session this block…"); never more than the plan had. Blocks with no high-intensity work did worst [E4] [E5].
+  - A tired or awful check-in, or low readiness, pauses harder nudges for 3 days: a quality session a "how hard" nudge picked harder, on that day or the two after, goes back to the un-nudged pick of its category and length, noted "Harder sessions paused for a few days" ([Replanning](replanning.md); convention: Zephyr, inside the 3–4-day decision blocks of the autoregulation trial in [Replanning](replanning.md) E4).
 - **Train my limiter.** With it on, the rider profile's limiter adds one "more" step to its focus unless the rider nudged that focus themselves, and then goes through everything above, for the block it was turned on in ([Rider profile](rider-profile.md)) (confirmed by Douwe, 2026-12-29).
 - **Replanning.** Applying or clearing nudges re-plans like a settings change: the rest of this week from today and the weeks after it; completed sessions and days before today never change ([Replanning](replanning.md)).
 
@@ -37,14 +40,15 @@ Status: observed
 | Kinds kept per rotation | at least two, when the phase has two | [E4] [E5]: threshold-only or high-intensity-free blocks did worst |
 | Weekly load and quality-session count | unchanged by nudges | [E2] [E9]: dose drives adaptation; [E7] [E8]: about 2–3 hard sessions a week |
 | "This block" | until the current four-week block ends | convention: Zephyr ([Periodization](periodization.md)) |
-| "Much more VO2max" cap, recreational riders | +1 (planned) | [E1] [E2] |
-| Harder nudges paused after a tired day | 3 days (planned) | unreviewed |
+| "Much more VO2max" cap, less-trained riders | +1 | [E2]: recreational athletes favour pyramidal; convention: Zephyr for +1 and the 50 TSS-a-day line ([Week planner](week-planner.md)) |
+| "VO2max to none" | one VO2max session a block where the plan had any | [E4] [E5]; convention: Zephyr for one |
+| Harder nudges paused after a tired day | 3 days | convention: Zephyr; 3–4-day blocks and daily re-checks in [Replanning](replanning.md) E4 E5 |
 
 ## Rules
 
 Status: observed
 
-- [Engine] Given more or less threshold, when a year of loading weeks is planned, then threshold and sweet spot's share of quality sessions rises or falls, and VO2max at none never appears. test `ZoneNudgeTests.swift#moreOfAFocusRaisesItsShareAndLessLowersIt`
+- [Engine] Given more or less threshold, when a year of loading weeks is planned, then threshold and sweet spot's share of quality sessions rises or falls, and VO2max at none drops to what a block keeps. test `ZoneNudgeTests.swift#moreOfAFocusRaisesItsShareAndLessLowersIt`
 - [Engine] Given more or less of a focus, any training focus, base or build, when each week is laid out, then every quality session whose kind changed moved into the focus (more) or out of it (less), and much more or much less moves at least one session in four cycles. test `ZoneNudgeTests.swift#aNudgeOnlyMovesSessionsTowardsWhatItAsks`
 - [Engine] Given harder or easier VO2max, when its sessions are picked, then their mean intensity factor rises or falls, all still VO2max. test `ZoneNudgeTests.swift#harderAndEasierPickWithinTheCategory`
 - [Engine] Given harder sessions, when they're planned, then each is a library workout at its written targets. test `ZoneNudgeTests.swift#intensityTargetsStayTheCategorys`
@@ -56,9 +60,9 @@ Status: observed
 - [Engine] Given a nudge applied mid-week, when the plan is regenerated, then days before today are unchanged and only later days differ. test `ZoneNudgeTests.swift#applyingANudgeReplansOnlyForward`
 - [Engine] Given nudges, when the profile syncs, then they round-trip and profiles without them decode. test `ZoneNudgeTests.swift#biasSyncsWithTheProfileAndOldProfilesDecode`
 - [Engine] Given steps past the range, when they're set, then they clamp, and intensity only applies to the interval focuses. test `ZoneNudgeTests.swift#stepsAreBounded`
-- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. test `ReadinessAdviceTests.swift#muchMoreVO2maxIsCappedForLessTrainedRiders` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. test `ReadinessAdviceTests.swift#vo2maxToNoneKeepsOneSessionABlock` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). test `ReadinessAdviceTests.swift#aTiredDayPausesHarderNudgesForThreeDays` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -86,9 +90,10 @@ Last reviewed: 2026-12-29
 Disagreements and gaps:
 
 - No study tests a step size for biasing a training mix; ±1 and ±2 steps are convention. Within a fixed, mostly easy week, distributions differ little [E1] [E2] [E6]; the harmful threshold-heavy cases removed hard work altogether [E4] [E5], which the keep-two-kinds rule prevents.
-- Recreational riders may do slightly better with a more pyramidal, threshold-leaning mix and competitive ones with a polarized one [E2], so "more threshold" is a reasonable choice for many riders; the planner doesn't vary the bound by level.
+- Recreational riders may do slightly better with a more pyramidal, threshold-leaning mix and competitive ones with a polarized one [E2], so "more threshold" is a reasonable choice for many riders; the planner varies only the VO2max bound by level.
 - Individualising by response helps mostly through dose and recovery [E9] [E10]; nudges change neither, so they individualise preference, not dose. Whether preference improves adherence in trained cyclists is unstudied [E11] [E12].
-- "VO2max to none" in a build where only one other kind remains leaves a block without the hardest work, which cost peak power in [E4] [E5]; the keep-two-kinds rule keeps another hard kind, not necessarily VO2max.
+- "VO2max to none" keeps one VO2max session a block where the plan had any, since blocks without the hardest work cost peak power [E4] [E5]; for a focus whose block has only one, "none" changes nothing. No study sets one a block.
+- Recreational riders may do better with a more pyramidal mix [E2], which backs capping "much more VO2max" for less-trained riders; no study defines recreational by load, so the 50 TSS-a-day line is convention.
 
 ## Open questions
 
@@ -100,3 +105,5 @@ None.
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/NudgePlanner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/NudgedRotation.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WeekPlanner.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingStatus.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/ReadinessAdvice.swift`
