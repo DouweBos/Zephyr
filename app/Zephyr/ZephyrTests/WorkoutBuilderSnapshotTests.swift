@@ -31,6 +31,15 @@ struct WorkoutBuilderSnapshotTests {
                         scheme: .dark)
     }
 
+    @Test func aSetBlockAndShortRepsRender() throws {
+        let app = AppSession.mock()
+        let sets = WorkoutBuilderModel(editing: CustomWorkout(
+            name: "Over-unders and 30/30s", notation: "wu10@45-75 3x(2@95{Under}, 1@105{Over}, 4@50) ramp5@70-100 13x(30s@125, 30s@50) cd8@65-40"))
+        #expect(sets.template?.kindTitle == "VO2max · 30/30")
+        try Self.render(WorkoutBuilderView(model: sets).environment(app), name: "builder-set-mac", size: CGSize(width: 720, height: 1700))
+        try Self.render(WorkoutBuilderView(model: sets).environment(app), name: "builder-set-iphone", size: CGSize(width: 390, height: 1700))
+    }
+
     @Test func theSwapComparisonRenders() throws {
         let app = AppSession.mock()
         let vo2 = CustomWorkout(name: "VO2 fives", notation: "wu10 5x(5@112, 4@50) cd8")

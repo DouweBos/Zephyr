@@ -86,7 +86,7 @@ public struct ComplianceTracker: Codable, Hashable, Sendable {
   public mutating func record(power: Double?, interval: ResolvedInterval?, target: Double?) {
     guard let interval, let target else { return }
     var entry = entries[interval.index]
-      ?? Entry(counts: (interval.kind == .interval || interval.kind == .steady) && !interval.freeRide, allOut: interval.allOut)
+      ?? Entry(counts: (interval.kind == .interval || interval.kind == .steady || interval.kind == .ramp) && !interval.freeRide, allOut: interval.allOut)
     entry.seconds += 1
     entry.power += power ?? 0
     entry.target += target

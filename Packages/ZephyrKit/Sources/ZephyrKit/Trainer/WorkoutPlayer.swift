@@ -39,7 +39,7 @@ public struct ResolvedInterval: Codable, Hashable, Sendable, Identifiable {
 
   /// ERG target at `offset` seconds into the interval: ramps climb, everything else holds the middle.
   public func target(at offset: Int) -> Double {
-    guard kind == .warmup || kind == .cooldown, durationSec > 0 else { return (lowWatts + highWatts) / 2 }
+    guard kind == .warmup || kind == .cooldown || kind == .ramp, durationSec > 0 else { return (lowWatts + highWatts) / 2 }
     let progress = Double(min(max(offset, 0), durationSec)) / Double(durationSec)
     return lowWatts + (highWatts - lowWatts) * progress
   }
@@ -48,6 +48,7 @@ public struct ResolvedInterval: Codable, Hashable, Sendable, Identifiable {
     switch kind {
     case .warmup: "Warm-up"
     case .cooldown: "Cool-down"
+    case .ramp: "Ramp"
     case .recovery: "Recover"
     case .interval: maxSustainable ? "Max sustainable" : "Interval"
     case .steady: freeRide ? "Free ride" : "Steady"

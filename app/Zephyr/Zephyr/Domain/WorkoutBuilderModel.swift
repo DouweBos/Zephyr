@@ -87,6 +87,23 @@ final class WorkoutBuilderModel: Identifiable {
         blocks[index].clamp()
     }
 
+    /// A set holds two to eight steps; a new one copies the last, so an over-under grows by its rhythm.
+    func addStep(to id: UUID) {
+        update(id) { block in
+            guard block.kind == .set, block.steps.count < Self.maxSetSteps, let last = block.steps.last else { return }
+            block.steps.append(WorkoutBlock.Step(durationSec: last.durationSec, power: last.power, cadence: last.cadence))
+        }
+    }
+
+    func removeStep(_ step: UUID, from id: UUID) {
+        update(id) { block in
+            guard block.steps.count > Self.minSetSteps else { return }
+            block.steps.removeAll { $0.id == step }
+        }
+    }
+
+    static let minSetSteps = 2, maxSetSteps = 8
+
     // MARK: - Steps
 
     /// Durations step finer where seconds matter: 5 s under a minute, 15 s under five, a minute beyond.
@@ -108,5 +125,10 @@ extension WorkoutBlock {
         offDurationSec = min(max(offDurationSec, 0), 3600)
         cadence = cadence.map { min(max($0, 40), 130) }
         offCadence = offCadence.map { min(max($0, 40), 130) }
+        for index in steps.indices {
+            steps[index].durationSec = min(max(steps[index].durationSec, 5), 3600)
+            steps[index].power = min(max(steps[index].power, 0.3), 3.0)
+            steps[index].cadence = steps[index].cadence.map { min(max($0, 40), 130) }
+        }
     }
 }

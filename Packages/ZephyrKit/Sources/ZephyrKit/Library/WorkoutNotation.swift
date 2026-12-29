@@ -5,6 +5,7 @@ import Foundation
 ///     wu10 3x(12@88-93, 5@55) e20@65 cd8
 ///
 /// - `wuN` / `cdN`: N-minute warm-up (45→70%) or cool-down (65→40%); `wuN@40-75` ramps between the given percentages.
+/// - `rampN@L-H`: a ramp from L% to H% in the body of the workout, counted as work.
 /// - `D@P` or `D@L-H`: D minutes (or `30s` seconds) at P% of FTP, or a range; `rNN` adds a cadence.
 /// - `D@!P`: ridden all out with the trainer released; P is the expected effort, for load and the profile.
 /// - `D@~P`: a free ride with the trainer released; P is the expected effort, for load and the profile.
@@ -67,6 +68,14 @@ public enum WorkoutNotation {
   }
 
   private static func parseStep(_ body: String, token: String) throws -> WorkoutStep {
+    if body.hasPrefix("ramp") {
+      let parts = body.dropFirst(4).split(separator: "@", maxSplits: 1).map(String.init)
+      let bounds = parts.count == 2 ? parts[1].split(separator: "-").compactMap { Double($0) } : []
+      guard let first = parts.first, bounds.count == 2 else { throw ParseError.badToken(token) }
+      let duration = try parseDuration(first, token: token)
+      guard duration > 0 else { throw ParseError.badToken(token) }
+      return WorkoutStep(kind: .ramp, durationSec: duration, powerLow: bounds[0] / 100, powerHigh: bounds[1] / 100)
+    }
     for (prefix, kind, low, high) in [("wu", StepKind.warmup, 0.45, 0.70), ("cd", StepKind.cooldown, 0.65, 0.40)]
     where body.hasPrefix(prefix) {
       let parts = body.dropFirst(2).split(separator: "@", maxSplits: 1).map(String.init)

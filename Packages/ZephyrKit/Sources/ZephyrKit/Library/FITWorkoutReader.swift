@@ -53,6 +53,7 @@ enum FITWorkoutReader {
       }
       if let step = step(message, label: label, context: context, notes: &parsed.notes) {
         built.append((index, .step(step)))
+        if givenOpenLength(message) { parsed.adjustedOpenSteps = true }
       }
     }
     parsed.pieces = built.map(\.piece)
@@ -116,6 +117,15 @@ enum FITWorkoutReader {
     }
     step.cues = cues.isEmpty ? [] : [WorkoutCue(text: cues.joined(separator: ". "))]
     return step
+  }
+
+  /// A step that runs until lap or a condition Zephyr can't watch for, so it's ridden at the open length.
+  static func givenOpenLength(_ message: FITDecoder.Message) -> Bool {
+    let hasValue = message.int(StepField.durationValue.rawValue) != nil
+    switch message.int(StepField.durationType.rawValue) ?? 0 {
+    case 0, 28, 1: return !hasValue
+    default: return true
+    }
   }
 
   private static func duration(_ message: FITDecoder.Message, intensity: Int64, label: String, notes: inout [String]) -> Int {

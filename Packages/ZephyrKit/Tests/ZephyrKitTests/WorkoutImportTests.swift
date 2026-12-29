@@ -32,7 +32,7 @@ struct WorkoutImportTests {
     #expect(imported.format == .zwo && imported.name == "Every block & more")
     #expect(imported.description == "Over-unders, a ramp, free riding and a sprint.")
     #expect(imported.notation == "wu10@25-75 5@88r90{Settle in, find your rhythm}{60s:One minute down} "
-      + "5x(1@120r100{5s:Go}, 1@50r85{5s:Easy}) wu4@60-90 3@95 2@70-80 10@~60 20s@!170 cd8@75-40")
+      + "5x(1@120r100{5s:Go}, 1@50r85{5s:Easy}) ramp4@60-90 3@95 2@70-80 10@~60 20s@!170 cd8@75-40")
     #expect(imported.notes == [
       "Block 1's cadence wasn't kept: ramps carry no cadence in Zephyr.",
       "Block 2 had 1 message timed past its end, not kept.",

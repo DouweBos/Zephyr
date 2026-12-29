@@ -98,6 +98,7 @@ private struct StepList: View {
         let base = switch step.kind {
         case .warmup: "Warm-up"
         case .cooldown: "Cool-down"
+        case .ramp: "Ramp"
         case .recovery: "Recover"
         case .interval: step.maxSustainable ? "Max sustainable" : "Interval"
         case .steady: "Steady"

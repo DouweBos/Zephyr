@@ -16,7 +16,7 @@ struct WorkoutBlockEditor: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             header
             switch block.kind {
-            case .warmup, .cooldown:
+            case .warmup, .cooldown, .ramp:
                 durationRow("Duration", \.durationSec)
                 powerRow("From", \.power)
                 powerRow("To", \.powerEnd)
@@ -42,18 +42,27 @@ struct WorkoutBlockEditor: View {
                 durationRow("Duration", \.offDurationSec, allowsZero: true)
                 powerRow("Power", \.offPower)
                 cadenceRow("Cadence", \.offCadence)
+            case .set:
+                StepperRow(label: "Repeats", value: "\(block.repeats) ×",
+                           increment: { model.update(block.id) { $0.repeats += 1 } },
+                           decrement: { model.update(block.id) { $0.repeats -= 1 } })
+                WorkoutSetStepsEditor(block: block, model: model, ftp: ftp)
             }
-            TextField("Cue (optional)", text: Binding(get: { block.cue }, set: { text in model.update(block.id) { $0.cue = text } }))
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Cue shown at the start of the \(block.kind.title.lowercased())")
+            if block.kind != .set { cueField }
         }
         .card(padding: Theme.Spacing.md)
+    }
+
+    private var cueField: some View {
+        TextField("Cue (optional)", text: Binding(get: { block.cue }, set: { text in model.update(block.id) { $0.cue = text } }))
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Cue shown at the start of the \(block.kind.title.lowercased())")
     }
 
     private var header: some View {
         HStack(spacing: Theme.Spacing.sm) {
             Image(systemName: block.kind.symbol)
-                .foregroundStyle(Theme.zone(block.kind == .freeRide ? 0.5 : max(block.power, block.powerEnd)))
+                .foregroundStyle(Theme.zone(block.kind == .freeRide ? 0.5 : block.peakPower))
                 .frame(width: 22)
                 .accessibilityHidden(true)
             Text(block.kind.title).font(.cardTitle).foregroundStyle(Theme.textPrimary)

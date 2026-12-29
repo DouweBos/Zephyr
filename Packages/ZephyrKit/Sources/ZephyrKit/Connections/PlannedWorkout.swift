@@ -59,6 +59,7 @@ public enum ZwoWriter {
       let element: String = switch step.kind {
       case .warmup: "Warmup \(ramp)"
       case .cooldown: "Cooldown \(ramp)"
+      case .ramp: "Ramp \(ramp)"
       case _ where step.releasesTrainer: "FreeRide Duration=\"\(step.durationSec)\"\(cadence)"
       default: "SteadyState Duration=\"\(step.durationSec)\" Power=\"\(f(step.target))\"\(cadence)"
       }

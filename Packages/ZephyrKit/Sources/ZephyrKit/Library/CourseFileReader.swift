@@ -113,7 +113,7 @@ enum CourseFileReader {
       guard duration > 0 else { continue }
       let low = share(start.value), high = share(end.value)
       if low != high {
-        steps.append(WorkoutStep(kind: high > low ? .warmup : .cooldown, durationSec: duration, powerLow: low, powerHigh: high))
+        steps.append(WorkoutStep(kind: .ramp, durationSec: duration, powerLow: low, powerHigh: high))
       } else if let last = steps.last, !last.isRamp, last.powerLow == low {
         steps[steps.count - 1].durationSec += duration
       } else {

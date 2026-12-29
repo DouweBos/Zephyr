@@ -70,12 +70,14 @@ public enum RideVariant: String, Codable, CaseIterable, Sendable {
 
 public enum StepKind: String, Codable, Sendable {
   case warmup, steady, interval, recovery, cooldown
+  /// A ramp in the body of the workout, between two percentages; it counts as work, unlike a warm-up or cool-down.
+  case ramp
 
   /// The Worker's and Garmin's names for the same thing.
   public var deliveryKind: String {
     switch self {
     case .warmup: "warmup"
-    case .steady, .interval: "active"
+    case .steady, .interval, .ramp: "active"
     case .recovery: "recovery"
     case .cooldown: "cooldown"
     }
@@ -93,7 +95,7 @@ public struct WorkoutCue: Codable, Hashable, Sendable {
   }
 }
 
-/// One block of a workout. Power is a fraction of FTP; warm-ups and cool-downs ramp from `powerLow` to `powerHigh`.
+/// One block of a workout. Power is a fraction of FTP; warm-ups, cool-downs and ramps run from `powerLow` to `powerHigh`.
 public struct WorkoutStep: Codable, Hashable, Sendable {
   public var kind: StepKind
   public var durationSec: Int
@@ -140,7 +142,9 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
 
   /// No ERG target: the trainer is released for an all-out effort, a free ride or a maximal sustainable rep.
   public var releasesTrainer: Bool { allOut || freeRide || maxSustainable }
-  public var isRamp: Bool { kind == .warmup || kind == .cooldown }
+  /// Runs from `powerLow` to `powerHigh` across the step: warm-ups, cool-downs and general ramps.
+  public var isRamp: Bool { kind == .warmup || kind == .cooldown || kind == .ramp }
+  public var isWarmupOrCooldown: Bool { kind == .warmup || kind == .cooldown }
   /// The ERG target: the middle of the range (ramps are handled per second by the player).
   public var target: Double { (powerLow + powerHigh) / 2 }
 }

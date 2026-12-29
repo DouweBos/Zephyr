@@ -123,7 +123,7 @@ struct WorkoutBuilderSummary: View {
         MetricTile(label: "Duration", value: Format.minutes(template.durationMinutes(for: .indoor)))
         MetricTile(label: "Load", value: Format.tss(template.tss(for: .indoor)))
         MetricTile(label: "IF", value: String(format: "%.2f", template.intensityFactor(for: .indoor)))
-        MetricTile(label: "Kind", value: template.category.title, color: Theme.category(template.category))
+        MetricTile(label: "Kind", value: template.kindTitle, color: Theme.category(template.category))
     }
 }
 

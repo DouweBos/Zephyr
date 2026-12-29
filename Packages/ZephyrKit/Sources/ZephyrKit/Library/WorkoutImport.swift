@@ -50,14 +50,18 @@ public struct WorkoutImport: Hashable, Sendable {
   public var notation: String
   /// What wasn't kept as written, in riding order: one sentence each.
   public var notes: [String]
+  /// Some steps ran until lap or a condition and were given a length, worth a look in the builder after saving.
+  public var adjustedOpenSteps: Bool
 
-  public init(format: Format, fileName: String, name: String, description: String, notation: String, notes: [String]) {
+  public init(format: Format, fileName: String, name: String, description: String, notation: String, notes: [String],
+              adjustedOpenSteps: Bool = false) {
     self.format = format
     self.fileName = fileName
     self.name = name
     self.description = description
     self.notation = notation
     self.notes = notes
+    self.adjustedOpenSteps = adjustedOpenSteps
   }
 
   public var steps: [WorkoutStep] { (try? WorkoutNotation.parse(notation)) ?? [] }
@@ -117,14 +121,15 @@ public enum WorkoutImporter {
     case .erg, .mrc: parsed = try CourseFileReader.read(data, fileName: fileName, format: format, context: context)
     case .fit: parsed = try FITWorkoutReader.read(data, fileName: fileName, context: context)
     }
-    parsed.pieces = Piece.prune(parsed.pieces)
+    parsed.pieces = Piece.placeRamps(Piece.prune(parsed.pieces))
     guard !parsed.pieces.isEmpty else { throw WorkoutImportError.noSteps(fileName: fileName) }
     let fallback = ((fileName as NSString).deletingPathExtension as String).trimmingCharacters(in: .whitespaces)
     var seen = Set<String>()
     return WorkoutImport(format: format, fileName: fileName,
                          name: parsed.name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? fallback,
                          description: parsed.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-                         notation: Piece.notation(parsed.pieces), notes: parsed.notes.filter { seen.insert($0).inserted })
+                         notation: Piece.notation(parsed.pieces), notes: parsed.notes.filter { seen.insert($0).inserted },
+                         adjustedOpenSteps: parsed.adjustedOpenSteps)
   }
 
   /// What a reader hands back before it's written as notation.
@@ -133,6 +138,7 @@ public enum WorkoutImporter {
     var description: String?
     var pieces: [Piece] = []
     var notes: [String] = []
+    var adjustedOpenSteps = false
   }
 
   /// Expected effort of an all-out step by its length, as the catalog writes them: 200% for a sprint down to 110%
@@ -177,6 +183,24 @@ indirect enum Piece: Hashable, Sendable {
     }
   }
 
+  /// A ramp that opens the workout climbing to an easy target is its warm-up, one that closes it falling from an easy
+  /// target its cool-down; every other ramp stays a general ramp, counted as work.
+  static func placeRamps(_ pieces: [Piece]) -> [Piece] {
+    var pieces = pieces
+    if case .step(var first) = pieces.first, first.kind == .ramp, first.powerHigh >= first.powerLow, first.powerHigh <= easyRampTop {
+      first.kind = .warmup
+      pieces[0] = .step(first)
+    }
+    if case .step(var last) = pieces.last, last.kind == .ramp, last.powerLow > last.powerHigh, last.powerLow <= easyRampTop {
+      last.kind = .cooldown
+      pieces[pieces.count - 1] = .step(last)
+    }
+    return pieces
+  }
+
+  /// The highest target a warm-up or cool-down ramp reaches; the catalog's stop at 75%.
+  static let easyRampTop = 0.80
+
   /// Folds runs of two to four steps that repeat back to back into `Nx(…)`, as Zwift and ERG files often spell sets out.
   static func foldRepeats(_ steps: [WorkoutStep]) -> [Piece] {
     var pieces: [Piece] = []
@@ -219,7 +243,12 @@ indirect enum Piece: Hashable, Sendable {
       let cadence = step.cadence.map { "r\($0)" } ?? ""
       let body: String
       if step.isRamp {
-        body = "\(step.kind == .cooldown ? "cd" : "wu")\(duration)@\(Self.percent(step.powerLow))-\(Self.percent(step.powerHigh))"
+        let prefix = switch step.kind {
+        case .cooldown: "cd"
+        case .ramp: "ramp"
+        default: "wu"
+        }
+        body = "\(prefix)\(duration)@\(Self.percent(step.powerLow))-\(Self.percent(step.powerHigh))"
       } else if step.freeRide {
         body = "\(duration)@~\(Self.percent(step.target))\(cadence)"
       } else if step.allOut {

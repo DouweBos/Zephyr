@@ -61,6 +61,7 @@ struct WorkoutBreakdownView: View {
         switch step.kind {
         case .warmup: "Warm-up"
         case .cooldown: "Cool-down"
+        case .ramp: "Ramp"
         case .recovery: "Recover"
         case .steady, .interval: step.allOut ? "All out" : step.freeRide ? "Free ride" : step.zone.name
         }

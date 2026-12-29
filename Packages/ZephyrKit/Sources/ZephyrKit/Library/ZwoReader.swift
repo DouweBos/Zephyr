@@ -51,8 +51,8 @@ enum ZwoReader {
         notes.append("\(position) (<\(block.original)>) has no powers, so it was skipped.")
         return nil
       }
-      // Zwift ramps run from PowerLow to PowerHigh whatever the element; a ramp mid-workout rides as either.
-      let kind: StepKind = block.name == "warmup" ? .warmup : block.name == "cooldown" ? .cooldown : high >= low ? .warmup : .cooldown
+      // Zwift ramps run from PowerLow to PowerHigh whatever the element; a Ramp is placed once the whole workout is read.
+      let kind: StepKind = block.name == "warmup" ? .warmup : block.name == "cooldown" ? .cooldown : .ramp
       step = WorkoutStep(kind: kind, durationSec: duration, powerLow: low.wholePercent, powerHigh: high.wholePercent)
       if cadence != nil { notes.append("\(position)'s cadence wasn't kept: ramps carry no cadence in Zephyr.") }
     case "freeride":

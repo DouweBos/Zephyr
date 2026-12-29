@@ -33,6 +33,26 @@ struct WorkoutBuilderTests {
         #expect(WorkoutBuilderModel.durationStep(300, up: true) == 360 && WorkoutBuilderModel.durationStep(300, up: false) == 285)
     }
 
+    @Test func aSetBlockAddsAndRemovesStepsAndARampIsABlock() throws {
+        let model = WorkoutBuilderModel()
+        model.add(.set)
+        model.add(.ramp)
+        #expect(model.blocks.map(\.kind) == [.warmup, .intervals, .set, .ramp, .cooldown])
+        let set = model.blocks[2].id
+        model.addStep(to: set)
+        #expect(model.blocks[2].steps.count == 6 && model.blocks[2].steps[5].power == 0.50, "a new step copies the last")
+        for step in model.blocks[2].steps.dropFirst(2) { model.removeStep(step.id, from: set) }
+        #expect(model.blocks[2].steps.count == WorkoutBuilderModel.minSetSteps)
+        model.removeStep(model.blocks[2].steps[0].id, from: set)
+        #expect(model.blocks[2].steps.count == 2, "a set keeps two steps")
+        model.update(set) { $0.steps[0].power = 9; $0.steps[1].durationSec = 0 }
+        #expect(model.blocks[2].steps[0].power == 3.0 && model.blocks[2].steps[1].durationSec == 5)
+        #expect(model.notation.contains("ramp5@70-100"))
+        // Over-unders saved and opened again come back as one set block.
+        let saved = CustomWorkout(name: "Over-unders", notation: "wu10 3x(2@95, 1@105, 2@95, 1@105, 4@50) cd8")
+        #expect(WorkoutBuilderModel(editing: saved).blocks.map(\.kind) == [.warmup, .set, .cooldown])
+    }
+
     @Test func aSavedWorkoutSyncsAndComesBackFromAnotherDevice() throws {
         let app = AppSession.mock()
         let workout = vo2(app)

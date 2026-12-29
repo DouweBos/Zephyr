@@ -44,11 +44,28 @@ extension WorkoutCategory {
   public static let classifyShare = 1.0 / 3
 
   /// Names a session by its hardest intensity ridden for long enough (the session-goal approach): warm-ups,
-  /// cool-downs and free riding aren't the goal and don't count.
+  /// cool-downs and free riding aren't the goal and don't count; general ramps count where they pass.
   public static func classify(_ steps: [WorkoutStep]) -> WorkoutCategory {
     var seconds: [WorkoutCategory: Int] = [:]
-    for step in steps where !step.isRamp && !step.freeRide {
-      seconds[category(of: step), default: 0] += step.durationSec
+    for step in steps where !step.isWarmupOrCooldown && !step.freeRide {
+      guard step.kind == .ramp, step.durationSec > 1 else {
+        seconds[category(of: step), default: 0] += step.durationSec
+        continue
+      }
+      // A ramp counts second by second in the band it passes through.
+      for second in 0..<step.durationSec {
+        let fraction = step.powerLow + (step.powerHigh - step.powerLow) * Double(second) / Double(step.durationSec - 1)
+        seconds[category(of: WorkoutStep(kind: .steady, durationSec: 1, powerLow: fraction)), default: 0] += 1
+      }
+    }
+    // Short reps with shorter rests hold VO2 high whatever their % band, so a set long enough is VO2max work.
+    let shortReps = ShortReps.find(in: steps)
+    let repSeconds = shortReps.reduce(0) { $0 + $1.workSec }
+    if repSeconds >= classifyMinimumSec.first(where: { $0.0 == .vo2max })!.1 {
+      for run in shortReps {
+        for step in run.work { seconds[category(of: step), default: 0] -= step.durationSec }
+      }
+      seconds[.vo2max, default: 0] += repSeconds
     }
     let hard = Double(seconds.filter { $0.key != .endurance && $0.key != .recovery }.values.reduce(0, +))
     if let named = classifyMinimumSec.first(where: { category, minimum in
