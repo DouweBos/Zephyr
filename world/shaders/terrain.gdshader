@@ -165,10 +165,16 @@ void fragment() {
 	nmap = mix(nmap, mix(flat_n, texture(sand_normal, p / 4.0).rgb, close), dunes);
 	float region = max(max(dunes, marsh), max(heath, vines));
 
-	// Far off, broad swathes of light and shade, as fields read from a distance.
-	float far = smoothstep(90.0, 450.0, dist);
+	// Far off, broad swathes of light and shade, as fields read from a distance, and on open grass dark masses of scrub
+	// a few tens of metres across, painted in where the ground cover's own shrubs have long stopped.
+	float far = smoothstep(60.0, 400.0, dist);
 	float swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
-	color = mix(color, color * mix(0.82, 1.08, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
+	color = mix(color, color * mix(0.74, 1.12, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
+	float open_grass = (1.0 - polder) * (1.0 - region) * (1.0 - floor(UV.x / 100.0) / 9.0) * smoothstep(70.0, 200.0, dist);
+	if (open_grass > 0.0) {
+		float masses = smoothstep(0.6, 0.68, fbm(p * 0.04 + 8.3) * 0.8 + noise(p * 0.21) * 0.2);
+		color = mix(color, color * vec3(0.6, 0.68, 0.58), masses * open_grass * 0.85);
+	}
 
 	float forest = floor(UV.x / 100.0) / 9.0;
 	color = mix(color, woods * (0.9 + 0.2 * noise(p * 0.06)), forest * 0.85);
