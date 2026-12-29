@@ -18,11 +18,11 @@ nonisolated struct RoadBanks: Sendable {
   /// Clearance from either end of a bridge.
   static let bridgeM = 70.0
   /// Across the road: the bank rises from the shoulder to its crest here, holds, and eases off between these.
-  static let crest = (from: WorldMap.shoulderM + 0.4, to: WorldMap.shoulderM + 6.0)
+  static let crest = (from: WorldMap.shoulderM + 0.4, to: WorldMap.shoulderM + 7.5)
   static let tail = (from: 26.0, to: 42.0)
   /// Crest heights, metres: polder berms and hill banks.
   static let polderM = 1.3
-  static let hillM = 3.2
+  static let hillM = 4.4
 
   init(junctions: [Junction], roads: [Road], islands: [ClimbIsland]) {
     var list: [Clear] = []

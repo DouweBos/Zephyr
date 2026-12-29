@@ -217,7 +217,7 @@ Status: observed
 - [Mac] [iPhone] Given the island, when it's sampled, then it has polders, hills, a massif past 700 m and the sea round it. test `WorldTests.swift#theIslandHasPoldersHillsMountainsAndSea`
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
-- [Mac] [iPhone] Given the island's roads, when the ground beside them is built, then grassy banks rise past the level shoulder along a share of the roadside (more than a tenth, less than three quarters), never higher than about 3.8 m. test `RoadBanksTests.swift#banksRiseBesideStretchesOfOpenRoad`
+- [Mac] [iPhone] Given the island's roads, when the ground beside them is built, then grassy banks rise past the level shoulder along a share of the roadside (more than a tenth, less than three quarters), never higher than about 5.3 m. test `RoadBanksTests.swift#banksRiseBesideStretchesOfOpenRoad`
 - [Mac] [iPhone] Given a road with banks beside it, when its own ground is read, then the road and its verge stay where they were. test `RoadBanksTests.swift#theRoadAndItsShoulderStayWhereTheyAre`
 - [Mac] [iPhone] Given a junction or a town, when banks are built, then none rises within 20 m of a junction or in a town. test `RoadBanksTests.swift#banksKeepOffJunctionsAndTowns`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`

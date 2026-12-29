@@ -613,7 +613,9 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		# A shrub spreads about 1.3 m at size 1: it stays half a metre off a lane (Scenery.clearM).
 		var clear := roadside - 1.3 * size > 7.5 and not on_road(x, z, 1.3 * size)
 		var by_road := clear and roadside < 16.0 and hedge > 0.05
-		if by_road or (clear and patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
+		# A grassy bank grows thick with scrub along its slope and crest, so it frames the road.
+		var on_bank: bool = clear and roadside > 10.5 and roadside < 22.0 and s[4] >= 0.0 and s[4] < 0.5 and rng.randf() < 0.75 and _bank_rise(x, z, s) > 1.0
+		if by_road or on_bank or (clear and patches.get_noise_2d(x + 500, z) > 0.45 and rng.randf() < 0.5):
 			_add(groups, shrubs[rng.randi() % shrubs.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, s[0] - 0.1, z)))
 		elif rng.randf() < 0.06 and not on_road(x, z, 0.8):
@@ -747,6 +749,7 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
 	if near < TREE_LINE_RADIUS:
 		_tree_lines(groups, origin, rng)
+		_bank_trees(groups, origin, rng)
 	for m in groups:
 		Look.lod_instances(node, m, far_models.get(m), groups[m], near < TREE_SHADOW_RADIUS)
 
@@ -775,6 +778,45 @@ func _tree_lines(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator
 			var size := rng.randf_range(0.8, 1.2)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
 			_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
+
+
+## Trees along the crests of the roadside banks, a few metres apart in loose runs, so a banked road reads as a sunken
+## lane between them; not in the polder, whose banks are low berms in open land, nor on the climb islands, whose woods
+## frame them already.
+func _bank_trees(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) -> void:
+	for gj in int(FAR_CHUNK / 7.0):
+		for gi in int(FAR_CHUNK / 7.0):
+			var x := origin.x + (gi + rng.randf()) * 7.0
+			var z := origin.y + (gj + rng.randf()) * 7.0
+			if runs.get_noise_2d(x * 1.7, z * 1.7) < -0.2 or rng.randf() < 0.3:
+				continue
+			var g := _ground(x, z, rng, true)
+			if g.is_empty() or g[3] < BANK_TREES.x or g[3] > BANK_TREES.y or g[4] > 0.5 or g[4] < 0.0 or on_tarmac(x, z, 4.0):
+				continue
+			if _bank_rise(x, z, g) < 1.6:
+				continue
+			var height: float = g[0]
+			var kind := 1 if rng.randf() < clampf((height - 35.0) / 90.0, 0.0, 0.92) else 0
+			var models: Array = trees[kind]
+			var size := rng.randf_range(0.75, 1.15)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.2), size))
+			_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
+
+
+## Metres from the centre line the bank trees stand between: on the bank's upper slope and crest.
+const BANK_TREES := Vector2(13.0, 24.0)
+
+
+## How far the ground at a roadside point stands above the road's level shoulder (9 m out) across from it: the height
+## of the bank it is on, 0 at a junction where the road has no clean direction.
+func _bank_rise(x: float, z: float, g: Array) -> float:
+	var r0: float = g[3]
+	var grad := Vector2(_roadside(x + 1.5, z) - _roadside(x - 1.5, z), _roadside(x, z + 1.5) - _roadside(x, z - 1.5)) / 3.0
+	if grad.length() < 0.6:
+		return 0.0
+	var q := Vector2(x, z) - grad.normalized() * (r0 - 9.0)
+	var shoulder := sample(q.x, q.y)
+	return 0.0 if shoulder.is_empty() else float(g[0]) - float(shoulder[0])
 
 
 ## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share]. With
