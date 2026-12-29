@@ -89,6 +89,11 @@ final class TrainingStore {
     var powerCurve90: [Int: Double] { PowerCurve.curve(for: activities, since: now().addingTimeInterval(-90 * 86_400)) }
     var powerCurveAllTime: [Int: Double] { PowerCurve.curve(for: activities, since: .distantPast) }
 
+    /// FTP in about four weeks if the plan is ridden: shown beside the estimate, never used for zones or the planner.
+    var ftpPrediction: FTPPrediction? {
+        FTPPredictor.predict(currentFTP: ftp, history: ftpHistory(), fitness: fitnessSeries, forecast: fitnessForecast)
+    }
+
     func ftpHistory(weeks: Int = 16) -> [(Date, Double)] {
         CriticalPower.history(activities: activities, weeks: weeks, endingAt: now())
     }

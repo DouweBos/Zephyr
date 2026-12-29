@@ -127,6 +127,7 @@ Close gaps continuously:
 
 - [Training load](engine/training-load.md)
 - [FTP estimation](engine/ftp-estimation.md)
+- [FTP prediction](engine/ftp-prediction.md)
 - [Power and heart-rate zones](engine/power-zones.md)
 - [Strength load](engine/strength-load.md)
 - [Periodization](engine/periodization.md)

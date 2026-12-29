@@ -15,7 +15,7 @@ Status: observed
 2. Range picker: 6 weeks, 3 months, 6 months.
 3. Fitness chart.
 4. Power curve chart.
-5. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated.
+5. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated. Below the line, a prediction for about four weeks out if the plan is ridden ([FTP prediction](../engine/ftp-prediction.md)): a faded wedge on the chart from today's FTP to the predicted range, and a row labelled "Prediction for <date>" with the range in watts and what it rests on. (observed)
 6. Weekly load: done bars over planned bars for the last nine weeks and the next three.
 7. Totals card.
 8. Time in zones card.
@@ -30,7 +30,9 @@ Status: observed
 | ----- | ---------- |
 | No activities | "No rides yet" with Import rides |
 | History | Every card filled |
-| FTP set by hand | eFTP card reads "(set by you)" |
+| FTP set by hand | eFTP card reads "(set by you)"; the prediction applies to that FTP |
+| Enough history and plan ahead | The prediction wedge and row (observed) |
+| Too little history or plan | "No prediction yet", with what it needs (observed) |
 
 ## Rules
 
@@ -39,6 +41,8 @@ Status: observed
 - [Mac] [iPhone] Given the rider's history and plan, when Progress shows, then the level card leads and opens the Achievements page. preview `Progress`, test `ProgressionAppTests.swift#theAchievementsPageRenders` (observed)
 - [Mac] [iPhone] Given enough power data, when Progress shows, then eFTP comes from a critical-power fit of 3–20 minute bests. test `ProgressTests.swift#eftpComesFromCriticalPower`
 - [Mac] [iPhone] Given an FTP set in settings, when Progress shows, then that FTP is used everywhere. test `ProgressTests.swift#ftpOverrideWins`
+- [Mac] [iPhone] Given six weeks of power data and a plan ahead, when the eFTP card shows, then it shows a predicted range labelled as a prediction, never a single number, and zones and the plan keep using today's FTP. test `ProgressTests.swift#ftpPredictionIsARangeAndNeverTheFTP`, preview `eFTP` (observed)
+- [Mac] [iPhone] Given VoiceOver, when the prediction is focused, then it reads the date, the range in watts and what it rests on. preview `eFTP` (observed)
 - [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
 - [Mac] [iPhone] Given history, when Progress shows, then all cards show. preview `Progress`
 - [Mac] [iPhone] Given a period, when the totals card shows, then it counts activities, time, distance, climbing and load in it, and the streak counts finished weeks in a row at 75% of planned load or more. test `DashboardTests.swift#streakCountsWeeksOnPlan`

@@ -38,7 +38,7 @@ struct ProgressScreen: View {
                         PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime,
                                         estimate: training.estimate)
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
-                                       isOverride: training.profile.ftpOverride != nil)
+                                       isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
                         TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
                         TimeInZonesCard(seconds: training.timeInZones(days: 28))
@@ -55,37 +55,6 @@ struct ProgressScreen: View {
             .background(Theme.background)
             .navigationTitle("Progress")
         }
-    }
-}
-
-private struct FTPHistoryCard: View {
-    let history: [(Date, Double)]
-    let current: Double
-    let isOverride: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("eFTP").font(.cardTitle)
-                Spacer()
-                Text("\(Int(current.rounded())) W\(isOverride ? " (set by you)" : "")").font(.metricSmall)
-            }
-            Chart(history, id: \.0) { date, watts in
-                LineMark(x: .value("Week", date), y: .value("eFTP", watts))
-                    .foregroundStyle(Theme.accent)
-                    .interpolationMethod(.stepEnd)
-                PointMark(x: .value("Week", date), y: .value("eFTP", watts))
-                    .foregroundStyle(Theme.accent)
-                    .symbolSize(18)
-            }
-            .chartYScale(domain: .automatic(includesZero: false))
-            .frame(height: 140)
-            .accessibilityLabel("Estimated FTP by week")
-            Text("Estimated from your best efforts between 3 and 20 minutes over the last 90 days.")
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .card()
     }
 }
 

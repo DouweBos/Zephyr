@@ -13,6 +13,7 @@ Status: observed
 - The two-parameter critical power model (work = CP · t + W′) is fitted by least squares to the curve between 3 and 20 minutes: efforts of 2–15 minutes are the standard [E1], fits on efforts under 10 minutes alone overestimate CP and 12–20-minute efforts fix it [E2], and 1-minute efforts add large errors [E4]. It needs at least 3 durations (convention: Zephyr). A fit is trusted only when CP > 50 W and 2 kJ < W′ < 60 kJ, a wide gate around reported W′ of about 13–20 kJ (convention: Zephyr; [E4] [E7]).
 - eFTP = 0.95 × CP: MLSS sits about 5–11% below CP [E8] [E9], and with CP about 7 W above 95% of 20-minute power ([Fitness tests](fitness-tests.md) E6) it lands on the same FTP as the 0.93 × 20-minute fallback. Without a trusted fit, 93% of the best 20 minutes, the same factor as the 20-minute test, chosen from Lillo-Beviá 2022, Inglis 2020, Borszcz 2018 and Gough 2025 ([Fitness tests](fitness-tests.md) E2–E5). Without either, no estimate.
 - An FTP set by hand (by the rider, or accepted from a test) wins over the estimate.
+- Where FTP is heading if the plan is ridden is a separate range, [FTP prediction](ftp-prediction.md); it never replaces the estimate. (observed)
 
 ## Parameters
 

@@ -53,6 +53,17 @@ struct ProgressTests {
         #expect(try #require(training.fitnessForecast.last).fitness < before - 1)
     }
 
+    @Test func ftpPredictionIsARangeAndNeverTheFTP() throws {
+        let training = AppSession.mock().training
+        let ftp = training.ftp
+        let prediction = try #require(training.ftpPrediction)
+        #expect(prediction.low < prediction.high)
+        #expect(prediction.low > ftp * 0.8 && prediction.high < ftp * 1.2)
+        #expect(training.ftp == ftp && training.ftp == training.estimate.eFTP)
+        try ProgressSnapshots.save(FTPHistoryCard(history: training.ftpHistory(), current: ftp, isOverride: false,
+                                                  prediction: prediction), name: "ftp-prediction")
+    }
+
     @Test func forecastChartRenders() throws {
         let training = AppSession.mock().training
         try ProgressSnapshots.save(FitnessChart(points: Array(training.fitnessSeries.suffix(90)), forecast: training.fitnessForecast),

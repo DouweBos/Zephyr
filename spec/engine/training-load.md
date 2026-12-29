@@ -3,7 +3,7 @@
 How hard each activity was (TSS), and how load adds up into fitness, fatigue and form day by day.
 
 **Level:** engine<br>
-**Used by:** [Progress screen](../composites/progress-screen.md), [Form card](../components/form-card.md), [Fitness chart](../components/fitness-chart.md), [Periodization](periodization.md)
+**Used by:** [Progress screen](../composites/progress-screen.md), [FTP prediction](ftp-prediction.md), [Form card](../components/form-card.md), [Fitness chart](../components/fitness-chart.md), [Periodization](periodization.md)
 
 ## Model
 
