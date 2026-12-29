@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Builds Zephyr Ride's recorded sounds from CC0 Freesound recordings: fetches each source's HQ preview (checking the page
-still says CC0; originals need a Freesound sign-in), cuts the window, cross-fades it into a seamless loop, normalises its loudness and encodes it small.
+"""Builds Zephyr Ride's recorded sounds from CC0 Freesound recordings: decodes each source's original (downloaded with a
+Freesound sign-in into a folder as <id>.wav, .flac, ...) or, without one, fetches its HQ preview (checking the page still
+says CC0), cuts the window, cross-fades it into a seamless loop, normalises its loudness and encodes it.
 
+    python3 -I scripts/ride-sounds.py --originals <originals dir>
     python3 -I scripts/ride-sounds.py <downloads dir>
 
 Needs numpy, ffmpeg and macOS's afconvert. Writes app/Zephyr/Zephyr/Ride/Sounds/ride-*.m4a (the freewheel's clicks as
@@ -40,6 +42,8 @@ LOW_PASS = {"cobbles": 6000}
 # Limiter knee and ceiling for layers of sharp transients, which AAC would otherwise push over 0 dBFS.
 LIMIT = {"cobbles": (0.35, 0.6)}
 CLICKS, CLICK_S = 12, 0.03
+# AAC bitrate (mono). Below about 96 kbps Apple's encoder cuts the band at 16 kHz, losing the originals' air.
+BITRATE = 96000
 
 
 def get(url, binary=False):
@@ -71,7 +75,26 @@ def fetch(source, downloads):
     return path, json.load(open(meta_path))
 
 
+def original(source, originals):
+    """The original's path, and its title from the credits already written (titles need the page, which needs no sign-in)."""
+    user, sid = source.split("/")
+    paths = [os.path.join(originals, f) for f in os.listdir(originals) if os.path.splitext(f)[0] == sid]
+    if len(paths) != 1:
+        raise SystemExit(f"want one {sid}.* in {originals}, found {len(paths)}")
+    credits = os.path.join(OUT, "CREDITS.md")
+    found = re.search(rf"\[([^\]]*)\]\(https://freesound\.org/people/{re.escape(user)}/sounds/{sid}/\)",
+                      open(credits).read()) if os.path.exists(credits) else None
+    return paths[0], {"title": found.group(1) if found else title(source)}
+
+
+def title(source):
+    user, sid = source.split("/")
+    page = get(f"https://freesound.org/people/{user}/sounds/{sid}/")
+    return re.search(r'data-title="([^"]*)"', page).group(1)
+
+
 def decode(path):
+    # Originals run to 192 kHz and 24 or 32 bits; folded to mono floats at the app's rate.
     raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
                          check=True, capture_output=True).stdout
     return np.frombuffer(raw, np.float32).astype(np.float64)
@@ -144,7 +167,7 @@ def write(name, x, compressed):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-", wav],
                    input=pcm, check=True)
     if compressed:
-        subprocess.run(["afconvert", wav, os.path.join(OUT, name + ".m4a"), "-f", "m4af", "-d", "aac", "-b", "64000",
+        subprocess.run(["afconvert", wav, os.path.join(OUT, name + ".m4a"), "-f", "m4af", "-d", "aac", "-b", str(BITRATE),
                         "-q", "127"], check=True)
     else:
         subprocess.run(["afconvert", wav, os.path.join(OUT, name + ".caf"), "-f", "caff", "-d", "LEI16"], check=True)
@@ -152,16 +175,21 @@ def write(name, x, compressed):
 
 
 def main():
-    downloads = sys.argv[1]
+    args = sys.argv[1:]
+    originals = args[args.index("--originals") + 1] if "--originals" in args else None
+    downloads = None if originals else args[0]
+    fetch_ = (lambda source, _: original(source, originals)) if originals else fetch
     os.makedirs(OUT, exist_ok=True)
+    made_from = ("each recording's original (WAV or FLAC, 44.1 to 192 kHz)" if originals else
+                 "each recording's HQ preview (128 kbps MP3), Freesound serving originals only after sign-in")
     credits = ["# Zephyr Ride's recorded sounds", "",
                "Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under "
                "[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by "
-               "`scripts/ride-sounds.py` from each recording's HQ preview (128 kbps MP3), since Freesound serves originals only "
-               "after sign-in; credited here though CC0 asks for none.", "",
+               f"`scripts/ride-sounds.py` from {made_from}, and encoded as {BITRATE // 1000} kbps AAC; credited here though "
+               "CC0 asks for none.", "",
                "| File | What | Source | Author | Licence |", "| --- | --- | --- | --- | --- |"]
     for layer, source, start, length, fade, rms_db, what in SOURCES:
-        path, meta = fetch(source, downloads)
+        path, meta = fetch_(source, downloads)
         x = decode(path)
         if layer == "freewheel":
             write("ride-" + layer, clicks(x, start, length), compressed=False)
@@ -173,14 +201,14 @@ def main():
             out = loop(x, start, length, fade)
             if layer in BEDS:
                 bed_source, bed_start, bed_db, _ = BEDS[layer]
-                bed = decode(fetch(bed_source, downloads)[0])
+                bed = decode(fetch_(bed_source, downloads)[0])
                 bed = loop(high_pass(high_pass(bed, HIGH_PASS[layer]), HIGH_PASS[layer]), bed_start, length, fade)
                 out = out + bed * (rms(out) / rms(bed) * 10 ** (bed_db / 20))
             write("ride-" + layer, normalise(out, rms_db, *LIMIT.get(layer, (0.89, 0.99))), compressed=True)
             file = f"ride-{layer}.m4a"
         for credited, about in [(source, what)] + ([(BEDS[layer][0], BEDS[layer][3])] if layer in BEDS else []):
             user, sid = credited.split("/")
-            title = fetch(credited, downloads)[1]["title"]
+            title = fetch_(credited, downloads)[1]["title"]
             credits.append(f"| `{file}` | {about} | [{title}](https://freesound.org/people/{user}/sounds/{sid}/) | "
                            f"{user} | CC0 1.0 |")
         print(layer, "done")

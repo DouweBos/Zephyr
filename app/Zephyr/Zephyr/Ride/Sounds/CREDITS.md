@@ -1,6 +1,6 @@
 # Zephyr Ride's recorded sounds
 
-Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by `scripts/ride-sounds.py` from each recording's HQ preview (128 kbps MP3), since Freesound serves originals only after sign-in; credited here though CC0 asks for none.
+Field recordings from [Freesound](https://freesound.org), each dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cut, looped and normalised by `scripts/ride-sounds.py` from each recording's original (WAV or FLAC, 44.1 to 192 kHz), and encoded as 96 kbps AAC; credited here though CC0 asks for none.
 
 | File | What | Source | Author | Licence |
 | --- | --- | --- | --- | --- |
