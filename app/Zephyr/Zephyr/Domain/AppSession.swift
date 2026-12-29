@@ -228,7 +228,7 @@ final class AppSession {
 
     /// Builds a route drawn in the route builder into its island, riding it once built for `-ZephyrBuildRoute … build`.
     func buildRoute(_ track: GPXTrack, rideWhenBuilt: Bool = false) async {
-        let route = await importedRoutes.build(track, name: "Drawn route")
+        let route = await importedRoutes.build(track, name: nil)
         if rideWhenBuilt, let route { await launchRide(on: route) }
     }
 

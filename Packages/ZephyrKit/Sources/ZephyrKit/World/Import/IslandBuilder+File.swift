@@ -43,15 +43,23 @@ nonisolated extension IslandBuilder {
   }
 
   // swiftlint:disable:next function_parameter_count
-  static func file(track: GPXTrack, name fallback: String, frame: GeoFrame, line: MapFeatures.Snapped, heights: [Double], loop: Bool,
+  static func file(track: GPXTrack, name fallback: String?, frame: GeoFrame, line: MapFeatures.Snapped, heights: [Double], loop: Bool,
                    grid: (nx: Int, ny: Int, values: [Double]), cover: (nx: Int, ny: Int, classes: [UInt8]), steps: (grid: Double, cover: Double),
-                   bounds: (minX: Double, minY: Double, maxX: Double, maxY: Double), place: String?) -> ClimbFile {
+                   bounds: (minX: Double, minY: Double, maxX: Double, maxY: Double), map: MapFeatures) -> ClimbFile {
     let stats = stats(heights, source: "GPX file")
     let samples = zip(line.line, heights).map { RoadSample(x: $0.0.x, y: $0.0.y, elevationM: $0.1) }
     let climbs = ImportedClimbs.detect(samples)
+    let tops = climbs.map { samples[min(samples.count - 1, Int(($0.endM / Route.spacing).rounded()))] }
+    // A named route's only climb is the route ("Col du Tourmalet"); otherwise each takes the map's name at its top.
+    let names = track.name != nil && climbs.count == 1 ? [nil] : map.climbNames(tops: tops.map { ($0.x, $0.y) })
+    let named = zip(climbs, names).compactMap { climb, name in
+      name.map { ClimbFile.NamedClimb(top: (climb.endM * 10).rounded() / 10, name: $0) }
+    }
+    let place = map.place(near: line.line[0])
     let round1 = { (v: Double) in (v * 10).rounded() / 10 }
-    return ClimbFile(
-      id: id(for: track), name: track.name ?? fallback, side: place.map { "from \($0)" } ?? "from the start", country: "",
+    var file = ClimbFile(
+      id: id(for: track), name: track.name ?? fallback ?? ClimbNames.route(startingFrom: place, isLoop: loop),
+      side: place.map { "from \($0)" } ?? "from the start", country: "",
       published: stats, simulated: stats, origin: ClimbFile.Origin(lat: frame.lat0, lon: frame.lon0),
       attribution: MapTileSource.attribution, surfaces: surfaces(line.unpaved),
       road: ClimbFile.Line(x: line.line.map { round1($0.x) }, y: line.line.map { round1($0.y) },
@@ -60,6 +68,8 @@ nonisolated extension IslandBuilder {
                                  nx: grid.nx, ny: grid.ny, decimetres: pack(heights: grid.values, nx: grid.nx)),
       cover: ClimbFile.CoverGrid(minX: bounds.minX, minY: bounds.minY, step: steps.cover, nx: cover.nx, ny: cover.ny, classes: pack(Data(cover.classes))),
       source: "gpx", loop: loop, roadClass: roadClass(line.classes, climbs: climbs).rawValue)
+    file.climbs = named
+    return file
   }
 }
 
@@ -69,10 +79,13 @@ nonisolated public enum ImportedClimbs {
   /// shorter than `mergeM`.
   public static let minGrade = 0.03, minLengthM = 500.0, minGainM = 25.0, mergeM = 200.0
 
-  /// "Col du Tourmalet climb 2", or just the route's name for its only climb.
+  /// "Col du Tourmalet climb 2", or just the route's name for its only climb, where the map named none.
   public static func name(_ index: Int, of count: Int, route: String) -> String {
     count == 1 ? route : "\(route) climb \(index + 1)"
   }
+
+  /// A climb found on the world's road takes the map's name whose top lies within this of its own.
+  public static let namedTopM = 300.0
 
   public static func detect(_ samples: [RoadSample]) -> [Climb] {
     guard samples.count > 2 else { return [] }

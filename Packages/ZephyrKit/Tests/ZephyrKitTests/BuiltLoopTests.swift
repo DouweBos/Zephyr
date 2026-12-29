@@ -10,9 +10,9 @@ struct BuiltLoopTests {
     let drawn = try ImportFixtures.drawn("builder-loop")
     var builder = ImportFixtures.builder()
     builder.options.coverZoom = 13
-    let climb = try await builder.build(drawn.track(name: ""), name: "Drawn route").climb
+    let built = try await builder.build(drawn.track(name: ""), name: nil), climb = built.climb
     let world = await Task.detached { WorldMap(imported: [climb]) }.value
-    return (drawn: drawn, climb: climb, route: try #require(ImportedRoutes.all(in: world).first))
+    return (drawn: drawn, climb: climb, json: built.json, route: try #require(ImportedRoutes.all(in: world).first))
   }
 
   @Test func aPointUpASideRoadIsPassedAtItsJunctionRatherThanRiddenThereAndBack() throws {
@@ -26,7 +26,7 @@ struct BuiltLoopTests {
   }
 
   @Test func aLoopFromTheBuilderStaysOneClosedFullLengthRideableRoad() async throws {
-    let (drawn, climb, route) = try await Self.built.value
+    let (drawn, climb, _, route) = try await Self.built.value
     let road = climb.road
     #expect(climb.isLoop && route.isLoop && route.traversals.count == 1)
     #expect(hypot(road[road.count - 1].x - road[0].x, road[road.count - 1].y - road[0].y) < 15)
@@ -45,6 +45,15 @@ struct BuiltLoopTests {
       let grade = (route.position(at: km + 100).elevationM - route.position(at: km).elevationM) / 100
       #expect(abs(grade) < 0.2, "\(Int(grade * 100))% at \(Int(km)) m")
     }
+  }
+
+  @Test func theRouteAndItsClimbsAreNamedFromTheMap() async throws {
+    let (_, climb, json, route) = try await Self.built.value
+    // Drawn with no name, it's named after the town it starts from; its climbs after the places at their tops.
+    #expect(climb.name == "Huy loop" && climb.side == "from Huy")
+    let climbs = route.segments.filter { $0.segment.kind == .climb }.map(\.segment.name)
+    #expect(climbs == ["Côte de Ronheuville", "Côte de Barse"])
+    #expect(ClimbData.read(json)?.climbNames.map(\.name) == climbs)
   }
 
   /// Points closer than 8 m to a stretch of the line more than 300 m away along it: a road run over twice.

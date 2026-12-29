@@ -84,12 +84,13 @@ final class ImportedRouteStore {
         return await build(track, name: url.deletingPathExtension().lastPathComponent)
     }
 
-    /// Builds a route into an island, a file's or one drawn in the route builder, named `fallback` if it has no name.
+    /// Builds a route into an island, a file's or one drawn in the route builder, named `fallback` if it has no name,
+    /// or with neither after the town it starts from.
     @discardableResult
-    func build(_ track: GPXTrack, name fallback: String) async -> Route? {
+    func build(_ track: GPXTrack, name fallback: String?) async -> Route? {
         guard importing == nil else { return nil }
         errorMessage = nil
-        importing = Importing(name: track.name ?? fallback)
+        importing = Importing(name: track.name ?? fallback ?? "Your route")
         let builder = builder
         let job = Task { [weak self] () -> Route? in
             do {

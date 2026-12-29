@@ -38,6 +38,8 @@ nonisolated public struct ClimbData: Sendable {
   public let roadClass: RoadClass?
   /// Where the local metres start on the real map, when the file says.
   public let origin: (lat: Double, lon: Double)?
+  /// An imported route's climbs the map named, by their tops in metres along the road.
+  public let climbNames: [(topM: Double, name: String)]
 
   /// The bundled climb, or nil if it isn't bundled.
   public static func load(_ id: String) -> ClimbData? {
@@ -67,6 +69,7 @@ nonisolated public struct ClimbData: Sendable {
     isLoop = file.loop ?? false
     roadClass = file.roadClass.flatMap(RoadClass.init(rawValue:))
     origin = file.origin.map { ($0.lat, $0.lon) }
+    climbNames = (file.climbs ?? []).map { ($0.top, $0.name) }
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }
@@ -160,6 +163,7 @@ nonisolated struct ClimbFile: Codable, Sendable {
     let minX: Double, minY: Double, step: Double, nx: Int, ny: Int, classes: String
   }
   struct Origin: Codable, Sendable { let lat: Double, lon: Double }
+  struct NamedClimb: Codable, Sendable { let top: Double, name: String }
   struct Stretch: Codable, Sendable {
     let start: Double, end: Double, surface: String
     init(start: Double, end: Double, surface: String) {
@@ -193,4 +197,6 @@ nonisolated struct ClimbFile: Codable, Sendable {
   var source: String?
   var loop: Bool?
   var roadClass: String?
+  /// An imported route's climbs named from the map.
+  var climbs: [NamedClimb]?
 }

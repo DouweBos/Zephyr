@@ -34,8 +34,14 @@ nonisolated struct MapFeatures: Sendable {
   let polygons: [(cover: ClimbCover, rings: [[(x: Double, y: Double)]])]
   let buildings: [(x: Double, y: Double)]
   let places: [(name: String, x: Double, y: Double)]
+  /// Every named place, hamlets and neighbourhoods too, and the peaks and passes, to name climbs by their tops.
+  let localities: [ClimbNames.Feature], peaks: [ClimbNames.Feature]
 
   static let cellM = 40.0
+  /// Places that name a route's start, every named place a climb's top, and the summits that name it first.
+  static let settlements: Set<String> = ["city", "town", "village", "hamlet", "suburb"]
+  static let localities = settlements.union(["neighbourhood", "quarter", "locality", "isolated_dwelling"])
+  static let summits: Set<String> = ["peak", "saddle", "volcano"]
   /// OpenMapTiles road classes a bike can ride; motorways are left out, paths only where they're cycleways.
   static let rideable: Set<String> = ["trunk", "primary", "secondary", "tertiary", "minor", "service", "track", "busway"]
 
@@ -48,6 +54,7 @@ nonisolated struct MapFeatures: Sendable {
       }
     }
     var segments: [Segment] = [], buildings: [(x: Double, y: Double)] = [], places: [(name: String, x: Double, y: Double)] = []
+    var localities: [ClimbNames.Feature] = [], peaks: [ClimbNames.Feature] = []
     for (tile, vt) in roads.sorted(by: { $0.key < $1.key }) {
       if let layer = vt["transportation"] {
         for f in layer.features where f.kind == .line {
@@ -69,14 +76,10 @@ nonisolated struct MapFeatures: Sendable {
           buildings.append((pts.map(\.x).reduce(0, +) / Double(pts.count), pts.map(\.y).reduce(0, +) / Double(pts.count)))
         }
       }
-      if let layer = vt["place"] {
-        for f in layer.features where f.kind == .point {
-          guard let name = f.string("name"), let p = f.geometry.first?.first,
-                ["city", "town", "village", "hamlet", "suburb"].contains(f.string("class") ?? "") else { continue }
-          let xy = local(tile, layer.extent, [p])[0]
-          places.append((name, xy.x, xy.y))
-        }
-      }
+      let named = Self.named(vt["place"], classes: Self.localities) { local(tile, $0, [$1])[0] }
+      localities += named.map(\.feature)
+      places += named.filter { Self.settlements.contains($0.cls) }.map { ($0.feature.name, $0.feature.x, $0.feature.y) }
+      peaks += Self.named(vt["mountain_peak"], classes: Self.summits) { local(tile, $0, [$1])[0] }.map(\.feature)
     }
     var polygons: [(cover: ClimbCover, rings: [[(x: Double, y: Double)]])] = []
     for (tile, vt) in covers.sorted(by: { $0.key < $1.key }) {
@@ -99,11 +102,25 @@ nonisolated struct MapFeatures: Sendable {
     self.index = index
     self.buildings = buildings
     self.places = places
+    self.localities = localities
+    self.peaks = peaks
     // Later classes paint over earlier ones, as `make_climbs.py` paints them.
     self.polygons = polygons.sorted { $0.cover.rawValue < $1.cover.rawValue }
   }
 
   static func cell(_ v: Double) -> Int { Int(floor(v / cellM)) }
+
+  /// A layer's named points of these classes, placed by `at` from the layer's extent and the tile point.
+  static func named(_ layer: VectorTile.Layer?, classes: Set<String>,
+                    at: (Double, (x: Double, y: Double)) -> (x: Double, y: Double)) -> [(feature: ClimbNames.Feature, cls: String)] {
+    guard let layer else { return [] }
+    return layer.features.compactMap { f in
+      guard f.kind == .point, let name = f.string("name"), let cls = f.string("class"), classes.contains(cls),
+            let p = f.geometry.first?.first else { return nil }
+      let xy = at(layer.extent, p)
+      return (ClimbNames.Feature(name: name, x: xy.x, y: xy.y), cls)
+    }
+  }
 
   /// OpenMapTiles' land cover and land use classes as a climb island's.
   static func cover(layer: String, class cls: String) -> ClimbCover {
@@ -197,6 +214,11 @@ nonisolated struct MapFeatures: Sendable {
         if i0 <= i1 { for i in i0...i1 { grid[j * nx + i] = value } }
       }
     }
+  }
+
+  /// Each climb's name from the summit or place nearest its top.
+  func climbNames(tops: [(x: Double, y: Double)]) -> [String?] {
+    ClimbNames.climbs(tops: tops, peaks: peaks, places: localities)
   }
 
   /// The town or village nearest the start, within 5 km, to name the route's foot.

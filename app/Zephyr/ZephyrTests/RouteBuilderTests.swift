@@ -34,9 +34,9 @@ struct RouteBuilderTests {
         model.setName("Huy hills")
         let route = try #require(await store.build(model.track, name: "Drawn route"))
         #expect(route.name == "Huy hills" && store.routes.map(\.id) == [route.id])
-        // Unnamed, it takes the builder's name; the same line rebuilds in place.
+        // Unnamed, it's named after the town it starts from; the same line rebuilds in place.
         model.setName(" ")
-        #expect(await store.build(model.track, name: "Drawn route")?.name == "Drawn route")
+        #expect(await store.build(model.track, name: nil)?.name == "Huy")
         #expect(store.routes.count == 1)
     }
 

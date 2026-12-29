@@ -53,7 +53,8 @@ nonisolated public struct IslandBuilder: Sendable {
     self.source = source
   }
 
-  public func build(_ track: GPXTrack, name fallback: String,
+  /// Named as the file is, else `fallback`, else after the town it starts from.
+  public func build(_ track: GPXTrack, name fallback: String?,
                     progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws -> ImportedClimb {
     let track = try track.validated()
     let frame = track.frame, ride = Self.outbound(track.resampled(smoothingM: 0), isLoop: track.isLoop), gpx = ride.line
@@ -79,7 +80,7 @@ nonisolated public struct IslandBuilder: Sendable {
 
     let counter = Counter(total: Double(total + 1), report: progress)
     let template = try await source.vectorTemplate()
-    let roads = try await source.vectorTiles(roadTiles, template: template, layers: ["transportation", "building", "place"]) { _ in
+    let roads = try await source.vectorTiles(roadTiles, template: template, layers: ["transportation", "building", "place", "mountain_peak"]) { _ in
       counter.tick(.map)
     }
     let covers = try await source.vectorTiles(coverTiles, template: template, layers: ["landcover", "landuse", "water"]) { _ in
@@ -96,7 +97,7 @@ nonisolated public struct IslandBuilder: Sendable {
     let grid = Self.ground(bounds: bounds, step: o.gridM, dem: dem, fallback: heights.min() ?? 0)
     let cover = map.coverGrid(bounds: bounds, step: o.coverM)
     let file = Self.file(track: track, name: fallback, frame: frame, line: snapped, heights: heights, loop: ride.isLoop,
-                         grid: grid, cover: cover, steps: (o.gridM, o.coverM), bounds: bounds, place: map.place(near: snapped.line[0]))
+                         grid: grid, cover: cover, steps: (o.gridM, o.coverM), bounds: bounds, map: map)
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     let json = try encoder.encode(file)

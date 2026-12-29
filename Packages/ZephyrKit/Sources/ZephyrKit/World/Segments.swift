@@ -103,9 +103,13 @@ nonisolated enum SegmentLayout {
       // An imported route times each climb its gradient finds.
       if island.climb.isImported {
         let climbs = ImportedClimbs.detect(road.samples)
+        // The map's names are by tops along the surveyed road, which the world respaces a fraction.
+        let scale = road.lengthM / max(1, ClimbIsland.length(island.climb.road))
         for (k, climb) in climbs.enumerated() {
-          out.append(segment(id: "\(island.id)-climb-\(k + 1)", name: ImportedClimbs.name(k, of: climbs.count, route: island.climb.name), kind: .climb,
-                             road: road, from: climb.startM, to: climb.endM))
+          let named = island.climb.climbNames.map { ($0.name, abs($0.topM * scale - climb.endM)) }
+            .filter { $0.1 <= ImportedClimbs.namedTopM }.min { $0.1 < $1.1 }?.0
+          out.append(segment(id: "\(island.id)-climb-\(k + 1)", name: named ?? ImportedClimbs.name(k, of: climbs.count, route: island.climb.name),
+                             kind: .climb, road: road, from: climb.startM, to: climb.endM))
         }
         continue
       }
