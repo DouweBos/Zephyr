@@ -1,8 +1,8 @@
 // Ride/ImportedRouteViews.swift
 // Zephyr
 //
-// Your routes in Zephyr Ride's route picker: Import GPX, the import's progress, a card per imported route, and the
-// map and terrain data's attribution.
+// Your routes in Zephyr Ride's route picker: Build a route, Import GPX, the build's progress, a card per imported
+// route, and the map and terrain data's attribution.
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -17,6 +17,7 @@ struct ImportedRoutesSection: View {
     let style: RouteStyle?
     let columns: [GridItem]
     @State private var picking = false
+    @State private var builder: RouteBuilderModel?
 
     private var store: ImportedRouteStore { app.importedRoutes }
 
@@ -25,6 +26,9 @@ struct ImportedRoutesSection: View {
             HStack {
                 Text("Your routes").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                 Spacer()
+                Button { openBuilder() } label: { Label("Build a route", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                    .disabled(store.importing != nil)
+                    .accessibilityLabel("Build a route on the map")
                 Button { picking = true } label: { Label("Import GPX", systemImage: "square.and.arrow.down") }
                     .disabled(store.importing != nil)
                     .accessibilityLabel("Import a GPX route")
@@ -36,7 +40,7 @@ struct ImportedRoutesSection: View {
             if store.isLoading, store.routes.isEmpty {
                 ProgressView("Setting up your routes").controlSize(.small).foregroundStyle(Theme.textSecondary)
             } else if store.routes.isEmpty, store.importing == nil {
-                Text("Ride any road: import a GPX route from Strava, Komoot, Garmin Connect or your bike computer.")
+                Text("Ride any road: draw a route on the map, or import a GPX route from Strava, Komoot, Garmin Connect or your bike computer.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -57,7 +61,34 @@ struct ImportedRoutesSection: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: [.gpx]) { result in
             if case .success(let url) = result { Task { await store.importGPX(from: url) } }
         }
+        .sheet(item: $builder) { model in
+            NavigationStack {
+                RouteBuilderView(model: model) { track in Task { await app.buildRoute(track) } }
+            }
+            .frame(minWidth: 900, idealWidth: 1100, minHeight: 620, idealHeight: 760)
+        }
+        .task(id: app.routeBuilderLaunch) { await openFromLaunch() }
     }
+
+    private func openBuilder() { builder = RouteBuilderModel(store: store, search: app.placeSearch) }
+
+    /// `-ZephyrBuildRoute`: the builder on its points, routed in turn, then built and ridden when asked.
+    private func openFromLaunch() async {
+        guard let launch = app.routeBuilderLaunch else { return }
+        app.routeBuilderLaunch = nil
+        let model = RouteBuilderModel(store: store, search: app.placeSearch)
+        model.frame(launch.points, in: CGSize(width: 780, height: 700))
+        builder = model
+        await model.plot(launch.points, shape: launch.shape)
+        model.frame(in: CGSize(width: 780, height: 700))
+        guard launch.build, model.canBuild else { return }
+        builder = nil
+        await app.buildRoute(model.track, rideWhenBuilt: true)
+    }
+}
+
+extension RouteBuilderModel: Identifiable {
+    nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
 /// A route building: the file's name, the step it's on and how far along, with Cancel.

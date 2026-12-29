@@ -21,6 +21,10 @@ final class AppSession {
     let shifters: HardwareShifters
     /// GPX routes built into islands of their own.
     let importedRoutes: ImportedRouteStore
+    /// Finds places for the route builder's map: MapKit on the device, fixed places in the mock.
+    @ObservationIgnored let placeSearch: any PlaceSearching
+    /// `-ZephyrBuildRoute`'s points, for the route picker to open the builder on.
+    var routeBuilderLaunch: RouteBuilderLaunch?
     let isMock: Bool
 
     var selectedTab: AppTab = .today
@@ -84,6 +88,7 @@ final class AppSession {
         self.trainer = trainer
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
+        placeSearch = isMock ? MockPlaceSearch() : MapKitPlaceSearch()
         shifters = HardwareShifters(defaults: isMock ? nil : .standard)
         shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
@@ -215,6 +220,16 @@ final class AppSession {
             select(.zephyrRide)
             if let route = await importedRoutes.importGPX(from: gpx) { await launchRide(on: route) }
         }
+        if let launch = LaunchOptions.buildRoute {
+            select(.zephyrRide)
+            routeBuilderLaunch = launch
+        }
+    }
+
+    /// Builds a route drawn in the route builder into its island, riding it once built for `-ZephyrBuildRoute … build`.
+    func buildRoute(_ track: GPXTrack, rideWhenBuilt: Bool = false) async {
+        let route = await importedRoutes.build(track, name: "Drawn route")
+        if rideWhenBuilt, let route { await launchRide(on: route) }
     }
 
     /// Back in the foreground: pick up what other devices changed meanwhile.

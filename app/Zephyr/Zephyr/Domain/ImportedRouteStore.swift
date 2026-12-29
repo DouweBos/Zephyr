@@ -1,8 +1,8 @@
 // Domain/ImportedRouteStore.swift
 // Zephyr
 //
-// The rider's imported GPX routes: built into islands on the device, kept in Application Support and moored in the
-// world at launch, before anything rides.
+// The rider's imported GPX routes and the routes they draw in the route builder: built into islands on the device,
+// kept in Application Support and moored in the world at launch, before anything rides.
 
 import Foundation
 import Observation
@@ -25,6 +25,8 @@ final class ImportedRouteStore {
     /// Where the built islands are kept; nil keeps them for this launch only.
     @ObservationIgnored private let directory: URL?
     @ObservationIgnored private let builder: IslandBuilder
+    /// Where the route builder's map and roads come from: the same tiles and cache as the islands.
+    @ObservationIgnored let tiles: MapTileSource
     @ObservationIgnored private var climbs: [ClimbData] = []
     @ObservationIgnored private var job: Task<Route?, Never>?
     /// Setting the saved routes up at launch, awaited by tests.
@@ -38,7 +40,8 @@ final class ImportedRouteStore {
         self.directory = directory
         self.moor = moor
         routesIn = routes
-        builder = IslandBuilder(source: MapTileSource(transport: transport, cache: tileCache))
+        tiles = MapTileSource(transport: transport, cache: tileCache)
+        builder = IslandBuilder(source: tiles)
         climbs = Self.saved(in: directory)
         moor(climbs)
         if !climbs.isEmpty { refresh() }
@@ -71,7 +74,6 @@ final class ImportedRouteStore {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         errorMessage = nil
-        let fallback = url.deletingPathExtension().lastPathComponent
         let track: GPXTrack
         do {
             track = try GPXTrack(Data(contentsOf: url)).validated()
@@ -79,6 +81,14 @@ final class ImportedRouteStore {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? GPXError.unreadable.errorDescription
             return nil
         }
+        return await build(track, name: url.deletingPathExtension().lastPathComponent)
+    }
+
+    /// Builds a route into an island, a file's or one drawn in the route builder, named `fallback` if it has no name.
+    @discardableResult
+    func build(_ track: GPXTrack, name fallback: String) async -> Route? {
+        guard importing == nil else { return nil }
+        errorMessage = nil
         importing = Importing(name: track.name ?? fallback)
         let builder = builder
         let job = Task { [weak self] () -> Route? in
@@ -99,6 +109,11 @@ final class ImportedRouteStore {
         importing = nil
         self.job = nil
         return route
+    }
+
+    /// Where the route builder opens: the last imported route's start, if there is one.
+    var lastOrigin: RoadRouter.Point? {
+        climbs.last?.origin.map { RoadRouter.Point(lat: $0.lat, lon: $0.lon) }
     }
 
     func cancelImport() { job?.cancel() }

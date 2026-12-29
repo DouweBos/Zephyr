@@ -83,6 +83,15 @@ enum LaunchOptions {
         nil
         #endif
     }
+    /// `-ZephyrBuildRoute "lat,lon;lat,lon;…[;loop][;build]"` (Debug) opens the route builder on those points, routed in
+    /// turn; `loop` closes it and `build` builds its island and rides it. The mock routes only with `-ZephyrImportCache`.
+    static var buildRoute: RouteBuilderLaunch? {
+        #if DEBUG
+        defaults.string(forKey: "ZephyrBuildRoute").flatMap(RouteBuilderLaunch.init)
+        #else
+        nil
+        #endif
+    }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.
@@ -162,5 +171,23 @@ enum AppConfig {
     static var clerkPublishableKey: String? {
         let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrClerkPublishableKey") as? String
         return value?.isEmpty == false ? value : nil
+    }
+}
+
+/// The route builder's points and options from `-ZephyrBuildRoute`.
+struct RouteBuilderLaunch: Equatable {
+    let points: [RoadRouter.Point]
+    let shape: DrawnRoute.Shape
+    let build: Bool
+
+    init?(_ text: String) {
+        let parts = text.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+        points = parts.compactMap { part in
+            let ll = part.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            return ll.count == 2 ? RoadRouter.Point(lat: ll[0], lon: ll[1]) : nil
+        }
+        shape = parts.contains("loop") ? .loop : .outAndBack
+        build = parts.contains("build")
+        guard !points.isEmpty else { return nil }
     }
 }
