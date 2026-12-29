@@ -81,7 +81,8 @@ nonisolated final class AeoliaLand: Sendable {
   /// How far inland of the coast line a flat shore reaches the sea, metres: where a harbour's wall stands.
   static let quayInland = 22.0
 
-  init(_ design: AeoliaDesign) {
+  /// `grid`, when given, is this design's grid as built before (the island editor keeps them on disk).
+  init(_ design: AeoliaDesign, grid cached: Field? = nil) {
     self.design = design
     coast = Self.smoothCoast(design.coast)
     let biomes = AeoliaDesign.Biome.allCases
@@ -100,6 +101,10 @@ nonisolated final class AeoliaLand: Sendable {
     clearings = design.clearings.map { (x: $0[0] * 1000, y: $0[1] * 1000, r: $0[2] * 1000) }
     let harbourIDs = Set(design.towns.filter { $0.count > 1 && $0[1] == "harbour" }.map { $0[0] })
     harbours = design.junctions.filter { harbourIDs.contains($0.id) }.map { (x: $0.x * 1000, y: $0.y * 1000) }
+    if let cached {
+      grid = cached
+      return
+    }
     let e = Self.extent
     let shaper = Shaper(coast: coast, regions: regions, fallback: design.default, ridges: ridges,
                         waters: waters.filter { !$0.canal }, lakes: lakes, flats: design.flats)

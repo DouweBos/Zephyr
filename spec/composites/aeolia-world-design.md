@@ -20,15 +20,16 @@ Status: observed
 The island is written down as a design, `aeolia.json`, and the ground is built to fit it, where it used to be noise with roads laid on top. The design holds:
 
 - **The coast:** 57 points round the island, each with its kind: dykes (straight sea walls in the west), dunes, beaches, flat harbour fronts and cliffs with their heights.
-- **Regions:** polygons with a ground cover, a base height, how much it rolls and at what scale, and how wooded it is. Neighbouring regions blend over about 700 m.
+- **Regions:** polygons with a ground cover, a base height, how much it rolls and at what scale, and how wooded it is. Neighbouring regions blend over about 700 m, each by its weight (1 unless set; land cover painted in the editor takes 4, so it rules where it's laid).
 - **Ridges:** crest lines with heights (the Vent ridge with the col's notch, Mont Vent, the Ridgeway, the old land edge above the polders, knolls for Beacon Hill, Chapel Hill and Fort Hill).
 - **Water:** the River Aeol from the massif through the Stillmere lake to Havenmouth's harbour, brooks through the Downs, a creek through the saltmarsh and four polder canals, each with its water level and width; rivers carve their valleys. The Stillmere's shore rises gently from the water, steepening away from it, and between Lakeside Road and the lake lies open grazing, short green grass with a lone tree here and there, so the lake shows from the road. Ditches of still water run round every polder parcel, every 70 m east and 210 m north, near the road in both renderers and painted on the ground beyond.
 - **Flats** that level the ground for towns and harbours.
+- **Bridges** to the climb islands: each one's bridgehead junction, the island's foot and heading, its build and name.
 - **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
 
 The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), grassy banks rise beside stretches of open road past its level shoulder (Look), and polder roads run beside water-filled ditches along other stretches, and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
 
-**Authoring:** edit `aeolia.json`, then render the atlas: `ZEPHYR_ATLAS=<dir> swift test --filter AeoliaAtlas` writes the ground and roads, `python3 scripts/aeolia-atlas.py <dir>` draws `map.png` (relief, ground cover, water, roads by surface, bridges, landmarks and junction heights), `roads.png` (each road's profile against the ground) and `routes.png` (each route's profile with its segments).
+**Authoring:** edit `aeolia.json` through the [Island editor](island-editor.md) (its Mac window, `swift run zephyr-island` or its MCP server), which checks each change and saves only the lines it touched; or by hand, then render the atlas: `ZEPHYR_ATLAS=<dir> swift test --filter AeoliaAtlas` writes the ground and roads, `python3 scripts/aeolia-atlas.py <dir>` draws `map.png` (relief, ground cover, water, roads by surface, bridges, landmarks and junction heights), `roads.png` (each road's profile against the ground) and `routes.png` (each route's profile with its segments).
 
 ### Regions
 
@@ -211,6 +212,7 @@ Status: observed
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, the harbours' basins dug 3.5 m deep to within a 9 m quay of their streets (the Promenade, North Bay), so the terraces front the water across a paved stone quay with bollards and ladders; quays on the low old shore beyond, none at a cliff's foot |
 | Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery, the Koppenberg a kerbless lane between hedges; each climb dressed as itself ([Classic climbs](climb-islands.md)) |
 | A tunnel under the col's ridge | built as an avalanche gallery on the south side |
+| The island editor: edit model, CLI and MCP server | built ([Island editor](island-editor.md)) |
 
 ## Rules
 
@@ -253,6 +255,7 @@ Status: observed
 
 - The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29)
 - Walls stay at 14% at most. (confirmed by Douwe, 2026-12-29)
+- The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -278,7 +281,7 @@ Status: observed
 
 ## Open questions
 
-- The design is hand-edited JSON with the atlas to check it; is a visual editor worth building? Owner: Douwe.
+- None open.
 
 ## Implementations
 

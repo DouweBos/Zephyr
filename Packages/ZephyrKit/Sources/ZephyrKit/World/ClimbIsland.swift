@@ -1,7 +1,7 @@
 import Foundation
 
 /// How a climb island's bridge crosses the sea from Aeolia.
-nonisolated public enum BridgeKind: String, Sendable, CaseIterable {
+nonisolated public enum BridgeKind: String, Sendable, CaseIterable, Decodable {
   /// Stone arches on tall piers off the cliffs.
   case viaduct
   /// A deck hung from cables off two tall pylons.
@@ -62,17 +62,17 @@ nonisolated public struct ClimbIsland: Sendable, Identifiable {
     var fadesBehind = true
   }
 
-  /// The islands and their bridges, at the bridgeheads `spec/composites/aeolia-world-design.md` reserves.
-  static let placements = [
-    Placement(id: "ventoux-bedoin", bridgehead: "east-bay", bridge: .viaduct, bridgeName: "Vent Viaduct",
-              foot: (13.6, 7.0), heading: 20, footElevationM: nil),
-    Placement(id: "alpe-dhuez", bridgehead: "east-cross", bridge: .cableStayed, bridgeName: "Oisans Bridge",
-              foot: (15.4, -2.6), heading: -10, footElevationM: 140),
-    Placement(id: "stelvio-prato", bridgehead: "north-bay", bridge: .girder, bridgeName: "North Bay Bridge",
-              foot: (-1.2, 13.2), heading: 90, footElevationM: 18),
-    Placement(id: "koppenberg", bridgehead: "saltpans", bridge: .causeway, bridgeName: "Saltpans Causeway",
-              foot: (-9.0, -10.6), heading: -150, footElevationM: nil),
-  ]
+  /// The islands and their bridges, at the bridgeheads `spec/composites/aeolia-world-design.md` reserves, as the
+  /// design lays them out (`aeolia.json`'s `bridges`).
+  static let placements = placements(AeoliaDesign.aeolia)
+
+  static func placements(_ design: AeoliaDesign) -> [Placement] {
+    design.bridges.compactMap { b in
+      guard b.foot.count == 2 else { return nil }
+      return Placement(id: b.island, bridgehead: b.bridgehead, bridge: b.kind, bridgeName: b.name, foot: (b.foot[0], b.foot[1]),
+                       heading: b.heading, footElevationM: b.footElevation)
+    }
+  }
 
   public static let all: [ClimbIsland] = placements.compactMap { p in
     ClimbData.load(p.id).map { ClimbIsland(p, climb: $0) }

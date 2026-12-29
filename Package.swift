@@ -19,6 +19,7 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "ZephyrKit", targets: ["ZephyrKit"]),
+    .executable(name: "zephyr-island", targets: ["zephyr-island"]),
   ],
   targets: [
     .target(
@@ -33,6 +34,11 @@ let package = Package(
       path: "Packages/ZephyrKit/Tests/ZephyrKitTests",
       swiftSettings: swiftSettings
     ),
+    .target(name: "ZephyrIsland", dependencies: ["ZephyrKit"], path: "Packages/ZephyrKit/Sources/ZephyrIsland", swiftSettings: swiftSettings),
+    .executableTarget(name: "zephyr-island", dependencies: ["ZephyrIsland"], path: "Packages/ZephyrKit/Sources/zephyr-island",
+                      swiftSettings: swiftSettings),
+    .testTarget(name: "ZephyrIslandTests", dependencies: ["ZephyrIsland", "zephyr-island"], path: "Packages/ZephyrKit/Tests/ZephyrIslandTests",
+                swiftSettings: swiftSettings),
   ],
   swiftLanguageModes: [.v5]
 )

@@ -602,5 +602,17 @@
     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.2, -9.15], "heading": 0.7},
     {"kind": "boat", "name": "North Bay boat", "moored": [-0.9, 8.35], "heading": 2.0},
     {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4}
+  ],
+  "bridges": [
+    {"island": "ventoux-bedoin", "bridgehead": "east-bay", "kind": "viaduct", "name": "Vent Viaduct", "foot": [13.6, 7.0], "heading": 20},
+    {
+      "island": "alpe-dhuez", "bridgehead": "east-cross", "kind": "cableStayed", "name": "Oisans Bridge", "foot": [15.4, -2.6],
+      "heading": -10, "footElevation": 140
+    },
+    {
+      "island": "stelvio-prato", "bridgehead": "north-bay", "kind": "girder", "name": "North Bay Bridge", "foot": [-1.2, 13.2],
+      "heading": 90, "footElevation": 18
+    },
+    {"island": "koppenberg", "bridgehead": "saltpans", "kind": "causeway", "name": "Saltpans Causeway", "foot": [-9.0, -10.6], "heading": -150}
   ]
 }

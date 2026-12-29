@@ -63,6 +63,24 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 - Keep `swift build && swift test` at the repository root green, along with the app's build and tests. Its `Package.swift` and the root one must keep the same targets and settings.
 - Fix bugs found through the app in ZephyrKit, not around them in the app.
 
+## Island editor
+
+Aeolia's design (`Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`) is edited through `zephyr-island` ([spec](spec/composites/island-editor.md)): every edit is a CLI command and an MCP tool, validated (roads joined and on land, grades, routes resolving, climbs intact, landmarks clear) and saved with only its own lines changed. Prefer it to hand-editing the JSON.
+
+```sh
+swift build -c release --product zephyr-island          # once; then .build/release/zephyr-island, about half a second a call
+.build/release/zephyr-island help [<command>]            # the commands, or one's arguments as a JSON schema
+.build/release/zephyr-island summary                     # counts, routes and problems: start here
+.build/release/zephyr-island move-road-point road=Ridgeway index=0 x=-3.25 y=1.35
+.build/release/zephyr-island render out=/tmp/map.png 'center=[-3,0.6]' span=3   # a PNG to look at
+.build/release/zephyr-island validate                    # exit 3 when it finds errors
+```
+
+- Arguments are `key=value` (values parsed as JSON where they can be) or `--args '<json>'`. Edits save at once; `--dry-run` saves nothing, `undo` and `redo` work between runs, `--design <file>` edits another copy (default: the repository's file).
+- MCP (stdio): register with `claude mcp add zephyr-island -- <repo>/.build/release/zephyr-island mcp --design <repo>/Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`. Its `render` tool returns the map as an image.
+- `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design (`TEST_RUNNER_ZEPHYR_AEOLIA_DESIGN` for xcodebuild's tests), to render an edited copy without touching the shipped file.
+- Experiment on a copy under `/tmp` and keep edits to the real design to deliberate ones.
+
 ## ZephyrAuth
 
 `Packages/ZephyrAuth` wraps Clerk (`ClerkKit`) behind `AccountAuthenticating`, modeled on Argus's ArgusAuth. Nothing else imports Clerk. The publishable key comes from the Worker's `/api/config` unless `ZEPHYR_CLERK_PUBLISHABLE_KEY` is set in the xcconfig.

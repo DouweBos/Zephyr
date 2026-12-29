@@ -35,6 +35,8 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     /// Share of the ground that's woodland, before clumping.
     let forest: Double
     var polygon: [[Double]] = []
+    /// Its say where it overlaps others: land cover painted over a region outweighs it.
+    var weight = 1.0
   }
 
   /// A crest the ground rises to: heights along a line, falling away at `slope` metres per kilometre either side.
@@ -92,7 +94,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
 
     let name: String
     let from: String
-    let to: String
+    var to: String
     /// x, y, then optionally the corner's radius in metres (0 for the road's own) and a height to pin there.
     let path: [[Double]]
     var radius = 200.0
@@ -166,6 +168,18 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     var side: Double?
   }
 
+  /// A climb island's bridge: which junction it leaves from, where the climb's foot lies (km) and which way it sets off
+  /// (degrees counter-clockwise from east, away from the bridge).
+  struct BridgePlan: Decodable, Sendable {
+    let island: String
+    let bridgehead: String
+    let kind: BridgeKind
+    let name: String
+    let foot: [Double]
+    let heading: Double
+    var footElevation: Double?
+  }
+
   let coast: [CoastPoint]
   let `default`: Region
   let regions: [Region]
@@ -176,7 +190,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   /// Open ground in the woods, km: x, y, radius.
   let clearings: [[Double]]
   let junctions: [JunctionPlan]
-  let roads: [RoadPlan]
+  var roads: [RoadPlan]
   /// Junction, paving and metres along each road out of it.
   let centres: [[String]]
   /// Junction and town kind.
@@ -184,9 +198,11 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   /// Streets terraced end to end beyond the town cores, like the Promenade's sea front.
   let streets: [Town.Street]
   let landmarks: [LandmarkPlan]
+  let bridges: [BridgePlan]
 
   enum CodingKeys: String, CodingKey {
-    case coast, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks
+    case coast, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks,
+         bridges
   }
 
   init(from decoder: Decoder) throws {
@@ -204,6 +220,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     towns = try c.decode([[String]].self, forKey: .towns)
     streets = try c.decodeIfPresent([Town.Street].self, forKey: .streets) ?? []
     landmarks = try c.decode([LandmarkPlan].self, forKey: .landmarks)
+    bridges = try c.decodeIfPresent([BridgePlan].self, forKey: .bridges) ?? []
     // Centres mix names and numbers: [junction, surface, metres].
     var rows: [[String]] = []
     var list = try c.nestedUnkeyedContainer(forKey: .centres)
@@ -214,18 +231,27 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     centres = rows
   }
 
-  /// The island as shipped; a broken file is a build error, so it fails loudly in tests.
+  /// The island as shipped, or the file `ZEPHYR_AEOLIA_DESIGN` names (the island editor's renders); a broken file is a
+  /// build error, so it fails loudly in tests.
   static let aeolia: AeoliaDesign = {
-    guard let url = Bundle.module.url(forResource: "aeolia", withExtension: "json", subdirectory: "Aeolia"),
-          let data = try? Data(contentsOf: url) else { fatalError("aeolia.json is missing from ZephyrKit's resources") }
+    guard let url = sourceURL, let data = try? Data(contentsOf: url) else {
+      fatalError("aeolia.json is missing from ZephyrKit's resources")
+    }
     do { return try JSONDecoder().decode(AeoliaDesign.self, from: data) } catch {
       fatalError("aeolia.json doesn't decode: \(error)")
     }
   }()
+
+  /// Where `aeolia` is read from.
+  static var sourceURL: URL? {
+    ProcessInfo.processInfo.environment["ZEPHYR_AEOLIA_DESIGN"].map { URL(fileURLWithPath: $0) } ?? bundledURL
+  }
+
+  static var bundledURL: URL? { Bundle.module.url(forResource: "aeolia", withExtension: "json", subdirectory: "Aeolia") }
 }
 
 nonisolated extension AeoliaDesign.Region {
-  enum CodingKeys: String, CodingKey { case name, biome, base, relief, scale, forest, polygon }
+  enum CodingKeys: String, CodingKey { case name, biome, base, relief, scale, forest, polygon, weight }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
@@ -235,5 +261,6 @@ nonisolated extension AeoliaDesign.Region {
     scale = try c.decode(Double.self, forKey: .scale)
     forest = try c.decode(Double.self, forKey: .forest)
     polygon = try c.decodeIfPresent([[Double]].self, forKey: .polygon) ?? []
+    weight = try c.decodeIfPresent(Double.self, forKey: .weight) ?? 1
   }
 }

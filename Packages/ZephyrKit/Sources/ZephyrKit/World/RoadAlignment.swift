@@ -94,9 +94,10 @@ nonisolated extension RoadBuilder {
   /// The road's height: the ground smoothed, plus any lift (a dyke's), pulled to its pinned heights near them, and
   /// held under `maxGrade`.
   static func profile(_ line: [(Double, Double)], pins: [(Int, Double)], lift: Double = 0,
-                      maxGrade: Double = RoadBuilder.maxGrade, smoothing: Int = RoadBuilder.smoothing) -> [Double] {
+                      maxGrade: Double = RoadBuilder.maxGrade, smoothing: Int = RoadBuilder.smoothing,
+                      land: AeoliaLand = .shared) -> [Double] {
     let n = line.count
-    let ground = line.map { max(2.5, IslandTerrain.height(x: $0.0, y: $0.1)) + lift }
+    let ground = line.map { max(2.5, land.height(x: $0.0, y: $0.1)) + lift }
     var h = Route.smooth(ground, radius: smoothing, wrapping: false)
     let total = Double(n - 1) * Route.spacing
     // Each pin pulls the road to its height, fading out over 400 m (or half the way to the next pin).

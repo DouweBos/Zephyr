@@ -126,6 +126,7 @@ Close gaps continuously:
 - [Garage](composites/garage.md)
 - [Achievements and levels](composites/achievements.md)
 - [Aeolia world design](composites/aeolia-world-design.md)
+- [Island editor](composites/island-editor.md)
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
 - [Connections screen](composites/connections-screen.md)

@@ -1,0 +1,44 @@
+@@ -244,7 +244,8 @@
+     {"id": "east-cross", "name": "East Cross", "x": 8.3, "y": -1.0},
+     {"id": "lighthouse", "name": "Lighthouse Point", "x": 6.0, "y": -6.6},
+     {"id": "vintners-cross", "name": "Vintner's Cross", "x": 4.3, "y": -4.9},
+-    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2}
++    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2},
++    {"id": "hawthorn-farm", "name": "Hawthorn Farm", "x": -2.55, "y": 0.75}
+   ],
+   "roads": [
+     {
+@@ -383,7 +384,7 @@
+       "name": "Ridgeway",
+       "from": "hawthorn",
+       "to": "beacon",
+-      "path": [[-3.1, 1.4], [-2.7, 2.6], [-2.4, 3.6], [-1.2, 4.25], [0.3, 4.75]],
++      "path": [[-3.25, 1.35], [-2.7, 2.6], [-2.4, 3.6], [-1.2, 4.25], [0.3, 4.75]],
+       "radius": 180,
+       "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]]
+     },
+@@ -553,6 +554,14 @@
+       "from": "fort-hill",
+       "to": "havenmouth",
+       "path": [[0.75, -7.85], [0.35, -8.1]],
++      "radius": 80
++    },
++    {
++      "name": "Farm Lane",
++      "class": "lane",
++      "from": "hawthorn",
++      "to": "hawthorn-farm",
++      "path": [[-3, 0.55]],
+       "radius": 80
+     }
+   ],
+@@ -601,7 +610,8 @@
+     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.5, -9.08], "heading": 1.9},
+     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.2, -9.15], "heading": 0.7},
+     {"kind": "boat", "name": "North Bay boat", "moored": [-0.9, 8.35], "heading": 2.0},
+-    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4}
++    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4},
++    {"kind": "windmill", "name": "Hawthorn mill", "point": [-2.75, 0.95], "heading": 0}
+   ],
+   "bridges": [
+     {"island": "ventoux-bedoin", "bridgehead": "east-bay", "kind": "viaduct", "name": "Vent Viaduct", "foot": [13.6, 7.0], "heading": 20},

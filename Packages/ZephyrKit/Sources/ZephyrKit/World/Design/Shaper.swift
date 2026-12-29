@@ -21,12 +21,12 @@ nonisolated struct Shaper: Sendable {
 
   /// The regions' numbers laid out flat, so the hot loop copies nothing that's reference counted.
   struct Flat: Sendable {
-    let base: Double, relief: Double, scale: Double, forest: Double, detail: Double, biome: Int
+    let base: Double, relief: Double, scale: Double, forest: Double, detail: Double, biome: Int, weight: Double
   }
 
   func flatRegions() -> [Flat] {
     regions.map { Flat(base: $0.plan.base, relief: $0.plan.relief, scale: $0.plan.scale * 1000, forest: $0.plan.forest,
-                       detail: Self.detail[$0.plan.biome] ?? 2, biome: $0.biome) }
+                       detail: Self.detail[$0.plan.biome] ?? 2, biome: $0.biome, weight: $0.plan.weight) }
   }
 
   func cell(_ x: Double, _ y: Double, into out: UnsafeMutablePointer<Float>, flat: [Flat], shapes: [Polygon]) {
@@ -36,9 +36,9 @@ nonisolated struct Shaper: Sendable {
     flat.withUnsafeBufferPointer { flat in
       for k in 0..<flat.count {
         let d = shapes[k].distance(x, y, beyond: Self.regionBlend * 2)
-        let w = smoothstep(-Self.regionBlend, Self.regionBlend, d)
-        guard w > 0 else { continue }
         let r = flat[k]
+        let w = smoothstep(-Self.regionBlend, Self.regionBlend, d) * r.weight
+        guard w > 0 else { continue }
         let roll = Noise.fbm(x / r.scale, y / r.scale, octaves: 4, seed: seed &+ 1 &+ UInt64(k)) * 0.5 + 0.5
         h += w * (r.base + r.relief * roll)
         detail += w * r.detail

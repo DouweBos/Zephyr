@@ -66,7 +66,7 @@ nonisolated enum RoadBuilder {
   /// Bridges clear rivers by this much and canals by a little less, metres.
   static let riverClearance = 3.0, canalClearance = 1.8
 
-  static func junctions(_ design: AeoliaDesign = .aeolia) -> [Junction] {
+  static func junctions(_ design: AeoliaDesign = .aeolia, land: AeoliaLand = .shared) -> [Junction] {
     design.junctions.map { j in
       let x = j.x * 1000, y = j.y * 1000
       if let elevation = j.elevation { return Junction(id: j.id, name: j.name, x: x, y: y, elevationM: elevation) }
@@ -74,7 +74,7 @@ nonisolated enum RoadBuilder {
       var sum = 0.0, count = 0.0
       for dx in stride(from: -150.0, through: 150, by: 50) {
         for dy in stride(from: -150.0, through: 150, by: 50) {
-          sum += IslandTerrain.height(x: x + dx, y: y + dy)
+          sum += land.height(x: x + dx, y: y + dy)
           count += 1
         }
       }
@@ -82,9 +82,8 @@ nonisolated enum RoadBuilder {
     }
   }
 
-  static func roads(junctions: [Junction], design: AeoliaDesign = .aeolia) -> [Road] {
-    let byID = Dictionary(uniqueKeysWithValues: junctions.map { ($0.id, $0) })
-    let land = AeoliaLand.shared
+  static func roads(junctions: [Junction], design: AeoliaDesign = .aeolia, land: AeoliaLand = .shared) -> [Road] {
+    let byID = Dictionary(junctions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     return design.roads.enumerated().compactMap { index, plan in
       guard let a = byID[plan.from], let b = byID[plan.to] else { return nil }
       var corners = [Corner(x: a.x, y: a.y, radius: 0, pin: nil)]
@@ -109,7 +108,7 @@ nonisolated enum RoadBuilder {
       pins.append((line.count - 1, b.elevationM))
       let crossings = bridges(line, waters: land.waters)
       var heights = plan.grade == .steady ? steadyProfile(line, pins: pins)
-        : profile(line, pins: pins, lift: plan.lift, maxGrade: plan.maxGrade, smoothing: plan.smoothing)
+        : profile(line, pins: pins, lift: plan.lift, maxGrade: plan.maxGrade, smoothing: plan.smoothing, land: land)
       heights = clear(heights, over: crossings)
       let samples = zip(line, heights).map { RoadSample(x: $0.0.0, y: $0.0.1, elevationM: $0.1) }
       var road = Road(id: index, name: plan.name, from: plan.from, to: plan.to, samples: samples)
