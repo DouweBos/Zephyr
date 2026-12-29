@@ -129,6 +129,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Whites (fourth pass) | snow a softer white (painted at about 0.45 of the light, not 0.95) so its drifts, layers and shading read in a high sun | limewash and window frames the same, before their brushwork (observed) |
 | Climb palettes (rollout) | the Stelvio's snow walls and seracs' caps the terrain's snow white | Ventoux limestone houses under faded orange tiles; Alps granite and dark timber boards under slate; Flanders brick under red tiles |
 | Riders (rollout) | | kit flat and bold in its own colours with a faint sheen; skin flat with its tone; a sleek helmet hugging the head |
+| Light (fifth pass) | a warm sun and a cool violet-grey shade under a rich blue sky with a few fair-weather clouds; JOIN's grade (warm gain, S-curve, cool lift, vibrance, vignette) over everything (observed) | |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world

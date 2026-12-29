@@ -27,6 +27,8 @@ const float CLOUD_BASE = 1200.0;
 const float CLOUD_TOP = 3200.0;
 // The moon's light against the sun's.
 const float MOON = 0.0025;
+const float SKY_SATURATION = 0.45;
+const float SHADE_PALE = 0.5;
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -50,7 +52,8 @@ float density(vec3 p, float c, bool detail) {
 	}
 	vec2 uv = p.xz / 16000.0 + cloud_drift;
 	float weather = textureLod(cloud_noise, uv, foot - 4.95).r * 0.7 + textureLod(cloud_noise, uv * 3.7 + 0.37, foot - 3.06).r * 0.3;
-	float edge = 0.62 - c * 0.45;
+	// A clear sky (0.12) keeps a scattering of fair-weather clouds with plenty of blue between.
+	float edge = 0.66 - c * 0.49;
 	float cover = smoothstep(edge, edge + 0.25, weather);
 	if (cover <= 0.0) {
 		return 0.0;
@@ -145,6 +148,16 @@ vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	float twilight = smoothstep(0.1, -0.02, s.y) * smoothstep(-0.2, -0.06, s.y);
 	col *= mix(vec3(1.0), vec3(0.45, 0.72, 1.15), twilight * smoothstep(0.02, 0.45, v.y));
 	col += vec3(0.002, 0.004, 0.011) * night;
+	// Painted daylight: the air's blue richer than physics gives and leaning off green, for the eye; the light it
+	// fills the shade with (the cubemap) paler instead, so shadows read a cool violet-grey rather than navy.
+	float day_sky = smoothstep(0.02, 0.2, s.y);
+	float sky_luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	if (AT_CUBEMAP_PASS) {
+		col = mix(col, vec3(sky_luma) * vec3(1.0, 0.97, 1.02), SHADE_PALE * day_sky);
+	} else {
+		col *= mix(vec3(1.0), vec3(0.9, 0.96, 1.1), day_sky);
+		col = max(mix(vec3(sky_luma), col, 1.0 + SKY_SATURATION * day_sky), vec3(0.0));
+	}
 	// The clouds are lit by the sun or, once it's down, the moon, through the air's colour at their height.
 	vec3 sun_l = sun_light * adapt;
 	// Moonlight reads silver whatever the air does to it.

@@ -113,6 +113,7 @@ func _ready() -> void:
 			closeup = spec[0] if spec[0] in ["front", "profile", "portrait", "rear", "hands", "nape"] else "side"
 			closeup_rider = int(spec[1]) if spec.size() > 1 else 0
 	world_environment = Look.environment(self)
+	Stylized.vignette(self)
 	film = OS.get_environment("ZEPHYR_WORLD_FILM")
 	sun = Look.sun(self)
 	atmos = Atmos.new(world_environment, sun)
