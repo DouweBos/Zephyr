@@ -1,6 +1,6 @@
 # Ride engine
 
-A Rust engine for everything a ride needs: the world's design, the island editor's model, mesh building, the renderer, ride simulation and trainer logic. It builds natively into the Mac and iPhone apps, in-process, and to WebAssembly for [Zephyr for web](web-app.md), so the web can ride. It would replace Zephyr World's Godot renderer and the Swift world and ride code. Planned, not started: the work begins once the implementation agent's current queue is done.
+A Rust engine for everything a ride needs: the world's design, the island editor's model, mesh building, the renderer, ride simulation and trainer logic. It builds natively into the Mac and iPhone apps, in-process, and to WebAssembly for [Zephyr for web](web-app.md), so the web can ride. It would replace Zephyr World's Godot renderer and the Swift world and ride code. Started 2026-12-29 on the `ride-engine` branch.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -9,7 +9,14 @@ A Rust engine for everything a ride needs: the world's design, the island editor
 
 ### The decision
 
-Decided by Douwe on 2026-12-29: Zephyr for web will ride, through one Rust engine shared by every platform, in the shape JOIN Ride uses (a Rust `ride_core` on wgpu plus a `sim` crate). It is planned now and starts after the implementation agent's queue. (confirmed by @DouweBos (owner), 2026-12-29)
+Decided by Douwe on 2026-12-29: Zephyr for web will ride, through one Rust engine shared by every platform, in the shape JOIN Ride uses (a Rust `ride_core` on wgpu plus a `sim` crate).  (confirmed by @DouweBos (owner), 2026-12-29)
+
+Settled the same day (confirmed by @DouweBos (owner), 2026-12-29):
+
+- **Graphics:** wgpu, WebGPU first with WebGL2 as the fallback (wgpu's GL backend), as JOIN does: one codebase for both, and the core passes never depend on compute shaders.
+- **Custom, as JOIN:** our own renderer on wgpu, not Bevy or another engine.
+- **iPhone rides too:** the iPhone gets its own Zephyr Ride through the engine, not only the companion.
+- **Started now** in its own worktree (`ride-engine` branch), beside the implementation agent's queue.
 
 Planning stays in the TypeScript [backend](backend.md); this engine covers only what happens during a ride. The two meet at the catalog's expanded workout steps and the FIT file the ride records.
 
@@ -84,7 +91,7 @@ Status: proposed
 Status: proposed
 
 - **Mac:** the engine runs in Zephyr's process, replacing the `Zephyr World.app` helper.
-- **iPhone:** the engine embeds too, but the iPhone still doesn't render the world until that is decided separately.
+- **iPhone:** the engine embeds in-process and the iPhone rides on its own, with the world drawn on the phone; the companion stays for a Mac ride.
 - **Web:** Web Bluetooth only in Chromium browsers; on Safari the web plans and says to ride in the apps.
 
 ## Conformance
@@ -94,14 +101,12 @@ Status: proposed
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
 | Mac | Missing | Not started; Zephyr World (Godot) renders |
-| iPhone | Not applicable | Doesn't render the world |
+| iPhone | Missing | Not started; the iPhone is the companion today |
 | Web | Missing | Not started; the web plans only |
 
 ## Open questions
 
-- Is wgpu's WebGL2 fallback needed, or is WebGPU enough for the browsers riders use? Owner: Douwe.
-- Does the iPhone get its own ride once the engine is there, or stay the companion? Owner: Douwe.
-- Bevy as a base, or wgpu with our own renderer as JOIN did? The spike decides. Owner: the spike.
+- Which renderer features need a second path for WebGL2 (no compute shaders, fewer storage buffers), and which simply turn off there? The spike lists them. Owner: the spike.
 
 ## Implementations
 
