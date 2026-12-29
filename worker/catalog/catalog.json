@@ -2940,11 +2940,52 @@
     },
     {
       "category" : "test",
+      "family" : "test-durability",
+      "id" : "test-durability-compact",
+      "longRide" : true,
+      "name" : "Aerobic Durability Test",
+      "notation" : "wu15 5@60 12@!102 5@55 3x(5@105, 5@60) 12@!100 cd10",
+      "summary" : "Twelve minutes all out fresh, and again after riding that includes threshold work: how much you keep when tired.",
+      "test" : "aerobicDurability"
+    },
+    {
+      "category" : "test",
+      "family" : "test-durability",
+      "id" : "test-durability-short",
+      "longRide" : true,
+      "name" : "Aerobic Durability Test",
+      "notation" : "wu20 5@60 12@!102 10@55 3x(5@105, 5@60) 10@70 12@!100 cd10",
+      "summary" : "Twelve minutes all out fresh, and again after riding that includes threshold work: how much you keep when tired.",
+      "test" : "aerobicDurability"
+    },
+    {
+      "category" : "test",
+      "family" : "test-durability",
+      "id" : "test-durability-medium",
+      "longRide" : true,
+      "name" : "Aerobic Durability Test",
+      "notation" : "wu20 5@60 12@!102 10@55 20@70 3x(5@105, 5@60) 15@70 12@!100 cd10",
+      "summary" : "Twelve minutes all out fresh, and again after riding that includes threshold work: how much you keep when tired.",
+      "test" : "aerobicDurability"
+    },
+    {
+      "category" : "test",
+      "family" : "test-durability",
+      "id" : "test-durability-long",
+      "longRide" : true,
+      "name" : "Aerobic Durability Test",
+      "notation" : "wu20 5@60 12@!102 10@55 35@70 3x(5@105, 5@60) 20@70 12@!100 cd10",
+      "summary" : "Twelve minutes all out fresh, and again after riding that includes threshold work: how much you keep when tired.",
+      "test" : "aerobicDurability"
+    },
+    {
+      "category" : "test",
+      "family" : "test-durability",
       "id" : "test-durability",
       "longRide" : true,
       "name" : "Aerobic Durability Test",
       "notation" : "wu20 5@60 12@!102 10@55 50@70 3x(5@105, 5@60) 30@70 12@!100 cd10",
-      "summary" : "Twelve minutes all out fresh, and again after two hours that include threshold work: how much you keep when tired.",
+      "summary" : "Twelve minutes all out fresh, and again after riding that includes threshold work: how much you keep when tired.",
       "test" : "aerobicDurability"
     },
     {

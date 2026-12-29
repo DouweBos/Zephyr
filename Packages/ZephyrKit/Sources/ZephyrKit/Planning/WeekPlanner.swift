@@ -248,7 +248,7 @@ public enum WeekPlanner {
     position: CyclePosition, profile: AthleteProfile, test: FitnessTest?, max: Int, desired: Int, seed: Int, avoid: Set<String>,
     sprints: Bool = false
   ) -> WorkoutTemplate? {
-    if test == .aerobicDurability, let template = testTemplate(.aerobicDurability, max: max) { return template }
+    if test == .aerobicDurability, let template = DurabilityWork.template(for: profile, max: max) { return template }
     switch position.phase {
     case .recovery:
       return pick(.endurance, max: max, desired: desired, variant: .outdoor, seed: seed, avoid: avoid) { $0.intensityFactor() <= 0.70 }

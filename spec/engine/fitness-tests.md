@@ -13,7 +13,7 @@ Status: observed
 - 20-minute test: a primed warm-up then 20 minutes all out. FTP = 93% of it: 0.95 overestimates MLSS [E2] [E3] and riders hold it for 42–51 minutes, not an hour [E4] [E5].
 - Critical power test: 3 minutes all out, 20 minutes easy, then 12 minutes all out. CP from the two-point work–time line, `CP = (P12·720 − P3·180) / 540`; CP from two all-out efforts of 2–15 minutes is standard [E16]; FTP = 95% of CP, the same factor as the estimate from rides ([FTP estimation](ftp-estimation.md)): MLSS sits 5–11% below CP.
 - Anaerobic test: two 20 s efforts, a minute and five minutes, all out. Results: best 20 s, 1 min and 5 min (convention: Zephyr power-profile durations; not reviewed against a study).
-- Aerobic durability: 12 minutes all out fresh and again after two hours that include three 5-minute threshold efforts. Results: both, tired as a share of fresh, and the work before the tired effort in kJ/kg. The threshold efforts are there because work below CP usually costs under 5% [E13]; the fatiguing work must stay the same between tests [E12], and kJ/kg is how prior work is compared [E14].
+- Aerobic durability: 12 minutes all out fresh and again after riding that includes three 5-minute threshold efforts. The riding before the tired effort is sized per rider to 10–15 kJ/kg, aiming for 12.5: the power profile only drops after about 10 kJ/kg [E14], and 1000 kJ (about 13 kJ/kg for an amateur) cut 20-minute power by about 10% [E15]. The catalog holds the test at five lengths (one family, about 1 h 25 to 2 h 50); the week picks the one whose work before the tired effort, ridden at its targets with the rider's set FTP (or 3 W/kg when there's none), comes closest to 12.5 kJ/kg and fits the day. Results: both, tired as a share of fresh, and the work before the tired effort in kJ/kg. The threshold efforts are there because work below CP usually costs under 5% [E13]; the fatiguing work must stay the same between tests [E12], and kJ/kg is how prior work is compared [E14].
 - A drop under 3% is reported as within test noise: the test–retest CV is 2.9% [E8].
 - Anaerobic durability: 20 s efforts fresh and after 90 minutes. Results the same way. Sprint power drops most with prior work [E13]; the 90 minutes is convention: Zephyr.
 - FTP results show a typical error: ramp ±8%, 20-minute and critical power ±5% ("279 W ± 14"), from the individual error against lab markers [E1] [E4] [E7]; the ramp is wider as its factor depends on the protocol [E10].
@@ -33,7 +33,9 @@ Status: observed
 | FTP from CP | 0.95 × CP | [E6] and [FTP estimation](ftp-estimation.md) E8 E9: CP about 7 W above 95%-of-20-min FTP, MLSS 5–11% below CP |
 | Typical error | ramp ±8%, 20 min ±5%, CP ±5% | [E1] [E4] [E7]; ramp wider because peak power depends on the protocol [E10] |
 | Real change | ≥ 3% | [E8]: test–retest CV 2.9% |
-| Durability fresh/tired | 12 min after ~2 h with 3 × 5 min at 105%; 20 s after 90 min | [E12] [E13]: work above CP is what makes the tired effort drop; convention: Zephyr for the exact block |
+| Durability fresh/tired | 12 min after riding with 3 × 5 min at 105%; 20 s after 90 min | [E12] [E13]: work above CP is what makes the tired effort drop; convention: Zephyr for the exact block |
+| Aerobic durability prior work | 10–15 kJ/kg, aiming for 12.5 | [E14] [E15]; the 12.5 middle is a Zephyr convention |
+| FTP for sizing it | the rider's set FTP, else 3 W/kg | convention: Zephyr; the planner doesn't see the ride estimate |
 
 ## Rules
 
@@ -44,7 +46,7 @@ Status: observed
 - [Engine] Given a durability test with a drop under 3%, when it's read, then it's flagged as test noise, with the work before in kJ/kg. test `LibraryTests.swift#testsTurnPowerIntoResults`
 - [Engine] Given a ramp test, when the rider can't hold the step, then it moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Engine] Given an all-out step, when it plays, then the trainer is released. test `TestRideTests.swift#allOutStepsReleaseTheTrainer`
-- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. test `DurabilityWorkTests.swift#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `DurabilityWorkTests.swift#theWeekPlansTheRidersLength` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
