@@ -37,6 +37,10 @@ pub struct Targets {
     /// Ping-ponged each frame: one is read, the other written.
     pub history: [Target; 2],
     pub bloom: Vec<Target>,
+    /// Ambient occlusion at half the render size; `fresh` until it's first cleared.
+    pub ao: Target,
+    pub ao_size: (u32, u32),
+    pub fresh: bool,
 }
 
 impl Targets {
@@ -47,6 +51,7 @@ impl Targets {
             size = ((size.0 / 2).max(1), (size.1 / 2).max(1));
             bloom.push(target(device, &format!("bloom {i}"), size, HDR));
         }
+        let ao_size = ((render.0 / 2).max(1), (render.1 / 2).max(1));
         Self {
             render,
             output,
@@ -55,6 +60,9 @@ impl Targets {
             depth: target(device, "depth", render, DEPTH),
             history: [target(device, "history a", output, HDR), target(device, "history b", output, HDR)],
             bloom,
+            ao: target(device, "ao", ao_size, crate::ao::FORMAT),
+            ao_size,
+            fresh: true,
         }
     }
 }

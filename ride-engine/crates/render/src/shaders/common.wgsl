@@ -29,6 +29,7 @@ struct Globals {
 @group(0) @binding(6) var detail: texture_2d<f32>;
 @group(0) @binding(7) var linear_repeat: sampler;
 @group(0) @binding(8) var<uniform> land: vec4<f32>; // land cover's rect: x, z origin and size in metres
+@group(0) @binding(9) var ao_tex: texture_2d<f32>;  // last frame's ambient occlusion
 
 const PI: f32 = 3.14159265;
 
@@ -217,6 +218,12 @@ fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return mix(color, sky_color(vec3<f32>(dir.x, max(dir.y, 0.02), dir.z)), amount);
 }
 
+// Last frame's ambient occlusion where this point was then on screen.
+fn occlusion(before: vec4<f32>) -> f32 {
+    let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
+    return textureSampleLevel(ao_tex, linear_clamp, uv, 0.0).r;
+}
+
 // The whole surface: albedo lit by the stylized sun and the sky's fill, then hazed.
 fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> FragmentOut {
     var n = normalize(normal);
@@ -225,7 +232,7 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
     }
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
     let lit = albedo * (light.diffuse + fill) + light.specular;
     var out: FragmentOut;
     out.color = vec4<f32>(haze(lit, in.world), 1.0);

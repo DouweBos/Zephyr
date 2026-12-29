@@ -3,6 +3,7 @@
 //! A frame: the sun's two shadow cascades, the scene in HDR at the render scale with per-pixel motion, a temporal
 //! resolve that upsamples to the output (TAAU), bloom, then exposure, ACES and Zephyr World's grade.
 
+mod ao;
 pub mod mesh;
 mod post;
 pub mod scene;
@@ -56,6 +57,9 @@ pub struct Look {
     pub bloom: f32,
     pub bloom_threshold: f32,
     pub shadow_strength: f32,
+    pub ao_radius: f32,
+    pub ao_intensity: f32,
+    pub ao_power: f32,
 }
 
 impl Default for Look {
@@ -73,6 +77,10 @@ impl Default for Look {
             bloom: 0.06,
             bloom_threshold: 1.5,
             shadow_strength: 1.0,
+            // Zephyr World's SSAO.
+            ao_radius: 1.0,
+            ao_intensity: 3.4,
+            ao_power: 1.8,
         }
     }
 }
@@ -103,6 +111,7 @@ pub struct Renderer {
     detail: wgpu::TextureView,
     land: Land,
     post: post::Post,
+    ao: ao::Ao,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -147,6 +156,7 @@ impl Renderer {
                 layout_entry(6, texture(d2, float)),
                 layout_entry(7, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
                 layout_entry(8, uniform()),
+                layout_entry(9, texture(d2, float)),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -276,6 +286,7 @@ impl Renderer {
             detail: textures::detail(device, queue),
             land,
             post: post::Post::new(device, queue, format),
+            ao: ao::Ao::new(device),
             targets: None,
             frame: 0,
             current: 0,
@@ -324,6 +335,7 @@ impl Renderer {
                         wgpu::BindGroupEntry { binding: 6, resource: view(&self.detail) },
                         wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&self.linear_repeat) },
                         wgpu::BindGroupEntry { binding: 8, resource: self.land.rect.as_entire_binding() },
+                        wgpu::BindGroupEntry { binding: 9, resource: view(&self.targets.as_ref().unwrap().ao.view) },
                     ],
                 })
             })
@@ -337,6 +349,7 @@ impl Renderer {
         if self.targets.as_ref().map(|t| (t.render, t.output)) != Some((render, size)) {
             self.targets = Some(Targets::new(device, render, size));
             self.previous = None;
+            self.bind_group = None;
         }
         self.update_land(device, queue, scene);
         let bind_group = self.bind_group(device);
@@ -381,6 +394,10 @@ impl Renderer {
         }
 
         let mut encoder = device.create_command_encoder(&Default::default());
+        if let Some(t) = self.targets.as_mut().filter(|t| t.fresh) {
+            ao::Ao::clear(&mut encoder, &t.ao.view);
+            t.fresh = false;
+        }
         let draws = draws(scene, &self.identity);
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
@@ -419,7 +436,7 @@ impl Renderer {
                 color_attachments: &[attachment(&targets.color.view), attachment(&targets.motion.view)],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &targets.depth.view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
@@ -440,6 +457,18 @@ impl Renderer {
             }
         }
 
+        let view_projection = Mat4::from_translation(offset) * projection;
+        self.ao.run(
+            device,
+            queue,
+            &mut encoder,
+            view_projection,
+            &targets.depth.view,
+            targets.render,
+            &targets.ao.view,
+            targets.ao_size,
+            [look.ao_radius, look.ao_intensity, look.ao_power, (self.frame % 64) as f32],
+        );
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
