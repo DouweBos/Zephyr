@@ -1,0 +1,88 @@
+// Parity with ZephyrKit's events, plan side (Golden/EventsGoldenTests.swift).
+import { describe, it } from "vitest";
+import {
+  aeolia,
+  availability,
+  canJoin,
+  estimateEventLoad,
+  eventDistanceM,
+  eventIsHighIntensity,
+  type EventLoad,
+  eventLoadTSS,
+  eventNeedsRecovery,
+  eventOffers,
+  eventsOn,
+  type EventFit,
+  fitEvent,
+  isSummitFinish,
+  leaderWattsPerKg,
+  raceCategory,
+  raceIntensity,
+  warningMessage,
+} from "../src/index";
+import { expectParity, goldenContext, loadGolden } from "./support/golden";
+
+const loadFacts = (load: EventLoad | undefined) =>
+  load && {
+    ...load,
+    tss: eventLoadTSS(load),
+    needsRecovery: eventNeedsRecovery(load),
+    isHighIntensity: eventIsHighIntensity(load),
+  };
+
+const fitFacts = (fit: EventFit) => ({
+  eventID: fit.event.id,
+  load: loadFacts(fit.load),
+  verdict: fit.verdict,
+  warnings: fit.warnings.map((w) => ({ ...w, message: warningMessage(w) })),
+});
+
+describe("events parity", () => {
+  it("lays out every day's calendar", () => {
+    const file = loadGolden("events/schedule");
+    const ctx = goldenContext(file);
+    for (const c of file.cases) {
+      const planned = c.input.session ? { session: c.input.session, template: c.input.template } : undefined;
+      expectParity(eventsOn(ctx, aeolia, c.input.day, planned), c);
+    }
+  });
+
+  it("estimates what events cost", () => {
+    const file = loadGolden("events/loads");
+    const ctx = goldenContext(file);
+    for (const c of file.cases) {
+      if (c.name === "race curve") expectParity(c.input.minutes.map(raceIntensity), c);
+      else if (c.name === "categories") expectParity(c.input.riders.map(([ftp, kg]: number[]) => raceCategory(ftp!, kg!)), c);
+      else {
+        const { event, ftp, kg, time: at } = c.input;
+        expectParity(
+          {
+            load: loadFacts(estimateEventLoad(ctx, aeolia, event, ftp, kg)),
+            distanceM: eventDistanceM(aeolia, event),
+            leaderWattsPerKg: leaderWattsPerKg(event),
+            availability: availability(event, at),
+            canJoin: canJoin(event, at),
+            isSummitFinish: isSummitFinish(event),
+          },
+          c,
+        );
+      }
+    }
+  });
+
+  it("fits events to seeded plans and offers them", () => {
+    const file = loadGolden("events/offers");
+    const ctx = goldenContext(file);
+    for (const c of file.cases) {
+      const { now, sessions, tomorrow, planned, ftp, kg, limit } = c.input;
+      const events = eventsOn(ctx, aeolia, now, planned ?? undefined);
+      expectParity(
+        {
+          fits: events.map((e) => fitFacts(fitEvent(ctx, aeolia, e, sessions, tomorrow, ftp, kg))),
+          offers: eventOffers(ctx, aeolia, events, sessions, tomorrow, now, ftp, kg, limit).map(fitFacts),
+        },
+        c,
+      );
+    }
+  });
+});
