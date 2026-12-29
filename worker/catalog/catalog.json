@@ -2886,20 +2886,6 @@
     },
     {
       "category" : "torque",
-      "id" : "torque-tempo-lowcad-3x8",
-      "name" : "Low-Cadence Tempo 3×8",
-      "notation" : "wu15 3x(8@84r70, 4@60) cd10",
-      "summary" : "Tempo at 70 rpm."
-    },
-    {
-      "category" : "torque",
-      "id" : "torque-tempo-lowcad-5x5",
-      "name" : "Low-Cadence Tempo 5×5",
-      "notation" : "wu15 5x(5@84r70, 3@60) cd10",
-      "summary" : "Shorter tempo reps at 70 rpm."
-    },
-    {
-      "category" : "torque",
       "id" : "torque-long-ride",
       "longRide" : true,
       "name" : "Long Ride with Torque and Sprints",
