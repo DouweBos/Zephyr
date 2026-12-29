@@ -85,11 +85,17 @@ void vertex() {
 	float h = clamp(VERTEX.y / sway_height, 0.0, 1.0);
 	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + world.x * 0.05 + world.z * 0.03);
 	float reach = crown_cards ? h * (0.2 + 0.8 * COLOR.b * COLOR.b) : h * h;
-	vec2 bend = (vec2(sin(TIME * 1.9 + world.x * 0.4 + world.z * 0.3), cos(TIME * 1.6 + world.z * 0.35)) + wind.xy * 0.6) * gust * sway * reach * wind.z;
+	// Each plant its own phase and pace from where it stands: copies of one mesh share their cards' colours, and a row
+	// planted at an even spacing shares its world phase, so without this they sway and flutter in step. A hedge's
+	// segments keep the world phase so a run moves as one.
+	float seed = box.x > 0.0 ? 0.0 : leaf_hash(MODEL_MATRIX[3].xz);
+	float pace = 0.8 + 0.4 * seed;
+	float phase = seed * 6.2832;
+	vec2 bend = (vec2(sin(TIME * 1.9 * pace + phase + world.x * 0.4 + world.z * 0.3), cos(TIME * 1.6 * pace + phase * 1.7 + world.z * 0.35)) + wind.xy * 0.6) * gust * sway * reach * wind.z;
 	vec3 offset = vec3(bend.x, 0.0, bend.y);
 	if (crown_cards) {
-		// Leaves flutter on their own, each card at its own phase, the outermost most.
-		offset += vec3(0.3, 1.0, 0.3) * sin(TIME * 7.0 + COLOR.g * 40.0) * 0.025 * COLOR.b * wind.z;
+		// Leaves flutter on their own, each card at its own phase, the outermost most; mostly sideways, so crowns don't bob.
+		offset += vec3(0.6, 0.35, 0.6) * sin(TIME * 7.0 * pace + COLOR.g * 40.0 + phase * 13.0) * 0.025 * COLOR.b * wind.z;
 	}
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
 	// One rounded mass: a crown's cards face out from its middle (about 0.6 up the tree), a clump's lean up.
