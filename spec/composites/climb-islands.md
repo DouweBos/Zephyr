@@ -65,6 +65,7 @@ Status: observed
 
 - Signs, arches, the weather station and the pass sign are original designs; no real sign faces or brands.
 - The summit wind is scenery: weather's wind already never reaches the trainer.
+- Key buildings and props (the chapel, chalets and weather station first) move to modelled glTF assets kept in the repository and engine-neutral, so they carry over should Zephyr build its own engine. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -89,7 +90,7 @@ Status: observed
 
 ## Open questions
 
-- Modelled assets (Blender) for the chapel, chalets and weather station in Zephyr World, in place of the app's models? Owner: Douwe.
+None.
 
 ## Implementations
 

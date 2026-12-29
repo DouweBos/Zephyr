@@ -41,6 +41,7 @@ Status: observed
 - [Mac] [iPhone] Given the sign-in sheet, when it shows, then Apple, Google and email are offered. preview `Sign in`
 - [Mac] [iPhone] Given a rider signed in, when they sign out, then only their session ends and their local data leaves the device; other riders on the Mac stay signed in. test `RidersTests.swift#signingOutRemovesTheRidersDataFromTheMac` (observed)
 - [Mac] Given a rider signed in, when Add rider signs in another account, then both stay signed in, each with their own token. test `RidersTests.swift#addingARiderSignsThemInAndSwitchesToThem`, test `RiderRosterTests.swift#mockAccountsSignInBesideEachOtherWithTheirOwnTokens` (observed)
+- [Mac] [iPhone] Given a plan on this device and another already on the server, when the rider signs in, then Zephyr asks which one to keep rather than merging them. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -62,12 +63,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: asking which plan to keep (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: asking which plan to keep (decided 2026-12-29) |
 
 ## Open questions
 
-- Should signing in merge a local plan with one already on the server, or ask? Owner: Douwe.
+None.
 
 ## Implementations
 

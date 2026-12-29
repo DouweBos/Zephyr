@@ -53,6 +53,11 @@ Status: observed
 - [Engine] Given any imported workout, when it's saved, then it opens in the builder at the same length and rides with a load like a built one. test `WorkoutImportTests.swift#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`
 - [Engine] Given broken, empty, damaged, cut-short, running, activity and unknown files, when they're imported, then each is refused with its own sentence. test `WorkoutImportTests.swift#badFilesSayWhatsWrong`
 - [Engine] Given a file without a telling extension, when it's imported, then its first bytes say what it is. test `WorkoutImportTests.swift#filesAreKnownByContentWhenTheExtensionSaysNothing`
+- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- FIT heart-rate steps stay free rather than ERG at an expected power. (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -70,8 +75,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- A mid-workout ramp is written as a warm-up or cool-down ramp, so it's named that way in the step list and ignored for the workout's category; add a general ramp to the notation? Owner: Douwe.
-- Should FIT heart-rate steps ride in ERG at the expected power instead of free? Owner: Douwe.
+None.
 
 ## Implementations
 

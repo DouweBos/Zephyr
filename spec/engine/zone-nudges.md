@@ -35,6 +35,8 @@ Status: observed
 | Kinds kept per rotation | at least two, when the phase has two | [E4] [E5]: threshold-only or high-intensity-free blocks did worst |
 | Weekly load and quality-session count | unchanged by nudges | [E2] [E9]: dose drives adaptation; [E7] [E8]: about 2–3 hard sessions a week |
 | "This block" | until the current four-week block ends | convention: Zephyr ([Periodization](periodization.md)) |
+| "Much more VO2max" cap, recreational riders | +1 (planned) | [E1] [E2] |
+| Harder nudges paused after a tired day | 3 days (planned) | unreviewed |
 
 ## Rules
 
@@ -51,6 +53,9 @@ Status: observed
 - [Engine] Given a nudge applied mid-week, when the plan is regenerated, then days before today are unchanged and only later days differ. test `ZoneNudgeTests.swift#applyingANudgeReplansOnlyForward`
 - [Engine] Given nudges, when the profile syncs, then they round-trip and profiles without them decode. test `ZoneNudgeTests.swift#biasSyncsWithTheProfileAndOldProfilesDecode`
 - [Engine] Given steps past the range, when they're set, then they clamp, and intensity only applies to the interval focuses. test `ZoneNudgeTests.swift#stepsAreBounded`
+- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -80,10 +85,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Cap "much more VO2max" (+2) for recreational riders, since polarized's VO2max edge shows only in highly trained athletes and short blocks [E1] [E2]? Owner: Douwe.
-- Should "VO2max to none" keep at least one VO2max session a block, as the hardest work lost most in [E4] [E5]? Owner: Douwe.
 - Small target offsets within a category (for example ±2% a step), instead of picking harder or easier workouts: they'd also need the ride, ERG and Garmin and Zwift export to carry the offset. Owner: Douwe.
-- Should readiness or tired check-ins pause harder nudges for a few days, rather than only easing today ([Replanning](replanning.md))? Owner: Douwe.
 
 ## Implementations
 

@@ -44,6 +44,7 @@ Status: observed
 - [Mac] [iPhone] Given the plan toggle on, when the plan changes (a re-plan, a swap, a sync) or the user taps Send the next 7 days, then the intervals.icu calendar holds exactly the planned rides from today through the sixth day after, in Zephyr's watts: changed ones updated in place, dropped ones removed, the rider's own entries untouched; a week that hasn't changed isn't sent again. test `IntervalsConnectionTests.swift#anUnchangedWeekIsNotSentAgain`
 - [Mac] [iPhone] Given the plan toggle, when it's set, then it's kept for this rider only. test `IntervalsConnectionTests.swift#theOptInIsKeptPerRider`
 - [Mac] [iPhone] Given intervals.icu connected, when rides import, then rides other devices sent it come in as summaries; Strava-sourced ones (intervals.icu doesn't share them) and Zephyr's own uploads are skipped, and a ride already here from another service is kept once. test `TodayTests.swift#importAddsNewRidesOnce`
+- [Mac] [iPhone] Given connected workout destinations, when the plan is replanned, then the changed workouts are sent to them automatically. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -66,15 +67,13 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      | Reached from Settings |
+| Mac | Leads | Not built yet: sending after every replan (decided 2026-12-29) |
+| iPhone | Leads | Reached from Settings; not built yet: sending after every replan (decided 2026-12-29) |
 
 ## Open questions
 
 - intervals.icu: should the plan toggle default to on once connected? Owner: Douwe.
 - intervals.icu: should rides finished before connecting be backfilled? Today only rides finished after connecting go up. Owner: Douwe.
-
-- Should sending workouts run automatically after every re-plan? Owner: Douwe.
 
 ## Implementations
 

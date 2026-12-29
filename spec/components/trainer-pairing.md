@@ -47,6 +47,8 @@ Status: observed
 - [Mac] [iPhone] Given a power meter and a trainer, when a ride records, then its power, load and compliance come from the source the roles name, ERG targets are power-matched to the meter, and a meter dropout falls back to the trainer within 3 s (see [Power match and sensors](../engine/power-match.md)). test `SensorRideTests.swift#powerMatchHoldsThePowerMeterOnTheErgTarget`
 - [Mac] [iPhone] Given a ride with a power meter, when it's saved, then the activity and its FIT file name the power source. test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
 - [Mac] [iPhone] Given a connected trainer that offers Tacx's FE-C over BLE service (a Tacx NEO), when a ride sends a road feel, then it's written to the FE-C write characteristic (without response where allowed) only when it changes; trainers without that service get nothing and feel the surface through FTMS Crr. no coverage: needs a NEO; the bytes are proved by `RoadFeelTests.swift#tacxRoadFeelEncodesPageFC`
+- [Mac] [iPhone] Given a trainer with road feel, when the card shows, then it says "Road feel" and offers a strength setting, as Zwift and Tacx's app do. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a trainer and sensors paired before, when Zephyr starts and they're in range, then it connects to them again on its own. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -55,6 +57,7 @@ Status: observed
 - [Mac] [iPhone] Given found devices, when the user taps one, then it connects in its role: an FTMS device is the trainer (most also offer Cycling Power), a Cycling Power device the power meter, a CSC device the cadence sensor, a strap supplies heart rate. preview `Trainer pairing, sensors`
 - [Mac] [iPhone] Given a power meter beside the trainer, when the user turns off "Use the power meter for ride power", then the trainer's power is recorded and ERG targets go back to the workout's, and the choice is kept for the rider's next ride. test `SensorRideTests.swift#powerMatchHoldsThePowerMeterOnTheErgTarget` (observed)
 - [Mac] Given a Mac several riders share, when another rider takes it, then the previous rider's own sensors let go and this rider's connect again, unless this rider turned on "Use any connected sensors". test `RidersTests.swift#eachRidersOwnSensorsComeAndGoWithThemAndTheTrainerStays`, preview `Rider sensors` (observed)
+- [Mac] [iPhone] Given a paired power meter, when the rider chooses Calibrate on the card, then the meter runs its zero-offset calibration and the card shows the result. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -68,14 +71,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: road feel, auto-connect, zero-offset calibration (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: road feel, auto-connect, zero-offset calibration (decided 2026-12-29) |
 
 ## Open questions
 
-- Should the card say "Road feel" when the trainer has it, and offer a strength setting as Zwift and Tacx's app do? Owner: Douwe.
-- Should Zephyr remember and auto-connect the last trainer and sensors? Owner: Douwe.
-- Should a power meter's own calibration (zero offset) be offered from the card, as head units do? Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -50,6 +50,10 @@ Status: observed
 - [Mac] [iPhone] Given a ramp test, when power stays under 85% of the step for 15 s or cadence under 50 rpm for 10 s, then the ride moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap, and flagged as noise when within 3% of the current FTP. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 
+### Decided
+
+- An indoor ride doesn't keep running in the background on iPhone. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -79,7 +83,7 @@ Status: observed
 
 ## Open questions
 
-- Should the ride keep running in the background on iPhone with a Live Activity? Owner: Douwe.
+None.
 
 ## Implementations
 

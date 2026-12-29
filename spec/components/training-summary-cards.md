@@ -33,6 +33,7 @@ Status: observed
 - [Mac] [iPhone] Given history, when the totals card shows, then every total and the streak show. preview `Totals`
 - [Mac] [iPhone] Given rides, when time in zones shows, then each zone's bar is its share of the time. preview `Time in zones`
 - [Mac] [iPhone] Given records, when new bests show, then each duration, its watts and its gain show. preview `Records`
+- [Mac] [iPhone] Given rides with heart rate, when time in zones shows, then heart-rate zones show beside the power zones, and alone for rides without power ([Training summary](../engine/training-summary.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -52,12 +53,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: heart-rate time in zones (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: heart-rate time in zones (decided 2026-12-29) |
 
 ## Open questions
 
-- Heart-rate time in zones for rides without power? Owner: Douwe.
+None.
 
 ## Implementations
 

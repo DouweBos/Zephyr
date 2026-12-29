@@ -50,6 +50,7 @@ Status: observed
 - [iPhone] Given the Mac's saved ride earned a level or a badge, when the phone reads the finished ride, then the companion leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up`; renders to `build/snapshots/progression/remote-level-up-iphone`
 - [Mac] [iPhone] Given every achievement, when it's read, then none rewards riding more days in a row, more hours or harder than planned. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`, test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
 - [Mac] [iPhone] Given VoiceOver, when a tile, seal or the level card is read, then it says its title, whether it's earned (and how often or how far along) and how to earn it. preview `Achievement tiles`
+- [iPhone] Given a level or badge earned on a ride while Zephyr was closed on the phone, when the ride finishes, then the phone shows it as a notification. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -72,11 +73,9 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Level card, page, in-ride toast, ride moment |
-| iPhone   | Leads      | Level card, page, companion toast |
+| iPhone | Leads | Level card, page, companion toast; not built yet: the phone notification (decided 2026-12-29) |
 
 ## Open questions
-
-- Should the toast show on the phone outside the companion (a notification) when the ride finished while the app was closed? Owner: Douwe.
 
 ### Decided
 

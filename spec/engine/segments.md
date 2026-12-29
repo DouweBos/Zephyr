@@ -46,6 +46,11 @@ Status: observed
 - [Engine] Given a route and a place on it, when the next segment is asked for, then it's the first start line ahead, and round a loop past the last one the first comes round again. test `RideRemoteTests.swift#theNextSegmentComesRoundALoop` (observed)
 - [Engine] Given an easy workout with sprints, when routes are suggested, then the top route starts it where its sprints land on sprint segments. test `RouteSuggestionTests.swift#sprintSessionsPutTheirSprintsOnSprintSegments`
 
+### Decided
+
+- No server-side leaderboard: personal records travel with the activities that carry them. (confirmed by Douwe, 2026-12-29)
+- Strava segments are dropped; Zephyr times its own ([Route import](route-import.md)). (confirmed by Douwe, 2026-12-29)
+
 ## Evidence
 
 Status: observed
@@ -60,8 +65,7 @@ Disagreements and gaps: segments are a game convention, not a training model; no
 
 ## Open questions
 
-- Sync personal records across devices beyond the activities that carry them (a server-side leaderboard)? Owner: Douwe.
-- Strava segments beside Zephyr's own: held by Strava's API terms (2026-12-29); see [Route import](route-import.md), Open questions. Owner: Douwe.
+None.
 
 ## Implementations
 

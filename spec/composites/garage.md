@@ -46,6 +46,8 @@ Status: observed
 - [Mac] [iPhone] Given the rider's level, when the Garage shows, then the choices above it are locked with the level that unlocks them, the worn ones stay choosable, and the unlocks row says how many are open and what's next. preview `Garage options, level 4`, preview `Swatch picker`, test `ProgressionAppTests.swift#theGarageUnlocksRender`, test `ProgressionAppTests.swift#levelsLockGarageChoicesUntilTheyreReached`; renders to `build/snapshots/progression/garage-options-level-4` (observed)
 - [Mac] [iPhone] Given the standard look, when levels are read, then all of it is open at level 1. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree` (observed)
 - [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
+- [Mac] Given Zephyr World is available, when the Garage shows, then its stage is rendered in Zephyr World with the printed design, sponsor and rim depth, the RealityKit turntable staying for the iPhone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given any body, when the Garage shows, then hair style is a choice of its own, a card per style. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 
 ### Decided
@@ -72,13 +74,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Route picker card and Settings |
-| iPhone   | Leads      | Settings |
+| Mac | Leads | Route picker card and Settings; not built yet: the stage in Zephyr World, hair styles (decided 2026-12-29) |
+| iPhone | Leads | Settings; not built yet: the stage in Zephyr World, hair styles (decided 2026-12-29) |
 
 ## Open questions
 
-- Hair styles: each body's crop is baked into it (short crops on the men, a ponytail on the woman), so style isn't a choice yet; add cards per style to every body? Owner: Douwe.
-- The stage is a RealityKit turntable of the code-built rider, so it shows colours but not the printed design, sponsor or rim depth that Zephyr World adds. Render the Garage in Zephyr World on the Mac instead (a second renderer instance for a turntable)? Owner: Douwe.
+None.
 
 ## Implementations
 

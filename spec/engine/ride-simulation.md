@@ -121,6 +121,8 @@ Status: observed
 | Standing on climbs | from 5%; bouts 6–20 s every 40–22 s, longest and most often at 12%; 0.7 s to rise or sit | [E24] [E25] [E27]; values convention: Zephyr |
 | Sprint posture | up at 1.5× the 30 s average and ≥ 150% FTP over 50 rpm; down under 1.2× or 120% FTP; 0.35 s to rise | [E25] [E26]; ratios convention: Zephyr |
 | Cornering lean | atan(v²/(g·r)), r over ±6 m, at most 35°, 0.35 s time constant | formula [E33]; cap and time constant convention: Zephyr |
+| Big-jump handover | +1 s per 50 W of jump, up to 10 s (planned) | [E37] for the 10 s; unreviewed for the scaling |
+| Pace partner's longest wait | 45 s (planned) | unreviewed; no study [E36] |
 
 ## Rules
 
@@ -233,6 +235,10 @@ Status: observed
 - [Engine] Given a bridge deck, when the ground under it is read, then it's still the sea; under a causeway it's the road. test `ClimbIslandTests.swift#theSeaStaysUnderABridgeDeck`
 - [Engine] Given a classic-climb route, when it's ridden, then it tops out at the climb's full gain above its foot. test `ClimbIslandTests.swift#classicRoutesRideTheRealClimb`
 - [Engine] Given the Koppenberg, when its route's surfaces are read, then its climb is a named cobbled sector. test `ClimbIslandTests.swift#theKoppenbergIsCobbled`
+- [Engine] Given a rough surface, when speed is simulated, then vibration loses energy as its own term, roughly with speed squared [E11]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a heavier rider on a climb, when speed is simulated, then it uses their profile weight. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a big jump in target (a recovery spin into a VO2max target), when the trainer hands over, then the handover lengthens by 1 s per 50 W of jump, up to 10 s [E37]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a pace partner easing for the rider, when 45 s have passed, then it rides on at its pace [E36]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -295,11 +301,7 @@ Two reviews on this date: the first covered drafting and the group; the second t
 
 ## Open questions
 
-
-- Rough surfaces lose energy to vibration roughly with speed squared [E11]; model that as its own term rather than one Crr per surface? Owner: Douwe.
-- Should a heavier rider's speed on climbs use the profile weight (fair to physics) or a fixed weight (fair between riders)? Physics proposed; the bots ride by their own weights too. Owner: Douwe.
-- Handover length for big jumps (a recovery spin into a VO2max target): lengthen by about 1 s per 50 W up to 10 s? Trainers settle within about 10 s [E37]; nothing sets the scaling. Owner: Douwe.
-- Cap how long a pace partner stays eased (30–60 s) so a steady session's dose isn't lost to waiting? No study [E36]. Owner: Douwe.
+None.
 
 ## Implementations
 

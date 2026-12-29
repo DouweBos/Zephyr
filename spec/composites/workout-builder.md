@@ -70,6 +70,8 @@ Status: observed
 - [Mac] Given a workout of your own on the ride, when a free ride with a cue starts, then the card says Free ride, shows the cue for 10 s and the trainer rides the road. test `WorkoutBuilderSnapshotTests.swift#aCustomWorkoutRendersOnTheRideCard`
 - [Mac] Given a workout of your own, when it's saved to Zwift's workouts, then a `Custom-<name>.zwo` with its cues lands in the Zwift folder (a scratch folder under the mock) and the plan's folder sync leaves it there. test `WorkoutBuilderTests.swift#aCustomWorkoutExportsToAScratchZwiftFolderAndSendsThroughTheMock`
 - [Mac] [iPhone] Given a connected workout destination, when the rider sends a workout of their own, then it goes for today at their FTP. test `WorkoutBuilderTests.swift#aCustomWorkoutExportsToAScratchZwiftFolderAndSendsThroughTheMock`
+- [Mac] [iPhone] Given a repeat of three or more steps (over-unders), when it opens in the builder, then it's one multi-step set block, as Zwift's. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a set of short reps (30/30 at 125%), when it's named, then the name says its work-to-rest pattern rather than its % band. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -96,13 +98,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      | Checked in snapshot renders at 390 pt, not on a device |
+| Mac | Leads | Not built yet: multi-step set blocks, work-to-rest names (decided 2026-12-29) |
+| iPhone | Leads | Checked in snapshot renders at 390 pt, not on a device; not built yet: multi-step set blocks, work-to-rest names (decided 2026-12-29) |
 
 ## Open questions
 
-- Repeats of three or more steps (over-unders) open in the builder as separate blocks rather than one set; add a multi-step set block like Zwift's? Owner: Douwe.
-- Short reps such as 30/30 at 125% are named anaerobic by their % band, while the catalog files them as VO2max; name sets of short reps by their work-to-rest pattern instead? Owner: Douwe.
+None.
 
 ## Implementations
 

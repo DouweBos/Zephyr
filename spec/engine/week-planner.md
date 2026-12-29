@@ -37,6 +37,7 @@ Status: observed
 | Durability test cadence | every 16 weeks | convention: Zephyr; [E3] |
 | Strength spacing | easy days, two days apart, never the day before a quality day; last resort after the quality ride, 3 h apart | [E4]: no rest between strength and endurance blunts both; [E7]: strength fatigue carries into the next rides; [E6]: a 3-hour gap spares strength; convention: Zephyr for the rest |
 | Rotation memory | the two weeks before the one planned | convention: Zephyr |
+| Hard-day spacing, less-trained riders | wider than trained riders' (planned; value to set) | [E1] [E2]; unreviewed for the value |
 
 ## Rules
 
@@ -51,6 +52,10 @@ Status: observed
 - [Engine] Given tests are on, when the plan reaches an odd cycle's first week, then it carries an FTP test; turned off, it carries none. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`
 - [Engine] Given every fourth cycle's third week, when the long day has room, then the durability test is the long ride. test `PlanningVarietyTests.swift#durabilityTestTakesTheLongRideEveryFourthCycle`
 - [Engine] Given consecutive weeks, when quality sessions are picked, then no workout repeats at any length. test `PlanningVarietyTests.swift#consecutiveWeeksDontRepeatAQualityWorkout`
+- [Engine] Given an on-ramp's first cycles, when strength is planned, then it's novice sessions (8–12 reps) before Foundation and Maintenance [E13]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given low readiness on a quality day, when the week is read, then Zephyr suggests moving the session within the week and never moves it unasked. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the sprint focus, when endurance and long rides are planned, then they carry short sprints (3×3×30 s) [E11] [E12]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a less-trained rider, when the week is planned, then quality sessions sit further apart than a trained rider's [E1] [E2]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -87,11 +92,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Novice strength sessions in the catalog (8–12 reps, for example) for the on-ramps' first cycles, before Foundation and Maintenance [E13]? Owner: Douwe.
-
-- Should readiness move a quality session within the week before the rider asks? Owner: Douwe.
-- Sprint focus: add short sprints (for example 3×3×30 s) to endurance and long rides, which raised sprint power without a recovery cost in elite cyclists [E11] [E12]. Owner: Douwe.
-- Widen hard-day spacing for less-trained riders, who recover more slowly [E1] [E2]? Owner: Douwe.
+None.
 
 ## Implementations
 

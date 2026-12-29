@@ -40,6 +40,7 @@ Status: observed
 - [Mac] [iPhone] Given a ride, when the detail shows, then every step lists its duration and target in watts at the current FTP. preview `Session detail`
 - [Mac] [iPhone] Given a planned session ridden in Zephyr (a workout inside a free ride too), when its detail shows, then compliance, load planned against the workout's own load, the week's verdict, each interval's target and actual and the workout's time in zones show. test `SessionComplianceTests.swift#aWorkoutRiddenInsideAFreeRideLeavesItsComplianceOnTheSession`, preview `Session compliance` (observed)
 - [Mac] [iPhone] Given a strength session, when the detail shows, then each exercise shows the variant for the rider's equipment (gym, home or none). preview `Session detail, strength`
+- [Mac] [iPhone] Given a planned session done in a ride imported from Strava or Garmin, when its detail shows, then it's scored against the plan's steps too. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -50,6 +51,7 @@ Status: observed
 - [Mac] [iPhone] Given a planned session, when the user picks Swap for a custom workout, picks one of their own and taps Swap, then the session becomes it with its load and the plan reacts as the [Custom workouts](../engine/custom-workouts.md) spec says. test `WorkoutBuilderTests.swift#swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack`
 - [Mac] Given a session, when the user picks Ask Claude, then the assistant opens with the session mentioned, ready for the question. test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem` (observed)
 - [Mac] [iPhone] Given a ride, when the user taps Share as .zwo, then the share sheet offers the workout file in absolute watts. no coverage: share sheets aren't UI-tested
+- [Mac] [iPhone] Given an outdoor ride and a connected Garmin, when the rider sends it from here, then that one workout goes to the Garmin. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -64,13 +66,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: send to Garmin, scoring imported rides (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: send to Garmin, scoring imported rides (decided 2026-12-29) |
 
 ## Open questions
 
-- Should outdoor rides be sendable to a Garmin from here, one at a time? Owner: Douwe.
-- Compliance shows only for rides done in Zephyr (it needs the workout's targets second by second). Score imported Strava/Garmin rides against the plan's steps too? Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -35,6 +35,10 @@ Status: observed
 - [Mac] [iPhone] Given a plan ahead, when the chart shows, then the forecast starts at today's point and runs to the plan's last day. test `ProgressTests.swift#forecastStartsTodayAndFollowsThePlan`, test `ProgressTests.swift#forecastChartRenders` (observed)
 - [Mac] [iPhone] Given a replan, swap or skip, when the plan changes, then the forecast is redrawn from the new plan. test `ProgressTests.swift#forecastStartsTodayAndFollowsThePlan` (observed)
 
+### Decided
+
+- The forecast of fitness through the planned weeks stays as built, and it doesn't reach past the planned weeks. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -58,7 +62,7 @@ Status: observed
 
 ## Open questions
 
-- The forecast answers the earlier question of projecting fitness through the planned weeks, as TrainerRoad's training simulation and TrainingPeaks' planned fitness do; confirm it, and whether it should reach past the three planned weeks. Owner: Douwe.
+None.
 
 ## Implementations
 

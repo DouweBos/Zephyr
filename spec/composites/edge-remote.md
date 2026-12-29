@@ -46,6 +46,10 @@ Status: observed
 - [Mac] Given a page's buttons or status change, when the Mac polls every two seconds, then only what changed is resent. test `DeviceTests.swift`
 - [Mac] Given messages longer than a frame, when they're sent, then they're split into 20-byte frames with the last flagged, and resent when Bluetooth's queue frees up. test `DeviceTests.swift`
 
+### Decided
+
+- The iPhone doesn't host the Edge remote. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -74,7 +78,7 @@ Status: observed
 
 ## Open questions
 
-- Should the iPhone also host the remote for indoor rides away from the Mac? Owner: Douwe.
+None.
 
 ## Implementations
 

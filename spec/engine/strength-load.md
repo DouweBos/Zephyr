@@ -24,6 +24,7 @@ Status: observed
 | RPE source | session rating, else set average, else prescribed | [E8]: one rating for the whole session; [E3]: set ratings run higher |
 | Default RPE | 7 | convention: Zephyr; the template's prescribed RPE is used first |
 | Completed-sets share | 0.3–1.2 | convention: Zephyr |
+| RPE-to-TSS calibration | from 20 rides with RPE and power (planned) | unreviewed |
 
 ## Rules
 
@@ -32,6 +33,12 @@ Status: observed
 - [Engine] Given a strength log, when it's scored, then load counts completed sets and their RPE. test `LibraryTests.swift#strengthLogLoadCountsCompletedSetsAndRPE`
 - [Engine] Given a session RPE, when the log is scored, then it wins over set ratings, and heavier weights at the same ratings add nothing. test `LibraryTests.swift#sessionRPEWinsAndHeavyWeightsAddNothing`
 - [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`
+- [Engine] Given a strength session finished, when 30 minutes have passed, then the rider is reminded to rate it, as the studies took the rating [E2] [E3] [E8]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- Heavy lower-body strength doesn't lower the next day's riding target [E7]. (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -58,9 +65,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should heavy lower-body strength reduce the next day's riding target? Submaximal riding feels harder for 24–48 h after heavy lifting in riders new to it, while performance holds [E7]. Owner: Douwe.
-- The studies took the session rating about 30 minutes after [E2] [E3] [E8]; Zephyr asks at Finish. A reminder 30 minutes later would match the method. Owner: Douwe.
-- Linear or squared RPE-to-TSS: calibrate against the rider's own rides with both RPE and power ([Training load](training-load.md)). Owner: Douwe.
+None.
 
 ## Implementations
 

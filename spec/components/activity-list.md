@@ -37,6 +37,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given a row, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then the activity leaves history and load on every device. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
+- [Mac] [iPhone] Given an activity row, when the rider taps or clicks it, then the activity's detail opens with its streams ([Progress screen](../composites/progress-screen.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -50,12 +51,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: rows open the activity's detail (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: rows open the activity's detail (decided 2026-12-29) |
 
 ## Open questions
 
-- Should rows open the activity's detail? Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -48,6 +48,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - [Mac] Given the flat view, when the rider uses the ride's keys (Space, W, L, E, the arrows), then they do what they do over the world; C, the camera, does nothing, and the controls have no camera or names buttons. no coverage: key presses aren't driven in unit tests
+- [Mac] Given a rider who'd rather not have the world (an older Mac, a smaller screen), when they choose the flat view in Settings, then rides open in the flat ride view. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -62,12 +63,12 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          |       |
+| Mac | Leads | Not built yet: the flat view as a choice (decided 2026-12-29) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
-- Should the flat view be a choice for riders who'd rather not have the world (an older Mac, a smaller screen)? Owner: Douwe.
+None.
 
 ## Implementations
 

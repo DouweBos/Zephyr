@@ -244,6 +244,11 @@ Status: observed
 - [Mac] [iPhone] Given Aeolia's roads, when their crossings and the col are built, then every crossing has a stone deck with parapets and the col's south side runs through a roofed gallery with pillars along its drop. test `AeoliaBridgeTests.swift#everyCrossingHasABridge`, test `AeoliaBridgeTests.swift#aGalleryRoofsTheColRoad`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
+### Decided
+
+- The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29)
+- Walls stay at 14% at most. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -267,8 +272,6 @@ Status: observed
 
 ## Open questions
 
-- Should the island grow past 22 by 19 km of land once the climb islands are in, or stay as the hub they hang off? Owner: Douwe.
-- Walls up to 14% feel right at the default 50% trainer difficulty; should walls be steeper still (Zwift's reach 17%)? Owner: Douwe.
 - The design is hand-edited JSON with the atlas to check it; is a visual editor worth building? Owner: Douwe.
 
 ## Implementations

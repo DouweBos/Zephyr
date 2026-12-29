@@ -45,6 +45,7 @@ Status: observed
 - [Mac] [iPhone] Given nudges set, when Plan shows, then the Shaped banner names them and Change opens Shape your training. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender` (observed)
 - [Mac] [iPhone] Given the Plan actions menu, when the user chooses Shape your training, then it opens as a sheet. preview `Shape your training` (observed)
 - [iPhone] Given the iPhone, when the user taps Library, then the library pushes. preview `Plan`
+- [Mac] [iPhone] Given a session this week, when the rider drags it to another day, then it moves by the rider's move rules ([Replanning](../engine/replanning.md)), refused next to another quality session or into the past. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -58,12 +59,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: dragging sessions between days (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: dragging sessions between days (decided 2026-12-29) |
 
 ## Open questions
 
-- Should sessions be draggable between days? Owner: Douwe.
+None.
 
 ## Implementations
 

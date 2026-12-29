@@ -40,6 +40,10 @@ Status: observed
 - [Mac] Given the gallery opens, when its models are laid out, then each label and the report give the triangles and vertices the world draws for that level. no coverage: Godot scenes aren't run by the unit tests
 - [Mac] Given a change to a snapshotted model, when `gallery-snapshots.sh` runs, then its mean pixel difference from the reference passes 0.5% and the script fails naming it; `--update` takes the new pictures as references. no coverage: rendering needs a window, so it runs by hand
 
+### Decided
+
+- The gallery snapshots stay out of CI. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -65,7 +69,7 @@ Status: observed
 
 ## Open questions
 
-- Should the snapshots run in CI? They need a GPU and a window. (@DouweBos)
+None.
 
 ## Implementations
 

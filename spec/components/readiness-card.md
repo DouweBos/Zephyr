@@ -36,6 +36,12 @@ Status: observed
 - [Mac] [iPhone] Given history, when the card shows, then the score, headline and every factor show; without history, the empty state. preview `Readiness`
 - [Mac] [iPhone] Given health markers synced for today, when the card shows, then each is a chip with its value, normal range and points, and the caption names Health. preview `Readiness with Health`, test `HealthAppTests.swift#theOptInAndTheReadinessExplanationRender` (observed)
 - [Mac] [iPhone] Given VoiceOver, when the summary is focused, then it reads the score, headline, advice and factors as one element; each feeling chip is its own button, "Feeling Tired", marked selected when chosen. preview `Readiness`
+- [Mac] [iPhone] Given the morning check-in, when the rider answers how they feel, then a second question asks how sore they are ([Readiness](../engine/readiness.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a rider who checked in as sick, injured or travelling, when Today shows on the following days, then the card asks whether they're better, and once they are, the plan eases them back into riding ([Replanning](../engine/replanning.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- No watchOS app or Apple Watch integration: a watch's heart rate, HRV and sleep reach Zephyr only through Health. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -43,6 +49,8 @@ Status: observed
 
 - [Mac] [iPhone] Given the card, when the user taps a feeling, then today's check-in is saved and synced, the score moves by its points, and the plan is left as it is. test `DashboardAppTests.swift#checkInMovesReadinessWithoutReplanning`
 - [iPhone] Given a feeling tapped, when it's saved, then a light haptic plays. no coverage: haptics have no observable output in tests
+- [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -56,12 +64,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: soreness question, sick/injured/travelling check-in, the Health link (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: soreness question, sick/injured/travelling check-in, the Health link (decided 2026-12-29) |
 
 ## Open questions
 
-- Should the card link to Settings' Health section when Health is off on an iPhone with a watch? Owner: Douwe.
+None.
 
 ## Implementations
 

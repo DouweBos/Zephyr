@@ -44,6 +44,12 @@ Status: observed
 - [Engine] Given a durability test with a drop under 3%, when it's read, then it's flagged as test noise, with the work before in kJ/kg. test `LibraryTests.swift#testsTurnPowerIntoResults`
 - [Engine] Given a ramp test, when the rider can't hold the step, then it moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Engine] Given an all-out step, when it plays, then the trainer is released. test `TestRideTests.swift#allOutStepsReleaseTheTrainer`
+- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- The ramp factor stays the same for every rider, whatever their anaerobic capacity. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- FTP stays 0.95 × CP for riders with a large W′ too. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
 
 ## Evidence
 
@@ -78,9 +84,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should the ramp factor depend on the rider's anaerobic capacity (sprinters overestimate)? Owner: Douwe.
-- Aerobic durability: set the prior work by kJ/kg (10–15) for each rider instead of a fixed block [E14] [E15]. Owner: Douwe.
-- Is 0.95 × CP right for riders with a large W′? The CP–FTP gap varies by ±13 W [E6]. Owner: Douwe.
+None.
 
 ## Implementations
 

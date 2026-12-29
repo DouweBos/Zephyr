@@ -37,6 +37,7 @@ Status: observed
 - [Engine] Given recent and earlier rides, when records are found, then only durations that beat earlier rides count. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`
 - [Engine] Given weekly load, when the streak is counted, then it stops at the first week under 75%. test `DashboardTests.swift#streakCountsWeeksOnPlan`
 - [Engine] Given a workout, when the rider shuffles repeatedly, then each pick is a new workout of the same category that fits. test `DashboardTests.swift#shuffleCyclesThroughSimilarWorkouts`
+- [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -58,7 +59,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should time in zones also show heart-rate zones? Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -50,6 +50,7 @@ Status: observed
 - [Mac] Given several riders, when the Mac hosts a ride for the companion, then it names the rider, and only a phone signed in to that rider's account (or to none) drives it. test `RidersTests.swift#theCompanionNamesTheRiderAndOnlyTheirPhoneDrivesTheRide`
 - [Mac] Given sign-in with several sessions allowed, when riders sign in one after another, then each keeps their own session and token; with only one session allowed, a new sign-in replaces the active rider's session, whose data stays on the Mac until they sign in again. test `RiderRosterTests.swift#mockAccountsSignInBesideEachOtherWithTheirOwnTokens`, test `RiderRosterTests.swift#withOneAccountAllowedASignInReplacesTheActiveOne`
 - [Mac] Given rider ids from sign-in, when they name folders and settings suites, then only letters, digits, `-` and `_` are kept. test `RiderRosterTests.swift#storageKeysAreSafeFolderNames`
+- [Mac] Given several riders with Zwift, when the Zwift folder syncs, then each rider's workouts go into their own Zwift profile folder rather than the active rider's. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -59,6 +60,7 @@ Status: observed
 - [Mac] Given the switcher or the app menu, when the user picks another rider, then Zephyr switches to them. no coverage: menus aren't UI-tested
 - [Mac] Given the switcher, when the user picks Who's Riding?, then the picker covers the window. no coverage: menus aren't UI-tested
 - [Mac] [iPhone] Given Settings, when a rider signs out, then the note under the button has said their plan, rides and settings leave this device and stay in their account. no coverage: settings copy isn't UI-tested
+- [Mac] Given the rider picker, when a rider chooses "Start as me without asking", then Zephyr opens as them from then on without the picker. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -66,7 +68,7 @@ Status: observed
 
 - **iPhone:** one phone is one person's, so there is no picker, switcher or Add rider; signing in as another account replaces the rider and removes the previous rider's data from the phone. The companion still shows who rides on the Mac.
 - **Sign-in:** several riders keep their own sessions when the Clerk instance allows several sessions per device (multi-session handling). Without it, adding a rider signs the active one out of Clerk (their data stays) and switching back asks them to sign in again.
-- **Upgrading:** data kept before riders were separate isn't moved into the first rider's folder; it syncs down from the Worker (not a production app: no migrations).
+- **Upgrading:** data kept before riders were separate isn't moved into the first rider's folder; it syncs down from the Worker (not a production app: no migrations). (confirmed by Douwe, 2026-12-29)
 
 ## Conformance
 
@@ -74,13 +76,11 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          |       |
+| Mac | Leads | Not built yet: per-rider Zwift folders, start as me without asking (decided 2026-12-29) |
 | iPhone   | Not applicable | One person's phone: sign-out removes local data, signing in as someone else replaces the rider |
 
 ## Open questions
 
-- Should Zwift's workout folder sync write into each rider's own Zwift profile folder rather than the active rider's? Owner: Douwe.
-- Should the picker offer "Start as me without asking" for a Mac one rider uses most? Owner: Douwe.
 - Should Clerk's multi-session handling be turned on for the production instance (needed for riders to stay signed in side by side)? Owner: Douwe.
 
 ## Implementations

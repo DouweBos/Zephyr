@@ -59,6 +59,12 @@ Status: observed
 - [Engine] Given the endurance focus in build, when categories are picked, then VO2max is among them. test `PlanningTests.swift#enduranceBuildIncludesVO2max`
 - [Engine] Given a focus and weekly hours with no history, when a sample plan is made, then it's one base-to-recovery cycle starting from the starting load, with quality sessions and strength. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`
 - [Engine] Given the on-ramps with no history, when a sample plan is made, then Get started starts below Get back into it, which starts below the other focuses, they plan 1, 1, 1, 1 and 1, 1, 2, 1 quality sessions, and no base quality session is threshold or harder. test `PlanningTests.swift#onRampsPlanFewerGentlerSessionsFromALowerLoad`
+- [Engine] Given Get started kept for two cycles, when the next cycle is planned, then it has two quality sessions a week [E23]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given Get back into it, when the comeback is planned, then the break's length shapes it: the longer the break, the lower it starts [E31] [E32]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- Cycles stay 3:1 for every rider, older ones included: no trial compares 2:1 with it [E3]. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
 
 ## Evidence
 
@@ -124,9 +130,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Get started keeps one quality session a week for as long as the focus is kept. Move to two after a cycle or two, or suggest switching focus? Two interval sessions beat easy riding in recreational cyclists [E23] and intervals work in untrained adults [E34] [E35]. Owner: Douwe.
-- Get back into it starts from 35 TSS an hour whatever the break; with synced history fitness sets the load anyway. Three weeks off cost about 7% of VO2max [E32], longer breaks lose recently acquired gains entirely [E31]: should the break's length shape the comeback? Owner: Douwe.
-- Should the cycle length adapt (for example 2:1 for older riders)? No trial compares the two [E3]. Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -74,6 +74,7 @@ Status: observed
 - [Mac] Given a classic climb, when its road is drawn, then a kilometre stone stands at each whole kilometre back from the top reading the kilometres to go and the next kilometre's gradient, a numbered plate before every hairpin (bends of 150° or more within 120 m; the Alpe's 21 counted down to 1, the others' down to 1 at their last), and on the Ventoux a weather station with a banded mast just past the top, straight ahead as riders crest and drawn in the far tiles too, so it shows from down the climb ([Classic climbs](climb-islands.md)). test `WorldLinkTests.swift#climbRecording`, test `ClimbSceneryTests.swift#hairpinsAreFoundOnTheClimbs`, test `ClimbSceneryTests.swift#theVentouxsWeatherStationStandsJustPastItsTop`, test `ClimbSceneryTests.swift#kilometreStonesReadTheirNumbers`
 - [Mac] Given a bridge to a climb island, when it's drawn, then the viaduct stands on stone piers every 50 m under a stone deck, the cable-stayed bridge and the girder bridge on concrete piers every 60 m under a concrete deck, each deck with a metre-high parapet either side, the cable-stayed bridge with two 110 m pylons over its deepest water and stays to the deck either side, and the causeway is an embankment armoured with rocks along both banks. test `WorldLinkTests.swift#climbRecording`
 - [Mac] Given the climb islands, when the far tiles are chosen, then the 4 km ring reaches every 4 km tile with island land in it as well as Aeolia's, so the islands show from the coast. test `ClimbSceneryTests.swift#farTilesReachTheIslands`
+- [Mac] Given the polder's main roads, when Zephyr World draws them, then they carry red cycle lanes or a fietspad beside them, as JOIN's Dutch views do. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 
 ### Decided
@@ -165,13 +166,12 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | Rides draw in Zephyr's window under the HUD, from the helper bundled in Release builds or the project (`-ZephyrWorldProject`, after `world/tools/build-host.sh`). Warm, the world shows 2.5 to 5 s after the ride opens. A new helper (an install or update) starts cold, about 80 s to the road while macOS compiles its GPU pipelines, so Zephyr warms it in the background first (Rules); a ride opened before that finishes loads cold, with the loading card's stage and bar showing throughout. The renderer draws at the scale of the screen its hidden window is on, so a window on a second screen of another scale is scaled |
+| Mac | Leads | Rides draw in Zephyr's window under the HUD, from the helper bundled in Release builds or the project (`-ZephyrWorldProject`, after `world/tools/build-host.sh`). Warm, the world shows 2.5 to 5 s after the ride opens. A new helper (an install or update) starts cold, about 80 s to the road while macOS compiles its GPU pipelines, so Zephyr warms it in the background first (Rules); a ride opened before that finishes loads cold, with the loading card's stage and bar showing throughout. The renderer draws at the scale of the screen its hidden window is on, so a window on a second screen of another scale is scaled; not built yet: red cycle lanes on the polder's main roads (decided 2026-12-29) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
-- JOIN's flat Dutch views have red cycle lanes on most roads. Aeolia's boulevards (the polder main roads and town streets) already carry them; the polder's country roads, lanes and dyke roads have no cycle-lane or fietspad data, so they stay plain asphalt. Should more polder roads become boulevards, or gain a separate fietspad beside them, in the island's design? Owner: Douwe.
-
+None.
 
 ## Implementations
 

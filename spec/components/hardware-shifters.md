@@ -53,6 +53,8 @@ Status: observed
 - [Mac] [iPhone] Given a Zwift Click or Play, when it sends its buttons, then they read as the table says. test `ShifterTests.swift#zwiftPlayNotificationsReadEachSidesButtons`, test `ShifterTests.swift#zwiftClickNotificationsReadPlusAndMinus`
 - [Mac] [iPhone] Given Settings, when the Shifters card shows, then it lists what's connected and a menu per action. preview `Shifter settings`
 - [iPhone] Given the companion following the Mac's ride, when a shifter button goes down on the iPhone, then the Mac's ride gets the same command the companion's buttons send. no coverage: needs a Mac hosting a ride on the local network
+- [Mac] Given a Zwift Play (or Click v2, Zwift Ride) that doesn't answer the plain handshake, when it pairs, then Zephyr speaks the encrypted handshake and reads its buttons; low priority. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a Zwift Play, when the gear changes, then the controller gives a short haptic buzz. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -61,6 +63,7 @@ Status: observed
 - [Mac] [iPhone] Given an action's menu, when the rider picks a button, then that button alone does the action, leaving whatever it did before, and the choice is kept for the next launch; Reset buttons restores the standard ones. test `ShifterRideTests.swift#bindingsAreKeptBetweenLaunches`, test `ShifterTests.swift#bindingAnActionMovesItToOneButton`
 - [Mac] [iPhone] Given a Zwift Click or Play in pairing mode, when the rider taps Search for Zwift Click or Play, then Zephyr connects, says "RideOn", and lists it once it answers. no coverage: needs the hardware; the bytes are proved by `ShifterTests.swift#zwiftControllersAreKnownByTheirManufacturerData`
 - [Mac] Given a mock ride, when a ride script says `press <button>`, then the button goes through the bindings as a controller's would. test `ShifterRideTests.swift#theScriptPressesAShifterButton`
+- [Mac] Given a Bluetooth remote that types keys (volume-up and the like), when the rider binds its key to a shift and presses it, then the gear shifts. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -76,14 +79,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
+| Mac | Leads | Not built yet: Zwift Play encrypted handshake and haptics, key-typing remotes (decided 2026-12-29) |
 | iPhone   | Matches    |       |
 
 ## Open questions
 
-- Zwift Play and newer firmware: the community documents an encrypted handshake (ECDH on P-256, the public keys after "RideOn" and 0x01 0x02, HKDF-SHA256 over the two keys for a 32-byte AES key and a 4-byte nonce prefix, AES-CCM with a 4-byte tag and a 4-byte counter per message) beside the plain "RideOn" one Zephyr speaks ([Makinolo, 2023](https://www.makinolo.com/blog/2023/10/08/connecting-to-zwift-play-controllers/); [ajchellew/zwiftplay](https://github.com/ajchellew/zwiftplay); [jat255/zwift_click_handling](https://github.com/jat255/zwift_click_handling), which drives a Click without encryption). Whether a Play, or a Click v2 and Zwift Ride, answer the plain handshake is unverified without the hardware; speaking the encrypted one needs AES-CCM, which CryptoKit lacks (CommonCrypto's ECB would carry it). Worth building if the plain handshake proves not enough? Owner: Douwe.
-- Should Zephyr give haptic feedback on a Play when a gear changes, as the community notes a vibrate command? Owner: Douwe.
-- Should a Bluetooth remote that types keys (volume-up) be able to shift, through a key binding? Owner: Douwe.
+None.
 
 ## Implementations
 

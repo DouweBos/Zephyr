@@ -70,6 +70,12 @@ Status: observed
 - [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 - [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)
+- [iPhone] Given onboarding on an iPhone, when it reaches connections, then it offers Health beside Strava. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given onboarding, when it's about to build the first plan, then it offers to connect Strava first so the plan uses real fitness. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- The Mac keeps the iPhone's Health state to one line. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -99,14 +105,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: Health and Strava in onboarding (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: Health and Strava in onboarding (decided 2026-12-29) |
 
 ## Open questions
 
-- Should onboarding offer Health on iPhone, beside Strava? Owner: Douwe.
-- Should the Mac show the switch's state from the iPhone (on but nothing synced today) rather than one line? Owner: Douwe.
-- Should onboarding offer to connect Strava before building the plan, so the first plan uses real fitness? Owner: Douwe.
+None.
 
 ## Implementations
 

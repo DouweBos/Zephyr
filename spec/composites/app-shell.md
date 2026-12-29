@@ -45,6 +45,10 @@ Status: observed
 - [Mac] [iPhone] Given any screen, when the shell shows, then the tabs or sidebar items are the ones listed above. preview `Root`
 - [Mac] Given the Mac, when the user opens the Training menu, then it offers start ride, start strength, ease the next days, import, send workouts, sync and refresh weather. no coverage: menus aren't UI-tested
 
+### Decided
+
+- Library gets no iPhone tab of its own; it stays reached from Plan. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -70,7 +74,7 @@ Status: observed
 
 ## Open questions
 
-- Should Library get its own iPhone tab? Owner: Douwe.
+None.
 
 ## Implementations
 

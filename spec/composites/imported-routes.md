@@ -69,12 +69,14 @@ Status: observed
 - [Mac] Given an imported island, when its minimap or the flat view's map shows, then its ground is painted from its own land cover (fields, woods, rock, villages, rivers and lakes) with soft, irregular edges and its real relief, the sea round it, never the empty grey past the island, as the bundled islands' map looks. test `MinimapGroundTests.swift#anImportedIslandsGroundIsPaintedFromItsCoverOverTheSea`
 - [Mac] Given a ride starting on an imported island, when its map shows, then its ground paints within a second or two of the ride starting rather than tile by tile over most of a minute. test `MinimapGroundTests.swift#aSharpTilePaintsQuickly`
 - Imported routes stay on the Mac that imported them; they don't sync. The tiles they were built from are kept in the Mac's caches, the islands in Application Support.
+- [Mac] Given routes imported on one Mac, when the rider signs in on another, then the routes sync to it through the Worker. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
 - The builder's map is Zephyr's own drawing of OpenFreeMap's vector tiles in the world's paints rather than a raster map, so it matches the minimaps and needs no other provider; its tiles count against the same 3,000-tile budget as the routing, per builder session, and download only as the rider looks (observed).
 - Place search uses MapKit's search on the Mac (Apple's, no key); the mock knows a few places by name and stays offline (observed).
 - Providers: OpenFreeMap (free, no key or limits, attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" required by OpenMapTiles' and OpenStreetMap's licences; at most 4 parallel requests and 3,000 tiles per user-started download, an identifying User-Agent for native apps) and AWS Open Data's Terrain Tiles in the Terrarium encoding (free, credited to Mapzen, the USGS's SRTM, GMTED2010 and 3DEP, Copernicus's EU-DEM and national sources). No accounts or keys, and nothing personal is sent.
+- Strava's segments are dropped: no starred-segment timers on imported routes or the classic climbs. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -95,6 +97,7 @@ Status: observed
 - [Mac] Given a place typed in the search field, when the rider presses Return, then the map moves there, or a toast says it wasn't found. test `RouteBuilderTests.swift#searchMovesTheMapToThePlace`
 - [Mac] Given `-ZephyrBuildRoute "lat,lon;lat,lon;…[;loop][;build]"` in a Debug build, when Zephyr launches, then the builder opens on those points routed in turn, closed into a loop with `loop`, and built and ridden with `build` (the mock routes only with `-ZephyrImportCache <folder>`). test `RouteBuilderTests.swift#theLaunchFlagReadsItsPointsAndOptions`
 - [Mac] Given `-ZephyrImportGPX <path>` in a Debug build, when Zephyr launches, then it imports that file and rides it (with `-ZephyrImportCache <folder>` for the islands and tiles). no coverage: a development flag
+- [Mac] Given a route in the builder, when the rider drags the line itself, then a new point pulls out of it, as Komoot does. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -108,14 +111,12 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed) |
+| Mac | Leads | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road; unnamed routes and their climbs are named from the map; points drag, insert on the line and remove, and Edit route reopens a drawn route (observed); not built yet: dragging the line, syncing routes (decided 2026-12-29) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
-- Drag the line itself to pull a new point out of it, as Komoot does? Clicking the line inserts a point, then it drags. Owner: Douwe.
-- Strava's starred segments as live timers on imported routes and the classic climbs: held, as Strava's API terms stand (2026-12-29); see [Route import](../engine/route-import.md), Open questions, for what blocks it and the options. Owner: Douwe.
-- Syncing imported routes through the Worker. Owner: Douwe.
+None.
 
 ## Implementations
 

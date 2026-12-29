@@ -35,6 +35,8 @@ Status: observed
 - [Engine] Given a curve made from known CP and W′, when it's fitted, then both come back. test `MetricsTests.swift#criticalPowerRecoversModelParameters`
 - [Engine] Given too few points for a fit, when FTP is estimated, then it falls back to 93% of 20 minutes. test `MetricsTests.swift#criticalPowerFallsBackToTwentyMinutes`
 - [Engine] Given the fixture history, when FTP is estimated, then it's in a realistic range. test `MetricsTests.swift#fixturesGiveARealisticEFTP`
+- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -61,8 +63,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should a stale curve (no hard efforts lately) lower the estimate's confidence in the UI? Training-only bests run over 5% low [E5]. Owner: Douwe.
-- Require at least one best of 12 minutes or more for a trusted fit, as shorter efforts alone overestimate CP [E2]. Owner: Douwe.
+None.
 
 ## Implementations
 

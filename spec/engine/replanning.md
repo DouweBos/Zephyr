@@ -30,6 +30,7 @@ Status: observed
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
 | Rider's move | this week, today or later, ≥ 1 easy day either side of a quality session, the day's minutes | [E1] for the gap; convention: Zephyr for the week |
+| Return after sick, injured or away | a ramp scaled to the days off (planned; length to set) | unreviewed |
 
 ## Rules
 
@@ -53,6 +54,10 @@ Status: observed
 - [Engine] Given the rider moves a session, when it moves, then it trades places with the target day and reverts like a weather move. test `PlanEditsTests.swift#aMoveTradesPlacesAndRevertsLikeAWeatherMove` (observed)
 - [Engine] Given a quality session, when the rider moves it next to another quality session, into the past or another week, then the move is refused. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne` (observed)
 - [Engine] Given a library workout scheduled on a day, when it's planned, then it swaps the day's ride or is added with the planner's warnings. test `PlanEditsTests.swift#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings` (observed)
+- [Engine] Given a long free ride after a planned session, when the week replans, then the free part is judged as an unplanned ride too. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a fresh check-in, when the week replans, then Zephyr suggests adding load and never adds it unasked [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the rider checks in sick, injured or travelling, when the week replans, then the plan pauses (its sessions skipped, not missed) until they're back. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a rider back from being sick, injured or away, when the plan resumes, then it eases them back with a return ramp, lower first and growing with the time off [E2] [E3]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -78,9 +83,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Free riding round a workout counts toward fitness but not as an extra ride, so a long free ride after a planned session doesn't ease tomorrow unless the session itself was overdone. Judge the free part as an unplanned ride too? Owner: Douwe.
-
-- Good days: autoregulation that also adds load when the rider checks in fresh, as the studied programmes did [E4] [E5]. Owner: Douwe.
+None.
 
 ## Implementations
 

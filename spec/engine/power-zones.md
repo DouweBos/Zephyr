@@ -32,6 +32,11 @@ Status: observed
 - [Engine] Given a workout, when it's broken down for reading, then back-to-back repeats fold into one block and the blocks add up to the whole workout. test `WorkoutBreakdownTests.swift#repeatsFoldIntoOneBlock`
 - [Engine] Given a step, when it's described, then it carries its zone's RPE, its watts at the rider's FTP and its heart-rate band, with no watts or heart rate for all-out efforts. test `WorkoutBreakdownTests.swift#stepsCarryEffortWattsAndHeartRate`
 
+### Decided
+
+- Zone 2 stays a fraction of FTP. (confirmed by Douwe, 2026-12-29)
+- RPE by zone is checked against session-RPE studies at fixed %FTP in the next sports-science review. (confirmed by Douwe, 2026-12-29)
+
 ## Evidence
 
 Status: observed
@@ -57,9 +62,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- RPE by power zone is unreviewed; a review should check it against session-RPE studies at fixed %FTP. Owner: Douwe.
-
-- Should zone 2 be anchored to a first-threshold estimate rather than a fraction of FTP? VT1 sits near 0.72 FTP on average and varies widely [E6] [E7]. Owner: Douwe.
+None.
 
 ## Implementations
 

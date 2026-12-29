@@ -49,6 +49,9 @@ Status: observed
 - [Engine] Given a sprint workout, when it's ridden, then every sprint releases the trainer and 30 s sprints get 8 minutes to recover. test `LibraryTests.swift#sprintsReleaseTheTrainerAndRecoverFully`
 - [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `LibraryTests.swift#libraryCoversTorqueAndEveryTest`
 - [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `LibraryTests.swift#indoorEnduranceIsShorterAndOutdoorGetsABand`
+- [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a VO2max short- or long-rep session, when the rider chooses maximal sustainable effort for it, then its reps ride RPE-led or with the trainer released, the % only a guide [E1] [E3]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the torque sessions, when the catalog is read, then they're at 60 rpm near threshold and the 70 rpm, 84% low-cadence tempo is gone [E7] [E8]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -86,9 +89,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should load for sprint-heavy sessions use a 30 s smoothed IF like NP? Owner: Douwe.
-- VO2max short and long reps: ride them at maximal sustainable effort (RPE-led or the trainer released, as in [E1] [E3]) with the % only as a guide, rather than a fixed ERG %. Owner: Douwe.
-- Torque: keep it at 60 rpm and near threshold [E7], and reconsider the 70 rpm, 84% low-cadence tempo, closest to the protocol that showed nothing [E8]. Owner: Douwe.
+None.
 
 ## Implementations
 

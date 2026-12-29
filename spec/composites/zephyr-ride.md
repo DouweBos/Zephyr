@@ -269,6 +269,8 @@ Status: observed
 - [Mac] Given the Simple layout, when the ride shows, then its averages count power over every second and heart rate and cadence only over the seconds a strap or sensor sent, speed from the distance and time; the workout, the junction and an event's card still show, so the plan and the race read the same in either layout. test `RideHUDLayoutTests.swift#averagesCountEverySecondOfPowerAndSkipASilentStrap`, preview `Simple ride numbers`, preview `Flat ride view, simple` (observed)
 - [Mac] Given the Advanced layout, when the ride rides on, then the "This ride" graph shows its power and heart rate so far over the elevation ridden; Advanced is the default. test `RideHUDLayoutTests.swift#theRideSoFarFeedsTheGraphAndAdvancedStaysTheDefault`, preview `Ride graph panel` (observed)
 - [Mac] Given the world's assets, when the snapshot tests run, then the island map and each route over it with its profile render to `build/snapshots/world/` for inspection. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`
+- [Mac] Given connected Strava and Garmin, when a ride finishes, then its FIT goes to them automatically. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a free ride, when it starts, then it starts where the last one ended, with Market Square as an option. no coverage: not built yet (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
 
 
 ### Decided
@@ -287,6 +289,8 @@ Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
 - Race announcements play in free rides only; a new level or badge is announced in any ride ([Achievements and levels](achievements.md)).
 - The default atmosphere is the day cycle with Clear weather, Today's weather one pick away. Wind is visual only, never a force on the trainer or the speed.
 - A FIT waiting to go up is kept on disk until a successful upload.
+- 23 routes at launch: loops through the island, at least four per style, 4 to 90 km. (confirmed by Douwe, 2026-12-29)
+- The ride sounds are re-cut from Freesound's originals; that needs Douwe's Freesound sign-in, asked for through a secure secret prompt when the work starts, never in chat. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -307,6 +311,7 @@ Status: observed
 - [Mac] Given free ride, when the user clicks a turn button in the junction card, then that's the turn taken at the next junction. preview `Junction card`
 - [Mac] Given the unfinished-ride card, when the user clicks Resume ride, then Zephyr Ride opens on that ride and it carries on as soon as the world is in; Save what you rode saves it as it stood and shows its summary; Discard asks first, then throws it away. Return picks Resume (Save for a race). preview `Unfinished ride`, test `RideResumeTests.swift#aResumedWorkoutPicksUpAtItsStepInErgWithThatStepsTimeLeft`, test `RideResumeTests.swift#aRaceCanOnlyBeSavedNotResumed` (observed)
 - [Mac] Given a debug build on the mock, when a ride script plays `crash` (`-ZephyrRideScript "300 crash"`), then the app quits at once without saving; the next launch offers the ride from its last checkpoint, and `-ZephyrUnfinishedRide resume|save|discard` answers the card. test `RideResumeTests.swift#theCrashVerbParses` (observed)
+- [Mac] Given the route picker, when the rider picks the Gravel or Cobbles chip beside the styles, then only routes with that surface show. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -321,18 +326,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Aeolia, the classic climb islands, free ride and named loops |
+| Mac | Leads | Aeolia, the classic climb islands, free ride and named loops; not built yet: FIT to Strava and Garmin, Gravel/Cobbles chips, free rides starting where the last ended (decided 2026-12-29) |
 | iPhone   | Leads      | The [ride companion](ride-companion.md); FIT uploads of its indoor rides |
 
 ## Open questions
 
-- The FIT goes to the Worker's store, not to Strava or Garmin: those still need the rider to upload or share. Push it to connected providers too? Owner: Douwe.
-
-- The recordings come from Freesound's 128 kbps previews (CC0 alike), not the originals, which still need a signed-in download (checked December 2026: the download redirects to sign-in, the API wants a key); re-cut from the originals for more top end? Asphalt's roar, the chain and wind rush stay synthesized. Owner: Douwe.
-
-- How many routes at launch? 23 loops through the island, at least four per style, 4 to 90 km (the portfolio in [Aeolia world design](aeolia-world-design.md)). Owner: Douwe.
-- Should routes get a Gravel or Cobbles filter chip beside the styles, as Zwift tags them? Owner: Douwe.
-- Where should free rides start: always Market Square, or where the last one ended? Owner: Douwe.
+None.
 
 ## Implementations
 

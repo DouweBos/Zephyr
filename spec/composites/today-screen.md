@@ -51,6 +51,7 @@ Status: observed
 - [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, `TodayTests.swift#weatherFlagsOnlyTheNextFourDays`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`
 - [Mac] [iPhone] Given two weeks of history, when Today shows, then readiness, the fitness trend and the block's progress are filled. test `DashboardAppTests.swift#fixtureRiderHasReadinessTrendAndTotals`
+- [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -78,12 +79,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: the done session's numbers (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: the done session's numbers (decided 2026-12-29) |
 
 ## Open questions
 
-- Should a done session show the ride's numbers on Today, or only in detail? Owner: Douwe.
+None.
 
 ## Implementations
 

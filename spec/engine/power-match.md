@@ -33,6 +33,7 @@ Status: observed
 | Largest correction | 15% of the target | unreviewed; well above the disagreements in [E3] [E4] |
 | Resend step | 2 W | unreviewed |
 | Use the power meter for ride power | on | convention: Zephyr |
+| Power match pause | intervals under 30 s (planned) | unreviewed |
 
 ## Rules
 
@@ -47,6 +48,8 @@ Status: observed
 - [Engine] Given a 60 W offset on a 200 W target, when matched, then the correction stops at 15%; when the meter drops out the plain target goes back and the trainer's power is the ride's; back again the offset holds; SIM is never matched. test `RideSensorsTests.swift#powerMatchIsCappedAndLetsGoWhenTheMeterDropsOut`
 - [Engine] Given a ride with power from a meter and then the trainer, when it's saved, then it's credited to the source that supplied most seconds, the trainer on a tie, and it survives sync. test `RideSensorsTests.swift#theRideIsCreditedToTheSourceThatSuppliedMostOfItsPower`
 - [Engine] Given a ride's power source, when its FIT file is written, then a device info names it as a Bluetooth power meter or trainer; a ride without one writes none. test `FITEncoderTests.swift#thePowerSourceIsWrittenAsADeviceInfo`
+- [Engine] Given an interval shorter than about 30 s, when power match is on, then it pauses through the interval. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -64,8 +67,7 @@ Disagreements and gaps: no study sets a power-match smoothing constant, settling
 
 ## Open questions
 
-- Should power match pause through short intervals (under about 30 s), where the trainer can't settle, as TrainerRoad's users report overshoot? Owner: Douwe.
-- Should the FIT file also name the trainer and cadence sensor, not only the power source? Owner: Douwe.
+None.
 
 ## Implementations
 

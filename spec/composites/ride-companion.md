@@ -99,6 +99,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given the companion's Live Activity, when the Mac's status arrives, then its clocks are dates that count on their own (held while paused), finished it shows the ride's time, distance and NP, and it updates at once for a new phase, interval or name and otherwise at most every two seconds, without its timers jittering. test `CompanionLiveStateTests.swift#theClocksAreDatesSoTheyCountOnTheirOwn`, test `CompanionLiveStateTests.swift#itUpdatesAtOnceForANewIntervalAndOtherwiseEveryTwoSeconds`, preview `Companion live activity`, preview `Companion Dynamic Island`, preview `Companion Dynamic Island, compact` (observed)
 - [iPhone] Given a ride on the lock screen, when the phone goes to the background, then it keeps the link while iOS allows and lets it go when that runs out; the companion's ride going ends the activity. no coverage: background time and ActivityKit need a device or simulator; checked live on the simulator (observed)
 - [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network (observed)
+- [iPhone] Given a phone already connected as the companion, when a second phone connects, then the second is view-only: it shows the ride with its controls off. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given the phone locked during a ride, when the Mac's numbers change, then the Live Activity keeps updating through push updates (ActivityKit push tokens registered with a push relay, as Argus does). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -132,12 +134,11 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | Platform | Status  | Notes |
 | -------- | ------- | ----- |
 | Mac      | Leads   | Hosts the ride for the phone |
-| iPhone   | Leads   | The ride companion |
+| iPhone | Leads | The ride companion; not built yet: view-only second phones, Live Activity push updates (decided 2026-12-29) |
 
 ## Open questions
 
-- The Live Activity's numbers stop when iOS suspends Zephyr in the background (about half a minute). Keeping them live while locked needs push updates from the Mac through the Worker (ActivityKit push tokens, an APNs key there); worth it? Owner: Douwe.
-- Several phones can connect at once; should a second phone be view-only? Owner: Douwe.
+None.
 
 ## Implementations
 

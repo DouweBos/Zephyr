@@ -53,6 +53,7 @@ Status: observed
 - [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping, or stand modelled with arms crossed, filming or shouting; a summit's runner runs beside the rider with a stride and arm swing, leaning in; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored fishing boats and yachts bob; yachts sail their circles heeled over, their sails fluttering at the leech with the wind; gulls (grey wings, black tips, 1.6 m) circle low over each harbour, banked, and a flock of lapwing-sized birds sweeps the open ground ahead; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
 - [Mac] Given a busy summit (Ventoux's top, 400 fans in view), when Zephyr World draws it at 1600x900, then it holds 60 fps with the GPU at about 11.3 ms, the spectators adding under 1 ms (about 0.75 ms; people models of 2,500 triangles near, 260–500 far). no coverage: measured with `ZEPHYR_WORLD_FILM` and `ZEPHYR_WORLD_LIFE=0` (observed)
 - [Mac] Given an ERG workout, when the rider passes a crowd, then it cheers the same: it's scenery and never changes resistance. no coverage: life has no path to the trainer (observed)
+- [Mac] Given a town square with people, when the rider passes, then a crowd's sound plays. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -78,12 +79,11 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | Zephyr World animates it all |
+| Mac | Leads | Zephyr World animates it all; not built yet: the crowd's sound (decided 2026-12-29) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
 
-- Should town squares play a crowd's sound too? Owner: Douwe.
 - A tractor or van parked on side roads was left out for now. Owner: Douwe.
 
 ## Implementations

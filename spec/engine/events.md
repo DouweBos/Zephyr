@@ -105,6 +105,11 @@ Status: observed
 - [Engine] Given a race watched to the end, when riders cross, then the results fill in by time and the watch ends once every rider is in. test `RaceWatchTests.swift#theResultsFillInLiveUntilTheLastRiderIsIn` (observed)
 - [Engine] Given a field of 40 and a rider watched far from you, when the riders drawn are worked out, then the rider watched is among them. test `RaceWatchTests.swift#theRidersDrawnGatherRoundTheRiderWatched` (observed)
 
+### Decided
+
+- The group ride fence stays at 50 m and 30 s. (confirmed by Douwe, 2026-12-29)
+- A group ride or race too light to stand in for a quality session still completes it when ridden on its day, the replan judging its load. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+
 ## Evidence
 
 Status: observed
@@ -128,9 +133,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Are 50 m and 30 s the right fence? JOIN Ride and Zwift both fence group rides, neither publishes the numbers; 50 m is about 5 s at a group ride's pace. Owner: Douwe.
-
-- Should a group ride or race too light to stand in for a quality session still complete it when ridden on its day, or leave it to be moved? Today the replan completes it and judges the load. Owner: Douwe.
+None.
 
 ## Implementations
 

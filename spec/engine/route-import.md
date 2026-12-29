@@ -86,6 +86,14 @@ Status: observed
 - [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `ImportedRouteTests.swift#aLoopRidesRoundAndAnOutAndBackRidesThereAndBack`
 - [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
 - [Engine] Given an imported climb, when the world's landmarks are placed, then its arches stand on its island. test `ImportedRouteTests.swift#theImportedClimbGetsItsLandmarks`
+- [Engine] Given a route whose country is known, when its climbs are named, then they're named in the local language (a Dutch "…berg", an Italian "Salita di …"). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given an imported route, when the rider signs in on another Mac, then it syncs there through the Worker. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given tight hairpins, when terrain is fetched, then it's fetched at zoom 13 along the road for a finer profile. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- Strava segments are dropped from imported and drawn routes; a finished ride that came from or went to Strava links to it with "View on Strava" instead [E4]. (confirmed by Douwe, 2026-12-29)
+- The route builder rides one-way streets both ways. (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -105,12 +113,7 @@ Strava segments on imported routes (terms checked 2026-12-29, see Open questions
 
 ## Open questions
 
-- Climbs are named "Côte de …" wherever the route is, as the Belgian and French classics name theirs: name them in the local language (a Dutch "…berg", an Italian "Salita di …") once the country is known? Owner: Douwe.
-
-- Respect one-way streets in the route builder? They ride both ways now, as the island builds one road either way. Owner: Douwe.
-- Strava segments on imported and drawn routes: held, not built (2026-12-29). Finding segments along a route needs Explore segments, which Strava opens only to Extended Access Tier apps (10,000+ athletes, by approval) [E3], so Zephyr can't search by the route's bounds. What a Standard Tier app can do is read the rider's starred segments and their polylines and PRs [E3], but timing them live against the PR is Strava Live Segments, a subscriber feature Strava licenses to device makers [E5], which the agreement's "compete with or replicate Strava functionality" and the policy's 5.2 forbid [E1][E2]; matching them to a route also combines Strava Data with the rider's own data, which 5.4 bars "for these or any other purposes" [E2]. Anything kept would last at most 7 days, polylines included, and need the `read_all` scope's fresh consent [E2]. Options: ask Strava (developers@strava.com, as 2.2 invites) whether starred-segment timing in a virtual ride is allowed; or keep Zephyr's own climb and sprint segments on imported islands (already timed, [Segments](segments.md)) and link a finished ride's segments with "View on Strava" [E4]. Owner: Douwe.
-- Syncing imported routes between Macs through the Worker. Out of scope for now: they stay on the Mac that imported them. Owner: Douwe.
-- Terrain at zoom 13 along the road for a finer profile on tight hairpins? Owner: Douwe.
+None.
 
 ## Implementations
 

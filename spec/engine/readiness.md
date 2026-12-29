@@ -67,6 +67,15 @@ Status: observed
 - [Engine] Given daytime HRV readings beside overnight ones, when a day is averaged, then the overnight and morning ones are used. test `HealthReadinessTests.swift#hrvPrefersTheNightAndMorningOverDaytimeReadings` (observed)
 - [Engine] Given a source that records sleep stages, when last night is compared, then its deep and REM time carry through for display. test `HealthReadinessTests.swift#sleepStagesCarryThroughWhenRecorded` (observed)
 - [Engine] Given today's markers, when they're recorded, then the profile keeps them by day for two weeks, they survive a sync round trip, and recording none clears the day. test `HealthReadinessTests.swift#healthSyncsInTheProfileAsADailySummaryAndExpires` (observed)
+- [Engine] Given HRV above the rider's normal band, when readiness is assessed, then it counts only with resting HR raised or a poor check-in [E14] [E20]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given HRV from several sources, when the baseline is built, then it uses the preferred source only: the one with the most recent readings unless the rider picks another [E22] [E23]. no coverage: not built yet (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- [Engine] Given sleep of 6–7 h, when readiness is assessed, then it counts, and several short nights in a row weigh more than one [E27]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given days the rider marked sick, when the baseline is built, then they're left out [E14]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a soreness answer beside the check-in, when readiness is assessed, then it counts too [E7]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- The Health weights stay −8, −3 and −5. (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -117,12 +126,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Soreness as a second check-in question [E7]; and whether a check-in should replace the fixed streak rule. Owner: Douwe.
-- Above-normal HRV: [E14] eased on either side of the band, but higher HRV also follows positive adaptation [E20]; Zephyr shows it at zero. Should it count, perhaps only with raised resting HR or a poor check-in? Owner: Douwe.
-- Baseline per source: HRV differs between devices [E22] [E23]; keep a baseline per writing app, or the preferred one only? Owner: Douwe.
-- Sleep under 7 h [E27] but over 6 h counts only when below the rider's range; and whether several short nights should weigh more than one. Owner: Douwe.
-- Health weights (−8, −3, −5) and the ±1 SD resting HR and sleep bands are unstudied conventions. Owner: Douwe.
-- Exclude sick days from the baseline, as [E14] advises: needs a way to mark them. Owner: Douwe.
+- Should a check-in replace the fixed streak rule? Owner: Douwe.
 
 ## Implementations
 

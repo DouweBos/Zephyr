@@ -87,6 +87,7 @@ Status: observed
 - [Mac] Given watching after your line, when you pedal on, then nothing more is recorded (the activity ends at the line, however long after it you started watching), the trainer holds a flat spin with no draft, pause does nothing, and the rider's eye isn't offered. test `RaceWatchAppTests.swift#theRecordingStopsAtTheLineAndTheTrainerSpinsEasy` (observed)
 - [Mac] Given watching, when you pick the leader, a rival, the next in or a name in the results, or step with the arrows, then the camera follows that rider in Zephyr World, the riders drawn gathered round them. test `RaceWatchAppTests.swift#theCameraFollowsWhoYouPickAndTheFieldDrawnGathersRoundThem`, preview `Watching the race` (observed)
 - [Mac] Given watching, when the last rider is in, then the watch ends and the summary's result has the whole field's times. test `RaceWatchAppTests.swift#theLastRiderInEndsTheWatchWithTheWholeResult` (observed)
+- [Mac] Given an event ridden in the [flat ride view](flat-ride-view.md), when it shows, then its arches, lines and pen show there too. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -110,13 +111,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | Calendar, joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race |
+| Mac | Leads | Calendar, joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; not built yet: arches, lines and pen in the flat view (decided 2026-12-29) |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event, and who the Mac is watching |
 
 ## Open questions
 
 - Watching, your rider rolls on past the line out of shot rather than stepping off the road as JOIN Ride's does; the flat ride view shows the two cards over its plain background with no camera to follow. Should either change? Owner: Douwe.
-- The arches, lines and pen are drawn in Zephyr World only; the flat ride view and the iPhone's RealityKit world don't draw them yet. Owner: Douwe.
 
 ## Implementations
 

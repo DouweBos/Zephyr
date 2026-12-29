@@ -55,6 +55,12 @@ Status: observed
 - [Mac] [iPhone] Given the switch on, when the plan changes on this device or arrives from sync, then the calendar updates within a couple of seconds, once the changes settle. test `CalendarSyncTests.swift#planChangesReachTheCalendar`
 - [Mac] [iPhone] Given the Calendar section, when it shows off, on or refused, then it shows the switch, the calendar row or the refused line with Open Settings. preview `Calendar settings, off`, preview `Calendar settings, on`, preview `Calendar settings, denied`, test `CalendarSyncTests.swift#theSettingsStatesRender`
 - [Mac] [iPhone] Given tests or `-ZephyrMock`, when the calendar updates, then it writes to an in-memory calendar and logs the events it would write, never to the rider's calendars. test `CalendarSyncTests.swift#eachSessionFromTodayBecomesOneAllDayEvent`
+- [Mac] [iPhone] Given several riders on one Mac, when their calendars are written, then each carries the rider's name ("Zephyr · Sam"). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a finished session, when its event is written, then it says it's done and carries the ride's numbers. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+
+### Decided
+
+- The calendar switch stays per device; it doesn't sync. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -65,6 +71,7 @@ Status: observed
 - [Mac] [iPhone] Given the switch on, when the rider turns it off and picks remove and keep the calendar, then every Zephyr event goes and the calendar stays; picking delete removes the calendar too; cancel leaves it on. test `CalendarSyncTests.swift#turningOffRemovesZephyrsEventsAndOptionallyTheCalendar`
 - [Mac] [iPhone] Given refused, when the rider taps Open Settings, then the system's calendar privacy settings open (System Settings on the Mac, Zephyr's page in Settings on the iPhone). no coverage: opening system settings isn't driven in unit tests
 - [Mac] [iPhone] Given an event, when the rider opens its link in Calendar, then Zephyr opens. no coverage: URL opening isn't driven in unit tests
+- [Mac] [iPhone] Given the rider picks a training time per weekday, beside the available minutes, when sessions are written, then they're timed blocks with alerts instead of all-day events. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -80,15 +87,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: training times, riders' names, done events (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: training times, riders' names, done events (decided 2026-12-29) |
 
 ## Open questions
 
-- Should the rider pick a training time (per weekday, beside available minutes) so sessions become timed blocks with alerts instead of all-day events? Owner: Douwe.
-- Should the switch sync across devices, with one device elected to write? Owner: Douwe.
-- With several riders on one Mac, should each rider's calendar carry their name ("Zephyr · Sam") rather than all being called Zephyr? Owner: Douwe.
-- Should a finished session's event say it's done, or carry the ride's numbers? Owner: Douwe.
+None.
 
 ## Implementations
 

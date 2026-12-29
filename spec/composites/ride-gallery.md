@@ -48,11 +48,13 @@ Status: observed
 - [Mac] Given the camera's frame, when a still is framed, then it's over the ground and clear of the hillside. no coverage: the camera rig's lift is proved for the ride's cameras (`RideCameraTests.swift#noCameraGoesUnderTheGroundOrBehindAHill`); stills share it (observed)
 - [iPhone] Given stills on the Mac, when the ride's summary reaches the companion, then it shows their thumbnails, within the stream's size limit. test `RideGalleryTests.swift#thumbnailsCrossToThePhoneWithinTheStreamsLimit`, preview `Companion gallery`
 - Stills are kept on the Mac in Application Support, beside the activity; they don't sync or upload to Strava.
+- [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
 - Zephyr World draws stills, not the window: off screen, at a fixed size, without panels and from a camera chosen for the moment, so the gallery looks the same whatever the window and camera (observed).
 - JPEG at 85%, 8 stills a ride and the newest 100 rides keep it to a few megabytes a ride and well under half a gigabyte in all (observed).
+- Stills aren't attached to the activity on Strava. (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -75,13 +77,12 @@ Status: observed
 
 | Platform | Status  | Notes |
 | -------- | ------- | ----- |
-| Mac      | Leads   | Observed through Zephyr World's off-screen stills (observed) |
-| iPhone   | Matches | Thumbnails and Take a photo by design; the full stills stay on the Mac |
+| Mac | Leads | Observed through Zephyr World's off-screen stills (observed); not built yet: the gallery in Progress (decided 2026-12-29) |
+| iPhone | Matches | Thumbnails and Take a photo by design; the full stills stay on the Mac; not built yet: the gallery in Progress (decided 2026-12-29) |
 
 ## Open questions
 
-- A gallery for past activities in Progress (the folder is kept by activity already). Owner: Douwe.
-- Attach a still to the activity on Strava. Owner: Douwe.
+None.
 
 ## Implementations
 

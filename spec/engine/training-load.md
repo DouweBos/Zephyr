@@ -52,6 +52,8 @@ Status: observed
 - [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `FitnessForecastTests.swift#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
 - [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `FitnessForecastTests.swift#forecastFollowsThePlanWhenItChanges` (observed)
 - [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `FitnessForecastTests.swift#strengthCountsAndSkippedOrPastSessionsDont`, test `FitnessForecastTests.swift#noPlanAheadMeansNoForecast` (observed)
+- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -84,8 +86,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Fit the fatigue constant from the rider's own history once there's a year of data [E4] [E5]. Owner: Douwe.
-- Derive threshold HR from a test ride's last 20 minutes [E9]. Owner: Douwe.
+None.
 
 ## Implementations
 

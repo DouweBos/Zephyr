@@ -39,6 +39,7 @@ Status: observed
 - [Engine] Given a building plan, when FTP is predicted, then the range centres above today's FTP and is wider than the estimate's error alone. test `FTPPredictionTests.swift#buildingPlanGivesARisingRangeWiderThanTheEstimateError` (observed)
 - [Engine] Given eFTP that followed fitness, when the response is read, then it's the rider's own slope, held between 0.1% and 0.6% per point. test `FTPPredictionTests.swift#responseComesFromTheRidersTrendWithinBounds` (observed)
 - [Engine] Given fitness that barely moved, when the response is read, then it's the typical one. test `FTPPredictionTests.swift#flatFitnessFallsBackToATypicalResponse` (observed)
+- [Engine] Given a prediction, when it's made, then it's logged and checked against the eFTP 28 days later, the typical response and spread tuned once a season of data exists. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -62,8 +63,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Check the prediction against what happened: log each prediction and the eFTP 28 days later, and tune the typical response and spread once a season of riders' data exists. Owner: Douwe.
-- Should the prediction weigh the plan's intensity mix, not only its load [E3]? Owner: Douwe.
+- Should the prediction weigh the plan's intensity mix, not only its load [E3]? Deferred until the prediction log has a season of data (Douwe (delegated to the lead agent), 2026-12-29). Owner: Douwe.
 
 ## Implementations
 

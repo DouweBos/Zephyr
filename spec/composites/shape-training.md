@@ -39,6 +39,7 @@ Status: observed
 - [Mac] [iPhone] Given nudges applied, when the screen shows, then the What changed card lists each changed day before and after, and the plan's reasons. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender`
 - [Mac] [iPhone] Given any nudge, when it's shown, then it's in plain words, never a number. preview `Shape your training`
 - [Mac] [iPhone] Given a stepper, when VoiceOver reads it, then it reads the focus and step, and swiping up or down steps it. preview `Nudge stepper`
+- [Mac] [iPhone] Given an active nudge, when Today shows, then it mentions the nudge in one line. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -48,6 +49,7 @@ Status: observed
 - [Mac] [iPhone] Given edits, when the rider taps Apply, then the plan re-plans from today and a toast says so. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given nudges, when the rider chooses Back to my focus, then they're cleared and the plan re-plans from today. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given signed out, when nudges are applied, then sign-in shows instead. test `ShapeTrainingTests.swift#signedOutNudgesAskForSignIn`
+- [Mac] [iPhone] Given the What changed card, when the rider taps a day, then its session opens. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -63,13 +65,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
-| iPhone   | Leads      |       |
+| Mac | Leads | Not built yet: the nudge on Today, What changed links (decided 2026-12-29) |
+| iPhone | Leads | Not built yet: the nudge on Today, What changed links (decided 2026-12-29) |
 
 ## Open questions
 
-- Should Today mention an active nudge, or only Plan? Owner: Douwe.
-- Should the What changed card link each day to its session? Owner: Douwe.
+None.
 
 ## Implementations
 

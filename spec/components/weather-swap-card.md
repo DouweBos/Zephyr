@@ -31,6 +31,10 @@ Status: observed
 - [Mac] [iPhone] Given a ruled-out session, when the card shows, then the options appear indoor, strength, move. test `WeatherTests.swift`
 - [Mac] [iPhone] Given an option, when VoiceOver focuses it, then it reads the option and its detail. preview `Weather swap card`
 
+### Decided
+
+- Swaps are never applied automatically overnight: the rider always picks. (confirmed by Douwe, 2026-12-29)
+
 ## Interactions
 
 Status: observed
@@ -54,7 +58,7 @@ Status: observed
 
 ## Open questions
 
-- Should swaps apply automatically overnight when the rider opts in? Owner: Douwe.
+None.
 
 ## Implementations
 
