@@ -181,7 +181,7 @@ struct RideRemoteSnapshotTests {
         let summary = RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) {}
         let views: [String: AnyView] = [
             "ride-workout-card": AnyView(card.padding().background(Theme.World.sky)),
-            "ride-summary-workout": AnyView(summary.padding().background(Theme.World.sky))
+            "ride-summary-workout": AnyView(summary.environment(app).padding().background(Theme.World.sky))
         ]
         for (name, view) in views {
             let size = name == "ride-workout-card" ? CGSize(width: 820, height: 200) : CGSize(width: 760, height: 420)

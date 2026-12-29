@@ -53,7 +53,7 @@ struct ZephyrRideSegmentTests {
         let crit = try #require(RouteLibrary.route(id: "three-walls"))
         try render("ride-segment-live", SegmentLiveCard(live: live, ghost: again.ghostDelta(live) ?? -2.4), CGSize(width: 300, height: 150))
         try render("ride-segment-result", banner, CGSize(width: 340, height: 230))
-        try render("ride-summary-segments", RideSummaryCard(ride: again) {}, CGSize(width: 760, height: 420))
+        try render("ride-summary-segments", RideSummaryCard(ride: again) {}.environment(app), CGSize(width: 760, height: 420))
         try render("route-segments", RouteSegmentsCard(segments: crit.segments, history: history), CGSize(width: 760, height: 360))
     }
 

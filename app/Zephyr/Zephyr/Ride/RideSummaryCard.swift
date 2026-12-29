@@ -109,6 +109,7 @@ extension RideSummaryCard {
     let app = AppSession.preview()
     app.startZephyrRide(route: AppSession.freeRideStart.route)
     return RideSummaryCard(ride: app.zephyrRide!) {}
+        .environment(app)
         .padding()
         .background(Theme.World.sky)
 }
