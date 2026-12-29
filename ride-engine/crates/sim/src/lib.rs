@@ -5,3 +5,6 @@
 pub mod rng;
 pub mod route;
 pub mod surface;
+pub mod trainer;
+pub mod workout;
+pub mod fit;
