@@ -155,9 +155,15 @@ float bank_head(vec2 q, float cell) {
 	float x = q.x - (cell + 0.5 + shear * 0.4) * BANK_SECTOR;
 	float base = 0.6 + 0.8 * hash13(vec3(id, 31.0, 1.0));
 	float y = q.y - base;
-	vec4 cx = vec4(-0.3, -0.04 + shear * 0.2, 0.26, 0.06) * w;
-	vec4 cy = vec4(0.32, 0.62, 0.36, 0.95) * h;
-	vec4 r = vec4(0.24, 0.3, 0.22, 0.17) * w * mix(0.8, 1.15, lift);
+	// Each head its own lobes: their places and sizes shuffled per head, and mirrored on half of them, so no two
+	// heads round the horizon share a silhouette.
+	float seed = hash13(vec3(id, 61.0, 3.0));
+	vec4 jx = fract(seed * vec4(11.3, 23.7, 37.1, 53.9)) - 0.5;
+	vec4 jy = fract(seed * vec4(71.3, 89.9, 107.3, 131.7)) - 0.5;
+	float flip = fract(seed * 157.1) < 0.5 ? -1.0 : 1.0;
+	vec4 cx = (vec4(-0.3, -0.04 + shear * 0.2, 0.26, 0.06) + jx * vec4(0.16, 0.12, 0.16, 0.2)) * w * flip;
+	vec4 cy = (vec4(0.32, 0.62, 0.36, 0.95) + jy * vec4(0.14, 0.2, 0.14, 0.3)) * h;
+	vec4 r = (vec4(0.24, 0.3, 0.22, 0.17) + jy.wzyx * vec4(0.08, 0.08, 0.08, 0.06)) * w * mix(0.8, 1.15, lift);
 	vec4 dx = x - cx;
 	vec4 dy = (y - cy) * vec4(1.15);
 	vec4 mass = r - sqrt(dx * dx + dy * dy);
