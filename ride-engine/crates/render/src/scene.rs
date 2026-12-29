@@ -1,0 +1,170 @@
+//! The world as the stream builds it: the scenery's models, the tiles round the rider, the riders, and the camera.
+
+use std::collections::HashMap;
+
+use glam::{Mat4, Vec3};
+use wgpu::util::DeviceExt;
+
+use crate::mesh::{part_paint, GpuMesh, Instance, Material};
+
+pub struct Model {
+    pub parts: Vec<GpuMesh>,
+}
+
+/// One kind and variant's placements in a tile, drawn instanced.
+pub struct Group {
+    pub model: (u8, u8),
+    pub instances: wgpu::Buffer,
+    pub count: u32,
+}
+
+pub struct Tile {
+    pub key: zwl::TileKey,
+    pub surfaces: Vec<GpuMesh>,
+    pub groups: Vec<Group>,
+}
+
+pub struct RiderPiece {
+    pub parts: Vec<GpuMesh>,
+    pub instance: wgpu::Buffer,
+}
+
+pub struct Rider {
+    pub pieces: Vec<RiderPiece>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    /// Camera to world, looking down its -Z.
+    pub transform: Mat4,
+    /// Vertical, in degrees.
+    pub field_of_view: f32,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self { transform: Mat4::from_translation(Vec3::new(0.0, 30.0, 60.0)), field_of_view: 60.0 }
+    }
+}
+
+pub struct Scene {
+    pub models: HashMap<(u8, u8), Model>,
+    pub tiles: HashMap<zwl::TileKey, Tile>,
+    pub riders: Vec<Option<Rider>>,
+    pub camera: Camera,
+    pub sea_level: f32,
+    pub sun: Vec3,
+    pub version: u32,
+    /// Bumped whenever tiles or models change, so callers know a frame differs.
+    pub revision: u64,
+}
+
+impl Default for Scene {
+    fn default() -> Self {
+        Self {
+            models: HashMap::new(),
+            tiles: HashMap::new(),
+            riders: Vec::new(),
+            camera: Camera::default(),
+            sea_level: 0.0,
+            sun: Vec3::new(0.4, 0.8, 0.3).normalize(),
+            version: zwl::VERSION,
+            revision: 0,
+        }
+    }
+}
+
+fn instance_buffer(device: &wgpu::Device, instances: &[Instance], writable: bool) -> wgpu::Buffer {
+    let usage = wgpu::BufferUsages::VERTEX | if writable { wgpu::BufferUsages::COPY_DST } else { wgpu::BufferUsages::empty() };
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: None,
+        contents: bytemuck::cast_slice(instances),
+        usage,
+    })
+}
+
+fn srgb8(c: [f32; 3]) -> [u8; 3] {
+    c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+impl Scene {
+    pub fn apply(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, message: zwl::Message) {
+        match message {
+            zwl::Message::Hello(h) => {
+                self.version = h.version;
+                self.sea_level = h.sea_level;
+                self.sun = Vec3::from(h.sun).normalize_or(self.sun);
+            }
+            zwl::Message::Model(m) => {
+                let parts = m
+                    .parts
+                    .iter()
+                    .filter_map(|part| {
+                        let (paint, material) = part_paint(m.kind, &part.name);
+                        GpuMesh::new(device, &part.mesh, paint, material)
+                    })
+                    .collect();
+                self.models.insert((m.kind, m.variant), Model { parts });
+                self.revision += 1;
+            }
+            zwl::Message::Tile(t) => {
+                self.add_tile(device, t);
+                self.revision += 1;
+            }
+            zwl::Message::TileRemove(key) => {
+                self.tiles.remove(&key);
+                self.revision += 1;
+            }
+            zwl::Message::Rider(r) => self.add_rider(device, r),
+            zwl::Message::Frame(f) => self.frame(queue, &f),
+            zwl::Message::Atmosphere(a) => {
+                let toward = Vec3::from(if a.key_is_moon { a.moon } else { a.sun });
+                self.sun = toward.normalize_or(self.sun);
+            }
+            _ => {}
+        }
+    }
+
+    fn add_tile(&mut self, device: &wgpu::Device, t: zwl::Tile) {
+        let mut surfaces = Vec::new();
+        surfaces.extend(GpuMesh::new(device, &t.terrain, [255, 255, 255], Material::Terrain));
+        surfaces.extend(GpuMesh::new(device, &t.road, [92, 92, 96], Material::Road));
+        surfaces.extend(GpuMesh::new(device, &t.water, [255, 255, 255], Material::Water));
+        let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();
+        for i in &t.instances {
+            by_model.entry((i.kind, i.variant)).or_default().push(Instance { model: i.transform.to_cols() });
+        }
+        let mut groups: Vec<Group> = by_model
+            .into_iter()
+            .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
+            .collect();
+        groups.sort_by_key(|g| g.model);
+        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups });
+    }
+
+    fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {
+        let pieces = r
+            .pieces
+            .iter()
+            .map(|parts| RiderPiece {
+                parts: parts.iter().filter_map(|s| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Plain)).collect(),
+                instance: instance_buffer(device, &[Instance::IDENTITY], true),
+            })
+            .collect();
+        let index = r.index as usize;
+        if self.riders.len() <= index {
+            self.riders.resize_with(index + 1, || None);
+        }
+        self.riders[index] = Some(Rider { pieces });
+    }
+
+    fn frame(&mut self, queue: &wgpu::Queue, f: &zwl::Frame) {
+        self.camera = Camera { transform: Mat4::from_cols_array_2d(&f.camera.to_cols()), field_of_view: f.field_of_view };
+        for (rider, placed) in self.riders.iter().zip(&f.riders) {
+            let Some(rider) = rider else { continue };
+            for (piece, at) in rider.pieces.iter().zip(&placed.pieces) {
+                queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: at.to_cols() }));
+            }
+        }
+    }
+}

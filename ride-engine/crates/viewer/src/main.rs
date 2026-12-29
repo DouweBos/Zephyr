@@ -1,0 +1,127 @@
+//! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
+//!
+//!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl]
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+
+struct Args {
+    recording: PathBuf,
+    out: PathBuf,
+    size: (u32, u32),
+    gl: bool,
+}
+
+fn args() -> Result<Args, String> {
+    let mut rest = std::env::args().skip(1);
+    let (mut positional, mut size, mut gl) = (Vec::new(), (1920, 1080), false);
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--size" => {
+                let s = rest.next().ok_or("--size needs WxH")?;
+                let (w, h) = s.split_once('x').ok_or("--size is WxH")?;
+                size = (w.parse().map_err(|_| "bad width")?, h.parse().map_err(|_| "bad height")?);
+            }
+            "--gl" => gl = true,
+            _ => positional.push(PathBuf::from(arg)),
+        }
+    }
+    let [recording, out] = <[PathBuf; 2]>::try_from(positional)
+        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl]")?;
+    Ok(Args { recording, out, size, gl })
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    env_logger::init();
+    let args = args()?;
+    // --gl takes the GL backend, the one WebGL2 browsers get, to check a frame draws without WebGPU-only features.
+    let backends = if args.gl { wgpu::Backends::GL } else { wgpu::Backends::PRIMARY };
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle() });
+    let adapter = pollster::block_on(instance.request_adapter(&Default::default()))?;
+    let limits = if args.gl { wgpu::Limits::downlevel_webgl2_defaults() } else { wgpu::Limits::default() };
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_limits: limits.using_resolution(adapter.limits()),
+        ..Default::default()
+    }))?;
+    eprintln!("{:?}", adapter.get_info().backend);
+
+    let started = Instant::now();
+    let bytes = zwl::read_recording(&args.recording)?;
+    let mut reader = zwl::Reader::new();
+    reader.feed(&bytes);
+    let mut scene = render::Scene::default();
+    let mut count = 0;
+    while let Some(message) = reader.next() {
+        scene.apply(&device, &queue, message?);
+        count += 1;
+    }
+    eprintln!(
+        "{count} messages, {} tiles, {} models in {:.2?}",
+        scene.tiles.len(),
+        scene.models.len(),
+        started.elapsed()
+    );
+
+    let mut renderer = render::Renderer::new(&device, FORMAT);
+    let (width, height) = args.size;
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("shot"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = target.create_view(&Default::default());
+    // The first frame compiles pipelines; time the second.
+    renderer.render(&device, &queue, &scene, &view, args.size);
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    let frame = Instant::now();
+    renderer.render(&device, &queue, &scene, &view, args.size);
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    eprintln!("frame {:.2?} (cpu + gpu, unpipelined)", frame.elapsed());
+
+    let image = read_back(&device, &queue, &target, args.size)?;
+    image.save(&args.out)?;
+    eprintln!("wrote {}", args.out.display());
+    Ok(())
+}
+
+fn read_back(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+    (width, height): (u32, u32),
+) -> Result<image::RgbaImage, Box<dyn std::error::Error>> {
+    let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("read back"),
+        size: (row * height) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(height) },
+        },
+        wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+    );
+    queue.submit([encoder.finish()]);
+    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    let mapped = buffer.slice(..).get_mapped_range()?;
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height as usize {
+        pixels.extend_from_slice(&mapped[y * row as usize..y * row as usize + width as usize * 4]);
+    }
+    Ok(image::RgbaImage::from_raw(width, height, pixels).ok_or("bad image size")?)
+}
