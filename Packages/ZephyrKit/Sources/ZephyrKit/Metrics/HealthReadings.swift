@@ -4,10 +4,13 @@ import Foundation
 public struct HealthSample: Hashable, Sendable {
   public let date: Date
   public let value: Double
+  /// The app or device that wrote it ("Apple Watch", "Oura"); watches and rings disagree on HRV, so it's kept apart.
+  public let source: String?
 
-  public init(date: Date, value: Double) {
+  public init(date: Date, value: Double, source: String? = nil) {
     self.date = date
     self.value = value
+    self.source = source
   }
 }
 

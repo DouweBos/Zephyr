@@ -51,9 +51,13 @@ public struct HealthMarker: Codable, Hashable, Sendable, Identifiable {
   /// Last night's deep and REM sleep in hours, when the source records stages. Shown, never scored.
   public var deep: Double?
   public var rem: Double?
+  /// HRV: the source the baseline was built from, when Health named one.
+  public var source: String?
+  /// Sleep: nights in a row under seven hours, ending last night; nil when last night wasn't short.
+  public var shortNights: Int?
 
   public init(kind: Kind, value: Double, normalLow: Double, normalHigh: Double, status: Status,
-              deep: Double? = nil, rem: Double? = nil) {
+              deep: Double? = nil, rem: Double? = nil, source: String? = nil, shortNights: Int? = nil) {
     self.kind = kind
     self.value = value
     self.normalLow = normalLow
@@ -61,12 +65,16 @@ public struct HealthMarker: Codable, Hashable, Sendable, Identifiable {
     self.status = status
     self.deep = deep
     self.rem = rem
+    self.source = source
+    self.shortNights = shortNights
   }
 
-  /// The side of normal that signals strain: low HRV, raised resting HR, short sleep.
+  /// The side of normal that signals strain: low HRV, raised resting HR, short sleep (under seven hours counts too).
+  /// Above-normal HRV is ambiguous and counts only beside other signs, which `Readiness` weighs.
   public var isStrain: Bool {
     switch (kind, status) {
     case (.hrv, .low), (.restingHeartRate, .high), (.sleep, .low): true
+    case (.sleep, _): value < HealthBaseline.enoughSleepHours
     default: false
     }
   }
@@ -80,9 +88,10 @@ public struct HealthMarker: Codable, Hashable, Sendable, Identifiable {
     }
   }
 
-  /// "48 ms, normal 52–61".
+  /// "48 ms, normal 52–61"; sleep adds "3 short nights" when they run together.
   public var detail: String {
-    "\(kind.format(value)), normal \(kind.range(normalLow, normalHigh))"
+    let nights = (shortNights ?? 0) > 1 ? ", \(shortNights!) short nights" : ""
+    return "\(kind.format(value)), normal \(kind.range(normalLow, normalHigh))\(nights)"
   }
 }
 
@@ -118,10 +127,13 @@ public enum HealthBaseline {
   static let sleepFloor = 0.25
   /// Six hours or less costs performance whatever the rider's normal.
   static let shortSleepHours = 6.0
+  /// Under seven hours is short sleep for athletes; it counts, less than six hours or less.
+  public static let enoughSleepHours = 7.0
 
   /// `excluding` names days (`YYYY-MM-DD`) the rider marked sick, injured or away: they're left out of the baseline,
-  /// which would otherwise learn an ill rider's numbers as normal.
-  public static func assess(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [],
+  /// which would otherwise learn an ill rider's numbers as normal. `hrvSource` is the rider's pick; nil, or a source
+  /// with no readings, takes the one with the latest reading.
+  public static func assess(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [], hrvSource: String? = nil,
                             calendar: Calendar = .training) -> [HealthMarker.Kind: Reading] {
     let today = calendar.startOfDay(for: date)
     let days = { (date: Date) in calendar.days(from: date, to: today) }
@@ -131,21 +143,41 @@ public enum HealthBaseline {
       let offset = days(date)
       return offset >= recentDays && excluding.contains(ISO8601.day(date, calendar: calendar)) ? Int.max : offset
     }
-    let hrv = daily(readings.hrv.filter { $0.value > 0 }, index: index, hourOfDay: { calendar.component(.hour, from: $0) })
+    let source = preferredHRVSource(readings, picked: hrvSource)
+    let samples = readings.hrv.filter { $0.value > 0 && $0.source == source }
+    let hrv = daily(samples, index: index, hourOfDay: { calendar.component(.hour, from: $0) })
     let resting = daily(readings.restingHeartRate.filter { $0.value > 0 }, index: index)
     var result: [HealthMarker.Kind: Reading] = [:]
     // HRV is log-normal, so it's averaged and ranged as ln(SDNN).
     result[.hrv] = compare(hrv.mapValues(log), band: hrvBand, floor: hrvFloor, kind: .hrv, map: exp)
+    if case var .ready(marker) = result[.hrv] {
+      marker.source = source
+      result[.hrv] = .ready(marker)
+    }
     result[.restingHeartRate] = compare(resting, band: restingBand, floor: restingFloor, kind: .restingHeartRate) { $0 }
     result[.sleep] = sleep(readings.sleep, index: index)
     return result
   }
 
   /// The markers ready to count today.
-  public static func markers(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [],
+  public static func markers(_ readings: HealthReadings, on date: Date, excluding: Set<String> = [], hrvSource: String? = nil,
                              calendar: Calendar = .training) -> [HealthMarker] {
-    let assessed = assess(readings, on: date, excluding: excluding, calendar: calendar)
+    let assessed = assess(readings, on: date, excluding: excluding, hrvSource: hrvSource, calendar: calendar)
     return HealthMarker.Kind.allCases.compactMap { assessed[$0]?.marker }
+  }
+
+  /// The named sources that wrote HRV, latest first: what the rider can pick from.
+  public static func hrvSources(_ readings: HealthReadings) -> [String] {
+    let latest = Dictionary(grouping: readings.hrv.filter { $0.source != nil }) { $0.source! }
+      .mapValues { $0.map(\.date).max() ?? .distantPast }
+    return latest.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+  }
+
+  /// One source's HRV only: devices disagree by up to a third, so mixing them moves the baseline, not the rider.
+  static func preferredHRVSource(_ readings: HealthReadings, picked: String?) -> String? {
+    let samples = readings.hrv.filter { $0.value > 0 }
+    if let picked, samples.contains(where: { $0.source == picked }) { return picked }
+    return samples.max { $0.date < $1.date }?.source
   }
 
   /// One value per day, keyed by days before today. HRV keeps the night and morning when there are any: daytime
@@ -183,12 +215,14 @@ public enum HealthBaseline {
     let (center, spread) = (mean(base), max(sd(base) * sleepBand, sleepFloor))
     let short = lastNight < center - spread || lastNight <= shortSleepHours
     let status: HealthMarker.Status = short ? .low : lastNight > center + spread ? .high : .normal
+    let run = (0...).prefix { (hours[$0] ?? .infinity) < enoughSleepHours }.count
     let stage = { (path: KeyPath<SleepNight, TimeInterval?>) -> Double? in
       let parts = night.compactMap { $0[keyPath: path] }
       return parts.isEmpty ? nil : parts.reduce(0, +) / 3600
     }
     return .ready(HealthMarker(kind: .sleep, value: lastNight, normalLow: center - spread, normalHigh: center + spread,
-                               status: status, deep: stage(\.deep), rem: stage(\.rem)))
+                               status: status, deep: stage(\.deep), rem: stage(\.rem),
+                               shortNights: run > 0 ? run : nil))
   }
 
   private static func mean(_ values: [Double]) -> Double { values.reduce(0, +) / Double(max(values.count, 1)) }

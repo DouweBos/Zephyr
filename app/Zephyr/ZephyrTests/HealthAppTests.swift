@@ -72,6 +72,37 @@ struct HealthAppTests {
         try render(ReadinessCard(readiness: app.training.readiness, feeling: .good).padding(), "readiness-with-health", height: 420)
     }
 
+    @Test func sorenessAnswersBesideTheCheckInAndCounts() throws {
+        let app = AppSession.mock()
+        app.checkIn(.okay)
+        let before = try #require(app.training.readiness)
+        app.recordSoreness(.verySore)
+        let after = try #require(app.training.readiness)
+        #expect(app.training.todaysSoreness == .verySore)
+        #expect(after.score == before.score + Soreness.verySore.points)
+        try render(ReadinessCard(readiness: after, feeling: .okay, soreness: .verySore).padding(), "readiness-soreness",
+                   height: 420)
+    }
+
+    @Test func theRiderPicksWhichSourceHRVComesFrom() async throws {
+        let app = AppSession.mock()
+        var data = Fixtures.healthReadings()
+        let today = Calendar.training.startOfDay(for: .now)
+        for back in 0..<3 {
+            let day = try #require(Calendar.training.date(byAdding: .day, value: -back, to: today))
+            data.hrv.append(HealthSample(date: day.addingTimeInterval(23 * 3600), value: 70, source: "Ring"))
+        }
+        let health = HealthStore(source: MockHealthSource(data: data), training: app.training, defaults: nil)
+        await health.setEnabled(true)
+        #expect(health.hrvSources == ["Ring", "Apple Watch"])
+        // The ring is newest but has no baseline yet, so HRV waits rather than mixing devices.
+        #expect(health.readings[.hrv] == .learning(days: 3))
+        health.pickHRVSource("Apple Watch")
+        let hrv = try #require(health.readings[.hrv]?.marker)
+        #expect(hrv.status == .low && hrv.source == "Apple Watch")
+        #expect(app.training.todaysHealth.contains(hrv))
+    }
+
     private func render(_ view: some View, _ name: String, width: CGFloat = 393, height: CGFloat) throws {
         let host = NSHostingView(rootView: view.background(Theme.background).environment(\.colorScheme, .light))
         host.frame = CGRect(x: 0, y: 0, width: width, height: height)

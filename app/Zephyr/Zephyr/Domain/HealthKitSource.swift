@@ -23,16 +23,21 @@ final class HealthKitSource: HealthReadingsSource {
 
     func readings(from start: Date, to end: Date) async throws -> HealthReadings {
         let span = HKQuery.predicateForSamples(withStart: start, end: end)
-        async let hrv = quantities(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), in: span)
+        async let hrv = quantities(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), in: span, sourced: true)
         async let resting = quantities(.restingHeartRate, unit: .count().unitDivided(by: .minute()), in: span)
         async let sleep = nights(in: span)
         return try await HealthReadings(hrv: hrv, restingHeartRate: resting, sleep: sleep)
     }
 
-    private func quantities(_ id: HKQuantityTypeIdentifier, unit: HKUnit, in span: NSPredicate) async throws -> [HealthSample] {
+    /// `sourced` names the device on each sample: HRV's baseline keeps to one source.
+    private func quantities(_ id: HKQuantityTypeIdentifier, unit: HKUnit, in span: NSPredicate,
+                            sourced: Bool = false) async throws -> [HealthSample] {
         let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id), predicate: span)],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
-        return try await query.result(for: store).map { HealthSample(date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
+        return try await query.result(for: store).map {
+            HealthSample(date: $0.startDate, value: $0.quantity.doubleValue(for: unit),
+                         source: sourced ? $0.sourceRevision.source.name : nil)
+        }
     }
 
     /// One night per morning. Several sources (a watch and a ring) overlap, so the one that saw the most sleep wins.

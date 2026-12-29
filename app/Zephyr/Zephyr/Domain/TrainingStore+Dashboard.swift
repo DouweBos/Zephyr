@@ -7,10 +7,13 @@ import Foundation
 import ZephyrKit
 
 extension TrainingStore {
-    var readiness: Readiness? { Readiness.assess(fitnessSeries, feeling: todaysFeeling, health: todaysHealth) }
+    var readiness: Readiness? {
+        Readiness.assess(fitnessSeries, feeling: todaysFeeling, soreness: todaysSoreness, health: todaysHealth)
+    }
     /// Synced from the iPhone, so the Mac scores the same day the same way.
     var todaysHealth: [HealthMarker] { profile.healthMarkers(on: now()) }
     var todaysFeeling: Feeling? { profile.feeling(on: now()) }
+    var todaysSoreness: Soreness? { profile.soreness(on: now()) }
     var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
     /// The block's next landmark for the block card: the coming recovery week or the next test.
     var nextMilestone: BlockMilestone? { BlockMilestone.next(in: plan, today: now()) }

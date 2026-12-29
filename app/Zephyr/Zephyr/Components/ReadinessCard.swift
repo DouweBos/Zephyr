@@ -10,6 +10,8 @@ struct ReadinessCard: View {
     let readiness: Readiness?
     var feeling: Feeling?
     var onCheckIn: (Feeling) -> Void = { _ in }
+    var soreness: Soreness?
+    var onSoreness: (Soreness) -> Void = { _ in }
     /// Set on an iPhone with Health off: the card links to Settings' Health section.
     var onOpenHealth: (() -> Void)?
     /// The break the rider checked in, while it lasts.
@@ -70,24 +72,41 @@ struct ReadinessCard: View {
                 HStack(spacing: Theme.Spacing.sm) { feelingButtons }
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) { feelingButtons }
             }
+            // Soreness follows the feeling answer, so the morning starts with one question.
+            if feeling != nil {
+                Text("How sore are you?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Spacing.sm) { sorenessButtons }
+                    VStack(alignment: .leading, spacing: Theme.Spacing.sm) { sorenessButtons }
+                }
+            }
         }
     }
 
     @ViewBuilder private var feelingButtons: some View {
         ForEach(Feeling.allCases, id: \.self) { option in
-            let selected = option == feeling
-            Button { onCheckIn(option) } label: {
-                Text(option.title)
-                    .font(.caption.weight(selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.vertical, Theme.Spacing.xs)
-                    .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Feeling \(option.title)")
-            .accessibilityAddTraits(selected ? .isSelected : [])
+            answer(option.title, selected: option == feeling, label: "Feeling \(option.title)") { onCheckIn(option) }
         }
+    }
+
+    @ViewBuilder private var sorenessButtons: some View {
+        ForEach(Soreness.allCases, id: \.self) { option in
+            answer(option.title, selected: option == soreness, label: "Soreness \(option.title)") { onSoreness(option) }
+        }
+    }
+
+    private func answer(_ title: String, selected: Bool, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.xs)
+                .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder private func chips(_ readiness: Readiness) -> some View {
@@ -148,6 +167,8 @@ struct ReadinessCard: View {
     VStack {
         ReadinessCard(readiness: app.training.readiness)
         ReadinessCard(readiness: app.training.readiness, feeling: .tired)
+        ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .okay, soreness: .sore),
+                      feeling: .okay, soreness: .sore)
         ReadinessCard(readiness: nil)
         ReadinessCard(readiness: app.training.readiness, onOpenHealth: {})
         ReadinessCard(readiness: app.training.readiness,

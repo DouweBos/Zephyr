@@ -127,6 +127,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var comebackBreak: ComebackBreak?
   /// Health markers against the rider's baseline, by day, from the iPhone; a daily summary, never raw readings. Two weeks.
   public var health: [String: [HealthMarker]]?
+  /// How sore the rider's legs were, by day (1 not sore to 4 very sore), answered beside the check-in. Two weeks.
+  public var soreness: [String: Int]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
   /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.
@@ -212,6 +214,18 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
     all[ISO8601.day(date, calendar: calendar)] = feeling.rawValue
     let cutoff = ISO8601.day(calendar.date(byAdding: .day, value: -14, to: date) ?? date, calendar: calendar)
     checkIns = all.filter { $0.key >= cutoff }
+  }
+
+  public func soreness(on date: Date, calendar: Calendar = .training) -> Soreness? {
+    soreness?[ISO8601.day(date, calendar: calendar)].flatMap(Soreness.init(rawValue:))
+  }
+
+  /// Records today's soreness answer and drops ones older than two weeks.
+  public mutating func recordSoreness(_ answer: Soreness, on date: Date, calendar: Calendar = .training) {
+    var all = soreness ?? [:]
+    all[ISO8601.day(date, calendar: calendar)] = answer.rawValue
+    let cutoff = ISO8601.day(calendar.date(byAdding: .day, value: -14, to: date) ?? date, calendar: calendar)
+    soreness = all.filter { $0.key >= cutoff }
   }
 
   public func healthMarkers(on date: Date, calendar: Calendar = .training) -> [HealthMarker] {

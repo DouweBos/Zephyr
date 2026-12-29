@@ -33,6 +33,7 @@ struct HealthSettingsSection: View {
             ForEach(HealthMarker.Kind.allCases) { kind in
                 row(kind) { status(health.readings[kind]) }
             }
+            if health.hrvSources.count > 1 { hrvSourcePicker }
             if !health.isLoading, !health.readings.isEmpty, health.readings.values.allSatisfy({ $0 == .noData }) {
                 Text("Nothing from Health yet. If you didn't allow Zephyr, turn it on in the Health app under Sharing, Apps.")
                     .font(.caption)
@@ -55,6 +56,14 @@ struct HealthSettingsSection: View {
                 row(marker.kind) { status(.ready(marker)) }
             }
             Text("From Zephyr on your iPhone").font(.caption).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    // Watches and rings disagree on HRV, so its baseline keeps to one; the latest unless the rider picks.
+    private var hrvSourcePicker: some View {
+        Picker("HRV from", selection: Binding(get: { health.hrvSource }, set: { health.pickHRVSource($0) })) {
+            Text("Latest, \(health.hrvSources[0])").tag(String?.none)
+            ForEach(health.hrvSources, id: \.self) { Text($0).tag(String?.some($0)) }
         }
     }
 
@@ -89,6 +98,8 @@ struct HealthSettingsSection: View {
     /// The normal range, and sleep's stages when the source records them.
     static func caption(_ marker: HealthMarker) -> String {
         var parts = ["normal \(marker.kind.range(marker.normalLow, marker.normalHigh))"]
+        if let source = marker.source { parts.append(source) }
+        if let nights = marker.shortNights, nights > 1 { parts.append("\(nights) short nights") }
         if let deep = marker.deep { parts.append("deep \(HealthMarker.Kind.sleep.format(deep))") }
         if let rem = marker.rem { parts.append("REM \(HealthMarker.Kind.sleep.format(rem))") }
         return parts.joined(separator: " · ")

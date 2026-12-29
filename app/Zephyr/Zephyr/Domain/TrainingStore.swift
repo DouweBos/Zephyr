@@ -166,6 +166,14 @@ final class TrainingStore {
         }
     }
 
+    /// The check-in's second question; kept beside it in the profile, without re-planning the week.
+    func recordSoreness(_ soreness: Soreness) {
+        profile.recordSoreness(soreness, on: now())
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
     /// Today's health markers from the iPhone: kept in the profile so they sync, without re-planning the week.
     func recordHealth(_ markers: [HealthMarker]) {
         guard profile.recordHealth(markers, on: now()) else { return }

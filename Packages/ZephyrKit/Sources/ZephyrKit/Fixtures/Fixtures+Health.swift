@@ -12,7 +12,8 @@ extension Fixtures {
       let dipped = back < 4
       for hour in [2.0, 5.5, 15.0] {
         let hrv = (dipped ? 44 : 62) * rng.range(0.9, 1.1) * (hour > 10 ? 0.8 : 1)
-        readings.hrv.append(HealthSample(date: day.addingTimeInterval(hour * 3600), value: hrv.rounded()))
+        readings.hrv.append(HealthSample(date: day.addingTimeInterval(hour * 3600), value: hrv.rounded(),
+                                                source: "Apple Watch"))
       }
       readings.restingHeartRate.append(HealthSample(date: day.addingTimeInterval(8 * 3600),
                                                     value: (48 + rng.range(-1.5, 1.5) + (dipped ? 1 : 0)).rounded()))

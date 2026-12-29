@@ -20,6 +20,7 @@ struct TodayView: View {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
                     ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn,
+                                  soreness: training.todaysSoreness, onSoreness: app.recordSoreness,
                                   onOpenHealth: healthLink, spell: training.ongoingBreak, onBreak: app.startBreak,
                                   onBack: app.endBreak)
                     SectionHeader(title: "Today's workout")

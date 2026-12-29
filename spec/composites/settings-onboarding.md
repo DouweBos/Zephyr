@@ -26,7 +26,7 @@ Settings, a grouped form:
 
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)); after Training, a Shape your training row pushing [Shape your training](shape-training.md), its footer naming the active nudges or "More or less of each kind of training." (observed)
-3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
+3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, an "HRV from" picker when more than one watch or ring wrote HRV (Latest, the default, or one source by name), and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
 4. Calendar (signed in; observed): "Plan in your calendar", off until the rider turns it on, keeping the planned sessions in a calendar of Zephyr's own; see [Plan in your calendar](plan-calendar.md).
 5. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 6. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, the [Smart fan](../components/smart-fan.md) card under it (observed), with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
@@ -49,7 +49,7 @@ Status: observed
 | Syncing | Spinner beside Sync |
 | Health off (iPhone) | The switch only (observed) |
 | Health on, reading | A spinner on each marker row (observed) |
-| Health marker ready | Its value and "normal", "below normal" or "above normal", the strain side in warning; the normal range below, and sleep's deep and REM time when recorded (observed) |
+| Health marker ready | Its value and "normal", "below normal" or "above normal", the strain side in warning; the normal range below, HRV's source, sleep's short nights in a row, and sleep's deep and REM time when recorded (observed) |
 | Health marker learning | "Learning your normal, N of 21 days" (observed) |
 | Health marker with nothing this week | "Nothing this week" (observed) |
 | Health on, nothing readable | "No data" on every row and a hint to allow Zephyr in the Health app under Sharing, Apps: Health never says whether access was refused (observed) |
@@ -84,6 +84,7 @@ Status: observed
 
 - [Mac] [iPhone] Given signed in, when the user taps Sign out, then the session ends and sync stops. test `SettingsTests.swift#signOutEndsTheSession`
 - [iPhone] Given Health off, when the user turns on "Use Health in readiness", then Health asks for read access to HRV, resting heart rate and sleep (only then, never at launch), the markers are read, and today's summary counts in readiness and syncs. test `HealthAppTests.swift#optingInAsksForAccessAndALowHRVWeekLowersReadiness` (observed)
+- [iPhone] Given HRV from more than one source, when the rider picks one under "HRV from", then HRV's baseline and today's marker come from that source only, and Latest goes back to the newest. test `HealthAppTests.swift#theRiderPicksWhichSourceHRVComesFrom` (observed)
 - [iPhone] Given access refused in Health, when the markers are read, then each says No data and readiness is the load and check-in alone. test `HealthAppTests.swift#refusedAccessReadsAsNoDataAndReadinessIsTheCheckInAlone` (observed)
 - [iPhone] Given Health on, when the user turns it off, then every synced marker is dropped and readiness goes back to load and check-in. test `HealthAppTests.swift#turningHealthOffForgetsTheMarkers` (observed)
 - [iPhone] Given Health on, when Zephyr launches signed in or comes back to the foreground, then it reads Health again. no coverage: scene phase isn't driven in unit tests (observed)
