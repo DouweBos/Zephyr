@@ -33,9 +33,14 @@ nonisolated public struct MapTile: Hashable, Sendable, Comparable {
   }
 
   /// Web Mercator in 0...1, y down from the north.
-  static func unit(lat: Double, lon: Double) -> (x: Double, y: Double) {
+  public static func unit(lat: Double, lon: Double) -> (x: Double, y: Double) {
     let clamped = min(85.05, max(-85.05, lat)) * .pi / 180
     return ((lon + 180) / 360, (1 - log(tan(clamped) + 1 / cos(clamped)) / .pi) / 2)
+  }
+
+  /// A point in Web Mercator's 0...1 square as latitude and longitude.
+  public static func latLon(unitX x: Double, unitY y: Double) -> (lat: Double, lon: Double) {
+    (atan(sinh(.pi * (1 - 2 * y))) * 180 / .pi, x * 360 - 180)
   }
 
   /// A point inside the tile, `u` and `v` in 0...1 from its north-west corner, as latitude and longitude.

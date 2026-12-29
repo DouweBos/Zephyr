@@ -140,15 +140,19 @@ nonisolated public struct IslandBuilder: Sendable {
     let fileHeights: [Double]? = gpx.allSatisfy { $0.h != nil } && gpx.count > 1
       ? line.indices.map { i in gpx[min(gpx.count - 1, Int(Double(i) / Double(max(1, line.count - 1)) * Double(gpx.count - 1)))].h! }
       : nil
-    guard let fileHeights, !known.isEmpty else {
-      return Smoothing.mean(Smoothing.mean(Smoothing.lowerEnvelope(filled, radius: 7), radius: 14), radius: 14)
-    }
+    guard let fileHeights, !known.isEmpty else { return terrainHeights(ground) }
     // A barometer or GPS altitude is off by a constant: the median gap to the terrain takes it out. Spikes go
     // before smoothing, so they don't spread.
     let gaps = zip(fileHeights, ground).compactMap { f, g in g.map { f - $0 } }.sorted()
     let offset = gaps.isEmpty ? 0 : gaps[gaps.count / 2]
     let corrected = zip(fileHeights, filled).map { f, g in abs(f - offset - g) > elevationToleranceM ? g : f - offset }
     return Smoothing.mean(Smoothing.mean(corrected, radius: 5), radius: 5)
+  }
+
+  /// A road's heights from the terrain alone: its lowest within 70 m, stripping trees and walls from the surface
+  /// model, then smoothed, as `make_climbs.py` does.
+  static func terrainHeights(_ ground: [Double?]) -> [Double] {
+    Smoothing.mean(Smoothing.mean(Smoothing.lowerEnvelope(GPXTrack.filled(ground), radius: 7), radius: 14), radius: 14)
   }
 
   static func ground(bounds b: (minX: Double, minY: Double, maxX: Double, maxY: Double), step: Double, dem: TerrainSampler,

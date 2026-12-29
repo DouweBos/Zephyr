@@ -36,6 +36,8 @@ nonisolated public struct ClimbData: Sendable {
   public let isLoop: Bool
   /// The road's class, for an imported route; the bundled climbs are passes (the Koppenberg a lane).
   public let roadClass: RoadClass?
+  /// Where the local metres start on the real map, when the file says.
+  public let origin: (lat: Double, lon: Double)?
 
   /// The bundled climb, or nil if it isn't bundled.
   public static func load(_ id: String) -> ClimbData? {
@@ -64,6 +66,7 @@ nonisolated public struct ClimbData: Sendable {
     isImported = file.source == "gpx"
     isLoop = file.loop ?? false
     roadClass = file.roadClass.flatMap(RoadClass.init(rawValue:))
+    origin = file.origin.map { ($0.lat, $0.lon) }
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }

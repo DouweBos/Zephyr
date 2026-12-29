@@ -55,19 +55,24 @@ nonisolated public struct MapTileSource: Sendable {
   /// Vector tiles decoded to the named layers; a tile the server doesn't have is left out.
   func vectorTiles(_ tiles: [MapTile], template: String, layers: Set<String>,
                    progress: @escaping @Sendable (Int) -> Void) async throws -> [MapTile: VectorTile] {
-    try await each(tiles, progress: progress) { tile in
-      let url = URL(string: Self.fill(template, tile))!
-      guard let data = try await fetch(url, cacheAs: "openfreemap/\(tile.z)/\(tile.x)/\(tile.y).pbf") else { return nil }
-      return try VectorTile(data, layers: layers)
-    }
+    try await each(tiles, progress: progress) { try await vectorTile($0, template: template, layers: layers) }
+  }
+
+  /// One vector tile, from the cache or the server; nil where the server has none.
+  func vectorTile(_ tile: MapTile, template: String, layers: Set<String>?) async throws -> VectorTile? {
+    let url = URL(string: Self.fill(template, tile))!
+    guard let data = try await fetch(url, cacheAs: "openfreemap/\(tile.z)/\(tile.x)/\(tile.y).pbf") else { return nil }
+    return try VectorTile(data, layers: layers)
   }
 
   func terrainTiles(_ tiles: [MapTile], progress: @escaping @Sendable (Int) -> Void) async throws -> [MapTile: TerrainTile] {
-    try await each(tiles, progress: progress) { tile in
-      let url = URL(string: Self.fill(Self.terrarium, tile))!
-      guard let data = try await fetch(url, cacheAs: "terrarium/\(tile.z)/\(tile.x)/\(tile.y).png") else { return nil }
-      return try TerrainTile(tile, png: data)
-    }
+    try await each(tiles, progress: progress) { try await terrainTile($0) }
+  }
+
+  func terrainTile(_ tile: MapTile) async throws -> TerrainTile? {
+    let url = URL(string: Self.fill(Self.terrarium, tile))!
+    guard let data = try await fetch(url, cacheAs: "terrarium/\(tile.z)/\(tile.x)/\(tile.y).png") else { return nil }
+    return try TerrainTile(tile, png: data)
   }
 
   static func fill(_ template: String, _ tile: MapTile) -> String {

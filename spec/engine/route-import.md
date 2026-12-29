@@ -1,6 +1,6 @@
 # Route import
 
-How a GPX file becomes an island in Zephyr Ride's world, on the device: the route read and cleaned up, its road snapped to the map, its heights checked against the terrain, the ground and land cover round it from open map and terrain tiles, and its climbs found by gradient, so it rides, trains and looks like the classic climbs.
+How a GPX file, or a route drawn in the route builder, becomes an island in Zephyr Ride's world, on the device: the route read and cleaned up, its road snapped to the map, its heights checked against the terrain, the ground and land cover round it from open map and terrain tiles, and its climbs found by gradient, so it rides, trains and looks like the classic climbs.
 
 **Level:** engine<br>
 **Used by:** [Imported routes](../composites/imported-routes.md), [Ride simulation](ride-simulation.md), [Segments](segments.md)
@@ -17,7 +17,9 @@ Status: observed
 - **Mooring:** imported islands lie in the sea 5 km south of Aeolia and the classic climbs, west to east in the order imported, 5 km apart, real north kept up, with no bridge: a ride starts on the route. Their heights stay real, raised only so the lowest road stands 6 m above the sea. The ground behind the foot doesn't fall away, as there's no bridge to arrive over water (convention: Zephyr).
 - **Routes:** a loop rides round; anything else out to its end and back, so every lap is the whole route, as the classic climbs ride. Its style is by climbing per kilometre: Flats under 5 m, Hills under 15 m, Alpine above (convention: Zephyr).
 - **Climbs:** a stretch whose grade, averaged over 110 m, holds at 3% or more (ending under 1.8%), merged across dips shorter than 200 m that don't lose the height gained, counts when it's at least 500 m long, gains 25 m and averages 3%. Each is a timed climb segment named after the route ("Col du Tourmalet", or "… climb 2" when there are several), with arches and, from 2 km, kilometre boards ([Segments](segments.md)).
-- **Downloads:** tiles download at most four at a time, as OpenFreeMap asks, with a generic client name and nothing personal, and are kept on the device so rebuilding or a nearby route reads them from disk; a tile the server doesn't have (open sea) is remembered as empty. One import fetches at most 3,000 tiles, OpenFreeMap's limit for one download a user starts. OpenFreeMap's TileJSON is read each time, as the planet is re-cut weekly under a new path.
+- **Building a route:** each point the rider clicks moves onto the nearest rideable road within 500 m, and each next point is reached by the cheapest way along the map's roads: A* over OpenFreeMap's roads at zoom 14, its open set a binary heap, its estimate the straight line at the cheapest cost so it never overshoots. Each tile's roads are cut exactly at its edges, so a road's two halves end within the tiles' grid rounding (about half a metre) of each other and ends within 2 m are one junction; a road ending within 3 m of another's side joins it there, where the map left the shared point out. A metre costs its length times its class's factor: cycleways 0.8; minor and tertiary roads 1; secondary, service roads and busways 1.2; tracks 1.3; primary roads 1.6; trunk roads 3; unpaved roads (tracks aside) half as much again. Motorways, footpaths and steps, and anything marked closed to bikes, aren't ridden; paths are ridden only as cycleways or where bikes are allowed. One-way streets ride both ways, since the island builds one road either way. A leg searches the map within 1.5 km or 30% of its length, whichever is more, round its two points, at most 400 tiles: farther apart asks for a point in between (convention: Zephyr).
+- **Shapes:** a drawn route rides out and back, as every route that isn't a loop does, unless the rider closes the loop: then the last point is routed back to the first. A route drawn back to within 150 m of its start rides as a loop either way, as a file does. The live distance is a lap as it rides (an out-and-back's twice its length), its climbing the rises both ways for an out-and-back; the profile and climbing come from the terrain tiles as for a file without heights. Build island hands the line, with no heights, to the same build as a GPX file (convention: Zephyr).
+- **Downloads:** tiles download at most four at a time, as OpenFreeMap asks, with a generic client name and nothing personal, and are kept on the device so rebuilding or a nearby route reads them from disk; a tile the server doesn't have (open sea) is remembered as empty. One import fetches at most 3,000 tiles, OpenFreeMap's limit for one download a user starts; the route builder's map and routing share one such budget of 3,000 distinct tiles per session, and its map tiles download only as the rider looks at them. OpenFreeMap's TileJSON is read each time, as the planet is re-cut weekly under a new path.
 
 ## Parameters
 
@@ -35,7 +37,11 @@ Status: observed
 | Tile zooms | roads 14, cover 13, terrain 12 | unreviewed |
 | Climb | 3% over 110 m to start, under 1.8% to end, at least 500 m, 25 m and 3% average, merged over dips under 200 m | convention: Garmin ClimbPro's 3% over 500 m, sourced in [Ride simulation](ride-simulation.md) |
 | Mooring | 5 km south of everything, 5 km apart, lowest road 6 m above the sea | convention: Zephyr |
-| Downloads | four at a time, at most 3,000 tiles | convention: OpenFreeMap's terms |
+| Downloads | four at a time, at most 3,000 tiles (a builder session's map and routing together) | convention: OpenFreeMap's terms |
+| Builder snapping | a point onto the nearest rideable road within 500 m | unreviewed |
+| Joining tiles | ends within 2 m, a dead end within 3 m of another road's side | unreviewed: the tiles' cut ends meet within 0.5 m |
+| Road costs | cycleway 0.8, minor and tertiary 1, secondary, service and busway 1.2, track 1.3, primary 1.6, trunk 3, unpaved ×1.5; motorways and footpaths left out | unreviewed |
+| Leg search | within 1.5 km or 30% of the leg round its points, at most 400 tiles | unreviewed |
 
 ## Rules
 
@@ -54,6 +60,15 @@ Status: observed
 - [Engine] Given tiles already downloaded, when a route is built again, then only the tile index is fetched and the island is the same. test `IslandBuilderTests.swift#tilesAreDownloadedOnceAndKept`
 - [Engine] Given a built island, when its file is read back, then it's the same climb. test `IslandBuilderTests.swift#theIslandFileReadsBackAsTheSameClimb`
 - [Engine] Given a build, when it runs, then its progress goes from the map to the terrain to a finished island. test `IslandBuilderTests.swift#progressRunsFromTheMapToAFinishedIsland`
+- [Engine] Given two tiles' roads, when they're joined, then each road cut at their edge meets its other half (within half a metre once cut exactly), and roads ending against another's side join it. test `RoadRouterTests.swift#roadsJoinAcrossTileEdgesWithinTwoMetres`
+- [Engine] Given two points in different tiles, when they're routed, then the way lies on the mapped roads, crosses the tiles' edges and is less than twice the straight line. test `RoadRouterTests.swift#theRouteFollowsTheMappedRoadsAcrossTiles`
+- [Engine] Given a main road and a slightly longer lane, or a motorway shortcut, when routed, then the lane is ridden and the motorway, footpaths and roads closed to bikes never are. test `RoadRouterTests.swift#quietRoadsArePreferredAndMotorwaysAndFootpathsAreNotRidden`
+- [Engine] Given a clicked point, when it's placed, then it moves onto the nearest road within 500 m, and with no road near it's refused with a sentence saying why. test `RoadRouterTests.swift#aClickedPointMovesOntoTheNearestRoad`
+- [Engine] Given two points too far apart, when routed, then the rider is asked for a point in between and nothing is downloaded. test `RoadRouterTests.swift#pointsTooFarApartAskForOneInBetween`
+- [Engine] Given the builder's routing and map, when they download, then no more than four requests are in flight, with the generic client name, and the session stops at 3,000 distinct tiles. test `RoadRouterTests.swift#downloadsStayWithinFourAtATimeAndTheSessionsTileLimit`
+- [Engine] Given the route search's open set, when it's drawn from, then the cheapest comes first. test `RoadRouterTests.swift#theOpenSetPopsCheapestFirst`
+- [Engine] Given a drawn route, when points are added, undone or cleared and the loop closed, then its line, lap distance and climbing follow. test `RoadRouterTests.swift#undoClearAndTheLoopShapeTheDrawnLine`
+- [Engine] Given a drawn route, when it's built, then its profile comes from the terrain and its island from the same build as a GPX file: out and back by default, a loop when closed. test `RoadRouterTests.swift#aDrawnRouteBuildsItsIslandThroughTheImportPath`
 - [Engine] Given imported routes, when the world is built, then each island lies in its own sea south of everything else, no bridge reaching it, its road out of the water on its own ground. test `ImportedRouteTests.swift#importedIslandsAreMooredClearOfEverythingElse`
 - [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `ImportedRouteTests.swift#aLoopRidesRoundAndAnOutAndBackRidesThereAndBack`
 - [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
@@ -69,7 +84,7 @@ Nothing here is a training claim; the parameters are engineering choices, checke
 
 ## Open questions
 
-- The route builder: tap points on a map and follow the roads between them, then build the island the same way. Next phase. Owner: Douwe.
+- Respect one-way streets in the route builder? They ride both ways now, as the island builds one road either way. Owner: Douwe.
 - Strava's starred segments on imported routes, after the route builder (check Strava's API agreement on showing segment data first). Owner: Douwe.
 - Syncing imported routes between Macs through the Worker. Out of scope for now: they stay on the Mac that imported them. Owner: Douwe.
 - Terrain at zoom 13 along the road for a finer profile on tight hairpins? Owner: Douwe.
@@ -84,5 +99,9 @@ Nothing here is a training claim; the parameters are engineering choices, checke
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/MapFeatures.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder+File.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/RoadGraph.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/RoadRouter.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/DrawnRoute.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/BinaryHeap.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/ImportedIslands.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/ImportedRoutes.swift`
