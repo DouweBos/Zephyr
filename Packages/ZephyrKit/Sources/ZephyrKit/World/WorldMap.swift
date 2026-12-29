@@ -23,6 +23,8 @@ nonisolated public struct RoadHit: Sendable {
   public let surface: RoadSurface
   /// Whether the road is on a bridge there.
   public var bridge = false
+  /// Metres along the road from its `from` end to the nearest point.
+  public var alongM = 0.0
 
   /// Distance from the centre line as it would be beside a main road with the same verge, so verge, bank and scenery
   /// rules made for main roads fit lanes, tracks and the boardwalk too.
@@ -130,7 +132,7 @@ nonisolated public final class WorldMap: Sendable {
         let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
         best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
                        heading: atan2(ey, ex), road: ref.road, halfWidth: roads[ref.road].halfWidth(at: along),
-                       surface: roads[ref.road].surface(at: along), bridge: roads[ref.road].isBridge(at: along))
+                       surface: roads[ref.road].surface(at: along), bridge: roads[ref.road].isBridge(at: along), alongM: along)
       }
     }
     return best

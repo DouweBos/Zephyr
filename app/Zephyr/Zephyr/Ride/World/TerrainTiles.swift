@@ -188,7 +188,7 @@ nonisolated enum TerrainTiles {
     /// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
     static func roads(_ key: TileKey, map: WorldMap) -> WorldMesh {
         var mesh = WorldMesh()
-        let lift = key.level == 0 ? 0.05 : 0.6
+        let lift = roadLift(key)
         for road in map.roads {
             let s = road.samples
             var run: [Int] = []
@@ -209,13 +209,18 @@ nonisolated enum TerrainTiles {
         return mesh
     }
 
+    /// How far a tile's road ribbon sits above the road line: farther tiles lift it clear of their coarser ground.
+    static func roadLift(_ key: TileKey) -> Double { key.level == 0 ? 0.05 : 0.6 }
+
     /// Sub-steps between road samples, so tight bends and hairpins stay round.
     static let ribbonSteps = 3
 
+    /// Roads meeting at a junction sit at slightly different heights so they don't flicker where they overlap.
+    static func layer(_ road: Road) -> Double { Double(road.id % 5) * 0.012 }
+
     static func ribbon(_ road: Road, from start: Int, to end: Int, lift: Double, into mesh: inout WorldMesh) {
         let s = road.samples
-        // Roads meeting at a junction sit at slightly different heights so they don't flicker where they overlap.
-        let layer = lift + Double(road.id % 5) * 0.012
+        let layer = lift + layer(road)
         func sample(_ i: Int) -> RoadSample { s[min(s.count - 1, max(0, i))] }
         /// Catmull-Rom between samples i and i + 1.
         func point(_ i: Int, _ t: Double) -> RoadSample {

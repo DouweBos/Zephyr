@@ -41,7 +41,8 @@ nonisolated extension Scenery {
     static func life(_ key: TileKey, map: WorldMap, ground: DrawnGround?, into out: inout SceneryMeshes) {
         guard key.level <= 1 else { return }
         for spot in WorldLife.spots(minX: key.minX, minY: key.minY, size: key.size, map: map, animals: key.level == 0) {
-            let h = spot.kind == .sailboat ? IslandTerrain.seaLevel : ground?.sample(spot.x, spot.y).height ?? map.height(x: spot.x, y: spot.y)
+            let h = spot.kind == .sailboat ? IslandTerrain.seaLevel
+                : DrawnGround.surface(spot.x, spot.y, map: map, ground: ground, lift: TerrainTiles.roadLift(key))
             // Models face -z, which `place` turns to a quarter turn left of its angle.
             let facing = Float(spot.heading) - .pi / 2
             switch spot.kind {

@@ -52,4 +52,34 @@ nonisolated struct DrawnGround {
         let normal = simd_normalize(SIMD3(Float(-sx / Self.step), 1, Float(sy / Self.step)))
         return (h, normal.y)
     }
+
+    /// The top of what's drawn at (`x`, `y`) in a tile whose road ribbon is lifted `lift`: the nearest road's ribbon
+    /// (pavement, kerb, verge), built as its tile builds it, where it covers the ground, else the ground, so people
+    /// stand on it rather than in it.
+    static func surface(_ x: Double, _ y: Double, map: WorldMap, ground: DrawnGround?, lift: Double) -> Double {
+        let below = ground?.sample(x, y).height ?? map.height(x: x, y: y)
+        guard let hit = map.nearestRoad(x: x, y: y) else { return below }
+        let road = map.roads[hit.road], last = road.samples.count - 1
+        let i = Int(hit.alongM / Route.spacing)
+        var ribbon = WorldMesh()
+        TerrainTiles.ribbon(road, from: max(0, i - 2), to: min(last, i + 3), lift: lift, into: &ribbon)
+        return max(below, ribbon.top(x: Float(x), z: Float(-y)).map(Double.init) ?? below)
+    }
+}
+
+nonisolated extension WorldMesh {
+    /// The highest point of the mesh straight down through (`x`, `z`), if any triangle covers it.
+    func top(x: Float, z: Float) -> Float? {
+        var best: Float?
+        for t in stride(from: 0, to: indices.count, by: 3) {
+            let a = positions[Int(indices[t])], b = positions[Int(indices[t + 1])], c = positions[Int(indices[t + 2])]
+            let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+            guard abs(d) > 1e-9 else { continue }
+            let u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d
+            let v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d
+            guard u >= -1e-4, v >= -1e-4, u + v <= 1 + 1e-4 else { continue }
+            best = max(best ?? -.infinity, u * a.y + v * b.y + (1 - u - v) * c.y)
+        }
+        return best
+    }
 }
