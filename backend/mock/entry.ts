@@ -1,0 +1,202 @@
+// Zephyr's backend inside the apps' mock (`-ZephyrMock YES`): the Worker's own routes, engine, SQL and rider lock,
+// on sql.js and in-memory bindings, run in JavaScriptCore with no network. Auth is the one thing it skips: the mock
+// names the rider. Built by `npm run build:mock` into zephyr-mock-backend.js, which the apps read from the repository.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { installPolyfills } from "./polyfills";
+
+const log = (level: string, text: string) => (globalThis as any).zephyrLog?.(level, text);
+installPolyfills(log);
+
+import initSqlJs from "sql.js/dist/sql-asm.js";
+import { type Activity, type AthleteProfile, defaultProfile, extendPlan, type HourlyForecast, replan, type TrainingPlan, updatePlan } from "@zephyr/engine";
+import m1 from "../migrations/0001_init.sql";
+import m2 from "../migrations/0002_custom_workouts.sql";
+import m3 from "../migrations/0003_imported_routes.sql";
+import m4 from "../migrations/0004_planning.sql";
+import m5 from "../migrations/0005_plan_state.sql";
+import m6 from "../migrations/0006_retire_sync.sql";
+import type { Ctx } from "../src/context";
+import type { Env } from "../src/env";
+import { errorResponse, HttpError } from "../src/http";
+import { engineContext, fieldWrite, PROFILE_KEYS, revisionWrites } from "../src/planning/state";
+import { RiderLock } from "../src/riderLock";
+import { ROUTES } from "../src/router";
+import { sqlD1 } from "./d1";
+
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6];
+
+class MemoryKV {
+  private data = new Map<string, string>();
+  async get(key: string, type?: string) {
+    const v = this.data.get(key);
+    return v === undefined ? null : type === "json" ? JSON.parse(v) : v;
+  }
+  async put(key: string, value: string) {
+    this.data.set(key, value);
+  }
+  async delete(key: string) {
+    this.data.delete(key);
+  }
+}
+
+/** Open-Meteo's answer for the fixture forecast, so weather swaps show as they would live. */
+function openMeteo(forecast: HourlyForecast[]) {
+  const code = (h: HourlyForecast) => (h.precipitationChance > 0.5 ? 63 : h.symbol.includes("sun") ? 1 : 3);
+  return {
+    hourly: {
+      time: forecast.map((h) => h.date.slice(0, 16)),
+      temperature_2m: forecast.map((h) => h.temperatureC),
+      precipitation_probability: forecast.map((h) => h.precipitationChance * 100),
+      precipitation: forecast.map((h) => h.precipitationMM),
+      wind_speed_10m: forecast.map((h) => h.windSpeedKph),
+      wind_gusts_10m: forecast.map((h) => h.windGustKph),
+      weather_code: forecast.map(code),
+    },
+  };
+}
+
+let SQL: any;
+let forecast: HourlyForecast[] = [];
+let clock: number | undefined;
+const backends = new Map<number, Env>();
+let nextId = 1;
+
+// The rider lock stamps writes with Date.now(); the mock's clock is the app's.
+const realNow = Date.now;
+Date.now = () => clock ?? realNow();
+
+(globalThis as any).fetch = async (input: string) => {
+  if (String(input).startsWith("https://api.open-meteo.com/")) return new Response(JSON.stringify(openMeteo(forecast)), { status: 200 });
+  throw new Error(`the mock has no network: ${input}`);
+};
+
+function makeEnv(): Env {
+  const env = { DB: sqlD1(SQL, MIGRATIONS), KV: new MemoryKV(), CLERK_PUBLISHABLE_KEY: "" } as unknown as Env;
+  const locks = new Map<string, RiderLock>();
+  env.RIDER_LOCK = {
+    idFromName: (name: string) => name,
+    get: (id: string) => ({
+      fetch: (url: string, init: any) => {
+        let lock = locks.get(id);
+        if (!lock) locks.set(id, (lock = new RiderLock({} as DurableObjectState, env)));
+        return lock.fetch(new Request(url, init));
+      },
+    }),
+  } as unknown as DurableObjectNamespace;
+  return env;
+}
+
+interface SeedRider {
+  userId: string;
+  profile: AthleteProfile;
+  onboarded: boolean;
+  activities: Activity[];
+  timeZone: string;
+  trainingArea?: { latitude: number; longitude: number };
+  /** Weeks of past plan, reconciled with the rides, as a rider who has used Zephyr a while has. */
+  historyWeeks: number;
+}
+
+/** A fixture rider as if they'd used Zephyr: their profile, rides and a plan reconciled week by week with them. */
+async function seed(env: Env, given: SeedRider, nowMs: number) {
+  const db = env.DB;
+  const ctx = engineContext(given.timeZone, nowMs);
+  const r = { ...given, profile: defaultProfile(ctx, given.profile) };
+  await db.prepare("INSERT INTO users (id, created_at) VALUES (?, ?) ON CONFLICT(id) DO NOTHING").bind(r.userId, nowMs).run();
+  const writes = [
+    fieldWrite(env, r.userId, "timeZone", r.timeZone, nowMs),
+    ...(r.onboarded ? [fieldWrite(env, r.userId, "onboarded", true, nowMs)] : []),
+    ...(r.trainingArea ? [fieldWrite(env, r.userId, "trainingArea", r.trainingArea, nowMs)] : []),
+    ...Object.entries(r.profile)
+      .filter(([k]) => PROFILE_KEYS.has(k) && !["checkIns", "soreness", "health", "updatedAt"].includes(k))
+      .map(([k, v]) => fieldWrite(env, r.userId, k, v, nowMs)),
+    ...r.activities.map((a) =>
+      db.prepare("INSERT INTO activities (user_id, id, started_at, source, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(r.userId, a.id, a.startDate, a.source, JSON.stringify(a), nowMs),
+    ),
+  ];
+  for (const [day, feeling] of Object.entries(r.profile.checkIns ?? {})) {
+    writes.push(db.prepare("INSERT INTO checkins (user_id, day, answers, updated_at) VALUES (?, ?, ?, ?)")
+      .bind(r.userId, day, JSON.stringify({ feeling, soreness: r.profile.soreness?.[day] }), nowMs));
+  }
+  await db.batch(writes);
+  if (!r.onboarded) return;
+  const cal = ctx.cal;
+  const first = cal.addDays(cal.startOfWeek(ctx.now), -7 * r.historyWeeks);
+  let plan: TrainingPlan | undefined;
+  for (let offset = 0; offset < r.historyWeeks; offset++) {
+    const start = cal.addDays(first, 7 * offset);
+    const next = cal.addDays(start, 7);
+    let extended = extendPlan(ctx, plan, r.profile, 60, start);
+    const week = extended.weeks.find((w) => w.start <= start && cal.addDays(w.start, 7) > start);
+    if (week) extended = updatePlan(ctx, extended, replan(ctx, week, r.activities, next, r.profile).week);
+    plan = extended;
+  }
+  plan ??= extendPlan(ctx, undefined, r.profile, 60, ctx.now);
+  const rider = { userId: r.userId, ctx, revision: 0 } as any;
+  await db.batch(revisionWrites(env, rider, plan, "fixture history", nowMs).statements);
+  // As the apps' store did on launch: extend to today and reconcile this week with what was ridden.
+  await route(env, { method: "POST", path: "/api/plan/ops", userId: r.userId, now: nowMs,
+    body: JSON.stringify({ opId: "fixture-refresh", baseRevision: 1, op: { kind: "replanFromRides" } }) });
+}
+
+interface MockRequest {
+  method: string;
+  path: string;
+  body?: string;
+  userId: string;
+  now?: number;
+}
+
+async function route(env: Env, req: MockRequest): Promise<{ status: number; body: string }> {
+  const now = req.now ?? realNow();
+  clock = now;
+  const url = new URL(`https://zephyr.mock${req.path}`);
+  let res: Response;
+  try {
+    const found = ROUTES.find((r) => r.pattern.test(url.pathname) && r.method === req.method);
+    if (!found) throw new HttpError("not_found");
+    const request = new Request(url.toString(), { method: req.method, headers: { "content-type": "application/json" }, body: req.body });
+    const ctx: Ctx = { request, env, url, now, waitUntil: () => {}, userId: req.userId, params: (url.pathname.match(found.pattern) ?? []).slice(1) };
+    await env.DB.prepare("INSERT INTO users (id, created_at) VALUES (?, ?) ON CONFLICT(id) DO NOTHING").bind(req.userId, now).run();
+    res = await found.handler(ctx);
+  } catch (err) {
+    if (!(err instanceof HttpError)) log("error", `mock backend: ${err instanceof Error ? `${err.message}\n${err.stack}` : String(err)}`);
+    res = errorResponse(err instanceof HttpError ? err : new HttpError("internal"));
+  }
+  return { status: res.status, body: await res.text() };
+}
+
+type Done = (result: string) => void;
+
+/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "request", …}`, answered through `done` as JSON. */
+async function call(json: string): Promise<unknown> {
+  const msg = JSON.parse(json);
+  switch (msg.op) {
+    case "start":
+      SQL ??= await (initSqlJs as any)();
+      forecast = msg.forecast ?? [];
+      return { ok: true };
+    case "create": {
+      const id = nextId++;
+      backends.set(id, makeEnv());
+      return { id };
+    }
+    case "seed":
+      await seed(backends.get(msg.id)!, msg.rider, msg.now ?? realNow());
+      return { ok: true };
+    case "request":
+      return route(backends.get(msg.id)!, msg.request);
+    default:
+      throw new Error(`unknown op ${msg.op}`);
+  }
+}
+
+(globalThis as any).ZephyrMockBackend = {
+  call(json: string, done: Done) {
+    call(json).then(
+      (r) => done(JSON.stringify(r)),
+      (err) => done(JSON.stringify({ error: err instanceof Error ? `${err.message}\n${err.stack}` : String(err) })),
+    );
+  },
+};
