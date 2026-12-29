@@ -76,3 +76,5 @@ export * from "./planning/profile";
 export * from "./planning/readinessAdvice";
 export * from "./planning/replanner";
 export * from "./planning/weekPlanner";
+export * from "./weather/forecast";
+export * from "./weather/swaps";
