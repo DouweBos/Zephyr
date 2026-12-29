@@ -73,7 +73,8 @@ final class RideViewModel {
     func tick() {
         guard phase == .riding else { return }
         if !player.isPaused {
-            recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource)
+            recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource,
+                            devices: metrics.devices)
             recent = (recent + [metrics.power ?? 0]).suffix(3)
             displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
             tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
@@ -144,6 +145,7 @@ final class RideViewModel {
 
     /// Only writes the control point when the target actually changes; with no road indoors, off ERG is released.
     private func pushTarget() {
+        trainer.pausePowerMatch(player.pausesPowerMatch)
         for case .targetPower(let watts) in director.commands(for: TrainerDirector.control(player: player, road: nil)) {
             trainer.setTargetPower(watts)
         }

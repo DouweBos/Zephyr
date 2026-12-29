@@ -11,13 +11,23 @@ nonisolated public struct TrainerFeel: Codable, Hashable, Sendable {
   public var steadyClimb: Bool
   /// Virtual gears set the resistance for trainers without a real drivetrain change.
   public var virtualShifting: Bool
+  /// Road feel on trainers that shake the bike, and its strength as a share of the standard peaks (`RoadFeel.strengths`).
+  public var roadFeel: Bool
+  public var roadFeelStrength: Double
 
   public init(difficulty: Double = TrainerFeel.defaultDifficulty, descentShare: Double = TrainerFeel.defaultDescentShare,
-              steadyClimb: Bool = false, virtualShifting: Bool = false) {
+              steadyClimb: Bool = false, virtualShifting: Bool = false, roadFeel: Bool = true, roadFeelStrength: Double = 1) {
     self.difficulty = difficulty
     self.descentShare = descentShare
     self.steadyClimb = steadyClimb
     self.virtualShifting = virtualShifting
+    self.roadFeel = roadFeel
+    self.roadFeelStrength = roadFeelStrength
+  }
+
+  /// The vibration for a surface at a speed (m/s) as the rider set it: off when they turned road feel off.
+  public func roadFeel(on surface: RoadSurface, speed: Double) -> RoadFeel {
+    roadFeel ? RoadFeel.on(surface, speed: speed, strength: roadFeelStrength) : .off
   }
 
   public static let standard = TrainerFeel()

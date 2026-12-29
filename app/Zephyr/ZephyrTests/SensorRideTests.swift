@@ -36,6 +36,30 @@ struct SensorRideTests {
         #expect(trainer.metrics.cadenceSource == .cadenceSensor, "the cadence sensor still leads")
     }
 
+    @Test func powerMatchPausesThroughRepsOfThirtySecondsOrLess() throws {
+        let trainer = MockTrainer(connected: true, sensors: true)
+        step(trainer, seconds: 5)
+        trainer.setTargetPower(200)
+        step(trainer, seconds: 90)
+        let asked = try #require(trainer.trainerTarget)
+        #expect(asked < 200)
+        trainer.pausePowerMatch(true)
+        trainer.setTargetPower(400)
+        step(trainer, seconds: 20)
+        #expect(trainer.trainerTarget == 400 && trainer.metrics.powerMatch == nil, "the plain target through a short rep")
+        trainer.pausePowerMatch(false)
+        trainer.setTargetPower(200)
+        #expect(abs((trainer.trainerTarget ?? 0) - asked) <= 2, "the offset learned before comes back")
+        // The indoor ride pauses it on a 30/15's reps and not on its warm-up.
+        let template = try #require(WorkoutLibrary.all.first { $0.id == "vo2-3015-3x13" })
+        let ride = RideViewModel(session: nil, template: template, ftp: 250, profile: Fixtures.athlete, trainer: trainer)
+        ride.start()
+        #expect(trainer.powerMatchPaused == false)
+        while let current = ride.player.current, current.durationSec > 30 || ride.player.ergWatts == nil { ride.skipInterval() }
+        #expect(trainer.powerMatchPaused && trainer.trainerTarget == ride.player.ergWatts)
+        ride.discard()
+    }
+
     @Test func simIsNeverMatched() {
         let trainer = MockTrainer(connected: true, sensors: true)
         trainer.setTargetPower(250)
@@ -50,6 +74,7 @@ struct SensorRideTests {
         let trainer = try #require(app.trainer as? MockTrainer)
         trainer.connect(MockTrainer.kickr)
         trainer.connect(MockTrainer.powerMeter)
+        trainer.connect(MockTrainer.cadence)
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "beech-hills")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
@@ -68,6 +93,12 @@ struct SensorRideTests {
         #expect(activity.powerSource == PowerSource(kind: .powerMeter, name: MockTrainer.powerMeter.name))
         let file = FITEncoder.encode(activity)
         #expect(file.range(of: Data(MockTrainer.powerMeter.name.utf8)) != nil)
+        // The trainer, cadence sensor and strap are named too.
+        let kinds = Set((activity.devices ?? []).map(\.kind))
+        #expect(kinds == [.trainer, .powerMeter, .cadence, .heartRate])
+        for device in [MockTrainer.kickr, MockTrainer.cadence, MockTrainer.strap] {
+            #expect(file.range(of: Data(device.name.utf8)) != nil, "\(device.name) in the FIT file")
+        }
     }
 }
 

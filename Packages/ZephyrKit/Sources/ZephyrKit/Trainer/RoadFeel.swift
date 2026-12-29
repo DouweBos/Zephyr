@@ -30,12 +30,16 @@ nonisolated public struct RoadFeel: Hashable, Sendable {
   /// The share of the peak still felt just above walking pace.
   public static let floor = 0.2
 
-  /// The feel for a surface at a speed (m/s), in 5% steps so the trainer only hears about real changes; off when
-  /// stopped.
-  public static func on(_ surface: RoadSurface, speed: Double) -> RoadFeel {
-    guard speed >= 1, peak(surface) > 0 else { return .off }
+  /// The rider's strength setting: a share of the peaks, 25–150% in 25% steps.
+  public static let strengths: [Double] = [0.25, 0.5, 0.75, 1, 1.25, 1.5]
+
+  /// The feel for a surface at a speed (m/s) and the rider's strength, in 5% steps so the trainer only hears about real
+  /// changes; off when stopped.
+  public static func on(_ surface: RoadSurface, speed: Double, strength: Double = 1) -> RoadFeel {
+    let strength = min(strengths.last ?? 1, max(0, strength))
+    guard speed >= 1, peak(surface) > 0, strength > 0 else { return .off }
     let scale = floor + (1 - floor) * min(1, speed / fullSpeed)
-    return RoadFeel(surface: surface, intensity: Int((peak(surface) * scale / 5).rounded()) * 5)
+    return RoadFeel(surface: surface, intensity: Int((peak(surface) * scale * strength / 5).rounded()) * 5)
   }
 }
 

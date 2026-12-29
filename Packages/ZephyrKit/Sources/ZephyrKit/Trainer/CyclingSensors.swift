@@ -16,6 +16,42 @@ nonisolated public struct CrankEvent: Hashable, Sendable {
 nonisolated public enum CyclingPower {
   public static let service = "1818"
   public static let measurement = "2A63"
+  /// Cycling Power Control Point: op codes written, answered by indication with op code 0x20 (GATT Specification
+  /// Supplement 3.73).
+  public static let controlPoint = "2A66"
+  /// Start Offset Compensation (0x0C): the meter zeroes itself with the cranks unloaded.
+  public static let startOffsetCompensation = Data([0x0C])
+  /// A meter that hasn't answered by then isn't going to.
+  public static let calibrationTimeoutS = 15.0
+
+  /// A zero-offset calibration: under way, done with the meter's raw offset when it gives one, or why it failed.
+  public enum Calibration: Hashable, Sendable {
+    case running
+    case done(offset: Int?)
+    case failed(CalibrationFailure)
+  }
+
+  public enum CalibrationFailure: Hashable, Sendable {
+    /// No control point, or op code not supported: the meter calibrates only in its own app.
+    case notSupported
+    /// Invalid operand or operation failed: usually the cranks moved or were loaded.
+    case refused
+    case timedOut
+  }
+
+  /// The answer to Start Offset Compensation: 0x20, the request's op code, the result (1 success, 2 not supported,
+  /// 3 invalid operand, 4 failed), then on success the raw force (N) or torque (1/32 Nm) as a sint16.
+  public static func parseCalibration(_ data: Data) -> Calibration? {
+    let bytes = [UInt8](data)
+    guard bytes.count >= 3, bytes[0] == 0x20, bytes[1] == 0x0C else { return nil }
+    switch bytes[2] {
+    case 0x01:
+      let offset = bytes.count >= 5 ? Int(Int16(bitPattern: UInt16(bytes[3]) | UInt16(bytes[4]) << 8)) : nil
+      return .done(offset: offset)
+    case 0x02: return .failed(.notSupported)
+    default: return .failed(.refused)
+    }
+  }
 
   public struct Measurement: Hashable, Sendable {
     public var power: Double

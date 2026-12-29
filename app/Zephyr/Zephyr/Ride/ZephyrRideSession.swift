@@ -85,6 +85,8 @@ final class ZephyrRideSession {
     /// Each second the gear setting the trainer changed, for the saved ride and its FIT.
     @ObservationIgnored var gearChanges: [GearChange] = []
     @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
+    /// A virtual gear changed, harder (true) or easier: a Zwift Play buzzes.
+    @ObservationIgnored var onShift: (Bool) -> Void = { _ in }
     @ObservationIgnored let trainer: any TrainerControlling
     /// The smart fan, following the ride's speed or heart rate as the rider chose.
     @ObservationIgnored var fan: FanStore?
@@ -306,7 +308,8 @@ final class ZephyrRideSession {
 
     func second() {
         if watch != nil { return watchSecond() }
-        recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource)
+        recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource,
+                        devices: metrics.devices)
         recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
         recordGear()
         recent = (recent + [metrics.power ?? 0]).suffix(3)
@@ -474,7 +477,8 @@ final class ZephyrRideSession {
                                         gear: gears.gear, cadence: gearCadence.value ?? metrics.cadence, massKg: physics.massKg)
         let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
         let control = handover?.shape(wanted) ?? wanted
-        apply(director.commands(for: control, feel: isPaused ? .off : RoadFeel.on(surface, speed: speed)))
+        trainer.pausePowerMatch(player?.pausesPowerMatch ?? false)
+        apply(director.commands(for: control, feel: isPaused ? .off : feel.roadFeel(on: surface, speed: speed)))
     }
 
     func apply(_ commands: [TrainerCommand]) {

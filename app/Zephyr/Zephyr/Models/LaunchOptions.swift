@@ -149,6 +149,8 @@ enum ZephyrPreferences {
         static let descentFeel = "ZephyrDescentFeel"
         static let steadyClimb = "ZephyrSteadyClimb"
         static let virtualShifting = "ZephyrVirtualShifting"
+        static let roadFeel = "ZephyrRoadFeel"
+        static let roadFeelStrength = "ZephyrRoadFeelStrength"
         /// A paired power meter supplies ride power (on unless turned off).
         static let usesPowerMeter = "ZephyrUsesPowerMeter"
         /// Which shifter button does what (`ShifterBindings`, JSON).
@@ -164,7 +166,9 @@ enum ZephyrPreferences {
     static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
         TrainerFeel(difficulty: defaults.object(forKey: Key.trainerDifficulty) as? Double ?? TrainerFeel.defaultDifficulty,
                     descentShare: defaults.object(forKey: Key.descentFeel) as? Double ?? TrainerFeel.defaultDescentShare,
-                    steadyClimb: defaults.bool(forKey: Key.steadyClimb), virtualShifting: defaults.bool(forKey: Key.virtualShifting))
+                    steadyClimb: defaults.bool(forKey: Key.steadyClimb), virtualShifting: defaults.bool(forKey: Key.virtualShifting),
+                    roadFeel: defaults.object(forKey: Key.roadFeel) as? Bool ?? true,
+                    roadFeelStrength: defaults.object(forKey: Key.roadFeelStrength) as? Double ?? 1)
     }
 
     static func save(_ feel: TrainerFeel, in defaults: UserDefaults = .standard) {
@@ -172,6 +176,8 @@ enum ZephyrPreferences {
         defaults.set(feel.descentShare, forKey: Key.descentFeel)
         defaults.set(feel.steadyClimb, forKey: Key.steadyClimb)
         defaults.set(feel.virtualShifting, forKey: Key.virtualShifting)
+        defaults.set(feel.roadFeel, forKey: Key.roadFeel)
+        defaults.set(feel.roadFeelStrength, forKey: Key.roadFeelStrength)
     }
 
     static func usesPowerMeter(in defaults: UserDefaults = .standard) -> Bool {

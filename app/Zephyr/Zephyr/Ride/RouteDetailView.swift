@@ -51,7 +51,7 @@ struct RouteDetailView: View {
                     }
                     if !route.surfaceShares.isEmpty { surfaces(route) }
                 }
-                TrainerPairingView(trainer: app.trainer).card()
+                TrainerPairingView(trainer: app.trainer, roadFeel: app.trainerFeel) { app.setRoadFeel($0, strength: $1) }.card()
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: 860)

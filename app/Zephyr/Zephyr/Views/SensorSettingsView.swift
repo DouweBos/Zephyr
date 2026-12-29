@@ -11,7 +11,7 @@ struct SensorSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.Spacing.lg) {
-                TrainerPairingView(trainer: app.trainer)
+                TrainerPairingView(trainer: app.trainer, roadFeel: app.trainerFeel) { app.setRoadFeel($0, strength: $1) }
                 FanPairingView(fan: app.fan)
                 if app.sharesMacWithRiders { RiderSensorsCard() }
                 ShifterSettingsView(shifters: app.shifters)

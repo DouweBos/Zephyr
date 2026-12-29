@@ -12,6 +12,9 @@ nonisolated public struct PowerMatch: Hashable, Sendable {
   public static let settleS = 5.0
   /// Below this the meter's reading is coasting or noise.
   public static let minWatts = 50.0
+  /// Intervals this short or shorter pause matching: the offset can't settle within them, and a correction landing
+  /// mid-effort only jolts the resistance.
+  public static let shortIntervalS = 30
 
   /// Trainer minus meter, in watts; nil until the first steady second.
   public private(set) var offset: Double?

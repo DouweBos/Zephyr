@@ -126,6 +126,47 @@ struct RideSensorsTests {
     #expect(sensors.resend(at: 38) == 215)
   }
 
+  @Test func zeroOffsetCalibrationIsAskedAndItsAnswerRead() {
+    #expect(CyclingPower.startOffsetCompensation == Data([0x0C]))
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x0C, 0x01, 0x2C, 0x03])) == .done(offset: 812))
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x0C, 0x01, 0xF6, 0xFF])) == .done(offset: -10), "a signed offset")
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x0C, 0x01])) == .done(offset: nil))
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x0C, 0x02])) == .failed(.notSupported))
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x0C, 0x04])) == .failed(.refused))
+    #expect(CyclingPower.parseCalibration(Data([0x20, 0x04, 0x01])) == nil, "another request's answer")
+  }
+
+  @Test func powerMatchPausesThroughIntervalsOfThirtySecondsOrLess() throws {
+    var sensors = RideSensors()
+    _ = sensors.setTarget(200, at: 0)
+    ride(&sensors, from: 0, seconds: 40, meter: 190, trainerReads: 200.0 / 190)
+    #expect(sensors.resend(at: 39) == 210)
+    let learned = try #require(sensors.match.offset)
+    // A 30 s rep: the plain target, nothing learned however far the two disagree, the offset kept.
+    sensors.pauseMatch(true)
+    #expect(sensors.setTarget(400, at: 40) == 400)
+    ride(&sensors, from: 40, seconds: 30, meter: 360, trainerReads: 400.0 / 360)
+    #expect(sensors.match.offset == learned && sensors.resend(at: 69) == nil && !sensors.matches(at: 69))
+    // Back on a long step the correction returns.
+    sensors.pauseMatch(false)
+    #expect(sensors.setTarget(200, at: 70) == 200 + Int(learned.rounded()))
+
+    // Paused on the same target, the plain one goes back on the next resend.
+    sensors.pauseMatch(true)
+    #expect(sensors.resend(at: 71) == 200)
+
+    TestCatalog.load()
+    let template = try #require(WorkoutLibrary.all.first { $0.id == "vo2-3015-3x13" })
+    var player = WorkoutPlayer(template: template, ftp: 250)
+    while let current = player.current, current.durationSec > PowerMatch.shortIntervalS || player.ergWatts == nil {
+      #expect(!player.pausesPowerMatch)
+      player.skipInterval()
+    }
+    #expect(player.pausesPowerMatch, "a 30/15 rep pauses it")
+    player.toggleErg()
+    #expect(!player.pausesPowerMatch, "nothing to match off ERG")
+  }
+
   @Test func powerMatchIsCappedAndLetsGoWhenTheMeterDropsOut() {
     var sensors = RideSensors()
     _ = sensors.setTarget(200, at: 0)

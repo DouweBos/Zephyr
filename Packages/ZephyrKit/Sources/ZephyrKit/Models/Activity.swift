@@ -104,6 +104,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var gearChanges: [GearChange]?
   /// What supplied the power of a ride recorded in Zephyr: the trainer or a power meter.
   public var powerSource: PowerSource?
+  /// The trainer and sensors it was recorded with in Zephyr; their names go in its FIT file.
+  public var devices: [RideDevice]?
   /// The rider's effort rating for a ride (1–10, session RPE); calibrates their RPE-to-TSS mapping.
   public var sessionRPE: Double?
 
@@ -150,7 +152,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
     case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult, gearChanges
-    case powerSource, sessionRPE
+    case powerSource, sessionRPE, devices
   }
 
   public init(from decoder: Decoder) throws {
@@ -185,6 +187,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     eventResult = try c.decodeIfPresent(EventResult.self, forKey: .eventResult)
     gearChanges = try c.decodeIfPresent([GearChange].self, forKey: .gearChanges)
     powerSource = try c.decodeIfPresent(PowerSource.self, forKey: .powerSource)
+    devices = try c.decodeIfPresent([RideDevice].self, forKey: .devices)
     sessionRPE = try c.decodeIfPresent(Double.self, forKey: .sessionRPE)
   }
 

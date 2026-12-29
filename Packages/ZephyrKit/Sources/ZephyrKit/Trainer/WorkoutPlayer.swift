@@ -154,6 +154,12 @@ public struct WorkoutPlayer: Codable, Sendable {
     return targetWatts
   }
 
+  /// ERG holds an interval of `PowerMatch.shortIntervalS` or shorter: power match pauses through it.
+  public var pausesPowerMatch: Bool {
+    guard ergWatts != nil, let current else { return false }
+    return current.durationSec <= PowerMatch.shortIntervalS
+  }
+
   /// Why ERG is or isn't holding the target, for the ride's views.
   public enum ErgStatus: Hashable, Sendable { case holding, paused, off, allOut, freeRide, maxSustainable, eased }
 
@@ -236,13 +242,17 @@ public struct RideRecorder: Codable, Sendable {
   public private(set) var altitude: [Double] = []
   /// Seconds of power each source supplied; the ride is credited to the one that supplied most.
   public private(set) var powerSeconds: [PowerSource: Int] = [:]
+  /// Every trainer and sensor that supplied a reading, in the order they first did.
+  public private(set) var devices: [RideDevice] = []
   public let startDate: Date
 
   public init(startDate: Date = .now) {
     self.startDate = startDate
   }
 
-  public mutating func record(power: Double?, heartRate: Double?, cadence: Double?, source: PowerSource? = nil) {
+  public mutating func record(power: Double?, heartRate: Double?, cadence: Double?, source: PowerSource? = nil,
+                              devices: [RideDevice] = []) {
+    for device in devices where !self.devices.contains(device) { self.devices.append(device) }
     time.append((time.last ?? -1) + 1 + pendingGap)
     pendingGap = 0
     self.power.append(power ?? 0)
@@ -290,6 +300,7 @@ public struct RideRecorder: Codable, Sendable {
       kilojoules: power.reduce(0, +) / 1000, streams: streams, plannedSessionID: sessionID)
     var scored = TrainingLoad.score(base, ftp: ftp, profile: profile).0
     scored.powerSource = powerSource
+    scored.devices = devices.isEmpty ? nil : devices
     return scored
   }
 

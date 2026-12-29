@@ -9,6 +9,9 @@ import ZephyrKit
 
 struct TrainerPairingView: View {
     let trainer: any TrainerControlling
+    /// The rider's road feel, offered once a trainer that shakes the bike is connected; nil where it doesn't apply.
+    var roadFeel: TrainerFeel?
+    var setRoadFeel: (Bool, Double) -> Void = { _, _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -25,7 +28,9 @@ struct TrainerPairingView: View {
                 Toggle("Use the power meter for ride power",
                        isOn: Binding(get: { trainer.usesPowerMeter }, set: { trainer.setUsesPowerMeter($0) }))
                 Text(powerMatchNote).font(.caption).foregroundStyle(Theme.textSecondary)
+                PowerMeterCalibrationRow(calibration: trainer.calibration) { trainer.calibratePowerMeter() }
             }
+            if let roadFeel, trainer.supportsRoadFeel, isConnected { RoadFeelSetting(feel: roadFeel, set: setRoadFeel) }
             if !trainer.devices.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(trainer.devices) { device in

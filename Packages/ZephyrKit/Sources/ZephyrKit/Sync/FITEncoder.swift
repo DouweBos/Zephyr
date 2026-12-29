@@ -4,7 +4,7 @@ import Foundation
 /// intervals.icu take as an upload. One record a second with power, heart rate, cadence, distance and altitude when
 /// recorded, a lap per lap marked (one for the whole ride otherwise), a cycling session and the activity. Virtual gear
 /// changes go in as rear gear change events, the gear as the rear gear number with no tooth count (virtual gears have none).
-/// The power source is a device info message: a Bluetooth bike trainer or bike power meter, by name. A ride resumed after
+/// The power source and every other trainer and sensor the ride used are device info messages: Bluetooth devices by name. A ride resumed after
 /// the app closed is one file: its timer stops at the last sample before the gap and starts again at the first after it.
 public enum FITEncoder {
   /// FIT time counts from 1989-12-31 00:00 UTC.
@@ -31,10 +31,12 @@ public enum FITEncoder {
     writer.define(.event, [(253, .uint32), (0, .enumeration), (1, .enumeration)])
     writer.data(.event, [.u32(start), .u8(0), .u8(0)])
 
-    if let source = activity.powerSource {
+    let devices = deviceInfos(activity)
+    if !devices.isEmpty {
       writer.define(.deviceInfo, [(253, .uint32), (0, .uint8), (1, .uint8), (2, .uint16), (25, .enumeration), (27, .string)])
-      writer.data(.deviceInfo, [.u32(start), .u8(1), .u8(source.kind == .trainer ? 7 : 2), .u16(255), .u8(3),
-                                .text(source.name)])
+    }
+    for (index, device) in devices.enumerated() {
+      writer.data(.deviceInfo, [.u32(start), .u8(UInt8(index + 1)), .u8(bleType(device.kind)), .u16(255), .u8(3), .text(device.name)])
     }
 
     writer.define(.record, [(253, .uint32), (7, .uint16), (3, .uint8), (4, .uint8), (5, .uint32), (2, .uint16)])
@@ -121,6 +123,22 @@ public enum FITEncoder {
 }
 
 extension FITEncoder {
+  /// The power source first, then the other devices the ride was recorded with.
+  static func deviceInfos(_ activity: Activity) -> [RideDevice] {
+    let source = activity.powerSource.map(RideDevice.init)
+    return (source.map { [$0] } ?? []) + (activity.devices ?? []).filter { $0 != source }
+  }
+
+  /// FIT's ble_device_type: heart rate 1, bike power 2, bike cadence 5, bike trainer 7.
+  static func bleType(_ kind: RideDevice.Kind) -> UInt8 {
+    switch kind {
+    case .heartRate: 1
+    case .powerMeter: 2
+    case .cadence: 5
+    case .trainer: 7
+    }
+  }
+
   enum Message: UInt16 {
     case fileID = 0, session = 18, lap = 19, record = 20, event = 21, deviceInfo = 23, activity = 34
     var local: UInt8 {

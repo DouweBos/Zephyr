@@ -20,14 +20,18 @@ final class MockTrainer: TrainerControlling {
     private(set) var connectedPowerMeter: String?
     private(set) var connectedCadence: String?
     var usesPowerMeter: Bool { sensors.usesPowerMeter }
+    private(set) var calibration: CyclingPower.Calibration?
+    /// The raw offset the mock meter reports after calibrating, as an Assioma's torque reading.
+    static let calibrationOffset = 812
     /// The ERG target the ride asked for, and what the trainer was told after power match.
     @ObservationIgnored private(set) var target: Int?
     @ObservationIgnored private(set) var trainerTarget: Int?
     @ObservationIgnored private(set) var grade: Double?
     @ObservationIgnored private(set) var crr: Double?
-    /// The last road feel asked for, so tests can read it; the mock KICKR can't shake, like the real one.
+    /// The last road feel asked for, so tests can read it; the mock KICKR can't shake, like the real one, unless made
+    /// to stand in for a NEO.
     @ObservationIgnored private(set) var roadFeel = RoadFeel.off
-    var supportsRoadFeel: Bool { false }
+    let supportsRoadFeel: Bool
     @ObservationIgnored private(set) var draft = 0.0
     /// How often the road was written, so tests can prove ERG never hears it.
     @ObservationIgnored private(set) var simulationWrites = 0
@@ -41,8 +45,14 @@ final class MockTrainer: TrainerControlling {
     /// Off, the power meter stops sending (a flat battery), as `meter off` in a ride script.
     @ObservationIgnored var meterSends = true
     @ObservationIgnored private var preferences: UserDefaults?
+    @ObservationIgnored var onDeviceChange: ((TrainerDeviceChange) -> Void)?
+    /// Where the mock Mac remembers its trainer; nil keeps nothing between launches.
+    @ObservationIgnored private let memory: UserDefaults?
 
-    init(connected: Bool = false, sensors: Bool = false, usesPowerMeter: Bool = true) {
+    init(connected: Bool = false, sensors: Bool = false, usesPowerMeter: Bool = true, roadFeel: Bool = false,
+         memory: UserDefaults? = nil) {
+        supportsRoadFeel = roadFeel
+        self.memory = memory
         self.sensors.usesPowerMeter = usesPowerMeter
         if connected { connect(Self.kickr) }
         if sensors {
@@ -69,6 +79,18 @@ final class MockTrainer: TrainerControlling {
         publish()
     }
 
+    /// Done a ride-second later with the mock meter's offset; a meter that stopped sending never answers.
+    func calibratePowerMeter() {
+        guard connectedPowerMeter != nil else { return }
+        calibration = .running
+        Self.log.notice("calibrate power meter")
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1) / LaunchOptions.rideSpeed)
+            guard let self, self.calibration == .running else { return }
+            self.calibration = self.meterSends ? .done(offset: Self.calibrationOffset) : .failed(.timedOut)
+        }
+    }
+
     /// A mock rider's own suite only: the standard defaults are the real app's, which the mock never reads.
     func usePreferences(_ defaults: UserDefaults) {
         guard defaults != .standard else { return preferences = nil }
@@ -86,6 +108,7 @@ final class MockTrainer: TrainerControlling {
     }
 
     func connect(_ device: TrainerDevice) {
+        defer { onDeviceChange?(.connected(device)) }
         switch device.kind {
         case .heartRate:
             connectedHeartRate = device.name
@@ -97,7 +120,7 @@ final class MockTrainer: TrainerControlling {
             connectedCadence = device.name
             return
         case .trainer:
-            break
+            memory?.set(true, forKey: BluetoothTrainer.rememberedKey)
         }
         state = .connected(device.kind == .trainer ? device.name : connectedPowerMeter ?? device.name)
         connectedHeartRate = Self.strap.name
@@ -122,19 +145,31 @@ final class MockTrainer: TrainerControlling {
         for device in devices { mine.first { $0.kind == device.kind }.map(connect) }
     }
 
+    func reconnectRemembered() {
+        if memory?.bool(forKey: BluetoothTrainer.rememberedKey) == true { connect(Self.kickr) }
+    }
+
     func disconnect() {
+        memory?.removeObject(forKey: BluetoothTrainer.rememberedKey)
+        onDeviceChange?(.forgotten)
+        letGo()
+    }
+
+    /// Lets go of everything without forgetting the trainer, as another rider taking the Mac would its own sensors.
+    private func letGo() {
         task?.cancel()
         task = nil
         state = .idle
         connectedHeartRate = nil
         connectedPowerMeter = nil
         connectedCadence = nil
+        calibration = nil
         sensors = RideSensors(usesPowerMeter: sensors.usesPowerMeter)
     }
 
     func disconnect(_ device: TrainerDevice) {
         switch device.kind {
-        case .trainer: disconnect()
+        case .trainer: letGo()
         case .heartRate: connectedHeartRate = nil
         case .powerMeter:
             connectedPowerMeter = nil
@@ -153,6 +188,14 @@ final class MockTrainer: TrainerControlling {
         guard changed else { return }
         let matched = trainerTarget.flatMap { $0 == watts ? nil : " (trainer \($0) W)" } ?? ""
         Self.log.notice("erg \(watts.map(String.init) ?? "off", privacy: .public) W\(matched, privacy: .public)")
+    }
+
+    var powerMatchPaused: Bool { sensors.matchPaused }
+
+    func pausePowerMatch(_ paused: Bool) {
+        guard paused != sensors.matchPaused else { return }
+        sensors.pauseMatch(paused)
+        resend()
     }
 
     /// Free ride: the mock rider pushes harder uphill and eases off downhill, like a real one.
@@ -210,7 +253,8 @@ final class MockTrainer: TrainerControlling {
     private func publish() {
         let hr = metrics.heartRate ?? 90, power = metrics.power ?? trainerPower
         metrics = TrainerMetrics(sensors, at: clock, trainer: Self.kickr.name, powerMeter: connectedPowerMeter,
-                                 heartRate: (hr + ((95 + power * 0.28) - hr) / 20).rounded(), speedKph: (trainerPower / 8.5).rounded())
+                                 heartRate: (hr + ((95 + power * 0.28) - hr) / 20).rounded(), speedKph: (trainerPower / 8.5).rounded(),
+                                 cadenceSensor: connectedCadence, strap: connectedHeartRate)
         metrics.power = metrics.power?.rounded()
         metrics.cadence = metrics.cadence?.rounded()
     }

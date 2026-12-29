@@ -164,6 +164,7 @@ final class AppSession {
         rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
         rideRemoteClient.accountID = { [weak account] in account?.auth.accountID }
         trainer.usePreferences(self.preferences)
+        trainer.onDeviceChange = { [weak self] change in self?.trainerDeviceChanged(change) }
     }
 
     // MARK: - Lifecycle
@@ -173,6 +174,7 @@ final class AppSession {
         reminders.onOpen = { [weak self] url in Task { await self?.handleOpenURL(url) } }
         shifters.start()
         fan.device.reconnectRemembered()
+        if launch { reconnectRememberedDevices() }
         if launch, let tab = LaunchOptions.tab { selectedTab = tab }
         if launch, LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
         await catalog.refresh()

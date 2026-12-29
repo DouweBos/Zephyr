@@ -12,6 +12,22 @@ nonisolated public struct PowerSource: Codable, Hashable, Sendable {
   }
 }
 
+/// A device a ride was recorded with, by name, for its FIT file's device info.
+nonisolated public struct RideDevice: Codable, Hashable, Sendable {
+  public enum Kind: String, Codable, Sendable { case trainer, powerMeter, cadence, heartRate }
+  public var kind: Kind
+  public var name: String
+
+  public init(kind: Kind, name: String) {
+    self.kind = kind
+    self.name = name
+  }
+
+  public init(_ source: PowerSource) {
+    self.init(kind: source.kind == .trainer ? .trainer : .powerMeter, name: source.name)
+  }
+}
+
 /// The trainer, a power meter and a cadence sensor read together: which one supplies power and cadence each moment, and
 /// the ERG target the trainer needs for the chosen power to land on the workout's (spec/engine/power-match.md).
 nonisolated public struct RideSensors: Hashable, Sendable {
@@ -26,6 +42,8 @@ nonisolated public struct RideSensors: Hashable, Sendable {
   /// The rider's choice: a power meter, when one reads, supplies ride power.
   public var usesPowerMeter: Bool
   public private(set) var match = PowerMatch()
+  /// Through a short interval the plain target goes to the trainer and nothing is learned; the offset is kept.
+  public private(set) var matchPaused = false
   private var trainerPower: Reading?
   private var meterPower: Reading?
   private var trainerCadence: Reading?
@@ -91,9 +109,14 @@ nonisolated public struct RideSensors: Hashable, Sendable {
     return fresh(trainerCadence, at: time).map { ($0, .trainer) }
   }
 
-  /// Whether power match moves the ERG target now: the meter is chosen, reading, and beside a trainer.
+  /// Whether power match moves the ERG target now: the meter is chosen, reading, beside a trainer, and not paused.
   public func matches(at time: TimeInterval) -> Bool {
-    usesPowerMeter && fresh(meterPower, at: time) != nil && fresh(trainerPower, at: time) != nil
+    !matchPaused && usesPowerMeter && fresh(meterPower, at: time) != nil && fresh(trainerPower, at: time) != nil
+  }
+
+  /// Pauses matching through a short interval (`WorkoutPlayer.pausesPowerMatch`); `resend` then puts the plain target back.
+  public mutating func pauseMatch(_ paused: Bool) {
+    matchPaused = paused
   }
 
   /// The workout's ERG target (nil off ERG); returns what to write to the trainer now.
@@ -115,7 +138,7 @@ nonisolated public struct RideSensors: Hashable, Sendable {
   }
 
   private mutating func learn(at time: TimeInterval) {
-    guard let trainer = fresh(trainerPower, at: time), let meter = fresh(meterPower, at: time) else { return }
+    guard !matchPaused, let trainer = fresh(trainerPower, at: time), let meter = fresh(meterPower, at: time) else { return }
     match.observe(trainer: trainer, meter: meter, at: time)
   }
 

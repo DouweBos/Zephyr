@@ -20,6 +20,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     private(set) var connectedPowerMeter: String?
     private(set) var connectedCadence: String?
     var usesPowerMeter: Bool { sensors.usesPowerMeter }
+    private(set) var calibration: CyclingPower.Calibration?
+    @ObservationIgnored private var powerControlPoint: CBCharacteristic?
     @ObservationIgnored private var sensors: RideSensors
     /// The riding rider's settings, where whether their power meter supplies power is kept.
     @ObservationIgnored private var preferences: UserDefaults = .standard
@@ -41,17 +43,22 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     var supportsRoadFeel: Bool { roadFeelWrite != nil }
     @ObservationIgnored private var draft = 0.0
     @ObservationIgnored private var wantsScan = false
-    /// What a resumed ride asked to get back, connected the moment each is seen.
+    /// What a resumed ride or a launch asked to get back, connected the moment each is in range.
     @ObservationIgnored private var wanted: [TrainerDevice] = []
     private(set) var connectedDevices: [TrainerDevice] = []
+    @ObservationIgnored var onDeviceChange: ((TrainerDeviceChange) -> Void)?
+    /// The Mac's settings, where its trainer is remembered for the next launch.
+    @ObservationIgnored private let defaults: UserDefaults
+    static let rememberedKey = "ZephyrTrainer"
 
     private static let services = [FTMS.service, FTMS.heartRateService, CyclingPower.service, CyclingSpeedCadence.service]
         .map { CBUUID(string: $0) }
     /// Looked for once connected: the NEO advertises FTMS and offers FE-C beside it.
     private static let connectedServices = services + [CBUUID(string: roadFeelProtocol.service)]
 
-    init(usesPowerMeter: Bool = true) {
+    init(usesPowerMeter: Bool = true, defaults: UserDefaults = .standard) {
         sensors = RideSensors(usesPowerMeter: usesPowerMeter)
+        self.defaults = defaults
     }
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -60,6 +67,17 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         sensors.usesPowerMeter = on
         preferences.set(on, forKey: ZephyrPreferences.Key.usesPowerMeter)
         refresh()
+    }
+
+    func calibratePowerMeter() {
+        guard let powerMeter else { return }
+        guard let powerControlPoint else { return calibration = .failed(.notSupported) }
+        calibration = .running
+        powerMeter.writeValue(CyclingPower.startOffsetCompensation, for: powerControlPoint, type: .withResponse)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(CyclingPower.calibrationTimeoutS))
+            if self?.calibration == .running { self?.calibration = .failed(.timedOut) }
+        }
     }
 
     func usePreferences(_ defaults: UserDefaults) {
@@ -83,10 +101,28 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     }
 
     func reconnect(_ devices: [TrainerDevice]) {
-        wanted = devices.filter { wanted in !connectedDevices.contains { $0.id == wanted.id } }
+        let missing = devices.filter { device in
+            !connectedDevices.contains { $0.id == device.id } && !wanted.contains { $0.id == device.id }
+        }
+        wanted += missing
         guard !wanted.isEmpty else { return }
-        startScan()
+        if central == nil { central = CBCentralManager(delegate: self, queue: nil) } else { connectWanted() }
+    }
+
+    func reconnectRemembered() {
+        guard let device = defaults.data(forKey: Self.rememberedKey).flatMap({ try? JSONDecoder().decode(TrainerDevice.self, from: $0) })
+        else { return }
+        reconnect([device])
+    }
+
+    /// Devices the system knows connect as soon as they're in range; any it doesn't are searched for.
+    private func connectWanted() {
+        guard central?.state == .poweredOn, !wanted.isEmpty else { return }
+        for peripheral in central?.retrievePeripherals(withIdentifiers: wanted.map(\.id)) ?? [] {
+            peripherals[peripheral.identifier] = peripheral
+        }
         for device in wanted where peripherals[device.id] != nil { connect(device) }
+        if !wanted.isEmpty { startScan() }
     }
 
     func connect(_ device: TrainerDevice) {
@@ -112,6 +148,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     }
 
     func disconnect() {
+        defaults.removeObject(forKey: Self.rememberedKey)
+        onDeviceChange?(.forgotten)
         peripherals.values.forEach { central?.cancelPeripheralConnection($0) }
         connectedDevices = []
         wanted = []
@@ -124,6 +162,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         connectedHeartRate = nil
         connectedPowerMeter = nil
         connectedCadence = nil
+        powerControlPoint = nil
+        calibration = nil
         sensors = RideSensors(usesPowerMeter: sensors.usesPowerMeter)
         ticker?.cancel()
         metrics = TrainerMetrics()
@@ -141,6 +181,12 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         pendingGrade = nil
         let corrected = sensors.setTarget(watts, at: now)
         writeTarget(corrected)
+    }
+
+    func pausePowerMatch(_ paused: Bool) {
+        guard paused != sensors.matchPaused else { return }
+        sensors.pauseMatch(paused)
+        refresh()
     }
 
     private func writeTarget(_ watts: Int?) {
@@ -161,6 +207,9 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
             heartRate = FTMS.parseHeartRate(data)
         case CyclingPower.measurement, CyclingSpeedCadence.measurement:
             ingestSensor(characteristic.uuid.uuidString, data, from: peripheral)
+        case CyclingPower.controlPoint where peripheral == powerMeter:
+            if let answer = CyclingPower.parseCalibration(data) { calibration = answer }
+            return
         case FTMS.controlPoint:
             if let response = FTMS.parseResponse(data), response.opCode == 0x00, response.success { tookControl(characteristic) }
         default:
@@ -187,7 +236,7 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     private func refresh() {
         let time = now
         let fresh = TrainerMetrics(sensors, at: time, trainer: trainer?.name, powerMeter: connectedPowerMeter,
-                                   heartRate: heartRate, speedKph: speedKph)
+                                   heartRate: heartRate, speedKph: speedKph, cadenceSensor: connectedCadence, strap: connectedHeartRate)
         if fresh != metrics { metrics = fresh }
         if let watts = sensors.resend(at: time) { writeTarget(watts) }
     }
@@ -234,6 +283,13 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         if let pendingGrade { setSimulation(grade: pendingGrade.grade, crr: pendingGrade.crr) }
     }
 
+    /// Connected and reading: the trainer is remembered for this Mac, and the riding rider's session hears of it.
+    private func connected(_ peripheral: CBPeripheral) {
+        guard let device = connectedDevices.first(where: { $0.id == peripheral.identifier }) else { return }
+        if device.kind == .trainer, let data = try? JSONEncoder().encode(device) { defaults.set(data, forKey: Self.rememberedKey) }
+        onDeviceChange?(.connected(device))
+    }
+
     fileprivate func discovered(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {
         if characteristic.uuid.uuidString == Self.roadFeelProtocol.writeCharacteristic, peripheral == trainer {
             roadFeelWrite = characteristic
@@ -246,19 +302,27 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
             peripheral.setNotifyValue(true, for: characteristic)
             peripheral.writeValue(FTMS.Command.requestControl.data, for: characteristic, type: .withResponse)
             state = .connected(peripheral.name ?? "Trainer")
+            connected(peripheral)
         case FTMS.indoorBikeData where peripheral == trainer:
             peripheral.setNotifyValue(true, for: characteristic)
         case FTMS.heartRateMeasurement:
             peripheral.setNotifyValue(true, for: characteristic)
             connectedHeartRate = peripheral.name ?? "Heart rate"
+            if peripheral != trainer { connected(peripheral) }
         case CyclingPower.measurement where peripheral == powerMeter || peripheral == trainer:
             peripheral.setNotifyValue(true, for: characteristic)
             guard peripheral == powerMeter else { return }
             connectedPowerMeter = peripheral.name ?? "Power meter"
             if trainer == nil { state = .connected(connectedPowerMeter ?? "Power meter") }
+            connected(peripheral)
+        case CyclingPower.controlPoint where peripheral == powerMeter:
+            // Its answers come as indications, which must be on before anything is written.
+            powerControlPoint = characteristic
+            peripheral.setNotifyValue(true, for: characteristic)
         case CyclingSpeedCadence.measurement where peripheral == cadenceSensor:
             peripheral.setNotifyValue(true, for: characteristic)
             connectedCadence = peripheral.name ?? "Cadence"
+            connected(peripheral)
         default:
             break
         }
@@ -274,6 +338,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
             state = connectedPowerMeter.map { .connected($0) } ?? .idle
         } else if peripheral == powerMeter {
             connectedPowerMeter = nil
+            powerControlPoint = nil
+            calibration = nil
             sensors.forget(.powerMeter)
             if trainer == nil { state = .idle }
         } else if peripheral == cadenceSensor {
@@ -301,6 +367,7 @@ extension BluetoothTrainer: CBCentralManagerDelegate, CBPeripheralDelegate {
         Task { @MainActor in
             self.state = on ? (self.wantsScan ? .scanning : .idle) : .bluetoothOff
             if on, self.wantsScan { central.scanForPeripherals(withServices: Self.services) }
+            if on { self.connectWanted() }
         }
     }
 
