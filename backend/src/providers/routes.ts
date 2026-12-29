@@ -1,3 +1,4 @@
+import type { ProviderInfo } from "@zephyr/api";
 import { type Activity, parsePlannedWorkouts } from "../activity";
 import type { Ctx } from "../context";
 import { appScheme, type Env, originOf } from "../env";
@@ -33,8 +34,9 @@ function appRedirect(env: Env, id: string, status: "connected" | "error", reason
   return redirect(`${appScheme(env)}://connections/${id}?${q}`);
 }
 
-export function providerConfig() {
-  return PROVIDERS.map((p) => ({ id: p.id, name: p.name, capabilities: p.capabilities }));
+/** `configured` is false until the provider's OAuth app is registered, so clients show it as unavailable, not broken. */
+export function providerConfig(env: Env): ProviderInfo[] {
+  return PROVIDERS.map((p) => ({ id: p.id, name: p.name, capabilities: p.capabilities, configured: p.configured(env) }));
 }
 
 export async function listProviders(ctx: Ctx): Promise<Response> {

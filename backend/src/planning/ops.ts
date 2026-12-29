@@ -25,7 +25,7 @@ import {
 import type { Env } from "../env";
 import { HttpError } from "../http";
 import { changedSessions, derive, loadRider, profileWrites, replanInputs, revisionWrites, type Rider } from "./state";
-import { latestRevision, sessionsBetween } from "./store";
+import { latestRevision, sessionsBetween, weeksBetween } from "./store";
 import { forecastFor } from "./weather";
 
 /** A refusal the rider sees as a toast, as the apps' plan commands give it. */
@@ -123,7 +123,11 @@ export async function commit(
 
 export async function planAt(env: Env, userId: string) {
   const latest = await latestRevision(env, userId);
-  return { ...latest, sessions: await sessionsBetween(env, userId, "0000-01-01", "9999-12-31") };
+  const [weeks, sessions] = await Promise.all([
+    weeksBetween(env, userId, "0000-01-01", "9999-12-31"),
+    sessionsBetween(env, userId, "0000-01-01", "9999-12-31"),
+  ]);
+  return { ...latest, weeks, sessions };
 }
 
 /**

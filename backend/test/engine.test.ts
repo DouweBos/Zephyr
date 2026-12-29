@@ -78,6 +78,8 @@ describe("engine routes", () => {
     const read = await svc.call("GET", "/api/plan?from=2027-01-04&to=2027-01-10", { token });
     expect(read.json.revision).toBe(1);
     expect(read.json.sessions.every((s: { date: string }) => s.date >= "2027-01-04" && s.date <= "2027-01-10")).toBe(true);
+    expect(read.json.weeks).toEqual([expect.objectContaining({ start: "2027-01-04", phase: expect.any(String), weekInCycle: expect.any(Number) })]);
+    expect(plan.weeks.length).toBeGreaterThanOrEqual(4);
   });
 
   it("refuses plan ops before onboarding with the reason, and remembers the answer", async () => {

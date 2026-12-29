@@ -104,7 +104,7 @@ const ROUTES: Route[] = [
 ];
 
 async function config(ctx: Ctx): Promise<Response> {
-  return json({ clerkPublishableKey: ctx.env.CLERK_PUBLISHABLE_KEY ?? "", providers: providerConfig() });
+  return json({ clerkPublishableKey: ctx.env.CLERK_PUBLISHABLE_KEY ?? "", providers: providerConfig(ctx.env) });
 }
 
 async function me(ctx: Ctx): Promise<Response> {

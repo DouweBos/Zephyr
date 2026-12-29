@@ -38,9 +38,23 @@ export const PlannedSession = z.object({
 });
 export type PlannedSession = z.infer<typeof PlannedSession>;
 
+/** A week's place in the cycle, without its sessions (they're in `sessions`): what the Plan screen heads each week with. */
+export const PlanWeek = z.object({
+  /** The week's Monday in the rider's time zone. */
+  start: Day,
+  phase: z.enum(["base", "build", "recovery"]),
+  cycle: z.number().int(),
+  weekInCycle: z.number().int(),
+  targetTSS: z.number(),
+  nudgeNotes: z.array(z.string()).optional(),
+});
+export type PlanWeek = z.infer<typeof PlanWeek>;
+
 export const Plan = z.object({
   revision: z.number().int().nonnegative(),
   engineVersion: z.string().nullable(),
+  /** The weeks overlapping the range asked, oldest first. */
+  weeks: z.array(PlanWeek),
   sessions: z.array(PlannedSession),
 });
 export type Plan = z.infer<typeof Plan>;
@@ -168,6 +182,26 @@ export const WorkoutPreviewRequest = z.object({
   notation: z.string().min(1).max(20_000),
   variant: z.enum(["indoor", "outdoor"]).default("indoor"),
 });
+
+/** A provider as `/api/config` lists it; `configured` is false until its OAuth app is registered and its id set. */
+export const ProviderInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  capabilities: z.array(z.string()),
+  configured: z.boolean(),
+});
+export type ProviderInfo = z.infer<typeof ProviderInfo>;
+export const Config = z.object({ clerkPublishableKey: z.string(), providers: z.array(ProviderInfo) });
+export type Config = z.infer<typeof Config>;
+
+/** The rider's link to a provider, from `GET /api/providers`. */
+export const ProviderLink = z.object({
+  id: z.string(),
+  connected: z.boolean(),
+  athleteName: z.string().nullable(),
+  connectedAt: z.number().nullable(),
+});
+export type ProviderLink = z.infer<typeof ProviderLink>;
 
 export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);
 export type ProgressRange = z.infer<typeof ProgressRange>;

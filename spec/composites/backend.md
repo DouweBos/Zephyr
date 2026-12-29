@@ -47,9 +47,9 @@ Every path sits under `/api` on zephyr.houwert.dev, with no version: there are n
 
 | Area | Endpoints |
 | ---- | -------------------- |
-| Public | `GET /api/config`, `GET /api/catalog` (with expanded steps), `GET /api/sample-plans?hours=&focus=&tz=` |
+| Public | `GET /api/config` (the Clerk key and each provider with whether its OAuth app is `configured`), `GET /api/catalog` (with expanded steps), `GET /api/sample-plans?hours=&focus=&tz=` |
 | Account | `GET /api/me`, `GET /api/profile`, `PATCH /api/profile` (field-level), `POST /api/onboarding` (builds the first plan) |
-| Plan | `GET /api/plan?from=&to=` (sessions, revision, engine version; ETag), `POST /api/plan/ops` (one intent with a client op id: move, swap, undo swap, another like this, ease, make longer, move for readiness, skip, break and end break, shape, replan from rides, swap for a custom workout), answering the new plan, what changed, and any refusal with the planner's reason |
+| Plan | `GET /api/plan?from=&to=` (sessions, the weeks they fall in with phase, week in cycle and target load, revision, engine version; ETag), `POST /api/plan/ops` (one intent with a client op id: move, swap, undo swap, another like this, ease, make longer, move for readiness, skip, break and end break, shape, replan from rides, swap for a custom workout), answering the new plan, what changed, and any refusal with the planner's reason |
 | Day | `GET /api/today` (readiness, today's sessions, advice, weather swaps, block, week, form, level, coming up, recent), `POST /api/checkins` |
 | Progress | `GET /api/progress?range=` (fitness series, power curve, rider profile, eFTP and prediction, weekly load, totals, zones, bests), `GET /api/achievements` |
 | Activities | `GET /api/activities`, `GET /api/activities/:id`, `PUT /api/fit/:id` (a ride recorded on a device; the backend decodes it and computes its summary and compliance), `PUT /api/strength/:id`, `DELETE /api/activities/:id` |

@@ -1,4 +1,5 @@
-import type { Change, PlannedSession } from "@zephyr/api";
+import type { Change, PlannedSession, PlanWeek } from "@zephyr/api";
+import { TrainingCalendar, type TrainingPlan } from "@zephyr/engine";
 import type { Env } from "../env";
 
 export async function latestRevision(env: Env, userId: string): Promise<{ revision: number; engineVersion: string | null }> {
@@ -22,4 +23,29 @@ export async function sessionsBetween(env: Env, userId: string, from: string, to
 /** A row in the changes cursor, batched with the write it describes. */
 export function changeStatement(env: Env, userId: string, kind: Change["kind"], id: string, at: number): D1PreparedStatement {
   return env.DB.prepare("INSERT INTO changes (user_id, kind, id, at) VALUES (?, ?, ?, ?)").bind(userId, kind, id, at);
+}
+
+/** The stored plan's weeks that overlap `from`–`to`, as days in the rider's time zone and without their sessions. */
+export async function weeksBetween(env: Env, userId: string, from: string, to: string): Promise<PlanWeek[]> {
+  const [planRow, zoneRow] = await Promise.all([
+    env.DB.prepare("SELECT plan FROM plan_state WHERE user_id = ?").bind(userId).first<{ plan: string }>(),
+    env.DB.prepare("SELECT value FROM profile_fields WHERE user_id = ? AND field = 'timeZone'").bind(userId).first<{ value: string }>(),
+  ]);
+  if (!planRow) return [];
+  let cal: TrainingCalendar;
+  try {
+    cal = new TrainingCalendar(zoneRow ? (JSON.parse(zoneRow.value) as string) : "UTC");
+  } catch {
+    cal = new TrainingCalendar("UTC");
+  }
+  return (JSON.parse(planRow.plan) as TrainingPlan).weeks
+    .map((w) => ({
+      start: cal.day(w.start),
+      phase: w.phase,
+      cycle: w.cycle,
+      weekInCycle: w.weekInCycle,
+      targetTSS: w.targetTSS,
+      ...(w.nudgeNotes && w.nudgeNotes.length > 0 ? { nudgeNotes: w.nudgeNotes } : {}),
+    }))
+    .filter((w) => w.start <= to && cal.day(cal.addDays(cal.dayStart(w.start), 6)) >= from);
 }

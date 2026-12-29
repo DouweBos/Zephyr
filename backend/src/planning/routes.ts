@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
-import { changeStatement, latestRevision, sessionsBetween } from "./store";
+import { changeStatement, latestRevision, sessionsBetween, weeksBetween } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
 
@@ -44,7 +44,11 @@ export async function getPlan(ctx: Ctx): Promise<Response> {
   const latest = await latestRevision(ctx.env, ctx.userId);
   const tag = `"rev-${latest.revision}-${from.data}-${to.data}"`;
   if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
-  const res = json({ ...latest, sessions: await sessionsBetween(ctx.env, ctx.userId, from.data, to.data) });
+  const [weeks, sessions] = await Promise.all([
+    weeksBetween(ctx.env, ctx.userId, from.data, to.data),
+    sessionsBetween(ctx.env, ctx.userId, from.data, to.data),
+  ]);
+  const res = json({ ...latest, weeks, sessions });
   res.headers.set("etag", tag);
   return res;
 }
