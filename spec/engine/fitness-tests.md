@@ -46,7 +46,7 @@ Status: observed
 - [Engine] Given a durability test with a drop under 3%, when it's read, then it's flagged as test noise, with the work before in kJ/kg. test `LibraryTests.swift#testsTurnPowerIntoResults`, test `metrics-load.test.ts#testsTurnPowerIntoResults`
 - [Engine] Given a ramp test, when the rider can't hold the step, then it moves to the cool-down. test `TestRideTests.swift#rampEndsWhenTheRiderCracks`
 - [Engine] Given an all-out step, when it plays, then the trainer is released. test `TestRideTests.swift#allOutStepsReleaseTheTrainer`
-- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. test `DurabilityWorkTests.swift#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `DurabilityWorkTests.swift#theWeekPlansTheRidersLength` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. test `DurabilityWorkTests.swift#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `nudges.test.ts#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `DurabilityWorkTests.swift#theWeekPlansTheRidersLength`, test `nudges.test.ts#theWeekPlansTheRidersLength` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -97,3 +97,5 @@ Runs: on the Mac and iPhone in ZephyrKit today; test protocols and results move 
 - `engine/src/metrics/fitnessTest.ts`
 - `engine/test/metrics-load.test.ts`
 - `engine/test/metrics-curve.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/CurveGoldenTests.swift`)
+- `engine/src/planning/durability.ts`
+- `engine/test/nudges.test.ts`

@@ -32,7 +32,7 @@ Status: observed
 
 - [Mac] [iPhone] Given a week and history, when the card shows, then the trend and all three rings show. preview `Block progress`
 - [Mac] [iPhone] Given fitness over 28 days, when the trend is read, then it's improving above +2, dropping below −2, holding between. test `DashboardTests.swift#trendFollowsFitness`
-- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. test `ScreensTests.swift#theBlockCardNamesTheNextMilestone`, test `BlockMilestoneTests.swift#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `BlockMilestoneTests.swift#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. test `ScreensTests.swift#theBlockCardNamesTheNextMilestone`, test `BlockMilestoneTests.swift#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `milestones.test.ts#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `BlockMilestoneTests.swift#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount`, test `milestones.test.ts#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -65,3 +65,4 @@ None.
 - Mac: `app/Zephyr/Zephyr/Components/BlockProgressCard.swift`
 - iPhone: `app/Zephyr/Zephyr/Components/BlockProgressCard.swift`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Planning/BlockMilestone.swift`
+- Engine: `engine/src/planning/milestone.ts`, `engine/test/milestones.test.ts`

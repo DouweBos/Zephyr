@@ -48,21 +48,21 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given more or less threshold, when a year of loading weeks is planned, then threshold and sweet spot's share of quality sessions rises or falls, and VO2max at none drops to what a block keeps. test `ZoneNudgeTests.swift#moreOfAFocusRaisesItsShareAndLessLowersIt`
-- [Engine] Given more or less of a focus, any training focus, base or build, when each week is laid out, then every quality session whose kind changed moved into the focus (more) or out of it (less), and much more or much less moves at least one session in four cycles. test `ZoneNudgeTests.swift#aNudgeOnlyMovesSessionsTowardsWhatItAsks`
-- [Engine] Given harder or easier VO2max, when its sessions are picked, then their mean intensity factor rises or falls, all still VO2max. test `ZoneNudgeTests.swift#harderAndEasierPickWithinTheCategory`
-- [Engine] Given harder sessions, when they're planned, then each is a library workout at its written targets. test `ZoneNudgeTests.swift#intensityTargetsStayTheCategorys`
-- [Engine] Given the most extreme nudges either way, any focus and any phase, when a week is laid out, then its load target, quality-session count, spacing, availability, strength spacing and recovery week's one short session all hold, and its load stays within 10% of the un-nudged week. test `ZoneNudgeTests.swift#safetyRulesHoldUnderExtremeNudges`
-- [Engine] Given a nudge a rule overrides, when the week is laid out, then the rule wins and the week says why. test `ZoneNudgeTests.swift#aRuleThatWinsSaysWhy`
-- [Engine] Given every interval kind nudged to none, when the rotation is built, then two kinds stay. test `ZoneNudgeTests.swift#aRotationKeepsTwoKindsOfHardSession`
-- [Engine] Given endurance or strength nudges, when a week is laid out, then the long ride lengthens or shortens and strength drops, rising only in base. test `ZoneNudgeTests.swift#enduranceAndStrengthNudgesMoveTheLongRideAndStrength`
-- [Engine] Given a nudge with an end date, when a week starts on or after it, then the week plans as if there were none. test `ZoneNudgeTests.swift#nudgesExpire`
-- [Engine] Given a nudge applied mid-week, when the plan is regenerated, then days before today are unchanged and only later days differ. test `ZoneNudgeTests.swift#applyingANudgeReplansOnlyForward`
-- [Engine] Given nudges, when the profile syncs, then they round-trip and profiles without them decode. test `ZoneNudgeTests.swift#biasSyncsWithTheProfileAndOldProfilesDecode`
-- [Engine] Given steps past the range, when they're set, then they clamp, and intensity only applies to the interval focuses. test `ZoneNudgeTests.swift#stepsAreBounded`
-- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. test `ReadinessAdviceTests.swift#muchMoreVO2maxIsCappedForLessTrainedRiders` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. test `ReadinessAdviceTests.swift#vo2maxToNoneKeepsOneSessionABlock` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). test `ReadinessAdviceTests.swift#aTiredDayPausesHarderNudgesForThreeDays` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given more or less threshold, when a year of loading weeks is planned, then threshold and sweet spot's share of quality sessions rises or falls, and VO2max at none drops to what a block keeps. test `ZoneNudgeTests.swift#moreOfAFocusRaisesItsShareAndLessLowersIt`, test `nudges.test.ts#moreOfAFocusRaisesItsShareAndLessLowersIt`
+- [Engine] Given more or less of a focus, any training focus, base or build, when each week is laid out, then every quality session whose kind changed moved into the focus (more) or out of it (less), and much more or much less moves at least one session in four cycles. test `ZoneNudgeTests.swift#aNudgeOnlyMovesSessionsTowardsWhatItAsks`, test `nudges.test.ts#aNudgeOnlyMovesSessionsTowardsWhatItAsks`
+- [Engine] Given harder or easier VO2max, when its sessions are picked, then their mean intensity factor rises or falls, all still VO2max. test `ZoneNudgeTests.swift#harderAndEasierPickWithinTheCategory`, test `nudges.test.ts#harderAndEasierPickWithinTheCategory`
+- [Engine] Given harder sessions, when they're planned, then each is a library workout at its written targets. test `ZoneNudgeTests.swift#intensityTargetsStayTheCategorys`, test `nudges.test.ts#intensityTargetsStayTheCategorys`
+- [Engine] Given the most extreme nudges either way, any focus and any phase, when a week is laid out, then its load target, quality-session count, spacing, availability, strength spacing and recovery week's one short session all hold, and its load stays within 10% of the un-nudged week. test `ZoneNudgeTests.swift#safetyRulesHoldUnderExtremeNudges`, test `nudges.test.ts#safetyRulesHoldUnderExtremeNudges`
+- [Engine] Given a nudge a rule overrides, when the week is laid out, then the rule wins and the week says why. test `ZoneNudgeTests.swift#aRuleThatWinsSaysWhy`, test `nudges.test.ts#aRuleThatWinsSaysWhy`
+- [Engine] Given every interval kind nudged to none, when the rotation is built, then two kinds stay. test `ZoneNudgeTests.swift#aRotationKeepsTwoKindsOfHardSession`, test `nudges.test.ts#aRotationKeepsTwoKindsOfHardSession`
+- [Engine] Given endurance or strength nudges, when a week is laid out, then the long ride lengthens or shortens and strength drops, rising only in base. test `ZoneNudgeTests.swift#enduranceAndStrengthNudgesMoveTheLongRideAndStrength`, test `nudges.test.ts#enduranceAndStrengthNudgesMoveTheLongRideAndStrength`
+- [Engine] Given a nudge with an end date, when a week starts on or after it, then the week plans as if there were none. test `ZoneNudgeTests.swift#nudgesExpire`, test `nudges.test.ts#nudgesExpire`
+- [Engine] Given a nudge applied mid-week, when the plan is regenerated, then days before today are unchanged and only later days differ. test `ZoneNudgeTests.swift#applyingANudgeReplansOnlyForward`, test `nudges.test.ts#applyingANudgeReplansOnlyForward`
+- [Engine] Given nudges, when the profile syncs, then they round-trip and profiles without them decode. test `ZoneNudgeTests.swift#biasSyncsWithTheProfileAndOldProfilesDecode`, test `nudges.test.ts#biasSyncsWithTheProfileAndOldProfilesDecode`
+- [Engine] Given steps past the range, when they're set, then they clamp, and intensity only applies to the interval focuses. test `ZoneNudgeTests.swift#stepsAreBounded`, test `nudges.test.ts#stepsAreBounded`
+- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. test `ReadinessAdviceTests.swift#muchMoreVO2maxIsCappedForLessTrainedRiders`, test `nudges.test.ts#muchMoreVO2maxIsCappedForLessTrainedRiders` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. test `ReadinessAdviceTests.swift#vo2maxToNoneKeepsOneSessionABlock`, test `nudges.test.ts#vo2maxToNoneKeepsOneSessionABlock` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). test `ReadinessAdviceTests.swift#aTiredDayPausesHarderNudgesForThreeDays`, test `nudges.test.ts#aTiredDayPausesHarderNudgesForThreeDays` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -109,3 +109,9 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WeekPlanner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingStatus.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/ReadinessAdvice.swift`
+- `engine/src/planning/bias.ts`
+- `engine/src/planning/nudges.ts`
+- `engine/src/planning/weekPlanner.ts`
+- `engine/src/planning/readinessAdvice.ts`
+- `engine/test/nudges.test.ts`
+- `engine/test/planning.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanningGoldenTests.swift`)

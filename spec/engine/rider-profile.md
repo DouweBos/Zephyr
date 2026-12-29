@@ -73,13 +73,13 @@ Status: observed
 - [Engine] Given sustained power, when climber and time trialist are told apart, then FTP per kg is compared with FTP per kg^0.32 at the reference adult's mass, men's or women's, so the same 66 kg profile is a climber for a man and a time trialist for a woman. test `RiderProfileTests.swift#sustainedPowerPerKgAgainstPerKgToTheZeroPointThreeTwoDecidesClimberOrTimeTrialist`, test `metrics-profile.test.ts#sustainedPowerPerKgAgainstPerKgToTheZeroPointThreeTwoDecidesClimberOrTimeTrialist`
 - [Engine] Given a woman, when her bests are scored, then they read against Coggan's women's table, and anyone with no sex set against the men's. test `RiderProfileTests.swift#womenReadAgainstTheWomensTable`, test `metrics-profile.test.ts#womenReadAgainstTheWomensTable`
 - [Engine] Given a hand-set FTP, when it's newer than the 20-minute best (or there's none), then it's the threshold dimension and every ratio reads against it; when older, the 20-minute best stays. test `RiderProfileTests.swift#aHandSetFTPIsTheThresholdOnlyWhenNewerThanTheTwentyMinuteBest`, test `metrics-profile.test.ts#aHandSetFTPIsTheThresholdOnlyWhenNewerThanTheTwentyMinuteBest`
-- [Engine] Given "Train my limiter" turned on, when its block ends, then the following weeks plan without it and it switches off with a note. test `RiderProfileTests.swift#trainMyLimiterEndsWithItsBlockAndSaysSo`
+- [Engine] Given "Train my limiter" turned on, when its block ends, then the following weeks plan without it and it switches off with a note. test `RiderProfileTests.swift#trainMyLimiterEndsWithItsBlockAndSaysSo`, test `nudges.test.ts#trainMyLimiterEndsWithItsBlockAndSaysSo`
 - [Engine] Given a missing best, a best under its all-out floor or a 20-minute best well under the known FTP, when assessed, then there's no type and the profile names the missing efforts. test `RiderProfileTests.swift#notEnoughDataSaysWhichEffortsWouldCompleteIt`, test `metrics-profile.test.ts#notEnoughDataSaysWhichEffortsWouldCompleteIt`
 - [Engine] Given rides older than 90 days, when assessed, then their bests don't count. test `RiderProfileTests.swift#onlyTheLast90DaysCount`, test `metrics-profile.test.ts#onlyTheLast90DaysCount`
 - [Engine] Given a clear lead, bests older than six weeks, or two dimensions nearly level, when assessed, then confidence is high, a step lower, or low. test `RiderProfileTests.swift#oldBestsAndCloseCallsLowerTheConfidence`, test `metrics-profile.test.ts#oldBestsAndCloseCallsLowerTheConfidence`
-- [Engine] Given each limiter, when "Train my limiter" applies, then it adds one step of its focus (sprint and anaerobic to anaerobic, VO2max to VO2max, threshold to threshold), unless the rider nudged that focus. test `RiderProfileTests.swift#eachLimiterTrainsItsFocus`
-- [Engine] Given a known limiter, when "Train my limiter" is off, then the plan is unchanged; when on, it plans exactly as one "more" step of that focus. test `ZoneNudgeTests.swift#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`
-- [Engine] Given "Train my limiter" on in any phase, when a week is laid out, then its load target, quality-session count and recovery week's short session hold, and a rule that wins says why. test `ZoneNudgeTests.swift#trainMyLimiterKeepsTheSafetyRules`
+- [Engine] Given each limiter, when "Train my limiter" applies, then it adds one step of its focus (sprint and anaerobic to anaerobic, VO2max to VO2max, threshold to threshold), unless the rider nudged that focus. test `RiderProfileTests.swift#eachLimiterTrainsItsFocus`, test `nudges.test.ts#eachLimiterTrainsItsFocus`
+- [Engine] Given a known limiter, when "Train my limiter" is off, then the plan is unchanged; when on, it plans exactly as one "more" step of that focus. test `ZoneNudgeTests.swift#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`, test `nudges.test.ts#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`
+- [Engine] Given "Train my limiter" on in any phase, when a week is laid out, then its load target, quality-session count and recovery week's short session hold, and a rule that wins says why. test `ZoneNudgeTests.swift#trainMyLimiterKeepsTheSafetyRules`, test `nudges.test.ts#trainMyLimiterKeepsTheSafetyRules`
 
 ## Evidence
 
@@ -125,3 +125,6 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `engine/src/metrics/riderProfile.ts`
 - `engine/test/metrics-profile.test.ts`
 - `engine/test/metrics-profile.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/ProfileGoldenTests.swift`)
+- `engine/src/planning/profile.ts`
+- `engine/src/planning/bias.ts`
+- `engine/test/nudges.test.ts`

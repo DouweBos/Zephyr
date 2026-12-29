@@ -51,10 +51,10 @@ Status: observed
 - [Engine] Given a custom workout, when it's ridden indoors, then it isn't trimmed, it's found by id but never planned, and its watts follow FTP. test `CustomWorkoutTests.swift#aCustomWorkoutRidesAsWrittenAndFollowsFTP`, test `workouts.test.ts#aCustomWorkoutRidesAsWrittenAndFollowsFTP`
 - [Engine] Given a free ride with cues, when it's ridden or exported, then the trainer is released, each cue shows for 10 s from its offset, and the .zwo carries a FreeRide and text events. test `CustomWorkoutTests.swift#freeRidesReleaseTheTrainerAndShowCues`, test `workouts.test.ts#freeRidesReleaseTheTrainerAndShowCues`
 - [Engine] Given a free ride, when compliance is scored, then it doesn't count. test `CustomWorkoutTests.swift#freeRidingIsNotScoredForCompliance`
-- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `CustomWorkoutTests.swift#aSwapShowsTheLoadAndZoneDifference`
-- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `CustomWorkoutTests.swift#aSwapWarnsWhenItBreaksTheWeeksIntent`
-- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
-- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `CustomWorkoutTests.swift#aHarderSwapRiddenAsWrittenEasesTomorrow`
+- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `CustomWorkoutTests.swift#aSwapShowsTheLoadAndZoneDifference`, test `replanning.test.ts#aSwapShowsTheLoadAndZoneDifference`
+- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `CustomWorkoutTests.swift#aSwapWarnsWhenItBreaksTheWeeksIntent`, test `replanning.test.ts#aSwapWarnsWhenItBreaksTheWeeksIntent`
+- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`, test `replanning.test.ts#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
+- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `CustomWorkoutTests.swift#aHarderSwapRiddenAsWrittenEasesTomorrow`, test `replanning.test.ts#aHarderSwapRiddenAsWrittenEasesTomorrow`
 
 ## Evidence
 
@@ -94,3 +94,6 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `engine/src/library/preview.ts`
 - `engine/src/delivery/plannedWorkout.ts`
 - `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/WorkoutFilesGoldenTests.swift`)
+- `engine/src/planning/customSwap.ts`
+- `engine/test/replanning.test.ts`
+- `engine/test/edits.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanEditsGoldenTests.swift`)
