@@ -46,13 +46,15 @@ nonisolated public enum WorldClock: String, Codable, CaseIterable, Sendable, Ide
     }
   }
 
-  /// One world day per two hours of riding, counted from the ride's start so every ride sets off at 10:00: indoor rides
-  /// are mostly on winter evenings, and a wall-clock cycle put many of them in the dark (convention: Zephyr).
+  /// One world day per two hours of riding, counted from the ride's start so every ride sets off at 14:30: indoor rides
+  /// are mostly on winter evenings, and a wall-clock cycle put many of them in the dark; the afternoon's lower sun
+  /// (35° falling to 16° over the first hour) gives the long shadows and warm light the look is drawn for (convention:
+  /// Zephyr).
   public static let cycleSeconds = 7_200.0
-  /// The cycle's solar hours at its seconds: a long day, a slow golden hour and dusk, 11 minutes of night (sun 6° or more
-  /// down, 18:24 to 05:36) and a short dawn, back to 10:00 (convention: Zephyr).
+  /// The cycle's solar hours at its seconds: a long afternoon, a slow golden hour and dusk, 11 minutes of night (sun 6°
+  /// or more down, 18:24 to 05:36) and a short dawn and morning, back to 14:30 (convention: Zephyr).
   public static let cycleKeys: [(seconds: Double, hour: Double)] = [
-    (0, 10), (3_300, 16.5), (4_300, 18), (4_900, 18.4), (5_560, 29.6), (6_000, 30), (7_200, 34),
+    (0, 14.5), (3_300, 16.6), (4_300, 18), (4_900, 18.4), (5_560, 29.6), (6_000, 30), (7_200, 38.5),
   ]
 
   /// The world's hour (0..<24, solar time) at `date`, and the day of the year its sun follows. Day cycle counts from

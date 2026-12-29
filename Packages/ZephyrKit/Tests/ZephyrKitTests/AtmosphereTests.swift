@@ -32,9 +32,9 @@ struct AtmosphereTests {
   @Test func theDayCycleStartsEveryRideInDaylightWithAShortNight() {
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let director = AtmosphereDirector(clock: .cycle, weather: .clear, rideStart: start)
-    #expect(director.atmosphere(at: start).hour == 10)
+    #expect(director.atmosphere(at: start).hour == 14.5)
     #expect(director.atmosphere(at: start).daylight == 1)
-    #expect(abs(WorldClock.cycleHour(elapsed: WorldClock.cycleSeconds) - 10) < 1e-9)
+    #expect(abs(WorldClock.cycleHour(elapsed: WorldClock.cycleSeconds) - 14.5) < 1e-9)
     // Night (sun 6° or more down) is about 11 minutes of the two hours; golden hour and dusk (sun 12° to -6°) far longer.
     var dark = 0, low = 0
     for second in stride(from: 0, to: Int(WorldClock.cycleSeconds), by: 10) {
@@ -43,10 +43,10 @@ struct AtmosphereTests {
     }
     #expect(dark >= 600 && dark <= 720)
     #expect(low > 2 * dark)
-    // The first hour of every ride is daylight.
+    // The first hour of every ride is daylight, under an afternoon sun no higher than 36°.
     for minute in 0..<60 {
       let degrees = SkyPosition.sun(hour: WorldClock.cycleHour(elapsed: Double(minute) * 60), dayOfYear: WorldClock.equinox).degrees
-      #expect(degrees > 10)
+      #expect(degrees > 10 && degrees < 36)
     }
   }
 
