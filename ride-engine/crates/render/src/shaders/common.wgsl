@@ -1,0 +1,234 @@
+// Shared by every surface material: the frame's globals, the vertex stage, noise, the stylized sun (a port of Zephyr
+// World's stylized_light.gdshaderinc), the sun's cascaded shadows and aerial haze. Uniforms, vertex buffers and
+// textures only, so every material runs on WebGL2 as well as WebGPU.
+
+struct Globals {
+    view_proj: mat4x4<f32>,        // jittered, for rasterising
+    clip_from_world: mat4x4<f32>,  // unjittered, for motion
+    prev_clip_from_world: mat4x4<f32>,
+    world_from_clip: mat4x4<f32>,
+    shadow_from_world: array<mat4x4<f32>, 2>,
+    camera: vec4<f32>,             // xyz eye, w sea level
+    sun: vec4<f32>,                // xyz toward the light, w its strength
+    sun_color: vec4<f32>,          // rgb, w time in seconds
+    ambient: vec4<f32>,            // rgb sky fill, w exposure
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    haze: vec4<f32>,               // x density per metre, y height falloff, z wetness, w rain
+    shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
+    wind: vec4<f32>,               // xy direction, z strength, w gust phase
+    view: vec4<f32>,               // xy render size, zw jitter in pixels
+};
+
+@group(0) @binding(0) var<uniform> g: Globals;
+@group(0) @binding(1) var shadow_map: texture_depth_2d_array;
+@group(0) @binding(2) var shadow_sampler: sampler_comparison;
+@group(0) @binding(3) var land_cover: texture_2d<f32>;
+@group(0) @binding(4) var lakeshore: texture_2d<f32>;
+@group(0) @binding(5) var linear_clamp: sampler;
+@group(0) @binding(6) var detail: texture_2d<f32>;
+@group(0) @binding(7) var linear_repeat: sampler;
+@group(0) @binding(8) var<uniform> land: vec4<f32>; // land cover's rect: x, z origin and size in metres
+
+const PI: f32 = 3.14159265;
+
+struct VertexIn {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+    @location(4) m0: vec4<f32>,
+    @location(5) m1: vec4<f32>,
+    @location(6) m2: vec4<f32>,
+    @location(7) m3: vec4<f32>,
+};
+
+struct VertexOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+    @location(4) now: vec4<f32>,
+    @location(5) before: vec4<f32>,
+};
+
+struct FragmentOut {
+    @location(0) color: vec4<f32>,
+    @location(1) motion: vec4<f32>,
+};
+
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+@vertex
+fn vs_main(v: VertexIn) -> VertexOut {
+    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let world = model * vec4<f32>(v.position, 1.0);
+    var out: VertexOut;
+    out.clip = g.view_proj * world;
+    out.world = world.xyz;
+    out.normal = normalize((model * vec4<f32>(v.normal, 0.0)).xyz);
+    out.uv = v.uv;
+    out.color = vec4<f32>(srgb_to_linear(v.color.rgb), v.color.a);
+    out.now = g.clip_from_world * world;
+    out.before = g.prev_clip_from_world * world;
+    return out;
+}
+
+// Screen motion since last frame, in UV units, for the temporal resolve.
+fn motion(in: VertexOut) -> vec4<f32> {
+    let now = in.now.xy / in.now.w;
+    let before = in.before.xy / in.before.w;
+    return vec4<f32>((now - before) * vec2<f32>(0.5, -0.5), 0.0, 1.0);
+}
+
+fn hash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+fn noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), u.x),
+               mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+
+fn fbm(p: vec2<f32>) -> f32 {
+    return noise(p) * 0.5 + noise(p * 2.03 + 7.1) * 0.3 + noise(p * 4.1 + 3.3) * 0.2;
+}
+
+fn luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.3, 0.59, 0.11));
+}
+
+// How much of a pattern `freq` cycles per metre to keep: none once a pixel covers more than half a cycle.
+fn keep(p: vec2<f32>, freq: f32) -> f32 {
+    return 1.0 - smoothstep(0.2, 0.5, length(fwidth(p)) * freq);
+}
+
+fn pixel_metres(p: vec2<f32>) -> f32 {
+    return length(fwidth(p));
+}
+
+// Zephyr World's soft banded ramp over half-Lambert.
+fn stylized_ramp(ndl: f32) -> f32 {
+    let f = clamp((ndl * 0.5 + 0.5) * 8.0 - 0.5, 0.0, 7.0);
+    let i = min(u32(f), 6u);
+    var k = array<f32, 8>(44.0, 80.0, 112.0, 144.0, 176.0, 206.0, 232.0, 255.0);
+    return mix(k[i], k[i + 1u], f - f32(i)) / 255.0;
+}
+
+// The sun's visibility at `world`: two cascades, filtered over a few taps.
+fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let distance = length(world - g.camera.xyz);
+    if (distance > g.shadow.y) {
+        return 1.0;
+    }
+    let cascade = select(1, 0, distance < g.shadow.x);
+    let reach = select(g.shadow.y, g.shadow.x, cascade == 0);
+    // Pushed off the surface by a texel's footprint, more at grazing angles, so faces don't shadow themselves.
+    let lift = reach / 1024.0 * (1.5 + 2.0 * (1.0 - abs(dot(normal, g.sun.xyz))));
+    let p = g.shadow_from_world[cascade] * vec4<f32>(world + normal * lift, 1.0);
+    let uv = p.xy * vec2<f32>(0.5, -0.5) + 0.5;
+    let depth = p.z;
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        return 1.0;
+    }
+    let texel = g.shadow.z;
+    var lit = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
+        }
+    }
+    let fade = smoothstep(g.shadow.y * 0.85, g.shadow.y, distance);
+    return mix(lit / 9.0, 1.0, fade);
+}
+
+struct Light {
+    diffuse: vec3<f32>,
+    specular: vec3<f32>,
+};
+
+// The stylized sun: the banded ramp, cast shadows cool and deep, a sheen toward the sun. `kind` 0 plain, 1 ground,
+// 2 crown, 3 rider (stylized_light.gdshaderinc's STYLIZED_GROUND, _CROWN and _RIDER).
+fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> Light {
+    let l = g.sun.xyz;
+    let ndl = dot(n, l);
+    var shadow = sun_shadow(world, n);
+    let attenuation = shadow;
+    var sun = g.sun_color.rgb * g.sun.w;
+    // A low warm sun on brick and tile compounds into oxblood: reds take it whiter, and no dimmer.
+    let red = smoothstep(0.15, 0.45, (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, 1e-3));
+    let warm = smoothstep(0.75, 0.35, g.sun_color.b / max(g.sun_color.r, 1e-4));
+    sun = mix(sun, vec3<f32>(sun.r) * vec3<f32>(1.0, 0.86, 0.74), red * warm * 0.85);
+    var ramp = stylized_ramp(ndl);
+    var out: Light;
+    out.diffuse = vec3<f32>(0.0);
+    out.specular = vec3<f32>(0.0);
+    if (kind == 1u) {
+        let flat_nl = l.y;
+        let slope = clamp(max(ndl + 0.2, 0.0) / max(flat_nl + 0.2, 0.05), 0.3, 1.35);
+        ramp = stylized_ramp(flat_nl) * slope;
+    } else if (kind == 2u) {
+        let wrap = 0.35;
+        ramp = stylized_ramp(clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0) * 2.0 - 1.0);
+        shadow = mix(0.28, 1.0, attenuation);
+        let forward = max(0.0, dot(-view, l));
+        let thin = 1.0 - smoothstep(0.06, 0.86, abs(dot(n, view)));
+        out.diffuse += sun * shadow * vec3<f32>(0.19, 0.16, 0.068) * 3.0 * forward * forward * (0.32 + 0.68 * forward)
+            * thin * (1.0 - smoothstep(0.1, 0.8, ndl)) / PI;
+    } else if (kind == 3u) {
+        ramp = mix(88.0 / 255.0, 1.0, (ramp - 44.0 / 255.0) / (211.0 / 255.0));
+    }
+    out.diffuse += sun * shadow * ramp / PI;
+    out.diffuse -= sun * (1.0 - attenuation) * smoothstep(0.0, 0.3, ndl) * vec3<f32>(0.02, 0.026, 0.034) / PI;
+    if (kind == 3u) {
+        let graze = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
+        out.specular = sun * attenuation * graze * specular * 0.5 * smoothstep(0.0, 0.2, ndl) / PI;
+    } else {
+        let h = normalize(l + view);
+        let power = exp2(10.0 * (1.0 - roughness) + 1.0);
+        let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(h, view), 0.0, 1.0), 5.0);
+        let lobe = pow(max(dot(n, h), 0.0), power) * (power + 2.0) * 0.125;
+        out.specular = sun * attenuation * lobe * fresnel * specular * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
+    }
+    return out;
+}
+
+fn sky_color(dir: vec3<f32>) -> vec3<f32> {
+    let up = clamp(dir.y, 0.0, 1.0);
+    var c = mix(g.sky_horizon.rgb, g.sky_zenith.rgb, pow(up, 0.5));
+    let toward_sun = max(dot(dir, g.sun.xyz), 0.0);
+    c += g.sun_color.rgb * pow(toward_sun, 8.0) * 0.25;
+    return c;
+}
+
+// Aerial perspective: thinner air higher up, so haze falls off with the height along the view.
+fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    let to_point = world - g.camera.xyz;
+    let distance = length(to_point);
+    let dir = to_point / max(distance, 0.001);
+    let mid = max(0.5 * (world.y + g.camera.y) - g.camera.w, 0.0);
+    let amount = 1.0 - exp(-distance * g.haze.x * exp(-mid * g.haze.y));
+    return mix(color, sky_color(vec3<f32>(dir.x, max(dir.y, 0.02), dir.z)), amount);
+}
+
+// The whole surface: albedo lit by the stylized sun and the sky's fill, then hazed.
+fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> FragmentOut {
+    var n = normalize(normal);
+    if (!front) {
+        n = -n;
+    }
+    let view = normalize(g.camera.xyz - in.world);
+    let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5);
+    let lit = albedo * (light.diffuse + fill) + light.specular;
+    var out: FragmentOut;
+    out.color = vec4<f32>(haze(lit, in.world), 1.0);
+    out.motion = motion(in);
+    return out;
+}

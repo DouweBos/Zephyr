@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         started.elapsed()
     );
 
-    let mut renderer = render::Renderer::new(&device, FORMAT);
+    let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
     let (width, height) = args.size;
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),
@@ -79,13 +79,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         texture_binding_view_dimension: None,
     });
     let view = target.create_view(&Default::default());
-    // The first frame compiles pipelines; time the second.
+    // The first frame compiles pipelines; time the second. The temporal resolve settles over the jitter's cycle.
     renderer.render(&device, &queue, &scene, &view, args.size);
     device.poll(wgpu::PollType::wait_indefinitely())?;
     let frame = Instant::now();
     renderer.render(&device, &queue, &scene, &view, args.size);
     device.poll(wgpu::PollType::wait_indefinitely())?;
     eprintln!("frame {:.2?} (cpu + gpu, unpipelined)", frame.elapsed());
+    for _ in 0..16 {
+        renderer.render(&device, &queue, &scene, &view, args.size);
+    }
+    device.poll(wgpu::PollType::wait_indefinitely())?;
 
     let image = read_back(&device, &queue, &target, args.size)?;
     image.save(&args.out)?;

@@ -75,7 +75,7 @@ impl Engine {
             None => (None, wgpu::TextureFormat::Rgba8UnormSrgb),
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
-        let renderer = Renderer::new(&device, format);
+        let renderer = Renderer::new(&device, &queue, format);
         Ok(Self { device, queue, scene: Scene::default(), renderer, reader: zwl::Reader::new(), surface, backend, errors: vec![] })
     }
 

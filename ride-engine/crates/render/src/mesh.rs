@@ -3,16 +3,38 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-/// What the fragment shader does with a surface, in the vertex colour's alpha.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(u8)]
+/// Which surface shader draws a mesh: each is a fragment entry point in the material shaders.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub enum Material {
-    Plain = 0,
-    Terrain = 1,
-    Water = 2,
-    Road = 3,
-    Foliage = 4,
-    Glass = 5,
+    Plain,
+    Terrain,
+    Water,
+    Road,
+    Foliage,
+    Glass,
+    Rider,
+}
+
+impl Material {
+    pub const ALL: [Material; 7] =
+        [Material::Plain, Material::Terrain, Material::Water, Material::Road, Material::Foliage, Material::Glass, Material::Rider];
+
+    pub fn entry_point(self) -> &'static str {
+        match self {
+            Material::Plain => "fs_plain",
+            Material::Terrain => "fs_terrain",
+            Material::Water => "fs_water",
+            Material::Road => "fs_road",
+            Material::Foliage => "fs_foliage",
+            Material::Glass => "fs_glass",
+            Material::Rider => "fs_rider",
+        }
+    }
+
+    /// Whether it casts the sun's shadow.
+    pub fn casts(self) -> bool {
+        !matches!(self, Material::Water)
+    }
 }
 
 #[repr(C)]
@@ -20,13 +42,15 @@ pub enum Material {
 pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
-    /// sRGB paint and the material in alpha.
+    /// Zephyr's packed uvs: the terrain's and road's shaders read them as data.
+    pub uv: [f32; 2],
+    /// sRGB paint, and a per-material value in alpha.
     pub color: [u8; 4],
 }
 
 impl Vertex {
-    pub const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4];
+    pub const ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Unorm8x4];
 
     pub fn layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
@@ -48,7 +72,7 @@ impl Instance {
     pub const IDENTITY: Instance =
         Instance { model: [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]] };
     pub const ATTRIBUTES: [wgpu::VertexAttribute; 4] =
-        wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4];
+        wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4];
 
     pub fn layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
@@ -64,6 +88,7 @@ pub struct GpuMesh {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
     pub count: u32,
+    pub material: Material,
     /// Bounds in its own space, for culling.
     pub min: [f32; 3],
     pub max: [f32; 3],
@@ -74,12 +99,14 @@ impl GpuMesh {
         if mesh.is_empty() {
             return None;
         }
-        let paint = [color[0], color[1], color[2], material as u8];
+        let paint = [color[0], color[1], color[2], 255];
+        let uvs = mesh.uvs.iter().copied().chain(std::iter::repeat([0.0, 0.0]));
         let vertices: Vec<Vertex> = mesh
             .positions
             .iter()
             .zip(&mesh.normals)
-            .map(|(&position, &normal)| Vertex { position, normal, color: paint })
+            .zip(uvs)
+            .map(|((&position, &normal), uv)| Vertex { position, normal, uv, color: paint })
             .collect();
         let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
         for p in &mesh.positions {
@@ -100,6 +127,7 @@ impl GpuMesh {
                 usage: wgpu::BufferUsages::INDEX,
             }),
             count: mesh.indices.len() as u32,
+            material,
             min,
             max,
         })

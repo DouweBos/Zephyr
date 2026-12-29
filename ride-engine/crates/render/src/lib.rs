@@ -1,221 +1,424 @@
 //! Zephyr's ride renderer on wgpu: WebGPU, Metal and Vulkan natively, WebGL2 in browsers without WebGPU.
+//!
+//! A frame: the sun's two shadow cascades, the scene in HDR at the render scale with per-pixel motion, a temporal
+//! resolve that upsamples to the output (TAAU), bloom, then exposure, ACES and Zephyr World's grade.
 
 pub mod mesh;
+mod post;
 pub mod scene;
+mod shadow;
+mod targets;
+mod textures;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
 use wgpu::util::DeviceExt;
 
+use mesh::{GpuMesh, Material};
 pub use scene::{Camera, Scene};
+use targets::{DEPTH, HDR, MOTION, Targets};
 
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-const SAMPLES: u32 = 4;
 const NEAR: f32 = 0.15;
+/// A camera that moves further than this between frames has cut: the history is dropped.
+const CUT_METRES: f32 = 25.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Globals {
     view_proj: [[f32; 4]; 4],
-    inverse_view_proj: [[f32; 4]; 4],
+    clip_from_world: [[f32; 4]; 4],
+    prev_clip_from_world: [[f32; 4]; 4],
+    world_from_clip: [[f32; 4]; 4],
+    shadow_from_world: [[[f32; 4]; 4]; 2],
     camera: [f32; 4],
     sun: [f32; 4],
+    sun_color: [f32; 4],
+    ambient: [f32; 4],
     sky_zenith: [f32; 4],
     sky_horizon: [f32; 4],
     haze: [f32; 4],
+    shadow: [f32; 4],
+    wind: [f32; 4],
+    view: [f32; 4],
 }
 
-/// Lighting and haze, set from the hour and weather once the atmosphere message is read.
+/// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
+    pub sun_color: Vec3,
+    pub sun_energy: f32,
+    pub ambient: Vec3,
     pub sky_zenith: Vec3,
     pub sky_horizon: Vec3,
-    pub sun_strength: f32,
     pub haze_density: f32,
     pub haze_falloff: f32,
+    pub exposure: f32,
+    pub bloom: f32,
+    pub bloom_threshold: f32,
+    pub shadow_strength: f32,
 }
 
 impl Default for Look {
     fn default() -> Self {
         Self {
-            sky_zenith: Vec3::new(0.22, 0.42, 0.78),
-            sky_horizon: Vec3::new(0.70, 0.80, 0.90),
-            sun_strength: 1.25,
+            sun_color: Vec3::new(1.0, 0.87, 0.72),
+            // Godot scales a light's energy by π, which its BRDF then divides out.
+            sun_energy: 3.1 * std::f32::consts::PI,
+            ambient: Vec3::new(0.62, 0.74, 0.95) * 0.88,
+            sky_zenith: Vec3::new(0.30, 0.55, 1.10),
+            sky_horizon: Vec3::new(1.15, 1.30, 1.45),
             haze_density: 0.000_09,
             haze_falloff: 0.0012,
+            exposure: 0.48,
+            bloom: 0.06,
+            bloom_threshold: 1.5,
+            shadow_strength: 1.0,
         }
     }
 }
 
-struct Targets {
-    size: (u32, u32),
-    color: wgpu::TextureView,
-    depth: wgpu::TextureView,
+struct Land {
+    revision: u64,
+    rect: wgpu::Buffer,
+    cover: wgpu::TextureView,
+    shore: wgpu::TextureView,
 }
 
 pub struct Renderer {
     pub format: wgpu::TextureFormat,
-    world: wgpu::RenderPipeline,
-    sky: wgpu::RenderPipeline,
-    globals: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
-    identity: wgpu::Buffer,
-    targets: Option<Targets>,
     pub look: Look,
+    /// The share of the output's size the scene renders at, 0.5–1; the temporal resolve upsamples the rest.
+    pub render_scale: f32,
+    surfaces: Vec<(Material, wgpu::RenderPipeline)>,
+    sky: wgpu::RenderPipeline,
+    shadow_pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    globals: wgpu::Buffer,
+    bind_group: Option<wgpu::BindGroup>,
+    identity: wgpu::Buffer,
+    shadows: shadow::Shadows,
+    shadow_sampler: wgpu::Sampler,
+    linear_clamp: wgpu::Sampler,
+    linear_repeat: wgpu::Sampler,
+    detail: wgpu::TextureView,
+    land: Land,
+    post: post::Post,
+    targets: Option<Targets>,
+    frame: u64,
+    current: usize,
+    previous: Option<(Mat4, Vec3)>,
+}
+
+fn layout_entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty, count: None }
+}
+
+fn uniform() -> wgpu::BindingType {
+    wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }
+}
+
+fn texture(view_dimension: wgpu::TextureViewDimension, sample_type: wgpu::TextureSampleType) -> wgpu::BindingType {
+    wgpu::BindingType::Texture { sample_type, view_dimension, multisampled: false }
 }
 
 impl Renderer {
     /// `format` is what it draws into: a surface's or an offscreen texture's, ideally sRGB.
-    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("world"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("world.wgsl").into()),
-        });
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Self {
+        let common = include_str!("shaders/common.wgsl");
+        let module = |label, source: &str| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(format!("{common}\n{source}").into()),
+            })
+        };
+        let surfaces_module = module("surfaces", include_str!("shaders/surfaces.wgsl"));
+        let sky_module = module("sky", include_str!("shaders/sky.wgsl"));
+        let float = wgpu::TextureSampleType::Float { filterable: true };
+        let d2 = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("globals"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let globals = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("globals"),
-            size: size_of::<Globals>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("globals"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }],
+            label: Some("world"),
+            entries: &[
+                layout_entry(0, uniform()),
+                layout_entry(1, texture(wgpu::TextureViewDimension::D2Array, wgpu::TextureSampleType::Depth)),
+                layout_entry(2, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison)),
+                layout_entry(3, texture(d2, float)),
+                layout_entry(4, texture(d2, float)),
+                layout_entry(5, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                layout_entry(6, texture(d2, float)),
+                layout_entry(7, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                layout_entry(8, uniform()),
+            ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("world"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let target = [Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })];
-        let multisample = wgpu::MultisampleState { count: SAMPLES, ..Default::default() };
+        let targets = [
+            Some(wgpu::ColorTargetState { format: HDR, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+            Some(wgpu::ColorTargetState { format: MOTION, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+        ];
         let buffers = [Some(mesh::Vertex::layout()), Some(mesh::Instance::layout())];
-        let depth = |write: bool, compare| {
-            Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(write),
-                depth_compare: Some(compare),
-                stencil: Default::default(),
-                bias: Default::default(),
-            })
-        };
-        let pipeline = |label, vs, fs, buffers: &[Option<wgpu::VertexBufferLayout>], primitive, depth_stencil| {
+        let scene_pipeline = |label: &str, module: &wgpu::ShaderModule, vs, fs, buffers: &[_], write, compare| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some(vs),
-                    compilation_options: Default::default(),
-                    buffers,
-                },
-                primitive,
-                depth_stencil,
-                multisample,
+                vertex: wgpu::VertexState { module, entry_point: Some(vs), compilation_options: Default::default(), buffers },
+                // Scenery parts are often single-sided cards (leaves, flags), so both faces draw.
+                primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: Some(write),
+                    depth_compare: Some(compare),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader,
+                    module,
                     entry_point: Some(fs),
                     compilation_options: Default::default(),
-                    targets: &target,
+                    targets: &targets,
                 }),
                 multiview_mask: None,
                 cache: None,
             })
         };
-        // Scenery parts are often single-sided cards (leaves, flags), so both faces draw; reversed depth with an
-        // infinite far plane keeps precision from the bars to the horizon.
-        let world = pipeline(
-            "world",
-            "vs_main",
-            "fs_main",
-            &buffers,
-            wgpu::PrimitiveState { front_face: wgpu::FrontFace::Ccw, cull_mode: None, ..Default::default() },
-            depth(true, wgpu::CompareFunction::Greater),
-        );
-        let sky = pipeline("sky", "vs_sky", "fs_sky", &[], Default::default(), depth(false, wgpu::CompareFunction::Always));
+        // Reversed depth with an infinite far plane keeps precision from the bars to the horizon.
+        let surfaces = Material::ALL
+            .iter()
+            .map(|&m| {
+                let p = scene_pipeline(m.entry_point(), &surfaces_module, "vs_main", m.entry_point(), &buffers, true, wgpu::CompareFunction::Greater);
+                (m, p)
+            })
+            .collect();
+        let sky = scene_pipeline("sky", &sky_module, "vs_sky", "fs_sky", &[], false, wgpu::CompareFunction::Always);
+
+        let shadows = shadow::Shadows::new(device);
+        let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("shadow"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/shadow.wgsl").into()),
+        });
+        let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("shadow"),
+            bind_group_layouts: &[Some(&shadows.layout)],
+            immediate_size: 0,
+        });
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("shadow"),
+            layout: Some(&shadow_layout),
+            vertex: wgpu::VertexState {
+                module: &shadow_module,
+                entry_point: Some("vs_shadow"),
+                compilation_options: Default::default(),
+                buffers: &buffers,
+            },
+            primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 },
+            }),
+            multisample: Default::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
+
+        let globals = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("globals"),
+            size: size_of::<Globals>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let identity = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("identity"),
             contents: bytemuck::bytes_of(&mesh::Instance::IDENTITY),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        Self { format, world, sky, globals, bind_group, identity, targets: None, look: Look::default() }
+        let land = Land {
+            revision: 0,
+            rect: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("land rect"),
+                contents: bytemuck::bytes_of(&[0.0f32, 0.0, 1.0, 1.0]),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            }),
+            cover: textures::black(device, queue),
+            shore: textures::black(device, queue),
+        };
+        let sampler = |address_mode, compare| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                address_mode_u: address_mode,
+                address_mode_v: address_mode,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                compare,
+                ..Default::default()
+            })
+        };
+        Self {
+            format,
+            look: Look::default(),
+            render_scale: 1.0,
+            surfaces,
+            sky,
+            shadow_pipeline,
+            layout,
+            globals,
+            bind_group: None,
+            identity,
+            shadows,
+            shadow_sampler: sampler(wgpu::AddressMode::ClampToEdge, Some(wgpu::CompareFunction::LessEqual)),
+            linear_clamp: sampler(wgpu::AddressMode::ClampToEdge, None),
+            linear_repeat: sampler(wgpu::AddressMode::Repeat, None),
+            detail: textures::detail(device, queue),
+            land,
+            post: post::Post::new(device, queue, format),
+            targets: None,
+            frame: 0,
+            current: 0,
+            previous: None,
+        }
     }
 
-    fn targets(&mut self, device: &wgpu::Device, size: (u32, u32)) -> (wgpu::TextureView, wgpu::TextureView) {
-        if self.targets.as_ref().map(|t| t.size) != Some(size) {
-            let texture = |format, label| {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some(label),
-                        size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
-                        mip_level_count: 1,
-                        sample_count: SAMPLES,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                        texture_binding_view_dimension: None,
-                    })
-                    .create_view(&Default::default())
-            };
-            self.targets = Some(Targets { size, color: texture(self.format, "msaa"), depth: texture(DEPTH, "depth") });
+    /// Drops the temporal history, as after a camera cut.
+    pub fn cut(&mut self) {
+        self.previous = None;
+    }
+
+    fn update_land(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
+        if self.land.revision == scene.land_revision {
+            return;
         }
-        let t = self.targets.as_ref().unwrap();
-        (t.color.clone(), t.depth.clone())
+        self.land.revision = scene.land_revision;
+        self.bind_group = None;
+        let Some(l) = &scene.land_cover else { return };
+        let size = (l.width, l.height);
+        if l.width == 0 || l.height == 0 || l.texels.len() < (l.width * l.height * 4) as usize {
+            return;
+        }
+        self.land.cover = textures::rgba8(device, queue, "land cover", size, &l.texels);
+        if let Some(shore) = &l.shore {
+            self.land.shore = textures::rgba8(device, queue, "lakeshore", size, shore);
+        }
+        let rect = [l.min[0] - l.step * 0.5, l.min[1] - l.step * 0.5, l.width as f32 * l.step, l.height as f32 * l.step];
+        queue.write_buffer(&self.land.rect, 0, bytemuck::bytes_of(&rect));
+    }
+
+    fn bind_group(&mut self, device: &wgpu::Device) -> wgpu::BindGroup {
+        self.bind_group
+            .get_or_insert_with(|| {
+                let view = wgpu::BindingResource::TextureView;
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("world"),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry { binding: 0, resource: self.globals.as_entire_binding() },
+                        wgpu::BindGroupEntry { binding: 1, resource: view(&self.shadows.array) },
+                        wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.shadow_sampler) },
+                        wgpu::BindGroupEntry { binding: 3, resource: view(&self.land.cover) },
+                        wgpu::BindGroupEntry { binding: 4, resource: view(&self.land.shore) },
+                        wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&self.linear_clamp) },
+                        wgpu::BindGroupEntry { binding: 6, resource: view(&self.detail) },
+                        wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&self.linear_repeat) },
+                        wgpu::BindGroupEntry { binding: 8, resource: self.land.rect.as_entire_binding() },
+                    ],
+                })
+            })
+            .clone()
     }
 
     /// Draws the scene into `view`, a texture of `size` in this renderer's format.
-    pub fn render(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        scene: &Scene,
-        view: &wgpu::TextureView,
-        size: (u32, u32),
-    ) {
+    pub fn render(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &wgpu::TextureView, size: (u32, u32)) {
+        let scale = self.render_scale.clamp(0.5, 1.0);
+        let render = (((size.0 as f32 * scale).round() as u32).max(1), ((size.1 as f32 * scale).round() as u32).max(1));
+        if self.targets.as_ref().map(|t| (t.render, t.output)) != Some((render, size)) {
+            self.targets = Some(Targets::new(device, render, size));
+            self.previous = None;
+        }
+        self.update_land(device, queue, scene);
+        let bind_group = self.bind_group(device);
+
         let aspect = size.0 as f32 / size.1.max(1) as f32;
-        let projection = glam::camera::rh::proj::directx::perspective_infinite_reverse(scene.camera.field_of_view.to_radians(), aspect, NEAR);
-        let view_proj = projection * scene.camera.transform.inverse();
-        let eye = scene.camera.transform.w_axis.truncate();
+        let fov = scene.camera.field_of_view.to_radians();
+        let projection = glam::camera::rh::proj::directx::perspective_infinite_reverse(fov, aspect, NEAR);
+        let eye = scene.camera.transform.w_axis.xyz();
+        let clip_from_world = projection * scene.camera.transform.inverse();
+        let jitter = halton(self.frame % 8 + 1);
+        let offset = Vec3::new(jitter.0 * 2.0 / render.0 as f32, -jitter.1 * 2.0 / render.1 as f32, 0.0);
+        let jittered = Mat4::from_translation(offset) * clip_from_world;
+        let cut = self.previous.is_none_or(|(_, e)| e.distance(eye) > CUT_METRES);
+        let previous = match self.previous {
+            Some((m, _)) if !cut => m,
+            _ => clip_from_world,
+        };
+        self.previous = Some((clip_from_world, eye));
+
         let look = self.look;
+        let cascades = shadow::cascades(scene.camera.transform, fov, aspect, scene.sun);
         let globals = Globals {
-            view_proj: view_proj.to_cols_array_2d(),
-            inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
+            view_proj: jittered.to_cols_array_2d(),
+            clip_from_world: clip_from_world.to_cols_array_2d(),
+            prev_clip_from_world: previous.to_cols_array_2d(),
+            world_from_clip: clip_from_world.inverse().to_cols_array_2d(),
+            shadow_from_world: cascades.map(|m| m.to_cols_array_2d()),
             camera: eye.extend(scene.sea_level).to_array(),
-            sun: scene.sun.extend(look.sun_strength).to_array(),
+            sun: scene.sun.extend(look.sun_energy).to_array(),
+            sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
+            ambient: look.ambient.extend(look.exposure).to_array(),
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
             sky_horizon: look.sky_horizon.extend(1.0).to_array(),
-            haze: Vec4::new(look.haze_density, look.haze_falloff, 0.0, 0.0).to_array(),
+            haze: [look.haze_density, look.haze_falloff, 0.0, 0.0],
+            shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
+            wind: [1.0, 0.0, 0.3, 0.0],
+            view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
-        let frustum = Frustum::new(view_proj);
+        for (buffer, m) in self.shadows.uniforms.iter().zip(&cascades) {
+            queue.write_buffer(buffer, 0, bytemuck::bytes_of(&m.to_cols_array_2d()));
+        }
 
-        let (color, depth) = self.targets(device, size);
         let mut encoder = device.create_command_encoder(&Default::default());
-        {
+        let draws = draws(scene, &self.identity);
+        for (i, light) in cascades.iter().enumerate() {
+            let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("world"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &color,
-                    depth_slice: None,
-                    resolve_target: Some(view),
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Discard },
-                })],
+                label: Some("shadow"),
+                color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &depth,
+                    view: &self.shadows.layers[i],
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
+            for d in draws.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
+                d.issue(&mut pass);
+            }
+        }
+
+        let targets = self.targets.as_ref().unwrap();
+        {
+            let frustum = Frustum::new(clip_from_world);
+            let attachment = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })
+            };
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[attachment(&targets.color.view), attachment(&targets.motion.view)],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &targets.depth.view,
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
                     stencil_ops: None,
                 }),
@@ -223,49 +426,99 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.set_bind_group(0, &bind_group, &[]);
             pass.set_pipeline(&self.sky);
             pass.draw(0..3, 0..1);
-            pass.set_pipeline(&self.world);
-
-            // Finer tiles first: they sit nearer the camera and hide what's behind them.
-            let mut tiles: Vec<_> = scene.tiles.values().collect();
-            tiles.sort_by_key(|t| t.key.level);
-            pass.set_vertex_buffer(1, self.identity.slice(..));
-            for tile in &tiles {
-                for surface in tile.surfaces.iter().filter(|s| frustum.sees(s.min, s.max)) {
-                    draw(&mut pass, surface, 1);
+            let mut bound = None;
+            for d in draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
+                if bound != Some(d.mesh.material) {
+                    bound = Some(d.mesh.material);
+                    let (_, pipeline) = self.surfaces.iter().find(|(m, _)| *m == d.mesh.material).unwrap();
+                    pass.set_pipeline(pipeline);
                 }
-            }
-            for tile in &tiles {
-                for group in &tile.groups {
-                    let Some(model) = scene.models.get(&group.model) else { continue };
-                    pass.set_vertex_buffer(1, group.instances.slice(..));
-                    for part in &model.parts {
-                        draw(&mut pass, part, group.count);
-                    }
-                }
-            }
-            for rider in scene.riders.iter().flatten() {
-                for piece in &rider.pieces {
-                    pass.set_vertex_buffer(1, piece.instance.slice(..));
-                    for part in &piece.parts {
-                        draw(&mut pass, part, 1);
-                    }
-                }
+                d.issue(&mut pass);
             }
         }
+
+        let uniform = post::PostUniform {
+            sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
+            params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
+            jitter: [jitter.0, jitter.1, 0.0, 0.0],
+        };
+        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view);
         queue.submit([encoder.finish()]);
+        self.current = 1 - self.current;
+        self.frame += 1;
     }
 }
 
-fn draw(pass: &mut wgpu::RenderPass<'_>, mesh: &mesh::GpuMesh, instances: u32) {
-    pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-    pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-    pass.draw_indexed(0..mesh.count, 0, 0..instances);
+/// One mesh to draw, with its instances and world bounds for culling.
+struct Draw<'a> {
+    mesh: &'a GpuMesh,
+    instances: &'a wgpu::Buffer,
+    count: u32,
+    min: [f32; 3],
+    max: [f32; 3],
 }
 
-/// The view's side planes, to skip tile surfaces wholly outside it.
+impl Draw<'_> {
+    fn issue(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_vertex_buffer(0, self.mesh.vertices.slice(..));
+        pass.set_vertex_buffer(1, self.instances.slice(..));
+        pass.set_index_buffer(self.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..self.mesh.count, 0, 0..self.count);
+    }
+}
+
+/// Everything in the scene, sorted by material so each pipeline binds once; finer tiles first within a material.
+fn draws<'a>(scene: &'a Scene, identity: &'a wgpu::Buffer) -> Vec<Draw<'a>> {
+    let mut tiles: Vec<_> = scene.tiles.values().collect();
+    tiles.sort_by_key(|t| std::cmp::Reverse(t.key.level));
+    let mut out = Vec::new();
+    for tile in &tiles {
+        let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for s in &tile.surfaces {
+            for i in 0..3 {
+                min[i] = min[i].min(s.min[i]);
+                max[i] = max[i].max(s.max[i]);
+            }
+            out.push(Draw { mesh: s, instances: identity, count: 1, min: s.min, max: s.max });
+        }
+        // Scenery stands on the tile's ground, up to a lighthouse's height above it.
+        max[1] += 60.0;
+        for group in &tile.groups {
+            let Some(model) = scene.models.get(&group.model) else { continue };
+            for part in &model.parts {
+                out.push(Draw { mesh: part, instances: &group.instances, count: group.count, min, max });
+            }
+        }
+    }
+    for rider in scene.riders.iter().flatten() {
+        for piece in &rider.pieces {
+            for part in &piece.parts {
+                out.push(Draw { mesh: part, instances: &piece.instance, count: 1, min: [f32::MIN; 3], max: [f32::MAX; 3] });
+            }
+        }
+    }
+    out.sort_by_key(|d| d.mesh.material);
+    out
+}
+
+/// The Halton (2, 3) sequence, centred on the pixel: the jitter the temporal resolve accumulates over.
+fn halton(i: u64) -> (f32, f32) {
+    let radical = |mut i: u64, base: u64| {
+        let (mut f, mut r) = (1.0f32, 0.0f32);
+        while i > 0 {
+            f /= base as f32;
+            r += f * (i % base) as f32;
+            i /= base;
+        }
+        r
+    };
+    (radical(i, 2) - 0.5, radical(i, 3) - 0.5)
+}
+
+/// A clip transform's side planes, to skip what's wholly outside it.
 struct Frustum([Vec4; 4]);
 
 impl Frustum {

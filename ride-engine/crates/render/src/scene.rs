@@ -55,6 +55,9 @@ pub struct Scene {
     pub sea_level: f32,
     pub sun: Vec3,
     pub version: u32,
+    /// Aeolia's regions, once the stream sends them; `land_revision` bumps when they change.
+    pub land_cover: Option<zwl::LandCover>,
+    pub land_revision: u64,
     /// The first rider's position, for cameras that look at them.
     pub focus: Vec3,
     /// Bumped whenever tiles or models change, so callers know a frame differs.
@@ -72,6 +75,8 @@ impl Default for Scene {
             sun: Vec3::new(0.4, 0.8, 0.3).normalize(),
             version: zwl::VERSION,
             focus: Vec3::ZERO,
+            land_cover: None,
+            land_revision: 0,
             revision: 0,
         }
     }
@@ -120,6 +125,10 @@ impl Scene {
             }
             zwl::Message::Rider(r) => self.add_rider(device, r),
             zwl::Message::Frame(f) => self.frame(queue, &f),
+            zwl::Message::LandCover(l) => {
+                self.land_cover = Some(l);
+                self.land_revision += 1;
+            }
             zwl::Message::Atmosphere(a) => {
                 let toward = Vec3::from(if a.key_is_moon { a.moon } else { a.sun });
                 self.sun = toward.normalize_or(self.sun);
@@ -150,7 +159,7 @@ impl Scene {
             .pieces
             .iter()
             .map(|parts| RiderPiece {
-                parts: parts.iter().filter_map(|s| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Plain)).collect(),
+                parts: parts.iter().filter_map(|s| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Rider)).collect(),
                 instance: instance_buffer(device, &[Instance::IDENTITY], true),
             })
             .collect();
