@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
-use crate::mesh::{part_paint, GpuMesh, Instance, Material};
+use crate::mesh::{part_paint, trim, GpuMesh, Instance, Material};
 
 pub struct Model {
     pub parts: Vec<GpuMesh>,
@@ -102,14 +102,19 @@ impl Scene {
                 self.version = h.version;
                 self.sea_level = h.sea_level;
                 self.sun = Vec3::from(h.sun).normalize_or(self.sun);
+                self.add_sea(device);
             }
             zwl::Message::Model(m) => {
                 let parts = m
                     .parts
                     .iter()
                     .filter_map(|part| {
-                        let (paint, material) = part_paint(m.kind, &part.name);
-                        GpuMesh::new(device, &part.mesh, paint, material)
+                        let (paint, material) = part_paint(m.kind, m.variant, &part.name);
+                        if part.name == "wall" && material == Material::Plaster {
+                            let trim = trim(&part.mesh);
+                            return GpuMesh::painted(device, &part.mesh, |i| [paint[0], paint[1], paint[2], if trim[i] { 0 } else { paint[3] }], material);
+                        }
+                        GpuMesh::painted(device, &part.mesh, |_| paint, material)
                     })
                     .collect();
                 self.models.insert((m.kind, m.variant), Model { parts });
@@ -135,6 +140,21 @@ impl Scene {
             }
             _ => {}
         }
+    }
+
+    /// The open sea round the island, as Zephyr World's 80 km plane at sea level; tiles' own water covers lakes and rivers.
+    fn add_sea(&mut self, device: &wgpu::Device) {
+        const HALF: f32 = 40_000.0;
+        let y = self.sea_level;
+        let plane = zwl::Mesh {
+            positions: vec![[-HALF, y, -HALF], [HALF, y, -HALF], [HALF, y, HALF], [-HALF, y, HALF]],
+            normals: vec![[0.0, 1.0, 0.0]; 4],
+            uvs: vec![[0.0, 0.0]; 4],
+            indices: vec![0, 2, 1, 0, 3, 2],
+        };
+        let key = zwl::TileKey { level: u8::MAX, x: 0, y: 0 };
+        let surfaces = GpuMesh::new(device, &plane, [255, 255, 255], Material::Water).into_iter().collect();
+        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new() });
     }
 
     fn add_tile(&mut self, device: &wgpu::Device, t: zwl::Tile) {
