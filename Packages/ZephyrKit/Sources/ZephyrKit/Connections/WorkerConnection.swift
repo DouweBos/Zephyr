@@ -2,10 +2,10 @@ import Foundation
 import Observation
 
 /// A provider whose OAuth, tokens and API calls live in the Worker; the app only opens the authorize URL and asks
-/// the Worker for activities and deliveries. Strava, Garmin and Zwift are all this, with different capabilities.
+/// the Worker for activities and deliveries. Strava, Garmin, Zwift and intervals.icu are all this, with different capabilities.
 @MainActor
 @Observable
-public final class WorkerConnection: ActivitySource, WorkoutDestination {
+public final class WorkerConnection: ActivitySource, WorkoutDestination, CalendarDestination {
   public let providerID: ProviderID
   public let capabilities: Set<ConnectionCapability>
   public private(set) var status: ConnectionStatus = .disconnected
@@ -18,6 +18,7 @@ public final class WorkerConnection: ActivitySource, WorkoutDestination {
     case .strava: [.activities, .webhooks]
     case .garmin: [.activities, .workouts, .webhooks]
     case .zwift: [.activities, .workouts, .fileExport]
+    case .intervals: [.activities, .workouts, .rideUploads, .calendar]
     }
   }
 
@@ -75,21 +76,33 @@ public final class WorkerConnection: ActivitySource, WorkoutDestination {
     guard status.isConnected else { throw ConnectionError.notConnected }
     return try await api.sendWorkouts(providerID, workouts)
   }
+
+  public func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult {
+    guard capabilities.contains(.calendar) else { throw ConnectionError.unavailable("\(providerID.name) has no calendar.") }
+    guard status.isConnected else { throw ConnectionError.notConnected }
+    return try await api.syncCalendar(providerID, from: from, to: to, workouts: workouts)
+  }
 }
 
 /// A provider that works without a network, for previews, tests and `-ZephyrMock YES`.
 @MainActor
 @Observable
-public final class MockConnection: ActivitySource, WorkoutDestination {
+public final class MockConnection: ActivitySource, WorkoutDestination, CalendarDestination {
   public let providerID: ProviderID
   public let capabilities: Set<ConnectionCapability>
   public private(set) var status: ConnectionStatus
   public private(set) var sent: [PlannedWorkout] = []
+  /// What the mock calendar holds, by session id, after the last sync.
+  public private(set) var calendar: [String: PlannedWorkout] = [:]
   @ObservationIgnored public var activities: [Activity]
 
   public init(_ provider: ProviderID, connected: Bool = true, activities: [Activity] = []) {
     providerID = provider
-    capabilities = provider == .strava ? [.activities, .webhooks] : [.activities, .workouts, .webhooks]
+    capabilities = switch provider {
+    case .strava: [.activities, .webhooks]
+    case .intervals: [.activities, .workouts, .rideUploads, .calendar]
+    default: [.activities, .workouts, .webhooks]
+    }
     status = connected ? .connected(athlete: "Sam Rider", since: .now.addingTimeInterval(-86_400 * 60)) : .disconnected
     self.activities = activities
   }
@@ -114,5 +127,15 @@ public final class MockConnection: ActivitySource, WorkoutDestination {
   public func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
     sent += workouts
     return workouts.map { WorkoutDeliveryResult(id: $0.id, externalId: "mock-\($0.id.prefix(6))", status: .sent) }
+  }
+
+  public func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult {
+    guard capabilities.contains(.calendar) else { throw ConnectionError.unavailable("\(providerID.name) has no calendar.") }
+    let window = ISO8601.day(from)...ISO8601.day(to)
+    let stale = calendar.values.filter { window.contains($0.date) && !workouts.map(\.id).contains($0.id) }
+    for workout in stale { calendar[workout.id] = nil }
+    for workout in workouts { calendar[workout.id] = workout }
+    return CalendarSyncResult(results: workouts.map { WorkoutDeliveryResult(id: $0.id, externalId: "mock-\($0.id.prefix(6))", status: .sent) },
+                              removed: stale.count)
   }
 }

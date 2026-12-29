@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ProviderID: String, Codable, CaseIterable, Sendable, Identifiable {
-  case strava, garmin, zwift
+  case strava, garmin, zwift, intervals
 
   public var id: String { rawValue }
 
@@ -10,6 +10,7 @@ public enum ProviderID: String, Codable, CaseIterable, Sendable, Identifiable {
     case .strava: "Strava"
     case .garmin: "Garmin Connect"
     case .zwift: "Zwift"
+    case .intervals: "intervals.icu"
     }
   }
 
@@ -18,6 +19,7 @@ public enum ProviderID: String, Codable, CaseIterable, Sendable, Identifiable {
     case .strava: "figure.outdoor.cycle"
     case .garmin: "applewatch.radiowaves.left.and.right"
     case .zwift: "bicycle"
+    case .intervals: "chart.xyaxis.line"
     }
   }
 
@@ -26,12 +28,13 @@ public enum ProviderID: String, Codable, CaseIterable, Sendable, Identifiable {
     case .strava: "Imports your rides as they upload."
     case .garmin: "Imports rides and sends planned workouts to your Garmin device."
     case .zwift: "Imports Zwift rides and keeps the next 7 days of indoor sessions in Zwift."
+    case .intervals: "Uploads every ride you finish in Zephyr, imports rides from your other devices and can keep your plan on its calendar."
     }
   }
 }
 
 public enum ConnectionCapability: String, Codable, Sendable, CaseIterable {
-  case activities, workouts, webhooks, fileExport
+  case activities, workouts, webhooks, fileExport, rideUploads, calendar
 
   public var title: String {
     switch self {
@@ -39,6 +42,8 @@ public enum ConnectionCapability: String, Codable, Sendable, CaseIterable {
     case .workouts: "Sends workouts"
     case .webhooks: "Live updates"
     case .fileExport: "Workout files"
+    case .rideUploads: "Uploads rides"
+    case .calendar: "Plan on its calendar"
     }
   }
 }
@@ -96,6 +101,23 @@ public struct WorkoutDeliveryResult: Codable, Hashable, Sendable {
 @MainActor
 public protocol WorkoutDestination: ConnectionProvider {
   func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult]
+}
+
+/// A calendar Zephyr keeps in step with the plan: its own entries in a window are made to match exactly what's planned.
+@MainActor
+public protocol CalendarDestination: ConnectionProvider {
+  /// `workouts` are every planned ride from `from` to `to` (inclusive days); Zephyr's entries no longer planned go.
+  func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult
+}
+
+public struct CalendarSyncResult: Codable, Hashable, Sendable {
+  public var results: [WorkoutDeliveryResult]
+  public var removed: Int
+
+  public init(results: [WorkoutDeliveryResult], removed: Int) {
+    self.results = results
+    self.removed = removed
+  }
 }
 
 public enum ConnectionError: LocalizedError, Equatable {

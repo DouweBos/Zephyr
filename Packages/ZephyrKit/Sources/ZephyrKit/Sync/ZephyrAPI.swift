@@ -174,6 +174,13 @@ public final class ZephyrAPI: Sendable {
     return response.results
   }
 
+  /// Makes Zephyr's planned workouts on the provider's calendar from `from` to `to` exactly `workouts`.
+  public func syncCalendar(_ provider: ProviderID, from: Date, to: Date, workouts: [PlannedWorkout]) async throws -> CalendarSyncResult {
+    struct Body: Encodable { var from: String; var to: String; var workouts: [PlannedWorkout] }
+    return try await send("PUT", "v1/providers/\(provider.rawValue)/calendar",
+                          body: Body(from: ISO8601.day(from), to: ISO8601.day(to), workouts: workouts))
+  }
+
   // MARK: - Plumbing
 
   private func get<T: Decodable>(_ path: String, authenticated: Bool = true) async throws -> T {

@@ -2,13 +2,14 @@ import Foundation
 
 /// Where a completed activity came from. The planner never looks at it; it's for display and de-duplication.
 public enum ActivitySourceKind: String, Codable, CaseIterable, Sendable {
-  case strava, garmin, zwift, zephyr, manual
+  case strava, garmin, zwift, intervals, zephyr, manual
 
   public var title: String {
     switch self {
     case .strava: "Strava"
     case .garmin: "Garmin Connect"
     case .zwift: "Zwift"
+    case .intervals: "intervals.icu"
     case .zephyr: "Zephyr"
     case .manual: "Manual"
     }

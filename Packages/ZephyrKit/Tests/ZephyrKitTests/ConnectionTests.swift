@@ -75,6 +75,48 @@ struct ConnectionTests {
     }
   }
 
+  @MainActor @Test func intervalsSyncsItsCalendarThroughTheWorker() async throws {
+    let transport = StubTransport()
+    transport.responses["GET /v1/providers"] = (200, #"[{"id":"intervals","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
+    transport.responses["PUT /v1/providers/intervals/calendar"] =
+      (200, #"{"results":[{"id":"s1","externalId":"901","status":"sent","message":null}],"removed":2}"#)
+    let intervals = WorkerConnection(.intervals, api: api(transport))
+    #expect(intervals.capabilities == [.activities, .workouts, .rideUploads, .calendar])
+    await #expect(throws: ConnectionError.notConnected) { try await intervals.syncCalendar([], from: .now, to: .now) }
+    await intervals.refreshStatus()
+    let template = try #require(WorkoutLibrary.template(id: "thr-2x20"))
+    let day = try #require(Calendar.training.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12)))
+    let session = PlannedSession(id: "s1", date: day, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 80,
+                                 durationMinutes: 80, isKey: true)
+    let result = try await intervals.syncCalendar([PlannedWorkout(session: session, template: template, ftp: 260)],
+                                                  from: day, to: day.addingTimeInterval(6 * 86_400))
+    #expect(result.removed == 2 && result.results.first?.externalId == "901")
+    let body = try #require(transport.requests.last?.httpBody)
+    let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    #expect(sent["from"] as? String == "2026-12-30" && sent["to"] as? String == "2027-01-05")
+    #expect((sent["workouts"] as? [[String: Any]])?.first?["id"] as? String == "s1")
+  }
+
+  @MainActor @Test func onlyCalendarProvidersTakeACalendarSync() async {
+    let garmin = MockConnection(.garmin)
+    await #expect(throws: ConnectionError.self) { try await garmin.syncCalendar([], from: .now, to: .now) }
+  }
+
+  @MainActor @Test func mockCalendarDropsWhatsNoLongerPlanned() async throws {
+    let intervals = MockConnection(.intervals)
+    let template = try #require(WorkoutLibrary.template(id: "ss-2x20"))
+    let today = Calendar.training.startOfDay(for: .now)
+    let workouts = (0..<2).map { day in
+      PlannedWorkout(session: PlannedSession(id: "s\(day)", date: today.addingTimeInterval(Double(day) * 86_400),
+                                             kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true),
+                     template: template, ftp: 260)
+    }
+    let end = today.addingTimeInterval(6 * 86_400)
+    _ = try await intervals.syncCalendar(workouts, from: today, to: end)
+    let result = try await intervals.syncCalendar([workouts[0]], from: today, to: end)
+    #expect(result.removed == 1 && intervals.calendar.keys.sorted() == ["s0"])
+  }
+
   @Test func plannedWorkoutUsesAbsoluteWatts() {
     let template = WorkoutLibrary.template(id: "thr-2x20")!
     let session = PlannedSession(date: .now, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 80, durationMinutes: 80, isKey: true)
