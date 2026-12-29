@@ -10,8 +10,9 @@ Where the rider's FTP comes from when they haven't set it: the power curve, a cr
 Status: observed
 
 - The power curve is the best mean power for a set of durations over the last 90 days of rides (convention: Zephyr; field CP studies used 60-day to season-long windows [E5] [E6]).
-- The two-parameter critical power model (work = CP · t + W′) is fitted by least squares to the curve between 3 and 20 minutes: efforts of 2–15 minutes are the standard [E1], fits on efforts under 10 minutes alone overestimate CP and 12–20-minute efforts fix it [E2], and 1-minute efforts add large errors [E4]. It needs at least 3 durations (convention: Zephyr). A fit is trusted only when CP > 50 W and 2 kJ < W′ < 60 kJ, a wide gate around reported W′ of about 13–20 kJ (convention: Zephyr; [E4] [E7]).
+- The two-parameter critical power model (work = CP · t + W′) is fitted by least squares to the curve between 3 and 20 minutes: efforts of 2–15 minutes are the standard [E1], fits on efforts under 10 minutes alone overestimate CP and 12–20-minute efforts fix it [E2], and 1-minute efforts add large errors [E4]. It needs at least 3 durations (convention: Zephyr), one of them 12 minutes or longer: fits on efforts under 10 minutes alone overestimate CP [E2]; without one, the 20-minute fallback (or no estimate) stands. A fit is trusted only when CP > 50 W and 2 kJ < W′ < 60 kJ, a wide gate around reported W′ of about 13–20 kJ (convention: Zephyr; [E4] [E7]).
 - eFTP = 0.95 × CP: MLSS sits about 5–11% below CP [E8] [E9], and with CP about 7 W above 95% of 20-minute power ([Fitness tests](fitness-tests.md) E6) it lands on the same FTP as the 0.93 × 20-minute fallback. Without a trusted fit, 93% of the best 20 minutes, the same factor as the 20-minute test, chosen from Lillo-Beviá 2022, Inglis 2020, Borszcz 2018 and Gough 2025 ([Fitness tests](fitness-tests.md) E2–E5). Without either, no estimate.
+- Confidence follows the age of the last hard effort, a ride within 5% of the curve's best at some duration of 3–20 minutes: within 28 days it's good; 29–56 days lowered; older, low. Lowered or low, Progress's power curve and Settings say "Last hard effort N weeks ago, so it may read (well) low". Bests from training alone run over 5% below test power [E5]; the 28- and 56-day steps are a Zephyr convention. The estimate itself is unchanged.
 - An FTP set by hand (by the rider, or accepted from a test) wins over the estimate.
 - Where FTP is heading if the plan is ridden is a separate range, [FTP prediction](ftp-prediction.md); it never replaces the estimate. (observed)
 
@@ -24,6 +25,9 @@ Status: observed
 | Curve window | 90 days | convention: Zephyr; field CP agreed with tests over 60-day and in-season windows when they held hard efforts [E5] [E6] |
 | CP fit range | 180–1200 s | [E1] [E2] [E3] [E4]: 2–15 min is standard, include 12–20 min, leave out 1 min |
 | Minimum points | 3 durations | convention: Zephyr; field CP from 3 bests is valid [E3] |
+| Longest effort needed | ≥ 12 min (720 s) | [E2]: trials under 10 min alone overestimate CP; 12–20 min agree |
+| Hard effort | ≥ 95% of the 90-day best at a 3–20 min duration | convention: Zephyr; the 5% matches the training-only shortfall [E5] |
+| Confidence steps | good ≤ 28 days, lowered ≤ 56, low after | convention: Zephyr; training-only 60-day bests run low [E5] |
 | FTP from CP | 0.95 × CP | [E8] [E9]: MLSS 5–11% below CP; agrees with the 20-minute fallback via [Fitness tests](fitness-tests.md) E6 |
 | FTP from 20 min | 0.93 × best 20 min | convention: shared with the 20-minute test, whose evidence is in [Fitness tests](fitness-tests.md) |
 | Plausible W′ | 2–60 kJ | convention: Zephyr; a wide gate around reported values [E4] [E7] |
@@ -35,8 +39,8 @@ Status: observed
 - [Engine] Given a curve made from known CP and W′, when it's fitted, then both come back. test `MetricsTests.swift#criticalPowerRecoversModelParameters`
 - [Engine] Given too few points for a fit, when FTP is estimated, then it falls back to 93% of 20 minutes. test `MetricsTests.swift#criticalPowerFallsBackToTwentyMinutes`
 - [Engine] Given the fixture history, when FTP is estimated, then it's in a realistic range. test `MetricsTests.swift#fixturesGiveARealisticEFTP`
-- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. test `FTPConfidenceTests.swift#ageingHardEffortsLowerTheConfidence` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. test `FTPConfidenceTests.swift#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 

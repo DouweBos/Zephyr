@@ -360,8 +360,7 @@ final class TrainingStore {
     // MARK: - Plumbing
 
     func recompute() {
-        let curve = PowerCurve.curve(for: activities, since: now().addingTimeInterval(-90 * 86_400))
-        estimate = CriticalPower.estimate(curve: curve)
+        estimate = CriticalPower.estimate(activities: activities, now: now())
         let start = activities.first?.startDate ?? now()
         fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(),
                                             fatigueDays: profile.fatigueTimeConstant)

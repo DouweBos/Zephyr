@@ -22,7 +22,7 @@ Status: observed
 
 | State | What shows |
 | ----- | ---------- |
-| FTP estimated | No FTP row; footer "FTP is estimated from your rides: 262 W." |
+| FTP estimated | No FTP row; footer "FTP is estimated from your rides: 262 W.", adding "Last hard effort 6 weeks ago, so it may read low." when its hard efforts are over four weeks old |
 | FTP set by hand | FTP stepper; footer names the estimate it overrides |
 | Threshold HR set | Threshold HR stepper; rides without power are scored against it |
 | Day with no time | "Rest" |

@@ -106,6 +106,8 @@ struct TrainingFields: View {
 struct RiderFields: View {
     @Binding var profile: AthleteProfile
     let estimatedFTP: Double
+    /// Why the estimate may read low, when its hard efforts are getting old.
+    var estimateNote: String?
 
     var body: some View {
         Section {
@@ -156,6 +158,7 @@ struct RiderFields: View {
         } footer: {
             Text((profile.ftpOverride == nil
                   ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
+                    + (estimateNote.map { " \($0)." } ?? "")
                   : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
                  + " Fitness tests come every other cycle; a test can set your FTP when it's done."
                  + " Sex is optional: it picks the women's or men's table your rider profile is scored on (men's when not set)."

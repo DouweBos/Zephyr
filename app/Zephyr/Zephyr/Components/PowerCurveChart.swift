@@ -33,6 +33,11 @@ struct PowerCurveChart: View {
                 Spacer()
                 Text(estimateText).font(.monoCaption).foregroundStyle(Theme.textSecondary)
             }
+            if let note = estimate.confidenceNote {
+                Label(note, systemImage: "clock.badge.exclamationmark")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warning)
+            }
             if points.isEmpty {
                 Text("Ride with power to see your curve.").font(.subheadline).foregroundStyle(Theme.textSecondary)
             } else {
@@ -78,6 +83,15 @@ struct PowerCurveChart: View {
 #Preview("Power curve") {
     let training = AppSession.preview().training
     PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime, estimate: training.estimate)
+        .padding()
+        .background(Theme.background)
+}
+
+#Preview("Power curve, old efforts") {
+    let training = AppSession.preview().training
+    // Six weeks on with no hard rides: the same curve, its confidence lowered.
+    let later = CriticalPower.estimate(activities: training.activities, now: .now.addingTimeInterval(45 * 86_400))
+    PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime, estimate: later)
         .padding()
         .background(Theme.background)
 }
