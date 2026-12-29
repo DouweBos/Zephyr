@@ -7,9 +7,8 @@ import { int } from "../core/swift";
 import { durationMinutes, tss } from "../library/workout";
 import { activeBreak, rampShare, returnRamp } from "./breaks";
 import { clone, isRideKind, rideKind, sessionsOn, templateIdOf, variantOf, WEEKDAY_TITLES } from "./plan";
-import { checkInFeeling } from "./profile";
 import { type ReplanChange, reschedule, sessionName } from "./replanner";
-import { FEELING, type Feeling, type ReadinessLevel } from "./standins";
+import { FEELING, type Feeling, feelingOn, type ReadinessLevel } from "../metrics/readiness";
 import { pick } from "./weekPlanner";
 
 /** Moving today's quality session later this week, offered when readiness is low; `day` undefined when only easing. */
@@ -126,7 +125,7 @@ export function harderNudgesPaused(
 ): boolean {
   for (let back = 0; back < HARDER_NUDGE_PAUSE_DAYS; back++) {
     const earlier = ctx.cal.addDays(ctx.cal.startOfDay(day), -back);
-    const feeling = checkInFeeling(ctx, profile, earlier);
+    const feeling = feelingOn(ctx, profile, earlier);
     const tired = feeling !== undefined && feeling <= FEELING.tired;
     if (tired || (lowReadiness !== undefined && ctx.cal.isSameDay(lowReadiness, earlier))) return true;
   }

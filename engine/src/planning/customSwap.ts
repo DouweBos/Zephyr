@@ -3,9 +3,9 @@
 import type { EngineContext } from "../core/context";
 import type { AthleteProfile, PlannedSession, RideVariant, TrainingWeek, WorkoutTemplate } from "../core/models";
 import { isKeyCategory } from "../core/models";
-import { isRamp, target } from "../library/notation";
-import { durationMinutes, intensityFactor, stepsFor, tss } from "../library/workout";
-import { POWER_ZONES, powerZone } from "../metrics/zones";
+import { templateZoneSeconds } from "../library/preview";
+import { durationMinutes, intensityFactor, tss } from "../library/workout";
+import { POWER_ZONES } from "../metrics/zones";
 import { clone, isRideKind, isStrengthKind, rideKind, templateIdOf, variantOf, WEEKDAY_TITLES, weekPlannedTSS } from "./plan";
 import { OVERDONE_SHARE, sessionName } from "./replanner";
 
@@ -62,25 +62,6 @@ function swapVariant(session: PlannedSession, profile: AthleteProfile): RideVari
   return variantOf(session.kind) ?? (profile.hasSmartTrainer ? "indoor" : "outdoor");
 }
 
-/** Seconds in each power zone, Z1 to Z7, as a perfect execution would ride them; ramps are read every 10 s. */
-export function zoneSeconds(template: WorkoutTemplate, variant: RideVariant = "indoor"): number[] {
-  const seconds = POWER_ZONES.map(() => 0);
-  for (const step of stepsFor(template, variant)) {
-    if (!isRamp(step)) {
-      seconds[powerZone(step.allOut ? 2.0 : target(step)).index - 1]! += step.durationSec;
-      continue;
-    }
-    let t = 0;
-    while (t < step.durationSec) {
-      const dt = Math.min(10, step.durationSec - t);
-      const fraction = step.powerLow + ((step.powerHigh - step.powerLow) * (t + dt / 2)) / step.durationSec;
-      seconds[powerZone(fraction).index - 1]! += dt;
-      t += dt;
-    }
-  }
-  return seconds;
-}
-
 export function customSwapPreview(
   ctx: EngineContext,
   template: WorkoutTemplate,
@@ -98,7 +79,7 @@ export function customSwapPreview(
     isKey: session.isKey,
     zoneSeconds: isRideKind(session.kind)
       ? plannedTemplate
-        ? zoneSeconds(plannedTemplate, variantOf(session.kind) ?? "outdoor")
+        ? templateZoneSeconds(plannedTemplate, variantOf(session.kind) ?? "outdoor")
         : zeros
       : zeros,
   };
@@ -107,7 +88,7 @@ export function customSwapPreview(
     tss: tss(template, variant),
     minutes: durationMinutes(template, variant),
     isKey: isKeyCategory(template.category),
-    zoneSeconds: zoneSeconds(template, variant),
+    zoneSeconds: templateZoneSeconds(template, variant),
   };
   const before = weekPlannedTSS(week);
   return {

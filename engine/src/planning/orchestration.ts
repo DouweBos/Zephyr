@@ -12,10 +12,10 @@ import { applyCustomSwap, customSwapPreview, type SwapWarning } from "./customSw
 import { planDayChanges, type PlanDayChange } from "./dayChanges";
 import { extendPlan, regenerateCurrentWeek } from "./generator";
 import { clone, isRideKind, rideKind, sessionsOn, templateIdOf, updatePlan, variantOf, weekContaining } from "./plan";
-import { checkIn, endLimiterIfBlockOver } from "./profile";
+import { endLimiterIfBlockOver } from "./profile";
 import { applyAddedLoad, type AddedLoad } from "./readinessAdvice";
 import { replan, type ReplanChange } from "./replanner";
-import type { Feeling, ReadinessLevel } from "./standins";
+import { checkIn, type Feeling, type ReadinessLevel } from "../metrics/readiness";
 import { nextAlternative } from "./suggester";
 
 /** What the planner keeps per rider: TrainingStore's profile, plan and onboarded flag. */

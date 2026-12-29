@@ -8,7 +8,7 @@ import { durationMinutes, tss } from "../library/workout";
 import { activeBreak, BREAK_PHRASES } from "./breaks";
 import { clone, isRideKind, isStrengthKind, rideKind, sortByDate, templateIdOf, variantOf, weekContains, weekDays, weekdayTitle } from "./plan";
 import { pauseHarderNudges } from "./readinessAdvice";
-import type { ReadinessLevel } from "./standins";
+import type { ReadinessLevel } from "../metrics/readiness";
 
 /** One thing the replan changed, explained for the rider. */
 export interface ReplanChange {

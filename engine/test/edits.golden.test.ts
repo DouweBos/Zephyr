@@ -12,7 +12,7 @@ import {
   breakDays,
   catalog,
   checkIn,
-  checkInFeeling,
+  feelingOn,
   customSwapPreview,
   customTemplate,
   defaultProfile,
@@ -47,7 +47,7 @@ import {
   templateIdOf,
   variantOf,
   zoneDeltaSeconds,
-  zoneSeconds,
+  templateZoneSeconds,
   type AthleteProfile,
   type CustomSwapPreview,
   type EngineContext,
@@ -132,7 +132,7 @@ describe("plan edits parity", () => {
       const i = c.input;
       const template: WorkoutTemplate = lib.template(i.template)!;
       if (c.name.startsWith("zones-")) {
-        expectParity({ indoor: zoneSeconds(template, "indoor"), outdoor: zoneSeconds(template, "outdoor") }, c);
+        expectParity({ indoor: templateZoneSeconds(template, "indoor"), outdoor: templateZoneSeconds(template, "outdoor") }, c);
         continue;
       }
       const week: TrainingWeek = i.week;
@@ -232,7 +232,7 @@ describe("plan edits parity", () => {
             scaled: rampScaled(ctx, ramp, 500, ctx.cal.startOfWeek(ramp.start)),
             covers: range(-4, 4).map((w) => rampCovers(ctx, ramp, ctx.cal.startOfWeek(ctx.cal.addDays(ramp.start, 7 * w)))),
           },
-          feeling: checkInFeeling(ctx, profile, i.today),
+          feeling: feelingOn(ctx, profile, i.today),
           limiter: limiterOn(profile, i.today),
         },
         c,

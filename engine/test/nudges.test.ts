@@ -17,11 +17,13 @@ import {
   cappedBias,
   checkIn,
   cyclePosition,
+  DIMENSION_INFO,
   DURABILITY_TARGET,
   durabilityTemplate,
   durationMinutes,
   endLimiterIfBlockOver,
   extendPlan,
+  FEELING,
   focusCategories,
   intensityFactor,
   isStrengthKind,
@@ -62,8 +64,6 @@ import {
 } from "../src/index";
 import { athlete, at, cal, ctx, day, dayIndex, firstKey, hours, keys, monday, sam, templateOf } from "./support/planning";
 
-/** Feeling's raw values (metrics' readiness.ts exports them once it lands). */
-const FEELING = { tired: 2, good: 4, great: 5 } as const;
 const FOCUSES: TrainingFocus[] = ["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"];
 const PHASES: TrainingPhase[] = ["base", "build", "recovery"];
 const pos = (cycle: number, weekInCycle: number, phase: TrainingPhase) => ({ cycle, weekInCycle, phase });
@@ -429,7 +429,10 @@ describe("readiness advice", () => {
 
 describe("rider profile limiter", () => {
   it("eachLimiterTrainsItsFocus", () => {
-    // The dimension-to-focus lines are metrics' (DIMENSION_INFO in metrics/riderProfile.ts); the leaning is planning's.
+    expect(DIMENSION_INFO.neuromuscular.focus).toBe("anaerobic");
+    expect(DIMENSION_INFO.anaerobic.focus).toBe("anaerobic");
+    expect(DIMENSION_INFO.map.focus).toBe("vo2max");
+    expect(DIMENSION_INFO.ftp.focus).toBe("threshold");
     expect(biasAmount(leaningOn(NO_BIAS, "vo2max"), "vo2max")).toBe(1);
     const own = setBiasAmount(NO_BIAS, "vo2max", -1);
     expect(leaningOn(own, "vo2max")).toEqual(own);
