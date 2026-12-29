@@ -26,7 +26,7 @@ The island is written down as a design, `aeolia.json`, and the ground is built t
 - **Flats** that level the ground for towns and harbours.
 - **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
 
-The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
+The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), grassy banks rise beside stretches of open road past its level shoulder (Look), and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
 
 **Authoring:** edit `aeolia.json`, then render the atlas: `ZEPHYR_ATLAS=<dir> swift test --filter AeoliaAtlas` writes the ground and roads, `python3 scripts/aeolia-atlas.py <dir>` draws `map.png` (relief, ground cover, water, roads by surface, bridges, landmarks and junction heights), `roads.png` (each road's profile against the ground) and `routes.png` (each route's profile with its segments).
 
@@ -135,6 +135,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Far ground (fifth pass) | far meadows in broad light and dark swathes with painted scrub masses on open grass (observed) | |
 | Climb palettes (fifth pass) | the Stelvio's snow walls a cooler, greyer white on their cut faces | the Ventoux's limestone a near-neutral pale grey (about #A8A399), not cream (observed) |
 | Sky (sixth pass) | a few large fair-weather cumulus with open blue between and a bank of cumulus heads along a pale horizon (observed) | |
+| Banks (sixth pass) | grassy banks and cuttings beside the roads in stretches, about 1.3 m high in the polder and 3.2 m in the hills (observed) | |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world
@@ -214,6 +215,9 @@ Status: observed
 - [Mac] [iPhone] Given the island, when it's sampled, then it has polders, hills, a massif past 700 m and the sea round it. test `WorldTests.swift#theIslandHasPoldersHillsMountainsAndSea`
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
+- [Mac] [iPhone] Given the island's roads, when the ground beside them is built, then grassy banks rise past the level shoulder along a share of the roadside (more than a tenth, less than three quarters), never higher than about 3.8 m. test `RoadBanksTests.swift#banksRiseBesideStretchesOfOpenRoad`
+- [Mac] [iPhone] Given a road with banks beside it, when its own ground is read, then the road and its verge stay where they were. test `RoadBanksTests.swift#theRoadAndItsShoulderStayWhereTheyAre`
+- [Mac] [iPhone] Given a junction or a town, when banks are built, then none rises within 20 m of a junction or in a town. test `RoadBanksTests.swift#banksKeepOffJunctionsAndTowns`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
 - [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`
@@ -268,6 +272,6 @@ Status: observed
 ## Implementations
 
 - Design: `Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaDesign.swift`, atlas `Packages/ZephyrKit/Tests/ZephyrKitTests/AeoliaAtlasTests.swift` and `scripts/aeolia-atlas.py`
-- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaLand.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/Shaper.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadAlignment.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadFit.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
+- Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaLand.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/Shaper.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadAlignment.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadFit.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadBanks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
 - Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
 - iPhone: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`, `app/Zephyr/Zephyr/Ride/World/LandmarkModels.swift`, `app/Zephyr/Zephyr/Ride/World/TownScenery.swift`, `app/Zephyr/Zephyr/Ride/World/TerrainTiles.swift`

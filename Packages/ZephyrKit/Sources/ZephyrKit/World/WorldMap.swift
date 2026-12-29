@@ -66,6 +66,8 @@ nonisolated public final class WorldMap: Sendable {
   public let segments: [Segment]
   /// Aeolia's ground shaped to its roads.
   let fit: RoadFit
+  /// Grassy banks and cuttings beside the roads.
+  let banks: RoadBanks
   private let index: [Int64: [SegmentRef]]
 
   struct SegmentRef: Sendable {
@@ -91,6 +93,7 @@ nonisolated public final class WorldMap: Sendable {
     roads = local + links.roads
     decks = links.decks
     segments = SegmentLayout.place(roads: roads, islands: islands)
+    banks = RoadBanks(junctions: junctions, roads: roads, islands: islands)
     var index: [Int64: [SegmentRef]] = [:]
     for road in roads {
       for i in 0..<(road.samples.count - 1) {
@@ -139,12 +142,18 @@ nonisolated public final class WorldMap: Sendable {
     guard let road = nearestRoad(x: x, y: y) else { return raw }
     // Under a bridge the sea, the river or the valley floor stays where it is.
     if decks[road.road] != nil || road.bridge, raw < road.elevationM - 1.5 { return raw }
-    let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, 12 + abs(raw - road.elevationM) * 1.6)
+    let onClimb = islands.contains { $0.contains(x: x, y: y) }
+    let banked = banks.bank(x, y, road: road, roadClass: roads[road.road].roadClass, raw: raw, onClimb: onClimb)
+    let dz = abs(raw - road.elevationM)
+    // Where a banked stretch runs below the hillside, the cutting's wall stands steeper (about 30 degrees at most).
+    let easy = 12 + dz * 1.6, steep = 4 + dz * 1.8
+    let cut = raw > road.elevationM ? banked.cut : 0
+    let bank = Self.shoulderM + min(Self.reachM - Self.shoulderM, easy + (steep - easy) * cut)
     let w = smoothstep(bank, Self.shoulderM, road.roadsideM)
     // Beside the boardwalk the ground sinks under the marsh water.
     let sink = road.surface == .boardwalk ? 0.85 : 0.12
     // The harbours' basins again, so their wall stands at the quay's edge rather than down the road's bank.
-    return harbourBasin(x: x, y: y, ground: raw + (road.elevationM - sink - raw) * w)
+    return harbourBasin(x: x, y: y, ground: raw + (road.elevationM - sink - raw) * w + banked.rise)
   }
 
   /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
