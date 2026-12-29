@@ -61,6 +61,7 @@ Disagreements and gaps: segments are a game convention, not a training model; no
 ## Open questions
 
 - Sync personal records across devices beyond the activities that carry them (a server-side leaderboard)? Owner: Douwe.
+- Strava segments beside Zephyr's own: held by Strava's API terms (2026-12-29); see [Route import](route-import.md), Open questions. Owner: Douwe.
 
 ## Implementations
 

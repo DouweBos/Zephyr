@@ -114,7 +114,7 @@ Status: observed
 ## Open questions
 
 - Drag the line itself to pull a new point out of it, as Komoot does? Clicking the line inserts a point, then it drags. Owner: Douwe.
-- Strava's starred segments as live timers on imported routes and the classic climbs, after the route builder. Owner: Douwe.
+- Strava's starred segments as live timers on imported routes and the classic climbs: held, as Strava's API terms stand (2026-12-29); see [Route import](../engine/route-import.md), Open questions, for what blocks it and the options. Owner: Douwe.
 - Syncing imported routes through the Worker. Owner: Douwe.
 
 ## Implementations
