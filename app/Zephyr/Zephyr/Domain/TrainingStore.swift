@@ -22,6 +22,7 @@ final class TrainingStore {
     private(set) var estimate: CriticalPowerEstimate
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
     private(set) var progression = Progression.empty
+    @ObservationIgnored private var awaitsRoutes = false
     @ObservationIgnored var changes: [String: Date]
     /// Imported rides scored against their sessions, so a detail doesn't search the streams again on every draw.
     @ObservationIgnored var complianceCache: [String: WorkoutCompliance?] = [:]
@@ -202,6 +203,17 @@ final class TrainingStore {
     func replanTired() { refreshPlan(tired: true) }
 
     func refreshProgression() {
+        // Badges need the island's routes: until they're built off the main thread, keep what's shown and catch up after.
+        guard RouteWarmUp.shared.isReady || LaunchOptions.isSandboxed else {
+            guard !awaitsRoutes else { return }
+            awaitsRoutes = true
+            Task {
+                await RouteWarmUp.shared.ready()
+                awaitsRoutes = false
+                refreshProgression()
+            }
+            return
+        }
         progression = Progression.compute(activities: activities, plan: plan, now: now())
     }
 

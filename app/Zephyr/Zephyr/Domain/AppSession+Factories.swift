@@ -195,8 +195,8 @@ extension AppSession {
 
     /// Sam (and anyone else) is the fixture athlete; Alex a lighter climber with six weeks of it; Robin hasn't onboarded.
     static func mockSnapshot(for riderID: String?, onboarded: Bool) -> LocalSnapshot {
-        let routes = ["polder-ring", "harbour-crit", "beech-hills", "alpe-dhuez"].compactMap(RouteLibrary.route(id:))
-        var activities = Fixtures.zephyrRouteRides(Fixtures.activities(), routes: routes)
+        // Route ids only: building the routes here would build the whole island on the main thread before the window shows.
+        var activities = Fixtures.zephyrRouteRides(Fixtures.activities(), routeIDs: ["polder-ring", "harbour-crit", "beech-hills", "alpe-dhuez"])
         // The fixture import ride arrives through the mock Strava connection instead.
         activities.removeAll { Calendar.training.isDateInToday($0.startDate) }
         var profile = Fixtures.athlete

@@ -60,6 +60,7 @@ extension AppSession {
     /// `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<event id>`: joins it with the mock, its pen counting
     /// down `-ZephyrEventPenS` seconds (20 by default) rather than to its real start.
     func launchEvent(_ pick: String) async {
+        await RouteWarmUp.shared.ready()
         let now = training.now()
         let kind: RideEvent.Kind? = switch pick {
         case "next-race": .race

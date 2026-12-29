@@ -20,6 +20,8 @@ struct ZephyrApp: App {
         let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
         _riders = State(initialValue: riders)
         RiderAvatar.prewarm()
+        // The island and its routes take seconds to build: start now, off the main thread, before a screen asks for them.
+        RouteWarmUp.shared.start()
         #if os(macOS)
         _remote = State(initialValue: EdgeRemote { [weak riders] in riders?.session })
         WorldWarmUp.shared.startIfNeeded()

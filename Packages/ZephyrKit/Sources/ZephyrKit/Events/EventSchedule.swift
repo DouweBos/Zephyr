@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Zephyr Ride's calendar: something starts every half hour from 06:00 to 23:30, a group ride, a race and a group
 /// workout in turn, each on a real route of Aeolia or a classic climb. The same day always gives the same calendar; the
@@ -54,6 +55,26 @@ public enum EventSchedule {
   /// Every event on `day`, in start order. `planned` is the day's planned ride, whose category's group workouts ride it.
   public static func events(on day: Date, planned: (session: PlannedSession, template: WorkoutTemplate)? = nil,
                             calendar: Calendar = .training) -> [RideEvent] {
+    var events = calendarOf(day, calendar: calendar)
+    if let planned { ridePlanned(planned, in: &events) }
+    return events
+  }
+
+  /// A day's calendar is fixed, and laying it out runs the routes' physics: worked out once per day, not on every redraw.
+  private static let days = Mutex<[String: [RideEvent]]>([:])
+
+  private static func calendarOf(_ day: Date, calendar: Calendar) -> [RideEvent] {
+    let key = "\(calendar.identifier)-\(calendar.timeZone.identifier)-\(ISO8601.day(calendar.startOfDay(for: day), calendar: calendar))"
+    if let known = days.withLock({ $0[key] }) { return known }
+    let events = layOut(day, calendar: calendar)
+    days.withLock { cache in
+      if cache.count > 8 { cache.removeAll() }
+      cache[key] = events
+    }
+    return events
+  }
+
+  private static func layOut(_ day: Date, calendar: Calendar) -> [RideEvent] {
     let midnight = calendar.startOfDay(for: day)
     let days = Int(midnight.timeIntervalSinceReferenceDate / 86400)
     var random = SeededRandom(seed: UInt64(bitPattern: Int64(days)) &* 0x9E37_79B9_7F4A_7C15 ^ 0xE7E5)
@@ -92,7 +113,6 @@ public enum EventSchedule {
                                 workoutID: template.id, fieldSize: field))
       }
     }
-    if let planned { ridePlanned(planned, in: &events) }
     return events
   }
 

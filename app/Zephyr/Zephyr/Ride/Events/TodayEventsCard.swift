@@ -11,6 +11,10 @@ struct TodayEventsCard: View {
     @Environment(AppSession.self) private var app
 
     var body: some View {
+        if RouteWarmUp.shared.isReady { events }
+    }
+
+    @ViewBuilder private var events: some View {
         let offers = app.eventOffers
         let next = offers.isEmpty ? Array(EventSchedule.upcoming(app.eventsToday, at: .now).prefix(2)).map(app.eventFit) : offers
         if !next.isEmpty {
