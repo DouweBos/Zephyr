@@ -5,7 +5,7 @@ use glam::Vec3;
 
 use super::material::Layouts;
 use super::rider::SkinnedVertex;
-use super::trees::{Part, TreeGroup, LOD_MARGIN, LOD_NEAR};
+use super::trees::{Part, TreeGroup, LOD_DISTANCE, LOD_MARGIN, LOD_NEAR};
 use crate::mesh::{Instance, Vertex};
 use crate::scene::Scene;
 use crate::targets::{DEPTH, HDR, MOTION};
@@ -107,10 +107,10 @@ impl Pass {
                     let (near, far) = match eye {
                         _ if !visible => (false, false),
                         None => (false, true),
-                        Some(e) if tree.mid.is_empty() => (e.distance(cell.centre) >= 0.0, false),
+                        Some(e) if tree.mid.is_empty() => (e.distance(cell.centre) - cell.reach < LOD_DISTANCE + LOD_MARGIN, false),
                         Some(e) => {
                             let d = e.distance(cell.centre);
-                            (d - cell.reach < LOD_NEAR + LOD_MARGIN, d + cell.reach > LOD_NEAR)
+                            (d - cell.reach < LOD_NEAR + LOD_MARGIN, d + cell.reach > LOD_NEAR && d - cell.reach < LOD_DISTANCE + LOD_MARGIN)
                         }
                     };
                     for (wanted, run, parts) in [(near, &mut near_run, &tree.near), (far, &mut mid_run, mid)] {

@@ -8,7 +8,7 @@ mod blades;
 mod cards;
 mod far;
 mod leaves;
-mod noise;
+pub(crate) mod noise;
 mod place;
 mod props;
 pub mod terrain;

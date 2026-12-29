@@ -9,6 +9,8 @@ mod draw;
 pub mod dressing;
 pub mod atmosphere;
 mod ground;
+mod horizon;
+mod impostor;
 mod life;
 pub mod mesh;
 mod post;
@@ -163,6 +165,7 @@ pub struct Renderer {
     dressing: Option<dressing::Pass>,
     ground: ground::GroundCover,
     life: Option<life::Life>,
+    impostors: Option<impostor::Impostors>,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -351,6 +354,7 @@ impl Renderer {
             batches: batch::Batches::default(),
             dressing: None,
             life: None,
+            impostors: None,
             ground,
             targets: None,
             frame: 0,
@@ -490,6 +494,14 @@ impl Renderer {
         if let Some(life) = &mut self.life {
             life.update(device, queue, scene);
         }
+        if let (None, Some(d)) = (&self.impostors, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, common, &targets));
+        }
+        if let Some(impostors) = &mut self.impostors {
+            impostors.update(device, &scene.ground);
+        }
         self.batches.update(device, &mut encoder, scene);
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         if self.ground_cover {
@@ -573,6 +585,11 @@ impl Renderer {
             }
             if self.ground_cover {
                 self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(impostors) = &self.impostors {
+                let woods = self.ground.trees(eye, false);
+                let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
+                impostors.draw(&mut pass, groups, eye, &|min, max| frustum.sees(min, max));
             }
             if let Some(life) = &self.life {
                 pass.set_bind_group(0, &bind_group, &[]);

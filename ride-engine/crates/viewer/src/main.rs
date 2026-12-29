@@ -22,6 +22,7 @@ struct Args {
     ground: bool,
     near_kind: Option<(u8, usize)>,
     crowd: bool,
+    raise: f32,
 }
 
 fn args() -> Result<Args, String> {
@@ -30,6 +31,7 @@ fn args() -> Result<Args, String> {
     let mut atmosphere = None;
     let mut ground = true;
     let (mut near_kind, mut crowd) = (None, false);
+    let mut raise = 0.0;
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -47,6 +49,7 @@ fn args() -> Result<Args, String> {
             "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
             "--no-ground" => ground = false,
             "--crowd" => crowd = true,
+            "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
             "--near-kind" => {
                 let s = rest.next().ok_or("--near-kind needs kind[:index]")?;
                 let (k, i) = s.split_once(':').unwrap_or((&s, "0"));
@@ -56,8 +59,8 @@ fn args() -> Result<Args, String> {
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
-        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd]")?;
-    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd })
+        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd] [--raise m]")?;
+    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd, raise })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -120,6 +123,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 add_crowd(&mut scene, keys[0], at);
             }
         }
+    }
+    // --raise <m>: the camera that much higher, tipped down to keep the rider in view, to look out over the land.
+    if args.raise != 0.0 {
+        let t = scene.camera.transform;
+        let eye = t.w_axis.truncate() + glam::Vec3::Y * args.raise;
+        let ahead = -t.z_axis.truncate() * glam::Vec3::new(1.0, 0.0, 1.0);
+        let at = scene.focus + ahead.normalize_or_zero() * args.raise * 2.0;
+        let back = (eye - at).normalize();
+        let right = glam::Vec3::Y.cross(back).normalize();
+        scene.camera.transform = glam::Mat4::from_cols(right.extend(0.0), back.cross(right).extend(0.0), back.extend(0.0), eye.extend(1.0));
     }
     let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
     renderer.ground_cover = args.ground;
