@@ -42,7 +42,10 @@ extension ZephyrRideSession {
     /// One virtual gear harder or easier, felt at once.
     func shift(up: Bool) {
         guard canShift else { return }
+        let before = gears.gear
         gears.shift(by: up ? 1 : -1)
+        guard gears.gear != before else { return }
         pushTrainer()
+        onShift(up)
     }
 }

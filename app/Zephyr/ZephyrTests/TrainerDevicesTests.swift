@@ -6,7 +6,8 @@ import ZephyrKit
 @testable import Zephyr
 
 /// The trainer card's settings and the devices round it, on the mock trainer only: road feel and its strength, the
-/// trainer and a rider's sensors connecting again at launch, power meter calibration. Renders the card to `build/snapshots/devices/`.
+/// trainer and a rider's sensors connecting again at launch, power meter calibration, a Zwift Play's buzz on a shift and
+/// a key from a remote that types. Renders the card to `build/snapshots/devices/`.
 @MainActor
 @Suite(.serialized)
 struct TrainerDevicesTests {
@@ -111,6 +112,34 @@ struct TrainerDevicesTests {
         try await render(trainer)
     }
 
+    @Test func aShiftBuzzesTheZwiftPlayAndAKeyFromARemoteShifts() throws {
+        let app = AppSession.mock()
+        let ride = try ride(app, route: "polder-loop", seconds: 1)
+        ride.setFeel(TrainerFeel(virtualShifting: true), keep: false)
+        tick(ride, seconds: 2)
+        // Set key, then the remote's volume-up: bound, not shifted.
+        app.shifters.captureKey(for: .shiftUp)
+        app.shifters.pressKey(.media(.volumeUp))
+        #expect(app.shifters.capturingKey == nil && app.shifters.bindings.action(for: .media(.volumeUp)) == .shiftUp)
+        #expect(ride.gears.gear == VirtualGears.neutral)
+        app.shifters.pressKey(.media(.volumeUp))
+        #expect(ride.gears.gear == VirtualGears.neutral + 1, "the bound key shifts")
+        app.shifters.pressKey(.key(0x04))
+        #expect(ride.gears.gear == VirtualGears.neutral + 1, "an unbound key does nothing")
+        app.shifters.press(.leftShoulder)
+        #expect(app.shifters.zwift.buzzes == [true, false], "each gear change asks the Play to buzz")
+        // At the top gear nothing changes, so nothing buzzes.
+        for _ in 0..<VirtualGears.count { ride.shift(up: true) }
+        let buzzes = app.shifters.zwift.buzzes.count
+        ride.shift(up: true)
+        #expect(app.shifters.zwift.buzzes.count == buzzes)
+        // A volume button arrives on the Mac as an NX media key, down then up.
+        #expect(HardwareShifters.mediaKey(subtype: 8, data1: 0x0000_0A00) == .media(.volumeUp))
+        #expect(HardwareShifters.mediaKey(subtype: 8, data1: 0x0001_0B00) == nil, "released")
+        #expect(HardwareShifters.mediaKey(subtype: 7, data1: 0x0000_0A00) == nil)
+        ride.finish()
+    }
+
     /// The trainer card with road feel, sensors and a calibration done, as Settings shows it.
     private func render(_ meter: MockTrainer) async throws {
         let neo = MockTrainer(connected: true, sensors: true, roadFeel: true)
@@ -120,6 +149,11 @@ struct TrainerDevicesTests {
             VStack(spacing: Theme.Spacing.lg) {
                 TrainerPairingView(trainer: neo, roadFeel: TrainerFeel(roadFeelStrength: 1.25))
                 TrainerPairingView(trainer: meter)
+                ShifterSettingsView(shifters: {
+                    let shifters = HardwareShifters(defaults: nil)
+                    shifters.bind(.shiftUp, toKey: .media(.volumeUp))
+                    return shifters
+                }())
             }
             .padding()
         }

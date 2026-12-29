@@ -2,7 +2,8 @@
 // Zephyr
 //
 // Zwift Click and Zwift Play over Bluetooth, best effort and for interoperability only: the plain "RideOn" handshake the
-// community documented, then button notifications read by ZephyrKit's `ZwiftController`. No Zwift code or assets.
+// community documented, then button notifications read by ZephyrKit's `ZwiftController`, and a Play's buzz on a gear
+// change. No Zwift code or assets.
 
 import CoreBluetooth
 import Foundation
@@ -23,6 +24,11 @@ final class ZwiftControllerLink: NSObject {
     @ObservationIgnored private var kinds: [UUID: ZwiftController.Kind] = [:]
     @ObservationIgnored private var presses: [UUID: ButtonPresses] = [:]
     @ObservationIgnored private var wantsSearch = false
+    /// Each Play side's control point, once it answered the handshake: where its buzz is written.
+    @ObservationIgnored private var controlPoints: [UUID: CBCharacteristic] = [:]
+    @ObservationIgnored private var pendingControlPoints: [UUID: CBCharacteristic] = [:]
+    /// Every gear-change buzz asked for, up or down, for tests; written only with a Play connected.
+    @ObservationIgnored private(set) var buzzes: [Bool] = []
 
     private static let service = CBUUID(string: ZwiftController.service)
 
@@ -43,7 +49,19 @@ final class ZwiftControllerLink: NSObject {
     func disconnect() {
         peripherals.values.forEach { central?.cancelPeripheralConnection($0) }
         peripherals = [:]
+        controlPoints = [:]
         connected = []
+    }
+
+    /// A gear changed: the Play side that shifts that way buzzes (right harder, left easier), or the other if it's alone.
+    func buzz(up: Bool) {
+        buzzes = Array((buzzes + [up]).suffix(20))
+        let plays = controlPoints.keys.filter { kinds[$0] == .playLeft || kinds[$0] == .playRight }
+        let side: ZwiftController.Kind = up ? .playRight : .playLeft
+        guard let id = plays.first(where: { kinds[$0] == side }) ?? plays.first,
+              let peripheral = peripherals[id], let characteristic = controlPoints[id] else { return }
+        let type: CBCharacteristicWriteType = characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        peripheral.writeValue(ZwiftController.vibrate(), for: characteristic, type: type)
     }
 
     fileprivate func found(_ peripheral: CBPeripheral, kind: ZwiftController.Kind) {
@@ -59,6 +77,7 @@ final class ZwiftControllerLink: NSObject {
         case ZwiftController.measurement, ZwiftController.response:
             peripheral.setNotifyValue(true, for: characteristic)
         case ZwiftController.controlPoint:
+            pendingControlPoints[peripheral.identifier] = characteristic
             let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
             peripheral.writeValue(ZwiftController.handshake, for: characteristic, type: type)
         default:
@@ -71,6 +90,7 @@ final class ZwiftControllerLink: NSObject {
         if characteristic.uuid.uuidString == ZwiftController.response, ZwiftController.isHandshakeReply(data) {
             let name = kinds[id]?.name ?? peripheral.name ?? "Zwift controller"
             if !connected.contains(name) { connected.append(name) }
+            controlPoints[id] = pendingControlPoints[id]
             return
         }
         guard case .buttons(let held) = ZwiftController.parse(data) else { return }
@@ -85,6 +105,8 @@ final class ZwiftControllerLink: NSObject {
         if let name = kinds[id]?.name { connected.removeAll { $0 == name } }
         peripherals[id] = nil
         presses[id] = nil
+        controlPoints[id] = nil
+        pendingControlPoints[id] = nil
     }
 }
 

@@ -17,7 +17,8 @@ A Shifters card on Settings' Trainer and sensors page, below [Trainer pairing](t
 3. What's connected, by name, or "No controller connected".
 4. Search for Zwift Click or Play.
 5. One menu per action (Shift up, Shift down, Lap, Skip interval, Pause, Change camera) choosing its button, or None.
-6. Reset buttons, enabled once the bindings differ from the standard ones.
+6. Keys: a line on remotes that type, then one row per action with its key (and a button clearing it) or Set key, which reads "Press a key" while it waits.
+7. Reset buttons and keys, enabled once the bindings differ from the standard ones.
 
 ## States
 
@@ -54,7 +55,7 @@ Status: observed
 - [Mac] [iPhone] Given Settings, when the Shifters card shows, then it lists what's connected and a menu per action. preview `Shifter settings`
 - [iPhone] Given the companion following the Mac's ride, when a shifter button goes down on the iPhone, then the Mac's ride gets the same command the companion's buttons send. no coverage: needs a Mac hosting a ride on the local network
 - [Mac] Given a Zwift Play (or Click v2, Zwift Ride) that doesn't answer the plain handshake, when it pairs, then Zephyr speaks the encrypted handshake and reads its buttons; low priority. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] Given a Zwift Play, when the gear changes, then the controller gives a short haptic buzz. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a Zwift Play, when the gear changes, then the controller gives a short haptic buzz (confirmed by Douwe, 2026-12-29): the side that shifts that way (right harder, left easier, the other when one is alone) gets op code 0x12 with a four-step wave, as the open implementations send it; a shift at the end of the gears changes nothing and buzzes nothing. test `TrainerDevicesTests.swift#aShiftBuzzesTheZwiftPlayAndAKeyFromARemoteShifts`, test `ShifterTests.swift#aPlayBuzzesWithAShortWave`; the buzz itself needs a Play
 
 ## Interactions
 
@@ -63,7 +64,7 @@ Status: observed
 - [Mac] [iPhone] Given an action's menu, when the rider picks a button, then that button alone does the action, leaving whatever it did before, and the choice is kept for the next launch; Reset buttons restores the standard ones. test `ShifterRideTests.swift#bindingsAreKeptBetweenLaunches`, test `ShifterTests.swift#bindingAnActionMovesItToOneButton`
 - [Mac] [iPhone] Given a Zwift Click or Play in pairing mode, when the rider taps Search for Zwift Click or Play, then Zephyr connects, says "RideOn", and lists it once it answers. no coverage: needs the hardware; the bytes are proved by `ShifterTests.swift#zwiftControllersAreKnownByTheirManufacturerData`
 - [Mac] Given a mock ride, when a ride script says `press <button>`, then the button goes through the bindings as a controller's would. test `ShifterRideTests.swift#theScriptPressesAShifterButton`
-- [Mac] Given a Bluetooth remote that types keys (volume-up and the like), when the rider binds its key to a shift and presses it, then the gear shifts. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a Bluetooth remote that types keys (volume-up and the like), when the rider binds its key to a shift and presses it, then the gear shifts (confirmed by Douwe, 2026-12-29): Set key on an action takes the next key typed (any keyboard's, read through GCKeyboard, or a media key's); a key does one action, beside the buttons that do it; none is bound by default, so typing does nothing; Reset clears them. test `TrainerDevicesTests.swift#aShiftBuzzesTheZwiftPlayAndAKeyFromARemoteShifts`, test `ShifterTests.swift#aKeyBindsBesideTheButtonsAndIsKept`, preview `Shifter settings`; it renders to `build/snapshots/devices/trainer-card.png`
 
 ## Platform notes
 
@@ -71,7 +72,7 @@ Status: observed
 
 - **Mac:** rides happen here; game controllers and Zwift's controllers act on Zephyr Ride and the indoor ride (skip and pause).
 - **iPhone:** the same card; a button pressed on the iPhone drives the Mac's ride through the companion when one is followed.
-- Bluetooth remotes that present themselves as keyboards (a camera shutter's volume-up) aren't read; those that present as game controllers are.
+- **Mac:** Bluetooth remotes that present themselves as keyboards (a camera shutter's volume-up) are read through their bound keys; a volume key still changes the Mac's volume as well, since the system acts on it first.
 
 ## Conformance
 
@@ -79,12 +80,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: Zwift Play encrypted handshake and haptics, key-typing remotes (decided 2026-12-29) |
+| Mac | Leads | Not built yet: Zwift Play encrypted handshake (decided 2026-12-29; not pinned from public sources, see Open questions) |
 | iPhone   | Matches    |       |
 
 ## Open questions
 
-None.
+- The encrypted handshake (Zwift Play, Click v2, Zwift Ride) isn't built: the public write-up (Makinolo, "Connecting to Zwift Play controllers", 2023, https://www.makinolo.com/blog/2023/10/08/connecting-to-zwift-play-controllers/) gives P-256 ECDH, HKDF-SHA256 to 36 bytes salted with both public keys and AES-CCM with a 4-byte tag and counter nonce, but not the HKDF info or how the 36 bytes split into key and nonce, and says itself it may be wrong; the most used open implementation (BikeControl/SwiftControl, https://github.com/jonasbark/swiftcontrol) speaks only the plain "RideOn" to the Play, Ride and Click v2 and reads their buttons. Building it blind can't be checked without a controller that refuses the plain handshake. Decide whether to buy one to test against.
 
 ## Implementations
 

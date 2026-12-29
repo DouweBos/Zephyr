@@ -2,7 +2,7 @@ import Foundation
 
 /// Zwift Click and Zwift Play over Bluetooth, for interoperability only, from the community's reverse-engineered notes
 /// (spec/components/hardware-shifters.md): the plain "RideOn" handshake, then a type byte and protobuf-style varint
-/// fields per notification. Best effort: Zwift publishes none of this, and the encrypted handshake isn't spoken.
+/// fields per notification, and haptics. Best effort: Zwift publishes none of this, and the encrypted handshake isn't spoken.
 nonisolated public enum ZwiftController {
   public static let service = "00000001-19CA-4651-86E5-FA29DCDD09D1"
   /// Button notifications.
@@ -47,6 +47,20 @@ nonisolated public enum ZwiftController {
   }
 
   public static func isHandshakeReply(_ data: Data) -> Bool { data.starts(with: handshake) }
+
+  /// Which side of the controller buzzes.
+  public enum Side: UInt8, Sendable { case left = 0, right = 1, both = 2 }
+
+  /// A gear change's buzz on a Play: a wave of strengths, 0 strongest to 127 off.
+  public static let shiftWave: [UInt8] = [0, 100, 100, 0]
+
+  /// Haptics (op code 0x12), written to the control point: a protobuf-style header, the side, then 0x22 and a wave of
+  /// 1–15 strengths played as it's sent.
+  public static func vibrate(wave: [UInt8] = shiftWave, side: Side = .both) -> Data {
+    let wave = Array(wave.prefix(15))
+    let parameters: [UInt8] = [0x08, side.rawValue, 0x10, 0x00, 0x22, UInt8(wave.count)] + wave
+    return Data([0x12, 0x12, UInt8(parameters.count + 2), 0x0A, UInt8(parameters.count)] + parameters)
+  }
 
   /// One notification: 0x37 a Click's two buttons, 0x07 a Play side's, 0x15 the once-a-second idle message.
   public static func parse(_ data: Data) -> Message? {

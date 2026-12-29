@@ -1,7 +1,8 @@
 // Components/ShifterSettingsView.swift
 // Zephyr
 //
-// Hardware shifters in Settings: what's connected, finding a Zwift Click or Play, and which button does what.
+// Hardware shifters in Settings: what's connected, finding a Zwift Click or Play, which button does what, and the keys
+// a remote that types can do it with.
 
 import SwiftUI
 import ZephyrKit
@@ -35,12 +36,20 @@ struct ShifterSettingsView: View {
                 }
                 .pickerStyle(.menu)
             }
-            Button("Reset buttons") { shifters.resetBindings() }
+            Divider()
+            Text("Keys").font(.rowTitle).foregroundStyle(Theme.textPrimary)
+            Text("A remote that types keys, like a camera shutter's volume button, shifts once you choose Set key and press it.")
+                .font(.caption).foregroundStyle(Theme.textSecondary)
+            ForEach(ShifterAction.allCases, id: \.self) { action in ShifterKeyRow(action: action, shifters: shifters) }
+            Button("Reset buttons and keys") { shifters.resetBindings() }
                 .buttonStyle(.bordered)
                 .disabled(shifters.bindings == .standard)
         }
         .card()
-        .onDisappear { shifters.zwift.stopSearching() }
+        .onDisappear {
+            shifters.zwift.stopSearching()
+            shifters.captureKey(for: nil)
+        }
     }
 
     static let guidance = "Shift with a game controller, a Bluetooth remote, a Zwift Click or Play, or - and = on the "
@@ -68,9 +77,36 @@ struct ShifterSettingsView: View {
     }
 }
 
+/// One action's key: Set key waits for the next key typed; a bound key shows with a button to clear it.
+private struct ShifterKeyRow: View {
+    let action: ShifterAction
+    let shifters: HardwareShifters
+
+    var body: some View {
+        let key = shifters.bindings.key(for: action), waiting = shifters.capturingKey == action
+        HStack {
+            Text(action.title).font(.subheadline).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Button(waiting ? "Press a key" : key?.title ?? "Set key") { shifters.captureKey(for: waiting ? nil : action) }
+                .buttonStyle(.bordered)
+                .accessibilityLabel(waiting ? "Waiting for a key for \(action.title)"
+                                    : key.map { "\(action.title): \($0.title). Change key" } ?? "Set a key for \(action.title)")
+            if key != nil, !waiting {
+                Button { shifters.bind(action, toKey: nil) } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel("Clear the key for \(action.title)")
+            }
+        }
+    }
+}
+
 #Preview("Shifter settings") {
-    ScrollView {
-        ShifterSettingsView(shifters: HardwareShifters(defaults: nil)).padding()
+    let shifters = HardwareShifters(defaults: nil)
+    shifters.bind(.shiftUp, toKey: .media(.volumeUp))
+    shifters.captureKey(for: .shiftDown)
+    return ScrollView {
+        ShifterSettingsView(shifters: shifters).padding()
     }
     .background(Theme.background)
 }

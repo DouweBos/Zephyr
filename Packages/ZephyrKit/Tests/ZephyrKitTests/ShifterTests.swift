@@ -68,4 +68,31 @@ struct ShifterTests {
     #expect(ZwiftController.handshake == Data([0x52, 0x69, 0x64, 0x65, 0x4F, 0x6E]))
     #expect(ZwiftController.isHandshakeReply(Data([0x52, 0x69, 0x64, 0x65, 0x4F, 0x6E, 0x01, 0x03])))
   }
+
+  @Test func aPlayBuzzesWithAShortWave() {
+    // 12 12 0C 0A 0A | 08 side 10 00 | 22 count wave…, as the open implementations send it.
+    #expect([UInt8](ZwiftController.vibrate()) == [0x12, 0x12, 0x0C, 0x0A, 0x0A, 0x08, 0x02, 0x10, 0x00, 0x22, 0x04, 0x00, 0x64, 0x64, 0x00])
+    #expect([UInt8](ZwiftController.vibrate(wave: [10], side: .right)) == [0x12, 0x12, 0x09, 0x0A, 0x07, 0x08, 0x01, 0x10, 0x00, 0x22, 0x01, 0x0A])
+    #expect(ZwiftController.vibrate(wave: Array(repeating: 0, count: 20)).count == 5 + 6 + 15, "at most 15 strengths")
+  }
+
+  @Test func aKeyBindsBesideTheButtonsAndIsKept() throws {
+    var bindings = ShifterBindings.standard
+    #expect(bindings.keys.isEmpty, "no key does anything until bound")
+    bindings.bind(.shiftUp, toKey: .media(.volumeUp))
+    bindings.bind(.shiftDown, toKey: .key(0x51))
+    #expect(bindings.action(for: .media(.volumeUp)) == .shiftUp)
+    #expect(bindings.action(for: ControllerButton.rightShoulder) == .shiftUp, "the buttons still shift")
+    bindings.bind(.shiftUp, toKey: .key(0x52))
+    #expect(bindings.action(for: .media(.volumeUp)) == nil && bindings.key(for: .shiftUp) == .key(0x52), "one key per action")
+    bindings.bind(.lap, toKey: .key(0x52))
+    #expect(bindings.action(for: .key(0x52)) == .lap && bindings.key(for: .shiftUp) == nil, "a key does one thing")
+    let decoded = try JSONDecoder().decode(ShifterBindings.self, from: JSONEncoder().encode(bindings))
+    #expect(decoded == bindings)
+    // Bindings saved before keys existed still read.
+    let old = try JSONEncoder().encode(["actions": ShifterBindings.standard.actions])
+    #expect(try JSONDecoder().decode(ShifterBindings.self, from: old) == .standard)
+    #expect(ShifterKey.media(.volumeUp).title == "Volume up" && ShifterKey.key(0x04).title == "A" && ShifterKey.key(0x1E).title == "1")
+    #expect(ShifterKey.key(0x4E).title == "Page down" && ShifterKey.key(0x99).title == "Key 153")
+  }
 }

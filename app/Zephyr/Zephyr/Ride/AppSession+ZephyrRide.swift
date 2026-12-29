@@ -82,6 +82,7 @@ extension AppSession {
     func wire(_ ride: ZephyrRideSession) {
         ride.fan = fan
         ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
+        ride.onShift = { [shifters] up in shifters.zwift.buzz(up: up) }
         ride.gallery.store = galleryStore
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onCheckpoint = { [weak self] checkpoint in
