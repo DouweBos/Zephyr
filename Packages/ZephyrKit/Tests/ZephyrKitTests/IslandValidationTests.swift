@@ -59,7 +59,7 @@ struct IslandValidationTests {
 
   @Test func aRoadOutToSeaIsCaught() throws {
     var e = try IslandEditor.shipped()
-    try e.apply(.insertRoadPoint(road: "Mill Dyke", index: 0, x: -12.0, y: 4.0, radius: nil))
+    try e.apply(.insertRoadPoint(road: "Mill Dyke", index: 0, x: -23.5, y: 4.0, radius: nil))
     #expect(codes(e).contains("road-at-sea"))
   }
 
@@ -93,7 +93,7 @@ struct IslandValidationTests {
   @Test func aBridgeFromNowhereOrOntoLandIsCaught() throws {
     var e = try IslandEditor.shipped()
     var s = IslandEdit.BridgeSettings()
-    s.foot = [-5.0, -6.5]
+    s.foot = [-16.2, -8.8]
     try e.apply(.setBridge(island: "koppenberg", s))
     let found = codes(e)
     #expect(found.contains("island-on-land") && found.contains("bridge-length"))

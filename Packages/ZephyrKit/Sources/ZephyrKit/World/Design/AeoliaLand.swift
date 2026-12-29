@@ -13,7 +13,7 @@ nonisolated final class AeoliaLand: Sendable {
     static let count = forest + 1
   }
 
-  static let extent = (minX: -14_000.0, minY: -12_500.0, maxX: 13_500.0, maxY: 12_500.0)
+  static let extent = (minX: -25_000.0, minY: -12_500.0, maxX: 13_500.0, maxY: 12_500.0)
   static let step = 40.0
   static let seabed = -30.0
   static let seed: UInt64 = 0xAE0_11B

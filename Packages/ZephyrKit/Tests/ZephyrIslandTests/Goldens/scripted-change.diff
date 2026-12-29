@@ -1,14 +1,14 @@
-@@ -244,7 +244,8 @@
-     {"id": "east-cross", "name": "East Cross", "x": 8.3, "y": -1.0},
-     {"id": "lighthouse", "name": "Lighthouse Point", "x": 6.0, "y": -6.6},
-     {"id": "vintners-cross", "name": "Vintner's Cross", "x": 4.3, "y": -4.9},
--    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2}
-+    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2},
+@@ -286,7 +286,8 @@
+     {"id": "hook-sluice", "name": "Hook Sluice", "x": -16.5, "y": -9.3, "elevation": 7},
+     {"id": "west-hook", "name": "West Hook", "x": -21.85, "y": -8.95, "elevation": 7},
+     {"id": "north-hook", "name": "North Hook", "x": -21.75, "y": 4.6, "elevation": 7},
+-    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4}
++    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4},
 +    {"id": "hawthorn-farm", "name": "Hawthorn Farm", "x": -2.55, "y": 0.75}
    ],
    "roads": [
      {
-@@ -383,7 +384,7 @@
+@@ -425,7 +426,7 @@
        "name": "Ridgeway",
        "from": "hawthorn",
        "to": "beacon",
@@ -17,11 +17,10 @@
        "radius": 180,
        "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]]
      },
-@@ -553,6 +554,14 @@
-       "from": "fort-hill",
-       "to": "havenmouth",
-       "path": [[0.75, -7.85], [0.35, -8.1]],
-+      "radius": 80
+@@ -712,6 +713,14 @@
+       "path": [[-16.2, 3.9], [-15.3, 4.5], [-14.3, 5.1], [-13.2, 5.4], [-12, 5.45], [-11, 5.35]],
+       "radius": 160,
+       "wiggle": 8
 +    },
 +    {
 +      "name": "Farm Lane",
@@ -29,15 +28,16 @@
 +      "from": "hawthorn",
 +      "to": "hawthorn-farm",
 +      "path": [[-3, 0.55]],
-       "radius": 80
++      "radius": 80
      }
    ],
-@@ -601,7 +610,8 @@
-     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.5, -9.08], "heading": 1.9},
-     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.2, -9.15], "heading": 0.7},
-     {"kind": "boat", "name": "North Bay boat", "moored": [-0.9, 8.35], "heading": 2.0},
--    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4}
-+    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4},
+   "centres": [
+@@ -766,7 +775,8 @@
+     {"kind": "windmill", "name": "Newland mill", "point": [-16.25, -0.15], "heading": 3.1416},
+     {"kind": "windmill", "name": "Hook Sluice mill", "point": [-16.75, -9.05], "heading": 0},
+     {"kind": "windmill", "name": "Westgate mill", "point": [-21.7, -0.65], "heading": 0},
+-    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18}
++    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18},
 +    {"kind": "windmill", "name": "Hawthorn mill", "point": [-2.75, 0.95], "heading": 0}
    ],
    "bridges": [

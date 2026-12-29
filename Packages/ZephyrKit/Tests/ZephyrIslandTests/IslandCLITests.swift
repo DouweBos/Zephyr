@@ -85,7 +85,7 @@ struct IslandCLITests {
     let design = try T.scratchDesign()
     defer { try? FileManager.default.removeItem(at: design.deletingLastPathComponent()) }
     let routes = try DesignJSON(parsing: try T.run(["routes", "--design", design.path, "--compact"]).out)
-    #expect(routes.array?.count == 26)
+    #expect(routes.array?.count == 31)
     let road = try DesignJSON(parsing: try T.run(["show-road", "road=Chapel Wall", "--design", design.path, "--compact"]).out)
     #expect(road["segments"]?.array?.first?.string == "chapel-wall")
     let profile = try DesignJSON(parsing: try T.run(["profile", "route=harbour-crit", "step=50", "--design", design.path, "--compact"]).out)

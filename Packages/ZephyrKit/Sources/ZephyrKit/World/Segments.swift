@@ -70,10 +70,13 @@ nonisolated enum SegmentLayout {
     Plan(id: "mills-sprint", name: "Mills Sprint", kind: .sprint, road: "Mill Dyke", from: 0.657, to: 0.71, bothWays: true),
     Plan(id: "saltpans-sprint", name: "Saltpans Sprint", kind: .sprint, road: "Sluice Road", from: 0.235, to: 0.28),
     Plan(id: "north-bay-sprint", name: "North Bay Sprint", kind: .sprint, road: "Dune Road", from: 0.738, to: 0.765),
+    // The New Polder's dead-straight boulevard into Westgate.
+    Plan(id: "westgate-sprint", name: "Westgate Sprint", kind: .sprint, road: "Westgate Road", from: 0.85, to: 0.905, bothWays: true),
     Plan(id: "cobblers-wall", name: "Cobbler's Wall", kind: .climb, road: "Cobbler's Wall", from: 0.33, to: 0.53),
     Plan(id: "chapel-wall", name: "Chapel Wall", kind: .climb, road: "Chapel Wall", from: 0.6, to: 0.96),
     Plan(id: "fort-street", name: "Fort Street", kind: .climb, road: "Fort Street", from: 0.02, to: 0.4),
     Plan(id: "beacon-hill", name: "Beacon Hill", kind: .climb, road: "Beacon Road", from: 0.5, to: 0.98),
+    Plan(id: "isle-hill", name: "Isle Hill", kind: .climb, road: "Isle Hill", from: 0.09, to: 0.42),
     Plan(id: "col-du-vent-south", name: "Col du Vent, south side", kind: .climb, road: "Col du Vent, south side",
          from: 0.01, to: 0.99),
     Plan(id: "col-du-vent-north", name: "Col du Vent, north side", kind: .climb, road: "Col du Vent, north side",

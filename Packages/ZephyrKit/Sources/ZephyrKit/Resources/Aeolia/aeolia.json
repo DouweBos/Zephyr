@@ -1,7 +1,6 @@
 {
   "comment": "Aeolia as designed: spec/composites/aeolia-world-design.md. Kilometres, x east, y north; heights and widths in metres.",
   "coast": [
-    [-10.9, -5.6, "dyke"], [-11.05, -2.0, "dyke"], [-11.05, 2.0, "dyke"], [-10.95, 5.0, "dyke"],
     [-10.55, 6.1, "dune"], [-9.4, 7.05, "dune"], [-7.6, 7.85, "dune"], [-5.4, 8.35, "dune"], [-3.4, 8.6, "dune"],
     [-1.9, 8.7, "beach"], [-1.4, 8.5, "flat"], [-1.15, 8.15, "flat"], [-0.8, 8.12, "flat"], [-0.55, 8.45, "flat"],
     [-0.3, 8.85, "beach"], [0.6, 9.0, "beach"], [1.8, 9.25, "beach"], [3.2, 9.45, "cliff", 40],
@@ -11,10 +10,13 @@
     [9.3, -5.0, "cliff", 80], [8.3, -6.1, "cliff", 70], [7.3, -6.75, "cliff", 60], [6.75, -7.5, "cliff", 55],
     [6.1, -7.35, "cliff", 50], [5.0, -7.8, "cliff", 40], [3.6, -8.2, "cliff", 30], [2.3, -8.6, "cliff", 28],
     [1.7, -9.05, "cliff", 40], [1.35, -9.42, "cliff", 18], [1.05, -9.42, "flat"], [0.88, -9.2, "flat"],
-    [0.58, -8.95, "flat"], [0.26, -8.7, "flat"], [-0.15, -8.72, "flat"], [-0.4, -9.05, "beach"],
-    [-0.6, -9.38, "beach"], [-1.6, -9.3, "beach"], [-2.8, -9.1, "beach"], [-4.0, -8.8, "beach"],
-    [-5.0, -8.4, "flat"], [-6.0, -8.2, "flat"], [-7.2, -8.05, "flat"], [-8.4, -7.5, "flat"], [-9.6, -6.8, "dune"],
-    [-10.4, -6.2, "dyke"]
+    [0.58, -8.95, "flat"], [0.26, -8.7, "flat"], [-0.15, -8.72, "flat"], [-0.4, -9.05, "beach"], [-0.6, -9.38, "beach"],
+    [-1.6, -9.3, "beach"], [-2.8, -9.1, "beach"], [-4.0, -8.8, "beach"], [-5.0, -8.4, "flat"], [-6.0, -8.2, "flat"],
+    [-7.2, -8.05, "flat"], [-8.3, -8.7, "flat"], [-9.6, -9.3, "flat"], [-11, -9.6, "dyke"], [-14, -9.75, "dyke"],
+    [-17, -9.75, "dyke"], [-20, -9.65, "dyke"], [-22.35, -9.7, "dyke"], [-22.25, -7, "dyke"], [-22.3, -3, "dyke"],
+    [-22.3, 1, "dyke"], [-22.2, 4.4, "dyke"], [-21.6, 5.8, "beach"], [-20.4, 6.7, "cliff", 14],
+    [-19, 7.25, "cliff", 22], [-17.4, 7.5, "cliff", 26], [-15.7, 7.2, "beach"], [-14, 6.6, "dyke"],
+    [-12.4, 6.35, "dyke"], [-11.3, 6.2, "dyke"]
   ],
   "default": {"biome": "meadow", "base": 40, "relief": 35, "scale": 1.2, "forest": 0.12},
   "regions": [
@@ -59,8 +61,8 @@
       "scale": 0.4,
       "forest": 0,
       "polygon": [
-        [-10.4, -6.4], [-9.6, -7.4], [-8.4, -8.2], [-6.0, -8.8], [-4.2, -9.2], [-3.8, -7.4], [-4.4, -6.3],
-        [-6.0, -5.4], [-7.4, -5.3], [-9.2, -5.9]
+        [-10.4, -6.4], [-10, -9.9], [-8, -9.5], [-6.0, -8.8], [-4.2, -9.2], [-3.8, -7.4], [-4.4, -6.3], [-6.0, -5.4],
+        [-7.4, -5.3], [-9.2, -5.9]
       ]
     },
     {
@@ -129,6 +131,29 @@
       "scale": 1.5,
       "forest": 0.5,
       "polygon": [[3.4, 6.6], [4.6, 4.5], [6.4, 4.3], [8.4, 3.5], [10.3, 5.2], [9.8, 7.6], [7.0, 9.4], [3.6, 9.6]]
+    },
+    {
+      "name": "New Polder",
+      "biome": "polder",
+      "base": 1.5,
+      "relief": 0.2,
+      "scale": 0.8,
+      "forest": 0,
+      "weight": 1,
+      "polygon": [[-23, -10.4], [-23, 7.8], [-10.6, 6.9], [-11.6, 0.25], [-10.3, -6.5], [-9.6, -10.4]]
+    },
+    {
+      "name": "Old Isle",
+      "biome": "meadow",
+      "base": 18,
+      "relief": 34,
+      "scale": 0.6,
+      "forest": 0.28,
+      "weight": 4,
+      "polygon": [
+        [-20.6, 2.6], [-18.6, 1.7], [-15.6, 1.7], [-13.7, 2.7], [-13.3, 4.7], [-14.5, 6.5], [-17.2, 7.9], [-19.8, 7.4],
+        [-21.2, 5.4]
+      ]
     }
   ],
   "ridges": [
@@ -164,6 +189,16 @@
       "name": "North shoulder",
       "slope": 300,
       "line": [[0.4, 8.25, 110], [1.6, 8.45, 215], [3.0, 8.3, 335], [4.4, 7.95, 455], [5.6, 7.4, 570]]
+    },
+    {
+      "name": "Isle Hill",
+      "slope": 110,
+      "line": [[-17.6, 4, 40], [-18.15, 4.65, 72], [-18.6, 5.15, 96], [-19.4, 5.4, 80], [-20.3, 5.1, 45]]
+    },
+    {
+      "name": "Isle spine",
+      "slope": 80,
+      "line": [[-16.6, 5.6, 55], [-15.4, 4.9, 48], [-14.4, 4, 36]]
     }
   ],
   "flats": [
@@ -244,7 +279,14 @@
     {"id": "east-cross", "name": "East Cross", "x": 8.3, "y": -1.0},
     {"id": "lighthouse", "name": "Lighthouse Point", "x": 6.0, "y": -6.6},
     {"id": "vintners-cross", "name": "Vintner's Cross", "x": 4.3, "y": -4.9},
-    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2}
+    {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2},
+    {"id": "newland", "name": "Newland", "x": -16.5, "y": -0.4},
+    {"id": "westgate", "name": "Westgate", "x": -21.95, "y": -0.4, "elevation": 7},
+    {"id": "south-cross", "name": "South Cross", "x": -16.5, "y": -5},
+    {"id": "hook-sluice", "name": "Hook Sluice", "x": -16.5, "y": -9.3, "elevation": 7},
+    {"id": "west-hook", "name": "West Hook", "x": -21.85, "y": -8.95, "elevation": 7},
+    {"id": "north-hook", "name": "North Hook", "x": -21.75, "y": 4.6, "elevation": 7},
+    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4}
   ],
   "roads": [
     {
@@ -554,19 +596,138 @@
       "to": "havenmouth",
       "path": [[0.75, -7.85], [0.35, -8.1]],
       "radius": 80
+    },
+    {
+      "name": "Newland Road",
+      "class": "boulevard",
+      "from": "dyke-gate",
+      "to": "newland",
+      "path": [],
+      "radius": 30,
+      "lift": 0.8,
+      "reach": 6
+    },
+    {
+      "name": "Westgate Road",
+      "class": "boulevard",
+      "from": "newland",
+      "to": "westgate",
+      "path": [],
+      "radius": 30,
+      "lift": 0.8,
+      "reach": 6
+    },
+    {
+      "name": "Outer Dyke",
+      "class": "dyke",
+      "from": "westgate",
+      "to": "west-hook",
+      "path": [[-21.95, -4.6]],
+      "radius": 400,
+      "lift": 4.5,
+      "reach": 8
+    },
+    {
+      "name": "North Outer Dyke",
+      "class": "dyke",
+      "from": "westgate",
+      "to": "north-hook",
+      "path": [[-21.95, 2.6]],
+      "radius": 400,
+      "lift": 4.5,
+      "reach": 8
+    },
+    {
+      "name": "Hook Dyke",
+      "class": "dyke",
+      "from": "west-hook",
+      "to": "hook-sluice",
+      "path": [[-19.2, -9.25]],
+      "radius": 400,
+      "lift": 4.5,
+      "reach": 8
+    },
+    {
+      "name": "Marsh Dyke",
+      "class": "dyke",
+      "from": "hook-sluice",
+      "to": "saltpans",
+      "path": [[-13.5, -9.3], [-11, -9.15], [-9.6, -8.85], [-8.1, -8.3], [-6.6, -7.6]],
+      "radius": 300,
+      "lift": 3,
+      "reach": 8
+    },
+    {
+      "name": "South Cross Road",
+      "class": "country",
+      "from": "newland",
+      "to": "south-cross",
+      "path": [],
+      "radius": 26,
+      "lift": 0.8,
+      "reach": 6
+    },
+    {
+      "name": "Hook Road",
+      "class": "country",
+      "from": "south-cross",
+      "to": "hook-sluice",
+      "path": [],
+      "radius": 26,
+      "lift": 0.8,
+      "reach": 6
+    },
+    {
+      "name": "Sluice Way",
+      "class": "country",
+      "from": "sea-sluice",
+      "to": "south-cross",
+      "path": [],
+      "radius": 26,
+      "lift": 0.8,
+      "reach": 6
+    },
+    {
+      "name": "Isle Road",
+      "class": "lane",
+      "from": "newland",
+      "to": "isleby",
+      "path": [[-16.45, 0.5], [-16.15, 1.4], [-16.35, 2.2], [-16.8, 2.8]],
+      "radius": 140,
+      "wiggle": 8
+    },
+    {
+      "name": "Isle Hill",
+      "class": "lane",
+      "from": "isleby",
+      "to": "north-hook",
+      "path": [[-17.5, 3.9], [-18.1, 4.6], [-18.6, 5.15], [-19.3, 5.35], [-20.2, 5.1], [-21, 4.8]],
+      "radius": 130
+    },
+    {
+      "name": "Isle Lane",
+      "class": "lane",
+      "from": "isleby",
+      "to": "north-dyke",
+      "path": [[-16.2, 3.9], [-15.3, 4.5], [-14.3, 5.1], [-13.2, 5.4], [-12, 5.45], [-11, 5.35]],
+      "radius": 160,
+      "wiggle": 8
     }
   ],
   "centres": [
     ["market", "cobbles", 260], ["havenmouth", "cobbles", 220], ["windmill-corner", "bricks", 240],
     ["polder-cross", "bricks", 200], ["north-bay", "bricks", 180], ["vintners-cross", "cobbles", 160],
-    ["fort-hill", "cobbles", 180], ["hawthorn", "bricks", 150]
+    ["fort-hill", "cobbles", 180], ["hawthorn", "bricks", 150], ["newland", "bricks", 220], ["isleby", "cobbles", 150],
+    ["westgate", "bricks", 140]
   ],
   "towns": [
     ["havenmouth", "harbour"], ["quay", "harbour"], ["north-bay", "harbour"], ["market", "market"],
     ["windmill-corner", "village"], ["polder-cross", "village"], ["north-dyke", "village"], ["saltpans", "village"],
     ["vintners-cross", "village"], ["mere-end", "village"], ["hawthorn", "village"], ["fort-hill", "village"],
     ["east-cross", "hamlet"], ["ridge-foot", "hamlet"], ["east-bay", "hamlet"], ["chapel-hill", "hamlet"],
-    ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"]
+    ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"], ["newland", "village"], ["westgate", "village"],
+    ["isleby", "village"], ["hook-sluice", "hamlet"], ["south-cross", "hamlet"], ["west-hook", "hamlet"],
+    ["north-hook", "hamlet"]
   ],
   "streets": [
     {"road": "The Promenade", "from": 0.0, "to": 1.0, "side": -1, "kind": "harbour"},
@@ -601,7 +762,11 @@
     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.5, -9.08], "heading": 1.9},
     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.2, -9.15], "heading": 0.7},
     {"kind": "boat", "name": "North Bay boat", "moored": [-0.9, 8.35], "heading": 2.0},
-    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4}
+    {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4},
+    {"kind": "windmill", "name": "Newland mill", "point": [-16.25, -0.15], "heading": 3.1416},
+    {"kind": "windmill", "name": "Hook Sluice mill", "point": [-16.75, -9.05], "heading": 0},
+    {"kind": "windmill", "name": "Westgate mill", "point": [-21.7, -0.65], "heading": 0},
+    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18}
   ],
   "bridges": [
     {"island": "ventoux-bedoin", "bridgehead": "east-bay", "kind": "viaduct", "name": "Vent Viaduct", "foot": [13.6, 7.0], "heading": 20},
@@ -613,6 +778,13 @@
       "island": "stelvio-prato", "bridgehead": "north-bay", "kind": "girder", "name": "North Bay Bridge", "foot": [-1.2, 13.2],
       "heading": 90, "footElevation": 18
     },
-    {"island": "koppenberg", "bridgehead": "saltpans", "kind": "causeway", "name": "Saltpans Causeway", "foot": [-9.0, -10.6], "heading": -150}
+    {
+      "island": "koppenberg",
+      "bridgehead": "hook-sluice",
+      "kind": "causeway",
+      "name": "Hook Causeway",
+      "foot": [-19, -14.6],
+      "heading": -115
+    }
   ]
 }
