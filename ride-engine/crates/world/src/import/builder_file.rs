@@ -1,15 +1,16 @@
-//! The island file an imported route is kept in, and the climbs found on its road (ZephyrKit
-//! `IslandBuilder+File`, `ImportedClimbs`).
+//! The island file an imported route is kept in (ZephyrKit `IslandBuilder+File`); its climbs are found by
+//! `segments::detect`.
 
 use super::builder::{id, Bounds};
 use super::climb_names;
 use super::geo::GeoFrame;
-use super::gpx::{mean, GpxTrack};
+use super::gpx::GpxTrack;
 use super::map_features::{MapFeatures, Snapped};
 use super::source::ATTRIBUTION;
 use crate::climb_data::{ClimbFile, ClimbStats, CoverGrid, HeightGrid, Line, NamedClimb, Origin};
 use crate::road::{sample, RoadClass, RoadSample};
 use crate::route::{Climb, SPACING};
+use crate::segments::{detect, mean};
 use base64::Engine;
 use std::io::Write;
 
@@ -133,60 +134,4 @@ pub fn file(track: &GpxTrack, fallback: Option<&str>, frame: &GeoFrame, line: &S
         climbs: Some(named),
         drawn: None,
     }
-}
-
-/// A climb averages this grade or more over at least `MIN_LENGTH_M`, gaining `MIN_GAIN_M`, merged across
-/// flattenings shorter than `MERGE_M`.
-pub const MIN_GRADE: f64 = 0.03;
-pub const MIN_LENGTH_M: f64 = 500.0;
-pub const MIN_GAIN_M: f64 = 25.0;
-pub const MERGE_M: f64 = 200.0;
-/// A climb found on the world's road takes the map's name whose top lies within this of its own.
-pub const NAMED_TOP_M: f64 = 300.0;
-
-/// "Col du Tourmalet climb 2", or just the route's name for its only climb, where the map named none.
-pub fn climb_name(index: usize, count: usize, route: &str) -> String {
-    if count == 1 { route.to_string() } else { format!("{route} climb {}", index + 1) }
-}
-
-/// Climbs found on an imported road by its gradient.
-pub fn detect(samples: &[RoadSample]) -> Vec<Climb> {
-    if samples.len() <= 2 {
-        return vec![];
-    }
-    let grades = mean(&samples.windows(2).map(|w| (w[1].elevation_m - w[0].elevation_m) / SPACING).collect::<Vec<_>>(), 5);
-    let (mut runs, mut start): (Vec<(usize, usize)>, Option<usize>) = (vec![], None);
-    for (i, g) in grades.iter().copied().chain(std::iter::once(0.0)).enumerate() {
-        if g >= MIN_GRADE && start.is_none() {
-            start = Some(i);
-        }
-        if g < MIN_GRADE * 0.6 {
-            if let Some(s) = start.take() {
-                runs.push((s, i));
-            }
-        }
-    }
-    // Short flattenings don't end a climb.
-    let mut merged: Vec<(usize, usize)> = vec![];
-    for run in runs {
-        match merged.last_mut() {
-            Some(last) if (run.0 - last.1) as f64 * SPACING < MERGE_M && samples[run.0].elevation_m >= samples[last.0].elevation_m => {
-                last.1 = run.1
-            }
-            _ => merged.push(run),
-        }
-    }
-    merged
-        .into_iter()
-        .filter_map(|(s, e)| {
-            let e = e.min(samples.len() - 1);
-            let length = (e as f64 - s as f64) * SPACING;
-            let gain = samples[e].elevation_m - samples[s].elevation_m;
-            if length < MIN_LENGTH_M || gain < MIN_GAIN_M || gain / length < MIN_GRADE {
-                return None;
-            }
-            let steepest = grades[s..e.min(grades.len()).max(s)].iter().copied().reduce(|m, g| if g > m { g } else { m }).unwrap_or(0.0);
-            Some(Climb { start_m: s as f64 * SPACING, length_m: length, average_grade: gain / length, max_grade: steepest })
-        })
-        .collect()
 }

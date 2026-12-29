@@ -3,6 +3,7 @@
 
 use super::geo::GeoFrame;
 use super::xml;
+pub use crate::segments::mean;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GpxError {
@@ -162,31 +163,6 @@ pub fn filled(heights: &[Option<f64>]) -> Vec<f64> {
                 last = *h;
             }
             last
-        })
-        .collect()
-}
-
-/// A centred running mean, the ends held.
-pub fn mean(v: &[f64], radius: i64) -> Vec<f64> {
-    if v.len() <= 1 || radius <= 0 {
-        return v.to_vec();
-    }
-    let n = v.len() as i64;
-    let mut prefix = vec![0.0];
-    for x in v {
-        prefix.push(prefix[prefix.len() - 1] + x);
-    }
-    (0..n)
-        .map(|i| {
-            let (a, b) = (i - radius, i + radius);
-            let mut sum = prefix[(b + 1).min(n) as usize] - prefix[a.max(0) as usize];
-            if a < 0 {
-                sum += (-a) as f64 * v[0];
-            }
-            if b >= n {
-                sum += (b - n + 1) as f64 * v[v.len() - 1];
-            }
-            sum / (2 * radius + 1) as f64
         })
         .collect()
 }

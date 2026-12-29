@@ -101,6 +101,20 @@ struct WorldGoldenTests {
     try WorldGolden.check("routes", ["routes": routes])
   }
 
+  @Test func signs() throws {
+    var boards: [String: Any] = [:], wind: [String: Any] = [:]
+    for route in RouteLibrary.all {
+      boards[route.id] = stride(from: 0.0, to: route.lengthM, by: 250).map { d -> Any in
+        guard let k = route.climbKilometre(at: d) else { return NSNull() }
+        return [k.startM, k.endM, Double(k.kmToGo), k.grade]
+      }
+      wind[route.id] = route.points.indices.filter { $0 % 50 == 0 }.map { i in
+        SummitWind.extra(x: route.points[i].x, y: route.points[i].y, elevationM: route.points[i].elevationM, map: WorldGolden.map)
+      }
+    }
+    try WorldGolden.check("signs", ["boards": boards, "wind": wind])
+  }
+
   @Test func features() throws {
     let map = WorldGolden.map
     let segments: [[String: Any]] = map.segments.map {

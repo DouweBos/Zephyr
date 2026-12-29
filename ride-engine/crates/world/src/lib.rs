@@ -5,6 +5,7 @@
 pub mod banks;
 pub mod climb_data;
 pub mod climb_island;
+pub mod climb_signs;
 pub mod design;
 pub mod hairpins;
 pub mod import;

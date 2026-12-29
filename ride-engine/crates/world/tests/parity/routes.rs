@@ -68,3 +68,38 @@ fn route_library() {
     }
     d.finish();
 }
+
+#[test]
+fn climb_signs() {
+    let map = map();
+    let mut routes = route_library::aeolia(map);
+    routes.extend(route_library::climbs(map));
+    let g = golden("signs");
+    let mut d = Diffs::default();
+    for r in &routes {
+        let boards = g["boards"][&r.id].as_array().unwrap();
+        let mut k = 0;
+        let mut dist = 0.0;
+        while dist < r.length_m() {
+            let at = || format!("{} at {dist}", r.id);
+            match (r.climb_kilometre(dist), boards.get(k).and_then(|b| b.as_array())) {
+                (Some(o), Some(t)) => {
+                    d.num("board start", M, o.start_m, f(&t[0]), at);
+                    d.num("board end", M, o.end_m, f(&t[1]), at);
+                    d.num("board km", M, o.km_to_go as f64, f(&t[2]), at);
+                    d.num("board grade", M, o.grade, f(&t[3]), at);
+                }
+                (o, t) => d.eq("board", o.is_some(), t.is_some(), at),
+            }
+            k += 1;
+            dist += 250.0;
+        }
+        d.eq("board count", k, boards.len(), || r.id.clone());
+        let wind = g["wind"][&r.id].as_array().unwrap();
+        for (i, p) in r.points.iter().enumerate().filter(|(i, _)| i % 50 == 0) {
+            let ours = world::climb_signs::summit_wind(p.x, p.y, p.elevation_m, map);
+            d.num("summit wind", M, ours, f(&wind[i / 50]), || format!("{} point {i}", r.id));
+        }
+    }
+    d.finish();
+}
