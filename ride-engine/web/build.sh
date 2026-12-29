@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds the engine for the browser into web/pkg. Serve web/ (with recordings/ beside index.html) over http.
+# Builds the engine for the browser into web/pkg. Serve web/ (with recordings/ beside index.html, and assets/ linked
+# to Zephyr World's world/assets to dress the world) over http.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"

@@ -1,0 +1,134 @@
+//! Zephyr World's model files: glTF binaries (meshes, material names, skins, animations), their textures and JSON
+//! sidecars, read from bytes so the browser can hand in what it fetched; natively a directory stands in for the fetches.
+
+mod gltf_model;
+mod image_data;
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+pub use gltf_model::{Animation, Channel, Model, Node, Primitive, Property, Skin};
+pub use image_data::Image;
+pub use serde_json::Value as Json;
+
+#[derive(Debug)]
+pub struct Error(pub String);
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The files the ride renderer dresses the world with, relative to Zephyr World's `world/assets`: what the browser
+/// fetches before a ride streams in.
+pub const FILES: &[&str] = &[
+    "generated/trees/broadleaf_0.glb",
+    "generated/trees/broadleaf_0_mid.glb",
+    "generated/trees/broadleaf_1.glb",
+    "generated/trees/broadleaf_1_mid.glb",
+    "generated/trees/broadleaf_2.glb",
+    "generated/trees/broadleaf_2_mid.glb",
+    "generated/trees/poplar_0.glb",
+    "generated/trees/poplar_0_mid.glb",
+    "generated/trees/poplar_1.glb",
+    "generated/trees/poplar_1_mid.glb",
+    "generated/trees/shrub_0.glb",
+    "generated/trees/shrub_0_mid.glb",
+    "generated/trees/shrub_1.glb",
+    "generated/trees/shrub_1_mid.glb",
+    "generated/trees/conifer_0.glb",
+    "generated/trees/conifer_0_mid.glb",
+    "generated/trees/conifer_1.glb",
+    "generated/trees/conifer_1_mid.glb",
+    "generated/foliage/broadleaf_color.webp",
+    "generated/foliage/conifer_color.webp",
+    "generated/rider/bodies.json",
+    "generated/rider/skins.json",
+    "generated/rider/rider_0.glb",
+    "generated/rider/rider_1.glb",
+    "generated/rider/rider_2.glb",
+    "generated/rider/rider_3.glb",
+    "generated/rider/face_0.png",
+    "generated/rider/face_1.png",
+    "generated/rider/face_2.png",
+    "generated/rider/face_3.png",
+    "generated/rider/skin_young_caucasian_male.jpg",
+    "generated/rider/skin_young_asian_male.jpg",
+    "generated/rider/skin_middleage_african_male.jpg",
+    "generated/rider/skin_young_caucasian_female.jpg",
+    "generated/rider/skin_young_african_female.jpg",
+    "generated/rider/hair_short01.png",
+    "generated/rider/hair_short02.png",
+    "generated/rider/hair_short04.png",
+    "generated/rider/hair_ponytail01.png",
+    "generated/rider/brows_eyebrow001.png",
+    "generated/rider/brows_eyebrow003.png",
+    "generated/rider/brows_eyebrow006.png",
+    "generated/rider/brows_eyebrow009.png",
+    "generated/bike/frame.glb",
+    "generated/bike/wheel_rear.glb",
+    "generated/bike/wheel_rear_30.glb",
+    "generated/bike/wheel_rear_80.glb",
+    "generated/bike/wheel_front.glb",
+    "generated/bike/wheel_front_30.glb",
+    "generated/bike/wheel_front_80.glb",
+    "generated/bike/crank.glb",
+    "generated/bike/pedal.glb",
+    "generated/bike/shoe.glb",
+];
+
+/// Asset files by their path under `world/assets`: handed in as bytes, or read from a directory on demand.
+#[derive(Default)]
+pub struct Library {
+    files: HashMap<String, Vec<u8>>,
+    root: Option<PathBuf>,
+}
+
+impl Library {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Reads files from `root` (Zephyr World's `world/assets`) as they're asked for.
+    pub fn from_dir(root: impl Into<PathBuf>) -> Self {
+        Self { files: HashMap::new(), root: Some(root.into()) }
+    }
+
+    pub fn insert(&mut self, name: &str, bytes: Vec<u8>) {
+        self.files.insert(name.trim_start_matches('/').to_string(), bytes);
+    }
+
+    pub fn get(&self, name: &str) -> Option<Cow<'_, [u8]>> {
+        if let Some(bytes) = self.files.get(name) {
+            return Some(Cow::Borrowed(bytes));
+        }
+        let root = self.root.as_ref()?;
+        std::fs::read(root.join(name)).ok().map(Cow::Owned)
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.files.contains_key(name) || self.root.as_ref().is_some_and(|r| r.join(name).is_file())
+    }
+
+    pub fn model(&self, name: &str) -> Option<Model> {
+        let bytes = self.get(name)?;
+        Model::from_bytes(&bytes).map_err(|e| log::warn!("{name}: {e}")).ok()
+    }
+
+    /// An image, halved until neither side exceeds `max_side`.
+    pub fn image(&self, name: &str, max_side: u32) -> Option<Image> {
+        let bytes = self.get(name)?;
+        Image::decode(&bytes, max_side).map_err(|e| log::warn!("{name}: {e}")).ok()
+    }
+
+    pub fn json(&self, name: &str) -> Option<Json> {
+        serde_json::from_slice(&self.get(name)?).ok()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -6,6 +6,7 @@ mod resolution;
 pub use resolution::DynamicResolution;
 use render::{Renderer, Scene};
 
+pub use assets;
 pub use render;
 pub use zwl;
 
@@ -30,6 +31,8 @@ pub struct Engine {
     pub backend: wgpu::Backend,
     /// Messages the stream sent that failed to decode, kept for the front end to report.
     pub errors: Vec<String>,
+    /// Zephyr World's asset files handed in so far, until `dress` gives them to the scene.
+    assets: assets::Library,
 }
 
 impl Engine {
@@ -80,9 +83,20 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![] })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new() })
     }
 
+
+    /// One of Zephyr World's asset files (a path from `assets::FILES`), as the front end fetched it.
+    pub fn load_asset(&mut self, name: &str, bytes: Vec<u8>) {
+        self.assets.insert(name, bytes);
+    }
+
+    /// Dresses what streams in from now on with the asset files loaded so far.
+    pub fn dress(&mut self) {
+        let library = std::mem::take(&mut self.assets);
+        self.scene.set_assets(&self.device, &self.queue, library);
+    }
 
     /// Feeds stream bytes as they arrive; whole messages apply at once.
     pub fn feed(&mut self, bytes: &[u8]) {

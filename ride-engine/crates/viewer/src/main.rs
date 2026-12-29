@@ -1,6 +1,6 @@
 //! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
 //!
-//!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl]
+//!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>] [--standing s] [--sprint s]
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -12,11 +12,15 @@ struct Args {
     out: PathBuf,
     size: (u32, u32),
     gl: bool,
+    /// Zephyr World's assets, to dress the scene with its trees and riders.
+    assets: Option<PathBuf>,
+    /// Every dressed rider held out of the saddle and sprinting by these, 0 to 1.
+    pose: Option<(f32, f32)>,
 }
 
 fn args() -> Result<Args, String> {
     let mut rest = std::env::args().skip(1);
-    let (mut positional, mut size, mut gl) = (Vec::new(), (1920, 1080), false);
+    let (mut positional, mut size, mut gl, mut assets, mut pose) = (Vec::new(), (1920, 1080), false, None, None::<(f32, f32)>);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -25,12 +29,18 @@ fn args() -> Result<Args, String> {
                 size = (w.parse().map_err(|_| "bad width")?, h.parse().map_err(|_| "bad height")?);
             }
             "--gl" => gl = true,
+            "--standing" | "--sprint" => {
+                let v: f32 = rest.next().and_then(|v| v.parse().ok()).ok_or("--standing and --sprint need 0 to 1")?;
+                let p = pose.get_or_insert((0.0, 0.0));
+                if arg == "--standing" { p.0 = v } else { p.1 = v }
+            }
+            "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
     let [recording, out] = <[PathBuf; 2]>::try_from(positional)
         .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl]")?;
-    Ok(Args { recording, out, size, gl })
+    Ok(Args { recording, out, size, gl, assets, pose })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -53,6 +63,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut reader = zwl::Reader::new();
     reader.feed(&bytes);
     let mut scene = render::Scene::default();
+    scene.pose_override = args.pose;
+    if let Some(dir) = &args.assets {
+        scene.set_assets(&device, &queue, assets::Library::from_dir(dir));
+    }
     let mut count = 0;
     while let Some(message) = reader.next() {
         scene.apply(&device, &queue, message?);

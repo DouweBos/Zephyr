@@ -4,6 +4,7 @@
 //! resolve that upsamples to the output (TAAU), bloom, then exposure, ACES and Zephyr World's grade.
 
 mod ao;
+pub mod dressing;
 pub mod mesh;
 mod post;
 pub mod scene;
@@ -112,6 +113,8 @@ pub struct Renderer {
     land: Land,
     post: post::Post,
     ao: ao::Ao,
+    /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
+    dressing: Option<dressing::Pass>,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -287,6 +290,7 @@ impl Renderer {
             land,
             post: post::Post::new(device, queue, format),
             ao: ao::Ao::new(device),
+            dressing: None,
             targets: None,
             frame: 0,
             current: 0,
@@ -398,6 +402,10 @@ impl Renderer {
             ao::Ao::clear(&mut encoder, &t.ao.view);
             t.fresh = false;
         }
+        if let (None, Some(d)) = (&self.dressing, &scene.dressing) {
+            let common = include_str!("shaders/common.wgsl");
+            self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
+        }
         let draws = draws(scene, &self.identity);
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
@@ -417,6 +425,9 @@ impl Renderer {
             pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
             for d in draws.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
                 d.issue(&mut pass);
+            }
+            if let Some(dressing) = &self.dressing {
+                dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
         }
 
@@ -454,6 +465,9 @@ impl Renderer {
                     pass.set_pipeline(pipeline);
                 }
                 d.issue(&mut pass);
+            }
+            if let Some(dressing) = &self.dressing {
+                dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
             }
         }
 

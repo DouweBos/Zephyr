@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
+use crate::dressing::{DressedRider, Dressing, TreeGroup};
 use crate::mesh::{part_paint, GpuMesh, Instance, Material};
 
 pub struct Model {
@@ -22,6 +23,8 @@ pub struct Tile {
     pub key: zwl::TileKey,
     pub surfaces: Vec<GpuMesh>,
     pub groups: Vec<Group>,
+    /// Zephyr World's trees standing in for the app's, when its assets are there.
+    pub trees: Vec<TreeGroup>,
 }
 
 pub struct RiderPiece {
@@ -31,6 +34,8 @@ pub struct RiderPiece {
 
 pub struct Rider {
     pub pieces: Vec<RiderPiece>,
+    /// Zephyr World's skinned body, when its assets are there.
+    pub dressed: Option<DressedRider>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -62,6 +67,10 @@ pub struct Scene {
     pub focus: Vec3,
     /// Bumped whenever tiles or models change, so callers know a frame differs.
     pub revision: u64,
+    /// Zephyr World's models dressing the scene in place of the app's (`set_assets`).
+    pub dressing: Option<Dressing>,
+    /// Holds every dressed rider this far out of the saddle and sprinting (Zephyr World's --standing and --sprint).
+    pub pose_override: Option<(f32, f32)>,
 }
 
 impl Default for Scene {
@@ -78,6 +87,8 @@ impl Default for Scene {
             land_cover: None,
             land_revision: 0,
             revision: 0,
+            dressing: None,
+            pose_override: None,
         }
     }
 }
@@ -96,6 +107,11 @@ fn srgb8(c: [f32; 3]) -> [u8; 3] {
 }
 
 impl Scene {
+    /// Dresses what streams in from now on with Zephyr World's models (its `world/assets`).
+    pub fn set_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, library: assets::Library) {
+        self.dressing = Some(Dressing::new(device, queue, library));
+    }
+
     pub fn apply(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, message: zwl::Message) {
         match message {
             zwl::Message::Hello(h) => {
@@ -133,15 +149,29 @@ impl Scene {
                 let toward = Vec3::from(if a.key_is_moon { a.moon } else { a.sun });
                 self.sun = toward.normalize_or(self.sun);
             }
+            zwl::Message::Other(8, payload) => {
+                if let Some(d) = &mut self.dressing {
+                    d.look(&payload);
+                }
+            }
             _ => {}
         }
     }
 
-    fn add_tile(&mut self, device: &wgpu::Device, t: zwl::Tile) {
+    fn add_tile(&mut self, device: &wgpu::Device, mut t: zwl::Tile) {
         let mut surfaces = Vec::new();
         surfaces.extend(GpuMesh::new(device, &t.terrain, [255, 255, 255], Material::Terrain));
         surfaces.extend(GpuMesh::new(device, &t.road, [92, 92, 96], Material::Road));
         surfaces.extend(GpuMesh::new(device, &t.water, [255, 255, 255], Material::Water));
+        let models = &self.models;
+        let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| {
+            d.take_trees(device, &mut t.instances, |key| {
+                let parts = &models.get(&key)?.parts;
+                let lo = parts.iter().fold(Vec3::MAX, |a, p| a.min(Vec3::from(p.min)));
+                let hi = parts.iter().fold(Vec3::MIN, |a, p| a.max(Vec3::from(p.max)));
+                (!parts.is_empty()).then_some((lo, hi))
+            })
+        });
         let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();
         for i in &t.instances {
             by_model.entry((i.kind, i.variant)).or_default().push(Instance { model: i.transform.to_cols() });
@@ -151,23 +181,38 @@ impl Scene {
             .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
             .collect();
         groups.sort_by_key(|g| g.model);
-        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups });
+        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees });
     }
 
     fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {
-        let pieces = r
+        let dressed = self.dressing.as_mut().and_then(|d| d.dress(device, &r));
+        let mut pieces: Vec<RiderPiece> = r
             .pieces
             .iter()
-            .map(|parts| RiderPiece {
-                parts: parts.iter().filter_map(|s| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Rider)).collect(),
+            .enumerate()
+            .map(|(k, parts)| RiderPiece {
+                parts: parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| dressed.as_ref().is_none_or(|(_, keep, _)| keep[k][*i]))
+                    .filter_map(|(_, s)| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Rider))
+                    .collect(),
                 instance: instance_buffer(device, &[Instance::IDENTITY], true),
             })
             .collect();
+        let dressed = dressed.map(|(body, _, bike)| {
+            for (piece, mesh) in bike {
+                if let Some(p) = pieces.get_mut(piece) {
+                    p.parts.push(mesh);
+                }
+            }
+            body
+        });
         let index = r.index as usize;
         if self.riders.len() <= index {
             self.riders.resize_with(index + 1, || None);
         }
-        self.riders[index] = Some(Rider { pieces });
+        self.riders[index] = Some(Rider { pieces, dressed });
     }
 
     fn frame(&mut self, queue: &wgpu::Queue, f: &zwl::Frame) {
@@ -175,10 +220,15 @@ impl Scene {
         if let Some(piece) = f.riders.first().and_then(|r| r.pieces.first()) {
             self.focus = Vec3::from(piece.origin);
         }
-        for (rider, placed) in self.riders.iter().zip(&f.riders) {
+        for (rider, placed) in self.riders.iter_mut().zip(&f.riders) {
             let Some(rider) = rider else { continue };
-            for (piece, at) in rider.pieces.iter().zip(&placed.pieces) {
-                queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: at.to_cols() }));
+            let mut at: Vec<Mat4> = placed.pieces.iter().map(|t| Mat4::from_cols_array_2d(&t.to_cols())).collect();
+            if let Some(body) = &mut rider.dressed {
+                let (standing, sprint) = self.pose_override.unwrap_or((placed.standing, placed.sprint));
+                body.pose(queue, &mut at, standing.max(sprint), sprint);
+            }
+            for (piece, m) in rider.pieces.iter().zip(&at) {
+                queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: m.to_cols_array_2d() }));
             }
         }
     }
