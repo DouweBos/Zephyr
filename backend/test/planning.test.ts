@@ -55,7 +55,7 @@ describe("planning api", () => {
   it("lists what changed after a cursor, per rider", async () => {
     const svc = makeService();
     const a = svc.token("a");
-    await svc.call("POST", "/api/checkins", { token: a, body: { date: "2026-12-29", answers: { legs: 3 } } });
+    await svc.call("POST", "/api/checkins", { token: a, body: { date: "2026-12-29", answers: { feeling: 3 } } });
     await svc.call("PATCH", "/api/profile", { token: a, body: { fields: { ftp: { value: 250, updatedAt: 1 } } } });
     await svc.call("POST", "/api/checkins", { token: svc.token("b"), body: { date: "2026-12-29", answers: {} } });
     const all = await svc.call("GET", "/api/changes?since=0", { token: a });
@@ -63,14 +63,5 @@ describe("planning api", () => {
     const later = await svc.call("GET", `/api/changes?since=${all.json.changes[0].seq}`, { token: a });
     expect(later.json.changes.map((c: { kind: string }) => c.kind)).toEqual(["profile"]);
     expect(later.json.cursor).toBe(all.json.cursor);
-  });
-
-  it("answers 501 where the engine isn't ported yet", async () => {
-    const svc = makeService();
-    const token = svc.token();
-    for (const [method, path] of [["GET", "/api/today"], ["GET", "/api/progress"], ["POST", "/api/onboarding"]] as const) {
-      expect((await svc.call(method, path, { token, body: method === "POST" ? {} : undefined })).status).toBe(501);
-    }
-    expect((await svc.call("GET", "/api/sample-plans")).status).toBe(501);
   });
 });

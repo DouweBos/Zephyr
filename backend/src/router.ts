@@ -26,12 +26,15 @@ import {
   getPlan,
   getProfile,
   listActivities,
-  notImplemented,
   patchProfile,
   postCheckin,
+  postOnboarding,
   postPlanOps,
   putHealthDays,
+  putStrength,
 } from "./planning/routes";
+import { getAchievements, getProgress, getSamplePlans, getToday } from "./planning/views";
+import { deleteWorkout, getWorkout, importWorkoutFile, listWorkouts, previewDraft, putWorkout } from "./planning/workouts";
 import { getSync, putSync } from "./sync";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -52,26 +55,27 @@ const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/config$/, handler: config, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/catalog$/, handler: getCatalog, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
-  // The planning model (spec/composites/backend.md); 501 where the engine isn't ported yet.
-  { method: "GET", pattern: /^\/api\/sample-plans$/, handler: notImplemented, auth: false, ipLimit: PUBLIC },
+  // The planning model on the engine (spec/composites/backend.md).
+  { method: "GET", pattern: /^\/api\/sample-plans$/, handler: getSamplePlans, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/profile$/, handler: getProfile, auth: true },
   { method: "PATCH", pattern: /^\/api\/profile$/, handler: patchProfile, auth: true },
-  { method: "POST", pattern: /^\/api\/onboarding$/, handler: notImplemented, auth: true },
+  { method: "POST", pattern: /^\/api\/onboarding$/, handler: postOnboarding, auth: true },
   { method: "GET", pattern: /^\/api\/plan$/, handler: getPlan, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/ops$/, handler: postPlanOps, auth: true },
-  { method: "GET", pattern: /^\/api\/today$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/today$/, handler: getToday, auth: true },
   { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
-  { method: "GET", pattern: /^\/api\/progress$/, handler: notImplemented, auth: true },
-  { method: "GET", pattern: /^\/api\/achievements$/, handler: notImplemented, auth: true },
+  { method: "GET", pattern: /^\/api\/progress$/, handler: getProgress, auth: true },
+  { method: "GET", pattern: /^\/api\/achievements$/, handler: getAchievements, auth: true },
   { method: "GET", pattern: /^\/api\/activities$/, handler: listActivities, auth: true },
   { method: "GET", pattern: /^\/api\/activities\/([^/]+)$/, handler: getActivity, auth: true },
   { method: "DELETE", pattern: /^\/api\/activities\/([^/]+)$/, handler: deleteActivity, auth: true },
-  { method: "PUT", pattern: /^\/api\/strength\/([^/]+)$/, handler: notImplemented, auth: true },
-  { method: "POST", pattern: /^\/api\/workouts\/import$/, handler: notImplemented, auth: true },
-  { method: "POST", pattern: /^\/api\/workouts\/preview$/, handler: notImplemented, auth: true },
-  { method: "GET", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
-  { method: "PUT", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
-  { method: "DELETE", pattern: /^\/api\/workouts\/([^/]+)$/, handler: notImplemented, auth: true },
+  { method: "PUT", pattern: /^\/api\/strength\/([^/]+)$/, handler: putStrength, auth: true },
+  { method: "POST", pattern: /^\/api\/workouts\/import$/, handler: importWorkoutFile, auth: true },
+  { method: "POST", pattern: /^\/api\/workouts\/preview$/, handler: previewDraft, auth: true },
+  { method: "GET", pattern: /^\/api\/workouts$/, handler: listWorkouts, auth: true },
+  { method: "GET", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: getWorkout, auth: true },
+  { method: "PUT", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: putWorkout, auth: true },
+  { method: "DELETE", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: deleteWorkout, auth: true },
   { method: "PUT", pattern: /^\/api\/health\/days$/, handler: putHealthDays, auth: true },
   { method: "GET", pattern: /^\/api\/changes$/, handler: getChanges, auth: true },
   // Retires when the Apple apps switch to the routes above.

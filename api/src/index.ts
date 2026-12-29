@@ -51,12 +51,14 @@ export const PlanOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("swap"), sessionId: z.string(), option: z.string() }),
   z.object({ kind: z.literal("undoSwap"), sessionId: z.string() }),
   z.object({ kind: z.literal("anotherLikeThis"), sessionId: z.string() }),
-  z.object({ kind: z.literal("ease"), days: z.number().int().positive() }),
+  z.object({ kind: z.literal("ease") }),
   z.object({ kind: z.literal("makeLonger"), sessionId: z.string() }),
   z.object({ kind: z.literal("moveForReadiness"), sessionId: z.string() }),
   z.object({ kind: z.literal("skip"), sessionId: z.string() }),
-  z.object({ kind: z.literal("break"), from: Day, to: Day }),
-  z.object({ kind: z.literal("shape"), shape: z.record(z.string(), z.unknown()) }),
+  z.object({ kind: z.literal("break"), reason: z.enum(["sick", "injured", "travelling"]) }),
+  z.object({ kind: z.literal("endBreak") }),
+  /** The engine's TrainingBias (nudges per focus); null clears it. */
+  z.object({ kind: z.literal("shape"), bias: z.object({ nudges: z.record(z.string(), z.unknown()) }).nullable() }),
   z.object({ kind: z.literal("replanFromRides") }),
   z.object({ kind: z.literal("swapForCustom"), sessionId: z.string(), workoutId: z.string() }),
 ]);
@@ -76,11 +78,12 @@ export const PlanOpResult = z.union([
 ]);
 export type PlanOpResult = z.infer<typeof PlanOpResult>;
 
-export const Checkin = z.object({
-  date: Day,
-  /** The morning check-in's answers. */
-  answers: z.record(z.string(), z.unknown()),
+/** The morning check-in: feeling 1 (awful) to 5 (great), soreness 1 (not sore) to 4 (very sore). */
+export const CheckinAnswers = z.object({
+  feeling: z.number().int().min(1).max(5).optional(),
+  soreness: z.number().int().min(1).max(4).optional(),
 });
+export const Checkin = z.object({ date: Day, answers: CheckinAnswers });
 export type Checkin = z.infer<typeof Checkin>;
 
 /** One iPhone day reduced to its summary; raw Health samples never leave the phone. */
@@ -108,3 +111,63 @@ export const Activity = z.object({
 });
 export type Activity = z.infer<typeof Activity>;
 export const Activities = z.object({ activities: z.array(Activity) });
+
+/** Onboarding: the engine's AthleteProfile fields the rider set (defaults fill the rest), where they train and their time zone. */
+export const Onboarding = z.object({
+  profile: z
+    .object({
+      name: z.string().max(100),
+      focus: z.enum(["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"]),
+      weeklyHours: z.number().min(1).max(30),
+      availability: z.record(z.enum(["1", "2", "3", "4", "5", "6", "7"]), z.number().int().min(0).max(600)),
+      equipment: z.enum(["gym", "home", "none"]),
+      hasSmartTrainer: z.boolean(),
+      weightKg: z.number().min(30).max(200),
+      sex: z.enum(["female", "male"]),
+      ftpOverride: z.number().min(50).max(600),
+      maxHeartRate: z.number().min(100).max(230),
+      restingHeartRate: z.number().min(25).max(110),
+      strengthPerWeek: z.number().int().min(0).max(4),
+    })
+    .partial()
+    .catchall(z.unknown()),
+  timeZone: z.string().min(1).max(64),
+  trainingArea: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
+});
+export type Onboarding = z.infer<typeof Onboarding>;
+
+/** A strength session as logged (the engine's StrengthLog), and the planned session it was, if any. */
+export const StrengthUpload = z.object({
+  log: z.object({
+    templateID: z.string(),
+    performedAt: z.iso.datetime(),
+    durationMinutes: z.number().int().nonnegative(),
+    exercises: z.array(z.object({
+      exerciseID: z.string(),
+      sets: z.array(z.object({ id: z.string(), reps: z.number(), weightKg: z.number(), rpe: z.number().optional(), completed: z.boolean() })),
+    })),
+    notes: z.string().max(5_000),
+    sessionRPE: z.number().min(1).max(10).optional(),
+  }),
+  sessionId: z.string().optional(),
+});
+export type StrengthUpload = z.infer<typeof StrengthUpload>;
+
+/** A workout from the builder, in workout notation. */
+export const CustomWorkoutBody = z.object({
+  name: z.string().min(1).max(200),
+  notation: z.string().min(1).max(20_000),
+  notes: z.string().max(5_000).default(""),
+});
+export const CustomWorkout = CustomWorkoutBody.extend({ id: z.string(), updatedAt: z.string() });
+export type CustomWorkout = z.infer<typeof CustomWorkout>;
+export const CustomWorkouts = z.object({ workouts: z.array(CustomWorkout) });
+
+export const WorkoutPreviewRequest = z.object({
+  name: z.string().max(200).default("Draft"),
+  notation: z.string().min(1).max(20_000),
+  variant: z.enum(["indoor", "outdoor"]).default("indoor"),
+});
+
+export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);
+export type ProgressRange = z.infer<typeof ProgressRange>;
