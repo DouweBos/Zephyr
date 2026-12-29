@@ -42,7 +42,7 @@ id = "3512dea65a164db18ba228ae94b54c36"
 [vars]
 ZEPHYR_ORIGIN = "https://zephyr.houwert.dev"
 APP_REDIRECT_SCHEME = "zephyr"
-CLERK_PUBLISHABLE_KEY = "pk_test_cmVhZHktc3VuZmlzaC01OTQ2LmNsZXJrLmFjY291bnRzLmRldiQ"
+CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsuemVwaHlyLmhvdXdlcnQuZGV2JA"
 STRAVA_CLIENT_ID = ""
 GARMIN_CLIENT_ID = ""
 ZWIFT_CLIENT_ID = ""
