@@ -33,6 +33,33 @@ struct RideCameraTests {
         #expect(scene.linkFrame.view == .firstPerson && scene.linkFrame.fieldOfView == RideCameraRig.eyeFieldOfView)
     }
 
+    /// JOIN's framing: behind and over the rider, tipped down so the horizon sits about a third of the way down and the
+    /// rider stands whole in the bottom half; up a climb the frame tips up with the road.
+    @Test func theChaseCameraFramesTheRoadFromBehindAndAbove() throws {
+        let polder = try #require(RouteLibrary.route(id: "polder-loop"))
+        let scene = WorldScene()
+        scene.update(route: polder, distance: 3000, cadence: 85, speed: 8, dt: 1)
+        let bike = scene.avatar.root.position(relativeTo: nil), at = eye(scene)
+        let ahead = simd_normalize(road(polder, 3010) - road(polder, 3000))
+        let back = simd_dot(SIMD2(bike.x - at.x, bike.z - at.z), simd_normalize(SIMD2(ahead.x, ahead.z)))
+        #expect(back > 4 && back < 4.8, "behind: \(back)")
+        #expect(at.y - bike.y > 1.9 && at.y - bike.y < 2.3, "over the helmet")
+        let flat = looking(scene)
+        #expect(abs(asin(flat.y) + RideCameraRig.chasePitch) < 0.03, "tipped down to the road")
+        #expect(scene.linkFrame.fieldOfView == RideCameraRig.chaseFieldOfView)
+        // The rider's wheels stand in the frame's bottom half: below the middle, above the bottom edge.
+        let half = RideCameraRig.chaseFieldOfView / 2 * .pi / 180
+        let toWheel = simd_normalize(bike - at)
+        let below = asin(-toWheel.y) - asin(-flat.y)
+        #expect(below > 0 && below < half, "wheels in frame")
+
+        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+        let climbing = WorldScene()
+        let steep = try #require(stride(from: 3000.0, through: 9000, by: 50).first { alpe.smoothedGrade(at: $0, ahead: 16) > 0.07 })
+        climbing.update(route: alpe, distance: steep, cadence: 70, speed: 4, dt: 1)
+        #expect(looking(climbing).y > flat.y + 0.04, "tipped up the climb with the road")
+    }
+
     @Test func theRidersEyeBobsWithThePedalStrokeAndMoreOutOfTheSaddle() throws {
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         var rig = RideCameraRig()

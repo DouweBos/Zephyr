@@ -52,6 +52,7 @@ struct RideCameraRig {
     private var orbit: Float = 0.6
     private var droneLift: Float?
     private var gaze: SIMD3<Float>?
+    private var climb: Float?
     private var zoom: Float?
     private let ground: (Double, Double) -> Double
 
@@ -61,6 +62,15 @@ struct RideCameraRig {
     static let eye = SIMD3<Float>(0, 1.68, -0.02)
     static let eyePitch: Float = 25 * .pi / 180
     static let eyeFieldOfView: Float = 80
+    /// The chase camera, framed as JOIN's is: behind and over the rider, tipped down so the road and its verges fill
+    /// the frame, the horizon about a third of the way down and the rider whole in its bottom half.
+    static let chaseBack: Float = 4.4
+    static let chaseHeight: Float = 2.1
+    static let chaseSide: Float = 0.2
+    static let chasePitch: Float = 11 * .pi / 180
+    static let chaseFieldOfView: Float = 46
+    /// It aims down the road this far ahead, so it turns into a bend before the rider does.
+    static let chaseLookAheadM = 16.0
     /// Roadside cameras stand this far ahead of the rider, the furthest the road ahead keeps them in sight; the rider
     /// passes and rides this far beyond before the next one is set up.
     static let roadsideLeads: [Double] = [60, 45, 32, 22]
@@ -81,6 +91,7 @@ struct RideCameraRig {
         spot = nil
         droneLift = nil
         gaze = nil
+        climb = nil
         zoom = nil
     }
 
@@ -88,14 +99,46 @@ struct RideCameraRig {
 
     mutating func shot(_ s: RideCameraSubject, dt: Float, fieldOfView: Float) -> RideCameraShot {
         switch mode {
-        case .chase, .high, .side: eased(s, dt: dt, fieldOfView: fieldOfView)
+        case .chase: chase(s, dt: dt)
+        case .high, .side: eased(s, dt: dt, fieldOfView: fieldOfView)
         case .firstPerson: firstPerson(s, dt: dt)
         case .roadside: roadside(s, dt: dt)
         case .drone: drone(s, dt: dt)
         }
     }
 
-    // MARK: Chase, high and side
+    // MARK: Chase
+
+    private mutating func chase(_ s: RideCameraSubject, dt: Float) -> RideCameraShot {
+        let up = Self.up
+        // The road's grade round the rider, eased, so the frame rides up a climb and over a crest with the road.
+        let behind = s.route.position(at: s.distance - 4), ahead = s.route.position(at: s.distance + 12)
+        let rise = Float(ahead.elevationM - behind.elevationM)
+        let wantedClimb = max(-0.22, min(0.22, atan2(rise, 16)))
+        let easedClimb = climb.map { $0 + (wantedClimb - $0) * (1 - exp(-dt * 2)) } ?? wantedClimb
+        climb = easedClimb
+        let along = s.forward * cos(easedClimb) + up * sin(easedClimb)
+        let goal = -along * Self.chaseBack + up * Self.chaseHeight - s.right * Self.chaseSide
+        // Eased relative to the rider, so it swings through bends without trailing further back the faster they ride.
+        let eased = offset.map { $0 + (goal - $0) * (1 - exp(-dt * 4)) } ?? goal
+        offset = eased
+        var from = s.position + eased
+        // Never under the hillside beside a climb, nor behind it.
+        from.y = max(from.y, height(at: from) + 0.7)
+        from = lifted(from, toSee: s.position + up * 1.0)
+        // Half way to the road ahead in a bend, then down the grade and tipped down to it.
+        let road = s.route.position(at: s.distance + Self.chaseLookAheadM)
+        let right = SIMD3(Float(sin(road.heading)), 0, Float(cos(road.heading)))
+        let toward = SIMD3(Float(road.x), 0, Float(-road.y)) + right * s.lane - SIMD3(s.position.x, 0, s.position.z)
+        let flat = simd_normalize(s.forward + (simd_length(toward) > 1 ? simd_normalize(toward) : s.forward))
+        let pitch = easedClimb - Self.chasePitch
+        var look = flat * cos(pitch) + up * sin(pitch)
+        look = simd_normalize(gaze.map { $0 + (look - $0) * (1 - exp(-dt * 4)) } ?? look)
+        gaze = look
+        return RideCameraShot(from: from, look: from + look * 10, fieldOfView: Self.chaseFieldOfView)
+    }
+
+    // MARK: High and side
 
     private mutating func eased(_ s: RideCameraSubject, dt: Float, fieldOfView: Float) -> RideCameraShot {
         let position = s.position, forward = s.forward, right = s.right, up = Self.up
@@ -104,13 +147,9 @@ struct RideCameraRig {
         case .high:
             goal = position - forward * 16 + up * 10
             look = position + forward * 12
-        case .side:
+        default:
             goal = position + right * 3.6 + up * 1.2 + forward * 0.8
             look = position + up * 0.85
-        default:
-            // Close behind, just over the helmet, looking down the road past the rider's shoulder.
-            goal = position - forward * 3.0 + up * 1.75 - right * 0.45
-            look = position + forward * 6 + up * 0.3
         }
         // Eased relative to the rider, so it swings through bends without trailing further back the faster they ride.
         let smoothing = 1 - exp(-dt * 4)

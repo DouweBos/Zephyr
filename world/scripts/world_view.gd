@@ -83,6 +83,7 @@ var find_range := 25.0
 var found: Array[Transform3D] = []
 ## The ride's camera this frame (the app's RideCamera, by its place in allCases): 1 is the rider's eye, 2 roadside.
 var view_mode := 0
+const CHASE_VIEW := 0
 const FIRST_PERSON_VIEW := 1
 const ROADSIDE_VIEW := 2
 
@@ -271,6 +272,7 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():
 				grass.follow(riders[0][0].position)
+				CameraFade.you = riders[0][0].global_position
 				if closeup != "" and closeup_rider < riders.size():
 					FilmScript.closeup(camera, riders[closeup_rider][0].transform, closeup)
 
@@ -286,6 +288,7 @@ func _set_view(mode: int) -> void:
 	camera.near = 0.05 if eye else 1.0 if mode == ROADSIDE_VIEW else 0.15
 	camera.cull_mask = 0xFFFFF & ~(RiderBody.THIRD_PERSON if eye else RiderBody.FIRST_PERSON)
 	CameraFade.from_eye = eye
+	CameraFade.from_chase = mode == CHASE_VIEW
 
 
 func _own_models() -> void:

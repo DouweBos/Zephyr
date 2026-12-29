@@ -1,6 +1,7 @@
 # Another rider dissolves, bike and all, as the camera comes within 2.5 m of them, gone by 1.5 m, as Zwift's do, so
 # one passing between the chase camera and yours never fills the screen. Your own rider gets none. From the rider's
-# eye the wheel ahead stays in sight: they fade only within a metre.
+# eye the wheel ahead stays in sight: they fade only within a metre. From the chase camera, a rider standing in the line
+# between it and yours (riding your wheel) fades too, so you're never hidden.
 class_name CameraFade
 extends Node
 
@@ -10,6 +11,12 @@ const EYE_NEAR := 0.5
 const EYE_FAR := 1.0
 ## Set by world_view while the ride is seen through the rider's eye.
 static var from_eye := false
+## Set by world_view while the ride is seen through the chase camera, with your rider's body each frame.
+static var from_chase := true
+static var you := Vector3.INF
+## How close to the line from the chase camera to your body a rider fades out, and is gone.
+const LINE_FAR := 0.95
+const LINE_NEAR := 0.55
 # Measured to the middle of the body, a metre above the road, so the rider fades as one.
 const BODY := Vector3(0, 0.9, 0)
 
@@ -49,7 +56,10 @@ func _init(pieces: Array[MeshInstance3D], eye: Camera3D) -> void:
 func _process(_delta: float) -> void:
 	var distance := (body.global_position + BODY).distance_to(camera.global_position)
 	# In 1/64 steps: finer than the eye sees through TAA, coarse enough not to touch every mesh every frame.
-	var shown := roundf((smoothstep(EYE_NEAR, EYE_FAR, distance) if from_eye else smoothstep(NEAR, FAR, distance)) * 64.0) / 64.0
+	var near := smoothstep(EYE_NEAR, EYE_FAR, distance) if from_eye else smoothstep(NEAR, FAR, distance)
+	if from_chase and you.is_finite():
+		near = minf(near, _off_line(body.global_position + BODY))
+	var shown := roundf(near * 64.0) / 64.0
 	if shown == opacity:
 		return
 	opacity = shown
@@ -59,3 +69,13 @@ func _process(_delta: float) -> void:
 		m.albedo_color.a = shown
 	for swap: Array in swaps:
 		swap[0].set_surface_override_material(swap[1], swap[2] if shown >= 1.0 else swap[3])
+
+
+## 1 well off the chase camera's line to your rider, 0 standing in it between the two.
+func _off_line(p: Vector3) -> float:
+	var a := camera.global_position
+	var ab := you + BODY - a
+	var t := (p - a).dot(ab) / maxf(ab.length_squared(), 1e-4)
+	if t <= 0.0 or t >= 0.95:
+		return 1.0
+	return smoothstep(LINE_NEAR, LINE_FAR, (a + ab * t).distance_to(p))
