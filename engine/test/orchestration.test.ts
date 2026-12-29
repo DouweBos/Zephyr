@@ -2,6 +2,9 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptAddedLoad,
+  alternatives,
+  durationMinutes,
+  nextAlternative,
   addedLoad,
   applyTrainingBias,
   changedWeeks,
@@ -136,5 +139,24 @@ describe("orchestration", () => {
     if (!added) return;
     const next = acceptAddedLoad(ctx, s, added);
     expect(next.plan.weeks[0]!.sessions.find((x) => x.id === added.session.id)!.durationMinutes).toBeGreaterThan(added.session.durationMinutes);
+  });
+});
+
+describe("another like this", () => {
+  it("shuffleCyclesThroughSimilarWorkouts", () => {
+    const ctx = ctxAt();
+    const start = ctx.lib.template("ss-2x20")!;
+    const minutes = durationMinutes(start);
+    const seen = [start.family];
+    let current = start;
+    for (let i = 0; i < 4; i++) {
+      const next = nextAlternative(ctx, current, minutes, "outdoor")!;
+      expect(next.category).toBe("sweetSpot");
+      expect(durationMinutes(next)).toBeLessThanOrEqual(minutes + 5);
+      expect(seen).not.toContain(next.family);
+      seen.push(next.family);
+      current = next;
+    }
+    expect(alternatives(ctx, ctx.lib.template("test-ramp")!, 40, "indoor")).toEqual([]);
   });
 });
