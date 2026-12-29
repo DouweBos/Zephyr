@@ -311,6 +311,14 @@ final class AppSession {
 
     func select(_ tab: AppTab) { selectedTab = tab }
 
+    /// Settings scrolls to this section when it next shows, then clears it.
+    var settingsFocus: SettingsFocus?
+
+    /// From the readiness card's Health chips on the Mac: its Settings window opens at Health.
+    func showHealthSettings() { settingsFocus = .health }
+
+    func settingsFocusShown() { settingsFocus = nil }
+
     // MARK: - Access
 
     /// Signed out, Zephyr is read only: sample plans and the catalog. Everything personal needs an account.

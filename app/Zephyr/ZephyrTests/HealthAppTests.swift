@@ -103,6 +103,17 @@ struct HealthAppTests {
         #expect(app.training.todaysHealth.contains(hrv))
     }
 
+    @Test func theCardLinksToSettingsHealthSection() async throws {
+        let app = AppSession.mock()
+        app.showHealthSettings()
+        #expect(app.settingsFocus == .health)
+        app.settingsFocusShown()
+        #expect(app.settingsFocus == nil)
+        await app.health.setEnabled(true)
+        try render(ReadinessCard(readiness: app.training.readiness, onHealth: {}).padding(), "readiness-health-chips",
+                   height: 420)
+    }
+
     private func render(_ view: some View, _ name: String, width: CGFloat = 393, height: CGFloat) throws {
         let host = NSHostingView(rootView: view.background(Theme.background).environment(\.colorScheme, .light))
         host.frame = CGRect(x: 0, y: 0, width: width, height: height)

@@ -19,65 +19,72 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                AccountSection()
-                if app.isSignedIn {
-                    TrainingFields(profile: profile)
-                    Section {
-                        NavigationLink { ShapeTrainingView() } label: {
-                            Label("Shape your training", systemImage: "slider.horizontal.3")
+            ScrollViewReader { scroller in
+                Form {
+                    AccountSection()
+                    if app.isSignedIn {
+                        TrainingFields(profile: profile)
+                        Section {
+                            NavigationLink { ShapeTrainingView() } label: {
+                                Label("Shape your training", systemImage: "slider.horizontal.3")
+                            }
+                        } footer: {
+                            Text(ShapeTrainingModel.summary(of: app.training.profile.trainingBias) ?? "More or less of each kind of training.")
                         }
+                        RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
+                        WeatherFields(thresholds: profile.weather)
+                        HealthSettingsSection().id(SettingsFocus.health)
+                        CalendarSettingsSection()
+                    }
+                    #if os(iOS)
+                    if app.isSignedIn { Section("Services") {
+                        NavigationLink { ConnectionsContent() } label: {
+                            Label("Connections", systemImage: "link")
+                        }
+                        NavigationLink { LibraryContent() } label: {
+                            Label("Workout library", systemImage: "books.vertical")
+                        }
+                        NavigationLink { SamplePlansContent() } label: {
+                            Label("Sample plans", systemImage: AppTab.samplePlans.symbol)
+                        }
+                    } }
+                    if app.isSignedIn { Section("Zephyr Ride") {
+                        NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
+                    } }
+                    #endif
+                    Section("Trainer and sensors") {
+                        NavigationLink { SensorSettingsView() } label: {
+                            Label("Trainer and sensors", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                    }
+                    Section("Appearance") {
+                        Picker("Appearance", selection: $appearance) {
+                            Text("System").tag("system")
+                            Text("Light").tag("light")
+                            Text("Dark").tag("dark")
+                        }
+                    }
+                    #if os(macOS)
+                    if app.isSignedIn { ClaudeAccountsSection() }
+                    RideSection()
+                    TrainerFeelSection()
+                    UpdatesSection()
+                    #endif
+                    Section {
+                        if app.isSignedIn { Button("Show onboarding again") { app.showsOnboarding = true } }
                     } footer: {
-                        Text(ShapeTrainingModel.summary(of: app.training.profile.trainingBias) ?? "More or less of each kind of training.")
-                    }
-                    RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
-                    WeatherFields(thresholds: profile.weather)
-                    HealthSettingsSection()
-                    CalendarSettingsSection()
-                }
-                #if os(iOS)
-                if app.isSignedIn { Section("Services") {
-                    NavigationLink { ConnectionsContent() } label: {
-                        Label("Connections", systemImage: "link")
-                    }
-                    NavigationLink { LibraryContent() } label: {
-                        Label("Workout library", systemImage: "books.vertical")
-                    }
-                    NavigationLink { SamplePlansContent() } label: {
-                        Label("Sample plans", systemImage: AppTab.samplePlans.symbol)
-                    }
-                } }
-                if app.isSignedIn { Section("Zephyr Ride") {
-                    NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
-                } }
-                #endif
-                Section("Trainer and sensors") {
-                    NavigationLink { SensorSettingsView() } label: {
-                        Label("Trainer and sensors", systemImage: "dot.radiowaves.left.and.right")
+                        Text("Zephyr \(Bundle.main.shortVersion) (\(Bundle.main.buildNumber))")
                     }
                 }
-                Section("Appearance") {
-                    Picker("Appearance", selection: $appearance) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
-                    }
-                }
-                #if os(macOS)
-                if app.isSignedIn { ClaudeAccountsSection() }
-                RideSection()
-                TrainerFeelSection()
-                UpdatesSection()
-                #endif
-                Section {
-                    if app.isSignedIn { Button("Show onboarding again") { app.showsOnboarding = true } }
-                } footer: {
-                    Text("Zephyr \(Bundle.main.shortVersion) (\(Bundle.main.buildNumber))")
+                .formStyle(.grouped)
+                .navigationTitle("Settings")
+                .navigationDestination(isPresented: $showsSensors) { SensorSettingsView() }
+                .task(id: app.settingsFocus) {
+                    guard let focus = app.settingsFocus else { return }
+                    withAnimation { scroller.scrollTo(focus, anchor: .top) }
+                    app.settingsFocusShown()
                 }
             }
-            .formStyle(.grouped)
-            .navigationTitle("Settings")
-            .navigationDestination(isPresented: $showsSensors) { SensorSettingsView() }
         }
     }
 }

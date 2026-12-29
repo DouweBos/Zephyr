@@ -29,7 +29,7 @@ Status: observed
 | Recover (under 50) | Danger-colored ring |
 | Checked in | The chosen chip filled, a Feeling reason among the chips, the "and how you feel" caption, and the soreness question |
 | Soreness answered | Its chip filled and a Soreness reason among the chips |
-| Health markers counted | HRV, Resting HR and Sleep chips with value, normal range and points; "and Health" in the caption (observed) |
+| Health markers counted | HRV, Resting HR and Sleep chips with value, normal range and points, each opening Health's settings; "and Health" in the caption (observed) |
 | Under two weeks of history | A gauge symbol and "Two weeks of rides and Zephyr can tell how ready you are each day."; no check-in; the Can't train menu |
 | Sick, injured or travelling | The paused state with its day count and "Feeling better?" instead of the check-in |
 
@@ -57,6 +57,8 @@ Status: observed
 - [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. test `ScreensTests.swift#healthOffOffersTheLinkToItsSettings`, preview `Readiness` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given a break started today, when the rider says they can train after all, then it's dropped and the plan picks up as it was. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay`
+- [Mac] [iPhone] Given Health chips on the card, when the rider taps one, then Health's settings open (the iPhone's Health settings page over Today, the Mac's Settings window scrolled to Health); VoiceOver offers it as a "Health settings" action on the summary. test `HealthAppTests.swift#theCardLinksToSettingsHealthSection` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 

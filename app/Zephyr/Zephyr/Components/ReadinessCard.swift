@@ -18,6 +18,8 @@ struct ReadinessCard: View {
     var spell: PlanBreak?
     var onBreak: (BreakReason) -> Void = { _ in }
     var onBack: () -> Void = {}
+    /// Opens Health's settings from the Health chips.
+    var onHealth: (() -> Void)?
 
     var body: some View {
         Group {
@@ -62,6 +64,7 @@ struct ReadinessCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Health settings") { onHealth?() }
     }
 
     // How the rider feels is the best-supported readiness signal; load alone misses sleep, illness and stress.
@@ -110,23 +113,32 @@ struct ReadinessCard: View {
     }
 
     @ViewBuilder private func chips(_ readiness: Readiness) -> some View {
+        let healthTitles = Set(readiness.health.map(\.kind.title))
         ForEach(readiness.factors, id: \.title) { factor in
-            HStack(spacing: Theme.Spacing.xs) {
-                Text(factor.title).font(.caption.weight(.semibold))
-                Text(factor.detail).font(.caption)
-                Text(factor.points > 0 ? "+\(factor.points)" : "\(factor.points)")
-                    .font(.monoCaption)
-                    .foregroundStyle(factor.points > 0 ? Theme.success : factor.points < 0 ? Theme.danger : Theme.textSecondary)
+            if healthTitles.contains(factor.title), let onHealth {
+                Button(action: onHealth) { chip(factor) }.buttonStyle(.plain)
+            } else {
+                chip(factor)
             }
-            .foregroundStyle(Theme.textSecondary)
-            .padding(.horizontal, Theme.Spacing.sm)
-            .padding(.vertical, Theme.Spacing.xs)
-            .background(Theme.subtleFill, in: Capsule())
         }
     }
 
     private var breakRow: some View {
         ReadinessBreakRow(spell: spell, onBreak: onBreak, onBack: onBack)
+    }
+
+    private func chip(_ factor: Readiness.Factor) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Text(factor.title).font(.caption.weight(.semibold))
+            Text(factor.detail).font(.caption)
+            Text(factor.points > 0 ? "+\(factor.points)" : "\(factor.points)")
+                .font(.monoCaption)
+                .foregroundStyle(factor.points > 0 ? Theme.success : factor.points < 0 ? Theme.danger : Theme.textSecondary)
+        }
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(Theme.subtleFill, in: Capsule())
     }
 
     private var empty: some View {
@@ -181,7 +193,10 @@ struct ReadinessCard: View {
 #Preview("Readiness with Health") {
     let app = AppSession.preview()
     let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
-    ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .good, health: markers), feeling: .good)
-        .padding()
-        .background(Theme.background)
+    VStack {
+        ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .good, health: markers), feeling: .good,
+                      onHealth: {})
+    }
+    .padding()
+    .background(Theme.background)
 }

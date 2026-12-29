@@ -54,3 +54,8 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         #endif
     }
 }
+
+/// A section Settings scrolls to when another screen links there.
+enum SettingsFocus: String, Hashable {
+    case health
+}

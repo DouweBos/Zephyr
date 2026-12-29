@@ -10,8 +10,21 @@ struct TodayView: View {
     @Environment(AppSession.self) private var app
     @Namespace private var zoom
     @State private var showsHealth = false
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     private var training: TrainingStore { app.training }
+
+    /// The Health chips: the iPhone's Health page over Today, the Mac's Settings window at Health.
+    private func showHealthSettings() {
+        #if os(macOS)
+        app.showHealthSettings()
+        openSettings()
+        #else
+        showsHealth = true
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -22,7 +35,7 @@ struct TodayView: View {
                     ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn,
                                   soreness: training.todaysSoreness, onSoreness: app.recordSoreness,
                                   onOpenHealth: healthLink, spell: training.ongoingBreak, onBreak: app.startBreak,
-                                  onBack: app.endBreak)
+                                  onBack: app.endBreak, onHealth: showHealthSettings)
                     SectionHeader(title: "Today's workout")
                     if let bias = training.activeBias {
                         NavigationLink { ShapeTrainingView() } label: { ActiveNudgeLine(bias: bias) }

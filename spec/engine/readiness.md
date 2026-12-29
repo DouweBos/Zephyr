@@ -82,7 +82,7 @@ Status: observed
 
 ### Decided
 
-- The Health weights stay −8, −3 and −5. (confirmed by Douwe, 2026-12-29)
+- The Health weights stay −8, −3 and −5, and the ±1 SD bands for resting HR and sleep stay, for now: they're revisited once the FTP prediction log ([FTP prediction](ftp-prediction.md)) has a season of data showing how readiness tracks rides. (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
