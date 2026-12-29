@@ -496,6 +496,7 @@ impl Renderer {
             }
         }
 
+        self.sky.march(device, &mut encoder, &bind_group, render);
         let targets = self.targets.as_ref().unwrap();
         {
             let frustum = Frustum::new(clip_from_world);
@@ -532,9 +533,7 @@ impl Renderer {
                 dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
-            pass.set_pipeline(&self.sky.pipeline);
-            pass.set_bind_group(1, &self.sky.bind_group, &[]);
-            pass.draw(0..3, 0..1);
+            self.sky.draw(&mut pass);
         }
 
         let view_projection = Mat4::from_translation(offset) * projection;

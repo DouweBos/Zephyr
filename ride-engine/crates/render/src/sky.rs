@@ -7,6 +7,11 @@ use crate::targets::{DEPTH, HDR, MOTION};
 pub struct Sky {
     pub pipeline: wgpu::RenderPipeline,
     pub bind_group: wgpu::BindGroup,
+    low_pipeline: wgpu::RenderPipeline,
+    low_layout: wgpu::BindGroupLayout,
+    low_sampler: wgpu::Sampler,
+    /// The quarter-size march's target, its size, and the bind group the full-size sky reads it through.
+    low: Option<((u32, u32), wgpu::TextureView, wgpu::BindGroup)>,
     pub uniform: wgpu::Buffer,
 }
 
@@ -38,10 +43,40 @@ impl Sky {
                 entry(3, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
             ],
         });
+        let low_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sky low"),
+            entries: &[entry(0, texture(wgpu::TextureViewDimension::D2)), entry(1, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering))],
+        });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sky"),
+            bind_group_layouts: &[Some(world), Some(&layout), Some(&low_layout)],
+            immediate_size: 0,
+        });
+        let low_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("sky low"),
             bind_group_layouts: &[Some(world), Some(&layout)],
             immediate_size: 0,
+        });
+        let low_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("sky low"),
+            layout: Some(&low_pipeline_layout),
+            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs_sky"), compilation_options: Default::default(), buffers: &[] },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_sky_low"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: HDR, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let low_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
         });
         let targets = [
             Some(wgpu::ColorTargetState { format: HDR, blend: None, write_mask: wgpu::ColorWrites::ALL }),
@@ -102,7 +137,51 @@ impl Sky {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&sampler) },
             ],
         });
-        Self { pipeline, bind_group, uniform }
+        Self { pipeline, bind_group, uniform, low_pipeline, low_layout, low_sampler, low: None }
+    }
+
+    /// Marches the air and clouds into the quarter-size target, before the scene pass reads it.
+    pub fn march(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, world: &wgpu::BindGroup, render: (u32, u32)) {
+        let size = ((render.0 / 4).max(1), (render.1 / 4).max(1));
+        if self.low.as_ref().map(|l| l.0) != Some(size) {
+            let view = crate::targets::target(device, "sky low", size, HDR).view;
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("sky low"),
+                layout: &self.low_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.low_sampler) },
+                ],
+            });
+            self.low = Some((size, view, group));
+        }
+        let (_, view, _) = self.low.as_ref().unwrap();
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("sky low"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(&self.low_pipeline);
+        pass.set_bind_group(0, world, &[]);
+        pass.set_bind_group(1, &self.bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    /// Draws the full-size sky where nothing covers the far plane, from the march.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some((_, _, low)) = &self.low else { return };
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(1, &self.bind_group, &[]);
+        pass.set_bind_group(2, low, &[]);
+        pass.draw(0..3, 0..1);
     }
 }
 

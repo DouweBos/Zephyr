@@ -17,6 +17,9 @@ struct SkyUniform {
 @group(1) @binding(1) var cloud_noise: texture_2d<f32>;
 @group(1) @binding(2) var cloud_detail: texture_3d<f32>;
 @group(1) @binding(3) var sky_sampler: sampler;
+// The sky and clouds marched at a quarter of the render size (fs_sky_low), read back by fs_sky.
+@group(2) @binding(0) var sky_low: texture_2d<f32>;
+@group(2) @binding(1) var low_sampler: sampler;
 
 const EARTH: f32 = 6360e3;
 const AIR_TOP: f32 = 6460e3;
@@ -333,6 +336,19 @@ fn vs_sky(@builtin(vertex_index) i: u32) -> SkyOut {
     return out;
 }
 
+// The air and clouds alone, at a quarter of the render size: soft enough not to need more, and a sixteenth of the
+// march. A different march start in each pixel and frame, which the temporal resolve averages away.
+@fragment
+fn fs_sky_low(in: SkyOut) -> @location(0) vec4<f32> {
+    let far = g.world_from_clip * vec4<f32>(in.ndc, 0.5, 1.0);
+    let v = normalize(far.xyz / far.w - g.camera.xyz);
+    // Below the horizon (past the sea's edge) the sky is seen mirrored, darkening downward.
+    let up = vec3<f32>(v.x, abs(v.y), v.z);
+    let jp = in.clip.xy + 5.588238 * sky.moon_light.w;
+    let jitter = fract(52.9829189 * fract(dot(jp, vec2<f32>(0.06711056, 0.00583715))));
+    return sky_and_clouds(up, normalize(sky.sun.xyz), normalize(sky.moon.xyz), select(48, 0, v.y < -0.12), jitter);
+}
+
 @fragment
 fn fs_sky(in: SkyOut) -> FragmentOut {
     let far = g.world_from_clip * vec4<f32>(in.ndc, 0.5, 1.0);
@@ -340,12 +356,7 @@ fn fs_sky(in: SkyOut) -> FragmentOut {
     let s = normalize(sky.sun.xyz);
     let m = normalize(sky.moon.xyz);
     let night = sky.sun.w;
-    // Below the horizon (past the sea's edge) the sky is seen mirrored, darkening downward.
-    let up = vec3<f32>(v.x, abs(v.y), v.z);
-    // A different march start in each pixel and each frame: the temporal resolve averages the grain away.
-    let jp = in.clip.xy + 5.588238 * sky.moon_light.w;
-    let jitter = fract(52.9829189 * fract(dot(jp, vec2<f32>(0.06711056, 0.00583715))));
-    let sc = sky_and_clouds(up, s, m, select(48, 0, v.y < -0.12), jitter);
+    let sc = textureSampleLevel(sky_low, low_sampler, in.ndc * vec2<f32>(0.5, -0.5) + 0.5, 0.0);
     var col = sc.rgb;
     let open = select(0.0, sc.a * sc.a * sc.a * (1.0 - fog_amount(v) * 0.8), v.y > 0.0);
     // Stars where the sky is clear and dark, and the moon.
