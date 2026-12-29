@@ -1,8 +1,9 @@
 // Spectators without bones. make_people.py leaves in uv0 each corner's pivot height and its part plus the pivot's
 // distance out, in uv1 its forearm or calf share and limb weight (arms right positive, legs ±(2 + weight)), v flipped
-// as glTF stores it. INSTANCE_CUSTOM: r the gesture (pose / 16), g its phase (a runner's pace), b and a pick skin, hair,
-// clothes, hat and pack. Standing fans swing their arms about the shoulder to clap, wave, cheer or hold a flag, harder
-// as the rider comes; posed ones are modelled in their gesture; the crowd turns to watch the rider by.
+// as glTF stores it, and in CUSTOM0 (uv2, uv3) an arm's elbow and its shoulder's depth. INSTANCE_CUSTOM: r the
+// gesture (pose / 16), g its phase (a runner's pace), b and a pick skin, hair, clothes, hat and pack. Standing fans
+// turn their arms at the shoulder and bend them at the elbow to clap, wave, cheer or hold a flag, harder as the rider
+// comes; posed ones are modelled in their gesture; the crowd turns to watch the rider by.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -43,30 +44,54 @@ mat3 rot_x(float a) { return mat3(vec3(1, 0, 0), vec3(0, cos(a), sin(a)), vec3(0
 mat3 rot_y(float a) { return mat3(vec3(cos(a), 0, -sin(a)), vec3(0, 1, 0), vec3(sin(a), 0, cos(a))); }
 mat3 rot_z(float a) { return mat3(vec3(cos(a), sin(a), 0), vec3(-sin(a), cos(a), 0), vec3(0, 0, 1)); }
 
-// An arm's turn about its shoulder: forward (x), inward (y) and out to the side (z); far models of posed fans
-// stand in their gesture's rough shape.
-mat3 arm_turn(int pose, float side, float t, float phase, float excite, float fore) {
-	float beat = sin(t * 13.0 + phase);
-	if (pose == CLAP) {
-		float a = mix(0.35, 0.8, excite) + fore * 1.1;
-		return rot_y(side * (0.35 + 0.2 * beat * excite)) * rot_x(a);
-	}
-	if (pose == WAVE && side > 0.0) {
-		return rot_z(mix(2.2, 2.7, excite) + sin(t * 6.0 + phase) * 0.3 * (0.4 + fore));
-	}
-	if (pose == CHEER) {
-		return rot_z(side * (mix(1.3, 2.6, excite) + sin(t * 9.0 + phase) * 0.25 * excite));
-	}
-	if (pose == FLAG && side > 0.0) {
-		return rot_z(2.7 + sin(t * 2.5 + phase) * 0.15);
-	}
-	if (pose == CROSSED) {
-		return rot_y(side * 0.6) * rot_x(0.5 + fore * 1.3);
-	}
-	if (pose == FILM || pose == SHOUT) {
-		return rot_y(side * 0.4) * rot_x(1.2 + fore * 1.2);
-	}
-	return rot_x(0.05 + 0.04 * sin(t * 0.7 + phase));
+// Each gesture's arms, right then left (CLAP to SHOUT, then IDLE for an arm at rest), as joint angles in radians:
+// shoulder flex forward, calm then excited; inward; out and up; the upper arm's twist; elbow flex beyond the
+// modelled stand, calm then excited; the beat's speed and its swing in flex, inward, out and elbow. A hinge never
+// bends back past straight (LifeTests reads this table: elbow 0 to 2.4, hands outside the body).
+const int ARM_ROW = 14;
+const float ARMS[210] = float[](
+	0.45, 0.7, 0.36, 0.44, 0.0, 0.0, 0.0, 1.3, 1.6, 13.0, 0.0, 0.06, 0.0, 0.0, // clap
+	0.45, 0.7, 0.36, 0.44, 0.0, 0.0, 0.0, 1.3, 1.6, 13.0, 0.0, 0.06, 0.0, 0.0,
+	0.0, 0.0, 0.0, 0.0, 1.6, 1.9, 1.4, 1.0, 1.2, 6.0, 0.0, 0.0, 0.05, 0.3, // wave
+	0.05, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 0.04, 0.0, 0.0, 0.0,
+	0.1, 0.2, 0.0, 0.0, 2.0, 2.6, 1.4, 0.9, 0.2, 9.0, 0.0, 0.0, 0.2, 0.1, // cheer
+	0.1, 0.2, 0.0, 0.0, 2.0, 2.6, 1.4, 0.9, 0.2, 9.0, 0.0, 0.0, 0.2, 0.1,
+	0.0, 0.0, 0.0, 0.0, 2.7, 2.7, 0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.15, 0.0, // flag
+	0.05, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 0.04, 0.0, 0.0, 0.0,
+	0.65, 0.65, 0.1, 0.1, 0.0, 0.0, -1.2, 1.8, 1.8, 0.0, 0.0, 0.0, 0.0, 0.0, // crossed (far models)
+	0.45, 0.45, 0.1, 0.1, 0.0, 0.0, -1.2, 1.75, 1.75, 0.0, 0.0, 0.0, 0.0, 0.0,
+	1.0, 1.0, 0.35, 0.35, 0.0, 0.0, 0.0, 1.4, 1.4, 0.0, 0.0, 0.0, 0.0, 0.0, // film (far models)
+	1.0, 1.0, 0.35, 0.35, 0.0, 0.0, 0.0, 1.4, 1.4, 0.0, 0.0, 0.0, 0.0, 0.0,
+	0.65, 0.65, 0.35, 0.35, 0.0, 0.0, 0.0, 2.3, 2.3, 0.0, 0.0, 0.0, 0.0, 0.0, // shout (far models)
+	0.65, 0.65, 0.35, 0.35, 0.0, 0.0, 0.0, 2.3, 2.3, 0.0, 0.0, 0.0, 0.0, 0.0,
+	0.05, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 0.04, 0.0, 0.0, 0.0 // idle
+);
+
+// Rodrigues: a turn of `a` about the unit `axis`.
+mat3 turn(vec3 axis, float a) {
+	float c = cos(a), s = sin(a);
+	mat3 k = mat3(vec3(0.0, axis.z, -axis.y), vec3(-axis.z, 0.0, axis.x), vec3(axis.y, -axis.x, 0.0));
+	return mat3(1.0) + s * k + (1.0 - c) * k * k;
+}
+
+// An arm vertex posed as a two-joint chain: the forearm (share `fore`) bent about the elbow's hinge, the arm twisted
+// about the upper arm and turned at the shoulder (share `arm`); partial shares turn by part of the angle, so skin
+// round the armpit and elbow stays on its sphere about the joint instead of collapsing between two poses.
+vec3 pose_arm(vec3 v, inout vec3 n, vec3 shoulder, vec3 elbow, int pose, float side, float t, float phase, float excite,
+		float arm, float fore) {
+	int row = (pose <= SHOUT ? pose * 2 + (side > 0.0 ? 0 : 1) : 14) * ARM_ROW;
+	float beat = sin(t * ARMS[row + 9] + phase) * mix(0.3, 1.0, excite);
+	float flex = mix(ARMS[row], ARMS[row + 1], excite) + beat * ARMS[row + 10];
+	float inward = mix(ARMS[row + 2], ARMS[row + 3], excite) + beat * ARMS[row + 11];
+	float out_up = mix(ARMS[row + 4], ARMS[row + 5], excite) + beat * ARMS[row + 12];
+	float bend = clamp(mix(ARMS[row + 7], ARMS[row + 8], excite) + beat * ARMS[row + 13], 0.0, 2.4);
+	vec3 upper = normalize(elbow - shoulder);
+	vec3 hinge = normalize(vec3(-upper.y, upper.x, 0.0));
+	mat3 e = turn(hinge, bend * fore);
+	mat3 s = rot_z(side * out_up * arm) * rot_y(side * inward * arm) * rot_x(flex * arm) * turn(upper, side * ARMS[row + 6] * arm);
+	vec3 p = elbow + e * (v - elbow);
+	n = s * (e * n);
+	return shoulder + s * (p - shoulder);
 }
 
 // Whether an instance wears an optional part: one hat in two (caps most), a pack in two of those built with one.
@@ -133,10 +158,12 @@ void vertex() {
 		float arm = w > 1.5 ? 0.0 : smoothstep(0.2, 0.7, w);
 		if (arm > 0.001) {
 			float side = sign(limb);
-			vec3 shoulder = vec3(side * out_x, UV.x, 0.0);
-			mat3 m = arm_turn(pose, side, t, phase + side, excite, fore);
-			v = mix(v, shoulder + m * (v - shoulder), arm);
-			n = normalize(mix(n, m * n, arm));
+			vec3 shoulder = vec3(side * out_x, UV.x, 1.0 - CUSTOM0.w);
+			vec3 elbow = vec3(CUSTOM0.x, 1.0 - CUSTOM0.y, CUSTOM0.z);
+			// A clap's hands meet in time; other arms beat out of step.
+			float beat_phase = phase + (pose == CLAP ? 0.0 : side);
+			v = pose_arm(v, n, shoulder, elbow, pose, side, t, beat_phase, excite, arm, smoothstep(0.0, 1.0, fore));
+			n = normalize(n);
 		}
 	}
 	// Turning to follow the rider by; flag bearers too busy waving, runners looking ahead.

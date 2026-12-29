@@ -3,7 +3,8 @@
 # adults also with arms crossed, filming on a phone and shouting through cupped hands; a dad with his child on his
 # shoulders, and a runner in cycling kit. Every model carries what people.gdshader needs in its two uv sets (as glTF
 # stores them, v flipped; the shader reads 1 - v): uv0 (pivot height, part + pivot x), uv1 (forearm or calf share,
-# limb weight: arms right positive, legs ±(2 + weight)); posed models leave their limbs unweighted.
+# limb weight: arms right positive, legs ±(2 + weight)), uv2 and uv3 (CUSTOM0 in Godot: an arm's elbow x, y, z and its
+# shoulder's z); posed models leave their limbs unweighted.
 # Run: BLENDER_USER_RESOURCES=world/.cache/blender blender -b -P world/tools/make_people.py  (MPFB installed there).
 import json
 import math
@@ -163,11 +164,25 @@ def bake(body):
         bpy.ops.object.modifier_apply(modifier=m.name)
 
 
+def armholes(bones):
+    """A vest's armhole planes, (point, outward normal) each side: just inside the shoulder joint, leaning out below
+    it so the side of the chest stays covered."""
+    out = []
+    for sign in (1, -1):
+        head = bones["upperarm_l"].head_local
+        out.append((Vector((sign * (abs(head.x) - 0.02), head.y, head.z)), Vector((sign, 0, 0.35)).normalized()))
+    return out
+
+
 def part_of(c, limb, name, bones, spec, pelvis, collar):
     """A body vertex's garment part, from its strongest bone and where it sits."""
     top, bottom = spec["top"], spec["bottom"]
     waist = pelvis + (-0.04 if top == JACKET else 0.06)
-    if limb in ("spine_01", "spine_02", "spine_03", "clavicle", "pelvis", "neck_01", "thigh") and c.z > waist:
+    torso = ("spine_01", "spine_02", "spine_03", "clavicle", "pelvis", "neck_01", "thigh")
+    if spec["sleeve"] == 0 and (limb in torso or limb == "upperarm") and c.z > waist:
+        bare = c.z >= collar or any((c - p).dot(n) > 0 for p, n in armholes(bones))
+        return SKIN if bare else top
+    if limb in torso and c.z > waist:
         return top if c.z < collar + (0.03 if top == JACKET else 0.0) else SKIN
     if limb in ("spine_01", "spine_02", "spine_03", "clavicle", "pelvis", "neck_01"):
         return bottom
@@ -176,7 +191,7 @@ def part_of(c, limb, name, bones, spec, pelvis, collar):
         t = (c - b.head_local).dot(b.tail_local - b.head_local) / (b.tail_local - b.head_local).length_squared
         if limb == "lowerarm":
             return top if spec["sleeve"] == 2 and t < 0.88 else SKIN
-        covered = spec["sleeve"] == 2 or (spec["sleeve"] == 1 and t < 0.5) or (spec["sleeve"] == 0 and t < 0.04)
+        covered = spec["sleeve"] == 2 or (spec["sleeve"] == 1 and t < 0.5)
         return top if covered else SKIN
     if limb in ("thigh", "calf"):
         if c.z < 0.1:
@@ -199,6 +214,8 @@ def mark_parts(body, rig, spec):
               ((0, 0, 0.1), (0, 0, 1))]
     if spec["legs"] == 0:
         planes.append(((0, 0, 0.5 * pelvis + 0.08), (0, 0, 1)))
+    if spec["sleeve"] == 0:
+        planes += armholes(bones)
     for side in "lr":
         bone, t = {1: ("upperarm_", 0.5), 2: ("lowerarm_", 0.88)}.get(spec["sleeve"], (None, 0))
         if bone:
@@ -285,8 +302,9 @@ def join(objs, name):
     return obj
 
 
-def encode(obj, rig, limbs, m, shift=0):
-    """The shader's two uv sets from the pieces' part groups and the rig's bone weights."""
+def encode(obj, rig, limbs, m, shift=0, rigid=()):
+    """The shader's uv sets from the pieces' part groups and the rig's bone weights; parts in `rigid` (a vest) stay
+    on the torso as the arms turn."""
     groups = {g.index: g.name for g in obj.vertex_groups}
     bones = rig.data.bones
     shoulder, hip = bones["upperarm_l"].head_local, bones["thigh_l"].head_local
@@ -299,10 +317,10 @@ def encode(obj, rig, limbs, m, shift=0):
         def share(prefixes, side):
             return min(1.0, sum(w for n, w in named.items() if n.endswith("_" + side) and n.startswith(prefixes)))
 
-        pivot, fore, limb = (shoulder.z, abs(shoulder.x)), 0.0, 0.0
+        pivot, fore, limb, elbow = (shoulder.z, abs(shoulder.x)), 0.0, 0.0, Vector()
         if code in OPTIONAL:
             pivot = (m["eye"] if code != dress.PACK else m["shoulder_z"] - 0.2, 0.0)
-        elif limbs:
+        elif limbs and code not in rigid:
             arm = {s: share(ARM_BONES, s) for s in "lr"}
             leg = {s: share(LEG_BONES, s) for s in "lr"}
             side = max("lr", key=lambda s: max(arm[s], leg[s]))
@@ -310,18 +328,24 @@ def encode(obj, rig, limbs, m, shift=0):
             if arm[side] >= leg[side] and arm[side] > 0:
                 limb = sign * arm[side]
                 fore = min(1.0, sum(w for n, w in named.items() if n.startswith(ARM_BONES[1:])))
+                elbow = rig.pose.bones["lowerarm_" + side].head
             elif leg[side] > 0:
                 pivot, limb = (hip.z, abs(hip.x)), sign * (2.0 + leg[side])
                 fore = min(1.0, sum(w for n, w in named.items() if n.startswith(LEG_BONES[1:])))
-        rows.append((pivot[0], code + shift + min(pivot[1], 0.49), fore, limb))
+        # The elbow and the shoulder's depth as Zephyr World has them (x flipped, y up, z back), for the arm's hinge.
+        rows.append((pivot[0], code + shift + min(pivot[1], 0.49), fore, limb, -elbow.x, elbow.z, elbow.y, shoulder.y))
     for uv in list(obj.data.uv_layers):
         obj.data.uv_layers.remove(uv)
     first = obj.data.uv_layers.new(name="pivot")
     second = obj.data.uv_layers.new(name="limb")
+    third = obj.data.uv_layers.new(name="elbow")
+    fourth = obj.data.uv_layers.new(name="elbow_z")
     for loop in obj.data.loops:
         r = rows[loop.vertex_index]
         first.data[loop.index].uv = (r[0], r[1])
         second.data[loop.index].uv = (r[2], r[3])
+        third.data[loop.index].uv = (r[4], r[5])
+        fourth.data[loop.index].uv = (r[6], r[7])
     for g in list(obj.vertex_groups):
         obj.vertex_groups.remove(g)
 
@@ -365,7 +389,9 @@ def build(i, pose, keep=(), extra=None):
         far = join(dressed(body, solid, face_parts, spec, m, False, pose), "far")
     for obj in (near, far):
         if obj is not None:
-            encode(obj, rig, limbs, m, 20 if pose == "sit" else 0)
+            # A vest's armholes sit inside the shoulder: the arm turns out of it.
+            rigid = (spec["top"],) if spec["sleeve"] == 0 else ()
+            encode(obj, rig, limbs, m, 20 if pose == "sit" else 0, rigid)
     for o in (body, solid):
         bpy.data.objects.remove(o)
     return near, far, rig, m
@@ -398,6 +424,11 @@ def shoulders():
     return join([near, kid_near], "near"), join([far, kid_far], "far")
 
 
+def in_world(p):
+    """A point as Zephyr World has it: the model turned to face -z, y up."""
+    return [round(-p.x, 4), round(p.z, 4), round(p.y, 4)]
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     only = os.environ.get("PEOPLE")
@@ -414,7 +445,9 @@ def main():
             if pose == "stand":
                 arm = (rig.pose.bones["hand_l"].tail - rig.pose.bones["upperarm_l"].head).length
                 s = rig.data.bones["upperarm_l"].head_local
-                info.append({"shoulder": [round(abs(s.x), 4), round(s.z, 4), round(-s.y, 4)], "arm": round(arm, 4)})
+                # The right elbow and hand tip as Zephyr World has them, for LifeTests' check of the shader's arms.
+                info.append({"shoulder": [round(abs(s.x), 4), round(s.z, 4), round(-s.y, 4)], "arm": round(arm, 4),
+                             "elbow": in_world(rig.pose.bones["lowerarm_r"].head), "hand": in_world(rig.pose.bones["hand_r"].tail)})
     if not only or only == "run":
         near, _, _, _ = build(RUNNER, "run")
         export(near, "person_runner")
