@@ -6,7 +6,7 @@ import type { AthleteProfile, ComebackBreak, TrainingFocus, TrainingPhase, Worko
 import { isOnRamp } from "../core/models";
 import { round } from "../core/swift";
 import { COMEBACK_STARTING_TSS_PER_HOUR } from "./breaks";
-import { FITNESS_DAYS } from "./standins";
+import { FITNESS_DAYS } from "../metrics/fitness";
 
 /** Where a week sits in the never-ending sequence of four-week cycles. */
 export interface CyclePosition {

@@ -1,8 +1,5 @@
-// Stand-ins for metrics names (engine/src/metrics/fitness.ts and readiness.ts, ported by the metrics porter) until
-// they're on main; not exported from index.ts, so they can't clash. Reconcile: import theirs and delete this file.
-
-/** FitnessModel.fitnessDays: the 42-day chronic load constant. */
-export const FITNESS_DAYS = 42;
+// Stand-ins for metrics' readiness names (engine/src/metrics/readiness.ts) until they're on main; not exported from
+// index.ts, so they can't clash. Reconcile: import theirs and delete this file.
 
 export type ReadinessLevel = "ready" | "steady" | "recover";
 

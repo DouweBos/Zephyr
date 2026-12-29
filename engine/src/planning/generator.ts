@@ -8,7 +8,7 @@ import { round } from "../core/swift";
 import { type CyclePosition, cyclePosition, startingTSSPerHour, targetTSS, trainingStatus } from "./periodization";
 import { clone, defaultProfile, emptyPlan, templateIdOf, updatePlan, weekContaining, weekId } from "./plan";
 import { includesTests } from "./profile";
-import { FITNESS_DAYS } from "./standins";
+import { FITNESS_DAYS } from "../metrics/fitness";
 import { planWeek } from "./weekPlanner";
 
 /** Weeks planned after the current one. */
