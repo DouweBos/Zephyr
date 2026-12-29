@@ -103,13 +103,14 @@ void fragment() {
 	vec3 shade = crown_cards ? variety * (0.86 + 0.28 * COLOR.g) * mix(0.62, 1.0, depth) : vec3(1.0);
 	float l = clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.5);
 	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
-	ALBEDO = base * mix(1.0, l, photo_detail) * shade;
+	ALBEDO = base * mix(1.0, l, column.x > 0.0 ? photo_detail * 0.3 : photo_detail) * shade;
 	ALBEDO *= mix(0.72, 1.0, crease);
 	AO = mix(0.35, 1.0, depth) * mix(0.6, 1.0, crease);
 	if (crown_cards) {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
-		a *= smoothstep(0.1, 0.4, facing);
+		// A poplar's column takes only cards facing the eye, or its edge-on ones streak across it.
+		a *= column.x > 0.0 ? smoothstep(0.2, 0.5, facing) : smoothstep(0.1, 0.4, facing);
 	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;

@@ -1,5 +1,5 @@
 # Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
-# from the atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
+# from the atlas out to CARD_RADIUS, clumps of drawn tufts close in (Clumps), weeds along the verges, and shrubs and
 # stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0
 # and 1 ground, off the road, the beach and steep rock; sparse short tufts and stones on alpine tundra.
 extends Node3D
@@ -58,14 +58,8 @@ func _ready() -> void:
 	card_material.shader = load("res://shaders/grass_card.gdshader")
 	card_material.set_shader_parameter("atlas", load(Look.GEN + "foliage/grass_atlas.png"))
 	card_mesh.surface_set_material(0, card_material)
-	var green := Color(0.7, 0.85, 0.5)
-	for m in Look.meshes(Look.PH + "models/grass_medium_01/grass_medium_01_1k.gltf"):
-		if m.get_faces().size() / 3 < 2600:
-			clumps.append(Look.foliage(m, green, 0.05, 0.4))
-	for m in Look.meshes(Look.PH + "models/grass_medium_02/grass_medium_02_1k.gltf"):
-		clumps.append(Look.foliage(m, green, 0.05, 0.4))
-	for m in Look.meshes(Look.PH + "models/shrub_02/shrub_02_1k.gltf"):
-		shrubs.append(Look.foliage(m, Color(0.75, 0.85, 0.6), 0.04, 2.0))
+	clumps = Clumps.grass(6, Color(0.7, 0.85, 0.5))
+	shrubs = Clumps.shrubs(4, Color(0.75, 0.85, 0.6))
 	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
 	patches.seed = 31
 	patches.frequency = 0.035

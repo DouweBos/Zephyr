@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Composes leaf-spray card textures for Zephyr World's trees from Poly Haven's photographed single leaves.
+"""Composes leaf-spray card textures for Zephyr World's trees from Poly Haven's photographed single leaves, and the
+grass tufts its clumps are made of.
 
 Leaves are cut from tree_small_02's 4k leaf atlas (a temperate, beech-like leaf) by their alpha, then laid along drawn twigs, alternating sides, each
 turned, scaled and shaded a little differently, casting a soft shadow on the leaves under it and darker toward the twig,
-so single leaves and needle sprays still read apart at chase-camera distance. Writes colour (RGBA, alpha = coverage) and
+then closes the sprays into soft, lobed masses with only a hint of each leaf, so crowns read as colour masses with clean
+silhouettes rather than leaf noise. Writes colour (RGBA, alpha = coverage) and
 a tangent-space normal map with each leaf's normals turned with it, into world/assets/generated/foliage. Needs Pillow
 and numpy.
 
@@ -233,6 +235,61 @@ def bleed(rgba):
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA")
 
 
+def soften(colour, normal, reach):
+    """Closes a spray's leaves into soft lobed masses: gaps narrower than `reach` pixels fill, the silhouette rounds
+    off, and the colour inside flattens to a low-frequency shade keeping a third of each leaf's own light and dark."""
+    alpha = colour.getchannel("A")
+    blob = alpha.filter(ImageFilter.GaussianBlur(reach)).point(lambda a: 255 if a > 70 else 0)
+    blob = blob.filter(ImageFilter.GaussianBlur(reach * 0.6)).point(lambda a: 255 if a > 150 else 0)
+    blob = blob.filter(ImageFilter.GaussianBlur(2))
+    arr = np.asarray(colour, dtype=np.float32)
+    a = arr[..., 3:] / 255.0
+    w = np.asarray(alpha.filter(ImageFilter.GaussianBlur(reach)), dtype=np.float32)[..., None] / 255.0
+    smooth = np.dstack([np.asarray(Image.fromarray((arr[..., c] * a[..., 0]).clip(0, 255).astype(np.uint8))
+                                   .filter(ImageFilter.GaussianBlur(reach)), dtype=np.float32) for c in range(3)])
+    smooth = smooth / np.maximum(w, 1e-3)
+    rgb = np.where(a > 0.5, smooth * 0.67 + arr[..., :3] * 0.33, smooth)
+    # Each mass a little darker toward its middle, where the leaves shade each other.
+    inner = np.asarray(blob.filter(ImageFilter.GaussianBlur(reach * 1.5)), dtype=np.float32)[..., None] / 255.0
+    rgb *= 1.0 - 0.18 * inner
+    out = np.dstack([rgb, np.asarray(blob, dtype=np.float32)])
+    flat = Image.new("RGB", normal.size, (128, 128, 255))
+    soft_normal = Image.blend(normal, flat, 0.6).filter(ImageFilter.GaussianBlur(reach * 0.3))
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA"), soft_normal
+
+
+def tuft(seed, blades):
+    """A grass tuft drawn blade by blade, no photograph: tapered blades fanning from a root, darker at the root and
+    toward the back, lighter tips, a few straw ones; normals flat (the clump bends them)."""
+    rng = random.Random(seed)
+    colour = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(colour)
+    root = (SIZE * 0.5, SIZE * 0.99)
+    for k in range(blades):
+        lean = rng.uniform(-0.28, 0.28)
+        length = SIZE * rng.uniform(0.5, 0.95) * (1.0 - 0.35 * abs(lean))
+        width = SIZE * rng.uniform(0.018, 0.03)
+        start = (root[0] + rng.uniform(-0.1, 0.1) * SIZE, root[1])
+        bend = rng.uniform(0.1, 0.3) * math.copysign(1, lean)
+        pts_l, pts_r = [], []
+        for i in range(9):
+            t = i / 8
+            x = start[0] + (lean + bend * t * t) * length * t * 0.8
+            y = start[1] - length * t * (1 - 0.15 * t * abs(lean))
+            half = width * (1 - t) ** 0.8 / 2
+            pts_l.append((x - half, y))
+            pts_r.append((x + half, y))
+        back = k / blades
+        straw = rng.random() < 0.08
+        base = (150, 140, 70) if straw else (96 + int(40 * back), 140 + int(40 * back), 52 + int(14 * back))
+        shade = rng.uniform(0.82, 1.1)
+        draw.polygon(pts_l + pts_r[::-1], fill=tuple(int(c * shade) for c in base) + (255,))
+    arr = np.asarray(colour, dtype=np.float32)
+    ys = np.linspace(0, 1, SIZE)[:, None, None]
+    arr[..., :3] *= 0.75 + 0.25 * (1 - ys) ** 0.7 + 0.15 * (1 - ys)
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA"), Image.new("RGB", (SIZE, SIZE), (128, 128, 255))
+
+
 def atlas(name, sprays):
     """Two sprays side by side; tree cards pick a half by their uv. Saved as WebP (alpha lossless): the GPU gets them
     block-compressed anyway, and they stay small in git."""
@@ -249,10 +306,11 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     leaves = load_leaves()
     print(f"{len(leaves)} leaves")
-    atlas("broadleaf", [spray(leaves, 11, 62, 380, 1.25), spray(leaves, 23, 50, 400, 1.0)])
+    atlas("broadleaf", [soften(*spray(leaves, 11, 62, 380, 1.25), 26), soften(*spray(leaves, 23, 50, 400, 1.0), 26)])
     sprigs = load_sprigs()
     print(f"{len(sprigs)} sprigs")
-    atlas("conifer", [conifer_spray(sprigs, 5, 21, 860), conifer_spray(sprigs, 9, 18, 900)])
+    atlas("conifer", [soften(*conifer_spray(sprigs, 5, 21, 860), 18), soften(*conifer_spray(sprigs, 9, 18, 900), 18)])
+    atlas("tuft", [tuft(3, 70), tuft(8, 46)])
 
 
 if __name__ == "__main__":

@@ -115,6 +115,7 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - The lighthouse's red band and cap are paint over the plaster; kerbs are pale concrete blocks brushed on, each its own shade, with a lit arris and road grime at their foot; window glass is the painted sky reflection everywhere, the climbs' houses too.
   - Snowy ground keeps the wind's drifts, sastrugi and scour, and the shore its surf, each paid for only where there's snow or shoreline; turf and brushwork are each painted only where they show.
   - Klinkers, footpaths and brick walls are a warmer terracotta-brown, and a low warm sun lights red albedo whiter still, so the village stays terracotta at golden hour. Limestone is a darker warm grey broken into stones, so the Ventoux's top no longer reads as snow; gravel tracks and boardwalk planks are a shade darker with brushed stones and deeper ruts.
+  - Vegetation is colour masses (`world/tools/make_foliage_cards.py`): the trees' leaf and needle sprays are closed into soft lobed masses with only a hint of each leaf, so crowns and their impostors (rebaked from them at startup) read as clean silhouettes; grass clumps are fans of drawn tufts and shrubs domes of leaf masses lit as one crown (`world/scripts/clumps.gd`), in place of Poly Haven's photoscanned plants; a poplar's column draws only the cards that face the eye, so no leaf card streaks across it. The tree models and their LODs are unchanged.
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by side-by-side renders of the same recordings (`world/tools/render-recordings.sh`) and `world/tools/perf-budget.sh`
 
 ## Interactions
@@ -184,3 +185,5 @@ Status: observed
 - Mac: `world/shaders/clay.gdshader`
 - Mac: `world/shaders/plaster.gdshader`
 - Mac: `world/shaders/stone.gdshader`
+- Mac: `world/scripts/clumps.gd`
+- Mac: `world/tools/make_foliage_cards.py`

@@ -12,7 +12,7 @@ uniform vec3 line_color : source_color = vec3(0.9, 0.89, 0.85);
 uniform vec3 lane_red : source_color = vec3(0.72, 0.27, 0.18);
 uniform vec3 brick : source_color = vec3(0.5, 0.36, 0.29);
 uniform vec3 sett : source_color = vec3(0.55, 0.54, 0.52);
-uniform vec3 gravel : source_color = vec3(0.6, 0.54, 0.44);
+uniform vec3 gravel : source_color = vec3(0.5, 0.45, 0.37);
 uniform vec3 plank : source_color = vec3(0.47, 0.38, 0.3);
 uniform vec3 concrete : source_color = vec3(0.78, 0.77, 0.74);
 uniform vec3 paver : source_color = vec3(0.52, 0.38, 0.31);
@@ -168,7 +168,7 @@ void fragment() {
 		albedo = paint_strokes(gravel * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * keep(rp, 4.0));
 		float wobble = (noise(vec2(along * 0.15, 2.0)) - 0.5) * 0.25;
 		float ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
-		albedo = mix(albedo, albedo * 0.78, ruts * 0.85);
+		albedo = mix(albedo, albedo * 0.72, ruts * 0.9);
 		nmap = flat_n;
 		rough = 0.92 - 0.1 * ruts;
 		float edge = across + (noise(vec2(along * 0.3, x)) - 0.5) * 0.6;
