@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy · Zephyr</title>
+    <link rel="canonical" href="https://zephyr.houwert.dev/privacy" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <header><a href="/">Zephyr</a></header>
+      <h1>Privacy</h1>
+      <p class="muted">Last updated 29 December 2026</p>
+      <p>Zephyr is a cycling coach made as a personal project for its developer and their friends. It keeps only what it needs to plan and record your training, never sells or shares it for advertising, and has no ads.</p>
+
+      <h2>Your account</h2>
+      <p>Signing in goes through Clerk. Zephyr keeps your account's email address, username and, if you sign in with Apple or Google, the name they share.</p>
+
+      <h2>Your training</h2>
+      <p>Your plan, rides, settings and the summaries the apps sync (power, heart rate, training load) are stored by Zephyr's backend on Cloudflare so your Mac, iPhone and the web show the same plan. Apple Health readings are reduced on your iPhone to a daily summary (such as resting heart rate and HRV); raw Health samples never leave the phone.</p>
+
+      <h2>Connected services</h2>
+      <p>If you connect Strava, Garmin, intervals.icu or Zwift, Zephyr keeps the access they grant, encrypted, to import your activities and send workouts, and only does what you turned on. Disconnecting removes it.</p>
+
+      <h2>Weather and location</h2>
+      <p>Weather comes from Open-Meteo (and Apple Weather on Apple devices) for a coarse location you choose; Zephyr does not track where you are.</p>
+
+      <h2>The assistant</h2>
+      <p>The Mac's assistant runs Claude on your Mac with your own Claude account. Its conversations go between your Mac and Anthropic; they never pass through Zephyr's servers.</p>
+
+      <h2>Usage data</h2>
+      <p>By default the apps send only a launch count with the app version to PostHog (EU). If you choose "Share anonymous data", they also send which features are used and errors, tied to a random install id and never to your name, email or rides. You can change this in Settings › Privacy.</p>
+
+      <h2>Deleting your data</h2>
+      <p>Ask for your account and data to be deleted through <a href="https://github.com/DouweBos/Zephyr/issues">Zephyr's GitHub issues</a> and everything held about you is removed.</p>
+    </main>
+  </body>
+</html>

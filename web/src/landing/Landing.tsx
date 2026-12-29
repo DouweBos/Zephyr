@@ -146,7 +146,7 @@ export function Landing() {
       </main>
 
       <footer className="footer secondary">
-        <a href="https://houwert.dev">houwert.dev</a>
+        <a href="https://houwert.dev">houwert.dev</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
       </footer>
     </>
   );
