@@ -10,7 +10,7 @@ struct ShifterTests {
     #expect(bindings.action(for: .rightShoulder) == .shiftUp && bindings.action(for: .leftShoulder) == .shiftDown)
     #expect(bindings.action(for: .dpadUp) == .shiftUp && bindings.action(for: .dpadDown) == .shiftDown)
     #expect(bindings.action(for: .b) == .shiftDown && bindings.action(for: .a) == .lap && bindings.action(for: .y) == .skipInterval)
-    #expect(bindings.action(for: .x) == nil)
+    #expect(bindings.action(for: .x) == .camera && ShifterAction.camera.command == .cycleCamera)
     #expect(bindings.button(for: .shiftUp) == .rightShoulder)
     #expect(ShifterAction.shiftUp.command == .shift(up: true) && ShifterAction.lap.command == .lap)
   }
@@ -18,7 +18,7 @@ struct ShifterTests {
   @Test func bindingAnActionMovesItToOneButton() throws {
     var bindings = ShifterBindings.standard
     bindings.bind(.shiftUp, to: .x)
-    #expect(bindings.action(for: .x) == .shiftUp)
+    #expect(bindings.action(for: .x) == .shiftUp && bindings.button(for: .camera) == nil)
     #expect(bindings.action(for: .rightShoulder) == nil && bindings.action(for: .dpadUp) == nil, "its other buttons let go")
     bindings.bind(.lap, to: .x)
     #expect(bindings.action(for: .x) == .lap && bindings.button(for: .shiftUp) == nil, "a button does one thing")

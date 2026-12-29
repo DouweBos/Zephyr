@@ -29,7 +29,7 @@ nonisolated public enum ControllerButton: String, Codable, CaseIterable, Hashabl
 
 /// What a shifter button does in a ride.
 nonisolated public enum ShifterAction: String, Codable, CaseIterable, Hashable, Sendable {
-  case shiftUp, shiftDown, lap, skipInterval, pause
+  case shiftUp, shiftDown, lap, skipInterval, pause, camera
 
   public var title: String {
     switch self {
@@ -38,6 +38,7 @@ nonisolated public enum ShifterAction: String, Codable, CaseIterable, Hashable, 
     case .lap: "Lap"
     case .skipInterval: "Skip interval"
     case .pause: "Pause"
+    case .camera: "Change camera"
     }
   }
 
@@ -49,6 +50,7 @@ nonisolated public enum ShifterAction: String, Codable, CaseIterable, Hashable, 
     case .lap: .lap
     case .skipInterval: .skipInterval
     case .pause: .togglePause
+    case .camera: .cycleCamera
     }
   }
 }
@@ -63,10 +65,11 @@ nonisolated public struct ShifterBindings: Codable, Hashable, Sendable {
   }
 
   /// Shoulders and triggers shift, as Zwift's controllers do (right harder); the d-pad shifts for remotes with only a
-  /// d-pad, and B shifts down so one Zwift Play side shifts both ways; A marks a lap, Y skips the interval, Menu pauses.
+  /// d-pad, and B shifts down so one Zwift Play side shifts both ways; A marks a lap, Y skips the interval, X changes
+  /// the camera, Menu pauses.
   public static let standard = ShifterBindings([
     .rightShoulder: .shiftUp, .leftShoulder: .shiftDown, .rightTrigger: .shiftUp, .leftTrigger: .shiftDown,
-    .dpadUp: .shiftUp, .dpadDown: .shiftDown, .b: .shiftDown, .a: .lap, .y: .skipInterval, .menu: .pause
+    .dpadUp: .shiftUp, .dpadDown: .shiftDown, .b: .shiftDown, .a: .lap, .y: .skipInterval, .x: .camera, .menu: .pause
   ])
 
   public func action(for button: ControllerButton) -> ShifterAction? { actions[button] }

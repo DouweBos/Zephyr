@@ -75,6 +75,15 @@ struct CompanionControlBar: View {
                     }
                 }
             }
+            if let camera = status.camera {
+                Section("Camera") {
+                    ForEach(RideCamera.allCases, id: \.self) { choice in
+                        Button { tap(.camera(choice), .tap) } label: {
+                            Label(choice.title, systemImage: choice == camera ? "checkmark" : choice.symbol)
+                        }
+                    }
+                }
+            }
             if status.canChangePartner == true, !partners.isEmpty {
                 Section("Ride with") {
                     ForEach(partners) { partner in

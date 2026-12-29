@@ -1,10 +1,15 @@
 # Another rider dissolves, bike and all, as the camera comes within 2.5 m of them, gone by 1.5 m, as Zwift's do, so
-# one passing between the chase camera and yours never fills the screen. Your own rider gets none.
+# one passing between the chase camera and yours never fills the screen. Your own rider gets none. From the rider's
+# eye the wheel ahead stays in sight: they fade only within a metre.
 class_name CameraFade
 extends Node
 
 const NEAR := 1.5
 const FAR := 2.5
+const EYE_NEAR := 0.5
+const EYE_FAR := 1.0
+## Set by world_view while the ride is seen through the rider's eye.
+static var from_eye := false
 # Measured to the middle of the body, a metre above the road, so the rider fades as one.
 const BODY := Vector3(0, 0.9, 0)
 
@@ -44,7 +49,7 @@ func _init(pieces: Array[MeshInstance3D], eye: Camera3D) -> void:
 func _process(_delta: float) -> void:
 	var distance := (body.global_position + BODY).distance_to(camera.global_position)
 	# In 1/64 steps: finer than the eye sees through TAA, coarse enough not to touch every mesh every frame.
-	var shown := roundf(smoothstep(NEAR, FAR, distance) * 64.0) / 64.0
+	var shown := roundf((smoothstep(EYE_NEAR, EYE_FAR, distance) if from_eye else smoothstep(NEAR, FAR, distance)) * 64.0) / 64.0
 	if shown == opacity:
 		return
 	opacity = shown

@@ -81,7 +81,7 @@ struct WorldLinkTests {
         let data = WorldLink.frame(frame)
         // Type, length, camera, field of view, rider count; then pieces, transforms, standing and sprint per rider.
         let first = 1 + 4 + 48 + 4 + 1
-        #expect(data.count == first + (1 + 48 + 8) + (1 + 8))
+        #expect(data.count == first + (1 + 48 + 8) + (1 + 8) + 1)
         let float = { (at: Int) in data.subdata(in: at..<(at + 4)).withUnsafeBytes { $0.loadUnaligned(as: Float.self) } }
         #expect(float(first + 49) == 0.75)
         #expect(float(first + 53) == 0.5)

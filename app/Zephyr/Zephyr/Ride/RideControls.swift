@@ -10,7 +10,6 @@ import ZephyrKit
 struct RideControls: View {
     @Environment(AppSession.self) private var app
     let ride: ZephyrRideSession
-    @Binding var cameraCycle: Int
     @Binding var showsWorkouts: Bool
     let isFullScreen: Bool
     /// Over the world; the flat ride view has no camera or names over riders to change.
@@ -72,7 +71,14 @@ struct RideControls: View {
                     GlassIconButton(symbol: "goforward.60", label: "Hold this interval a minute longer") { ride.extendInterval() }
                 }
                 if overWorld {
-                    GlassIconButton(symbol: "video", label: "Change camera") { cameraCycle += 1 }
+                    GlassIconButton(symbol: ride.camera.symbol, label: "Camera: \(ride.camera.title). Change camera") { ride.cycleCamera() }
+                        .contextMenu {
+                            ForEach(RideCamera.allCases, id: \.self) { camera in
+                                Button { ride.setCamera(camera) } label: {
+                                    Label("\(camera.title) (\(String(camera.key)))", systemImage: camera.symbol)
+                                }
+                            }
+                        }
                     GlassIconButton(symbol: "person.text.rectangle", label: showsNameTags ? "Hide names" : "Show names",
                                     isOn: showsNameTags) { showsNameTags.toggle() }
                 }
@@ -111,7 +117,7 @@ struct RideControls: View {
 #Preview("Ride controls") {
     let app = AppSession.preview()
     app.startZephyrRide(route: AppSession.freeRideStart.route)
-    return RideControls(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(true), isFullScreen: false)
+    return RideControls(ride: app.zephyrRide!, showsWorkouts: .constant(true), isFullScreen: false)
         .environment(app)
         .padding()
         .background(Theme.World.sky)

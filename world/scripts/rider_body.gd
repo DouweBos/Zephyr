@@ -32,6 +32,13 @@ const HAIR_COLOURS := [Color(0.13, 0.08, 0.05), Color(0.42, 0.3, 0.17), Color(0.
 var skeleton: Skeleton3D
 var motion: RiderPose
 var hair_cards: ShaderMaterial
+var body: Node3D
+## The rider's eye looks out from where your head is: the body is drawn on THIRD_PERSON for every other camera and a
+## copy without head or neck on FIRST_PERSON for that one, so a still taken meanwhile still has your head on.
+const THIRD_PERSON := 2
+const FIRST_PERSON := 4
+const HEADLESS_BONES := ["head", "neck_01"]
+var headless := false
 
 
 static func available() -> bool:
@@ -54,7 +61,7 @@ func _init(index: int, build: int, size: float, parent: Node3D, materials: Dicti
 	if not is_equal_approx(variant.get("size", 1.0), size):
 		push_warning("Rider %d's body was baked on a %.3f frame, the app sized it %.3f" % [index, variant.get("size", 1.0), size])
 	var extras := {}
-	var body: Node3D = scenes[build % bodies.size()].instantiate()
+	body = scenes[build % bodies.size()].instantiate()
 	parent.add_child(body)
 	# Baked in the rider's own space on their sized bike: the body piece's scale is undone so the body keeps its height.
 	body.transform = RiderPose.sizing(size).affine_inverse()
@@ -211,3 +218,79 @@ func pose(pieces: Array, standing := 0.0, sprint := 0.0) -> void:
 	if hair_cards:
 		hair_cards.set_shader_parameter("crank", motion.last_crank)
 		hair_cards.set_shader_parameter("swing", 0.03 * (1.0 + standing))
+
+
+## Puts your own body on THIRD_PERSON and beside it a copy without its head and neck on FIRST_PERSON, which casts no
+## shadow (the whole body's still does). Once, as your rider arrives under the opening cover.
+func split_head() -> void:
+	if headless:
+		return
+	headless = true
+	var hidden := {}
+	for bone in skeleton.get_bone_count():
+		var at := bone
+		while at >= 0:
+			if skeleton.get_bone_name(at) in HEADLESS_BONES:
+				hidden[bone] = true
+				break
+			at = skeleton.get_bone_parent(at)
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = THIRD_PERSON
+		var copy := _without(mi, hidden)
+		if copy:
+			mi.add_sibling(copy)
+
+
+## `mi` without the triangles hung mostly on `hidden` bones, or null when nothing is left (the hair, the helmet).
+func _without(mi: MeshInstance3D, hidden: Dictionary) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	var materials := []
+	# The skin's binds by the skeleton's bones they move: by name from glTF, else by index.
+	var hidden_binds := {}
+	var binds := mi.skin.get_bind_count() if mi.skin else skeleton.get_bone_count()
+	for bind in binds:
+		var bone := bind
+		if mi.skin:
+			var name := mi.skin.get_bind_name(bind)
+			bone = skeleton.find_bone(name) if name != &"" else mi.skin.get_bind_bone(bind)
+		if hidden.has(bone):
+			hidden_binds[bind] = true
+	for i in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(i)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		if bones.is_empty() or indices.is_empty() or count == 0:
+			continue
+		var per := bones.size() / count
+		var off := PackedByteArray()
+		off.resize(count)
+		for v in count:
+			var share := 0.0
+			for k in per:
+				if hidden_binds.has(bones[v * per + k]):
+					share += weights[v * per + k]
+			off[v] = 1 if share > 0.4 else 0
+		var kept := PackedInt32Array()
+		for t in range(0, indices.size(), 3):
+			if off[indices[t]] == 0 and off[indices[t + 1]] == 0 and off[indices[t + 2]] == 0:
+				kept.append_array([indices[t], indices[t + 1], indices[t + 2]])
+		if kept.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = kept
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mi.mesh.surface_get_format(i) & ~Mesh.ARRAY_FORMAT_BLEND_SHAPE_MASK)
+		materials.append(mi.get_active_material(i))
+	if mesh.get_surface_count() == 0:
+		return null
+	var copy := MeshInstance3D.new()
+	copy.mesh = mesh
+	copy.skin = mi.skin
+	copy.transform = mi.transform
+	copy.layers = FIRST_PERSON
+	copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in materials.size():
+		copy.set_surface_override_material(i, materials[i])
+	# Beside the original, so the same path finds the skeleton.
+	copy.skeleton = mi.skeleton
+	return copy

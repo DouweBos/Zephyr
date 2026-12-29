@@ -9,7 +9,6 @@ import ZephyrKit
 
 struct FlatRideView: View {
     let ride: ZephyrRideSession
-    @Binding var cameraCycle: Int
     @Binding var showsWorkouts: Bool
     let isFullScreen: Bool
     var layout = RideHUDLayout.standard
@@ -48,7 +47,7 @@ struct FlatRideView: View {
     }
 
     private var controls: some View {
-        RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, overWorld: false)
+        RideControls(ride: ride, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, overWorld: false)
             .environment(\.floatsOverWorld, true)
     }
 
@@ -158,7 +157,7 @@ struct FlatRideNumbers: View {
     let app = AppSession.preview()
     app.startZephyrRide(route: RouteLibrary.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
-    return FlatRideView(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false)
+    return FlatRideView(ride: app.zephyrRide!, showsWorkouts: .constant(false), isFullScreen: false)
         .environment(app)
         .frame(width: 1200, height: 800)
 }
@@ -167,7 +166,7 @@ struct FlatRideNumbers: View {
     let app = AppSession.preview()
     app.startZephyrRide(route: RouteLibrary.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
-    return FlatRideView(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false,
+    return FlatRideView(ride: app.zephyrRide!, showsWorkouts: .constant(false), isFullScreen: false,
                         layout: .simple)
         .environment(app)
         .frame(width: 1200, height: 800)
@@ -176,7 +175,7 @@ struct FlatRideNumbers: View {
 #Preview("Flat ride view, free ride") {
     let app = AppSession.preview()
     app.startZephyrRide(route: AppSession.freeRideStart.route)
-    return FlatRideView(ride: app.zephyrRide!, cameraCycle: .constant(0), showsWorkouts: .constant(false), isFullScreen: false)
+    return FlatRideView(ride: app.zephyrRide!, showsWorkouts: .constant(false), isFullScreen: false)
         .environment(app)
         .frame(width: 1200, height: 800)
 }

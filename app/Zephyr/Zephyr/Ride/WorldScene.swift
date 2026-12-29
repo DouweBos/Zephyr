@@ -1,7 +1,7 @@
 // Ride/WorldScene.swift
 // Zephyr
 //
-// What Zephyr World is told to draw each frame: the chase camera, and you and the pack posed on the road, pedalling,
+// What Zephyr World is told to draw each frame: the ride's camera, and you and the pack posed on the road, pedalling,
 // leaning into bends and out of the saddle. The riders are RealityKit entities used only as a rig for their pieces'
 // transforms; nothing here renders.
 
@@ -12,7 +12,7 @@ import ZephyrKit
 
 @MainActor
 final class WorldScene {
-    enum CameraMode: CaseIterable { case chase, high, side }
+    typealias CameraMode = RideCamera
 
     let root = Entity()
     let camera = Entity()
@@ -23,7 +23,12 @@ final class WorldScene {
     var showsNameTags = true
     /// The group as last posed, for the names Zephyr World puts over it.
     private(set) var group: GroupRide?
-    var cameraMode: CameraMode = .chase
+    var cameraMode: CameraMode {
+        get { rig.mode }
+        set { rig.mode = newValue }
+    }
+    /// The camera's field of view this frame: the roadside cameras zoom, the rider's eye sees wider.
+    private(set) var fieldOfView = WorldScene.fieldOfView
     /// The rider's FTP, for telling a sprint from a hard effort; without it riders only stand on climbs.
     var ftp: Double?
     /// The hour and weather Zephyr World lights the world for.
@@ -31,8 +36,7 @@ final class WorldScene {
     /// An event's arches, lines and pen, worked out once its group is posed.
     private(set) var course: EventCourse?
 
-    private let map = WorldMap.aeolia
-    private var cameraOffset: SIMD3<Float>?
+    private var rig = RideCameraRig()
     private var crank: Float = 0
     private var shakeClock: Float = 0
     private var posture = SaddlePosture()
@@ -73,29 +77,14 @@ final class WorldScene {
         self.group = group
         if course == nil, let run = group.run { course = EventCourse(run: run, route: route, riders: group.riders.count) }
 
-        let up = SIMD3<Float>(0, 1, 0)
-        let goal: SIMD3<Float>, look: SIMD3<Float>
-        switch cameraMode {
-        case .chase:
-            // Close behind, just over the helmet, looking down the road past the rider's shoulder.
-            goal = position - forward * 3.0 + up * 1.75 - right * 0.45
-            look = position + forward * 6 + up * 0.3
-        case .high:
-            goal = position - forward * 16 + up * 10
-            look = position + forward * 12
-        case .side:
-            goal = position + right * 3.6 + up * 1.2 + forward * 0.8
-            look = position + up * 0.85
-        }
-        // Eased relative to the rider, so it swings through bends without trailing further back the faster they ride.
-        let smoothing = 1 - exp(-dt * 4)
-        let offset = goal - position
-        let eased = cameraOffset.map { $0 + (offset - $0) * smoothing } ?? offset
-        cameraOffset = eased
-        var current = position + eased
-        // Never under the hillside beside a climb.
-        current.y = max(current.y, Float(map.height(x: Double(current.x), y: Double(-current.z))) + 0.7)
-        camera.look(at: look + shake * 0.6, from: current + shake * 1.4, relativeTo: nil)
+        let subject = RideCameraSubject(route: route, distance: distance, position: position, forward: forward, right: right,
+                                        lane: lane, speed: speed, crank: crank, cadence: cadence, standing: Float(posture.standing),
+                                        sprint: Float(posture.sprint), lean: Float(lean.angle), frameScale: avatar.frameScale)
+        let shot = rig.shot(subject, dt: dt, fieldOfView: Self.fieldOfView)
+        fieldOfView = shot.fieldOfView
+        // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
+        let buzz: Float = cameraMode == .firstPerson ? 1 : 1.4
+        camera.look(at: shot.look + shake * 0.6, from: shot.from + shake * buzz, upVector: shot.up, relativeTo: nil)
     }
 
     /// You first, then the pack.
@@ -109,10 +98,10 @@ final class WorldScene {
 
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
-        WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: Self.fieldOfView,
+        WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: fieldOfView,
                         riders: riders.map(\.linkPieces),
                         standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
-                        sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) })
+                        sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) }, view: cameraMode)
     }
 
     /// A vertical jitter for the surface: up to 6 mm on cobbles at 30 km/h, scaled like its road feel, from sines at
@@ -122,10 +111,5 @@ final class WorldScene {
         guard strength > 0 else { return .zero }
         let buzz = sin(time * 2 * .pi * 17) * 0.5 + sin(time * 2 * .pi * 23.7 + 1.3) * 0.3 + sin(time * 2 * .pi * 31.1 + 2.1) * 0.2
         return SIMD3(0, buzz * 0.006 * strength, 0)
-    }
-
-    func cycleCamera() {
-        let all = CameraMode.allCases
-        cameraMode = all[(all.firstIndex(of: cameraMode)! + 1) % all.count]
     }
 }

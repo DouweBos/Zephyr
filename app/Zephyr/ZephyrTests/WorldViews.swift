@@ -56,7 +56,12 @@ enum WorldViews {
         View("vent-shoulder", "high-passes", 15_000, .chase),
         View("quay", "harbour-crit", 600, .high),
         View("promenade-side", "harbour-crit", 700, .side),
-        View("aeolia-77", "tour-of-aeolia", 77_000, .chase)
+        View("aeolia-77", "tour-of-aeolia", 77_000, .chase),
+        View("rider-eye", "beech-hills", 6000, .firstPerson),
+        View("roadside", "beech-hills", 6000, .roadside),
+        View("drone", "beech-hills", 6000, .drone),
+        View("rider-eye-village", "harbour-loop", 200, .firstPerson),
+        View("roadside-village", "harbour-loop", 200, .roadside)
     ] + climbViews
 
     /// The classic climbs: their bridges, feet, hairpins and tops, by kilometres up the climb (negative: on the bridge).
@@ -88,7 +93,8 @@ enum WorldViews {
         View("stelvio-snow", "stelvio-prato", up("stelvio-prato", 23.6), .high),
         View("stelvio-glacier", "stelvio-prato", up("stelvio-prato", 25.59), .chase),
         View("koppenberg-lane", "koppenberg", up("koppenberg", 0.6), .chase),
-        View("koppenberg-steep", "koppenberg", up("koppenberg", 1.25), .chase)
+        View("koppenberg-steep", "koppenberg", up("koppenberg", 1.25), .chase),
+        View("alpe-drone", "alpe-dhuez", up("alpe-dhuez", 4), .drone)
     ]
 
     /// Route metres `km` up a classic climb's road from its foot (negative: back toward the bridgehead), where its route

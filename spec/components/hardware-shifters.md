@@ -1,6 +1,6 @@
 # Hardware shifters
 
-Shifting virtual gears, marking laps, skipping intervals and pausing from hardware: game controllers and Bluetooth remotes, Zwift's Click and Play, and the keyboard. Each button does what the rider bound it to in Settings.
+Shifting virtual gears, marking laps, skipping intervals, pausing and changing the camera from hardware: game controllers and Bluetooth remotes, Zwift's Click and Play, and the keyboard. Each button does what the rider bound it to in Settings.
 
 **Level:** component<br>
 **Leads:** Mac<br>
@@ -16,7 +16,7 @@ A Shifters card on Settings' Trainer and sensors page, below [Trainer pairing](t
 2. One paragraph: what can shift (a game controller, a Bluetooth remote, a Zwift Click or Play, - and = on the keyboard), that gears change only while virtual shifting sets the trainer on the road and ERG ignores them, and that Zwift's controllers are best effort.
 3. What's connected, by name, or "No controller connected".
 4. Search for Zwift Click or Play.
-5. One menu per action (Shift up, Shift down, Lap, Skip interval, Pause) choosing its button, or None.
+5. One menu per action (Shift up, Shift down, Lap, Skip interval, Pause, Change camera) choosing its button, or None.
 6. Reset buttons, enabled once the bindings differ from the standard ones.
 
 ## States
@@ -37,7 +37,8 @@ Status: observed
 | A | Lap |
 | Y | Skip interval |
 | Menu | Pause |
-| X, d-pad left and right | None |
+| X | Change camera (observed) |
+| D-pad left and right | None |
 
 Zwift's controllers are read as the same buttons: a Click's + and − as the right and left shoulders; a Play's paddles as the shoulders (right up, left down), its right side's Y, Z, A, B as Y, X, A, B, and its left side's arrows as the d-pad.
 
@@ -47,6 +48,7 @@ Status: observed
 
 - [Mac] Given virtual shifting on and the trainer riding the road, when a shift-up or shift-down button goes down, then the gear changes once; in ERG, paused or finished it doesn't, as with the on-screen shifter (see [Zephyr Ride](../composites/zephyr-ride.md)). test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`
 - [Mac] Given a ride, when a Lap, Skip interval or Pause button goes down, then the ride does that, in ERG too. test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`
+- [Mac] Given a ride in Zephyr World, when the Change camera button (X by default) goes down, then the ride changes to its next camera; unbound buttons do nothing. test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`, test `ShifterTests.swift#standardBindingsShiftOnTheShouldersAndTheDpad` (observed)
 - [Mac] [iPhone] Given a held button, when the controller keeps reporting it, then it acts once, when it went down. test `ShifterTests.swift#aHeldButtonActsOnceWhenItGoesDown`
 - [Mac] [iPhone] Given a Zwift Click or Play, when it sends its buttons, then they read as the table says. test `ShifterTests.swift#zwiftPlayNotificationsReadEachSidesButtons`, test `ShifterTests.swift#zwiftClickNotificationsReadPlusAndMinus`
 - [Mac] [iPhone] Given Settings, when the Shifters card shows, then it lists what's connected and a menu per action. preview `Shifter settings`

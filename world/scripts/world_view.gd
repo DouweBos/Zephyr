@@ -80,6 +80,10 @@ var tiles_reported := 0
 var find_kind := -1
 var find_range := 25.0
 var found: Array[Transform3D] = []
+## The ride's camera this frame (the app's RideCamera, by its place in allCases): 1 is the rider's eye, 2 roadside.
+var view_mode := 0
+const FIRST_PERSON_VIEW := 1
+const ROADSIDE_VIEW := 2
 
 
 func _ready() -> void:
@@ -120,6 +124,7 @@ func _ready() -> void:
 	add_child(atmos)
 	camera.near = 0.15
 	camera.far = 40000.0
+	camera.cull_mask = 0xFFFFF & ~RiderBody.FIRST_PERSON
 	add_child(camera)
 	camera.current = true
 	add_child(_sea())
@@ -257,12 +262,26 @@ func _apply(type: int, p: LinkReaderScript.Payload) -> void:
 					sprint = sprint_override
 				if bodies.has(r):
 					bodies[r].pose(riders[r], standing, sprint)
+			_set_view(p.u8() if link_version >= 9 else 0)
 			sea.position.x = camera.position.x
 			sea.position.z = camera.position.z
 			if not riders.is_empty() and not riders[0].is_empty():
 				grass.follow(riders[0][0].position)
 				if closeup != "" and closeup_rider < riders.size():
 					FilmScript.closeup(camera, riders[closeup_rider][0].transform, closeup)
+
+
+## Through the rider's eye your own head and neck go from the main camera, the near plane comes in to the bars and
+## the riders ahead fade only within a metre. A roadside camera sees nothing nearer than a metre: the verge's grass
+## beside the road's edge it stands on would fill the picture.
+func _set_view(mode: int) -> void:
+	if mode == view_mode:
+		return
+	view_mode = mode
+	var eye := mode == FIRST_PERSON_VIEW
+	camera.near = 0.05 if eye else 1.0 if mode == ROADSIDE_VIEW else 0.15
+	camera.cull_mask = 0xFFFFF & ~(RiderBody.THIRD_PERSON if eye else RiderBody.FIRST_PERSON)
+	CameraFade.from_eye = eye
 
 
 func _own_models() -> void:
@@ -447,6 +466,8 @@ func _add_rider(p: LinkReaderScript.Payload) -> void:
 	riders[index] = pieces
 	if dressed:
 		bodies[index] = RiderBody.new(index, build, size, pieces[0], kit, looks.get(index, {}))
+		if index == 0:
+			bodies[index].split_head()
 	if bike:
 		var accent: Color = kit[1].albedo_color if kit.has(1) else Color.WHITE
 		bikes[index] = BikeModel.new(index, pieces, paint, bottle, shoe, accent, looks.get(index, {}))

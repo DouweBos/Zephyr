@@ -22,7 +22,8 @@ struct ZephyrWorldView: View {
     var group: () -> GroupRide? = { nil }
     /// The hour and weather, read every frame.
     var atmosphere: () -> Atmosphere = { .afternoon }
-    var cameraCycle = 0
+    /// The ride's camera, read every frame.
+    var camera: () -> RideCamera = { .chase }
     /// The rider's Garage look.
     var look: RiderLook?
     var showsNameTags = true
@@ -54,7 +55,6 @@ struct ZephyrWorldView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .onChange(of: cameraCycle) { driver?.scene.cycleCamera() }
         .onChange(of: showsNameTags) { driver?.scene.showsNameTags = showsNameTags }
         .onChange(of: driver?.phase) { if driver?.phase == .gone { onGone() } }
         .onAppear(perform: start)
@@ -73,6 +73,7 @@ struct ZephyrWorldView: View {
         scene.showsNameTags = showsNameTags
         let driver = WorldDriver(scene: scene) { scene, dt in
             scene.atmosphere = atmosphere()
+            scene.cameraMode = camera()
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
                          group: group(), dt: dt)
             return route().position(at: distance())

@@ -15,7 +15,7 @@ extension AppSession {
             switch action {
             case .skipInterval: ride.skipInterval()
             case .pause: ride.togglePause()
-            case .shiftUp, .shiftDown, .lap: break
+            case .shiftUp, .shiftDown, .lap, .camera: break
             }
         } else if rideRemoteClient.status != nil {
             rideRemoteClient.send(action.command)

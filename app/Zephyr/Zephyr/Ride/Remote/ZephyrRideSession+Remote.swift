@@ -58,6 +58,7 @@ extension ZephyrRideSession {
         status.rivals = rivalIDs.isEmpty ? nil : rivalDistances
         status.gear = shownGear
         status.trainerDifficulty = Int((feel.difficulty * 100).rounded())
+        status.camera = camera
         return status
     }
 
@@ -87,7 +88,8 @@ extension ZephyrRideSession {
         case .finish: finish()
         case .turn(let turn): setTurn(turn)
         case .pacePartner(let pace): changePartner(to: pace)
-        case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival:
+        case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival,
+             .cycleCamera, .camera:
             performRideAction(command)
         }
     }
@@ -101,6 +103,8 @@ extension ZephyrRideSession {
         case .trainerDifficulty(let percent): setDifficulty(Double(percent) / 100)
         case .stickyBottle: takeBottle()
         case .rival(let id): toggleRival(id)
+        case .cycleCamera: cycleCamera()
+        case .camera(let camera): setCamera(camera)
         // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
         default: break
         }

@@ -9,7 +9,6 @@ import ZephyrKit
 struct RideScreen: View {
     @Environment(AppSession.self) private var app
     let ride: ZephyrRideSession
-    @State private var cameraCycle = 0
     @State private var showsControls = true
     @State private var lastActivity = Date.now
     @State private var isFullScreen = false
@@ -27,7 +26,7 @@ struct RideScreen: View {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
                                 progress: app.lastRideProgress) { app.closeZephyrRide() }
             } else if !showsWorld {
-                FlatRideView(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, layout: layout)
+                FlatRideView(ride: ride, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen, layout: layout)
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
                                  penSeconds: ride.penSeconds, start: { ride.start() }, close: { app.closeZephyrRide() })
@@ -47,7 +46,12 @@ struct RideScreen: View {
         }
         .onKeyPress(.leftArrow) { turnOrCycle(.left) }
         .onKeyPress(.rightArrow) { turnOrCycle(.right) }
-        .onKeyPress("c") { cameraCycle += 1; return .handled }
+        .onKeyPress("c") { ride.cycleCamera(); return .handled }
+        .onKeyPress(characters: CharacterSet(charactersIn: "123456")) { press in
+            guard let camera = press.characters.first.flatMap(RideCamera.init(key:)) else { return .ignored }
+            ride.setCamera(camera)
+            return .handled
+        }
         .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
         .onKeyPress("l") { ride.markLap(); return .handled }
         .onKeyPress("v") { layout = layout.toggled; return .handled }
@@ -100,7 +104,7 @@ struct RideScreen: View {
         ZephyrWorldView(route: { ride.route }, distance: { ride.distance },
                         cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                        atmosphere: { ride.atmosphere }, cameraCycle: cameraCycle, look: app.training.profile.riderLook,
+                        atmosphere: { ride.atmosphere }, camera: { ride.camera }, look: app.training.profile.riderLook,
                         showsNameTags: showsNameTags, title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
@@ -117,7 +121,7 @@ struct RideScreen: View {
         if ride.freeRide != nil {
             ride.setTurn(ride.nextTurn == turn ? .straight : turn)
         } else {
-            cameraCycle += 1
+            ride.cycleCamera()
         }
         return .handled
     }
@@ -141,7 +145,7 @@ struct RideScreen: View {
 
     @ViewBuilder private var controls: some View {
         if showsControls || ride.phase == .ready || showsWorkouts {
-            RideControls(ride: ride, cameraCycle: $cameraCycle, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
+            RideControls(ride: ride, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
                 .transition(.opacity)
         }
     }

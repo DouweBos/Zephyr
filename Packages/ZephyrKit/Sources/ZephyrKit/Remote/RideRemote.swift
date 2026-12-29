@@ -85,6 +85,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// The virtual gear (1–24) while it sets the trainer, and the trainer difficulty in percent; older Macs send neither.
   public var gear: Int?
   public var trainerDifficulty: Int?
+  /// The camera Zephyr World shows the ride through; nil from an older Mac or over the flat ride view.
+  public var camera: RideCamera?
 
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool
@@ -236,6 +238,9 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   /// A group ride's sticky bottle, and a race rival picked or let go by id; an older Mac skips them.
   case stickyBottle
   case rival(Int)
+  /// The next camera, or a chosen one, in Zephyr World; an older Mac skips them.
+  case cycleCamera
+  case camera(RideCamera)
 }
 
 /// The first message each way: which protocol the sender speaks.

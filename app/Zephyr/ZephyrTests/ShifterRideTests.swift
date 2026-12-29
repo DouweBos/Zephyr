@@ -34,8 +34,12 @@ struct ShifterRideTests {
         app.shifters.press(.rightShoulder)
         app.shifters.press(.dpadDown)
         #expect(ride.gears.gear == VirtualGears.neutral + 1)
-        app.shifters.press(.x)
+        app.shifters.press(.dpadLeft)
         #expect(ride.gears.gear == VirtualGears.neutral + 1, "an unbound button does nothing")
+        let camera = ride.camera
+        app.shifters.press(.x)
+        #expect(ride.camera == camera.next, "X changes the camera")
+        ride.setCamera(camera)
         self.ride(seconds: 5, ride, from: &clock)
         app.shifters.press(.a)
         #expect(ride.lapMarks.count == 1)

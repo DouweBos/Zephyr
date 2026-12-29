@@ -130,6 +130,8 @@ final class ZephyrRideSession {
     var catchUp: CatchUpStatus?
     /// The race's riders you picked as rivals.
     var rivalIDs: Set<Int> = []
+    /// The camera Zephyr World shows the ride through, kept for the next ride.
+    var camera = ZephyrPreferences.rideCamera()
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 

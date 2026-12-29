@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 8
+    static let version: UInt32 = 9
 
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
@@ -41,13 +41,15 @@ nonisolated enum WorldLink {
     }
 
     /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
-    /// out of the saddle they are (0 seated, 1 standing) and how much of that is a sprint (0 climbing, 1 sprinting).
+    /// out of the saddle they are (0 seated, 1 standing) and how much of that is a sprint (0 climbing, 1 sprinting);
+    /// then which camera it is, so the rider's eye can hide your own head.
     struct Frame: Sendable {
         var camera: simd_float4x4
         var fieldOfView: Float
         var riders: [[simd_float4x4]]
         var standing: [Float]
         var sprint: [Float] = []
+        var view = RideCamera.chase
     }
 
     static func hello() -> Data {
@@ -238,6 +240,7 @@ nonisolated enum WorldLink {
             out.f32(k < frame.standing.count ? frame.standing[k] : 0)
             out.f32(k < frame.sprint.count ? frame.sprint[k] : 0)
         }
+        out.u8(UInt8(RideCamera.allCases.firstIndex(of: frame.view) ?? 0))
         return out.message(.frame)
     }
 

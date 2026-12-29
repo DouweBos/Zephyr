@@ -37,6 +37,8 @@ struct RideScript: Equatable {
         case meter(Bool)
         /// A hardware shifter's button pressed, through the rider's bindings, by its name (`rightShoulder`, `a`).
         case press(ControllerButton)
+        /// Zephyr World's camera: `first`, `roadside`, `drone`, `chase`, `high` or `side`.
+        case camera(RideCamera)
     }
 
     struct Step: Equatable {
@@ -75,6 +77,7 @@ struct RideScript: Equatable {
             case "rival": argument.isEmpty ? nil : .rival(argument)
             case "meter": ["on", "off"].contains(argument) ? .meter(argument == "on") : nil
             case "press": ControllerButton(rawValue: argument).map(Action.press)
+            case "camera": RideCamera(scriptName: argument).map(Action.camera)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
@@ -128,6 +131,7 @@ extension AppSession {
         case .rival(let who): pickRival(who, in: ride)
         case .meter(let on): (trainer as? MockTrainer)?.meterSends = on
         case .press(let button): shifters.press(button)
+        case .camera(let camera): ride.setCamera(camera)
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
     }

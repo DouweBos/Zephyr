@@ -142,6 +142,12 @@ enum ZephyrPreferences {
         static let usesPowerMeter = "ZephyrUsesPowerMeter"
         /// Which shifter button does what (`ShifterBindings`, JSON).
         static let shifterBindings = "ZephyrShifterBindings"
+        /// Zephyr Ride's camera (`RideCamera` raw value), kept for the next ride.
+        static let rideCamera = "ZephyrRideCamera"
+    }
+
+    static func rideCamera(in defaults: UserDefaults = .standard) -> RideCamera {
+        defaults.string(forKey: Key.rideCamera).flatMap(RideCamera.init(rawValue:)) ?? .chase
     }
 
     static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
