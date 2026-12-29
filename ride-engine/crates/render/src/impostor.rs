@@ -328,7 +328,7 @@ fn bake(
                 glam::Vec4::new(0.0, 0.0, -1.0 / 199.0, 0.0),
                 glam::Vec4::new(0.0, 0.0, -1.0 / 199.0, 1.0),
             );
-            let mut globals = [0.0f32; 136];
+            let mut globals = vec![0.0f32; size_of::<crate::Globals>() / 4];
             let m = (projection * view).to_cols_array();
             for k in 0..3 {
                 globals[k * 16..k * 16 + 16].copy_from_slice(&m);
