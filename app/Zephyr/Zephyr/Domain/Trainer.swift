@@ -51,6 +51,14 @@ enum TrainerDeviceChange: Equatable {
     case connected(TrainerDevice), forgotten
 }
 
+extension RideRecorder {
+    /// A second of the ride as the sensors read it, credited to its power source and the devices supplying it.
+    mutating func record(_ metrics: TrainerMetrics) {
+        record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource,
+               devices: metrics.devices)
+    }
+}
+
 enum TrainerState: Equatable {
     case bluetoothOff, idle, scanning, connecting(String), connected(String)
 }

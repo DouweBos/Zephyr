@@ -308,8 +308,7 @@ final class ZephyrRideSession {
 
     func second() {
         if watch != nil { return watchSecond() }
-        recorder.record(power: metrics.power, heartRate: metrics.heartRate, cadence: metrics.cadence, source: metrics.powerSource,
-                        devices: metrics.devices)
+        recorder.record(metrics)
         recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
         recordGear()
         recent = (recent + [metrics.power ?? 0]).suffix(3)

@@ -205,11 +205,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
             if let rate = bike.heartRate, rate > 0, connectedHeartRate == nil { heartRate = rate }
         case FTMS.heartRateMeasurement:
             heartRate = FTMS.parseHeartRate(data)
-        case CyclingPower.measurement, CyclingSpeedCadence.measurement:
+        case CyclingPower.measurement, CyclingSpeedCadence.measurement, CyclingPower.controlPoint:
             ingestSensor(characteristic.uuid.uuidString, data, from: peripheral)
-        case CyclingPower.controlPoint where peripheral == powerMeter:
-            if let answer = CyclingPower.parseCalibration(data) { calibration = answer }
-            return
         case FTMS.controlPoint:
             if let response = FTMS.parseResponse(data), response.opCode == 0x00, response.success { tookControl(characteristic) }
         default:
@@ -220,6 +217,10 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
 
     /// A power meter's or cadence sensor's measurement; Cycling Power from a trainer without FTMS is its own reading.
     private func ingestSensor(_ uuid: String, _ data: Data, from peripheral: CBPeripheral) {
+        if uuid == CyclingPower.controlPoint {
+            if peripheral == powerMeter, let answer = CyclingPower.parseCalibration(data) { calibration = answer }
+            return
+        }
         if uuid == CyclingSpeedCadence.measurement {
             if peripheral == cadenceSensor, let measurement = CyclingSpeedCadence.parse(data) { sensors.cadenceSensor(measurement, at: now) }
             return
@@ -309,6 +310,14 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
             peripheral.setNotifyValue(true, for: characteristic)
             connectedHeartRate = peripheral.name ?? "Heart rate"
             if peripheral != trainer { connected(peripheral) }
+        default:
+            discoveredSensor(characteristic, on: peripheral)
+        }
+    }
+
+    /// A power meter's measurement and control point, a cadence sensor's measurement, or a trainer's own power.
+    private func discoveredSensor(_ characteristic: CBCharacteristic, on peripheral: CBPeripheral) {
+        switch characteristic.uuid.uuidString {
         case CyclingPower.measurement where peripheral == powerMeter || peripheral == trainer:
             peripheral.setNotifyValue(true, for: characteristic)
             guard peripheral == powerMeter else { return }
