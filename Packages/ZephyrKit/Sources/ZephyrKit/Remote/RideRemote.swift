@@ -211,11 +211,14 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var note: String?
     /// Its place in the workout, so the phone can tell a new interval from a longer or nudged one.
     public var index: Int?
+    /// A rep ridden by feel at maximal sustainable effort: the watts are only a guide, the trainer released.
+    public var guideWatts: Int?
 
     public init(label: String, targetWatts: Int?, secondsLeft: Int, next: String?, zone: Int? = nil,
-                averagePercent: Int? = nil, note: String? = nil, index: Int? = nil) {
+                averagePercent: Int? = nil, note: String? = nil, index: Int? = nil, guideWatts: Int? = nil) {
       self.label = label
       self.targetWatts = targetWatts
+      self.guideWatts = guideWatts
       self.secondsLeft = secondsLeft
       self.next = next
       self.zone = zone
@@ -223,6 +226,18 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
       self.note = note
       self.index = index
     }
+
+    public var targetText: String { RideRemoteStatus.targetText(watts: targetWatts, guide: guideWatts) }
+  }
+
+  /// The target as the Mac's workout card says it: watts, "By feel" for a max-sustainable rep, else "All out".
+  public static func targetText(watts: Int?, guide: Int?) -> String {
+    if let watts { return "\(watts) W" }
+    return guide != nil ? "By feel" : "All out"
+  }
+
+  public static func guideText(_ guide: Int?) -> String? {
+    guide.map { "About \($0) W as a guide" }
   }
 
   public struct Junction: Codable, Hashable, Sendable {

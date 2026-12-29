@@ -37,13 +37,16 @@ struct CompanionNowCard: View {
                 Text(interval.label).font(.rowTitle).foregroundStyle(Theme.textPrimary).lineLimit(2)
                 Text(Format.clock(interval.secondsLeft)).font(.metricLarge).foregroundStyle(Theme.textPrimary)
                 HStack(spacing: Theme.Spacing.xs) {
-                    Text(interval.targetWatts.map { "\($0) W" } ?? "All out").font(.metric)
+                    Text(interval.targetText).font(.metric)
                         .foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
                     // Paused, the trainer is let go either way.
                     if status.phase != .paused {
                         Text(status.isErg ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
                             .accessibilityLabel(status.isErg ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
                     }
+                }
+                if let guide = RideRemoteStatus.guideText(interval.guideWatts) {
+                    Text(guide).font(.monoCaption).foregroundStyle(Theme.textSecondary)
                 }
             }
         }

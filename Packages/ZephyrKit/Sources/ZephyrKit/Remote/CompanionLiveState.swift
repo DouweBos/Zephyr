@@ -24,6 +24,10 @@ nonisolated public struct CompanionLiveState: Codable, Hashable, Sendable {
     public var secondsLeft: Int
     public var next: String?
     public var isErg: Bool
+    /// A max-sustainable rep's guide watts: it reads "By feel", not "All out".
+    public var guideWatts: Int?
+
+    public var targetText: String { RideRemoteStatus.targetText(watts: targetWatts, guide: guideWatts) }
   }
 
   public init(status: RideRemoteStatus, now: Date) {
@@ -38,7 +42,7 @@ nonisolated public struct CompanionLiveState: Codable, Hashable, Sendable {
     interval = status.phase == .finished ? nil : status.interval.map {
       Interval(label: $0.label, targetWatts: $0.targetWatts, zone: $0.zone,
                ends: riding ? now.addingTimeInterval(Double($0.secondsLeft)) : nil, secondsLeft: $0.secondsLeft, next: $0.next,
-               isErg: status.isErg)
+               isErg: status.isErg, guideWatts: $0.guideWatts)
     }
   }
 
@@ -52,7 +56,8 @@ nonisolated public struct CompanionLiveState: Codable, Hashable, Sendable {
   public func isWorthShowing(over sent: CompanionLiveState?, sentAt: Date, now: Date) -> Bool {
     guard let sent else { return true }
     if phase != sent.phase || title != sent.title || interval?.label != sent.interval?.label || interval?.isErg != sent.interval?.isErg
-      || interval?.targetWatts != sent.interval?.targetWatts || interval?.next != sent.interval?.next { return true }
+      || interval?.targetWatts != sent.interval?.targetWatts || interval?.guideWatts != sent.interval?.guideWatts
+      || interval?.next != sent.interval?.next { return true }
     if Self.drifted(started, sent.started) || Self.drifted(interval?.ends, sent.interval?.ends) { return true }
     return now.timeIntervalSince(sentAt) >= Self.numbersEvery && (power != sent.power || distanceM != sent.distanceM)
   }

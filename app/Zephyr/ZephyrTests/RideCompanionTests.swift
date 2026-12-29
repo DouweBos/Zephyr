@@ -197,6 +197,25 @@ struct RideCompanionTests {
         try render(app, free, name: "companion-finished")
     }
 
+    @Test func aMaxSustainableRepReadsByFeelOnThePhoneAsOnTheMac() throws {
+        let app = AppSession.mock()
+        let template = try #require(WorkoutLibrary.template(id: "vo2-5x4"))
+        app.training.setMaxSustainableEffort(true, for: template)
+        let ride = try riding(app, route: "beech-hills")
+        var clock = Date.now
+        tick(ride, seconds: 30, from: &clock)
+        app.startWorkoutInRide(template)
+        while ride.player?.current?.maxSustainable != true, ride.player?.isFinished == false { ride.skipInterval() }
+        tick(ride, seconds: 20, from: &clock)
+        let guide = try #require(ride.player?.guideWatts)
+        let interval = try #require(ride.remoteStatus.interval)
+        #expect(interval.guideWatts == guide && interval.targetText == "By feel")
+        #expect(RideRemoteStatus.guideText(interval.guideWatts) == "About \(guide) W as a guide")
+        let live = CompanionLiveState(status: ride.remoteStatus, now: clock)
+        #expect(live.interval?.targetText == "By feel")
+        try render(app, ride, name: "companion-by-feel")
+    }
+
     @Test func aRaceGoesToThePhoneFromThePenToTheResult() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)

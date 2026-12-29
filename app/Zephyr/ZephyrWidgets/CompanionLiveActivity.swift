@@ -72,7 +72,7 @@ struct CompanionLockScreen: View {
                         CompanionCountdown(interval: interval).font(.metricLarge).foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.trailing)
                         Text(interval.label).font(.rowTitle).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                        Text(interval.targetWatts.map { "\($0) W" } ?? "All out").font(.monoCaption)
+                        Text(interval.targetText).font(.monoCaption)
                             .foregroundStyle(Theme.zone(index: interval.zone ?? 1))
                     }
                 }

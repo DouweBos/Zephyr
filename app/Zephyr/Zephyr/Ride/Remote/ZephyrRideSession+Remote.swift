@@ -20,7 +20,8 @@ extension ZephyrRideSession {
                 return RideRemoteStatus.Interval(label: current.label, targetWatts: player.targetWatts,
                                                  secondsLeft: player.timeLeftInInterval, next: player.next?.label,
                                                  zone: PowerZones.zone(forFraction: asked / ftp).index, averagePercent: average,
-                                                 note: RideWorkoutCard.note(player.ergStatus), index: current.index)
+                                                 note: RideWorkoutCard.note(player.ergStatus), index: current.index,
+                                                 guideWatts: player.guideWatts)
             }
         }
         let junction = junctionAhead.map { RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight) }

@@ -78,7 +78,7 @@ struct RemoteIntervalCard: View {
                 Text(Format.clock(interval.secondsLeft)).font(.metric).foregroundStyle(Theme.textPrimary)
             }
             HStack {
-                Text(interval.targetWatts.map { "\($0) W" + (isErg && interval.note == nil ? " · ERG" : "") } ?? "All out")
+                Text(interval.targetWatts.map { "\($0) W" + (isErg && interval.note == nil ? " · ERG" : "") } ?? interval.targetText)
                     .font(.metric).foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
                 if let percent = interval.averagePercent {
                     Text("avg \(percent)%").font(.monoCaption)
@@ -88,6 +88,9 @@ struct RemoteIntervalCard: View {
                 if let next = interval.next {
                     Text("Next: \(next)").font(.caption).foregroundStyle(Theme.textSecondary)
                 }
+            }
+            if let guide = RideRemoteStatus.guideText(interval.guideWatts) {
+                Text(guide).font(.monoCaption).foregroundStyle(Theme.textSecondary)
             }
             if let note = interval.note { Text(note).font(.caption).foregroundStyle(Theme.warning) }
         }
