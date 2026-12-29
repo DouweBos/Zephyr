@@ -170,13 +170,8 @@ func _trees() -> void:
 
 
 func _grass() -> void:
-	var clumps: Array[Mesh] = []
-	for m in Look.meshes(PH + "models/grass_medium_02/grass_medium_02_1k.gltf").slice(2):
-		clumps.append(Look.foliage(m, Color(0.62, 0.78, 0.4), 0.06, 0.4))
-	var flowers: Array[Mesh] = []
-	for m in Look.meshes(PH + "models/celandine_01/celandine_01_1k.gltf"):
-		flowers.append(Look.foliage(m, Color(1, 1, 1), 0.04, 0.25))
-	for set in [[clumps, 22000, 2.0, 3.2], [flowers, 1500, 1.4, 2.0]]:
+	var clumps := Clumps.grass(6, Color(0.7, 0.85, 0.5))
+	for set in [[clumps, 22000, 0.8, 1.3]]:
 		var meshes: Array = set[0]
 		for m in meshes:
 			var mm := MultiMesh.new()
@@ -212,4 +207,4 @@ func _process(_delta: float) -> void:
 	frames += 1
 	if shot_path != "" and frames == 120:
 		get_viewport().get_texture().get_image().save_png(shot_path)
-		getLook.tree().quit()
+		get_tree().quit()

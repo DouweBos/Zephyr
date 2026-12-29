@@ -6,9 +6,7 @@ extends RefCounted
 ## Each photographed surface's mean colour, for the soft noise that stands in for it.
 const SURFACES := {
 	"pine_bark": Color(0.34, 0.27, 0.22), "jolcham_oak_bark_01": Color(0.4, 0.35, 0.3),
-	"bark_willow": Color(0.45, 0.41, 0.35), "white_plaster_02": Color(0.9, 0.88, 0.83),
-	"old_stone_wall": Color(0.62, 0.57, 0.5), "weathered_planks": Color(0.6, 0.53, 0.45),
-	"rock_face_03": Color(0.6, 0.6, 0.58),
+	"bark_willow": Color(0.45, 0.41, 0.35),
 }
 
 static var _soft := {}

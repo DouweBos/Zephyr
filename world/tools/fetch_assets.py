@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Downloads Zephyr World's Poly Haven assets (CC0) into world/assets/polyhaven, checking each file's md5.
 
-    python3 -I world/tools/fetch_assets.py
+    python3 -I world/tools/fetch_assets.py            # what the world loads
+    python3 -I world/tools/fetch_assets.py --tools    # also the sources make_foliage_cards.py and make_grass_atlas.py cut from
 
 Assets already present with the right checksum are skipped, so it's cheap to rerun.
 """
@@ -14,66 +15,45 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "polyhaven"
 API = "https://api.polyhaven.com/files/"
 
-# (kind, id, resolution). Models come as glTF with their textures; textures as the maps listed.
+# (id, resolution, maps). The painted look draws its colours itself, so the world takes only relief and roughness.
 HDRIS: list[tuple[str, str]] = []
 TEXTURES = [
-    ("leafy_grass", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("sparse_grass", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("forrest_ground_01", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("rock_face_03", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("asphalt_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("red_brick_floor", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("concrete_floor_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    ("jolcham_oak_bark_01", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("bark_willow", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("pine_bark", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("coast_sand_01", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("aerial_rocks_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("aerial_grass_rock", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("snow_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    ("white_plaster_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    ("clay_roof_tiles_02", "2k", ["Diffuse", "nor_gl", "Rough"]),
-    ("castle_brick_07", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    # The classic climbs' rubble-stone houses, chapel and pass hotels.
-    ("old_stone_wall", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    ("white_sandstone_blocks_02", "1k", ["Diffuse", "nor_gl", "Rough"]),
-    # Road surfaces: setts for the cobbled sectors, compacted gravel with loose stones for gravel tracks, weathered
-    # deck planks, clay klinkers; each with its height map for parallax.
-    ("cobblestone_floor_001", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
-    ("gravel_ground_01", "2k", ["Diffuse", "nor_gl", "Displacement"]),
-    ("gravel_floor_02", "2k", ["Diffuse", "nor_gl"]),
-    ("weathered_planks", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
-    ("brick_pavement", "2k", ["Diffuse", "nor_gl", "Rough", "Displacement"]),
+    # Terrain and asphalt relief.
+    ("leafy_grass", "2k", ["nor_gl"]),
+    ("forrest_ground_01", "2k", ["nor_gl"]),
+    ("aerial_rocks_02", "2k", ["nor_gl"]),
+    ("coast_sand_01", "2k", ["nor_gl"]),
+    ("asphalt_02", "2k", ["nor_gl"]),
+    # Bark under its painted colour; plaster creases on the farm buildings.
+    ("jolcham_oak_bark_01", "2k", ["nor_gl", "Rough"]),
+    ("bark_willow", "2k", ["nor_gl", "Rough"]),
+    ("pine_bark", "2k", ["nor_gl", "Rough"]),
+    ("white_plaster_02", "1k", ["nor_gl"]),
     # Kit fabrics: their weave as normal and roughness under the kit's own colours.
     ("bi_stretch", "1k", ["nor_gl", "Rough"]),
     ("cotton_jersey", "1k", ["nor_gl", "Rough"]),
-    # Leaf and needle atlases from Poly Haven's trees, cut into cluster cards by make_foliage_cards.py (4k, so single
-    # leaves stay sharp).
-    ("tree_small_02", "4k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
-    ("fir_sapling", "2k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
-    ("fir_sapling_medium", "4k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
 ]
+# (id, resolution). Models come as glTF with their textures.
 MODELS = [
-    ("island_tree_02", "1k"),
-    ("shrub_02", "1k"),
-    ("grass_medium_02", "1k"),
-    ("celandine_01", "1k"),
     ("rock_moss_set_01", "1k"),
     ("rock_moss_set_02", "1k"),
-    ("shrub_01", "1k"),
-    ("shrub_03", "1k"),
-    ("shrub_04", "1k"),
+]
+# The tools' sources: leaf and needle atlases (4k, so single leaves stay sharp) and the plants the grass atlas is drawn
+# from. Never loaded by the world.
+TOOL_TEXTURES = [
+    ("tree_small_02", "4k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
+    ("fir_sapling_medium", "4k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
+]
+TOOL_MODELS = [
+    ("grass_medium_01", "1k"),
+    ("grass_medium_02", "1k"),
+    ("celandine_01", "1k"),
     ("dandelion_01", "1k"),
+    ("periwinkle_plant", "1k"),
+    ("weed_plant_02", "1k"),
     ("nettle_plant", "1k"),
     ("fern_02", "1k"),
-    ("grass_bermuda_01", "1k"),
-    ("grass_medium_01", "1k"),
-    ("weed_plant_02", "1k"),
-    ("periwinkle_plant", "1k"),
-    ("boulder_01", "1k"),
-    ("stone_01", "1k"),
-    ("tree_stump_01", "1k"),
-    ("fir_sapling_medium", "1k"),
+    ("shrub_03", "1k"),
 ]
 
 
@@ -99,15 +79,18 @@ def fetch(url, md5, dest):
 
 
 def main():
+    tools = "--tools" in sys.argv[1:]
+    textures = TEXTURES + (TOOL_TEXTURES if tools else [])
+    models = MODELS + (TOOL_MODELS if tools else [])
     for asset, res in HDRIS:
         f = get_json(API + asset)["hdri"][res]["hdr"]
         fetch(f["url"], f["md5"], ROOT / "hdri" / f"{asset}_{res}.hdr")
-    for asset, res, maps in TEXTURES:
+    for asset, res, maps in textures:
         files = get_json(API + asset)
         for m in maps:
             f = files[m][res]["jpg"]
             fetch(f["url"], f["md5"], ROOT / "textures" / asset / pathlib.Path(f["url"]).name)
-    for asset, res in MODELS:
+    for asset, res in models:
         files = get_json(API + asset)
         g = files["gltf"][res]["gltf"]
         folder = ROOT / "models" / asset

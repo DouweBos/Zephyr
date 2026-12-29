@@ -4,7 +4,7 @@ Each row is a 2 m wide, 1 m tall strip of clumps packed in depth, seen from the 
 transparent film, so a card drawn with it shades like the plants. Rows: meadow grass, tall seeding grass, meadow with
 flowers, roadside weeds. Writes world/assets/generated/foliage/grass_atlas.png (2048 x 4096, RGBA).
 
-    blender -b -P world/tools/make_grass_atlas.py
+    python3 -I world/tools/fetch_assets.py --tools && blender -b -P world/tools/make_grass_atlas.py
 """
 import math
 import pathlib
