@@ -79,6 +79,7 @@ public final class TelemetryClient: Telemetry {
     sink?.send("$pageview", properties: [
       "$current_url": .string(heartbeatURL), "$pathname": .string("/"),
       "app_version": baseProperties["app_version"] ?? .string(""), "source": .string("heartbeat"),
+      "product": baseProperties["product"] ?? .string("zephyr"),
     ])
     capture(.launched)
   }

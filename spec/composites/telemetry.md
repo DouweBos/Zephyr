@@ -13,8 +13,8 @@ Status: observed
 
 1. **The install id:** a random UUID kept in the Mac's or iPhone's own settings. It belongs to the device, not to a rider: every rider on a shared Mac gets the same one. It's never linked to an account, and no event identifies anyone.
 2. **The consent:** one per install, shared by every rider. "Just count me" (the default) or "Share anonymous data". Onboarding asks once, and Settings › Privacy changes it ("Anonymous usage & crash reports").
-3. **The heartbeat:** one `$pageview` per launch, carrying only the app version. It's sent even under "Just count me", which is what lets installs be counted, as Argus does.
-4. **The catalog** (only with "Share anonymous data"). Every event carries `app_version`, `build_number`, `platform` and `client` (`macos` or `ios`), `os_version`, `device_model` (the hardware id, `Mac15,3`, never the name the rider gave the device), and `is_testflight` on the iPhone.
+3. **The heartbeat:** one `$pageview` per launch, carrying only `product` (`zephyr`) and the app version. It's sent even under "Just count me", which is what lets installs be counted, as Argus does.
+4. **The catalog** (only with "Share anonymous data"). Every event carries `product` (`zephyr`: the PostHog project, Houwert, is shared by all of Douwe's apps), `app_version`, `build_number`, `platform` and `client` (`macos` or `ios`), `os_version`, `device_model` (the hardware id, `Mac15,3`, never the name the rider gave the device), and `is_testflight` on the iPhone.
 
 | Event | When | Properties |
 | ----- | ---- | ---------- |

@@ -19,6 +19,7 @@ struct TelemetryTests {
     telemetry.captureError(type: "URLError", message: "offline", source: "sync")
     #expect(sink.events == ["$pageview"])
     #expect(sink.sent[0].properties["app_version"] == .string("0.9.0"))
+    #expect(sink.sent[0].properties["product"] == .string("zephyr"))
     #expect(sink.sent[0].properties["client"] == nil)
   }
 

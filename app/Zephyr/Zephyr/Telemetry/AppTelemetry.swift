@@ -45,10 +45,11 @@ enum AppTelemetry {
         #endif
     }
 
-    /// Only in `full` mode: the heartbeat carries the version alone.
+    /// Only in `full` mode: the heartbeat carries the product and version alone.
     private static var baseProperties: [String: TelemetryValue] {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return [
+            "product": .string("zephyr"),
             "app_version": .string(Bundle.main.shortVersion),
             "build_number": .string(Bundle.main.buildNumber),
             "platform": .string(platform),
