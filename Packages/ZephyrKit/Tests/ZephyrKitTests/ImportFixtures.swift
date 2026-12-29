@@ -2,8 +2,9 @@ import Foundation
 import Synchronization
 @testable import ZephyrKit
 
-/// Recorded OpenFreeMap and terrain tiles round the Mur de Huy, and two GPX files written for the tests: a loop
-/// given as route points without heights, and an out-and-back up the Mur as a jittery track with barometer heights.
+/// Recorded OpenFreeMap and terrain tiles round the Mur de Huy, two GPX files written for the tests (a loop given as
+/// route points without heights, and an out-and-back up the Mur as a jittery track with barometer heights) and an
+/// 18 km loop drawn in the route builder.
 enum ImportFixtures {
   static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("Fixtures/GPXImport")
@@ -18,6 +19,25 @@ enum ImportFixtures {
     builder.options.marginM = 300
     builder.options.coverZoom = 14
     return builder
+  }
+
+  /// A route drawn in the builder, its legs as the router found them: `builder-loop` is four points round Huy whose
+  /// second and fourth snapped up side roads, so their legs ride out and straight back.
+  static func drawn(_ name: String) throws -> DrawnRoute {
+    struct File: Decodable { let shape: String, waypoints: [[Double]], legs: [[[Double]]] }
+    let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: folder.appendingPathComponent("\(name).json")))
+    func leg(_ points: [[Double]]) -> RoadRouter.Leg {
+      let pts = points.map { RoadRouter.Point(lat: $0[0], lon: $0[1]) }, frame = GeoFrame(lat: pts[0].lat, lon: pts[0].lon)
+      let xy = pts.map { frame.xy(lat: $0.lat, lon: $0.lon) }
+      return RoadRouter.Leg(points: pts, lengthM: zip(xy, xy.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) })
+    }
+    var drawn = DrawnRoute()
+    drawn.shape = DrawnRoute.Shape(rawValue: file.shape) ?? .outAndBack
+    drawn.start(at: RoadRouter.Point(lat: file.waypoints[0][0], lon: file.waypoints[0][1]))
+    let legs = file.legs.map(leg)
+    for l in drawn.shape == .loop ? legs.dropLast() : legs[...] { drawn.add(l) }
+    if drawn.shape == .loop { drawn.close(with: legs.last) }
+    return drawn
   }
 
   static func build(_ name: String) async throws -> ImportedClimb {

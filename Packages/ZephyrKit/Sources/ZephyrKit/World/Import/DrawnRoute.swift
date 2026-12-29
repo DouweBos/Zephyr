@@ -13,10 +13,15 @@ nonisolated public struct DrawnRoute: Hashable, Sendable {
   /// The points, each on a road.
   public private(set) var waypoints: [RoadRouter.Point] = []
   /// `legs[i]` joins `waypoints[i]` to `waypoints[i + 1]`.
-  public private(set) var legs: [RoadRouter.Leg] = []
+  public private(set) var legs: [RoadRouter.Leg] = [] { didSet { rejoin() } }
   /// For a loop, the way from the last point back to the first.
-  public private(set) var closing: RoadRouter.Leg?
-  public var shape = Shape.outAndBack
+  public private(set) var closing: RoadRouter.Leg? { didSet { rejoin() } }
+  public var shape = Shape.outAndBack { didSet { rejoin() } }
+  /// The whole line as ridden, joints not repeated, a loop's closing way included and spurs cut at the joints
+  /// (`joined(_:loop:)`).
+  public private(set) var line: [RoadRouter.Point] = []
+  /// The line's length, spurs cut.
+  public private(set) var drawnM = 0.0
 
   public init() {}
 
@@ -26,6 +31,7 @@ nonisolated public struct DrawnRoute: Hashable, Sendable {
   public mutating func start(at point: RoadRouter.Point) {
     clear()
     waypoints = [point]
+    rejoin()
   }
 
   /// The next point, reached along `leg`; a loop's closing way is worked out again for it.
@@ -44,6 +50,7 @@ nonisolated public struct DrawnRoute: Hashable, Sendable {
     waypoints.removeLast()
     if !legs.isEmpty { legs.removeLast() }
     closing = nil
+    rejoin()
   }
 
   public mutating func clear() {
@@ -55,17 +62,16 @@ nonisolated public struct DrawnRoute: Hashable, Sendable {
   /// A loop needs its closing way before it's complete.
   public var needsClosing: Bool { shape == .loop && legs.count >= 1 && closing == nil }
 
-  /// The whole line as drawn, joints not repeated; a loop's closing way included.
-  public var line: [RoadRouter.Point] {
-    var out: [RoadRouter.Point] = waypoints.prefix(1).map { $0 }
-    for leg in legs + (shape == .loop ? [closing].compactMap { $0 } : []) {
-      out.append(contentsOf: leg.points.drop { $0 == out.last })
+  private mutating func rejoin() {
+    let ridden = legs + (shape == .loop ? [closing].compactMap { $0 } : [])
+    guard !ridden.isEmpty else {
+      line = waypoints.prefix(1).map { $0 }
+      return drawnM = 0
     }
-    return out
+    let joined = Self.joined(ridden.map(\.points), loop: shape == .loop && closing != nil)
+    line = joined.line
+    drawnM = ridden.reduce(0) { $0 + $1.lengthM } - joined.cutM
   }
-
-  /// The drawn line's length.
-  public var drawnM: Double { (legs + (shape == .loop ? [closing].compactMap { $0 } : [])).reduce(0) { $0 + $1.lengthM } }
 
   /// A lap as it rides: a loop round once, anything else there and back.
   public var lapM: Double { shape == .loop ? drawnM : drawnM * 2 }

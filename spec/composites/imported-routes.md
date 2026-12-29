@@ -62,6 +62,7 @@ Status: observed
 - [Mac] Given an imported route, when it's ridden in Zephyr World or the flat view, then the rider is on its road on its island. no coverage: checked by hand with `-ZephyrImportGPX` (observed)
 - [Mac] Given imported routes, when the section or a route's detail shows, then OpenFreeMap's and the terrain tiles' attribution shows with them. preview `Your routes`
 - [Mac] Given points clicked on the builder's map, when they're routed, then the line follows rideable roads between them, and the distance, climbing and profile update. test `RoadRouterTests.swift#theRouteFollowsTheMappedRoadsAcrossTiles`, preview `Route builder, empty`; checked by hand with `-ZephyrBuildRoute` (observed)
+- [Mac] Given a loop drawn through points that snapped up side roads, when it's drawn, built and its whole-route map shows, then the route is one closed line, turning at those junctions rather than riding up each side road and back, as long as the builder said. test `BuiltLoopTests.swift#aPointUpASideRoadIsPassedAtItsJunctionRatherThanRiddenThereAndBack`, test `BuiltLoopTests.swift#aLoopFromTheBuilderStaysOneClosedFullLengthRideableRoad`; checked by hand with `-ZephyrBuildRoute` round Huy (observed)
 - [Mac] Given a drawn route, when Build island is clicked, then it builds through the same import as a GPX file and its card appears with the name typed (or "Drawn route"). test `RouteBuilderTests.swift#aDrawnRouteBuildsThroughTheImportAndKeepsItsName`
 - [Mac] Given the builder, when it shows, then OpenFreeMap's attribution is visible on the map whatever it shows. preview `Route builder map, empty`
 - [Mac] Given a click with no road near, or the map offline, when it's routed, then a toast says why and nothing is added. test `RouteBuilderTests.swift#aPointThatCantBeRoutedSaysWhyAndAddsNothing`
@@ -103,7 +104,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy |
+| Mac      | Leads          | The route builder observed with `-ZephyrBuildRoute` over real roads round Huy; a loop through points up side roads builds one closed road (observed) |
 | iPhone   | Not applicable | The ride companion |
 
 ## Open questions
