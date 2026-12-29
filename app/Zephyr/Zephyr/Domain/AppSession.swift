@@ -376,6 +376,7 @@ final class AppSession {
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
+        ride.onAcceptThresholdHR = { [weak self] bpm in self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } }
         self.ride = ride
     }
 

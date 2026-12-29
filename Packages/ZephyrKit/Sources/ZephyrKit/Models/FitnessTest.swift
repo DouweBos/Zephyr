@@ -48,16 +48,36 @@ public enum FitnessTest: String, Codable, Sendable, CaseIterable {
     }
   }
 
+  /// Threshold heart rate from the 20-minute test: the mean over the effort's last 20 minutes, the rider's best 20
+  /// minutes of power. Needs heart rate for most of it.
+  public func thresholdHeartRate(power: [Double], heartRate: [Double]) -> Int? {
+    let window = 1200
+    guard self == .ftp20, power.count >= window, heartRate.count >= window else { return nil }
+    var sum = power[0..<window].reduce(0, +)
+    var best = (sum, 0)
+    for i in window..<power.count {
+      sum += power[i] - power[i - window]
+      if sum > best.0 { best = (sum, i - window + 1) }
+    }
+    let end = min(best.1 + window, heartRate.count)
+    let beats = heartRate[best.1..<end].filter { $0 > 0 }
+    guard beats.count >= window * 8 / 10 else { return nil }
+    return Int((beats.reduce(0, +) / Double(beats.count)).rounded())
+  }
+
   /// Whether a test's FTP differs from the current one by more than test noise.
   public static func isRealChange(_ new: Double, from current: Double) -> Bool {
     current > 0 && abs(new - current) / current >= noise
   }
 
   /// The numbers to show after the ride.
-  public func results(from power: [Double], weightKg: Double? = nil) -> [TestResult] {
+  public func results(from power: [Double], weightKg: Double? = nil, heartRate: [Double] = []) -> [TestResult] {
     switch self {
     case .ramp, .ftp20, .criticalPower:
-      return ftp(from: power).map { [TestResult(label: "FTP", watts: $0, uncertainty: uncertainty)] } ?? []
+      let ftp = ftp(from: power).map { [TestResult(label: "FTP", watts: $0, uncertainty: uncertainty)] } ?? []
+      let threshold = thresholdHeartRate(power: power, heartRate: heartRate)
+        .map { [TestResult(label: "Threshold HR", value: "\($0) bpm")] } ?? []
+      return ftp + threshold
     case .anaerobic:
       let bests = PowerCurve.meanMax(power, durations: [20, 60, 300])
       return [20, 60, 300].compactMap { seconds in

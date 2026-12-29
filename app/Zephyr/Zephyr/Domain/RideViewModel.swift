@@ -35,6 +35,9 @@ final class RideViewModel {
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
+    /// A 20-minute test with heart rate measures threshold HR too, set with its FTP.
+    @ObservationIgnored var onAcceptThresholdHR: (Int) -> Void = { _ in }
+    private var suggestedThresholdHR: Int?
 
     @ObservationIgnored private let profile: AthleteProfile
 
@@ -107,8 +110,9 @@ final class RideViewModel {
         phase = .finished
         guard recorder.seconds >= 60 else { return }
         if let test = template.test {
-            testResults = test.results(from: recorder.power, weightKg: profile.weightKg)
+            testResults = test.results(from: recorder.power, weightKg: profile.weightKg, heartRate: recorder.heartRate)
             suggestedFTP = test.ftp(from: recorder.power)
+            suggestedThresholdHR = test.thresholdHeartRate(power: recorder.power, heartRate: recorder.heartRate)
         }
         var activity = recorder.activity(name: template.name, sessionID: session?.id, ftp: ftp, profile: profile)
         activity.workoutID = template.id
@@ -128,6 +132,7 @@ final class RideViewModel {
         guard let suggestedFTP, !acceptedFTP else { return }
         acceptedFTP = true
         onAcceptFTP(suggestedFTP)
+        suggestedThresholdHR.map(onAcceptThresholdHR)
     }
 
     func discard() {

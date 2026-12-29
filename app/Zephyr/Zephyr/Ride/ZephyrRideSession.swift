@@ -67,6 +67,9 @@ final class ZephyrRideSession {
     private(set) var suggestedFTP: Double?
     private(set) var acceptedFTP = false
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
+    /// A 20-minute test with heart rate measures threshold HR too, set with its FTP.
+    @ObservationIgnored var onAcceptThresholdHR: (Int) -> Void = { _ in }
+    private var suggestedThresholdHR: Int?
     /// You and the group timed over the route's segments; your records from earlier rides.
     @ObservationIgnored var segments = SegmentTimer()
     let history: SegmentHistory
@@ -429,8 +432,10 @@ final class ZephyrRideSession {
             if span != 0..<recorder.seconds { activity.sessionTSS = recorder.load(over: span, ftp: ftp, profile: profile) }
             let power = recorder.power[span.clamped(to: 0..<recorder.power.count)]
             if let test = part.template.test {
-                testResults = test.results(from: Array(power), weightKg: profile.weightKg)
+                let heart = Array(recorder.heartRate[span.clamped(to: 0..<recorder.heartRate.count)])
+                testResults = test.results(from: Array(power), weightKg: profile.weightKg, heartRate: heart)
                 suggestedFTP = test.ftp(from: Array(power))
+                suggestedThresholdHR = test.thresholdHeartRate(power: Array(power), heartRate: heart)
             }
             compliance = tracker.compliance(actualTSS: activity.sessionTSS ?? activity.tss,
                                             plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor),
@@ -445,6 +450,7 @@ final class ZephyrRideSession {
         guard let suggestedFTP, !acceptedFTP else { return }
         acceptedFTP = true
         onAcceptFTP(suggestedFTP)
+        suggestedThresholdHR.map(onAcceptThresholdHR)
     }
 
     func discard() {

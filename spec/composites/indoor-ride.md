@@ -14,7 +14,7 @@ Status: observed
 - Ready: workout name, duration, load and FTP, the indoor profile, trainer pairing, Start (or Start without ERG).
 - Riding: name with elapsed and remaining time and a PAUSED / ERG OFF flag; Target and Power in hero numbers, heart rate and cadence; the interval's name, cadence cue and countdown; the next interval; the profile with a playhead; a glass control bar.
 - Control bar: −5%, intensity, +5%, pause/resume, ERG off/on, skip interval, end.
-- Finished: saved (time, load, NP, heart rate) or discarded, and Done. A workout (not a test) adds its compliance: intervals hit, load against plan and one bar per work interval (observed). Signed in, the saved ride goes up as FIT with the next sync, as Zephyr Ride's do ([Zephyr Ride](zephyr-ride.md)); its compliance is kept on the activity for the session's detail (observed). After a fitness test, a card with its results (FTP with its typical error, "279 W ± 14"), any notes, and, for FTP tests, Set FTP to N W.
+- Finished: saved (time, load, NP, heart rate) or discarded, and Done. A workout (not a test) adds its compliance: intervals hit, load against plan and one bar per work interval (observed). Signed in, the saved ride goes up as FIT with the next sync, as Zephyr Ride's do ([Zephyr Ride](zephyr-ride.md)); its compliance is kept on the activity for the session's detail (observed). After a fitness test, a card with its results (FTP with its typical error, "279 W ± 14"; after a 20-minute test with heart rate, Threshold HR "170 bpm" from its last 20 minutes too ([Training load](../engine/training-load.md))), any notes, and, for FTP tests, Set FTP to N W.
 
 ## States
 
@@ -62,6 +62,7 @@ Status: observed
 - [Mac] [iPhone] Given riding, when the user taps + or −, then the intensity moves by 5%. test `RideTests.swift#intensityStepsByFivePercent`
 - [Mac] [iPhone] Given riding, when the user taps end, then a dialog offers Save ride or Discard. preview `Indoor ride, riding`
 - [Mac] [iPhone] Given a finished FTP test, when the user taps Set FTP to N W, then FTP is set by hand to N and a toast confirms it. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
+- [Mac] [iPhone] Given a finished 20-minute test with heart rate, when the user taps Set FTP to N W, then the threshold HR it measured is set by hand too. no coverage: app tests are paused while the app beachballs the maintainer's screen; the measurement is proved by `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (observed)
 - [Mac] [iPhone] Given the ready state, when the user taps Start, then the clock starts and ERG takes over. preview `Indoor ride, ready`
 - [Mac] Given the Edge remote, when the rider presses Skip, Pause ERG or ±5% on the Edge, then the ride does the same. no coverage: needs an Edge
 

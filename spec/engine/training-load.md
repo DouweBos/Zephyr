@@ -13,7 +13,7 @@ Status: observed
 - Without power, heart rate: per second (HR / threshold HR)², capped at 1.15 of threshold, summed per hour × 100. With only an average HR, the average ratio (capped at 1.1) gets a 3% uplift for variability (convention: Zephyr; HR and power loads correlate but on different scales [E2] [E3]).
 - Without power or heart rate, a flat guess per hour: 50 for rides, 35 for anything else (convention: Zephyr). Strength has its own model ([Strength load](strength-load.md)).
 - Fitness (CTL) and fatigue (ATL) are exponentially weighted daily TSS with 42- and 7-day constants; nominal defaults [E11]. The rider can set the fatigue constant between 4 and 12 days, the range that fits some riders better [E11], rather than per-rider fitting, which is unstable [E4] [E5].
-- Threshold HR is the rider's measured value when set, otherwise 90% of max HR as a fallback: a measured threshold HR is stable across a season [E9], fixed %HRmax anchors vary widely [E8].
+- Threshold HR is the rider's measured value when set, otherwise 90% of max HR as a fallback: a measured threshold HR is stable across a season [E9], fixed %HRmax anchors vary widely [E8]. A 20-minute test ridden with heart rate measures it: the mean heart rate over the effort's last 20 minutes (its best 20 minutes of power), with heart rate for at least 80% of them, shown with the test's results and set with its FTP (convention: Friel's field test takes the last 20 minutes of a 30-minute effort; Zephyr's 20-minute test has no longer effort, so its early minutes, while heart rate still rises, are in it and may read a beat or two low).
 - A week can mix power- and HR-scored rides without a flag: HR is only used when a ride has no power, so for most riders it's a few rides at most, even though the two scales differ [E2] [E3].
 - Form (TSB) is yesterday's fitness minus yesterday's fatigue, so today's ride doesn't change today's form.
 - Form bands: fresh at 5 or more, neutral from −10, productive from −30, very tired below that (about ±10 is neutral [E11]; the link to readiness is weak [E6]).
@@ -30,7 +30,7 @@ Status: observed
 | TSS at an hour at FTP | 100 | convention: Coggan TSS [E11]; tracks fitness gains about as well as TRIMP [E1] [E7] |
 | Fitness time constant | 42 days | convention: Coggan performance management chart, a nominal default [E11]; fitted constants vary widely [E5] [E6] |
 | Fatigue time constant | 7 days, rider-set 4–12 | [E11]: 7 is the nominal default and 4–12 days fits some riders better; a setting rather than per-rider fitting, since fitted constants are unstable [E4] [E5] |
-| Threshold HR | measured, else 90% of max HR | [E9]: a measured threshold HR is stable; convention: Zephyr for the fallback, fixed %HRmax anchors vary widely [E8] |
+| Threshold HR | measured (or from a 20-minute test's last 20 minutes), else 90% of max HR | [E9]: a measured threshold HR is stable; convention: Zephyr for the fallback, fixed %HRmax anchors vary widely [E8] |
 | hrTSS cap | 1.15 × threshold HR | convention: Zephyr; HR and power loads correlate but on different scales [E2] [E3] |
 | Average-HR uplift | 3% | convention: Zephyr |
 | Unmeasured ride load | 50 TSS/h | convention: Zephyr |
@@ -53,7 +53,7 @@ Status: observed
 - [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `FitnessForecastTests.swift#forecastFollowsThePlanWhenItChanges` (observed)
 - [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `FitnessForecastTests.swift#strengthCountsAndSkippedOrPastSessionsDont`, test `FitnessForecastTests.swift#noPlanAheadMeansNoForecast` (observed)
 - [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
