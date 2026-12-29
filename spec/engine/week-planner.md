@@ -18,6 +18,7 @@ Status: observed
 - Strength goes on easy days, never the day before a quality session, at least two days apart: strength and endurance done with no rest between blunt both, a day apart works best [E4], and fatigue from a strength session can lower the quality of riding for hours to days after [E7] (convention: Zephyr for the spacing). The day before a quality session is excluded outright. When no easy day is left, the last resort is the quality day itself, marked "After your ride, at least 3 hours apart", since a 3-hour gap spares strength gains and the intervals come first [E6] [E7]; never on a quality day that is itself the day before another. When both fall on one day, strength before riding favours leg strength [E5], while explosive strength suffers most when both share a session rather than sitting at least 3 hours apart [E6]; maximal strength and muscle mass aren't blunted by adding endurance training [E6].
 - Base strength alternates Foundation A and B, with the plyometric Power session every other cycle; sprint focus gets all three every cycle, and the on-ramps (Get started, Get back into it) never get Power (convention: Zephyr). Power pairs jumps with 4-rep lifts at RPE 8, heavier than the 8–12 repetition maximum recommended for novices [E13]. Plyometrics alone were safe and helped in untrained and older adults [E14] [E15], so it's the heavy lifting, not the jumps, that makes Power a poor first session.
 - The remaining load is spread over the other days as endurance, or recovery spins before a quality day, under 40 minutes, or in recovery weeks (convention: Zephyr). Short indoor-capable sessions on weekdays go indoor when the rider has a smart trainer.
+- The rider's nudges reweight the quality rotation, pick harder or easier workouts within a category, move the long ride's share and the strength count, never the week's load, quality-session count or spacing; the week records where a rule held a nudge back ([Zone nudges](zone-nudges.md)).
 
 ## Parameters
 
@@ -96,3 +97,4 @@ Disagreements and gaps:
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WeekPlanner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/NudgePlanner.swift`

@@ -4,7 +4,7 @@ Onboarding after the first sign-in (focus, time, equipment, the rider) builds th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md)<br>
+**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md), [Shape your training](shape-training.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -24,7 +24,7 @@ Started from a sample plan, the focus and hours start at that plan's.
 Settings, a grouped form:
 
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
-2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
+2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)); after Training, a Shape your training row pushing [Shape your training](shape-training.md), its footer naming the active nudges or "More or less of each kind of training." (observed)
 3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
 4. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 5. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)

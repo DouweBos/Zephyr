@@ -9,6 +9,9 @@ enum ZephyrAction: String, CaseIterable {
     case startRide
     case startStrength
     case replanTired
+    /// Applies "Shape your training"'s nudges from today forward; clearing returns the plan to its focus.
+    case applyNudges
+    case clearNudges
     case shuffleToday
     case importActivities
     case syncNow

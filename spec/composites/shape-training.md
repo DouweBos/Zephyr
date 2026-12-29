@@ -1,0 +1,76 @@
+# Shape your training
+
+Lets the rider bias their plan per kind of training: more or less of it, harder or easier sessions, for this block or until changed. Applying re-plans from today and shows what changed and where the plan's rules held a nudge back.
+
+**Level:** composite<br>
+**Leads:** both<br>
+**Uses:** [Zone nudges](../engine/zone-nudges.md)<br>
+**Used by:** [Plan screen](plan-screen.md), [Settings and onboarding](settings-onboarding.md)
+
+## Anatomy
+
+Status: observed
+
+1. A line on what nudges do: Zephyr keeps the weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.
+2. After applying, a "What changed" card: each day of the next two weeks whose sessions changed, its date, the old sessions struck through above the new ones ("Rest" for none), then "Held back by the plan's rules" with each reason the planner gave; "Nothing in the next two weeks changed." when none did.
+3. A card per focus (Endurance volume, Threshold and sweet spot, VO2max, Anaerobic and sprints, Strength): its symbol, title and one-line summary, a "How much" stepper (Much less, Less, As planned, More, Much more; strength None to More), and for the three interval focuses a "How hard" stepper (Much easier to Much harder). Each stepper is minus, the step in words, plus.
+4. A "How long" card: This block or Until I change it, with a line saying which.
+5. Toolbar: Apply; Back to my focus (secondary); Done when shown as a sheet.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| No nudges | Every stepper at As planned in secondary text; Back to my focus disabled |
+| A nudge set | Its step in words in the accent color, semibold |
+| At a range end | That side's button dimmed and disabled |
+| Not edited since opening or applying | Apply disabled |
+| Applied | The What changed card above the focus cards |
+| A rule held a nudge back | Its reason under "Held back by the plan's rules" |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given nudges applied, when the plan re-plans, then only today and later change and the past stays as it was. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
+- [Mac] [iPhone] Given This block, when nudges are applied, then they end with the current four-week block; Until I change it keeps them open-ended. test `ShapeTrainingTests.swift#untilChangedKeepsNudgesOpenEnded`
+- [Mac] [iPhone] Given nudges applied, when the screen shows, then the What changed card lists each changed day before and after, and the plan's reasons. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender`
+- [Mac] [iPhone] Given any nudge, when it's shown, then it's in plain words, never a number. preview `Shape your training`
+- [Mac] [iPhone] Given a stepper, when VoiceOver reads it, then it reads the focus and step, and swiping up or down steps it. preview `Nudge stepper`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given the steppers, when the rider taps minus or plus, then the step moves one within its range and Apply enables. preview `Nudge stepper`
+- [Mac] [iPhone] Given edits, when the rider taps Apply, then the plan re-plans from today and a toast says so. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
+- [Mac] [iPhone] Given nudges, when the rider chooses Back to my focus, then they're cleared and the plan re-plans from today. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
+- [Mac] [iPhone] Given signed out, when nudges are applied, then sign-in shows instead. test `ShapeTrainingTests.swift#signedOutNudgesAskForSignIn`
+
+## Platform notes
+
+Status: observed
+
+- **Mac:** opened from Plan as a sheet of at least 560 × 680 points; in Settings it pushes in the form's navigation.
+- **iPhone:** the same sheet from Plan, and a pushed page from Settings.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+
+## Open questions
+
+- Should Today mention an active nudge, or only Plan? Owner: Douwe.
+- Should the What changed card link each day to its session? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`, `app/Zephyr/Zephyr/Components/NudgeStepper.swift`, `app/Zephyr/Zephyr/Components/PlanChangesCard.swift`, `app/Zephyr/Zephyr/Domain/ShapeTrainingModel.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Bias.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`, `app/Zephyr/Zephyr/Components/NudgeStepper.swift`, `app/Zephyr/Zephyr/Components/PlanChangesCard.swift`, `app/Zephyr/Zephyr/Domain/ShapeTrainingModel.swift`

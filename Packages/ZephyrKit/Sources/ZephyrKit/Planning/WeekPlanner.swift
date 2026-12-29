@@ -16,6 +16,9 @@ public enum WeekPlanner {
     let seed = position.cycle * 7 + position.weekInCycle
     // Rotation is by workout, not length: a 60- and a 90-minute version of last week's session still count as a repeat.
     var used = Set(recent.map { WorkoutLibrary.template(id: $0)?.family ?? $0 })
+    // The rider's nudges reweight choices inside the rules below; where a rule wins, the week says so.
+    let bias = profile.trainingBias?.active(on: weekStart) ?? .none
+    var notes: [String] = []
 
     func add(_ template: WorkoutTemplate, day: Int, variant: RideVariant, note: String? = nil, key: Bool? = nil) {
       sessions.append(PlannedSession(
@@ -39,25 +42,30 @@ public enum WeekPlanner {
       guard let day = ranked.first else { break }
       keyDays.append(day)
     }
-    let categories = Periodization.keyCategories(focus: profile.focus, phase: position.phase)
+    let categories = NudgePlanner.rotation(
+      Periodization.keyCategories(focus: profile.focus, phase: position.phase), bias: bias, phase: position.phase, notes: &notes)
     for (k, day) in keyDays.sorted().enumerated() where !categories.isEmpty {
       let variant: RideVariant = profile.hasSmartTrainer && day < 5 ? .indoor : .outdoor
       // Recovery weeks keep one short session: intensity held with less work keeps fitness.
       let room = position.phase == .recovery ? min(minutes[day], 50) : minutes[day]
-      let desired = min(room, position.phase == .recovery ? 45 : Self.qualityMinutes(focus: profile.focus))
+      let aim = NudgePlanner.qualityMinutes(Self.qualityMinutes(focus: profile.focus), bias: bias)
+      let desired = min(room, position.phase == .recovery ? 45 : aim)
       if k == 0, let test, test != .aerobicDurability, let template = testTemplate(test, max: minutes[day]) {
         add(template, day: day, variant: test == .ramp ? .indoor : variant, note: "Fitness test")
-      } else if let template = (0..<categories.count).lazy.compactMap({ step in
+      } else if let template = (0..<categories.count).lazy.compactMap({ step -> WorkoutTemplate? in
         // A short day may fit no session of its category; the next in the rotation keeps the quality day.
-        pick(categories[(seed + k + step) % categories.count], max: room, desired: desired, variant: variant,
-             seed: seed + k, avoid: used)
+        let category = categories[(seed + k + step) % categories.count]
+        return pick(category, max: room, desired: desired, variant: variant, seed: seed + k, avoid: used,
+                    intensity: NudgePlanner.intensity(for: category, bias: bias, phase: position.phase, notes: &notes))
       }).first {
         add(template, day: day, variant: variant)
       }
     }
 
     // Strength on easy days, never the day before a quality session: its fatigue carries into the next day's ride.
-    let strengthCount = Periodization.strengthCount(for: position.phase, profile: profile)
+    let strengthCount = NudgePlanner.strengthCount(
+      Periodization.strengthCount(for: position.phase, profile: profile), bias: bias, phase: position.phase, profile: profile,
+      notes: &notes)
     let strengthPool = strengthTemplates(for: position, profile: profile)
     let strengthCandidates = days.indices
       .filter { !keyDays.contains($0) && !keyDays.contains($0 + 1) && $0 != longDay && minutes[$0] >= 40 }
@@ -86,7 +94,8 @@ public enum WeekPlanner {
     var remaining = targetTSS - sessions.reduce(0) { $0 + $1.plannedTSS }
 
     if let longDay {
-      let share = position.phase == .recovery ? 0.3 : 0.38
+      let share = NudgePlanner.longRideShare(position.phase == .recovery ? 0.3 : 0.38, bias: bias, phase: position.phase,
+                                             notes: &notes)
       let desired = max(60, min(minutes[longDay], Int(targetTSS * share / enduranceTSSPerHour * 60)))
       if let template = longRide(position: position, profile: profile, test: test, max: minutes[longDay], desired: desired,
                                  seed: seed, avoid: used) {
@@ -111,10 +120,14 @@ public enum WeekPlanner {
       }
     }
 
-    return TrainingWeek(
+    var week = TrainingWeek(
       start: calendar.startOfDay(for: weekStart), phase: position.phase, cycle: position.cycle,
       weekInCycle: position.weekInCycle, targetTSS: targetTSS,
       sessions: sessions.sorted { $0.date != $1.date ? $0.date < $1.date : $0.isKey && !$1.isKey })
+    var seen = Set<String>()
+    let unique = notes.filter { seen.insert($0).inserted }
+    week.nudgeNotes = unique.isEmpty ? nil : unique
+    return week
   }
 
   private static func score(_ day: Int, _ keyDays: [Int], _ longDay: Int?, _ minutes: [Int]) -> Double {
@@ -179,14 +192,15 @@ public enum WeekPlanner {
   /// skipping recent ones, so weeks don't repeat. Tests and long-ride workouts only come in through `matching`.
   static func pick(
     _ category: WorkoutCategory, max: Int, desired: Int, variant: RideVariant, seed: Int, avoid: Set<String>,
-    matching: (WorkoutTemplate) -> Bool = { $0.test == nil && !$0.isLongRide }
+    intensity: Int = 0, matching: (WorkoutTemplate) -> Bool = { $0.test == nil && !$0.isLongRide }
   ) -> WorkoutTemplate? {
     let distance = { (template: WorkoutTemplate) in abs(template.durationMinutes(for: variant) - desired) }
     let fitting = WorkoutLibrary.templates(in: category).filter { $0.durationMinutes(for: variant) <= max && matching($0) }
     let best = Dictionary(grouping: fitting, by: \.family).compactMap { $0.value.min { distance($0) < distance($1) } }
       .sorted { distance($0) != distance($1) ? distance($0) < distance($1) : $0.id < $1.id }
     guard let closest = best.first else { return nil }
-    let near = best.filter { distance($0) <= distance(closest) + 10 }
+    // A harder or easier nudge keeps the harder or easier part of the candidates, all of the same category.
+    let near = NudgePlanner.narrowed(best.filter { distance($0) <= distance(closest) + 10 }, intensity: intensity, variant: variant)
     let fresh = near.filter { !avoid.contains($0.family) }
     let pool = fresh.isEmpty ? near : fresh
     // A prime stride spreads consecutive seeds across the pool instead of walking it in order.

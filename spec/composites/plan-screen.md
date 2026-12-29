@@ -4,17 +4,18 @@ The rolling plan: this week and the three after it, day by day, each week with i
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Session card](../components/session-card.md), [Library screen](library-screen.md)<br>
+**Uses:** [Session card](../components/session-card.md), [Library screen](library-screen.md), [Shape your training](shape-training.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
 
 Status: observed
 
-1. Per week: "This week" or "Week of 4 Jan", phase and "week 2 of 4" in the phase color, planned TSS and hours.
-2. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest".
-3. A footnote on how the plan rolls.
-4. Toolbar: a Plan actions menu (Send workouts, Re-plan from my rides, Ease the next days); on iPhone also Library.
+1. When nudges are set, a banner: "Shaped: " and the nudges in words, with Change, which opens [Shape your training](shape-training.md). (observed)
+2. Per week: "This week" or "Week of 4 Jan", phase and "week 2 of 4" in the phase color, planned TSS and hours.
+3. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest".
+4. A footnote on how the plan rolls.
+5. Toolbar: a Plan actions menu (Send workouts, Re-plan from my rides, Ease the next days, Shape your training); on iPhone also Library.
 
 ## States
 
@@ -26,6 +27,7 @@ Status: observed
 | Today | Its row tinted, date in the accent color |
 | Skipped session | Card at half opacity |
 | Base / build / recovery week | Phase line in accent / warning / success |
+| Nudges set | The Shaped banner above the weeks (observed) |
 
 ## Rules
 
@@ -40,6 +42,8 @@ Status: observed
 
 - [Mac] [iPhone] Given a session, when the user taps it, then its detail opens. preview `Plan`
 - [Mac] [iPhone] Given connected Garmin or Zwift, when the user chooses Send workouts, then the next seven days' rides go to Garmin and the indoor ones to Zwift. test `PlanTests.swift#sendWorkoutsReachesGarminWithTheComingWeek`
+- [Mac] [iPhone] Given nudges set, when Plan shows, then the Shaped banner names them and Change opens Shape your training. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender` (observed)
+- [Mac] [iPhone] Given the Plan actions menu, when the user chooses Shape your training, then it opens as a sheet. preview `Shape your training` (observed)
 - [iPhone] Given the iPhone, when the user taps Library, then the library pushes. preview `Plan`
 
 ## Platform notes
@@ -63,5 +67,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/PlanView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/PlanView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/PlanView.swift`, `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/PlanView.swift`, `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`

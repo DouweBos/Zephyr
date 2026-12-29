@@ -23,6 +23,13 @@ struct SettingsView: View {
                 AccountSection()
                 if app.isSignedIn {
                     TrainingFields(profile: profile)
+                    Section {
+                        NavigationLink { ShapeTrainingView() } label: {
+                            Label("Shape your training", systemImage: "slider.horizontal.3")
+                        }
+                    } footer: {
+                        Text(ShapeTrainingModel.summary(of: app.training.profile.trainingBias) ?? "More or less of each kind of training.")
+                    }
                     RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
                     WeatherFields(thresholds: profile.weather)
                     HealthSettingsSection()

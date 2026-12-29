@@ -112,6 +112,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var health: [String: [HealthMarker]]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
+  /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.
+  public var trainingBias: TrainingBias?
   public var updatedAt: Date
 
   public init(

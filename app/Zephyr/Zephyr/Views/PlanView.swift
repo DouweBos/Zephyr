@@ -9,6 +9,7 @@ import ZephyrKit
 struct PlanView: View {
     @Environment(AppSession.self) private var app
     @Namespace private var zoom
+    @State private var showsShaping = false
 
     private var weeks: [TrainingWeek] {
         let start = Calendar.training.startOfWeek(for: .now)
@@ -19,6 +20,10 @@ struct PlanView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    if let shaped = ShapeTrainingModel.summary(of: app.training.profile.trainingBias) {
+                        Banner(symbol: "slider.horizontal.3", message: "Shaped: \(shaped).", tone: .positive,
+                               actionTitle: "Change", action: { showsShaping = true })
+                    }
                     if weeks.isEmpty {
                         EmptyStateView(systemImage: "calendar", title: "No plan yet",
                                        subtitle: "Finish onboarding and Zephyr builds your next weeks.")
@@ -47,12 +52,19 @@ struct PlanView: View {
                         Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }
                         Button { app.training.refreshPlan() } label: { Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath") }
                         Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
+                        Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
                     } label: {
                         Label("Plan actions", systemImage: "ellipsis.circle")
                     }
                 }
             }
             .sessionDestination(for: .plan, namespace: zoom)
+            .sheet(isPresented: $showsShaping) {
+                NavigationStack { ShapeTrainingView(isSheet: true) }
+                    #if os(macOS)
+                    .frame(minWidth: 560, minHeight: 680)
+                    #endif
+            }
         }
     }
 }

@@ -24,6 +24,8 @@ final class AppSession {
     let shifters: HardwareShifters
     /// GPX routes built into islands of their own.
     let importedRoutes: ImportedRouteStore
+    /// "Shape your training": the rider's nudges being edited and what applying them changed.
+    let shaping = ShapeTrainingModel()
     /// Finds places for the route builder's map: MapKit on the device, fixed places in the mock.
     @ObservationIgnored let placeSearch: any PlaceSearching
     /// `-ZephyrBuildRoute`'s points, for the route picker to open the builder on.
@@ -220,6 +222,8 @@ final class AppSession {
         case .replanTired:
             training.replanTired()
             show("Eased the next days. Your form comes first.")
+        case .applyNudges, .clearNudges:
+            reshape(clearing: action == .clearNudges)
         case .shuffleToday:
             shuffleToday()
         case .importActivities:
@@ -234,6 +238,12 @@ final class AppSession {
         case .signOut:
             if let onSignOut { await onSignOut() } else { await account.signOut() }
         }
+    }
+
+    /// Nudges re-plan from today, like a settings change.
+    private func reshape(clearing: Bool) {
+        if clearing { shaping.clear(training) } else { shaping.apply(to: training) }
+        show(clearing ? "Your plan is back to its focus." : "Reshaped your plan from today.")
     }
 
     func perform(_ action: ZephyrAction) {

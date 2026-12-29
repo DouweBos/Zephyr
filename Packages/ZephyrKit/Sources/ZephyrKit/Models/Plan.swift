@@ -128,6 +128,8 @@ public struct TrainingWeek: Codable, Hashable, Sendable, Identifiable {
   public var weekInCycle: Int
   public var targetTSS: Double
   public var sessions: [PlannedSession]
+  /// Where a safety rule limited the rider's nudges this week, in their words.
+  public var nudgeNotes: [String]?
 
   public var id: String { ISO8601.day(start) }
 
