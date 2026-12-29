@@ -68,14 +68,45 @@ public enum WorldLife {
 
 enum LifeLayout {
   /// Fans stand in rows this far past the road's edge, a step apart.
-  static let rowsM = [0.7, 1.4, 2.1]
+  static let rowsM = [0.7, 1.5, 2.3]
   /// Along the road, a front-row fan per this many metres where the crowd is loudest.
   static let spacingM = 1.5
+  /// No two people closer than this, centre to centre: a body's width with room for a clap or a cheer.
+  static let gapM = 0.8
 
   static func place(on map: WorldMap) -> [LifeSpot] {
-    map.segments.filter { $0.kind != .sector }.flatMap { fans(for: $0, on: map).map(\.spot) }
-      + hairpinFans(on: map) + steepFans(on: map) + towns(on: map) + archFlags(on: map) + sailboats(on: map)
-      + map.segments.filter { $0.kind == .climb }.flatMap { runners(for: $0, on: map) }
+    let runners = map.segments.filter { $0.kind == .climb }.flatMap { runners(for: $0, on: map) }
+    let crowds = map.segments.filter { $0.kind != .sector }.flatMap { fans(for: $0, on: map).map(\.spot) }
+      + hairpinFans(on: map) + steepFans(on: map) + towns(on: map)
+    return spaced(crowds, clearOf: runners) + archFlags(on: map) + sailboats(on: map) + runners
+  }
+
+  /// The people kept at least `gapM` apart, first come first kept, and none on a runner's line, so no two are drawn
+  /// through each other where crowds, rows and knots overlap.
+  static func spaced(_ people: [LifeSpot], clearOf runners: [LifeSpot]) -> [LifeSpot] {
+    var cells: [SIMD2<Int>: [(x: Double, y: Double)]] = [:]
+    func cell(_ x: Double, _ y: Double) -> SIMD2<Int> { SIMD2(Int(floor(x / gapM)), Int(floor(y / gapM))) }
+    func free(_ x: Double, _ y: Double) -> Bool {
+      let c = cell(x, y)
+      for dx in -1...1 {
+        for dy in -1...1 where cells[c &+ SIMD2(dx, dy)]?.contains(where: { hypot($0.x - x, $0.y - y) < gapM }) ?? false {
+          return false
+        }
+      }
+      return true
+    }
+    func take(_ x: Double, _ y: Double) { cells[cell(x, y), default: []].append((x, y)) }
+    func inWay(_ x: Double, _ y: Double) -> Bool {
+      runners.contains { r in
+        let along = min(WorldLife.runM, max(0, (x - r.x) * cos(r.heading) + (y - r.y) * sin(r.heading)))
+        return hypot(x - r.x - cos(r.heading) * along, y - r.y - sin(r.heading) * along) < gapM
+      }
+    }
+    return people.filter { person in
+      guard free(person.x, person.y), !inWay(person.x, person.y) else { return false }
+      take(person.x, person.y)
+      return true
+    }
   }
 
   /// A point on a road `metres` from its `from` end, and its heading that way.

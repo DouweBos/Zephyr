@@ -51,6 +51,32 @@ struct LifeTests {
     }
   }
 
+  @Test func noTwoPeopleStandInEachOther() {
+    let people = WorldLife.aeolia.filter { $0.kind == .fan }
+    let standing = people.filter { $0.pose != .run }
+    var cells: [Int: [LifeSpot]] = [:]
+    func key(_ x: Double, _ y: Double) -> Int { Int(floor(x / 2)) &* 92_821 ^ Int(floor(y / 2)) }
+    for person in standing { cells[key(person.x, person.y), default: []].append(person) }
+    var closest = Double.infinity
+    for person in standing {
+      for dx in -1...1 {
+        for dy in -1...1 {
+          for other in cells[key(person.x + Double(dx) * 2, person.y + Double(dy) * 2)] ?? [] where other != person {
+            closest = min(closest, hypot(other.x - person.x, other.y - person.y))
+          }
+        }
+      }
+    }
+    #expect(closest >= LifeLayout.gapM, "two people \(closest) m apart")
+    // Nobody stands in a summit runner's way.
+    for runner in people where runner.pose == .run {
+      for step in stride(from: 0.0, through: WorldLife.runM, by: 0.5) {
+        let x = runner.x + cos(runner.heading) * step, y = runner.y + sin(runner.heading) * step
+        #expect(!standing.contains { hypot($0.x - x, $0.y - y) < LifeLayout.gapM }, "a fan in the runner's way")
+      }
+    }
+  }
+
   @Test func runnersWaitOnTheVergeNearTheTopOfEveryClimb() throws {
     let climbs = map.segments.filter { $0.kind == .climb }
     let runners = climbs.flatMap { LifeLayout.runners(for: $0, on: map) }
