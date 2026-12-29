@@ -17,7 +17,7 @@ Onboarding, one step a page with a progress bar and Back / Continue:
 2. Focus: all-round, climbing, sprint, endurance.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
-5. The rider: weight, optional FTP, heart rates; Build my plan (iPhone).
+5. The rider: weight, optional sex, optional FTP, heart rates; Build my plan (iPhone).
 6. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
 
 Started from a sample plan, the focus and hours start at that plan's.

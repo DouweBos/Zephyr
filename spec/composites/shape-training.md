@@ -14,8 +14,9 @@ Status: observed
 1. A line on what nudges do: Zephyr keeps the weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.
 2. After applying, a "What changed" card: each day of the next two weeks whose sessions changed, its date, the old sessions struck through above the new ones ("Rest" for none), then "Held back by the plan's rules" with each reason the planner gave; "Nothing in the next two weeks changed." when none did.
 3. A card per focus (Endurance volume, Threshold and sweet spot, VO2max, Anaerobic and sprints, Strength): its symbol, title and one-line summary, a "How much" stepper (Much less, Less, As planned, More, Much more; strength None to More), and for the three interval focuses a "How hard" stepper (Much easier to Much harder). Each stepper is minus, the step in words, plus.
-4. A "How long" card: This block or Until I change it, with a line saying which.
-5. Toolbar: Apply; Back to my focus (secondary); Done when shown as a sheet.
+4. A Train my limiter card: the same setting as on the [Progress](progress-screen.md) rider profile card, with what it leans towards and, after it switched itself off at a block's end, a note ([Rider profile](../engine/rider-profile.md)). (confirmed by Douwe, 2026-12-29)
+5. A "How long" card: This block or Until I change it, with a line saying which.
+6. Toolbar: Apply; Back to my focus (secondary); Done when shown as a sheet.
 
 ## States
 
@@ -45,6 +46,7 @@ Status: observed
 
 Status: observed
 
+- [Mac] [iPhone] Given the Train my limiter card, when the rider turns it on or off, then it changes the one setting the rider profile card shows and re-plans from today straight away, outside Apply. test `RiderProfileAppTests.swift#trainMyLimiterShowsInShapeYourTrainingToo`, preview `Train my limiter` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given the steppers, when the rider taps minus or plus, then the step moves one within its range and Apply enables. preview `Nudge stepper`
 - [Mac] [iPhone] Given edits, when the rider taps Apply, then the plan re-plans from today and a toast says so. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given nudges, when the rider chooses Back to my focus, then they're cleared and the plan re-plans from today. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
@@ -74,5 +76,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`, `app/Zephyr/Zephyr/Components/NudgeStepper.swift`, `app/Zephyr/Zephyr/Components/PlanChangesCard.swift`, `app/Zephyr/Zephyr/Domain/ShapeTrainingModel.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Bias.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`, `app/Zephyr/Zephyr/Components/NudgeStepper.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Components/PlanChangesCard.swift`, `app/Zephyr/Zephyr/Domain/ShapeTrainingModel.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Bias.swift`
 - iPhone: `app/Zephyr/Zephyr/Views/ShapeTrainingView.swift`, `app/Zephyr/Zephyr/Components/NudgeStepper.swift`, `app/Zephyr/Zephyr/Components/PlanChangesCard.swift`, `app/Zephyr/Zephyr/Domain/ShapeTrainingModel.swift`

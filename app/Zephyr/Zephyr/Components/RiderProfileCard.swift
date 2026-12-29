@@ -10,6 +10,7 @@ import ZephyrKit
 struct RiderProfileCard: View {
     let profile: RiderProfile
     var trainsLimiter = false
+    var limiterEnded = false
     var onTrainLimiter: ((Bool) -> Void)?
 
     var body: some View {
@@ -24,16 +25,10 @@ struct RiderProfileCard: View {
             if profile.isComplete { strengthsRow } else { dataNote }
             if let onTrainLimiter {
                 Divider()
-                Toggle(isOn: Binding(get: { trainsLimiter }, set: onTrainLimiter)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Train my limiter").font(.rowTitle)
-                        Text(limiterCaption).font(.caption).foregroundStyle(Theme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityHint(limiterCaption)
+                TrainMyLimiterToggle(limiter: profile.limiter, isOn: trainsLimiter, ended: limiterEnded,
+                                     onChange: onTrainLimiter)
             }
-            Text(Self.caption)
+            Text(Self.caption(profile.sex))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -41,8 +36,10 @@ struct RiderProfileCard: View {
         .card()
     }
 
-    static let caption = "Your best 5 s, 1 min, 5 min and 20 min of the last 90 days in W/kg, "
-        + "scored from untrained (0) to world class (100) on Coggan's power profile."
+    static func caption(_ sex: Sex) -> String {
+        "Your best 5 s, 1 min, 5 min and 20 min (or a newer FTP you set) of the last 90 days in W/kg, "
+            + "scored from untrained (0) to world class (100) on Coggan's \(sex == .female ? "women's" : "men's") power profile."
+    }
 
     @ViewBuilder private var header: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -96,13 +93,6 @@ struct RiderProfileCard: View {
     }
 
     private var efforts: String { profile.missing.map(\.effortToComplete).formatted(.list(type: .and)) }
-
-    private var limiterCaption: String {
-        guard let limiter = profile.limiter else {
-            return "Leans quality sessions towards your limiter once your profile shows one."
-        }
-        return "Leans quality sessions towards \(limiter.focus.phrase), within your plan's safety rules."
-    }
 
     private func role(of dimension: PowerDimension) -> DimensionBar.Role {
         if profile.limiter == dimension { return .limiter }
@@ -162,6 +152,7 @@ private struct DimensionBar: View {
         guard let score else { return "No recent effort" }
         let watts = "\(Int(score.watts.rounded())) W · \(score.wattsPerKg.formatted(.number.precision(.fractionLength(1)))) W/kg"
         if isMissing { return "\(watts) · not all-out" }
+        if score.isHandSet { return "\(watts) · set by you" }
         return dimension == .ftp ? watts : "\(watts) · \(score.ratioToFTP.formatted(.number.precision(.fractionLength(1))))× FTP"
     }
 
@@ -179,11 +170,11 @@ private struct DimensionBar: View {
 
 extension RiderProfile {
     /// A profile from W/kg at 5 s, 1 min, 5 min and 20 min, for previews and snapshots.
-    static func preview(_ perKg: [Double], kg: Double = 70, now: Date = .now) -> RiderProfile {
+    static func preview(_ perKg: [Double], kg: Double = 70, sex: Sex? = nil, now: Date = .now) -> RiderProfile {
         let curve = Dictionary(uniqueKeysWithValues: zip([5, 60, 300, 1200], perKg.map { $0 * kg }))
         let ride = Activity(id: "preview", source: .zephyr, name: "Ride", sport: .ride,
                             startDate: now.addingTimeInterval(-86_400 * 5), durationSec: 3_600, meanMax: curve)
-        return assess(activities: [ride], weightKg: kg, ftp: nil, now: now)
+        return assess(activities: [ride], weightKg: kg, ftp: nil, sex: sex, now: now)
     }
 
     static let previewSprinter = preview([22.1, 8.9, 4.7, 4.1])
@@ -192,6 +183,7 @@ extension RiderProfile {
     static let previewTimeTrialist = preview([13.4, 7.3, 5.0, 4.6], kg: 82)
     static let previewAllrounder = preview([18.2, 8.8, 5.2, 4.7])
     static let previewIncomplete = preview([8.0, 8.6, 5.0, 4.4])
+    static let previewWoman = preview([13.9, 7.0, 4.6, 3.9], kg: 58, sex: .female)
 }
 
 #Preview("Rider profile") {
@@ -199,6 +191,7 @@ extension RiderProfile {
         VStack(spacing: Theme.Spacing.lg) {
             RiderProfileCard(profile: .previewSprinter, onTrainLimiter: { _ in })
             RiderProfileCard(profile: .previewClimber, trainsLimiter: true, onTrainLimiter: { _ in })
+            RiderProfileCard(profile: .previewWoman, limiterEnded: true, onTrainLimiter: { _ in })
         }
         .padding()
     }

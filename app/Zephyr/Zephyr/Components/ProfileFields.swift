@@ -97,6 +97,10 @@ struct RiderFields: View {
             LabeledContent("Weight") {
                 Stepper("\(Int(profile.weightKg)) kg", value: $profile.weightKg, in: 35...150, step: 1)
             }
+            Picker("Sex", selection: $profile.sex) {
+                Text("Not set").tag(Sex?.none)
+                ForEach(Sex.allCases) { Text($0.title).tag(Sex?.some($0)) }
+            }
             Toggle("Set FTP by hand", isOn: Binding(
                 get: { profile.ftpOverride != nil },
                 set: { profile.ftpOverride = $0 ? (profile.ftpOverride ?? estimatedFTP.rounded()) : nil }
@@ -139,6 +143,7 @@ struct RiderFields: View {
                   ? "FTP is estimated from your rides: \(Int(estimatedFTP.rounded())) W."
                   : "Your FTP overrides the estimate of \(Int(estimatedFTP.rounded())) W.")
                  + " Fitness tests come every other cycle; a test can set your FTP when it's done."
+                 + " Sex is optional: it picks the women's or men's table your rider profile is scored on (men's when not set)."
                  + " Threshold heart rate scores rides without power; measured is better than the 90% of max guess."
                  + " Fatigue fades over 7 days for most riders; older or slower-recovering riders may want longer.")
         }

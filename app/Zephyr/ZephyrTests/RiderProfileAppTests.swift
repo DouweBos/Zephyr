@@ -24,13 +24,61 @@ struct RiderProfileAppTests {
         #expect(!training.trainsLimiter && training.profile.limiterFocus == nil)
     }
 
+    @Test func sexInTheProfilePicksTheWomensTable() {
+        let training = AppSession.mock().training
+        #expect(training.profile.sex == nil && training.riderProfile.sex == .male, "men's by default")
+        let mens = training.riderProfile.score(.map)?.rawScore ?? 0
+        training.updateProfile { $0.sex = .female }
+        #expect(training.riderProfile.sex == .female)
+        #expect((training.riderProfile.score(.map)?.rawScore ?? 0) > mens)
+    }
+
+    @Test func aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest() {
+        let training = AppSession.mock().training
+        #expect(training.riderProfile.score(.ftp)?.isHandSet == false)
+        training.updateProfile { $0.ftpOverride = 333 }
+        #expect(training.profile.ftpSetAt == training.now())
+        #expect(training.riderProfile.score(.ftp)?.watts == 333 && training.riderProfile.score(.ftp)?.isHandSet == true)
+        training.updateProfile { $0.ftpOverride = nil }
+        #expect(training.profile.ftpSetAt == nil && training.riderProfile.score(.ftp)?.isHandSet == false)
+    }
+
+    @Test func trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote() {
+        let training = AppSession.mock().training
+        training.setTrainsLimiter(true)
+        #expect(training.profile.limiterUntil == TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()))
+        training.updateProfile { $0.limiterUntil = training.now() }
+        training.refreshPlan()
+        #expect(!training.trainsLimiter && training.limiterEnded)
+        training.setTrainsLimiter(true)
+        #expect(training.trainsLimiter && !training.limiterEnded, "turning it back on clears the note")
+    }
+
+    @Test func trainMyLimiterShowsInShapeYourTrainingToo() throws {
+        let app = AppSession.mock()
+        app.training.updateProfile { $0.limiterEnded = true }
+        app.shaping.load(app.training.profile)
+        let host = NSHostingView(rootView: NavigationStack { ShapeTrainingView(isSheet: true) }.environment(app)
+            .environment(\.colorScheme, .light))
+        host.frame = CGRect(x: 0, y: 0, width: 620, height: 1700)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.3))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: "shape-with-limiter", in: "profile")
+        app.training.setTrainsLimiter(true)
+        #expect(app.training.trainsLimiter, "one setting: the card and Shape your training share it")
+    }
+
     @Test(arguments: [
         ("sprinter", RiderProfile.previewSprinter), ("puncheur", .previewPuncheur), ("climber", .previewClimber),
-        ("time-trialist", .previewTimeTrialist), ("allrounder", .previewAllrounder), ("not-enough-data", .previewIncomplete)
+        ("time-trialist", .previewTimeTrialist), ("allrounder", .previewAllrounder), ("not-enough-data", .previewIncomplete),
+        ("woman-limiter-ended", .previewWoman)
     ])
     func theCardRenders(name: String, profile: RiderProfile) throws {
         #expect(profile.isComplete == (name != "not-enough-data"))
-        let card = RiderProfileCard(profile: profile, trainsLimiter: name == "climber", onTrainLimiter: { _ in })
+        let card = RiderProfileCard(profile: profile, trainsLimiter: name == "climber",
+                                    limiterEnded: name == "woman-limiter-ended", onTrainLimiter: { _ in })
             .padding()
             .background(Theme.background)
         let host = NSHostingView(rootView: card.frame(width: 520))

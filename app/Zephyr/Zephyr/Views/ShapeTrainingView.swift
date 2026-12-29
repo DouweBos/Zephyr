@@ -29,6 +29,7 @@ struct ShapeTrainingView: View {
                 ForEach(NudgeFocus.allCases) { focus in
                     NudgeFocusCard(focus: focus, model: model)
                 }
+                limiterCard
                 durationCard
             }
             .padding(Theme.Spacing.lg)
@@ -52,6 +53,13 @@ struct ShapeTrainingView: View {
             }
         }
         .onAppear { model.load(app.training.profile) }
+    }
+
+    /// The same setting as on the rider profile card; it applies straight away, outside Apply.
+    private var limiterCard: some View {
+        TrainMyLimiterToggle(limiter: app.training.riderProfile.limiter, isOn: app.training.trainsLimiter,
+                             ended: app.training.limiterEnded) { app.training.setTrainsLimiter($0) }
+            .card()
     }
 
     private var durationCard: some View {

@@ -82,6 +82,14 @@ public enum Weekday: Int, Codable, CaseIterable, Sendable, Identifiable, Compara
   }
 }
 
+/// The rider's sex, for reference tables that differ by it.
+public enum Sex: String, Codable, CaseIterable, Sendable, Identifiable {
+  case female, male
+
+  public var id: String { rawValue }
+  public var title: String { self == .female ? "Female" : "Male" }
+}
+
 /// Everything the planner needs to know about the rider.
 public struct AthleteProfile: Codable, Hashable, Sendable {
   public var name: String
@@ -93,8 +101,12 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var equipment: Equipment
   public var hasSmartTrainer: Bool
   public var weightKg: Double
+  /// Picks the rider profile's reference table; nil reads against the men's.
+  public var sex: Sex?
   /// Set by the rider; nil means use the estimate from the power curve.
   public var ftpOverride: Double?
+  /// When the rider (or a test) last set `ftpOverride`; nil when unknown.
+  public var ftpSetAt: Date?
   public var maxHeartRate: Int
   public var restingHeartRate: Int
   /// Strength sessions per week in base phases (1 or 2).
@@ -118,6 +130,10 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var trainsLimiter: Bool?
   /// The focus that limiter trains, kept current by the app from the rider profile; nil while it's unknown.
   public var limiterFocus: NudgeFocus?
+  /// "Train my limiter" runs for the block it was turned on in: weeks starting on or after this day plan without it.
+  public var limiterUntil: Date?
+  /// Set when "Train my limiter" switched itself off at a block's end, so the rider sees why; cleared by the toggle.
+  public var limiterEnded: Bool?
   public var updatedAt: Date
 
   public init(
@@ -157,6 +173,24 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public func minutes(on day: Weekday) -> Int { availability[day] ?? 0 }
 
   public var includesTests: Bool { plansTests ?? true }
+
+  /// The limiter's focus a week starting on `weekStart` leans towards: none when off or past its block.
+  public func limiter(on weekStart: Date) -> NudgeFocus? {
+    guard trainsLimiter == true else { return nil }
+    if let limiterUntil, weekStart >= limiterUntil { return nil }
+    return limiterFocus
+  }
+
+  /// Turns "Train my limiter" off once its block is over, with the note; returns whether it did.
+  @discardableResult
+  public mutating func endLimiterIfBlockOver(today: Date) -> Bool {
+    guard trainsLimiter == true, let limiterUntil, today >= limiterUntil else { return false }
+    trainsLimiter = nil
+    limiterFocus = nil
+    self.limiterUntil = nil
+    limiterEnded = true
+    return true
+  }
 
   /// Lactate threshold heart rate, estimated from max HR when there's nothing better.
   public var thresholdHeartRate: Double { thresholdHeartRateOverride.map(Double.init) ?? Double(maxHeartRate) * 0.9 }

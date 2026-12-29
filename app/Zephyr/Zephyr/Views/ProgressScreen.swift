@@ -39,7 +39,7 @@ struct ProgressScreen: View {
                         PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime,
                                         estimate: training.estimate)
                         RiderProfileCard(profile: training.riderProfile, trainsLimiter: training.trainsLimiter,
-                                         onTrainLimiter: { training.setTrainsLimiter($0) })
+                                         limiterEnded: training.limiterEnded, onTrainLimiter: { training.setTrainsLimiter($0) })
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())

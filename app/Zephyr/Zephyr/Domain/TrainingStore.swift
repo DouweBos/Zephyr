@@ -118,6 +118,7 @@ final class TrainingStore {
     func completeOnboarding(_ profile: AthleteProfile) {
         self.profile = profile
         self.profile.updatedAt = now()
+        if profile.ftpOverride != nil { self.profile.ftpSetAt = now() }
         onboarded = true
         plan = TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
         plan = PlanGenerator.extend(nil, profile: profile, fitness: today?.fitness ?? 0, today: now())
@@ -128,8 +129,11 @@ final class TrainingStore {
 
     /// A settings change re-plans the rest of this week and everything after it.
     func updateProfile(_ change: (inout AthleteProfile) -> Void) {
+        let ftp = profile.ftpOverride
         change(&profile)
         profile.updatedAt = now()
+        // The rider profile reads a hand-set FTP only when it's newer than the 20-minute best.
+        if profile.ftpOverride != ftp { profile.ftpSetAt = profile.ftpOverride == nil ? nil : now() }
         markChanged("settings", "settings")
         recompute()
         guard onboarded else { return persist() }
@@ -172,8 +176,16 @@ final class TrainingStore {
         persist()
     }
 
+    /// At a block's end "Train my limiter" steps back, so the rider isn't nudged at one weakness indefinitely.
+    func endLimiterIfBlockOver() {
+        guard profile.endLimiterIfBlockOver(today: now()) else { return }
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+    }
+
     /// Extends the plan ahead and reconciles this week with what was actually done.
     func refreshPlan(tired: Bool = false) {
+        endLimiterIfBlockOver()
         plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
         if let week = currentWeek {
             let (replanned, changes) = Replanner.replan(week: week, activities: activities, today: now(), profile: profile, tired: tired)

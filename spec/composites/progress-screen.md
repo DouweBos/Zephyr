@@ -18,10 +18,10 @@ Status: observed
 5. Rider profile card ([Rider profile](../engine/rider-profile.md)), with:
    - A header with the confidence.
    - The rider type with its symbol and a one-line explanation.
-   - Four bars for sprint (5 s), anaerobic (1 min), VO2max (5 min) and threshold (FTP). Each bar is a score out of 100 with its watts, W/kg and multiple of FTP. Strengths are in full accent and the limiter in the warning colour.
+   - Four bars for sprint (5 s), anaerobic (1 min), VO2max (5 min) and threshold (FTP). Each bar is a score out of 100 with its watts, W/kg and multiple of FTP; threshold says "set by you" when it reads a newer hand-set FTP. Strengths are in full accent and the limiter in the warning colour.
    - Strength and limiter lines.
-   - A Train my limiter toggle with what it leans towards.
-   - A caption saying how the scores are made. (observed)
+   - A Train my limiter toggle with what it leans towards for this block and, once it switched itself off at a block's end, a note saying so. (confirmed by Douwe, 2026-12-29)
+   - A caption saying how the scores are made, naming the women's or men's table. (observed)
 6. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated. Below the line, a prediction for about four weeks out if the plan is ridden ([FTP prediction](../engine/ftp-prediction.md)): a faded wedge on the chart from today's FTP to the predicted range, and a row labelled "Prediction for <date>" with the range in watts and what it rests on. (observed)
 7. Weekly load: done bars over planned bars for the last nine weeks and the next three.
 8. Totals card.
@@ -71,6 +71,9 @@ Status: observed
 
 - [Mac] Given Progress, when the user picks Ask Claude About Fitness, then the assistant opens with fitness and form mentioned and "How's my fitness trending?" ready to send. preview `Ask Claude` (observed)
 - [Mac] [iPhone] Given the rider profile card, when the rider turns on Train my limiter, then the plan re-plans from today leaning one step towards the limiter's focus. When new rides change the limiter, the plan follows it. Turning it off re-plans without it. test `RiderProfileAppTests.swift#trainMyLimiterIsOffByDefaultAndFollowsTheLimiter` (observed)
+- [Mac] [iPhone] Given Train my limiter on, when its block ends, then it switches off and the card says so beside the toggle to turn it back on; turning it on clears the note. test `RiderProfileAppTests.swift#trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote`, test `RiderProfileAppTests.swift#theCardRenders`, preview `Train my limiter` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a woman's profile, when the card shows, then the scores read against the women's table and the caption says so. test `RiderProfileAppTests.swift#sexInTheProfilePicksTheWomensTable`, preview `Rider profile` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a hand-set FTP newer than the 20-minute best, when the card shows, then threshold reads it, marked "set by you". test `RiderProfileAppTests.swift#aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given the totals card, when the user picks 7 days, 4 weeks or Year, then the totals follow. preview `Totals`
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
@@ -96,10 +99,10 @@ Status: observed
 
 ## Open questions
 
-- Should Train my limiter also live in Shape your training, beside the nudges it works through? Owner: Douwe.
+None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`, `app/Zephyr/Zephyr/Components/TrainMyLimiterToggle.swift`, `app/Zephyr/Zephyr/Views/ActivityDetailView.swift`, `app/Zephyr/Zephyr/Components/ActivityStreamCharts.swift`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/ActivitySeries.swift`

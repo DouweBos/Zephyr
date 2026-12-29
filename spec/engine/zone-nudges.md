@@ -19,7 +19,7 @@ Status: observed
   - A rotation of two or more kinds keeps at least two: what a nudge emptied comes back at half a share, the largest first ("Kept some VO2max: a block mixes at least two kinds of hard session."). Threshold-only and high-intensity-free blocks did worst in trained athletes [E4] [E5].
   - A recovery week keeps its one short quality session (50 minutes at most) even when every kind it has is nudged to none ("Kept one sweet spot session: recovery weeks keep one short quality session."), never goes harder ("Recovery week stays easy: harder … picks up next week."), and keeps its 30% long ride ([Week planner](week-planner.md)).
   - Strength never rises in build or recovery weeks, nor past two a week in base.
-- **Train my limiter.** With it on, the rider profile's limiter adds one "more" step to its focus unless the rider nudged that focus themselves, and then goes through everything above ([Rider profile](rider-profile.md)).
+- **Train my limiter.** With it on, the rider profile's limiter adds one "more" step to its focus unless the rider nudged that focus themselves, and then goes through everything above, for the block it was turned on in ([Rider profile](rider-profile.md)) (confirmed by Douwe, 2026-12-29).
 - **Replanning.** Applying or clearing nudges re-plans like a settings change: the rest of this week from today and the weeks after it; completed sessions and days before today never change ([Replanning](replanning.md)).
 
 ## Parameters
