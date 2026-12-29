@@ -44,7 +44,7 @@ struct PlanChoiceCard: View {
         return Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                Text("\(summary.weeks) weeks\(from) · \(summary.sessions) sessions")
+                Text("\(summary.weeks) \(summary.weeks == 1 ? "week" : "weeks")\(from) · \(summary.sessions) sessions")
                     .font(.monoCaption)
                     .foregroundStyle(Theme.textSecondary)
             }
