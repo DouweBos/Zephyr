@@ -1,8 +1,8 @@
 // Views/ProgressScreen.swift
 // Zephyr
 //
-// Progress: the level and its achievements, fitness and form, the power curve and eFTP, weekly load, totals, time in
-// zones, records and recent activities.
+// Progress: the level and its achievements, fitness and form, the power curve, rider profile and eFTP, weekly load,
+// totals, time in zones, records and recent activities.
 
 import Charts
 import SwiftUI
@@ -37,6 +37,8 @@ struct ProgressScreen: View {
                         FitnessChart(points: Array(training.fitnessSeries.suffix(range)), forecast: training.fitnessForecast)
                         PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime,
                                         estimate: training.estimate)
+                        RiderProfileCard(profile: training.riderProfile, trainsLimiter: training.trainsLimiter,
+                                         onTrainLimiter: { training.setTrainsLimiter($0) })
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())

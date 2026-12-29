@@ -140,6 +140,7 @@ Close gaps continuously:
 - [Week planner](engine/week-planner.md)
 - [Replanning](engine/replanning.md)
 - [Zone nudges](engine/zone-nudges.md)
+- [Rider profile](engine/rider-profile.md)
 - [Workout library](engine/workout-library.md)
 - [Custom workouts](engine/custom-workouts.md)
 - [Workout import](engine/workout-import.md)

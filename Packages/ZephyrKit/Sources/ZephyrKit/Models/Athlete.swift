@@ -114,6 +114,10 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var look: RiderLook?
   /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.
   public var trainingBias: TrainingBias?
+  /// "Train my limiter": leans quality sessions one step towards the rider profile's limiter; nil is off.
+  public var trainsLimiter: Bool?
+  /// The focus that limiter trains, kept current by the app from the rider profile; nil while it's unknown.
+  public var limiterFocus: NudgeFocus?
   public var updatedAt: Date
 
   public init(

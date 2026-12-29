@@ -69,6 +69,33 @@ struct ZoneNudgeTests {
     }
   }
 
+  @Test func trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore() {
+    var limited = Fixtures.athlete
+    limited.limiterFocus = .threshold
+    #expect(keySessions(limited).map(\.kind) == keySessions(Fixtures.athlete).map(\.kind), "a known limiter does nothing until it's turned on")
+    limited.trainsLimiter = true
+    let oneMore = keySessions(profile { $0.setAmount(1, for: .threshold) })
+    #expect(keySessions(limited).map(\.kind) == oneMore.map(\.kind), "the limiter goes through the nudge machinery")
+    #expect(share(of: .threshold, in: keySessions(limited)) > share(of: .threshold, in: keySessions(Fixtures.athlete)))
+  }
+
+  @Test(arguments: TrainingPhase.allCases, [NudgeFocus.threshold, .vo2max, .anaerobic])
+  func trainMyLimiterKeepsTheSafetyRules(phase: TrainingPhase, focus: NudgeFocus) {
+    var limited = Fixtures.athlete
+    limited.trainsLimiter = true
+    limited.limiterFocus = focus
+    let position = CyclePosition(cycle: 2, weekInCycle: phase == .recovery ? 4 : phase == .build ? 3 : 1, phase: phase)
+    let plain = WeekPlanner.plan(weekStart: monday, position: position, targetTSS: 450, profile: Fixtures.athlete)
+    let week = WeekPlanner.plan(weekStart: monday, position: position, targetTSS: 450, profile: limited)
+    #expect(week.sessions.filter(\.isKey).count == plain.sessions.filter(\.isKey).count)
+    #expect(week.targetTSS == plain.targetTSS)
+    #expect(week.plannedTSS <= max(plain.plannedTSS, 450) * 1.1)
+    if phase == .recovery { #expect(week.sessions.filter(\.isKey).allSatisfy { $0.durationMinutes <= 50 }) }
+    if phase == .base && focus == .vo2max {
+      #expect(week.nudgeNotes == ["No VO2max in base weeks: more starts with build."], "the rule says why")
+    }
+  }
+
   @Test func harderAndEasierPickWithinTheCategory() {
     func meanIF(_ step: Int) -> Double {
       let vo2 = keySessions(profile { $0.setIntensity(step, for: .vo2max) }).compactMap(\.workout).filter { $0.category == .vo2max }

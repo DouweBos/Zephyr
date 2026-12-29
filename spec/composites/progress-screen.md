@@ -1,6 +1,6 @@
 # Progress screen
 
-How the rider is developing: their level, fitness, fatigue and form, the power curve with critical power, eFTP by week, weekly load against plan, and recent activities.
+How the rider is developing: their level, fitness, fatigue and form, the power curve with critical power, their rider profile, eFTP by week, weekly load against plan, and recent activities.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -15,13 +15,20 @@ Status: observed
 2. Range picker: 6 weeks, 3 months, 6 months.
 3. Fitness chart.
 4. Power curve chart.
-5. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated. Below the line, a prediction for about four weeks out if the plan is ridden ([FTP prediction](../engine/ftp-prediction.md)): a faded wedge on the chart from today's FTP to the predicted range, and a row labelled "Prediction for <date>" with the range in watts and what it rests on. (observed)
-6. Weekly load: done bars over planned bars for the last nine weeks and the next three.
-7. Totals card.
-8. Time in zones card.
-9. New bests card.
-10. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
-11. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
+5. Rider profile card ([Rider profile](../engine/rider-profile.md)), with:
+   - A header with the confidence.
+   - The rider type with its symbol and a one-line explanation.
+   - Four bars for sprint (5 s), anaerobic (1 min), VO2max (5 min) and threshold (FTP). Each bar is a score out of 100 with its watts, W/kg and multiple of FTP. Strengths are in full accent and the limiter in the warning colour.
+   - Strength and limiter lines.
+   - A Train my limiter toggle with what it leans towards.
+   - A caption saying how the scores are made. (observed)
+6. eFTP card: current eFTP (or "set by you"), a weekly step line, and how it's estimated. Below the line, a prediction for about four weeks out if the plan is ridden ([FTP prediction](../engine/ftp-prediction.md)): a faded wedge on the chart from today's FTP to the predicted range, and a row labelled "Prediction for <date>" with the range in watts and what it rests on. (observed)
+7. Weekly load: done bars over planned bars for the last nine weeks and the next three.
+8. Totals card.
+9. Time in zones card.
+10. New bests card.
+11. Recent: the last eight activities as an [Activity list](../components/activity-list.md), then All activities.
+12. Toolbar (Mac, signed in): Ask Claude About Fitness, opening the [Assistant](assistant.md) on fitness and form. (observed)
 
 ## States
 
@@ -34,6 +41,9 @@ Status: observed
 | FTP set by hand | eFTP card reads "(set by you)"; the prediction applies to that FTP |
 | Enough history and plan ahead | The prediction wedge and row (observed) |
 | Too little history or plan | "No prediction yet", with what it needs (observed) |
+| Recent all-out effort at all four profile durations | Rider type, explanation, confidence, strengths and limiter (observed) |
+| A profile duration missing or not all-out | No type. Missing bars are dashed and read "No recent effort" or "not all-out", and a note names the efforts that would complete the profile (observed) |
+| Scores within 6 points | "No limiter stands out". Train my limiter waits for a limiter (observed) |
 
 ## Rules
 
@@ -42,6 +52,9 @@ Status: observed
 - [Mac] [iPhone] Given the rider's history and plan, when Progress shows, then the level card leads and opens the Achievements page. preview `Progress`, test `ProgressionAppTests.swift#theAchievementsPageRenders` (observed)
 - [Mac] [iPhone] Given enough power data, when Progress shows, then eFTP comes from a critical-power fit of 3–20 minute bests. test `ProgressTests.swift#eftpComesFromCriticalPower`
 - [Mac] [iPhone] Given an FTP set in settings, when Progress shows, then that FTP is used everywhere. test `ProgressTests.swift#ftpOverrideWins`
+- [Mac] [iPhone] Given a recent all-out effort at 5 s, 1 min, 5 min and 20 min, when the rider profile card shows, then it shows the type with its explanation, four scores out of 100 with watts, W/kg and multiple of FTP, strengths, limiter and confidence. preview `Rider profile`, preview `Rider profile types`, test `RiderProfileAppTests.swift#theCardRenders` (observed)
+- [Mac] [iPhone] Given a profile duration with no recent all-out effort, when the card shows, then there's no type and a note names the efforts that would complete it. preview `Rider profile, not enough data` (observed)
+- [Mac] [iPhone] Given VoiceOver, when a profile bar is focused, then it reads the dimension, its score out of 100, watts, W/kg and whether it's a strength or the limiter. preview `Rider profile` (observed)
 - [Mac] [iPhone] Given six weeks of power data and a plan ahead, when the eFTP card shows, then it shows a predicted range labelled as a prediction, never a single number, and zones and the plan keep using today's FTP. test `ProgressTests.swift#ftpPredictionIsARangeAndNeverTheFTP`, preview `eFTP` (observed)
 - [Mac] [iPhone] Given VoiceOver, when the prediction is focused, then it reads the date, the range in watts and what it rests on. preview `eFTP` (observed)
 - [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
@@ -55,6 +68,7 @@ Status: observed
 Status: observed
 
 - [Mac] Given Progress, when the user picks Ask Claude About Fitness, then the assistant opens with fitness and form mentioned and "How's my fitness trending?" ready to send. preview `Ask Claude` (observed)
+- [Mac] [iPhone] Given the rider profile card, when the rider turns on Train my limiter, then the plan re-plans from today leaning one step towards the limiter's focus. When new rides change the limiter, the plan follows it. Turning it off re-plans without it. test `RiderProfileAppTests.swift#trainMyLimiterIsOffByDefaultAndFollowsTheLimiter` (observed)
 - [Mac] [iPhone] Given the totals card, when the user picks 7 days, 4 weeks or Year, then the totals follow. preview `Totals`
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
@@ -80,9 +94,9 @@ Status: observed
 
 ## Open questions
 
-None.
+- Should Train my limiter also live in Shape your training, beside the nudges it works through? Owner: Douwe.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`
+- Mac: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/ProgressScreen.swift`, `app/Zephyr/Zephyr/Components/RiderProfileCard.swift`

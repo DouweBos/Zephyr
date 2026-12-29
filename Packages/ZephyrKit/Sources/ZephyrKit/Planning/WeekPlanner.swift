@@ -17,7 +17,8 @@ public enum WeekPlanner {
     // Rotation is by workout, not length: a 60- and a 90-minute version of last week's session still count as a repeat.
     var used = Set(recent.map { WorkoutLibrary.template(id: $0)?.family ?? $0 })
     // The rider's nudges reweight choices inside the rules below; where a rule wins, the week says so.
-    let bias = profile.trainingBias?.active(on: weekStart) ?? .none
+    let limiter = profile.trainsLimiter == true ? profile.limiterFocus : nil
+    let bias = (profile.trainingBias ?? .none).active(on: weekStart).leaning(on: limiter)
     var notes: [String] = []
 
     func add(_ template: WorkoutTemplate, day: Int, variant: RideVariant, note: String? = nil, key: Bool? = nil) {

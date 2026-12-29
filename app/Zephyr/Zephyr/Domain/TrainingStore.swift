@@ -280,6 +280,7 @@ final class TrainingStore {
         activities.sort { $0.startDate < $1.startDate }
         recompute()
         refreshPlan()
+        refreshLimiter()
         return added
     }
 
@@ -290,6 +291,7 @@ final class TrainingStore {
         markChanged(Self.changeKind(removed), id)
         recompute()
         refreshPlan()
+        refreshLimiter()
     }
 
     /// A tombstone: the activity changed here or in sync, and is gone.

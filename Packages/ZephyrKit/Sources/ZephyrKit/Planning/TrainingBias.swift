@@ -137,6 +137,18 @@ public struct TrainingBias: Codable, Hashable, Sendable {
     nudges[focus] = nudge.isNeutral ? nil : nudge
   }
 
+  /// The bias with "Train my limiter" folded in: one step more of the limiter's focus, unless the rider set how much of
+  /// that focus themselves. It then goes through the planner like any nudge, rules and notes included.
+  public func leaning(on limiter: NudgeFocus?) -> TrainingBias {
+    guard let limiter, limiter.hasIntensity, amount(limiter) == 0 else { return self }
+    var bias = self
+    var nudge = nudges[limiter] ?? ZoneNudge()
+    nudge.amount = 1
+    nudge.until = nil
+    bias.nudges[limiter] = nudge
+    return bias
+  }
+
   /// The nudges a week starting on `weekStart` plans with: expired ones drop out.
   public func active(on weekStart: Date) -> TrainingBias {
     TrainingBias(nudges: nudges.filter { $0.value.until.map { weekStart < $0 } ?? true })
