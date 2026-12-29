@@ -1,7 +1,7 @@
 // Views/SettingsView.swift
 // Zephyr
 //
-// Account and sync, then (signed in) training, the rider, weather limits, Health, connections (iPhone), trainer and sensors,
+// Account and sync, then (signed in) training, the rider, weather limits, Health, the calendar, connections (iPhone), trainer and sensors,
 // appearance and updates (Mac).
 
 import SwiftUI
@@ -33,6 +33,7 @@ struct SettingsView: View {
                     RiderFields(profile: profile, estimatedFTP: app.training.estimate.eFTP)
                     WeatherFields(thresholds: profile.weather)
                     HealthSettingsSection()
+                    CalendarSettingsSection()
                 }
                 #if os(iOS)
                 if app.isSignedIn { Section("Services") {

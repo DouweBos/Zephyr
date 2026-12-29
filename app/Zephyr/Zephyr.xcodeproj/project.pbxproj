@@ -600,6 +600,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Zephyr keeps your planned sessions in a calendar of its own, updating and removing its events as your plan changes.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Zephyr finds your Mac on the local network, so your iPhone can drive Zephyr Ride.";
@@ -652,6 +653,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Zephyr keeps your planned sessions in a calendar of its own, updating and removing its events as your plan changes.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Zephyr finds your Mac on the local network, so your iPhone can drive Zephyr Ride.";

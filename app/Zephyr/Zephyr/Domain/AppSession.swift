@@ -19,6 +19,8 @@ final class AppSession {
     let account: AccountStore
     /// HRV, resting HR and sleep from Health on iPhone (fixtures in the mock), once the rider opts in.
     let health: HealthStore
+    /// Plan in your calendar: planned sessions in a calendar of Zephyr's own, in memory in the mock.
+    let calendarSync: CalendarSyncStore
     @ObservationIgnored let trainer: any TrainerControlling
     /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
     let shifters: HardwareShifters
@@ -97,7 +99,7 @@ final class AppSession {
          account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
          checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil,
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
-         placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil) {
+         placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil) {
         self.rider = rider
         self.galleryRoot = galleryRoot
         self.preferences = preferences ?? .standard
@@ -109,6 +111,9 @@ final class AppSession {
         self.account = account
         health = HealthStore(source: isMock ? MockHealthSource() : HealthStore.liveSource(), training: training,
                              defaults: isMock ? nil : preferences ?? .standard, enabled: isMock ? LaunchOptions.health : nil)
+        calendarSync = isMock ? Self.mockCalendarSync(calendar, training: training, owner: rider?.id)
+            : CalendarSyncStore(calendar: calendar ?? EventKitPlanCalendar(defaults: preferences ?? .standard, owner: rider?.id),
+                                training: training, defaults: preferences ?? .standard, owner: rider?.id)
         self.trainer = trainer
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
@@ -147,6 +152,8 @@ final class AppSession {
             async let healthRefresh: Void = health.refresh()
             _ = await (weatherRefresh, statuses, healthRefresh)
         }
+        calendarSync.observePlan()
+        await calendarSync.sync()
         if launch, let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
         if isSignedIn { connections.syncZwiftFolder() }

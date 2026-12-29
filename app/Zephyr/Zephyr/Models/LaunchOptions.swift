@@ -33,6 +33,8 @@ enum LaunchOptions {
     static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }
     /// `-ZephyrHealth YES` (mock only) starts with Health readings on: the fixture watch's low-HRV week.
     static var health: Bool { defaults.bool(forKey: "ZephyrHealth") }
+    /// `-ZephyrCalendar YES|denied` (mock only) starts Plan in your calendar on, or with calendar access refused.
+    static var calendar: String? { defaults.string(forKey: "ZephyrCalendar") }
     /// `-ZephyrSettingsPage sensors` opens Settings' Trainer and sensors page.
     static var settingsPage: String? { defaults.string(forKey: "ZephyrSettingsPage") }
     static var rideWorkout: String? { defaults.string(forKey: "ZephyrRideWorkout") }

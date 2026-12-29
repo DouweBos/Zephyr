@@ -4,7 +4,7 @@ Onboarding after the first sign-in (focus, time, equipment, the rider) builds th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md), [Shape your training](shape-training.md)<br>
+**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Plan in your calendar](plan-calendar.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md), [Shape your training](shape-training.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -26,13 +26,14 @@ Settings, a grouped form:
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)); after Training, a Shape your training row pushing [Shape your training](shape-training.md), its footer naming the active nudges or "More or less of each kind of training." (observed)
 3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
-4. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
-5. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
-6. Appearance: System, Light, Dark.
-7. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
-8. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
-9. Mac: Updates, with beta channel and Check for Updates.
-10. Show onboarding again, and the version.
+4. Calendar (signed in; observed): "Plan in your calendar", off until the rider turns it on, keeping the planned sessions in a calendar of Zephyr's own; see [Plan in your calendar](plan-calendar.md).
+5. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
+6. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
+7. Appearance: System, Light, Dark.
+8. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
+9. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
+10. Mac: Updates, with beta channel and Check for Updates.
+11. Show onboarding again, and the version.
 
 ## States
 
@@ -106,5 +107,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`

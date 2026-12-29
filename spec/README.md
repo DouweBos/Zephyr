@@ -123,6 +123,7 @@ Close gaps continuously:
 - [Progress screen](composites/progress-screen.md)
 - [Connections screen](composites/connections-screen.md)
 - [Settings and onboarding](composites/settings-onboarding.md)
+- [Plan in your calendar](composites/plan-calendar.md)
 - [Account sign-in](composites/account-sign-in.md)
 - [Riders on one Mac](composites/riders.md)
 - [Edge remote](composites/edge-remote.md)

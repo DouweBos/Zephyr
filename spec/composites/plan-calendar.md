@@ -1,0 +1,96 @@
+# Plan in your calendar
+
+An opt-in from Settings that keeps the planned sessions in a calendar of their own called Zephyr, so the week's training sits beside the rest of the rider's week in Calendar.
+
+**Level:** composite<br>
+**Leads:** both<br>
+**Uses:** [Session card](../components/session-card.md) (the same name, load and duration)<br>
+**Used by:** [Settings and onboarding](settings-onboarding.md)
+
+## Anatomy
+
+Status: observed
+
+Settings' Calendar section (signed in), on both platforms:
+
+1. "Plan in your calendar", a switch, off until the rider turns it on.
+2. On: a "Calendar" row naming the Zephyr calendar and how many sessions it holds, through which day; a spinner while it updates.
+3. Access refused: a line saying Zephyr can't reach the calendars and where to allow it, and Open Settings.
+4. A footer: Zephyr keeps a calendar called Zephyr with each planned session on its day, all day, with its purpose, targets and load; it follows the plan as it changes and only ever touches its own events.
+
+Each planned session from today on becomes one event in the Zephyr calendar:
+
+1. Title: the session's name, as on its card ("Sweet Spot 3×12", "Foundation Strength A").
+2. All day, on the session's planned day. Zephyr doesn't know when the rider trains, so it never guesses a time.
+3. Notes: the workout's purpose; its duration, planned load and indoor or outdoor; for a ride, its main efforts with watts at the rider's FTP (up to four); for strength, its exercises with sets and reps; and a last line saying Zephyr planned it and keeps it up to date.
+4. A link back to Zephyr, which also marks the event as this rider's Zephyr event.
+
+## States
+
+Status: observed
+
+| State | What shows |
+| ----- | ---------- |
+| Off | The switch and the footer |
+| Asking | The switch on while the system asks for calendar access |
+| On, updating | The Calendar row with a spinner |
+| On, up to date | "Zephyr · N sessions through <day>" |
+| On, nothing planned ahead | "Zephyr · no sessions ahead" |
+| Access refused | The switch off, the refused line and Open Settings |
+| Turning off | A dialog: remove the events and keep the calendar, remove them and delete the calendar, or cancel |
+| Calendar write failed | The error in red under the row; the next plan change tries again |
+
+## Rules
+
+Status: observed
+
+- [Mac] [iPhone] Given the switch on, when the plan holds sessions from today on, then each one that isn't skipped has exactly one all-day event on its day titled with its name, with its purpose, duration, load and targets in the notes. test `CalendarSyncTests.swift#eachSessionFromTodayBecomesOneAllDayEvent`
+- [Mac] [iPhone] Given a strength session, when it's in the calendar, then its notes list its exercises with sets and reps. test `CalendarSyncTests.swift#strengthSessionsListTheirExercises`
+- [Mac] [iPhone] Given the calendar up to date, when it updates again with nothing changed, then nothing is written. test `CalendarSyncTests.swift#syncingTwiceWritesNothingTheSecondTime`
+- [Mac] [iPhone] Given a session moved, swapped, shuffled or replanned, when the plan changes, then its event follows it (day, title, notes) in place rather than being added again. test `CalendarSyncTests.swift#aSwapOrMoveUpdatesTheEventInPlace`
+- [Mac] [iPhone] Given a session skipped or dropped from the plan, when the plan changes, then its event is removed. test `CalendarSyncTests.swift#skippedAndDroppedSessionsLoseTheirEvents`
+- [Mac] [iPhone] Given events in the Zephyr calendar that Zephyr didn't write, or Zephyr's events before today, when it updates, then they are left exactly as they are. test `CalendarSyncTests.swift#neverTouchesEventsItDidNotWriteOrThePast`
+- [Mac] Given several riders sharing the Mac, when each turns it on, then each rider's events are marked as theirs and one rider's sync never changes or removes another's. test `CalendarSyncTests.swift#ridersSharingAMacNeverTouchEachOthersEvents`
+- [Mac] [iPhone] Given two events for the same session (from two devices, say), when it updates, then one stays and the other is removed. test `CalendarSyncTests.swift#duplicateEventsForASessionCollapseToOne`
+- [Mac] [iPhone] Given the switch on, when the plan changes on this device or arrives from sync, then the calendar updates within a couple of seconds, once the changes settle. test `CalendarSyncTests.swift#planChangesReachTheCalendar`
+- [Mac] [iPhone] Given the Calendar section, when it shows off, on or refused, then it shows the switch, the calendar row or the refused line with Open Settings. preview `Calendar settings, off`, preview `Calendar settings, on`, preview `Calendar settings, denied`, test `CalendarSyncTests.swift#theSettingsStatesRender`
+- [Mac] [iPhone] Given tests or `-ZephyrMock`, when the calendar updates, then it writes to an in-memory calendar and logs the events it would write, never to the rider's calendars. test `CalendarSyncTests.swift#eachSessionFromTodayBecomesOneAllDayEvent`
+
+## Interactions
+
+Status: observed
+
+- [Mac] [iPhone] Given the switch off, when the rider turns it on, then the system asks for full calendar access (only then, never at launch), and once allowed the Zephyr calendar is made and filled. test `CalendarSyncTests.swift#optingInAsksForAccessAndFillsTheCalendar`
+- [Mac] [iPhone] Given access refused, when the rider turns the switch on, then it stays off and the refused line with Open Settings shows; nothing is written. test `CalendarSyncTests.swift#refusedAccessLeavesItOffAndWritesNothing`
+- [Mac] [iPhone] Given the switch on, when the rider turns it off and picks remove and keep the calendar, then every Zephyr event goes and the calendar stays; picking delete removes the calendar too; cancel leaves it on. test `CalendarSyncTests.swift#turningOffRemovesZephyrsEventsAndOptionallyTheCalendar`
+- [Mac] [iPhone] Given refused, when the rider taps Open Settings, then the system's calendar privacy settings open (System Settings on the Mac, Zephyr's page in Settings on the iPhone). no coverage: opening system settings isn't driven in unit tests
+- [Mac] [iPhone] Given an event, when the rider opens its link in Calendar, then Zephyr opens. no coverage: URL opening isn't driven in unit tests
+
+## Platform notes
+
+Status: observed
+
+- **Full access:** writing to a calendar of Zephyr's own needs full access on both platforms. Write-only access can add events to the default calendar but can't make a calendar, read events back to update or remove them, or tell Zephyr's events from the rider's, so the sync couldn't keep its promise to follow the plan and touch only its own events.
+- **Per rider, per device:** the switch is kept for each rider on each device, not synced; riders sharing a Mac each get a Zephyr calendar of their own. iCloud carries one device's Zephyr calendar to the others; turning it on on both writes the same events, and each device collapses duplicates for a session to one.
+- **Mock:** `-ZephyrMock` writes to an in-memory calendar and logs each would-be event (`log stream --predicate 'subsystem == "dev.houwert.zephyr" && category == "Calendar"'`); `-ZephyrCalendar YES` starts it on, `-ZephyrCalendar denied` starts it refused.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status     | Notes |
+| -------- | ---------- | ----- |
+| Mac      | Leads      |       |
+| iPhone   | Leads      |       |
+
+## Open questions
+
+- Should the rider pick a training time (per weekday, beside available minutes) so sessions become timed blocks with alerts instead of all-day events? Owner: Douwe.
+- Should the switch sync across devices, with one device elected to write? Owner: Douwe.
+- With several riders on one Mac, should each rider's calendar carry their name ("Zephyr · Sam") rather than all being called Zephyr? Owner: Douwe.
+- Should a finished session's event say it's done, or carry the ride's numbers? Owner: Douwe.
+
+## Implementations
+
+- Mac: `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/CalendarSyncStore.swift`, `app/Zephyr/Zephyr/Domain/EventKitPlanCalendar.swift`, `app/Zephyr/Zephyr/Models/PlanCalendar.swift`, `app/Zephyr/Zephyr/Mocks/MockPlanCalendar.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/CalendarSyncStore.swift`, `app/Zephyr/Zephyr/Domain/EventKitPlanCalendar.swift`, `app/Zephyr/Zephyr/Models/PlanCalendar.swift`, `app/Zephyr/Zephyr/Mocks/MockPlanCalendar.swift`

@@ -119,7 +119,7 @@ extension AppSession {
     /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
                      transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
-                     checkpoints: (any RideCheckpointStoring)? = nil) -> AppSession {
+                     checkpoints: (any RideCheckpointStoring)? = nil, calendar: MockPlanCalendar? = nil) -> AppSession {
         let api = ZephyrAPI(baseURL: mockBaseURL, transport: transport) { "mock-token" }
         let catalog = mockCatalog(api: api)
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(for: nil, onboarded: onboarded)))
@@ -131,14 +131,22 @@ extension AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
                                   fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            isMock: true, checkpoints: checkpoints)
+            isMock: true, checkpoints: checkpoints, calendar: calendar)
         session.account.readSession()
         session.accountChanged()
         return session
     }
 
-    static func preview(onboarded: Bool = true) -> AppSession {
-        let session = mock(onboarded: onboarded, signedIn: true)
+    /// `-ZephyrCalendar YES` starts it on, `denied` with access refused; never the rider's calendars.
+    static func mockCalendarSync(_ calendar: (any PlanCalendarWriting)?, training: TrainingStore, owner: String?) -> CalendarSyncStore {
+        let option = LaunchOptions.calendar?.lowercased()
+        let access: PlanCalendarAccess = option == "denied" ? .denied : option == "yes" ? .granted : .notDetermined
+        return CalendarSyncStore(calendar: calendar ?? MockPlanCalendar(access: access), training: training, defaults: nil,
+                                 owner: owner, enabled: calendar == nil && access == .granted)
+    }
+
+    static func preview(onboarded: Bool = true, calendar: MockPlanCalendar? = nil) -> AppSession {
+        let session = mock(onboarded: onboarded, signedIn: true, calendar: calendar)
         session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
         return session
     }
