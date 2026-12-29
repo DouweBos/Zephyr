@@ -170,6 +170,8 @@ Status: observed
 
 ## Open questions
 
+- JOIN's flat Dutch views have red cycle lanes on most roads. Aeolia's boulevards (the polder main roads and town streets) already carry them; the polder's country roads, lanes and dyke roads have no cycle-lane or fietspad data, so they stay plain asphalt. Should more polder roads become boulevards, or gain a separate fietspad beside them, in the island's design? Owner: Douwe.
+
 
 ## Implementations
 
