@@ -28,3 +28,6 @@ opt-level = 2
 # The world's terrain and road fitting are heavy; debug tests stay fast at full optimisation.
 [profile.dev.package.world]
 opt-level = 3
+
+[profile.dev.package.island]
+opt-level = 3

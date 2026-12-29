@@ -1,0 +1,199 @@
+//! Draws a design as a PNG for agents and scripts: relief shaded over land cover, water, the regions' outlines,
+//! roads by class, junctions with their names, landmarks and the bridges' lines out to the climb islands.
+use crate::canvas::{Canvas, Rgba};
+use crate::edit::R;
+use crate::editor::Editor;
+use crate::json::Json;
+use crate::preview::{Preview, make};
+use rayon::prelude::*;
+use world::design::Biome;
+use world::land::{EXTENT, SEA_LEVEL};
+use world::road::RoadClass;
+use world::route::SPACING;
+
+struct View {
+    min_x: f64,
+    max_x: f64,
+    min_y: f64,
+    max_y: f64,
+    width: usize,
+}
+
+impl View {
+    fn height(&self) -> usize {
+        1usize.max((self.width as f64 * (self.max_y - self.min_y) / (self.max_x - self.min_x)) as usize)
+    }
+    fn mpp(&self) -> f64 {
+        (self.max_x - self.min_x) / self.width as f64
+    }
+    /// Pixels from the bottom left, as the map's y runs up.
+    fn pixel(&self, x: f64, y: f64) -> (f64, f64) {
+        ((x - self.min_x) / self.mpp(), (y - self.min_y) / self.mpp())
+    }
+}
+
+fn view(args: &Json) -> View {
+    let width = 4000i64.min(64i64.max(args.get("size").and_then(|s| s.as_num()).unwrap_or(800.0) as i64)) as usize;
+    let e = EXTENT;
+    let Some(center) = args.get("center").and_then(|c| c.numbers_of()).filter(|c| c.len() == 2) else {
+        return View { min_x: e.min_x, max_x: e.max_x, min_y: e.min_y, max_y: e.max_y, width };
+    };
+    let span = 0.2f64.max(args.get("span").and_then(|s| s.as_num()).unwrap_or(4.0)) * 1000.0;
+    let aspect = (e.max_y - e.min_y) / (e.max_x - e.min_x);
+    View {
+        min_x: center[0] * 1000.0 - span / 2.0,
+        max_x: center[0] * 1000.0 + span / 2.0,
+        min_y: center[1] * 1000.0 - span * aspect / 2.0,
+        max_y: center[1] * 1000.0 + span * aspect / 2.0,
+        width,
+    }
+}
+
+pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
+    let preview = make(&editor.document)?;
+    let view = view(args);
+    let (w, h) = (view.width, view.height());
+    let mut canvas = Canvas::new(w, h);
+    ground(&preview, &view, &mut canvas);
+    overlay(&preview, &view, args.str_at("highlight"), &mut canvas);
+    let mut image = image::RgbaImage::new(w as u32, h as u32);
+    for (k, px) in image.pixels_mut().enumerate() {
+        let c = canvas.pixels[k];
+        let b = |v: f64| (v * 255.0).clamp(0.0, 255.0) as u8;
+        *px = image::Rgba([b(c[0]), b(c[1]), b(c[2]), 255]);
+    }
+    let mut png = vec![];
+    image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).map_err(|_| "couldn't write a PNG".to_string())?;
+    let info = Json::object(vec![
+        ("ok", Json::bool(true)),
+        ("width", Json::num(w as f64)),
+        ("height", Json::num(h as f64)),
+        ("view", Json::numbers(&[view.min_x / 1000.0, view.min_y / 1000.0, view.max_x / 1000.0, view.max_y / 1000.0])),
+        ("metresPerPixel", Json::num((view.mpp() * 10.0).round() / 10.0)),
+    ]);
+    Ok((png, info))
+}
+
+type Rgb = [f64; 3];
+
+fn biome_color(b: Biome) -> Rgb {
+    match b {
+        Biome::Meadow => [0.56, 0.68, 0.34],
+        Biome::Polder => [0.46, 0.66, 0.30],
+        Biome::Dunes => [0.86, 0.80, 0.58],
+        Biome::Marsh => [0.47, 0.55, 0.38],
+        Biome::Fields => [0.62, 0.66, 0.36],
+        Biome::Heath => [0.55, 0.47, 0.45],
+        Biome::Vineyard => [0.62, 0.58, 0.36],
+        Biome::Forest => [0.30, 0.46, 0.25],
+        Biome::Alpine => [0.58, 0.62, 0.42],
+    }
+}
+
+fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+fn smooth(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
+    let (w, mpp) = (view.width, view.mpp());
+    let (sea, shallow, water) = ([0.20, 0.45, 0.62], [0.36, 0.62, 0.72], [0.26, 0.56, 0.72]);
+    let (rock, snow, woods) = ([0.55, 0.53, 0.50], [0.95, 0.96, 0.97], [0.22, 0.38, 0.20]);
+    let l = [-0.6f64, 0.55, 0.6];
+    let ln = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
+    let light = [l[0] / ln, l[1] / ln, l[2] / ln];
+    canvas.pixels.par_chunks_mut(w).enumerate().for_each(|(row, line)| {
+        // Row 0 is the image's top.
+        let y = view.max_y - (row as f64 + 0.5) * mpp;
+        for (column, out) in line.iter_mut().enumerate() {
+            let x = view.min_x + (column as f64 + 0.5) * mpp;
+            let g = p.ground(x, y);
+            let c = match p.water_level(x, y) {
+                Some(level) if level >= g - 0.05 && g > SEA_LEVEL - 0.5 => water,
+                _ if g < SEA_LEVEL => mix(shallow, sea, (-g / 25.0).min(1.0)),
+                _ => {
+                    let (biome, forest) = p.cover(x, y);
+                    let mut c = biome_color(biome);
+                    c = mix(c, woods, forest.min(1.0) * 0.6);
+                    c = mix(c, rock, smooth(900.0, 1150.0, g) * 0.7);
+                    c = mix(c, snow, smooth(1200.0, 1350.0, g));
+                    let gx = p.ground(x + mpp, y) - g;
+                    let gy = p.ground(x, y + mpp) - g;
+                    let n = [-gx / mpp, 1.0, -gy / mpp];
+                    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                    let shade = 0f64.max((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len);
+                    let k = 0.55 + 0.6 * shade;
+                    [c[0] * k, c[1] * k, c[2] * k]
+                }
+            };
+            *out = c;
+        }
+    });
+}
+
+fn road_style(c: RoadClass) -> (Rgba, f64) {
+    match c {
+        RoadClass::Boulevard => ([0.25, 0.25, 0.27, 1.0], 2.4),
+        RoadClass::Country => ([0.35, 0.33, 0.30, 1.0], 2.0),
+        RoadClass::Lane => ([0.40, 0.30, 0.18, 1.0], 1.4),
+        RoadClass::Pass => ([0.55, 0.24, 0.16, 1.0], 2.0),
+        RoadClass::Coast => ([0.20, 0.30, 0.45, 1.0], 2.0),
+        RoadClass::Dyke => ([0.30, 0.45, 0.22, 1.0], 1.6),
+    }
+}
+
+const LIT: Rgba = [0.95, 0.35, 0.1, 1.0];
+
+fn overlay(p: &Preview, view: &View, highlight: Option<&str>, c: &mut Canvas) {
+    let scale = 1f64.max(view.width as f64 / 900.0);
+    let px = |q: (f64, f64)| view.pixel(q.0, q.1);
+    // Regions, faintly.
+    for region in p.regions().iter().filter(|r| r.len() > 2) {
+        let pts: Vec<_> = region.iter().map(|q| px(*q)).collect();
+        c.stroke(&pts, 0.8 * scale, [0.0, 0.0, 0.0, 0.25], Some((4.0 * scale, 3.0 * scale)), true);
+    }
+    // Bridges out to the climb islands.
+    for (from, to) in p.bridges() {
+        c.stroke(&[px(from), px(to)], 1.6 * scale, [0.95, 0.95, 0.92, 0.9], None, false);
+    }
+    let route = highlight.and_then(|id| p.profile_route(id, SPACING));
+    for road in &p.roads {
+        let (color, width) = road_style(road.road_class);
+        let lit = Some(road.name.as_str()) == highlight;
+        // Zoomed in, roads take their own width.
+        let w = ((if lit { width * 1.8 } else { width }) * scale).max(road.half_width * 2.0 / view.mpp());
+        let pts: Vec<_> = road.samples.iter().map(|s| px((s.x, s.y))).collect();
+        c.stroke(&pts, w, if lit { LIT } else { color }, None, false);
+        if view.mpp() < 12.0 {
+            // Its drawn corners, as handles.
+            for q in p.corners(&road.name) {
+                let (x, y) = px(q);
+                c.disc(x, y, 2.0 * scale, [1.0, 1.0, 1.0, 0.9]);
+            }
+        }
+    }
+    if let Some(route) = route {
+        let pts: Vec<_> = route.iter().map(|q| px((q.x, q.y))).collect();
+        c.stroke(&pts, 3.5 * scale, LIT, None, false);
+    }
+    for mark in p.landmarks() {
+        let (x, y) = px((mark.x, mark.y));
+        let r = 3.0 * scale;
+        let color = if mark.kind == "boat" { [1.0, 1.0, 1.0, 1.0] } else { [0.75, 0.15, 0.2, 1.0] };
+        c.square(x, y, r, color);
+        if view.mpp() < 8.0 {
+            c.label(&mark.name, x + r + 2.0, y - r, 9.0 * scale, [0.45, 0.05, 0.1, 1.0]);
+        }
+    }
+    for j in &p.junctions {
+        let (x, y) = px((j.x, j.y));
+        let r = if p.has_town(&j.id) { 4.0 } else { 2.5 } * scale;
+        c.disc(x, y, r + 1.0, [1.0, 1.0, 1.0, 1.0]);
+        c.disc(x, y, r, [0.1, 0.1, 0.12, 1.0]);
+        c.label(&j.name, x + r + 3.0, y + 2.0, 10.0 * scale, [0.05, 0.05, 0.08, 1.0]);
+    }
+}
