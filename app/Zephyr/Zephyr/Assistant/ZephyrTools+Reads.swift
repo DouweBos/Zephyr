@@ -176,7 +176,9 @@ extension ZephyrTools {
             "smart_trainer": .bool(profile.hasSmartTrainer), "strength_equipment": .string(profile.equipment.title),
             "strength_per_week": .number(Double(profile.strengthPerWeek)), "weight_kg": Self.number(profile.weightKg, places: 1),
             "max_heart_rate": .number(Double(profile.maxHeartRate)), "resting_heart_rate": .number(Double(profile.restingHeartRate)),
-            "plans_tests": .bool(profile.includesTests), "fatigue_days": Self.number(profile.fatigueTimeConstant, places: 1)
+            "plans_tests": .bool(profile.includesTests), "fatigue_days": Self.number(profile.fatigueTimeConstant, places: 1),
+            "nudges": ShapeTrainingModel.summary(of: profile.trainingBias).map { .string($0) } ?? .null,
+            "nudge_notes": .array(app.training.nudgeNotes.map { .string($0) })
         ]
     }
 

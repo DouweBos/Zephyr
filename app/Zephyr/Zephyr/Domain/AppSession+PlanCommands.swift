@@ -19,7 +19,7 @@ extension AppSession {
         return outcome
     }
 
-    // swiftlint:disable:next cyclomatic_complexity
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
     private func run(_ command: PlanCommand) -> PlanCommandOutcome {
         let training = training
         switch command {
@@ -72,6 +72,13 @@ extension AppSession {
         case .restore(let weeks):
             weeks.forEach(training.update)
             return .done(summary: "Put the plan back.", link: nil, warnings: [], undo: nil)
+        case .shapeTraining(let bias):
+            let previous = training.profile.trainingBias
+            let cleared = bias?.isNeutral ?? true
+            let days = training.applyBias(bias)
+            shaping.load(training.profile)
+            return .done(summary: cleared ? "Your plan is back to its focus." : "Reshaped your plan from today: \(days.count) days changed.",
+                         link: .screen("plan"), warnings: training.nudgeNotes, undo: .shapeTraining(previous))
         case .open(let link):
             open(link)
             return .done(summary: "Opened it.", link: link, warnings: [], undo: nil)

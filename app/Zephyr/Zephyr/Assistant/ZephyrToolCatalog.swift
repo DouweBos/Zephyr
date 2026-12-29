@@ -121,6 +121,21 @@ enum ZephyrToolCatalog {
             without one. Returns the planner's warnings.
             """, inputSchema: object(["workout_id": string("A workout id from search_workouts."), "day": day],
                                      required: ["workout_id", "day"]), isDestructive: true),
+        MCPTool(name: "shape_training", title: "Shape your training", description: """
+            Set "Shape your training"'s nudges, which re-plan from today within the planner's safety rules: more or \
+            less of a kind of training (amount -2...2, strength -2...1) and easier or harder (intensity -2...2, not for \
+            endurance or strength). The nudges given replace the current ones; clear returns the plan to its focus. \
+            get_profile shows the current nudges. Needs the rider's yes first.
+            """, inputSchema: object([
+                "nudges": ["type": "array", "items": object([
+                    "focus": ["type": "string", "enum": .array(NudgeFocus.allCases.map { .string($0.rawValue) })],
+                    "amount": integer("More (+) or less (-) of it.", -2...2),
+                    "intensity": integer("Harder (+) or easier (-).", -2...2)
+                ], required: ["focus"])],
+                "for_this_block": ["type": "boolean", "description": "Until the current four-week block ends; otherwise until changed."],
+                "clear": ["type": "boolean", "description": "Remove every nudge."],
+                "confirmation": confirmation
+            ]), isDestructive: true),
         MCPTool(name: "open_in_zephyr", title: "Open in Zephyr", description: """
             Show something in Zephyr beside the chat: a zephyr:// link (session, workout, activity, route) or a screen \
             (\(ZephyrLink.screens.joined(separator: ", "))).

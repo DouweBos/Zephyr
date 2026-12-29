@@ -55,6 +55,7 @@ Status: observed
 
 - **Mac:** opened from Plan as a sheet of at least 560 × 680 points; in Settings it pushes in the form's navigation.
 - **iPhone:** the same sheet from Plan, and a pushed page from Settings.
+- **Assistant (Mac):** Claude can set or clear the same nudges when the rider asks, after their yes, and the sheet then shows them ([Assistant](assistant.md); observed).
 
 ## Conformance
 

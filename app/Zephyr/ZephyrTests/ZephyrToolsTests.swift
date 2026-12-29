@@ -55,6 +55,28 @@ struct ZephyrToolsTests {
         #expect(app.training.session(id: session.id)?.status == .planned)
     }
 
+    @Test func shapingTrainingWaitsForTheRidersYesThenReshapesAndUndoes() async throws {
+        let (app, tools) = tools()
+        #expect(app.training.profile.trainingBias == nil)
+        let args: JSONValue = ["nudges": [["focus": "threshold", "amount": 1]], "for_this_block": true]
+        let ask = await tools.call(tool: "shape_training", arguments: args)
+        #expect(ask.text.hasPrefix("Not done yet") && ask.text.contains("threshold"))
+        #expect(app.training.profile.trainingBias == nil)
+        let code = try #require(ask.text.split(separator: "\"").last { $0.count == 8 }.map(String.init))
+        var confirmed = args.objectValue ?? [:]
+        confirmed["confirmation"] = .string(code)
+        app.assistant.changes.noteUserMessage()
+        let done = try JSONValue.parse(await tools.call(tool: "shape_training", arguments: .object(confirmed)).text)
+        #expect(app.training.profile.trainingBias?.amount(.threshold) == 1)
+        #expect(app.training.profile.trainingBias?.nudges[.threshold]?.until != nil)
+        #expect(app.shaping.draft.amount(.threshold) == 1)
+        let profile = try JSONValue.parse(await tools.call(tool: "get_profile", arguments: [:]).text)
+        #expect(profile["nudges"]?.stringValue != nil)
+        try await app.assistant.changes.undo(id: try #require(done["change_id"]?.stringValue))
+        #expect(app.training.profile.trainingBias == nil)
+        #expect(await tools.call(tool: "shape_training", arguments: ["nudges": [["focus": "nope"]]]).isError)
+    }
+
     @Test func signedOutThereIsNothingToReadAndOpeningGoesThroughTheSession() async {
         let (app, tools) = tools()
         let opened = await tools.call(tool: "open_in_zephyr", arguments: ["link": "zephyr://screen/progress"])

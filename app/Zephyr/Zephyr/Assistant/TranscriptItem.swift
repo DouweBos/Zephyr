@@ -94,6 +94,7 @@ enum ZephyrToolSummary {
         case "swap_workout": ("Swapping the workout", "Swapped the workout")
         case "move_session": ("Moving the session", "Moved the session")
         case "skip_session": ("Skipping the session", "Skipped the session")
+        case "shape_training": ("Reshaping your plan", "Reshaped your plan")
         case "schedule_workout": ("Scheduling the workout", "Scheduled the workout")
         case "open_in_zephyr": ("Opening it in Zephyr", "Opened it in Zephyr")
         case "WebSearch":
@@ -122,6 +123,7 @@ enum ZephyrToolSummary {
         case "shuffle_session", "swap_workout": "arrow.triangle.2.circlepath"
         case "move_session": "arrow.left.arrow.right"
         case "skip_session": "forward"
+        case "shape_training": "slider.horizontal.3"
         case "schedule_workout": "calendar.badge.plus"
         case "open_in_zephyr": "arrow.up.forward.app"
         case "WebSearch", "WebFetch": "globe"

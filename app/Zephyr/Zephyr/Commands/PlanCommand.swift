@@ -21,6 +21,8 @@ enum PlanCommand: Hashable {
     case move(sessionID: String, to: Date, reason: String)
     /// A workout on a day this week: in place of its ride, or added.
     case schedule(templateID: String, on: Date)
+    /// "Shape your training"'s nudges, re-planning from today; nil clears them.
+    case shapeTraining(TrainingBias?)
     /// Puts weeks back as they were, to undo one of the above.
     case restore([TrainingWeek])
     case open(ZephyrLink)

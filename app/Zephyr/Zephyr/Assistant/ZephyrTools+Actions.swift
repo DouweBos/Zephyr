@@ -33,6 +33,14 @@ extension ZephyrTools {
                 return MCPToolResult(text: ask)
             }
             command = .skip(sessionID: id, reason: string(args, "reason") ?? "")
+        case "shape_training":
+            let bias = try trainingBias(args, app)
+            let question = bias.flatMap { ShapeTrainingModel.summary(of: $0) }.map { "Reshape your plan from today: \($0)?" }
+                ?? "Clear your nudges and return the plan to its focus?"
+            if let ask = changes.confirmationNeeded(tool: name, args: args, token: string(args, "confirmation"), question: question) {
+                return MCPToolResult(text: ask)
+            }
+            command = .shapeTraining(bias)
         case "schedule_workout": command = .schedule(templateID: try required(args, "workout_id"), on: try day(args, "day"))
         case "open_in_zephyr":
             let text = try required(args, "link")
@@ -58,6 +66,27 @@ extension ZephyrTools {
             }
             return .json(.object(json))
         }
+    }
+}
+
+extension ZephyrTools {
+    /// The nudges `shape_training` asks for, or nil to clear them.
+    func trainingBias(_ args: JSONValue, _ app: AppSession) throws -> TrainingBias? {
+        if args["clear"]?.boolValue == true { return nil }
+        var bias = TrainingBias()
+        for nudge in args["nudges"]?.arrayValue ?? [] {
+            guard let raw = nudge["focus"]?.stringValue, let focus = NudgeFocus(rawValue: raw) else {
+                throw ToolInputError("Each nudge needs a focus: \(NudgeFocus.allCases.map(\.rawValue).joined(separator: ", ")).")
+            }
+            bias.setAmount(nudge["amount"]?.intValue ?? 0, for: focus)
+            bias.setIntensity(nudge["intensity"]?.intValue ?? 0, for: focus)
+        }
+        guard !bias.isNeutral else { throw ToolInputError("Give at least one nudge, or clear: true.") }
+        let training = app.training
+        if args["for_this_block"]?.boolValue == true {
+            bias.setUntil(TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()))
+        }
+        return bias
     }
 }
 
