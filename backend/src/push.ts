@@ -112,15 +112,20 @@ export async function pushActivity(ctx: Ctx): Promise<Response> {
   return json({ delivered: true });
 }
 
-/** `POST /api/push/notify`: `{ title, body }`, an alert on each of the rider's phones (a level or badge from a ride). */
+/** `POST /api/push/notify`: `{ title, body }`, an alert on each of the rider's phones. */
 export async function pushNotify(ctx: Ctx): Promise<Response> {
-  const config = apnsConfig(ctx.env);
   const body = await readJson(ctx.request, 4096);
   if (!isRecord(body) || typeof body.title !== "string" || typeof body.body !== "string") throw new HttpError("bad_request");
+  return json(await notifyRider(ctx.env, ctx.userId, body.title, body.body));
+}
+
+/** An alert on each of the rider's phones (a level or badge from a ride), forgetting tokens APNs calls gone. */
+export async function notifyRider(env: Env, userId: string, title: string, text: string) {
+  const config = apnsConfig(env);
   const payload = JSON.stringify({
-    aps: { alert: { title: body.title.slice(0, 120), body: body.body.slice(0, 400) }, sound: "default" },
+    aps: { alert: { title: title.slice(0, 120), body: text.slice(0, 400) }, sound: "default" },
   });
-  const devices = await readDevices(ctx.env, ctx.userId);
+  const devices = await readDevices(env, userId);
   let delivered = 0;
   const kept: DeviceToken[] = [];
   for (const device of devices) {
@@ -133,9 +138,9 @@ export async function pushNotify(ctx: Ctx): Promise<Response> {
     if (!result.gone) kept.push({ ...device, environment: result.environment });
   }
   if (kept.length !== devices.length || kept.some((d, i) => d.environment !== devices[i]?.environment)) {
-    await ctx.env.KV.put(devicesKey(ctx.userId), JSON.stringify(kept), { expirationTtl: DEVICE_TTL_S });
+    await env.KV.put(devicesKey(userId), JSON.stringify(kept), { expirationTtl: DEVICE_TTL_S });
   }
-  return json({ delivered, devices: devices.length });
+  return { delivered, devices: devices.length };
 }
 
 async function readDevices(env: Env, userId: string): Promise<DeviceToken[]> {

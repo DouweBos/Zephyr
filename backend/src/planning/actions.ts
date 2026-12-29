@@ -1,30 +1,51 @@
-// Writes besides plan ops that replan, each run inside the rider's lock: onboarding, a check-in, a strength log.
-import type { Checkin, Onboarding, StrengthUpload } from "@zephyr/api";
+// Writes besides plan ops that replan, each run inside the rider's lock: onboarding, a check-in, a strength log, a
+// ride from a device or a provider, a rating and a deletion.
+import type { ActivityUpload, Checkin, Onboarding, Plan, StrengthUpload } from "@zephyr/api";
 import {
   type Activity,
   type AthleteProfile,
   completeOnboarding,
+  computeProgression,
   defaultProfile,
   type Feeling,
+  fitRPECalibration,
   fromMs,
+  hasPower,
+  isNotableMoment,
+  progressMoment,
   recordCheckIn,
   refreshPlan,
   scoreActivity,
   toMs,
+  type TrainingState,
+  updateProfile,
 } from "@zephyr/engine";
 import type { Env } from "../env";
 import { HttpError } from "../http";
-import { commit, planAt } from "./ops";
+import { notifyRider } from "../push";
+import { commit, limiterFocus, planAt } from "./ops";
 import { derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, replanInputs, type Rider, validZone } from "./state";
 import { changeStatement } from "./store";
 
 export type LockAction =
   | { kind: "onboarding"; body: Onboarding }
   | { kind: "checkin"; body: Checkin }
-  | { kind: "strength"; id: string; body: StrengthUpload };
+  | { kind: "strength"; id: string; body: StrengthUpload }
+  | { kind: "activity"; body: ActivityUpload }
+  | { kind: "rate"; id: string; sessionRPE: number }
+  | { kind: "deleteActivity"; id: string }
+  | { kind: "import"; activities: Activity[] };
+
+/** What every write that replans answers: the sessions it changed and the plan after it. */
+export interface ReplanAnswer {
+  changed: string[];
+  plan: Plan;
+  activity?: Activity;
+  added?: number;
+}
 
 /** Onboarding's first plan, from the rider's answers over the defaults, anchored on this week in their time zone. */
-async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number) {
+async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number): Promise<ReplanAnswer> {
   const loaded = await loadRider(env, userId, nowMs);
   const timeZone = validZone(body.timeZone);
   const ctx = engineContext(timeZone, nowMs, loaded.customWorkouts);
@@ -49,7 +70,7 @@ async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number
 }
 
 /** The morning check-in; a tired one replans when this week holds a harder-nudged session to pause. */
-async function checkin(env: Env, userId: string, body: Checkin, nowMs: number) {
+async function checkin(env: Env, userId: string, body: Checkin, nowMs: number): Promise<ReplanAnswer> {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO checkins (user_id, day, answers, updated_at) VALUES (?, ?, ?, ?)
@@ -60,16 +81,160 @@ async function checkin(env: Env, userId: string, body: Checkin, nowMs: number) {
   const rider = await loadRider(env, userId, nowMs);
   const feeling = body.answers.feeling as Feeling | undefined;
   if (!rider.state.onboarded || feeling === undefined || body.date !== rider.ctx.cal.day(rider.ctx.now)) {
-    return { ok: true, changed: [] as string[] };
+    return { changed: [], plan: await planAt(env, userId) };
   }
   const d = derive(rider);
   const { state } = recordCheckIn(rider.ctx, rider.state, feeling, replanInputs(rider, d));
   const { changed } = await commit(env, rider, state, "checkin", nowMs);
-  return { ok: true, changed };
+  return { changed, plan: await planAt(env, userId) };
+}
+
+const byStart = (a: Activity, b: Activity) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0);
+
+/** The same ride from another service: same sport, starts within three minutes, lasts within five. */
+function sameRide(a: Activity, b: Activity): boolean {
+  return (
+    a.source !== b.source &&
+    a.sport === b.sport &&
+    Math.abs(toMs(a.startDate) - toMs(b.startDate)) < 180_000 &&
+    Math.abs(a.durationSec - b.durationSec) < 300
+  );
+}
+
+/** The per-second channels kept with the summary: enough to score and zone it; the FIT in R2 keeps the rest. */
+function stored(a: Activity): Activity {
+  if (!a.streams) return a;
+  const { latlng: _l, distance: _d, altitude: _a, ...streams } = a.streams as unknown as Record<string, unknown>;
+  return { ...a, streams: streams as unknown as Activity["streams"] };
+}
+
+/**
+ * Adds rides to the history the way the apps did: scored afresh from their streams (a device's own figures are
+ * discarded), replacing the same id, and of two copies of one ride from different services keeping the one with
+ * streams or power. Deleted ids stay deleted.
+ */
+function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp: number) {
+  let activities = [...rider.activities];
+  const writes: Activity[] = [];
+  const removed: string[] = [];
+  let added = 0;
+  for (const raw of incoming) {
+    if (tombstones.has(raw.id)) continue;
+    // Providers send null for what they don't know; the engine's records leave it out.
+    const fresh = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null)) as unknown as Activity;
+    fresh.laps ??= [];
+    fresh.startDate = fromMs(Math.floor(toMs(raw.startDate) / 1000) * 1000);
+    if (fresh.streams?.power?.length) {
+      delete fresh.normalizedPower;
+      delete fresh.avgPower;
+      delete fresh.meanMax;
+    }
+    delete fresh.tss;
+    const scored = stored(scoreActivity(rider.ctx, fresh, ftp, rider.state.profile).activity);
+    const same = activities.findIndex((a) => a.id === scored.id);
+    if (same >= 0) {
+      activities[same] = scored;
+      writes.push(scored);
+      continue;
+    }
+    const dup = activities.findIndex((a) => sameRide(a, scored));
+    if (dup >= 0) {
+      const old = activities[dup];
+      if ((scored.streams && !old.streams) || (hasPower(scored) && !hasPower(old))) {
+        removed.push(old.id);
+        activities[dup] = scored;
+        writes.push(scored);
+      }
+      continue;
+    }
+    activities.push(scored);
+    writes.push(scored);
+    added += 1;
+  }
+  activities = activities.sort(byStart);
+  return { activities, writes, removed, added };
+}
+
+async function tombstones(env: Env, userId: string): Promise<Set<string>> {
+  const { results } = await env.DB.prepare("SELECT id FROM activities WHERE user_id = ? AND deleted = 1").bind(userId).all<{ id: string }>();
+  return new Set(results.map((r) => r.id));
+}
+
+function activityWrite(env: Env, userId: string, a: Activity, nowMs: number): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO activities (user_id, id, started_at, source, summary, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, 0)
+     ON CONFLICT(user_id, id) DO UPDATE SET started_at = excluded.started_at, source = excluded.source,
+       summary = excluded.summary, updated_at = excluded.updated_at, deleted = 0`,
+  ).bind(userId, a.id, a.startDate, a.source, JSON.stringify(a), nowMs);
+}
+
+/** A deleted activity keeps a row without a summary, so a provider's next pull doesn't bring it back. */
+function tombstoneWrite(env: Env, userId: string, id: string, nowMs: number): D1PreparedStatement {
+  return env.DB.prepare(
+    `INSERT INTO activities (user_id, id, summary, updated_at, deleted) VALUES (?, ?, NULL, ?, 1)
+     ON CONFLICT(user_id, id) DO UPDATE SET summary = NULL, updated_at = excluded.updated_at, deleted = 1`,
+  ).bind(userId, id, nowMs);
+}
+
+/** New rides replan the week and move "Train my limiter" with the rider profile, as the apps' store did. */
+function replanWith(rider: Rider, activities: Activity[]): TrainingState {
+  const withRides: Rider = { ...rider, activities };
+  if (!rider.state.onboarded) return rider.state;
+  const d = derive(withRides);
+  let state = refreshPlan(rider.ctx, rider.state, replanInputs(withRides, d)).state;
+  if (state.profile.trainsLimiter === true) {
+    const focus = limiterFocus({ ...withRides, state }, d);
+    if (focus !== state.profile.limiterFocus) {
+      state = updateProfile(rider.ctx, state, (p) => {
+        const { limiterFocus: _, ...rest } = p;
+        return (focus ? { ...rest, limiterFocus: focus } : rest) as AthleteProfile;
+      }, d.today?.fitness ?? 0);
+    }
+  }
+  return state;
+}
+
+/**
+ * Stores rides and replans around them. A ride that earns a level or a badge sends the rider's phones a notification,
+ * so they hear of it with Zephyr closed (spec/composites/achievements.md).
+ */
+async function addRides(env: Env, userId: string, incoming: Activity[], reason: string, nowMs: number): Promise<ReplanAnswer> {
+  const rider = await loadRider(env, userId, nowMs);
+  const d = derive(rider);
+  const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp);
+  if (writes.length === 0) return { changed: [], plan: await planAt(env, userId), added: 0 };
+  const extra = [
+    ...removed.map((id) => tombstoneWrite(env, userId, id, nowMs)),
+    ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
+    ...writes.map((a) => changeStatement(env, userId, "activity", a.id, nowMs)),
+  ];
+  const state = replanWith(rider, activities);
+  const { changed } = await commit(env, rider, state, reason, nowMs, extra);
+  await announce(env, rider, activities, state, writes);
+  const last = writes.at(-1);
+  return { changed, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
+}
+
+/** A level or badge from the newest of the rides, as the Mac's toast says it. Push isn't configured: nothing to send. */
+async function announce(env: Env, rider: Rider, activities: Activity[], state: TrainingState, rides: Activity[]) {
+  const ride = [...rides].sort(byStart).at(-1);
+  if (!ride || ride.sport === "strength" || !env.APNS_AUTH_KEY) return;
+  const before = computeProgression(rider.ctx, rider.activities, rider.state.plan, rider.ctx.now);
+  const after = computeProgression(rider.ctx, activities, state.plan, rider.ctx.now);
+  const moment = progressMoment(after, before, ride.id);
+  if (!isNotableMoment(moment)) return;
+  const earned = [...moment.routeBadges, ...moment.achievements].map((e) => e.title);
+  const title = moment.level.number > moment.previousLevel ? `Level ${moment.level.number}` : earned[0] ?? "New badge";
+  const body = [ride.name, ...earned.filter((t) => t !== title)].join(" · ");
+  try {
+    await notifyRider(env, rider.userId, title, body);
+  } catch (err) {
+    console.warn("progress notification", err);
+  }
 }
 
 /** A strength log becomes an activity scored by its session RPE, and the week replans around it. */
-async function strength(env: Env, userId: string, id: string, body: StrengthUpload, nowMs: number) {
+async function strength(env: Env, userId: string, id: string, body: StrengthUpload, nowMs: number): Promise<ReplanAnswer> {
   const rider = await loadRider(env, userId, nowMs);
   const { ctx } = rider;
   const performedAt = fromMs(toMs(body.log.performedAt));
@@ -87,28 +252,47 @@ async function strength(env: Env, userId: string, id: string, body: StrengthUplo
     strength: log,
     ...(body.sessionId ? { plannedSessionID: body.sessionId } : {}),
   };
-  const d = derive(rider);
-  const activity = scoreActivity(ctx, raw, d.ftp, rider.state.profile).activity;
-  const write = env.DB.prepare(
-    `INSERT INTO activities (user_id, id, started_at, source, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id, id) DO UPDATE SET started_at = excluded.started_at, source = excluded.source,
-       summary = excluded.summary, updated_at = excluded.updated_at`,
-  ).bind(userId, activity.id, activity.startDate, activity.source, JSON.stringify(activity), nowMs);
-  const activities = [...rider.activities.filter((a) => a.id !== activity.id), activity].sort((a, b) =>
-    a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0,
-  );
-  const withRide: Rider = { ...rider, activities };
-  const extra = [write, changeStatement(env, userId, "activity", activity.id, nowMs)];
-  if (!rider.state.onboarded) {
-    await env.DB.batch(extra);
-    return { activity, changed: [] as string[] };
-  }
-  const { state } = refreshPlan(ctx, rider.state, replanInputs(withRide, derive(withRide)));
-  const { changed } = await commit(env, rider, state, "strength", nowMs, extra);
-  return { activity, changed };
+  return addRides(env, userId, [raw], "strength", nowMs);
 }
 
-export function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<unknown> {
+/** The rider's effort: a strength session's sets its load, a ride's calibrates RPE to TSS once there are enough. */
+async function rate(env: Env, userId: string, id: string, rpe: number, nowMs: number): Promise<ReplanAnswer> {
+  const rider = await loadRider(env, userId, nowMs);
+  const index = rider.activities.findIndex((a) => a.id === id);
+  if (index < 0) throw new HttpError("not_found");
+  const activities = [...rider.activities];
+  const rated: Activity = { ...activities[index] };
+  if (rated.strength) rated.strength = { ...rated.strength, sessionRPE: rpe, updatedAt: rider.ctx.now };
+  else rated.sessionRPE = rpe;
+  activities[index] = rated;
+  const calibration = fitRPECalibration(activities);
+  const profile = { ...rider.state.profile };
+  if (calibration) profile.rpeCalibration = calibration;
+  else delete profile.rpeCalibration;
+  const d = derive(rider);
+  const rescored = activities.map((a) => (a.strength ? scoreActivity(rider.ctx, a, d.ftp, profile).activity : a));
+  const writes = rescored.filter((a, i) => a.strength || i === index);
+  const calibrated: Rider = { ...rider, state: { ...rider.state, profile } };
+  const state = replanWith(calibrated, rescored);
+  const extra = [
+    ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
+    changeStatement(env, userId, "activity", id, nowMs),
+  ];
+  const { changed } = await commit(env, rider, state, "rating", nowMs, extra);
+  return { changed, plan: await planAt(env, userId), activity: rescored[index] };
+}
+
+/** Gone from the history for good, and the week replans without it. */
+async function deleteActivity(env: Env, userId: string, id: string, nowMs: number): Promise<ReplanAnswer> {
+  const rider = await loadRider(env, userId, nowMs);
+  const activities = rider.activities.filter((a) => a.id !== id);
+  const extra = [tombstoneWrite(env, userId, id, nowMs), changeStatement(env, userId, "activity", id, nowMs)];
+  const state = activities.length === rider.activities.length ? rider.state : replanWith(rider, activities);
+  const { changed } = await commit(env, rider, state, "delete activity", nowMs, extra);
+  return { changed, plan: await planAt(env, userId) };
+}
+
+export function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {
   switch (action.kind) {
     case "onboarding":
       return onboard(env, userId, action.body, nowMs);
@@ -116,5 +300,13 @@ export function runAction(env: Env, userId: string, action: LockAction, nowMs: n
       return checkin(env, userId, action.body, nowMs);
     case "strength":
       return strength(env, userId, action.id, action.body, nowMs);
+    case "activity":
+      return addRides(env, userId, [action.body.activity as unknown as Activity], "ride", nowMs);
+    case "rate":
+      return rate(env, userId, action.id, action.sessionRPE, nowMs);
+    case "deleteActivity":
+      return deleteActivity(env, userId, action.id, nowMs);
+    case "import":
+      return addRides(env, userId, action.activities, "import", nowMs);
   }
 }

@@ -49,3 +49,9 @@ export async function weeksBetween(env: Env, userId: string, from: string, to: s
     }))
     .filter((w) => w.start <= to && cal.day(cal.addDays(cal.dayStart(w.start), 6)) >= from);
 }
+
+/** The engine's whole plan at the latest revision; null before onboarding. */
+export async function planState(env: Env, userId: string): Promise<unknown> {
+  const row = await env.DB.prepare("SELECT plan FROM plan_state WHERE user_id = ?").bind(userId).first<{ plan: string }>();
+  return row ? JSON.parse(row.plan) : null;
+}

@@ -4,6 +4,7 @@ import type { Env } from "../env";
 import { HttpError, isRecord, json } from "../http";
 import { expiresAtFrom, getJson, postForm } from "./oauth";
 import type { Provider, TokenSet } from "./provider";
+import { forgetRide, ingestRides } from "./ingest";
 import { disconnectExternal, removeActivity, storeActivity, storedActivities, userForExternal, validToken } from "./tokens";
 
 const AUTHORIZE_URL = "https://www.strava.com/oauth/authorize";
@@ -122,11 +123,15 @@ async function handleEvent(env: Env, event: Record<string, unknown>): Promise<vo
   const userId = await userForExternal(env, "strava", ownerId);
   if (!userId) return;
   const externalId = String(event.object_id);
-  if (event.aspect_type === "delete") return removeActivity(env, userId, "strava", externalId);
+  if (event.aspect_type === "delete") {
+    await removeActivity(env, userId, "strava", externalId);
+    return forgetRide(env, userId, activityId("strava", externalId));
+  }
   const token = await validToken(env, strava, userId);
   if (!token) return;
   const activity = await fetchFull(token, externalId);
   await storeActivity(env, userId, "strava", activity, Date.now());
+  await ingestRides(env, userId, [activity]);
 }
 
 export const strava: Provider = {

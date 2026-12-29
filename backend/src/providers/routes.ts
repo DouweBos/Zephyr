@@ -1,4 +1,4 @@
-import type { ProviderInfo } from "@zephyr/api";
+import { ProviderImport, type ProviderInfo } from "@zephyr/api";
 import { type Activity, parsePlannedWorkouts } from "../activity";
 import type { Ctx } from "../context";
 import { appScheme, type Env, originOf } from "../env";
@@ -6,6 +6,7 @@ import { HttpError, json, readJson, redirect } from "../http";
 import { enforce, LIMITS } from "../ratelimit";
 import { pkceChallenge, randomToken } from "./oauth";
 import { type Provider, PROVIDERS, providerById } from "./provider";
+import { ingestRides } from "./ingest";
 import { disconnect, getTokens, linkFor, putTokens, saveLink, storedActivities, validToken } from "./tokens";
 
 const STATE_TTL_S = 600;
@@ -118,11 +119,8 @@ async function connectedToken(ctx: Ctx, p: Provider) {
   }
 }
 
-export async function providerActivities(ctx: Ctx): Promise<Response> {
-  const p = provider(ctx);
-  const afterRaw = ctx.url.searchParams.get("after") ?? "0";
-  const after = Number(afterRaw);
-  if (!Number.isFinite(after) || after < 0) throw new HttpError("bad_request");
+/** A provider's rides since `after` (epoch seconds), newest first: a fresh pull merged with what webhooks stored. */
+async function pullActivities(ctx: Ctx, p: Provider, after: number): Promise<Activity[]> {
   const token = await connectedToken(ctx, p);
   let pulled: Activity[] = [];
   if (p.fetchActivities) {
@@ -141,10 +139,31 @@ export async function providerActivities(ctx: Ctx): Promise<Response> {
     merged.set(a.id, prev?.streams && !a.streams ? { ...a, streams: prev.streams, laps: prev.laps } : a);
   }
   const afterMs = after * 1000;
-  const activities = [...merged.values()]
+  return [...merged.values()]
     .filter((a) => Date.parse(a.startDate) >= afterMs)
     .sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate));
-  return json({ activities });
+}
+
+function afterParam(raw: unknown): number {
+  const after = Number(raw ?? 0);
+  if (!Number.isFinite(after) || after < 0) throw new HttpError("bad_request");
+  return after;
+}
+
+export async function providerActivities(ctx: Ctx): Promise<Response> {
+  const p = provider(ctx);
+  return json({ activities: await pullActivities(ctx, p, afterParam(ctx.url.searchParams.get("after"))) });
+}
+
+/** `POST /api/providers/:id/import {after}`: the provider's rides into the history, replanned in the rider's lock. */
+export async function importProviderRides(ctx: Ctx): Promise<Response> {
+  const p = provider(ctx);
+  const body = ProviderImport.safeParse(await readJson(ctx.request));
+  if (!body.success) throw new HttpError("bad_request");
+  const rides = await pullActivities(ctx, p, afterParam(body.data.after));
+  // Oldest first, so the replan sees them in the order they were ridden.
+  const res = await ingestRides(ctx.env, ctx.userId, rides.reverse());
+  return res ?? json({ changed: [], added: 0 });
 }
 
 export async function pushWorkouts(ctx: Ctx): Promise<Response> {
@@ -234,7 +253,7 @@ export async function backfillRides(ctx: Ctx): Promise<Response> {
   await connectedToken(ctx, p);
   const since = new Date(ctx.now - days * 86_400_000).toISOString();
   const rows = await ctx.env.DB.prepare(
-    "SELECT id, fit_key FROM completed_workouts WHERE user_id = ? AND deleted = 0 AND fit_key IS NOT NULL AND started_at >= ? ORDER BY started_at LIMIT ?",
+    "SELECT id, fit_key FROM activities WHERE user_id = ? AND summary IS NOT NULL AND fit_key IS NOT NULL AND started_at >= ? ORDER BY started_at LIMIT ?",
   )
     .bind(ctx.userId, since, MAX_BACKFILL_RIDES)
     .all<{ id: string; fit_key: string }>();

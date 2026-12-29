@@ -34,7 +34,7 @@ import { changeStatement, latestRevision } from "./store";
 import type { TrainingArea } from "./weather";
 
 /** Derived from their own tables on every read, so never kept as profile fields. */
-const DERIVED_FIELDS = new Set(["checkIns", "soreness", "health", "updatedAt"]);
+export const DERIVED_FIELDS = new Set(["checkIns", "soreness", "health", "updatedAt"]);
 export const PROFILE_KEYS = new Set(Object.keys(defaultProfile({ now: "2001-01-01T00:00:00Z" } as EngineContext)).concat([
   "trainingTimes", "sex", "ftpOverride", "ftpSetAt", "plansTests", "thresholdHeartRateOverride", "fatigueDays", "breaks",
   "comebackBreak", "ftpPredictions", "maxSustainableFamilies", "rpeCalibration", "look", "trainingBias", "trainsLimiter",

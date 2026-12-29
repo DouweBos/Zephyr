@@ -13,7 +13,7 @@ describe("planning api", () => {
     const token = svc.token();
     const res = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", { token });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ revision: 0, engineVersion: null, weeks: [], sessions: [] });
+    expect(res.json).toEqual({ revision: 0, engineVersion: null, plan: null, weeks: [], sessions: [] });
     const again = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", {
       token,
       headers: { "if-none-match": res.headers.get("etag")! },
