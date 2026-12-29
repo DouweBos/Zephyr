@@ -119,6 +119,7 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Riders are flat and bold: kit and skin take the same banded light as the land on a higher floor (`STYLIZED_RIDER`), the kit's weave without fold bumps and the skin without pores, light through the ears or a sheen; impostor trees take the crowns' light and fade their edge-on cards, so no seam runs down them.
   - The helmet is a sleek road shell that hugs the head (`world/tools/rider_headgear.py`): fitted to each rider's skull by ray-casting it, grown about 2 cm off it and 1.5 cm thick, about 20 cm wide and 15 cm tall where it stood 24 and 17.5. The bodies are unchanged.
   - Under a clear sky the sun's shadows are a hard silhouette (no soft disc) with less blur on the nearest split; cloud still softens them.
+  - The climb islands are painted with a palette each (`world/scripts/climbs.gd`): the Ventoux's houses and parapets in pale limestone under faded Provençal tiles, the Alps' in grey granite under slate with dark timber boards, Flanders' farms in brick under red tiles; the Stelvio's snow walls and seracs take the terrain's snow white, the ice's cracks and patches painted rather than photographed.
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by side-by-side renders of the same recordings (`world/tools/render-recordings.sh`) and `world/tools/perf-budget.sh`
 
 ## Interactions

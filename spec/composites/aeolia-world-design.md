@@ -124,6 +124,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Climb islands (rollout) | the Ventoux's top a darker warm limestone (about #A8A399) broken into stones, so it never reads as snow | |
 | Tracks (rollout) | gravel a darker sandy brown (about #998A70) with brushed stones and deeper ruts; boardwalk planks a weathered brown (about #78614C) | kerbs pale concrete blocks, each its own shade, with a lit arris |
 | Vegetation (rollout) | grass clumps fans of drawn yellow-green tufts | tree crowns soft lobed leaf masses in their species' green, shrubs domes of the same |
+| Climb palettes (rollout) | the Stelvio's snow walls and seracs' caps the terrain's snow white | Ventoux limestone houses under faded orange tiles; Alps granite and dark timber boards under slate; Flanders brick under red tiles |
 | Riders (rollout) | | kit flat and bold in its own colours with a faint sheen; skin flat with its tone; a sleek helmet hugging the head |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
