@@ -60,6 +60,10 @@ extension ZephyrRideSession {
         status.gear = shownGear
         status.trainerDifficulty = Int((feel.difficulty * 100).rounded())
         status.camera = camera
+        if let fan, fan.isConnected {
+            status.fanMode = fan.settings.mode
+            status.fanPercent = fan.device.percent
+        }
         return status
     }
 
@@ -97,7 +101,7 @@ extension ZephyrRideSession {
         case .turn(let turn): setTurn(turn)
         case .pacePartner(let pace): changePartner(to: pace)
         case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival,
-             .cycleCamera, .camera, .snapPhoto:
+             .cycleCamera, .camera, .snapPhoto, .fanMode:
             performRideAction(command)
         }
     }
@@ -112,6 +116,7 @@ extension ZephyrRideSession {
         case .stickyBottle: takeBottle()
         case .rival(let id): toggleRival(id)
         case .cycleCamera, .camera, .snapPhoto: performCameraAction(command)
+        case .fanMode(let mode): fan?.setMode(mode)
         // Workouts come from the plan and library, which the app holds (`AppSession.performRideRemote`).
         default: break
         }

@@ -24,6 +24,8 @@ final class AppSession {
     @ObservationIgnored let trainer: any TrainerControlling
     /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
     let shifters: HardwareShifters
+    /// The Mac's smart fan, driven through a ride by this rider's mode and curves.
+    let fan: FanStore
     /// GPX routes built into islands of their own.
     let importedRoutes: ImportedRouteStore
     /// "Shape your training": the rider's nudges being edited and what applying them changed.
@@ -119,7 +121,8 @@ final class AppSession {
          checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil,
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
          placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil,
-         claudeAccount: Bool = LaunchOptions.claudeAccount, claudeRoot: URL? = nil) {
+         claudeAccount: Bool = LaunchOptions.claudeAccount, claudeRoot: URL? = nil,
+         fan: (any FanControlling)? = nil) {
         #if os(macOS)
         // The rider's own Claude folder: their accounts, CLI config and chats go with them.
         makeAssistant = {
@@ -145,6 +148,8 @@ final class AppSession {
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
         self.placeSearch = placeSearch ?? (isMock ? MockPlaceSearch() : MapKitPlaceSearch())
+        self.fan = FanStore(device: fan ?? (isMock ? MockFan(connected: LaunchOptions.mockSensors) : BluetoothFan()),
+                            defaults: isMock && preferences == nil ? nil : self.preferences)
         self.shifters = shifters ?? HardwareShifters(defaults: isMock ? nil : .standard)
         self.shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
@@ -161,6 +166,7 @@ final class AppSession {
     /// `launch` is the app's first session: it also runs the launch flags. A rider switched to later only loads.
     func start(launch: Bool = true) async {
         shifters.start()
+        fan.device.reconnectRemembered()
         if launch, let tab = LaunchOptions.tab { selectedTab = tab }
         if launch, LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
         await catalog.refresh()

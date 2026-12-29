@@ -17,6 +17,7 @@ final class SharedDevice {
     let catalog: CatalogStore
     let trainer: any TrainerControlling
     let shifters: HardwareShifters
+    let fan: any FanControlling
     let weather: WeatherStore
     let placeSearch: any PlaceSearching
     let isMock: Bool
@@ -26,13 +27,14 @@ final class SharedDevice {
     let mockCheckpointFolder: URL?
 
     init(auth: any AccountAuthenticating, api: ZephyrAPI, catalog: CatalogStore, trainer: any TrainerControlling,
-         shifters: HardwareShifters, weather: WeatherStore, placeSearch: any PlaceSearching, isMock: Bool,
-         mockCheckpointFolder: URL? = nil) {
+         shifters: HardwareShifters, fan: any FanControlling, weather: WeatherStore, placeSearch: any PlaceSearching,
+         isMock: Bool, mockCheckpointFolder: URL? = nil) {
         self.auth = auth
         self.api = api
         self.catalog = catalog
         self.trainer = trainer
         self.shifters = shifters
+        self.fan = fan
         self.weather = weather
         self.placeSearch = placeSearch
         self.isMock = isMock
@@ -45,7 +47,7 @@ final class SharedDevice {
         return SharedDevice(
             auth: auth, api: api, catalog: CatalogStore(api: api, cacheURL: CatalogStore.liveCacheURL),
             trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter()),
-            shifters: HardwareShifters(defaults: .standard),
+            shifters: HardwareShifters(defaults: .standard), fan: BluetoothFan(),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
             placeSearch: MapKitPlaceSearch(), isMock: false)
     }
@@ -57,7 +59,7 @@ final class SharedDevice {
         return SharedDevice(
             auth: MockAccountAuth(signedIn: signedIn, riders: riders), api: api, catalog: AppSession.mockCatalog(api: api),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            shifters: HardwareShifters(defaults: nil),
+            shifters: HardwareShifters(defaults: nil), fan: MockFan(connected: LaunchOptions.mockSensors),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
             placeSearch: MockPlaceSearch(), isMock: true, mockCheckpointFolder: checkpointFolder)
     }
@@ -88,7 +90,7 @@ extension AppSession {
             importedRoutes: ImportedRouteStore(directory: storage?.subdirectory("Routes"), tileCache: tiles,
                                                transport: URLSessionTransport()),
             rider: rider, preferences: storage?.defaults, shifters: device.shifters, placeSearch: device.placeSearch,
-            galleryRoot: storage?.subdirectory("Ride Gallery"), claudeRoot: storage?.subdirectory("Claude"))
+            galleryRoot: storage?.subdirectory("Ride Gallery"), claudeRoot: storage?.subdirectory("Claude"), fan: device.fan)
     }
 
     /// A fixture rider on the mock Mac: Sam with four months of history, Alex a lighter climber with six weeks,
@@ -111,7 +113,7 @@ extension AppSession {
             trainer: device.trainer, isMock: true,
             checkpoints: FileRideCheckpointStore.mock(rider: rider, folder: device.mockCheckpointFolder),
             importedRoutes: .mock(rider: rider), rider: rider, preferences: storage?.defaults,
-            shifters: device.shifters, placeSearch: device.placeSearch)
+            shifters: device.shifters, placeSearch: device.placeSearch, fan: device.fan)
         session.account.readSession()
         session.accountChanged()
         return session

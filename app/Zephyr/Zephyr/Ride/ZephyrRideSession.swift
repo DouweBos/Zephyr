@@ -83,6 +83,8 @@ final class ZephyrRideSession {
     @ObservationIgnored var gearChanges: [GearChange] = []
     @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
     @ObservationIgnored let trainer: any TrainerControlling
+    /// The smart fan, following the ride's speed or heart rate as the rider chose.
+    @ObservationIgnored var fan: FanStore?
     @ObservationIgnored let physics: RidePhysics
     @ObservationIgnored let profile: AthleteProfile
     @ObservationIgnored private let startDistance: Double
@@ -328,6 +330,7 @@ final class ZephyrRideSession {
         if handover?.isDone == true { handover = nil }
         gearCadence.add(metrics.cadence)
         pushTrainer()
+        driveFan()
         if recorder.seconds >= 60, recorder.seconds % Self.checkpointSeconds == 0 { onCheckpoint(checkpoint()) }
     }
 
@@ -366,6 +369,7 @@ final class ZephyrRideSession {
         player?.togglePause()
         if isPaused { speed = 0 }
         pushTrainer()
+        driveFan()
     }
 
     func toggleErg() {
@@ -452,6 +456,7 @@ final class ZephyrRideSession {
 
     private func release() {
         apply(director.commands(for: .released, feel: .off))
+        fan?.rideEnded()
     }
 
     /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence

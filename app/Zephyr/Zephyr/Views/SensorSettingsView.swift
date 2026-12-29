@@ -1,7 +1,7 @@
 // Views/SensorSettingsView.swift
 // Zephyr
 //
-// Settings' trainer and sensors page: pairing, each sensor's role, the power source, and hardware shifters.
+// Settings' trainer and sensors page: pairing, each sensor's role, the power source, the smart fan, and hardware shifters.
 
 import SwiftUI
 
@@ -12,6 +12,7 @@ struct SensorSettingsView: View {
         ScrollView {
             VStack(spacing: Theme.Spacing.lg) {
                 TrainerPairingView(trainer: app.trainer)
+                FanPairingView(fan: app.fan)
                 if app.sharesMacWithRiders { RiderSensorsCard() }
                 ShifterSettingsView(shifters: app.shifters)
             }

@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The ride's floating controls: start, pause, the workout's target and ERG, switching between a workout and free
-// riding, the camera, names, conditions, full screen and end.
+// riding, the camera, names, trainer feel, the fan, conditions, full screen and end.
 
 import SwiftUI
 import ZephyrKit
@@ -87,6 +87,7 @@ struct RideControls: View {
                                 label: layout == .simple ? "Advanced layout" : "Simple layout") { layout = layout.toggled }
                 if let gear = ride.shownGear { GearShifter(gear: gear) { ride.shift(up: $0) } }
                 TrainerFeelMenu(ride: ride)
+                if let fan = ride.fan, fan.isConnected { RideFanMenu(fan: fan) }
                 RideConditionsMenu(conditions: ride.conditions)
                 #if os(macOS)
                 GlassIconButton(symbol: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",

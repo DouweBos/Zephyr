@@ -73,8 +73,9 @@ extension AppSession {
         zephyrRide = ride
     }
 
-    /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up.
+    /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up; and the fan.
     func wire(_ ride: ZephyrRideSession) {
+        ride.fan = fan
         ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
         ride.gallery.store = isMock ? .temporary : galleryRoot.map(RideGalleryStore.init(root:)) ?? .standard
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }

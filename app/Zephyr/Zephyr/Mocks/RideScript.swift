@@ -46,6 +46,8 @@ struct RideScript: Equatable {
         /// In a race: once over the line (it waits for it), watch the `leader`, a `rival`, the `next` to finish or a rider by
         /// name; `done` leaves.
         case watch(String)
+        /// The smart fan for this ride only: `speed`, `hr`, `off`, or a fixed percent.
+        case fan(FanMode, percent: Int?)
     }
 
     struct Step: Equatable {
@@ -88,9 +90,19 @@ struct RideScript: Equatable {
             case "clean": ["on", "off"].contains(argument) ? .clean(argument == "on") : nil
             case "snap": .snap
             case "watch": argument.isEmpty ? nil : .watch(argument)
+            case "fan": Self.fan(argument)
             default: nil
             }
             return action.map { Step(second: second ?? 0, action: $0) }
+        }
+    }
+
+    private static func fan(_ argument: String) -> Action? {
+        switch argument {
+        case "speed": .fan(.speed, percent: nil)
+        case "hr": .fan(.heartRate, percent: nil)
+        case "off": .fan(.off, percent: nil)
+        default: Int(argument).map { .fan(.fixed, percent: min(max($0, 0), 100)) }
         }
     }
 
@@ -158,6 +170,11 @@ extension AppSession {
         case .clean(let on): ride.setCleanView(on)
         case .snap: ride.snapPhoto()
         case .watch(let who): watch(who, in: ride)
+        case .fan(let mode, let percent):
+            var settings = fan.settings
+            settings.mode = mode
+            if let percent { settings.fixedPercent = percent }
+            fan.setSettings(settings, keep: false)
         case .difficulty, .descents, .steady, .gears: perform(feel: action, in: ride)
         }
     }

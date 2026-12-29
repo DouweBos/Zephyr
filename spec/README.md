@@ -152,6 +152,7 @@ Close gaps continuously:
 - [Progression](engine/progression.md)
 - [Events](engine/events.md)
 - [Power match and sensors](engine/power-match.md)
+- [Smart fan](engine/smart-fan.md)
 - [Route import](engine/route-import.md)
 
 ### Components
@@ -164,6 +165,7 @@ Close gaps continuously:
 - [Week progress card](components/week-progress-card.md)
 - [Trainer pairing](components/trainer-pairing.md)
 - [Hardware shifters](components/hardware-shifters.md)
+- [Smart fan](components/smart-fan.md)
 - [Fitness chart](components/fitness-chart.md)
 - [Power curve chart](components/power-curve-chart.md)
 - [Profile fields](components/profile-fields.md)

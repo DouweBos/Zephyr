@@ -85,6 +85,15 @@ struct CompanionControlBar: View {
                     }
                 }
             }
+            if let fan = status.fanMode {
+                Section(status.fanPercent.map { "Fan, \($0 > 0 ? "\($0)%" : "off")" } ?? "Fan") {
+                    ForEach(FanMode.allCases, id: \.self) { mode in
+                        Button { tap(.fanMode(mode), .tap) } label: {
+                            Label(mode.title, systemImage: mode == fan ? "checkmark" : mode.symbol)
+                        }
+                    }
+                }
+            }
             if status.canChangePartner == true, !partners.isEmpty {
                 Section("Ride with") {
                     ForEach(partners) { partner in

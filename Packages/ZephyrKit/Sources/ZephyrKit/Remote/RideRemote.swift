@@ -89,6 +89,9 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var trainerDifficulty: Int?
   /// The camera Zephyr World shows the ride through; nil from an older Mac or over the flat ride view.
   public var camera: RideCamera?
+  /// The smart fan's mode and percent while one is connected; nil without a fan or from an older Mac.
+  public var fanMode: FanMode?
+  public var fanPercent: Int?
   /// The rider riding on a Mac shared by several: their account id, so a phone signed in as someone else only watches,
   /// and their name for the companion. Optional, so either side reads past an older one.
   public var riderID: String?
@@ -276,6 +279,8 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   case camera(RideCamera)
   /// A still of the ride for its gallery, from the camera showing.
   case snapPhoto
+  /// What the smart fan follows; an older Mac skips it.
+  case fanMode(FanMode)
 }
 
 /// The first message each way: which protocol the sender speaks, and from a phone the account it's signed in to.
