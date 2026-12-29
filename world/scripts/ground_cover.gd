@@ -1,6 +1,7 @@
 # Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
-# from the photoscanned atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
-# stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0 and 1 ground, off the road, the beach and steep rock; sparse short tufts and stones on alpine tundra.
+# from the atlas out to CARD_RADIUS, real 3D clumps close in, weeds along the verges, and shrubs and
+# stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0
+# and 1 ground, off the road, the beach and steep rock; sparse short tufts and stones on alpine tundra.
 extends Node3D
 
 const CHUNK := 16.0
@@ -22,7 +23,7 @@ enum Row { MEADOW, TALL, FLOWERS, VERGE }
 var ground := [{}, {}]
 ## Where the road mesh lies, in 16 m chunks of 0.5 m cells: 1 its tarmac (with kerbs, paths and shoulders), 2 the
 ## grass verge it carries. The ground's road distance is sampled every 4 m, too coarse for a lane, so plants are kept
-## off what the road actually covers; the stylized look grows grass over its verge, up to and over the tarmac's edge.
+## off what the road actually covers; grass grows over its verge, up to and over the tarmac's edge.
 const ROAD_CELL := 0.5
 const ROAD_CHUNK := 32
 var road_cells := {}
@@ -54,7 +55,7 @@ var woods := FastNoiseLite.new()
 
 
 func _ready() -> void:
-	card_material.shader = load(Look.styled("res://shaders/grass_card.gdshader"))
+	card_material.shader = load("res://shaders/grass_card.gdshader")
 	card_material.set_shader_parameter("atlas", load(Look.GEN + "foliage/grass_atlas.png"))
 	card_mesh.surface_set_material(0, card_material)
 	var green := Color(0.7, 0.85, 0.5)
@@ -124,7 +125,7 @@ func add_road(arrays: Array) -> void:
 				road_heights[key][at] = a.y * u + b.y * v + c.y * (1.0 - u - v)
 
 
-## Whether a road point is hard surface (road_stylized.gdshader's packing: metres across plus 20 per surface and 160
+## Whether a road point is hard surface (road.gdshader's packing: metres across plus 20 per surface and 160
 ## per class): tarmac, a pass's gravel shoulder, kerbs and paths, a gravel track or the boardwalk.
 static func _tarmac(packing: float, u: float) -> bool:
 	var surface := floorf((packing + 10.0) / 20.0)
@@ -346,8 +347,8 @@ func _build(layer: int, key: Vector2i) -> void:
 
 func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
 	var cards: Array = []
-	# The stylized look grows grass on the road's own verge once the chunk's road is known.
-	var edge := Look.stylized() and _fine(origin, CHUNK)
+	# Grass grows on the road's own verge once the chunk's road is known.
+	var edge := _fine(origin, CHUNK)
 	for i in int(CHUNK * CHUNK * 2.6):
 		var x := origin.x + rng.randf() * CHUNK
 		var z := origin.y + rng.randf() * CHUNK
@@ -358,7 +359,7 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		var patch := patches.get_noise_2d(x, z)
 		var row := Row.MEADOW
 		var size := rng.randf_range(0.9, 1.5)
-		# The road's own mown verge (stylized): one grass mass whatever the land beyond, short tufts in runs at the
+		# The road's own mown verge: one grass mass whatever the land beyond, short tufts in runs at the
 		# tarmac's edge leaning over it.
 		var strip := edge and on_road(x, z)
 		var lip := strip and on_tarmac(x, z, 0.9)
@@ -415,8 +416,8 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			row = Row.MEADOW
 			size = rng.randf_range(0.45, 0.75)
 			dryness = rng.randf_range(0.6, 0.9)
-		# A card spreads half its size each way: its blades stop at the verge rather than lean over the tarmac, but for
-		# the stylized look's, rooted just off it.
+		# A card spreads half its size each way: until the chunk's road is known its blades stop well short of the
+		# tarmac; then they root just off it.
 		if (not edge and (roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size))) or (edge and on_tarmac(x, z, 0.12 * size)):
 			continue
 		# Pastures grow a closer sward: a second card beside each.
@@ -471,7 +472,7 @@ func _parcel(x: float, z: float) -> Array:
 
 func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	var groups := {}
-	var edge := Look.stylized() and _fine(origin, CHUNK)
+	var edge := _fine(origin, CHUNK)
 	# One clump a square metre: the cards beneath already fill the verge, and denser clumps cost half a millisecond.
 	for i in int(CHUNK * CHUNK):
 		var x := origin.x + rng.randf() * CHUNK

@@ -1,5 +1,5 @@
-# The stylized look's palette and materials (prototype, behind Look.stylized): clean colour with soft low-frequency
-# variation in place of photographs, slightly saturated, greens leaning yellow against the app's teal accent.
+# Zephyr World's palette and painted materials (spec: zephyr-world.md, Art direction): clean colour with soft
+# low-frequency variation in place of photographs, slightly saturated, greens leaning yellow against the app's teal.
 class_name Stylized
 extends RefCounted
 
@@ -34,13 +34,28 @@ static func soft(id: String) -> Texture2D:
 	return _soft[id]
 
 
-static func plaster() -> ShaderMaterial:
+static var _plaster := {}
+
+
+## Limewashed walls, each house's own wash from its instance colour times `wash` (painted towers and bands).
+static func plaster(wash := Color.WHITE) -> ShaderMaterial:
+	if not _plaster.has(wash):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/plaster.gdshader")
+		m.set_shader_parameter("wash", wash)
+		_plaster[wash] = m
+	return _plaster[wash]
+
+
+## Laid stone (stone.gdshader): a weathered warm grey; climbs and quays tint it and pick its bond.
+static func stone() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/plaster_stylized.gdshader")
+	m.shader = load("res://shaders/stone.gdshader")
+	m.set_shader_parameter("stone", Color(0.6, 0.59, 0.55))
 	return m
 
 
-## The sea and inland water a clear teal, kin to the app's accent, rather than the photographed look's slate.
+## The sea and inland water a clear teal, kin to the app's accent.
 static func water(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("deep", Color(0.05, 0.24, 0.27))
 	m.set_shader_parameter("shallow", Color(0.1, 0.36, 0.36))
@@ -58,12 +73,11 @@ static func environment(env: Environment) -> void:
 	env.ssao_light_affect = 0.3
 
 
-## How the atmosphere's exposure, ambient and sun scale in this look: a harder sun, deeper shade.
+## How the atmosphere's exposure, ambient and sun scale: a harder sun, deeper shade.
 const EXPOSURE := 0.52
 const AMBIENT := 0.72
 const SUN := 1.0
-## The sun's disc as the shadows see it, against the photographed look's: a rider's shadow on the road crisp at the
-## chase camera, as JOIN's is.
+## The sun's disc as the shadows see it, against the sky's: a rider's shadow on the road crisp at the chase camera.
 const SHADOW_SOFTNESS := 0.35
 
 
@@ -74,7 +88,7 @@ static func sun(light: DirectionalLight3D) -> void:
 
 
 ## Marks a wall part's trim (window frames, glazing bars: pieces no thicker than TRIM in two directions) with vertex
-## alpha 0, for plaster_stylized.gdshader to paint white whatever a house's wash.
+## alpha 0, for plaster.gdshader to paint white whatever a house's wash.
 const TRIM := 0.2
 
 

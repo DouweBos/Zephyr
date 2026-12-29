@@ -180,8 +180,8 @@ static func _make(key: String) -> Material:
 			stone.set_shader_parameter("tint", Color(0.92, 0.95, 1.0))
 			return stone
 		"lighthouse_red":
-			# The tower's red band and cap: paint over the masonry, weathered by the salt.
-			return Look.pbr("white_plaster_02", "1k", 3.0, true, Color(0.62, 0.1, 0.08))
+			# The tower's red band and cap: paint over the masonry.
+			return Stylized.plaster(Color(0.8, 0.17, 0.13))
 		"rock":
 			return Look.pbr("old_stone_wall", "1k", 2.5, true, Color(1.0, 0.96, 0.9))
 		"trunk":
@@ -201,7 +201,7 @@ static func _make(key: String) -> Material:
 			ice.set_shader_parameter("crack_normal", load(Look.PH + "textures/rock_face_03/rock_face_03_nor_gl_2k.jpg"))
 			return ice
 	var clay := ShaderMaterial.new()
-	clay.shader = load(Look.styled("res://shaders/clay.gdshader"))
+	clay.shader = load("res://shaders/clay.gdshader")
 	var tiles := Look.PH + "textures/clay_roof_tiles_02/clay_roof_tiles_02_"
 	var brick := Look.PH + "textures/red_brick_floor/red_brick_floor_"
 	clay.set_shader_parameter("tiles_albedo", load(tiles + "diff_2k.jpg"))

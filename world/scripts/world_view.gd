@@ -1,4 +1,4 @@
-# Zephyr World: draws the island Zephyr streams to it, with photographed materials and real light.
+# Zephyr World: draws the island Zephyr streams to it, in its painted materials under real light.
 # Replay a recording:  Godot --path world -- --replay=<file.zwl[.gz]> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
 #                      [--frames=<n>] [--find=<kind>[:<metres>]]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
@@ -260,7 +260,7 @@ func _app_model(p: LinkReaderScript.Payload, key: String) -> ArrayMesh:
 		var arrays := p.mesh()
 		if arrays.is_empty():
 			continue
-		if part == "wall" and Look.stylized():
+		if part == "wall":
 			Stylized.mark_trim(arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, Climbs.material(key, part))
@@ -463,8 +463,7 @@ func _sea() -> MeshInstance3D:
 	plane.size = Vector2(80000, 80000)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://shaders/sea.gdshader")
-	if Look.stylized():
-		Stylized.water(water)
+	Stylized.water(water)
 	plane.material = water
 	sea.mesh = plane
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

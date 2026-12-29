@@ -93,7 +93,8 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
 - **Readability for indoor training:** at a glance mid-interval the road, the gradient, riders' silhouettes and the HUD stay clear.
 - **Riders:** simpler skin and kit shading, kits clean and bold.
 - **Style, not assets:** JOIN's and Zwift's renders are visual reference only; none of their textures, models or poses come into the repository.
-- **Prototype (observed):** the stylized look is a switch, off by default: the renderer draws it when started with `--look=stylized` (or `ZEPHYR_WORLD_LOOK=stylized`), from `_stylized` twins of the road, terrain, foliage, grass, clay, plaster and window-glass shaders and the palette in `world/scripts/stylized.gd`. Rolling it out island-wide, and dropping the Poly Haven assets it no longer needs, waits on the owner's look at the comparison.
+- **Rolled out island-wide:** the stylized look is Zephyr World's only look, with no switch: the road, terrain, foliage, grass, clay, plaster, stone and window-glass shaders are the painted ones, from the palette in `world/scripts/stylized.gd`; the photographed shaders are gone. (confirmed by: owner 2026-12-29 (stylized rollout))
+- **Prototype (superseded by the rollout):** it began as a switch, off by default (`--look=stylized`), from `_stylized` twins of the photographed shaders.
 - **Second pass (observed), after the owner found the first one flat:** stylized means painterly detail at the half-metre to five-metre scale in place of photographed grain, not smooth colour. Its techniques follow JOIN Ride's published renderer, reimplemented in Zephyr's own shaders:
   - Sunlight on a soft eight-step ramp over half-Lambert (`stylized_light.gdshaderinc`): form reads in broad bands and cast shadows carry the contrast. Flat ground is lit by the sun's height, slopes relative to it. Tree crowns wrap further, keep some sun in their own shade and glow through their thin edges toward the sun. A soft sheen toward the sun on every surface.
   - ACES tonemapping in place of AgX, a notch more contrast and saturation, a darker exposure. The ambient drops by about a quarter so shade reads deep and cool. SSAO is stronger and reaches sunlit creases.
@@ -101,7 +102,7 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - The road: a darker warm asphalt with roller streaks and a fine fleck. Every lane and dyke road has crisp 11 cm edge lines, a dark lip and grit at the tarmac's edge, and grass reaching over it in runs and tufts. The kept verge is painted turf in the same green as the terrain's, with no beige shoulder. The brick road is a deeper klinker red-brown with per-brick shading and darker joints close up, flat red further off.
   - Houses: walls brushed in their wash, window frames and glazing bars white whatever the wash, and one clean tile colour per house (orange-red, old red or anthracite). Window glass shows a sky reflection over a dim warm room. Ironwork is painted grey-green, not a black mirror.
   - Trees: leaf cards are sampled a mip or two softer, so leaves merge into clusters with clean edges, and lit as one crown.
-  - In the polder, Windmill Corner and beech-hills views it measured within about 1 ms of the photographed look, run back to back while another renderer was using the GPU.
+  - In the polder, Windmill Corner and beech-hills views it measured within about 1 ms of the photographed look then, run back to back while another renderer was using the GPU.
 - **Third pass (observed), after the owner's review of the second:**
   - Verges are grass masses, not a painted lawn. The kept verge is a field green (`verge_green` about #5C7A29, down from a saturated #426614), and turf is fine clumps a hand to a stride across with only faint drifts, in place of the big dry and lush blotches and crisp tussocks. Grass cards and clumps grow on the road mesh's own verge strip, rooted at its height, with short tufts and flowers in runs right at the tarmac's edge leaning over it; `ground_cover.gd` reads tarmac from verge off the road's packed UVs and keeps plants off the tarmac only. The strip is one mown mass whatever the land beyond: no crops, straw or bare patches on it.
   - The kept verge gives way to the land cover over about 13 m beyond 8 m out, in ragged clumps, so no band shows where it ends.
@@ -109,7 +110,12 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Cast shadows are crisper, darker and cool: the sun's disc is a third as wide for the shadows, the first shadow split covers the nearest 15 m instead of 30 m with less blur, and where the sun is blocked a little of its warm light is taken back from the fill. A rider's shadow on the asphalt is about a quarter of the sunlit road's brightness, navy rather than grey, as JOIN's is.
   - Poplars are soft columns: their leaf cards are drawn onto a lobed spindle, lit by its bumps and darker in the creases between the leaf masses (`column` on `foliage_stylized.gdshader`).
   - Measured with the GPU otherwise quiet, back to back at 1080p: 13.0 to 14.2 ms median in the polder, Windmill Corner and hills views at midday and golden hour, inside the 14.5 ms budget; about 0.5 ms over the second pass (the verge grass) and up to 1 ms over the photographed look. The hills at golden hour leave the least headroom.
-- [Mac] Given the renderer started with `--look=stylized`, when it draws a ride, then the road, ground, grass, trees, house walls, roofs and water take the stylized palette while the light, fog and weather stay the same; without it the photographed look draws unchanged. no coverage: a prototype, checked by side-by-side renders of the same recordings and `world/tools/perf-budget.sh` run with `ZEPHYR_WORLD_LOOK=stylized`
+- **Rollout (observed):**
+  - Laid stone (dry-stone walls, harbour quays, climb parapets and rubble) is painted too (`stone.gdshader`): one weathered warm grey per wall brushed on, each split face its own shade, ashlar in pale joints and rubble in softer ones that fade before they shimmer; climbs and quays tint it.
+  - The lighthouse's red band and cap are paint over the plaster; kerbs are pale concrete blocks brushed on, each its own shade, with a lit arris and road grime at their foot; window glass is the painted sky reflection everywhere, the climbs' houses too.
+  - Snowy ground keeps the wind's drifts, sastrugi and scour, and the shore its surf, each paid for only where there's snow or shoreline; turf and brushwork are each painted only where they show.
+  - Klinkers, footpaths and brick walls are a warmer terracotta-brown, and a low warm sun lights red albedo whiter still, so the village stays terracotta at golden hour. Limestone is a darker warm grey broken into stones, so the Ventoux's top no longer reads as snow; gravel tracks and boardwalk planks are a shade darker with brushed stones and deeper ruts.
+- [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by side-by-side renders of the same recordings (`world/tools/render-recordings.sh`) and `world/tools/perf-budget.sh`
 
 ## Interactions
 
@@ -169,10 +175,12 @@ Status: observed
 - Mac: `world/shaders/weather.gdshaderinc`
 - Mac: `world/shaders/night_glass.gdshader`
 - Mac: `world/scripts/stylized.gd`
-- Mac: `world/shaders/terrain_stylized.gdshader`
-- Mac: `world/shaders/road_stylized.gdshader`
+- Mac: `world/shaders/terrain.gdshader`
+- Mac: `world/shaders/road.gdshader`
 - Mac: `world/shaders/stylized_light.gdshaderinc`
 - Mac: `world/shaders/stylized_paint.gdshaderinc`
-- Mac: `world/shaders/night_glass_stylized.gdshader`
-- Mac: `world/shaders/foliage_stylized.gdshader`
-- Mac: `world/shaders/grass_card_stylized.gdshader`
+- Mac: `world/shaders/foliage.gdshader`
+- Mac: `world/shaders/grass_card.gdshader`
+- Mac: `world/shaders/clay.gdshader`
+- Mac: `world/shaders/plaster.gdshader`
+- Mac: `world/shaders/stone.gdshader`

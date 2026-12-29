@@ -1,5 +1,5 @@
-// The stylized look's painted surfaces: brushwork at the metre scale in place of photographed grain, each band of it
-// fading by how many metres a pixel covers, so nothing shimmers. Include after `noise(vec2)`.
+// Zephyr World's painted surfaces: brushwork at the metre scale in place of photographed grain, each band of it fading
+// by how many metres a pixel covers, so nothing shimmers. Include after `noise(vec2)`.
 
 float luma3(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 

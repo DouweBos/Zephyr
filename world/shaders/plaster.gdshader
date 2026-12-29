@@ -1,10 +1,11 @@
-// Limewashed house fronts in the stylized look (Look.stylized): each house its own wash (the instance colour) over
-// one plaster colour, brushed on in daubs and strokes; window frames and glazing bars (vertex alpha 0, marked by
-// Stylized.mark_trim) stay white.
+// Limewashed house fronts: each house its own wash (the instance colour) over one plaster colour, brushed on in daubs
+// and strokes; window frames and glazing bars (vertex alpha 0, marked by Stylized.mark_trim) stay white.
 shader_type spatial;
 
 uniform vec3 plaster : source_color = vec3(0.93, 0.89, 0.81);
 uniform vec3 trim : source_color = vec3(0.95, 0.94, 0.9);
+// Painted over the plaster: a lighthouse's red band and cap.
+uniform vec3 wash : source_color = vec3(1.0);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -25,8 +26,8 @@ void vertex() {
 
 void fragment() {
 	vec2 side = vec2(abs(world_normal.x) > abs(world_normal.z) ? world_pos.z : world_pos.x, world_pos.y);
-	vec3 wash = min(COLOR.rgb, vec3(1.15));
-	vec3 wall = paint_strokes(plaster * wash, side, pixel_metres(side));
+	vec3 house_wash = min(COLOR.rgb, vec3(1.15)) * wash;
+	vec3 wall = paint_strokes(plaster * house_wash, side, pixel_metres(side));
 	ALBEDO = mix(trim, wall, step(0.5, COLOR.a));
 	ROUGHNESS = 0.9;
 }

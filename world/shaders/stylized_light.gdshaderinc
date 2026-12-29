@@ -1,4 +1,4 @@
-// The stylized look's sunlight: a soft banded ramp over half-Lambert, so a face turned from the sun keeps some of it
+// Zephyr World's painted sunlight: a soft banded ramp over half-Lambert, so a face turned from the sun keeps some of it
 // and form reads in broad bands while the cast shadows carry the contrast, with a soft sheen toward the sun. Define
 // STYLIZED_GROUND first for terrain (flat ground lit by the sun's height, slopes relative to it) or STYLIZED_CROWN for
 // tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges).
@@ -24,7 +24,7 @@ void light() {
 		vec3 sun = LIGHT_COLOR;
 		float red = smoothstep(0.15, 0.45, (ALBEDO.r - max(ALBEDO.g, ALBEDO.b)) / max(ALBEDO.r, 1e-3));
 		float warm = smoothstep(0.75, 0.35, LIGHT_COLOR.b / max(LIGHT_COLOR.r, 1e-4));
-		sun = mix(sun, vec3(LIGHT_COLOR.r) * vec3(1.0, 0.84, 0.7), red * warm * 0.7);
+		sun = mix(sun, vec3(LIGHT_COLOR.r) * vec3(1.0, 0.86, 0.74), red * warm * 0.85);
 		float ramp;
 #if defined(STYLIZED_GROUND)
 		float flat_nl = dot((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, LIGHT);

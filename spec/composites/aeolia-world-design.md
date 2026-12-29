@@ -105,7 +105,7 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 ### Look
 
-Each region's ground, plants and buildings in its own palette, slightly saturated, greens leaning yellow against the app's teal accent, which the water picks up ([Zephyr World](zephyr-world.md#art-direction)). (confirmed by owner 2026-12-28 (art direction)) The palette below is the prototype's (observed), drawn only with the stylized look switched on:
+Each region's ground, plants and buildings in its own palette, slightly saturated, greens leaning yellow against the app's teal accent, which the water picks up ([Zephyr World](zephyr-world.md#art-direction)). (confirmed by owner 2026-12-28 (art direction)) The palette below is drawn island-wide, the only look (confirmed by: owner 2026-12-29 (stylized rollout)); rows marked rollout are new or changed with it (observed):
 
 | Region | Ground | Plants and buildings |
 | ------ | ------ | -------------------- |
@@ -119,6 +119,10 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Vent Massif | yellow-green alpine turf, warm grey rock in soft strata, white snow | |
 | Climb islands | the massif's turf, rock and snow; the Ventoux's top pale limestone | |
 | Polders (third pass) | the kept verge a field green grass mass of fine clumps, tufts and wildflowers over the tarmac's edge, fading into the land cover over about 13 m | white window frames; roofs orange-red, old red or anthracite, one per house; glass a sky reflection over a warm room |
+| Village (rollout) | | klinkers, footpaths and brick walls a warmer terracotta-brown (about #806049 in the sun) that stays terracotta at golden hour; the lighthouse's band and cap painted red over its plaster |
+| Stone (rollout) | | walls, quays and parapets one weathered warm grey (about #999689) per wall, each face its own shade; the Ventoux's parapets pale limestone, the Stelvio's grey granite, quays cool ashlar |
+| Climb islands (rollout) | the Ventoux's top a darker warm limestone (about #A8A399) broken into stones, so it never reads as snow | |
+| Tracks (rollout) | gravel a darker sandy brown (about #998A70) with brushed stones and deeper ruts; boardwalk planks a weathered brown (about #78614C) | kerbs pale concrete blocks, each its own shade, with a lit arris |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world
