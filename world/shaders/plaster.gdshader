@@ -27,7 +27,7 @@ void vertex() {
 void fragment() {
 	vec2 side = vec2(abs(world_normal.x) > abs(world_normal.z) ? world_pos.z : world_pos.x, world_pos.y);
 	vec3 house_wash = min(COLOR.rgb, vec3(1.15)) * wash;
-	vec3 wall = paint_strokes(plaster * house_wash, side, pixel_metres(side));
-	ALBEDO = mix(trim, wall, step(0.5, COLOR.a));
+	vec3 wall = paint_strokes(art_white(plaster * house_wash), side, pixel_metres(side));
+	ALBEDO = mix(art_white(trim), wall, step(0.5, COLOR.a));
 	ROUGHNESS = 0.9;
 }

@@ -218,7 +218,7 @@ void fragment() {
 			+ noise(vec2(wa.x * 0.5, wa.y * 6.5)) * 0.4, keep(p, 2.6)) : 0.5;
 		scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
 		float thin = island ? smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4) : 0.0;
-		vec3 snow_col = snow_white * (island ? vec3(0.97, 1.0, 1.05) : vec3(1.0));
+		vec3 snow_col = art_white(snow_white * (island ? vec3(0.97, 1.0, 1.05) : vec3(1.0)));
 		snow_col *= mix(0.84, 1.02, snow_drift) * mix(1.0, mix(0.9, 1.04, sastrugi), near_eye);
 		snow_col = mix(snow_col, snow_col * vec3(0.84, 0.89, 0.97), scour * 0.55);
 		snow_cover = snow * (1.0 - thin * 0.85);

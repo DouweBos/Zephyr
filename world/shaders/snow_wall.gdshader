@@ -32,7 +32,7 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = mix(world.xz, vec2(along, world.y), cut) / 2.5;
-	vec3 snow = snow_white * vec3(0.97, 1.0, 1.05) * mix(0.92, 1.02, noise(uv * 1.5));
+	vec3 snow = art_white(snow_white * vec3(0.97, 1.0, 1.05)) * mix(0.88, 1.04, noise(uv * 1.5));
 	snow = mix(snow, paint_strokes(snow, uv * 2.5, pixel_metres(uv * 2.5)), 0.35);
 	// Layers about 17 cm thick by height, so they run on unbroken from one run of wall to the next, gently wavy.
 	float y = world.y * 6.0 + sin(along * 0.29) * 0.35 + sin(along * 1.3) * 0.08;

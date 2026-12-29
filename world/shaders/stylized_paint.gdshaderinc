@@ -15,6 +15,13 @@ vec3 paint_strokes(vec3 albedo, vec2 p, float px) {
 	return albedo * value * vec3(1.0 + hue, 1.0, 1.0 - hue);
 }
 
+// A white base held down with a soft knee past 0.25 linear (0.95 paints as about 0.45), before its brushwork: snow
+// and limewash would otherwise clip in a high sun against asphalt a tenth as bright, losing their layers and shading.
+vec3 art_white(vec3 c) {
+	float l = luma3(c);
+	return c * (l > 0.25 ? (0.25 + (l - 0.25) * 0.3) / l : 1.0);
+}
+
 // Greens pushed toward yellow at their own brightness, the rest a touch muted.
 vec3 art_green(vec3 c) {
 	float l = luma3(c);
