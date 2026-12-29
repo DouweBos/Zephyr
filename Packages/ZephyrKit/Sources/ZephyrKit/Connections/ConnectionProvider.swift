@@ -110,6 +110,31 @@ public protocol CalendarDestination: ConnectionProvider {
   func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult
 }
 
+/// A service that takes finished rides: past ones can be sent once, as offered on connecting.
+@MainActor
+public protocol RideBackfilling: ConnectionProvider {
+  /// Sends the Zephyr rides of the last `days` the server holds as FIT.
+  func uploadPastRides(days: Int) async throws -> RideBackfillResult
+}
+
+public struct RideBackfillResult: Codable, Hashable, Sendable {
+  /// Rides in the window with a FIT.
+  public var rides: Int
+  public var sent: Int
+  /// Already there from an earlier upload.
+  public var already: Int
+  public var rejected: Int
+  public var failed: Int
+
+  public init(rides: Int, sent: Int, already: Int = 0, rejected: Int = 0, failed: Int = 0) {
+    self.rides = rides
+    self.sent = sent
+    self.already = already
+    self.rejected = rejected
+    self.failed = failed
+  }
+}
+
 public struct CalendarSyncResult: Codable, Hashable, Sendable {
   public var results: [WorkoutDeliveryResult]
   public var removed: Int

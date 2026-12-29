@@ -1,6 +1,6 @@
 # Connections screen
 
-Strava, Garmin, Zwift and intervals.icu: connecting each through Zephyr's server (OAuth in the browser), importing rides, sending the next seven days of workouts, uploading finished rides to intervals.icu and, when the rider opts in, keeping the plan on its calendar; on the Mac, the Zwift workouts folder too.
+Strava, Garmin, Zwift and intervals.icu: connecting each through Zephyr's server (OAuth in the browser), importing rides, sending the next seven days of workouts (and the changed ones after every replan), uploading finished rides to Strava and intervals.icu and, when the rider opts in, keeping the plan on its calendar; on the Mac, the Zwift workouts folder too.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -26,7 +26,9 @@ Status: observed
 | Connected | "Connected as …" in green, Disconnect |
 | Needs attention / unavailable | The reason in warning / danger color |
 | Importing | "Importing", button disabled |
-| intervals.icu connected, plan off | Toggle off; rides still upload |
+| intervals.icu just connected | "Upload your last 90 days to intervals.icu?" saying Zephyr's rides from then go up once so its fitness chart starts with them, that later rides go up anyway, and that it asks only once; Upload rides and Not now (confirmed by Douwe, 2026-12-29) |
+| Uploading past rides | A spinner beside the actions, then a toast: "Sent 12 rides from the last 90 days to intervals.icu." (confirmed by Douwe, 2026-12-29) |
+| intervals.icu connected, plan off | Toggle off (the default once connected; confirmed by Douwe, 2026-12-29); rides still upload |
 | intervals.icu connected, plan on | Toggle on; "The next 7 days, kept up to date as your plan changes. Updated …" |
 | Zwift folder missing (Mac) | "Zwift isn't installed" |
 | Zwift folder synced (Mac) | "5 workouts in …/Zwift/Workouts/123456, 2 minutes ago" |
@@ -45,7 +47,11 @@ Status: observed
 - [Mac] [iPhone] Given the plan toggle on, when the plan changes (a re-plan, a swap, a sync) or the user taps Send the next 7 days, then the intervals.icu calendar holds exactly the planned rides from today through the sixth day after, in Zephyr's watts: changed ones updated in place, dropped ones removed, the rider's own entries untouched; a week that hasn't changed isn't sent again. test `IntervalsConnectionTests.swift#anUnchangedWeekIsNotSentAgain`
 - [Mac] [iPhone] Given the plan toggle, when it's set, then it's kept for this rider only. test `IntervalsConnectionTests.swift#theOptInIsKeptPerRider`
 - [Mac] [iPhone] Given intervals.icu connected, when rides import, then rides other devices sent it come in as summaries; Strava-sourced ones (intervals.icu doesn't share them) and Zephyr's own uploads are skipped, and a ride already here from another service is kept once. test `TodayTests.swift#importAddsNewRidesOnce`
-- [Mac] [iPhone] Given connected workout destinations, when the plan is replanned, then the changed workouts are sent to them automatically. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given connected workout destinations, when the plan is replanned, then the changed workouts are sent to them automatically. test `AutoSendTests.swift#aReplanSendsTheChangedWorkoutsToConnectedDestinations`, test `DeliveryLedgerTests.swift#aReplanSendsOnlyWhatItChanged`, test `AutoSendTests.swift#theLedgerIsTheRidersAndSurvivesARelaunch` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given automatic sending, when a destination isn't connected or is a calendar, then it gets nothing: intervals.icu's calendar follows only its own toggle. test `AutoSendTests.swift#disconnectedDestinationsAndCalendarsAreLeftToTheirOwnRules` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given intervals.icu just connected, when the connection completes, then "Keep my plan on the intervals.icu calendar" is off until the rider turns it on. test `IntervalsConnectionTests.swift#keepMyPlanStartsOffOnceConnected` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given intervals.icu connected for the first time by this rider, when the connection completes, then Zephyr offers once to upload the last 90 days of rides recorded in Zephyr; Upload rides sends them from the server's stored FIT files, skipping any intervals.icu already has, and Not now sends nothing; it isn't offered again. test `IntervalsConnectionTests.swift#connectingOffersTheLast90DaysOfRidesOnce`, test `IntervalsConnectionTests.swift#notNowSendsNothing`, test `uploads.test.ts#uploads the last 90 days of stored rides to intervals.icu` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given Strava connected, when a ride finished in Zephyr uploads its FIT with the next sync, then the server passes it on to Strava too; a ride one service took isn't sent to it again when another fails and the file retries, and a Strava connection made before Zephyr asked for upload access refuses it until reconnected. test `uploads.test.ts#uploads a finished ride's FIT to a connected Strava`, test `uploads.test.ts#passes over a token without write access for good`, test `uploads.test.ts#never sends a ride twice to a provider that took it` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -68,13 +74,12 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Not built yet: sending after every replan (decided 2026-12-29) |
-| iPhone | Leads | Reached from Settings; not built yet: sending after every replan (decided 2026-12-29) |
+| Mac | Leads | Garmin gets no ride FIT: its partner API has no upload (decided 2026-12-29) |
+| iPhone | Leads | Reached from Settings |
 
 ## Open questions
 
-- intervals.icu: should the plan toggle default to on once connected? Owner: Douwe.
-- intervals.icu: should rides finished before connecting be backfilled? Today only rides finished after connecting go up. Owner: Douwe.
+None.
 
 ## Implementations
 

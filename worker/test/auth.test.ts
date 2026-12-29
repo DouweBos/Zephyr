@@ -87,7 +87,7 @@ describe("authenticated routes", () => {
     const res = await svc.call("GET", "/v1/config");
     expect(res.json.clerkPublishableKey).toBe("pk_test_abc");
     expect(res.json.providers.map((p: { id: string }) => p.id)).toEqual(["strava", "garmin", "zwift", "intervals"]);
-    expect(res.json.providers[0]).toEqual({ id: "strava", name: "Strava", capabilities: ["activities", "webhooks"] });
+    expect(res.json.providers[0]).toEqual({ id: "strava", name: "Strava", capabilities: ["activities", "webhooks", "uploads"] });
   });
 
   it("404s unknown routes", async () => {

@@ -5,7 +5,7 @@ import Observation
 /// the Worker for activities and deliveries. Strava, Garmin, Zwift and intervals.icu are all this, with different capabilities.
 @MainActor
 @Observable
-public final class WorkerConnection: ActivitySource, WorkoutDestination, CalendarDestination {
+public final class WorkerConnection: ActivitySource, WorkoutDestination, CalendarDestination, RideBackfilling {
   public let providerID: ProviderID
   public let capabilities: Set<ConnectionCapability>
   public private(set) var status: ConnectionStatus = .disconnected
@@ -15,7 +15,7 @@ public final class WorkerConnection: ActivitySource, WorkoutDestination, Calenda
     providerID = provider
     self.api = api
     capabilities = switch provider {
-    case .strava: [.activities, .webhooks]
+    case .strava: [.activities, .webhooks, .rideUploads]
     case .garmin: [.activities, .workouts, .webhooks]
     case .zwift: [.activities, .workouts, .fileExport]
     case .intervals: [.activities, .workouts, .rideUploads, .calendar]
@@ -82,12 +82,18 @@ public final class WorkerConnection: ActivitySource, WorkoutDestination, Calenda
     guard status.isConnected else { throw ConnectionError.notConnected }
     return try await api.syncCalendar(providerID, from: from, to: to, workouts: workouts)
   }
+
+  public func uploadPastRides(days: Int) async throws -> RideBackfillResult {
+    guard capabilities.contains(.rideUploads) else { throw ConnectionError.unavailable("\(providerID.name) doesn't take rides.") }
+    guard status.isConnected else { throw ConnectionError.notConnected }
+    return try await api.backfillRides(providerID, days: days)
+  }
 }
 
 /// A provider that works without a network, for previews, tests and `-ZephyrMock YES`.
 @MainActor
 @Observable
-public final class MockConnection: ActivitySource, WorkoutDestination, CalendarDestination {
+public final class MockConnection: ActivitySource, WorkoutDestination, CalendarDestination, RideBackfilling {
   public let providerID: ProviderID
   public let capabilities: Set<ConnectionCapability>
   public private(set) var status: ConnectionStatus
@@ -95,11 +101,15 @@ public final class MockConnection: ActivitySource, WorkoutDestination, CalendarD
   /// What the mock calendar holds, by session id, after the last sync.
   public private(set) var calendar: [String: PlannedWorkout] = [:]
   @ObservationIgnored public var activities: [Activity]
+  /// The windows past rides were asked for, in days.
+  public private(set) var backfills: [Int] = []
+  /// How many past rides the mock server holds.
+  @ObservationIgnored public var pastRides = 12
 
   public init(_ provider: ProviderID, connected: Bool = true, activities: [Activity] = []) {
     providerID = provider
     capabilities = switch provider {
-    case .strava: [.activities, .webhooks]
+    case .strava: [.activities, .webhooks, .rideUploads]
     case .intervals: [.activities, .workouts, .rideUploads, .calendar]
     default: [.activities, .workouts, .webhooks]
     }
@@ -127,6 +137,12 @@ public final class MockConnection: ActivitySource, WorkoutDestination, CalendarD
   public func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
     sent += workouts
     return workouts.map { WorkoutDeliveryResult(id: $0.id, externalId: "mock-\($0.id.prefix(6))", status: .sent) }
+  }
+
+  public func uploadPastRides(days: Int) async throws -> RideBackfillResult {
+    guard capabilities.contains(.rideUploads) else { throw ConnectionError.unavailable("\(providerID.name) doesn't take rides.") }
+    backfills.append(days)
+    return RideBackfillResult(rides: pastRides, sent: pastRides)
   }
 
   public func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult {

@@ -6,6 +6,7 @@ import { getFit, putFit } from "./fit";
 import { errorResponse, HttpError, json } from "./http";
 import {
   authorize,
+  backfillRides,
   callback,
   disconnectProvider,
   listProviders,
@@ -46,6 +47,7 @@ const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/v1\/providers\/([a-z]+)\/activities$/, handler: providerActivities, auth: true },
   { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/workouts$/, handler: pushWorkouts, auth: true },
   { method: "PUT", pattern: /^\/v1\/providers\/([a-z]+)\/calendar$/, handler: syncCalendar, auth: true },
+  { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/backfill$/, handler: backfillRides, auth: true },
   { method: "GET", pattern: /^\/oauth\/([a-z]+)\/callback$/, handler: callback, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },
   { method: "POST", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },

@@ -23,7 +23,7 @@ On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own sess
 - `src/sync.ts`, `src/fit.ts`: `/v1/sync`, `/v1/fit/:id`
 - `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line
 - `src/providers/routes.ts`: the generic authorize / callback / activities / workouts / webhook routes
-- `src/providers/{strava,garmin,zwift,intervals}.ts`: provider modules. intervals.icu also takes finished rides (`PUT /v1/fit/:id` forwards the FIT; a retryable failure answers 502 so the app keeps it) and calendar syncs (`PUT /v1/providers/intervals/calendar`). Zwift's endpoints sit in one `ZWIFT` constant and still need confirming once partner access is granted
+- `src/providers/{strava,garmin,zwift,intervals}.ts`: provider modules. Strava and intervals.icu take finished rides (`PUT /v1/fit/:id` forwards the FIT to each; a retryable failure answers 502 so the app keeps it, and a KV marker keeps a provider that took it from getting it twice); `POST /v1/providers/:id/backfill {days ≤ 90}` sends a rider's stored rides once, as offered on connecting intervals.icu. Strava asks for `activity:write` for uploads. intervals.icu also takes calendar syncs (`PUT /v1/providers/intervals/calendar`). Zwift's endpoints sit in one `ZWIFT` constant and still need confirming once partner access is granted
 
 ## Production setup
 
@@ -48,7 +48,7 @@ Set these `[vars]` in `wrangler.toml`: `CLERK_PUBLISHABLE_KEY`, `STRAVA_CLIENT_I
 
 | Provider | Register | Callback | Webhook |
 |---|---|---|---|
-| Strava | strava.com/settings/api (Authorization Callback Domain `zephyr.houwert.dev`) | `https://zephyr.houwert.dev/oauth/strava/callback` | `https://zephyr.houwert.dev/webhooks/strava` |
+| Strava | strava.com/settings/api (Authorization Callback Domain `zephyr.houwert.dev`; scopes `read,activity:read_all,activity:write`) | `https://zephyr.houwert.dev/oauth/strava/callback` | `https://zephyr.houwert.dev/webhooks/strava` |
 | Garmin | Garmin Connect Developer Program (Health/Activity API + Training API) | `https://zephyr.houwert.dev/oauth/garmin/callback` | `https://zephyr.houwert.dev/webhooks/garmin` (push: activities, activityDetails, manuallyUpdatedActivities, deregistrations) |
 | intervals.icu | intervals.icu/oauth/apply (manual approval; scopes `ACTIVITY:WRITE,CALENDAR:WRITE`) | `https://zephyr.houwert.dev/oauth/intervals/callback` | none |
 | Zwift | Zwift partner programme (approval required) | `https://zephyr.houwert.dev/oauth/zwift/callback` | `https://zephyr.houwert.dev/webhooks/zwift` (signed with `x-zwift-signature`) |

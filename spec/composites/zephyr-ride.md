@@ -271,7 +271,8 @@ Status: observed
 - [Mac] Given the Simple layout, when the ride shows, then its averages count power over every second and heart rate and cadence only over the seconds a strap or sensor sent, speed from the distance and time; the workout, the junction and an event's card still show, so the plan and the race read the same in either layout. test `RideHUDLayoutTests.swift#averagesCountEverySecondOfPowerAndSkipASilentStrap`, preview `Simple ride numbers`, preview `Flat ride view, simple` (observed)
 - [Mac] Given the Advanced layout, when the ride rides on, then the "This ride" graph shows its power and heart rate so far over the elevation ridden; Advanced is the default. test `RideHUDLayoutTests.swift#theRideSoFarFeedsTheGraphAndAdvancedStaysTheDefault`, preview `Ride graph panel` (observed)
 - [Mac] Given the world's assets, when the snapshot tests run, then the island map and each route over it with its profile render to `build/snapshots/world/` for inspection. test `WorldSnapshotTests.swift#islandMap`, test `WorldSnapshotTests.swift#routeMap`
-- [Mac] Given connected Strava and Garmin, when a ride finishes, then its FIT goes to them automatically. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given connected Strava and Garmin, when a ride finishes, then its FIT goes to them automatically. test `uploads.test.ts#uploads a finished ride's FIT to a connected Strava`, test `uploads.test.ts#never sends a ride twice to a provider that took it`, test `FITUploadTests.swift#aWaitingFITSurvivesARelaunchAndARetry` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given connected Garmin, when a ride finishes, then its FIT goes to Garmin Connect. no coverage: not built: Garmin's Connect Developer Program offers partners no activity upload, only reading (confirmed by Douwe, 2026-12-29)
 - [Mac] Given a free ride, when it starts, then it starts where the last one ended, with Market Square as an option. no coverage: not built yet (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
 
 
@@ -328,7 +329,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Aeolia, the classic climb islands, free ride and named loops; not built yet: FIT to Strava and Garmin, Gravel/Cobbles chips, free rides starting where the last ended (decided 2026-12-29) |
+| Mac | Leads | Aeolia, the classic climb islands, free ride and named loops; FIT goes to Strava (and intervals.icu) through the Worker with the next sync, not to Garmin, whose partner API has no upload; not built yet: Gravel/Cobbles chips, free rides starting where the last ended (decided 2026-12-29) |
 | iPhone   | Leads      | The [ride companion](ride-companion.md); FIT uploads of its indoor rides |
 
 ## Open questions

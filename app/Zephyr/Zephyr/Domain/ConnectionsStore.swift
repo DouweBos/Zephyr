@@ -20,11 +20,16 @@ final class ConnectionsStore {
     private(set) var zwiftFolder: ZwiftFolderState = .off
     /// The Zwift profile folder this rider picked, when Zwift holds several (riders sharing the Mac each have one).
     private(set) var zwiftProfile: String?
+    /// A service just connected that takes rides, offered once to receive the last 90 days of them.
+    private(set) var pastRidesOffer: ProviderID?
+    private(set) var isUploadingPastRides = false
     private(set) var message: String?
     /// Providers whose calendar the rider asked Zephyr to keep in step with the plan, and when each last was.
     private(set) var calendarProviders: Set<ProviderID>
     private(set) var lastCalendarSync: [ProviderID: Date] = [:]
     @ObservationIgnored private var calendarPushed: [ProviderID: [PlannedWorkout]] = [:]
+    /// What Garmin and Zwift last received, so a replan sends only the rides it changed; kept in the rider's settings.
+    @ObservationIgnored private var deliveries: DeliveryLedger
     /// The rider's own suite; nil (the mock) keeps the toggle in memory.
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let training: TrainingStore
@@ -46,10 +51,18 @@ final class ConnectionsStore {
         let saved = defaults?.stringArray(forKey: Self.calendarKey) ?? []
         calendarProviders = Set(saved.compactMap(ProviderID.init(rawValue:)))
         zwiftProfile = defaults?.string(forKey: Self.zwiftProfileKey)
+        pastRidesOffered = Set(defaults?.stringArray(forKey: Self.pastRidesKey) ?? [])
+        deliveries = defaults?.data(forKey: Self.deliveriesKey).flatMap { try? JSONDecoder().decode(DeliveryLedger.self, from: $0) }
+            ?? DeliveryLedger()
     }
 
     private static let calendarKey = "calendarProviders"
     private static let zwiftProfileKey = "zwiftProfileFolder"
+    private static let deliveriesKey = "workoutDeliveries"
+    private static let pastRidesKey = "pastRidesOffered"
+    /// Past rides offered on connecting intervals.icu: 90 days lets its fitness curve (a 42-day average) settle.
+    static let pastRidesDays = 90
+    @ObservationIgnored private var pastRidesOffered: Set<String> = []
 
     func provider(_ id: ProviderID) -> ProviderConnection? { providers.first { $0.providerID == id } }
 
@@ -73,6 +86,7 @@ final class ConnectionsStore {
             try await provider.completeAuthorization(callback: url)
             message = "Connected to \(id.name)."
             await importActivities()
+            offerPastRides(to: id)
         } catch {
             message = error.localizedDescription
         }
@@ -82,6 +96,8 @@ final class ConnectionsStore {
         do {
             try await provider(id)?.disconnect()
             calendarPushed[id] = nil
+            deliveries.forget(id)
+            saveDeliveries()
             lastCalendarSync[id] = nil
         } catch {
             message = error.localizedDescription
@@ -89,6 +105,35 @@ final class ConnectionsStore {
     }
 
     func dismissMessage() { message = nil }
+
+    // MARK: - Past rides
+
+    /// intervals.icu only sees rides from connecting on; once, it's offered the last 90 days the server holds.
+    private func offerPastRides(to id: ProviderID) {
+        guard id == .intervals, !pastRidesOffered.contains(id.rawValue), provider(id) is any RideBackfilling else { return }
+        pastRidesOffered.insert(id.rawValue)
+        defaults?.set(pastRidesOffered.sorted(), forKey: Self.pastRidesKey)
+        pastRidesOffer = id
+    }
+
+    func uploadPastRides() async {
+        guard let id = pastRidesOffer, let provider = provider(id) as? any RideBackfilling else { return }
+        pastRidesOffer = nil
+        isUploadingPastRides = true
+        defer { isUploadingPastRides = false }
+        do {
+            let result = try await provider.uploadPastRides(days: Self.pastRidesDays)
+            let sent = result.sent + result.already
+            message = sent == 0
+                ? "No Zephyr rides from the last \(Self.pastRidesDays) days to send to \(id.name)."
+                : "Sent \(sent) \(sent == 1 ? "ride" : "rides") from the last \(Self.pastRidesDays) days to \(id.name)."
+                    + (result.failed > 0 ? " \(result.failed) didn't go; they're not retried." : "")
+        } catch {
+            message = "\(id.name): \(error.localizedDescription)"
+        }
+    }
+
+    func declinePastRides() { pastRidesOffer = nil }
 
     /// Pulls rides from every connected source since the last import (four months the first time).
     func importActivities() async {
@@ -124,24 +169,55 @@ final class ConnectionsStore {
     /// Garmin gets every ride (it guides outdoor ones too); Zwift only the indoor ones, with absolute watts. A calendar
     /// (intervals.icu) only gets the plan when the rider opted in, and then as a full sync that also clears dropped days.
     func sendUpcomingWorkouts() async {
-        let ftp = training.ftp
-        for provider in providers where provider.status.isConnected && provider.capabilities.contains(.workouts)
-            && !provider.capabilities.contains(.calendar) {
-            let rides = upcomingRides(indoorOnly: provider.providerID == .zwift)
-            let workouts = rides.map { PlannedWorkout(session: $0.0, template: $0.1, ftp: ftp) }
+        for provider in workoutPushDestinations {
+            let workouts = upcomingWorkouts(for: provider.providerID)
             guard !workouts.isEmpty else { continue }
-            do {
-                let results = try await provider.send(workouts)
-                let sent = results.filter { $0.status == .sent }.count
-                lastDelivery[provider.providerID] = .now
+            if let sent = await deliver(workouts, upcoming: workouts, to: provider) {
                 message = "Sent \(sent) \(sent == 1 ? "workout" : "workouts") to \(provider.providerID.name)."
-            } catch {
-                message = "\(provider.providerID.name): \(error.localizedDescription)"
             }
         }
         calendarPushed = [:]
         await syncCalendars()
         syncZwiftFolder()
+    }
+
+    /// After a replan: each connected destination gets only the coming rides it hasn't had in this form. Quiet, as it
+    /// runs after every plan change; the card's "last sent" shows it went.
+    func sendChangedWorkouts() async {
+        for provider in workoutPushDestinations {
+            let upcoming = upcomingWorkouts(for: provider.providerID)
+            let changed = deliveries.changed(upcoming, for: provider.providerID)
+            guard !changed.isEmpty else { continue }
+            _ = await deliver(changed, upcoming: upcoming, to: provider)
+        }
+    }
+
+    /// Destinations that take workouts one by one (Garmin, Zwift), not as a calendar.
+    private var workoutPushDestinations: [ProviderConnection] {
+        providers.filter { $0.status.isConnected && $0.capabilities.contains(.workouts) && !$0.capabilities.contains(.calendar) }
+    }
+
+    private func upcomingWorkouts(for id: ProviderID) -> [PlannedWorkout] {
+        let ftp = training.ftp
+        return upcomingRides(indoorOnly: id == .zwift).map { PlannedWorkout(session: $0.0, template: $0.1, ftp: ftp) }
+    }
+
+    /// Sends and records; the number sent, or nil when it failed.
+    private func deliver(_ workouts: [PlannedWorkout], upcoming: [PlannedWorkout], to provider: ProviderConnection) async -> Int? {
+        do {
+            let results = try await provider.send(workouts)
+            deliveries.record(workouts, results: results, upcoming: upcoming, for: provider.providerID)
+            saveDeliveries()
+            lastDelivery[provider.providerID] = .now
+            return results.filter { $0.status == .sent }.count
+        } catch {
+            message = "\(provider.providerID.name): \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    private func saveDeliveries() {
+        defaults?.set(try? JSONEncoder().encode(deliveries), forKey: Self.deliveriesKey)
     }
 
     /// Without Zwift partner access the Mac keeps .zwo files in Zwift's workouts folder in step with the plan.

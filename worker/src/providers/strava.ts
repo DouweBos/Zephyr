@@ -132,7 +132,7 @@ async function handleEvent(env: Env, event: Record<string, unknown>): Promise<vo
 export const strava: Provider = {
   id: "strava",
   name: "Strava",
-  capabilities: ["activities", "webhooks"],
+  capabilities: ["activities", "webhooks", "uploads"],
   pkce: false,
 
   configured: (env) => Boolean(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET),
@@ -143,7 +143,7 @@ export const strava: Provider = {
       redirect_uri: redirectUri,
       response_type: "code",
       approval_prompt: "auto",
-      scope: "read,activity:read_all",
+      scope: "read,activity:read_all,activity:write",
       state,
     });
     return `${AUTHORIZE_URL}?${q}`;
@@ -168,6 +168,28 @@ export const strava: Provider = {
       refresh_token: token.refreshToken,
     });
     return tokenFrom(body, token);
+  },
+
+  /**
+   * Strava processes uploads after answering, and spots a duplicate then, so a retried file never doubles a ride.
+   * A token without activity:write (connected before Zephyr asked for it) is refused for good: reconnecting fixes it.
+   */
+  async uploadRide(_env, token, activityId, fit) {
+    const form = new FormData();
+    form.append("file", new Blob([fit], { type: "application/vnd.ant.fit" }), `${activityId}.fit`);
+    form.append("data_type", "fit");
+    form.append("external_id", `zephyr-${activityId}`);
+    const res = await fetch(`${API}/uploads`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token.accessToken}`, accept: "application/json" },
+      body: form,
+    });
+    if (res.ok) {
+      const body = (await res.json().catch(() => null)) as unknown;
+      return { externalId: isRecord(body) && body.id_str !== undefined ? String(body.id_str) : null, permanent: false };
+    }
+    if ([400, 401, 403, 415, 422].includes(res.status)) return { externalId: null, permanent: true };
+    throw new HttpError("provider_error", `strava upload ${res.status}`);
   },
 
   async deauthorize(_env, token) {

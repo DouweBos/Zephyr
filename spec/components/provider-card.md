@@ -13,7 +13,7 @@ Status: observed
 1. The service's symbol in an accent tile, its name, and its status line under it.
 2. Connect (prominent), Disconnect (destructive), or a spinner while connecting.
 3. What it does, in a sentence.
-4. Capability chips ("Imports activities", "Sends workouts", "Uploads rides", "Plan on its calendar", …), stacking when they don't fit across.
+4. Capability chips ("Imports activities", "Sends workouts", "Uploads rides" on Strava and intervals.icu, "Plan on its calendar", …), stacking when they don't fit across.
 5. Connected to a service with a calendar: a toggle "Keep my plan on the intervals.icu calendar" with a line under it.
 6. When workouts were last sent, if they were.
 

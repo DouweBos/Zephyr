@@ -181,6 +181,12 @@ public final class ZephyrAPI: Sendable {
                           body: Body(from: ISO8601.day(from), to: ISO8601.day(to), workouts: workouts))
   }
 
+  /// Uploads the rider's stored Zephyr rides from the last `days` to a provider that takes rides.
+  public func backfillRides(_ provider: ProviderID, days: Int) async throws -> RideBackfillResult {
+    struct Body: Encodable { var days: Int }
+    return try await send("POST", "v1/providers/\(provider.rawValue)/backfill", body: Body(days: days))
+  }
+
   // MARK: - Plumbing
 
   private func get<T: Decodable>(_ path: String, authenticated: Bool = true) async throws -> T {

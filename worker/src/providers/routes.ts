@@ -175,29 +175,75 @@ export async function syncCalendar(ctx: Ctx): Promise<Response> {
   return json(await p.syncCalendar(ctx.env, token, { from, to }, workouts));
 }
 
+/** Marks a ride as taken by a provider, so a retry or a backfill never sends it there twice. */
+const UPLOADED_TTL_S = 120 * 86_400;
+function uploadedKey(provider: string, userId: string, activityId: string): string {
+  return `ride-upload:${provider}:${userId}:${activityId}`;
+}
+
+/** One provider's try at one ride: "sent", "rejected" (refused for good), "already" or "failed" (worth a retry). */
+async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuffer): Promise<string | null> {
+  if (!p.uploadRide) return null;
+  if (await ctx.env.KV.get(uploadedKey(p.id, ctx.userId, activityId))) return "already";
+  let token;
+  try {
+    token = await validToken(ctx.env, p, ctx.userId, ctx.now);
+  } catch (err) {
+    console.warn(`${p.id} token refresh`, err);
+    return "failed";
+  }
+  if (!token) return null;
+  try {
+    const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit);
+    if (permanent) console.warn(`${p.id} refused ride ${activityId}`);
+    await ctx.env.KV.put(uploadedKey(p.id, ctx.userId, activityId), permanent ? "rejected" : "sent", { expirationTtl: UPLOADED_TTL_S });
+    return permanent ? "rejected" : "sent";
+  } catch (err) {
+    console.warn(`${p.id} ride upload`, err);
+    return "failed";
+  }
+}
+
 /**
  * Hands a stored FIT to every connected provider that takes finished rides. Throws (so the app keeps the file and
- * retries) only when a provider might take it later; a refusal for good is logged and passed over.
+ * retries) only when a provider might take it later; one that already has it isn't sent it again on the retry.
  */
 export async function forwardRide(ctx: Ctx, activityId: string, fit: ArrayBuffer): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  let retry = false;
   for (const p of PROVIDERS) {
-    if (!p.uploadRide) continue;
-    const token = await getTokens(ctx.env, p.id, ctx.userId);
-    if (!token) continue;
-    try {
-      const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit);
-      if (permanent) console.warn(`${p.id} refused ride ${activityId}`);
-      out[p.id] = permanent ? "rejected" : "sent";
-    } catch (err) {
-      console.warn(`${p.id} ride upload`, err);
-      out[p.id] = "failed";
-      retry = true;
-    }
+    const result = await uploadTo(ctx, p, activityId, fit);
+    if (result) out[p.id] = result === "already" ? "sent" : result;
   }
-  if (retry) throw new HttpError("provider_error", "ride upload failed");
+  if (Object.values(out).includes("failed")) throw new HttpError("provider_error", "ride upload failed");
   return out;
+}
+
+/** At most this many days and rides go up in one backfill. */
+export const MAX_BACKFILL_DAYS = 90;
+export const MAX_BACKFILL_RIDES = 120;
+
+/** Uploads the rider's stored Zephyr rides from the last `days` to one provider, as offered once on connecting. */
+export async function backfillRides(ctx: Ctx): Promise<Response> {
+  const p = provider(ctx);
+  if (!p.uploadRide) throw new HttpError("not_found");
+  const body = (await readJson(ctx.request)) as { days?: unknown };
+  const days = typeof body.days === "number" ? Math.floor(body.days) : NaN;
+  if (!(days >= 1 && days <= MAX_BACKFILL_DAYS)) throw new HttpError("bad_request");
+  await connectedToken(ctx, p);
+  const since = new Date(ctx.now - days * 86_400_000).toISOString();
+  const rows = await ctx.env.DB.prepare(
+    "SELECT id, fit_key FROM completed_workouts WHERE user_id = ? AND deleted = 0 AND fit_key IS NOT NULL AND started_at >= ? ORDER BY started_at LIMIT ?",
+  )
+    .bind(ctx.userId, since, MAX_BACKFILL_RIDES)
+    .all<{ id: string; fit_key: string }>();
+  const counts = { sent: 0, already: 0, rejected: 0, failed: 0 };
+  for (const row of rows.results ?? []) {
+    const object = await ctx.env.FIT.get(row.fit_key);
+    if (!object) continue;
+    const result = await uploadTo(ctx, p, row.id, await object.arrayBuffer());
+    if (result && result in counts) counts[result as keyof typeof counts] += 1;
+  }
+  return json({ rides: (rows.results ?? []).length, ...counts });
 }
 
 export async function webhook(ctx: Ctx): Promise<Response> {

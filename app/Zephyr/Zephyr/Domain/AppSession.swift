@@ -239,6 +239,7 @@ final class AppSession {
             guard !Task.isCancelled, let self else { return }
             await account.sync(training)
             await connections.syncCalendars()
+            await connections.sendChangedWorkouts()
         }
     }
 
@@ -260,11 +261,13 @@ final class AppSession {
         await keepDestinationsInStep()
     }
 
-    /// The Zwift folder and opted-in calendars follow the plan after anything that may have changed it.
+    /// The Zwift folder, opted-in calendars and connected workout destinations follow the plan after anything that may
+    /// have changed it.
     private func keepDestinationsInStep() async {
         guard isSignedIn else { return }
         connections.syncZwiftFolder()
         await connections.syncCalendars()
+        await connections.sendChangedWorkouts()
     }
 
     // swiftlint:disable:next cyclomatic_complexity

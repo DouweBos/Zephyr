@@ -51,7 +51,20 @@ struct ConnectionsContent: View {
         .background(Theme.background)
         .navigationTitle("Connections")
         .task { await connections.refreshStatuses() }
+        .alert(pastRidesTitle, isPresented: Binding(get: { connections.pastRidesOffer != nil }, set: { if !$0 { connections.declinePastRides() } })) {
+            Button("Upload rides") { Task { await connections.uploadPastRides(); report() } }
+            Button("Not now", role: .cancel) { connections.declinePastRides() }
+        } message: {
+            Text(Self.pastRidesMessage)
+        }
     }
+
+    private var pastRidesTitle: String {
+        "Upload your last \(ConnectionsStore.pastRidesDays) days to \(connections.pastRidesOffer?.name ?? "it")?"
+    }
+
+    static let pastRidesMessage = "Your rides recorded in Zephyr from the last \(ConnectionsStore.pastRidesDays) days go up once, so its "
+        + "fitness chart starts with them. Rides from now on go up after each ride either way. Asked only this once."
 
     private var actions: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -62,6 +75,9 @@ struct ConnectionsContent: View {
                 .disabled(connections.isImporting)
                 Button { app.perform(.sendWorkouts) } label: {
                     Label("Send the next 7 days", systemImage: "paperplane")
+                }
+                if connections.isUploadingPastRides {
+                    ProgressView().controlSize(.small).accessibilityLabel("Uploading past rides")
                 }
             }
             .buttonStyle(.bordered)

@@ -29,6 +29,12 @@ export class MemoryR2 {
   async get(key: string) {
     const obj = this.objects.get(key);
     if (!obj) return null;
-    return { key, body: new Blob([obj.bytes]).stream(), size: obj.bytes.length };
+    const bytes = obj.bytes;
+    return {
+      key,
+      body: new Blob([bytes]).stream(),
+      size: bytes.length,
+      arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    };
   }
 }

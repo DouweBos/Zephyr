@@ -7,10 +7,10 @@ import ZephyrKit
 /// intervals.icu: rides go up through the Worker; the coming week goes on its calendar only when the rider opts in.
 @MainActor
 struct IntervalsConnectionTests {
-    private func store(defaults: UserDefaults? = nil) -> (ConnectionsStore, MockConnection) {
+    private func store(defaults: UserDefaults? = nil, connected: Bool = true) -> (ConnectionsStore, MockConnection) {
         let training = TrainingStore(store: MemoryLocalStore(LocalSnapshot(
             profile: Fixtures.athlete, onboarded: true, plan: nil, activities: Fixtures.activities(), changes: [:])))
-        let intervals = MockConnection(.intervals)
+        let intervals = MockConnection(.intervals, connected: connected)
         let providers: [ProviderConnection] = [MockConnection(.garmin), intervals]
         return (ConnectionsStore(providers: providers, training: training, defaults: defaults), intervals)
     }
@@ -28,6 +28,48 @@ struct IntervalsConnectionTests {
         #expect(Set(intervals.calendar.keys) == Set(inWindow.map(\.0.id)))
         #expect(connections.lastCalendarSync[.intervals] != nil)
         #expect(connections.message?.hasPrefix("Put ") == true)
+    }
+
+    @Test func keepMyPlanStartsOffOnceConnected() async throws {
+        let (connections, intervals) = store(connected: false)
+        let url = try #require(await connections.authorizationURL(for: .intervals))
+        await connections.handleCallback(url)
+        #expect(intervals.status.isConnected)
+        #expect(!connections.pushesPlan(to: .intervals))
+        await connections.sendUpcomingWorkouts()
+        #expect(intervals.calendar.isEmpty)
+    }
+
+    @Test func connectingOffersTheLast90DaysOfRidesOnce() async throws {
+        let suite = "zephyr-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (connections, intervals) = store(defaults: defaults, connected: false)
+        let url = try #require(await connections.authorizationURL(for: .intervals))
+        await connections.handleCallback(url)
+        #expect(connections.pastRidesOffer == .intervals)
+        await connections.uploadPastRides()
+        #expect(intervals.backfills == [90])
+        #expect(connections.pastRidesOffer == nil)
+        #expect(connections.message == "Sent 12 rides from the last 90 days to intervals.icu.")
+
+        // Reconnecting, or the same rider on a relaunch, isn't asked again.
+        await connections.disconnect(.intervals)
+        await connections.handleCallback(url)
+        #expect(connections.pastRidesOffer == nil)
+        let (again, _) = store(defaults: defaults, connected: false)
+        await again.handleCallback(url)
+        #expect(again.pastRidesOffer == nil)
+    }
+
+    @Test func notNowSendsNothing() async throws {
+        let (connections, intervals) = store(connected: false)
+        await connections.handleCallback(try #require(await connections.authorizationURL(for: .intervals)))
+        connections.declinePastRides()
+        #expect(connections.pastRidesOffer == nil && intervals.backfills.isEmpty)
+        let (garminOnly, _) = store()
+        await garminOnly.handleCallback(try #require(await garminOnly.authorizationURL(for: .garmin)))
+        #expect(garminOnly.pastRidesOffer == nil, "only intervals.icu is offered past rides")
     }
 
     @Test func turningItOffTakesZephyrsWorkoutsBackOff() async {

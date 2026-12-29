@@ -29,7 +29,7 @@ describe("provider OAuth flow", () => {
     expect(auth.status).toBe(200);
     const url = new URL(auth.json.url);
     expect(url.origin + url.pathname).toBe("https://www.strava.com/oauth/authorize");
-    expect(url.searchParams.get("scope")).toBe("read,activity:read_all");
+    expect(url.searchParams.get("scope")).toBe("read,activity:read_all,activity:write");
     expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:8787/oauth/strava/callback");
     const state = url.searchParams.get("state")!;
     const stored = svc.kv.data.get(`oauth-state:${state}`)!;
