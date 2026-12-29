@@ -165,7 +165,7 @@ final class Riders {
         roster.activate(next?.id)
         save()
         showsPicker = allowsSeveral && roster.riders.count > 1
-        replaceSession(with: next)
+        replaceSession(with: next, keepSensors: false)
     }
 
     /// A sign-in left another account active: a rider added (or, on iPhone, the one rider replaced).
@@ -180,13 +180,15 @@ final class Riders {
         if let rider = roster.rider(id) { await switchTo(rider) }
     }
 
-    private func replaceSession(with rider: Rider?) {
+    /// `keepSensors` is false when the outgoing rider signed out: nothing of theirs is written again.
+    private func replaceSession(with rider: Rider?, keepSensors: Bool = true) {
         refreshSignedIn()
         let previous = session
         previous.rideRemoteClient.stop()
         previous.stopHostingRideRemote()
         session = makeSession(rider)
         wire(session)
+        session.takeOverSensors(from: previous, keep: keepSensors && previous.rider != nil)
         // The next session's start comes from the view; reading the session now shows the right shell at once.
         if launched { session.account.readSession() }
     }

@@ -46,6 +46,7 @@ Status: observed
 - [Mac] Given Add rider, when another account signs in, then it joins the riders, Zephyr switches to it and the other riders stay signed in. test `RidersTests.swift#addingARiderSignsThemInAndSwitchesToThem`
 - [Mac] [iPhone] Given a rider signs out, when sign-out finishes, then their folder and settings are removed from the device, they leave the riders, and the next rider (or Who's riding?, with several left) follows; the others stay signed in. test `RidersTests.swift#signingOutRemovesTheRidersDataFromTheMac`
 - [Mac] Given a ride interrupted for one rider, when another rider rides, then it isn't offered to them; back on the first rider, it is. test `RidersTests.swift#anInterruptedRideOffersItselfOnlyToItsRider`
+- [Mac] Given a rider's own heart-rate strap, power meter and cadence sensor connected, when another rider takes the Mac, then they let go and the trainer stays; switching back connects them again; a rider with "Use any connected sensors" on keeps whatever is connected. test `RidersTests.swift#eachRidersOwnSensorsComeAndGoWithThemAndTheTrainerStays`, preview `Rider sensors`
 - [Mac] Given sign-in with several sessions allowed, when riders sign in one after another, then each keeps their own session and token; with only one session allowed, a new sign-in replaces the active rider's session, whose data stays on the Mac until they sign in again. test `RiderRosterTests.swift#mockAccountsSignInBesideEachOtherWithTheirOwnTokens`, test `RiderRosterTests.swift#withOneAccountAllowedASignInReplacesTheActiveOne`
 - [Mac] Given rider ids from sign-in, when they name folders and settings suites, then only letters, digits, `-` and `_` are kept. test `RiderRosterTests.swift#storageKeysAreSafeFolderNames`
 
@@ -83,5 +84,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Domain/Riders.swift`, `app/Zephyr/Zephyr/Views/RidersRoot.swift`, `app/Zephyr/Zephyr/Components/RiderViews.swift`, `app/Zephyr/Zephyr/Utilities/RiderStorage.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Factories.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Account/RiderRoster.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
+- Mac: `app/Zephyr/Zephyr/Domain/Riders.swift`, `app/Zephyr/Zephyr/Views/RidersRoot.swift`, `app/Zephyr/Zephyr/Components/RiderViews.swift`, `app/Zephyr/Zephyr/Utilities/RiderStorage.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Factories.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Sensors.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Account/RiderRoster.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
 - iPhone: `app/Zephyr/Zephyr/Domain/Riders.swift`, `app/Zephyr/Zephyr/Utilities/RiderStorage.swift`

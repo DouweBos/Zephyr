@@ -130,6 +130,12 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
         state = .idle
     }
 
+    func disconnect(_ device: TrainerDevice) {
+        wanted.removeAll { $0.id == device.id }
+        guard let peripheral = peripherals[device.id] else { return }
+        central?.cancelPeripheralConnection(peripheral)
+    }
+
     func setTargetPower(_ watts: Int?) {
         pendingTarget = watts
         pendingGrade = nil

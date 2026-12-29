@@ -139,4 +139,27 @@ struct RidersTests {
         await riders.session.offerUnfinishedRide()
         #expect(riders.session.unfinishedRide != nil)
     }
+
+    @Test func eachRidersOwnSensorsComeAndGoWithThemAndTheTrainerStays() async throws {
+        let riders = riders()
+        let trainer = try #require(riders.device.trainer as? MockTrainer)
+        trainer.connect(MockTrainer.kickr)
+        trainer.connect(MockTrainer.powerMeter)
+        trainer.connect(MockTrainer.cadence)
+        let sam = try #require(riders.riders.first), alex = try #require(riders.riders.last)
+
+        await riders.switchTo(alex)
+        #expect(trainer.connectedPowerMeter == nil && trainer.connectedCadence == nil, "Sam's sensors let go")
+        #expect(trainer.state == .connected(MockTrainer.kickr.name), "the Mac's trainer stays")
+
+        await riders.switchTo(sam)
+        #expect(trainer.connectedPowerMeter == MockTrainer.powerMeter.name && trainer.connectedCadence == MockTrainer.cadence.name)
+
+        await riders.switchTo(alex)
+        riders.session.setSharesSensors(true)
+        trainer.connect(MockTrainer.powerMeter)
+        await riders.switchTo(sam)
+        await riders.switchTo(alex)
+        #expect(trainer.connectedPowerMeter != nil, "Alex rides with any sensors connected")
+    }
 }

@@ -4,7 +4,7 @@ Finding and connecting a smart trainer (FTMS), a power meter, a cadence sensor a
 
 **Level:** component<br>
 **Leads:** both<br>
-**Used by:** [Indoor ride](../composites/indoor-ride.md), [Settings and onboarding](../composites/settings-onboarding.md)
+**Used by:** [Indoor ride](../composites/indoor-ride.md), [Settings and onboarding](../composites/settings-onboarding.md), [Riders on one Mac](../composites/riders.md)
 
 ## Anatomy
 
@@ -16,6 +16,7 @@ Status: observed
 4. With a power meter paired beside the trainer: "Use the power meter for ride power" and a line on what it does, with power match's current correction. (observed)
 5. Found devices: an icon for the kind, the name with its kind (Smart trainer, Power meter, Cadence sensor, Heart rate), Connect or a check.
 6. Search for devices, and Disconnect once connected.
+7. On a Mac several riders share, under it on the Trainer and sensors page: "Use any connected sensors", off unless the rider turns it on, saying their own strap, power meter and cadence sensor connect when they ride and the trainer and shifters are the Mac's. (observed)
 
 ## States
 
@@ -28,6 +29,7 @@ Status: observed
 | Connected | Trainer name, "ERG ready" and the heart-rate source, the roles |
 | Power meter alone | The power meter's name as the title; Trainer "None, so no ERG", Power the meter |
 | Bluetooth off | "Bluetooth is off" and how to fix it |
+| Another rider takes the Mac | The previous rider's strap, power meter and cadence sensor let go (unless this rider uses any); this rider's own connect again; the trainer stays (observed) |
 
 | Role | Filled by |
 | ---- | --------- |
@@ -51,7 +53,8 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given found devices, when the user taps one, then it connects in its role: an FTMS device is the trainer (most also offer Cycling Power), a Cycling Power device the power meter, a CSC device the cadence sensor, a strap supplies heart rate. preview `Trainer pairing, sensors`
-- [Mac] [iPhone] Given a power meter beside the trainer, when the user turns off "Use the power meter for ride power", then the trainer's power is recorded and ERG targets go back to the workout's, and the choice is kept for the next ride. test `SensorRideTests.swift#powerMatchHoldsThePowerMeterOnTheErgTarget` (observed)
+- [Mac] [iPhone] Given a power meter beside the trainer, when the user turns off "Use the power meter for ride power", then the trainer's power is recorded and ERG targets go back to the workout's, and the choice is kept for the rider's next ride. test `SensorRideTests.swift#powerMatchHoldsThePowerMeterOnTheErgTarget` (observed)
+- [Mac] Given a Mac several riders share, when another rider takes it, then the previous rider's own sensors let go and this rider's connect again, unless this rider turned on "Use any connected sensors". test `RidersTests.swift#eachRidersOwnSensorsComeAndGoWithThemAndTheTrainerStays`, preview `Rider sensors` (observed)
 
 ## Platform notes
 

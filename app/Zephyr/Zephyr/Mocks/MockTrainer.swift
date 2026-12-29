@@ -132,6 +132,19 @@ final class MockTrainer: TrainerControlling {
         sensors = RideSensors(usesPowerMeter: sensors.usesPowerMeter)
     }
 
+    func disconnect(_ device: TrainerDevice) {
+        switch device.kind {
+        case .trainer: disconnect()
+        case .heartRate: connectedHeartRate = nil
+        case .powerMeter:
+            connectedPowerMeter = nil
+            sensors.forget(.powerMeter)
+        case .cadence:
+            connectedCadence = nil
+            sensors.forget(.cadenceSensor)
+        }
+    }
+
     func setTargetPower(_ watts: Int?) {
         let changed = watts != target || grade != nil
         target = watts

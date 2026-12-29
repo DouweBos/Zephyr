@@ -62,6 +62,8 @@ protocol TrainerControlling: AnyObject {
     func stopScan()
     func connect(_ device: TrainerDevice)
     func disconnect()
+    /// Lets go of one device, as a rider's own sensors go when another rider takes the Mac.
+    func disconnect(_ device: TrainerDevice)
     /// The trainer and sensors connected now, so a resumed ride can find them again.
     var connectedDevices: [TrainerDevice] { get }
     /// Connects these devices again as soon as they're seen: a ride resumed after the app closed.
