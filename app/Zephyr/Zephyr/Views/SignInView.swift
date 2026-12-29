@@ -1,7 +1,7 @@
 // Views/SignInView.swift
 // Zephyr
 //
-// Sign in with Apple, Google or an emailed code, through Clerk on clerk.houwert.dev.
+// Sign in with Apple, Google, an emailed code or a username, through Clerk on clerk.houwert.dev.
 
 import AuthenticationServices
 import SwiftUI
@@ -11,31 +11,43 @@ struct SignInView: View {
     @Environment(AppSession.self) private var app
     @Environment(\.dismiss) private var dismiss
     var embedded = false
+    var method: SignInMethod = .emailCode
+    var creatingAccount = false
 
     var body: some View {
         if embedded {
-            SignInForm(onDone: {})
+            SignInForm(onDone: {}, method: method, creatingAccount: creatingAccount)
         } else {
             NavigationStack {
-                SignInForm(onDone: { dismiss() })
-                    .padding(Theme.Spacing.xl)
-                    .frame(maxWidth: 440)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.background)
+                ScrollView {
+                    SignInForm(onDone: { dismiss() }, method: method, creatingAccount: creatingAccount)
+                        .padding(Theme.Spacing.xl)
+                        .frame(maxWidth: 440)
+                        .frame(maxWidth: .infinity)
+                }
+                .background(Theme.background)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Not now") { dismiss() } }
                     }
             }
             #if os(macOS)
-            .frame(width: 460, height: 520)
+            .frame(width: 460, height: 600)
             #endif
         }
     }
 }
 
+enum SignInMethod: String, CaseIterable, Identifiable {
+    case emailCode, username
+    var id: Self { self }
+    var title: String { self == .emailCode ? "Email code" : "Username" }
+}
+
 struct SignInForm: View {
     @Environment(AppSession.self) private var app
     let onDone: () -> Void
+    @State var method: SignInMethod = .emailCode
+    var creatingAccount = false
     @State private var email = ""
     @State private var code = ""
 
@@ -60,6 +72,8 @@ struct SignInForm: View {
                 Button("Done", action: onDone).buttonStyle(.borderedProminent)
             } else if account.awaitingEmailCode {
                 codeEntry
+            } else if account.awaitingResetCode {
+                PasswordResetEntry()
             } else {
                 providers
             }
@@ -104,6 +118,21 @@ struct SignInForm: View {
                 Text("or").font(.caption).foregroundStyle(Theme.textSecondary)
                 Rectangle().fill(Theme.border).frame(height: 1)
             }
+            Picker("Sign in with", selection: $method) {
+                ForEach(SignInMethod.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .onChange(of: method) { account.clearError() }
+            switch method {
+            case .emailCode: emailCode
+            case .username: UsernameSignInFields(creating: creatingAccount)
+            }
+        }
+    }
+
+    private var emailCode: some View {
+        VStack(spacing: Theme.Spacing.md) {
             TextField("Email", text: $email)
                 .textContentType(.emailAddress)
                 #if os(iOS)
@@ -144,7 +173,7 @@ struct SignInForm: View {
 
     private var codeEntry: some View {
         VStack(spacing: Theme.Spacing.md) {
-            Text("Enter the code sent to \(email).").font(.subheadline)
+            Text("Enter the code sent to \(account.codeSentTo ?? email).").font(.subheadline)
             TextField("Code", text: $code)
                 .textContentType(.oneTimeCode)
                 .textFieldStyle(.roundedBorder)
@@ -163,4 +192,12 @@ struct SignInForm: View {
 
 #Preview("Sign in") {
     SignInView().environment(AppSession.mock(signedIn: false))
+}
+
+#Preview("Sign in with a username") {
+    SignInView(method: .username).environment(AppSession.mock(signedIn: false))
+}
+
+#Preview("Create a username account") {
+    SignInView(method: .username, creatingAccount: true).environment(AppSession.mock(signedIn: false))
 }

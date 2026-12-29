@@ -24,6 +24,52 @@ struct SettingsTests {
         #expect(app.account.error != nil)
     }
 
+    @Test func usernameAndPasswordSignIn() async {
+        let app = AppSession.mock(signedIn: false)
+        await app.account.signIn(username: "alex", password: MockAccountAuth.fixturePassword)
+        #expect(app.account.isSignedIn)
+        #expect(app.account.profile?.username == "alex")
+        #expect(app.account.error == nil)
+    }
+
+    @Test func wrongPasswordShowsAnError() async {
+        let app = AppSession.mock(signedIn: false)
+        await app.account.signIn(username: "alex", password: "wrong")
+        #expect(!app.account.isSignedIn)
+        #expect(app.account.error == AccountAuthError.wrongPassword.errorDescription)
+    }
+
+    @Test func creatingAUsernameAccountSignsIn() async {
+        let app = AppSession.mock(signedIn: false)
+        await app.account.signUp(username: "newrider", password: "long-enough", email: " ")
+        #expect(app.account.isSignedIn)
+        #expect(app.account.profile?.displayName == "newrider")
+
+        let withEmail = AppSession.mock(signedIn: false)
+        await withEmail.account.signUp(username: "mailrider", password: "long-enough", email: "mail@example.com")
+        #expect(withEmail.account.awaitingEmailCode && withEmail.account.codeSentTo == "mail@example.com")
+        await withEmail.account.verifyEmailCode(MockAccountAuth.emailCode)
+        #expect(withEmail.account.isSignedIn && withEmail.account.profile?.email == "mail@example.com")
+    }
+
+    @Test func aTakenUsernameShowsAnError() async {
+        let app = AppSession.mock(signedIn: false)
+        await app.account.signUp(username: "sam", password: "long-enough", email: "")
+        #expect(!app.account.isSignedIn)
+        #expect(app.account.error == AccountAuthError.usernameTaken.errorDescription)
+    }
+
+    @Test func passwordResetSignsIn() async {
+        let app = AppSession.mock(signedIn: false)
+        await app.account.sendPasswordResetCode(username: "kit")
+        #expect(!app.account.awaitingResetCode)
+        #expect(app.account.error == AccountAuthError.noEmailForReset.errorDescription)
+        await app.account.sendPasswordResetCode(username: "sam")
+        #expect(app.account.awaitingResetCode && app.account.error == nil)
+        await app.account.resetPassword(code: MockAccountAuth.emailCode, newPassword: "brand-new-pass")
+        #expect(app.account.isSignedIn && !app.account.awaitingResetCode)
+    }
+
     @Test func signOutEndsTheSession() async {
         let app = AppSession.mock(signedIn: true)
         await app.account.load()

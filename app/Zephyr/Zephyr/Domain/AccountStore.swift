@@ -1,7 +1,7 @@
 // Domain/AccountStore.swift
 // Zephyr
 //
-// Sign-in (Apple, Google, email code) through any AccountAuthenticating, and the sync it unlocks.
+// Sign-in (Apple, Google, email code, username) through any AccountAuthenticating, and the sync it unlocks.
 
 import Foundation
 import Observation
@@ -16,6 +16,9 @@ final class AccountStore {
     private(set) var profile: AccountProfile?
     private(set) var error: String?
     private(set) var awaitingEmailCode = false
+    /// Where the awaited code went: the address typed to sign in, or a new username account's email.
+    private(set) var codeSentTo: String?
+    private(set) var awaitingResetCode = false
     private(set) var signingInWith: AccountSignInProvider?
     private(set) var lastSync: Date?
     private(set) var isSyncing = false
@@ -99,7 +102,7 @@ final class AccountStore {
             switch provider {
             case .apple: try await self.auth.signInWithApple(idToken: appleIDToken)
             case .google: try await self.auth.signInWithGoogle()
-            case .email: break
+            case .email, .username: break
             }
         }
     }
@@ -107,8 +110,46 @@ final class AccountStore {
     func sendEmailCode(_ email: String) async {
         await run(.email, keepSignedOut: true) {
             try await self.auth.sendEmailCode(email)
+            self.codeSentTo = email
             self.awaitingEmailCode = true
         }
+    }
+
+    func signIn(username: String, password: String) async {
+        await run(.username) { try await self.auth.signIn(username: username, password: password) }
+    }
+
+    /// With an email the new account waits for its code, shown as the usual code entry.
+    func signUp(username: String, password: String, email: String) async {
+        let email = email.trimmingCharacters(in: .whitespaces)
+        await run(.username) {
+            let step = try await self.auth.signUp(username: username, password: password, email: email.isEmpty ? nil : email)
+            if step == .verifyEmail {
+                self.codeSentTo = email
+                self.awaitingEmailCode = true
+            }
+        }
+    }
+
+    func sendPasswordResetCode(username: String) async {
+        await run(.username) {
+            try await self.auth.sendPasswordResetCode(username: username)
+            self.awaitingResetCode = true
+        }
+    }
+
+    func resetPassword(code: String, newPassword: String) async {
+        await run(.username) {
+            try await self.auth.resetPassword(code: code, newPassword: newPassword)
+            self.awaitingResetCode = false
+        }
+    }
+
+    func clearError() { error = nil }
+
+    func cancelPasswordReset() {
+        awaitingResetCode = false
+        error = nil
     }
 
     func verifyEmailCode(_ code: String) async {

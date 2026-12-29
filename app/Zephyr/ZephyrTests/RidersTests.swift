@@ -105,6 +105,17 @@ struct RidersTests {
         #expect(riders.isSignedIn(riders.riders[0]), "Sam stays signed in beside Alex")
     }
 
+    @Test func aUsernameAccountIsARiderLikeAnyOther() async throws {
+        let riders = riders(1)
+        riders.addRider()
+        await riders.session.account.signUp(username: "newrider", password: "long-enough", email: "")
+        #expect(riders.riders.map(\.id) == ["mock-sam", "mock-user-newrider"])
+        #expect(riders.active?.id == "mock-user-newrider" && riders.session.isSignedIn)
+        #expect(riders.active?.profile.displayName == "newrider")
+        #expect(riders.isSignedIn(riders.riders[0]), "Sam stays signed in beside the new rider")
+        #expect(try await riders.session.account.auth.token(for: "mock-user-newrider") == "mock-token-mock-user-newrider")
+    }
+
     @Test func signingOutRemovesTheRidersDataFromTheMac() async throws {
         let root = scratch()
         defer { try? FileManager.default.removeItem(at: root) }

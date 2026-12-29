@@ -4,13 +4,14 @@ import Foundation
 import ZephyrKit
 
 /// Clerk behind `AccountAuthenticating`: Sign in with Apple (native on iPhone, web on the Mac), Google in a web
-/// authentication session, and an emailed code. The publishable key comes from the Worker's /v1/config (or the
+/// authentication session, an emailed code, and a username with a password. The publishable key comes from the Worker's /v1/config (or the
 /// xcconfig), so nothing is baked in.
 @MainActor
 public final class ClerkAccountAuth: AccountAuthenticating {
   private var configuredKey: String?
   private var pendingSignIn: SignIn?
   private var pendingSignUp: SignUp?
+  private var pendingReset: SignIn?
 
   public init() {}
 
@@ -60,7 +61,7 @@ public final class ClerkAccountAuth: AccountAuthenticating {
 
   private static func profile(of user: User) -> AccountProfile {
     AccountProfile(firstName: user.firstName, lastName: user.lastName, email: user.primaryEmailAddress?.emailAddress,
-                   imageURL: user.hasImage ? URL(string: user.imageUrl) : nil)
+                   username: user.username, imageURL: user.hasImage ? URL(string: user.imageUrl) : nil)
   }
 
   public func signInWithApple(idToken: String?) async throws {
@@ -119,6 +120,80 @@ public final class ClerkAccountAuth: AccountAuthenticating {
     pendingSignUp = nil
     try await requireSession()
   }
+
+  public func signIn(username: String, password: String) async throws {
+    try requireConfigured()
+    try await makeRoomForAnotherAccount()
+    try await mappingErrors {
+      _ = try await Clerk.shared.auth.signInWithPassword(identifier: Self.trimmed(username), password: password)
+    }
+    try await requireSession()
+  }
+
+  public func signUp(username: String, password: String, email: String?) async throws -> UsernameSignUpStep {
+    try requireConfigured()
+    try await makeRoomForAnotherAccount()
+    pendingSignIn = nil
+    pendingSignUp = nil
+    let address = email.map(Self.trimmed).flatMap { $0.isEmpty ? nil : $0 }
+    return try await mappingErrors {
+      let signUp = try await Clerk.shared.auth.signUp(emailAddress: address, password: password, username: Self.trimmed(username))
+      if signUp.status == .complete {
+        try await requireSession()
+        return .signedIn
+      }
+      if signUp.missingFields.contains(.emailAddress) { throw AccountAuthError.emailRequired }
+      guard address != nil, signUp.unverifiedFields.contains(.emailAddress) else { throw ZephyrAuthError.incomplete }
+      pendingSignUp = try await signUp.sendEmailCode()
+      return .verifyEmail
+    }
+  }
+
+  /// Clerk resets through a code to the account's email; a username-only account has no way back in by password.
+  public func sendPasswordResetCode(username: String) async throws {
+    try requireConfigured()
+    try await makeRoomForAnotherAccount()
+    pendingReset = nil
+    try await mappingErrors {
+      let signIn = try await Clerk.shared.auth.signIn(Self.trimmed(username))
+      guard signIn.supportedFirstFactors?.contains(where: { $0.strategy == .resetPasswordEmailCode }) == true else {
+        throw AccountAuthError.noEmailForReset
+      }
+      pendingReset = try await signIn.sendResetPasswordEmailCode()
+    }
+  }
+
+  public func resetPassword(code: String, newPassword: String) async throws {
+    guard let reset = pendingReset else { throw AccountAuthError.noPendingReset }
+    try await mappingErrors {
+      let verified = try await reset.verifyCode(Self.trimmed(code))
+      _ = try await verified.resetPassword(newPassword: newPassword)
+    }
+    pendingReset = nil
+    try await requireSession()
+  }
+
+  /// Clerk's error codes for the failures the sheet words itself; anything else keeps Clerk's own message.
+  static func mapped(code: String, message: String?) -> AccountAuthError? {
+    switch code {
+    case "form_password_incorrect": .wrongPassword
+    case "form_identifier_not_found": .noSuchUsername
+    case "form_identifier_exists", "form_username_exists": .usernameTaken
+    case "too_many_requests", "rate_limit_exceeded", "user_locked": .rateLimited
+    case let code where code.hasPrefix("form_password_"): .weakPassword(message)
+    default: nil
+    }
+  }
+
+  private func mappingErrors<T>(_ work: () async throws -> T) async throws -> T {
+    do {
+      return try await work()
+    } catch let error as ClerkAPIError {
+      throw Self.mapped(code: error.code, message: error.longMessage ?? error.message) ?? error
+    }
+  }
+
+  private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   public func switchAccount(to id: String) async throws {
     try requireConfigured()
