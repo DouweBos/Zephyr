@@ -212,6 +212,28 @@ final class RouteBuilderModel {
         selected = leg + 1
     }
 
+    /// What a drag starting under the pointer takes hold of: a point to move, the line to pull a new point out of,
+    /// or the map to pan.
+    enum Hold: Equatable { case point(Int), line(Int), map }
+
+    func hold(at location: CGPoint, in size: CGSize) -> Hold {
+        if let k = waypoint(at: location, in: size) { return .point(k) }
+        if let leg = leg(at: location, in: size) { return .line(leg) }
+        return .map
+    }
+
+    /// The line dragged from leg `leg` and let go at `point`: a new point pulls out of it there, as Komoot does.
+    func pullLine(_ leg: Int, to point: RoadRouter.Point) {
+        insert(point, onLeg: leg)
+    }
+
+    /// The two points either side of leg `leg` (the last and first for a loop's way back), to draw the line pulled.
+    func ends(ofLeg leg: Int) -> (RoadRouter.Point, RoadRouter.Point)? {
+        let w = drawn.waypoints
+        guard w.indices.contains(leg) else { return nil }
+        return (w[leg], leg + 1 < w.count ? w[leg + 1] : w[0])
+    }
+
     /// Takes a point out, its neighbours joined along the roads.
     func remove(_ index: Int) {
         selected = nil

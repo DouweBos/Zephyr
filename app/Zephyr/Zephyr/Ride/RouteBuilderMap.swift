@@ -3,7 +3,8 @@
 //
 // The route builder's map: OpenFreeMap's tiles painted in the world's colours, place names, the drawn route in the
 // accent with its numbered points. Click to add a point or select one, click the line to insert one, drag a point
-// to move it, Delete or the context menu to remove it; drag elsewhere to pan, pinch or the zoom buttons to zoom. Its
+// to move it or the line to pull a new point out of it, Delete or the context menu to remove one; drag elsewhere to
+// pan, pinch or the zoom buttons to zoom. Its
 // attribution stays in the corner, as OpenMapTiles' and OpenStreetMap's licences ask.
 
 import SwiftUI
@@ -13,12 +14,12 @@ struct RouteBuilderMap: View {
     let model: RouteBuilderModel
     @State private var dragStart: MapCamera?
     @State private var zoomStart: MapCamera?
-    /// A point being dragged, drawn where the pointer is until it's let go and routed there.
-    @State private var pointDrag: PointDrag?
+    /// A point or the line being dragged, drawn where the pointer is until it's let go and routed there.
+    @State private var held: Held?
     @State private var hover: CGPoint?
 
-    private struct PointDrag: Equatable {
-        let index: Int
+    private struct Held: Equatable {
+        let hold: RouteBuilderModel.Hold
         var location: CGPoint
     }
 
@@ -69,15 +70,16 @@ struct RouteBuilderMap: View {
         }
     }
 
-    /// Dragging a point moves it; dragging anywhere else pans the map.
+    /// Dragging a point moves it, dragging the line pulls a new point out of it; dragging anywhere else pans the map.
     private func drag(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
-                if dragStart == nil, pointDrag == nil, let k = model.waypoint(at: value.startLocation, in: size) {
-                    pointDrag = PointDrag(index: k, location: value.location)
+                if dragStart == nil, held == nil {
+                    let hold = model.hold(at: value.startLocation, in: size)
+                    if hold != .map { held = Held(hold: hold, location: value.location) }
                 }
-                if pointDrag != nil {
-                    pointDrag?.location = value.location
+                if held != nil {
+                    held?.location = value.location
                     return
                 }
                 let start = dragStart ?? model.camera
@@ -85,8 +87,13 @@ struct RouteBuilderMap: View {
                 model.pan(by: value.translation, from: start)
             }
             .onEnded { value in
-                if let moved = pointDrag { model.move(moved.index, to: model.camera.location(at: value.location, in: size)) }
-                pointDrag = nil
+                let location = model.camera.location(at: value.location, in: size)
+                switch held?.hold {
+                case .point(let k): model.move(k, to: location)
+                case .line(let leg): model.pullLine(leg, to: location)
+                case .map, nil: break
+                }
+                held = nil
                 dragStart = nil
             }
     }
@@ -158,15 +165,29 @@ struct RouteBuilderMap: View {
             context.stroke(path, with: .color(Theme.World.signWhite), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
             context.stroke(path, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
         }
+        if let held, case .line(let leg) = held.hold, let (a, b) = model.ends(ofLeg: leg) {
+            drawPull(from: camera.point(a, in: size), to: camera.point(b, in: size), through: held.location, in: &context)
+        }
         for (k, p) in model.drawn.waypoints.enumerated() {
-            let c = pointDrag?.index == k ? pointDrag!.location : camera.point(p, in: size)
-            let picked = model.selected == k || pointDrag?.index == k, r = picked ? 12.0 : 10.0
+            let dragged = held?.hold == .point(k)
+            let c = dragged ? held!.location : camera.point(p, in: size)
+            let picked = model.selected == k || dragged, r = picked ? 12.0 : 10.0
             let circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
             context.fill(circle, with: .color(Theme.accent))
             context.stroke(circle, with: .color(Theme.World.signWhite), lineWidth: picked ? 4 : 2)
             let label = context.resolve(Text("\(k + 1)").font(.caption2.weight(.bold)).foregroundStyle(Theme.World.signWhite))
             context.draw(label, at: c)
         }
+    }
+
+    /// The line pulled out to the pointer: straight from the leg's two points until it's let go and routed.
+    private func drawPull(from a: CGPoint, to b: CGPoint, through c: CGPoint, in context: inout GraphicsContext) {
+        var path = Path()
+        path.addLines([a, c, b])
+        context.stroke(path, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [8, 6]))
+        let r = 8.0, circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+        context.fill(circle, with: .color(Theme.accent))
+        context.stroke(circle, with: .color(Theme.World.signWhite), lineWidth: 2)
     }
 
     /// Town and village names, most important first, each only where it overlaps none already placed.

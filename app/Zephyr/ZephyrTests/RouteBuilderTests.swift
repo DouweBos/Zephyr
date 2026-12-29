@@ -101,7 +101,27 @@ struct RouteBuilderTests {
         #expect(Self.metres(model.drawn.waypoints[1], middle) < 30 && joined(model.drawn))
     }
 
-    @Test func removingAPointJoinsItsNeighboursAlongTheRoads() async {
+    @Test func draggingTheLinePullsANewPointOutOfIt() async throws {
+        let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
+        let size = CGSize(width: 900, height: 700)
+        await model.plot(Array(Self.points.prefix(2)), shape: .outAndBack)
+        model.frame(in: size)
+        let leg = model.drawn.legs[0].points, middle = model.camera.point(leg[leg.count / 2], in: size)
+        // A drag from the line takes hold of it, from a point the point, from anywhere else the map.
+        #expect(model.hold(at: middle, in: size) == .line(0))
+        #expect(model.hold(at: model.camera.point(model.drawn.waypoints[1], in: size), in: size) == .point(1))
+        #expect(model.hold(at: CGPoint(x: 2, y: 2), in: size) == .map)
+        let drop = Self.point(8431, 5519, u: 0.6, v: 0.5)
+        model.pullLine(0, to: drop)
+        await model.settle()
+        // Let go off the line, a new point pulls out to the road there, reached and left along the roads.
+        #expect(model.errorMessage == nil && model.drawn.waypoints.count == 3 && model.selected == 1)
+        #expect(Self.metres(model.drawn.waypoints[1], drop) < 60)
+        #expect(leg.allSatisfy { Self.metres($0, model.drawn.waypoints[1]) > 100 })
+        #expect(joined(model.drawn))
+    }
+
+        @Test func removingAPointJoinsItsNeighboursAlongTheRoads() async {
         let model = RouteBuilderModel(store: store(), search: MockPlaceSearch())
         await model.plot(Self.points, shape: .loop)
         let first = model.drawn.waypoints[0], last = model.drawn.waypoints[2]
