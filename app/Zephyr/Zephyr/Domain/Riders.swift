@@ -186,6 +186,9 @@ final class Riders {
         let previous = session
         previous.rideRemoteClient.stop()
         previous.stopHostingRideRemote()
+        #if os(macOS)
+        previous.stopAssistant()
+        #endif
         session = makeSession(rider)
         wire(session)
         session.takeOverSensors(from: previous, keep: keepSensors && previous.rider != nil)

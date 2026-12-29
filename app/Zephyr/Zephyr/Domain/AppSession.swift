@@ -49,6 +49,8 @@ final class AppSession {
     var selectedTab: AppTab = .today
     /// The session shown in detail (pushed on iPhone, in the detail column on the Mac).
     var openSessionID: String?
+    /// A workout, ride or route opened from a link (the assistant's cards), shown in a sheet over the screen.
+    var openedLink: ZephyrLink?
     private(set) var ride: RideViewModel?
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
@@ -93,10 +95,16 @@ final class AppSession {
     var assistant: AssistantController {
         if let assistantStorage { return assistantStorage }
         let made = makeAssistant()
+        made.app = self
         assistantStorage = made
         return made
     }
     @ObservationIgnored private var assistantStorage: AssistantController?
+
+    /// Another rider takes the Mac: this rider's chats stop and their tool server closes.
+    func stopAssistant() {
+        assistantStorage?.shutDown()
+    }
     @ObservationIgnored private let makeAssistant: () -> AssistantController
     #endif
 

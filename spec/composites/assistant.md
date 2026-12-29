@@ -4,7 +4,7 @@ Claude as a coach beside every screen on the Mac: it reads the rider's plan, rid
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Settings and onboarding](settings-onboarding.md)<br>
+**Uses:** [Settings and onboarding](settings-onboarding.md), [Replanning](../engine/replanning.md)<br>
 **Used by:** [Settings and onboarding](settings-onboarding.md)
 
 ## Anatomy
@@ -14,6 +14,10 @@ Status: observed
 1. **Claude accounts** (Settings › Claude, signed in): a row per account (initials, name or email, plan, "Sign in again" or "Limit reached" badges), the active one ticked and the others with Use, a menu to Rename, Sign In Again and Remove; Add Claude Account (Claude subscription, or Anthropic Console); a footer saying the assistant runs the bundled CLI as the ticked account, never the Mac's own login, and that each rider has their own accounts and chats, with the CLI's version.
 2. **Sign-in sheet:** "Add Claude Account" (or "Sign in again as …"), the CLI's output in a log box, Open Sign-In Page once the CLI prints its link, a field for the code when the CLI asks for one, and Cancel / Try Again / Done.
 3. **Onboarding:** the Mac's optional last step, see [Settings and onboarding](settings-onboarding.md).
+
+### Tools
+
+4. **Zephyr's tools**, which Claude calls while it answers. Reads: today (sessions, readiness with every factor, form), the plan by week with each session's note and any swap or move, one session with its steps in watts and zones, why the plan changed (the last replan and every changed session), rides and one ride's stats, laps and bests, fitness, fatigue and form with the forecast, FTP with its estimate and prediction, power and heart-rate zones, the rider's profile, workout search and one workout, and the routes. Actions: ease the next days, ride a session indoors, another workout like it, swap for a library workout, move a session to another day this week, skip a session, schedule a workout on a day, and open something in Zephyr.
 
 ## States
 
@@ -42,6 +46,15 @@ Status: observed
 - [Mac] Given Settings signed in, when it shows, then the Claude section lists the rider's accounts. preview `Claude accounts`, preview `Claude accounts, none`, test `AssistantSettingsTests.swift#theClaudeSectionListsTheRidersAccounts`
 - [Mac] Given a Release build, when it's made, then the pinned CLI (`scripts/claude-version`) is in Contents/Helpers with Anthropic's own signature, or the build fails. no coverage: only the release lane builds Release
 
+### Tools
+
+- [Mac] Given Zephyr's tools, when Claude lists or calls them, then they answer over JSON-RPC on a loopback port, only with the run's own bearer token. test `AssistantMCPTests.swift#theDispatcherListsAndCallsToolsOverJSONRPC`, test `AssistantMCPTests.swift#onlyRequestsWithTheTokenReachTheTools`
+- [Mac] Given the mock rider, when Claude calls any read, then it answers from the rider's own plan, rides and fitness. test `ZephyrToolsTests.swift#everyReadAnswersFromTheRidersStores`
+- [Mac] Given a plan action, when Claude calls it, then it goes through Zephyr's planner like the app's own buttons, says what changed with the planner's warnings, and returns a change the rider can undo. test `ZephyrToolsTests.swift#skippingWaitsForTheRidersYesThenUndoes`
+- [Mac] Given a destructive action (ease the next days, skip), when Claude calls it, then nothing changes until the rider says yes in their next message; Claude can't confirm its own question. test `ZephyrToolsTests.swift#skippingWaitsForTheRidersYesThenUndoes`, test `AssistantMCPTests.swift#aChangeUndoesOnceAndADestructiveOneWaitsForTheRidersNextMessage`
+- [Mac] Given a move, when the session is a hard one, then it never lands next to another hard day, in the past or in another week. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne`
+- [Mac] Given the rider is signed out of Zephyr, when Claude calls a tool, then there's nothing to read or change. test `ZephyrToolsTests.swift#signedOutThereIsNothingToReadAndOpeningGoesThroughTheSession`
+
 ## Interactions
 
 Status: observed
@@ -55,9 +68,10 @@ Status: observed
 Status: observed
 
 - **iPhone:** no assistant: the CLI runs only on the Mac, and a phone has no place for it. Nothing the assistant does is iPhone-specific; plan changes it makes sync like any other.
-- **Accounts per rider:** a Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
+- **Accounts per rider:** a Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder; switching rider stops their tool server, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
 - **No cloud model:** nothing goes through Zephyr's Worker; the CLI talks to Anthropic as the rider's own account.
 - **Mock:** `-ZephyrMock` never runs the CLI: it starts with a fixture account (`-ZephyrClaudeAccount NO` for none) and adding one adds another fixture account.
+- **The planner decides:** the assistant never edits the plan itself; every change is one of the app's own plan commands, so the planner's rules (no hard days back to back, enough time on the day) hold for it too.
 - **Debug:** a build without `scripts/fetch-claude.sh` can run another CLI with `-ZephyrClaudeCLI <path>`.
 
 ## Conformance
@@ -72,7 +86,9 @@ Status: observed
 ## Open questions
 
 - Should a Claude account be shareable between riders on one Mac, or stay strictly per rider? Owner: Douwe.
+- Should the iPhone get the assistant by asking the Mac over the companion link? Owner: Douwe.
 
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Assistant/AssistantController.swift`, `app/Zephyr/Zephyr/Assistant/ClaudeLoginSession.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeAccountsSection.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeLoginSheet.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/ClaudeEnvironment.swift`, `scripts/fetch-claude.sh`
+- Tools: `app/Zephyr/Zephyr/Assistant/ZephyrTools.swift`, `app/Zephyr/Zephyr/Assistant/ZephyrToolCatalog.swift`, `app/Zephyr/Zephyr/Assistant/MCPServer.swift`, `app/Zephyr/Zephyr/Domain/AppSession+PlanCommands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/MCPDispatcher.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`

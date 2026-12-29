@@ -2,7 +2,7 @@
 // Zephyr
 //
 // Everything Claude in one place, as Atrium's ClaudeController: the rider's own Claude accounts (never the Mac's
-// login) and the bundled CLI they run.
+// login), the bundled CLI they run, and Zephyr's MCP server (started on first use) with its change log.
 
 #if os(macOS)
 import Foundation
@@ -22,7 +22,13 @@ final class AssistantController {
     private(set) var loginOrigin: LoginOrigin = .settings
 
     let store: ClaudeAccountStore
-    /// The mock never runs the CLI: adding an account adds a fixture one.
+    /// What the assistant changed, for each change's Undo and for confirming destructive ones.
+    @ObservationIgnored let changes = AssistantChangeLog()
+    /// The session the tools read and act through; set by the session that owns this controller.
+    @ObservationIgnored weak var app: AppSession?
+    @ObservationIgnored private var server: MCPServer?
+    @ObservationIgnored private(set) var tools: ZephyrTools?
+    /// The mock never runs the CLI: turns replay a script, and adding an account adds a fixture one.
     let isMock: Bool
 
     enum LoginOrigin { case settings, onboarding, panel }
@@ -138,6 +144,63 @@ final class AssistantController {
         }
         try? store.remove(id: account.id)
         reloadAccounts()
+    }
+
+    // MARK: Tools
+
+    var mcpConfigFile: URL { store.environment.root.appendingPathComponent("mcp/zephyr-mcp.json") }
+
+    /// The tools over the rider's session, made once; the mock calls them in-process instead of over HTTP.
+    func makeTools() throws -> ZephyrTools {
+        if let tools { return tools }
+        guard let app else { throw AssistantError.noAccount }
+        let made = ZephyrTools(app: app, changes: changes)
+        tools = made
+        return made
+    }
+
+    /// A runner for the active account with Zephyr's tools; the MCP server starts first (once).
+    func runner(systemPrompt: String?, model: String?) async throws -> (ClaudeRunner, ClaudeAccount) {
+        let cli = try requireCLI()
+        guard let account = activeAccount else { throw AssistantError.noAccount }
+        try store.prepareDirectories(for: account)
+        try await startServer()
+        let configuration = ClaudeRunConfiguration(cliURL: cli.url, account: account, root: store.environment.root,
+                                                   mcpConfigFile: mcpConfigFile, model: model, appendedSystemPrompt: systemPrompt)
+        return (ClaudeRunner(configuration: configuration), account)
+    }
+
+    /// A tool-less one-shot runner for the active account, for follow-up suggestions.
+    func oneShotRunner(model: String) throws -> ClaudeRunner {
+        let cli = try requireCLI()
+        guard let account = activeAccount else { throw AssistantError.noAccount }
+        try store.prepareDirectories(for: account)
+        return ClaudeRunner(configuration: ClaudeRunConfiguration(cliURL: cli.url, account: account, root: store.environment.root,
+                                                                  model: model))
+    }
+
+    private func startServer() async throws {
+        if server != nil { return }
+        let dispatcher = MCPDispatcher(provider: try makeTools(),
+                                       serverVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0",
+                                       instructions: "Zephyr's training tools for the signed-in rider: plan, rides, fitness, FTP, zones, "
+                                           + "workouts, routes.")
+        let token = MCPServer.randomToken()
+        let server = MCPServer(token: token) { request in await dispatcher.respond(to: request, token: token) }
+        try await server.start()
+        try server.writeConfig(to: mcpConfigFile)
+        self.server = server
+    }
+
+    func stopServer() {
+        server?.stop()
+        server = nil
+    }
+
+    /// Stops everything running for this rider: a sign-in in flight and the tool server.
+    func shutDown() {
+        login?.cancel()
+        stopServer()
     }
 
     /// Moves the account's needs-sign-in / limit-reached flags after a run.

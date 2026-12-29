@@ -3,7 +3,7 @@
 How the current week reshuffles after missed sessions, extra rides and tired days. Completed sessions never change.
 
 **Level:** engine<br>
-**Used by:** [Plan screen](../composites/plan-screen.md), [Today screen](../composites/today-screen.md)
+**Used by:** [Plan screen](../composites/plan-screen.md), [Today screen](../composites/today-screen.md), [Assistant](../composites/assistant.md)
 
 ## Model
 
@@ -15,6 +15,7 @@ Status: observed
 - Anything planned before today that didn't happen is missed. A missed quality session moves to the next free day this week if there is one: a day with time for it and no quality session the day before or after, replacing that day's easy ride. Hard sessions stay a day apart because full recovery after high-intensity work takes 48 hours or more [E1]; whether moving beats dropping isn't studied, and one dropped session is far from the weeks it takes to lose fitness [E2] [E3]. Otherwise it stays missed.
 - A hard unplanned ride (intensity factor 0.85 or more and at least 30 TSS) or a very long one (100 TSS or more) makes the next day's ride an easy spin, and moves a quality session from that day later in the week. Threshold work and above needs 24–48 h, easy riding recovers within a day [E1]; the 0.85, 30 and 100 TSS cut-offs are convention: Zephyr. Strength doesn't count here.
 - Tired: today's quality session becomes an easy spin (30–60 minutes, convention: Zephyr) and the hard one moves later if it can. Easing on a poor recovery signal matches or beats a fixed plan [E4] [E5], see also [Readiness](readiness.md).
+- Rider edits (asked for through the [Assistant](../composites/assistant.md)): skipping keeps the session, marked skipped, so its load leaves the week; moving trades places with whatever is on the target day, only this week and not into the past, and never puts a quality session next to another one or on a day without the minutes for it, by the same hard–easy gap as a missed session's move [E1]; scheduling a library workout swaps it into the day's planned ride, or adds it with the planner's warnings (time, hard days either side). Each is revertible like a weather move. (convention: Zephyr; observed)
 
 ## Parameters
 
@@ -28,6 +29,7 @@ Status: observed
 | Quality session cut short | < 50% of planned TSS; counted, ridden again once only if it fits with an easy day either side | convention: TrainingPeaks' orange band [E6]; minimal dose [E7] [E8] [E1] |
 | Easy spin length | 30–60 min | convention: Zephyr; low-intensity work recovers within 24 h [E1] |
 | Gap between quality sessions after a move | ≥ 1 easy day either side | [E1]: cardiac autonomic recovery takes ≥ 48 h after high-intensity work; convention: coaching hard–easy practice |
+| Rider's move | this week, today or later, ≥ 1 easy day either side of a quality session, the day's minutes | [E1] for the gap; convention: Zephyr for the week |
 
 ## Rules
 
@@ -47,6 +49,10 @@ Status: observed
 - [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`
 - [Engine] Given an extra ride, when it's judged, then a hard half hour or a long ride eases tomorrow, an easy hour or a short burst doesn't. test `PlanningTests.swift#onlyHardOrLongExtraRidesEaseTomorrow`
 - [Engine] Given the rider is tired, when the week replans, then today's quality session becomes recovery. test `PlanningTests.swift#tiredTurnsTodaysKeyIntoRecovery`
+- [Engine] Given the rider skips a session, when it's skipped, then it stays in the week marked skipped and its load leaves the week's total. test `PlanEditsTests.swift#skippingKeepsTheSessionButTakesItsLoadOutOfTheWeek` (observed)
+- [Engine] Given the rider moves a session, when it moves, then it trades places with the target day and reverts like a weather move. test `PlanEditsTests.swift#aMoveTradesPlacesAndRevertsLikeAWeatherMove` (observed)
+- [Engine] Given a quality session, when the rider moves it next to another quality session, into the past or another week, then the move is refused. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne` (observed)
+- [Engine] Given a library workout scheduled on a day, when it's planned, then it swaps the day's ride or is added with the planner's warnings. test `PlanEditsTests.swift#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings` (observed)
 
 ## Evidence
 
@@ -79,3 +85,4 @@ Disagreements and gaps:
 ## Implementations
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
