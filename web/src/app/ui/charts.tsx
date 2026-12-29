@@ -1,7 +1,7 @@
 // SVG charts drawn from the same series the apps get, coloured by the zone, fatigue and form tokens.
 import type { FitnessPoint } from "@zephyr/api";
 import { dayOfInstant, shortDate } from "../lib/dates";
-import { durationLabel, hours } from "../lib/format";
+import { durationLabel, hours, minutes } from "../lib/format";
 import { zoneColor } from "./icons";
 
 const W = 600;
@@ -124,19 +124,22 @@ export function WeeklyLoadChart({ weeks }: { weeks: { start: string; tss: number
 const ZONE_NAMES = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Neuromuscular"];
 
 /** Seconds per power zone as bars, each with its name and time so colour is never the only signal. */
+// A workout's zones run minutes; a season's run hundreds of hours.
+const zoneTime = (s: number) => (s < 36_000 ? minutes(s / 60) : hours(s));
+
 export function ZoneBars({ seconds }: { seconds: number[] }) {
   const total = seconds.reduce((a, b) => a + b, 0);
   if (total === 0) return <p className="secondary small">No power data in this range.</p>;
   return (
     <div className="stack" style={{ gap: 6 }}>
       {seconds.map((s, i) => (
-        <div key={i} className="zone-bar" aria-label={`Zone ${i + 1}, ${ZONE_NAMES[i]}: ${hours(s)}`}>
+        <div key={i} className="zone-bar" aria-label={`Zone ${i + 1}, ${ZONE_NAMES[i]}: ${zoneTime(s)}`}>
           <span className="mono">Z{i + 1}</span>
           <div className="progress-bar" aria-hidden="true">
             <span style={{ width: `${(s / total) * 100}%`, background: zoneColor(i + 1) }} />
           </div>
           <span className="mono secondary" style={{ textAlign: "right" }}>
-            {hours(s)}
+            {zoneTime(s)}
           </span>
         </div>
       ))}

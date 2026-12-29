@@ -34,7 +34,7 @@ describe("Progress", () => {
     render(<Progress />);
     expect(await screen.findByRole("img", { name: "Fitness 50, fatigue 55, form -5" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Power curve: 5 s 900 watts/ })).toBeTruthy();
-    expect(screen.getByLabelText("Zone 2, Endurance: 5.0 h")).toBeTruthy();
+    expect(screen.getByLabelText("Zone 2, Endurance: 5 h")).toBeTruthy();
     expect(screen.getByText("262–270 W")).toBeTruthy();
   });
 

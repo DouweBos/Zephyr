@@ -133,7 +133,7 @@ export function Settings() {
           <span>Sex</span>
           <Segmented label="Sex" value={draft.sex ?? ""} options={[{ value: "", title: "Not set" }, { value: "female", title: "Female" }, { value: "male", title: "Male" }]} onChange={(v) => set({ sex: v || undefined })} />
         </div>
-        <NumberRow label="FTP" value={draft.ftpOverride} unit="W" min={50} max={600} placeholder="From your rides" onChange={(v) => set({ ftpOverride: v })} />
+        <NumberRow label="FTP" value={draft.ftpOverride} unit="W" min={50} max={600} placeholder="Auto" onChange={(v) => set({ ftpOverride: v })} />
         <NumberRow label="Max heart rate" value={draft.maxHeartRate} unit="bpm" min={100} max={230} onChange={(v) => set({ maxHeartRate: v })} />
         <NumberRow label="Resting heart rate" value={draft.restingHeartRate} unit="bpm" min={25} max={110} onChange={(v) => set({ restingHeartRate: v })} />
       </div>

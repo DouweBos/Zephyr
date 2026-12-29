@@ -15,7 +15,7 @@ export function Achievements() {
   }, [load]);
   if (!data) return <Page title="Achievements">{error ? <Failure message={error} retry={() => void load()} /> : <Skeleton count={3} />}</Page>;
   return (
-    <Page title="Achievements" subtitle={`${data.achievements.filter((a) => a.earned.length > 0).length} of ${data.achievements.length} earned · best streak ${data.bestStreak} days`}>
+    <Page title="Achievements" subtitle={`${data.achievements.filter((a) => a.earned.length > 0).length} of ${data.achievements.length} earned · best streak ${data.bestStreak} ${data.bestStreak === 1 ? "day" : "days"}`}>
       <LevelCard level={data.level} streak={today?.streak ?? data.streak} />
       {Object.entries(GROUPS).map(([group, title]) => {
         const list = data.achievements.filter((a) => a.group === group);

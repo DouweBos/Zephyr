@@ -8,6 +8,7 @@ export function SignIn() {
   const node = useRef<HTMLDivElement>(null);
   const mount = useSession((s) => s.mountSignIn);
   const expired = useSession((s) => s.expired);
+  const unavailable = useSession((s) => s.signInUnavailable);
   const returnTo = new URLSearchParams(window.location.search).get("return") ?? window.sessionStorage.getItem("zephyr.returnTo") ?? "/today";
 
   useEffect(() => (node.current ? mount(node.current, returnTo) : undefined), [mount, returnTo]);
@@ -15,7 +16,11 @@ export function SignIn() {
   return (
     <Page title="Sign in" subtitle={expired ? "Your session expired. Sign in again to carry on where you were." : "Plan, review and edit your training from any browser."}>
       <section className="card">
-        <div ref={node} className="clerk-mount" />
+        {unavailable ? (
+          <p className="secondary">Sign-in couldn't load. Check your connection or content blocker, then reload the page.</p>
+        ) : (
+          <div ref={node} className="clerk-mount" />
+        )}
       </section>
       <section className="card stack">
         <h2>Ride with Zephyr for Mac or the iPhone app</h2>

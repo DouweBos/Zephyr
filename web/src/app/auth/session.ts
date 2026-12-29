@@ -19,6 +19,8 @@ interface SessionState {
   config: Config | null;
   /** The token stopped working mid-session; sign-in returns to where the rider was. */
   expired: boolean;
+  /** Clerk didn't load (blocked, or a host it doesn't serve): browsing still works, signing in doesn't. */
+  signInUnavailable: boolean;
   start: () => Promise<void>;
   signOut: () => Promise<void>;
   mountSignIn: (node: HTMLDivElement, returnTo: string) => () => void;
@@ -62,6 +64,7 @@ export const useSession = create<SessionState>((set, get) => ({
   account: null,
   config: null,
   expired: false,
+  signInUnavailable: false,
   start: async () => {
     configureApi({
       token: async () => devToken() ?? (await clerk?.session?.getToken()) ?? null,
@@ -88,7 +91,7 @@ export const useSession = create<SessionState>((set, get) => ({
     try {
       clerk = await loadClerk(config.clerkPublishableKey);
     } catch {
-      set({ status: "failed" });
+      set({ status: "signedOut", signInUnavailable: true });
       return;
     }
     const sync = () => {
@@ -109,7 +112,13 @@ export const useSession = create<SessionState>((set, get) => ({
     rememberReturn(returnTo);
     if (!clerk) return () => {};
     const url = `${window.location.origin}/app${returnTo}`;
-    clerk.mountSignIn(node, { routing: "virtual", forceRedirectUrl: url, signUpForceRedirectUrl: url });
+    try {
+      clerk.mountSignIn(node, { routing: "virtual", forceRedirectUrl: url, signUpForceRedirectUrl: url });
+    } catch {
+      // Clerk loaded but its components didn't (a host its instance doesn't serve, or a blocker).
+      set({ signInUnavailable: true });
+      return () => {};
+    }
     return () => clerk?.unmountSignIn(node);
   },
 }));
