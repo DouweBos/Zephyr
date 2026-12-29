@@ -122,21 +122,29 @@ const HEDGE := Vector3(2.4, 1.35, 0.95)
 
 
 ## `count` segments of clipped hedgerow, laid end to end along x: a flat-topped box of leaf-mass cards with a darker
-## solid core, so a run reads as one continuous trimmed hedge with a straight top and a leafy face.
-static func hedges(count: int, tint: Color) -> Array[Mesh]:
-	var material := _material("broadleaf", tint, true)
-	material.set_shader_parameter("sway", 0.015)
-	material.set_shader_parameter("sway_height", HEDGE.y)
-	material.set_shader_parameter("alpha_cut", 0.45)
-	material.set_shader_parameter("translucency", 0.5)
-	material.set_shader_parameter("box", HEDGE * 0.5)
-	var core_material := material.duplicate() as ShaderMaterial
-	core_material.set_shader_parameter("solid", true)
+## solid core, so a run reads as one continuous trimmed hedge with a straight top and a leafy face. Segment k is in
+## `tints[k % tints.size()]`, one per hedge species, so a run can keep its species while its segments vary.
+static func hedges(count: int, tints: Array[Color]) -> Array[Mesh]:
+	var materials: Array[ShaderMaterial] = []
+	var cores: Array[ShaderMaterial] = []
+	for tint in tints:
+		var material := _material("broadleaf", tint, true)
+		material.set_shader_parameter("sway", 0.015)
+		material.set_shader_parameter("sway_height", HEDGE.y)
+		material.set_shader_parameter("alpha_cut", 0.45)
+		material.set_shader_parameter("translucency", 0.5)
+		material.set_shader_parameter("box", HEDGE * 0.5)
+		var core_material := material.duplicate() as ShaderMaterial
+		core_material.set_shader_parameter("solid", true)
+		materials.append(material)
+		cores.append(core_material)
 	var half := HEDGE * 0.5
 	var out: Array[Mesh] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	for k in count:
+		var material := materials[k % tints.size()]
+		var core_material := cores[k % tints.size()]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var reach := half.x + 0.2

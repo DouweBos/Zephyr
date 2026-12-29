@@ -139,6 +139,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Roadside (sixth pass) | | clipped flat-topped hedgerows on the Downs and in the hills, with gate gaps and overgrown stretches (observed) |
 | Light (sixth pass) | shade a warmer, lighter violet-grey (observed) | |
 | Banks (eighth pass) | hill banks rising from about 9 m off the road's middle, along most of the open roadside, grassed up their face (observed) | |
+| Roadside (eighth pass) | | hedgerows in three species' greens, a hawthorn green, a darker hazel and holly, a yellower field maple, in stretches along a run (observed) |
 | Polder roadside (eighth pass) | ditches of open water a few metres past the verge along stretches of polder road, reed-edged | pollard willows or post-and-wire fences along the ditch's far bank in stretches (observed) |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 

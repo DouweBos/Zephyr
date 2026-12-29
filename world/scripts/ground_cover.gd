@@ -70,7 +70,8 @@ var polder: PolderEdges
 func _ready() -> void:
 	blade_material.shader = load("res://shaders/grass_blades.gdshader")
 	shrubs = Clumps.shrubs(4, Color(0.75, 0.85, 0.6))
-	hedges = Clumps.hedges(3, Color(0.8, 0.9, 0.62))
+	# Hawthorn, a darker hazel and holly mix, and a yellower field maple: two shapes of each.
+	hedges = Clumps.hedges(6, [Color(0.8, 0.9, 0.62), Color(0.68, 0.82, 0.56), Color(0.88, 0.9, 0.56)] as Array[Color])
 	polder = PolderEdges.new()
 	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
 	patches.seed = 31
@@ -721,7 +722,9 @@ func _hedge_row(groups: Dictionary, cx: float, cz: float, rng: RandomNumberGener
 			continue
 		var tall := 1.0 + 0.18 * detail.get_noise_2d(p.x * 0.05, p.y * 0.05)
 		var basis := Basis(Vector3.UP, atan2(-t.y, t.x)).scaled(Vector3(1.0, tall, 1.0))
-		var mesh := hedges[int(_hash(Vector2(k, lane + 0.5)) * hedges.size()) % hedges.size()]
+		# One species along a run of about 17 m, its two shapes alternating segment by segment.
+		var species := int(_hash(Vector2(floorf(k / 7.0), lane + 0.5)) * 3.0) % 3
+		var mesh := hedges[species + 3 * (posmod(k, 2))]
 		_add(groups, mesh, Transform3D(basis, Vector3(p.x, road_height(p.x, p.y, g[0]) - 0.25, p.y)))
 
 
