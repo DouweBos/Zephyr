@@ -57,6 +57,10 @@ Status: observed
 - [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
+### Decided
+
+- No target offsets within a category: "how hard" keeps picking harder or easier library workouts at their written targets, so the ride, ERG and Garmin and Zwift export need nothing new; revisit only if picking runs out of variety. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+
 ## Evidence
 
 Status: observed
@@ -85,7 +89,7 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Small target offsets within a category (for example ±2% a step), instead of picking harder or easier workouts: they'd also need the ride, ERG and Garmin and Zwift export to carry the offset. Owner: Douwe.
+None.
 
 ## Implementations
 
