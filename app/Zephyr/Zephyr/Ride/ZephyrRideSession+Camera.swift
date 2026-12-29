@@ -2,7 +2,8 @@
 // Zephyr
 //
 // The ride's camera in Zephyr World: C, the number keys, the controls, the companion and a shifter's button change it.
-// And the clean view, H hiding every panel over the world and H or Esc bringing them back.
+// And the clean view, H hiding every panel over the world and H or Esc bringing them back; the world's overlays go
+// with it and under the summary.
 
 import Foundation
 import ZephyrKit
@@ -16,6 +17,10 @@ extension ZephyrRideSession {
         self.camera = camera
         UserDefaults.standard.set(camera.rawValue, forKey: ZephyrPreferences.Key.rideCamera)
     }
+
+    /// Whether Zephyr World draws its overlays (the names over the riders): never in the clean view, nor under the
+    /// summary, where a name would poke out above the card.
+    var showsWorldOverlays: Bool { !isCleanView && phase != .finished }
 
     func toggleCleanView() {
         setCleanView(!isCleanView)

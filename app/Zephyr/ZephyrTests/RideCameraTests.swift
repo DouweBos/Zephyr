@@ -136,6 +136,20 @@ struct RideCameraTests {
         ride.setCamera(.chase)
     }
 
+    @Test func theSummaryHidesTheNamesOverTheRiders() throws {
+        let app = AppSession.mock()
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        #expect(ride.showsWorldOverlays)
+        ride.setCleanView(true)
+        #expect(!ride.showsWorldOverlays)
+        ride.setCleanView(false)
+        ride.finish()
+        #expect(ride.phase == .finished && !ride.showsWorldOverlays, "no name pokes out above the summary card")
+    }
+
     @Test func cAndTheCommandsChangeTheRidesCamera() throws {
         let app = AppSession.mock()
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))

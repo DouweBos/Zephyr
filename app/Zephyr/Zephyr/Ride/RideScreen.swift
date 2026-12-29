@@ -121,7 +121,7 @@ struct RideScreen: View {
                         cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
                         atmosphere: { ride.atmosphere }, camera: { ride.camera }, look: app.training.profile.riderLook,
-                        showsNameTags: showsNameTags && !ride.isCleanView, gallery: ride.gallery, title: ride.title,
+                        showsNameTags: showsNameTags && ride.showsWorldOverlays, gallery: ride.gallery, title: ride.title,
                         onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
