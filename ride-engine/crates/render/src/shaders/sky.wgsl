@@ -10,7 +10,7 @@ struct SkyUniform {
     sun_light: vec4<f32>,  // rgb sunlight at the clouds, w fog
     moon_light: vec4<f32>, // rgb moonlight at the clouds, w frame index 0-63
     drift: vec4<f32>,      // xy cloud drift, z radians per pixel, w the fog's sky affect
-    fog: vec4<f32>,        // rgb the fog's light colour, w the sky's gain against the light
+    fog: vec4<f32>,        // rgb the fog's light colour
 };
 
 @group(1) @binding(0) var<uniform> sky: SkyUniform;
@@ -366,7 +366,6 @@ fn fs_sky(in: SkyOut) -> FragmentOut {
     if (v.y < 0.0) {
         col *= mix(0.6, 0.25, smoothstep(0.0, -0.4, v.y));
     }
-    col *= sky.fog.w;
     // Godot's depth fog over the sky, in fog and rain.
     col = mix(col, sky.fog.rgb, sky.drift.w);
     let now = g.clip_from_world * vec4<f32>(v, 0.0);

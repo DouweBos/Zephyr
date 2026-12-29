@@ -152,9 +152,20 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
     return b * rrt;
 }
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/effects/tonemap.glsl
+// Godot's ACES: its exposure bias of 1.8 on the colour and on the white point, the white through the curve alone.
 fn tonemap(c: vec3<f32>) -> vec3<f32> {
-    let white = 6.0;
-    return clamp(aces(c) / aces(vec3<f32>(white)), vec3<f32>(0.0), vec3<f32>(1.0));
+    let w = 6.0 * 1.8;
+    let white = (w * (w + 0.0245786) - 0.000090537) / (w * (0.983729 * w + 0.4329510) + 0.238081);
+    return clamp(aces(c * 1.8) / white, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // Zephyr World's grade (stylized.gd `graded`), in display space after the tonemap.
@@ -212,7 +223,7 @@ fn fs_output(in: Screen) -> @location(0) vec4<f32> {
         let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
         c = mix(c, streak, rain_streaks(in.uv) * 0.07 * clamp(post.weather.x, 0.0, 1.0));
     }
-    c = grade(tonemap(c * post.params.y));
+    c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y))));
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
     c *= mix(1.0, 0.79, smoothstep(0.55, 1.0, r));

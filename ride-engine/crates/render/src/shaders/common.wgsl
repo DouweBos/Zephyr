@@ -221,6 +221,7 @@ fn henyey_greenstein(c: f32, k: f32) -> f32 {
     return 0.0795775 * (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k * c, 1.5);
 }
 
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
 // Godot's fog: depth fog toward the horizon's colour, part the sky behind (aerial perspective) and lit toward the
 // sun, then the thin volumetric air over its first stretch, scattering the sun forward.
 fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
@@ -235,7 +236,8 @@ fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let amount = 1.0 - exp(-distance * g.haze.x * exp(-mid * g.haze.y));
     var c = mix(color, fog, amount);
     let through = exp(-g.fog_params.y * min(distance, g.fog_params.z));
-    let scatter = g.air.rgb * sun * henyey_greenstein(toward, g.fog_params.w) * PI;
+    // Sun by its phase, and SDFGI's light injected (its default 1) approximated by a share of the fill.
+    let scatter = g.air.rgb * (sun * henyey_greenstein(toward, g.fog_params.w) * PI + g.ambient.rgb * 0.25);
     return c * through + scatter * (1.0 - through);
 }
 

@@ -28,13 +28,13 @@ const SUN_WARMTH: Vec3 = Vec3::new(1.0, 0.98, 0.88);
 const AERIAL: f32 = 0.35;
 const AIR_LENGTH: f32 = 160.0;
 const AIR_ANISOTROPY: f32 = 0.45;
-/// Godot draws the sky and its fog brighter against the scene's light than the air's radiance alone: matched by eye
-/// on Zephyr World's shots (overcast's deck and midday's blue).
-const SKY_GAIN: f32 = 2.5;
-/// Godot's shade is filled by SDFGI's bounce off the sunlit land as much as by the sky: the sky's share, and the
-/// bounce's against the key light, matched by eye on its shots (neutral grey shade by day, near black at dusk).
-const SKY_FILL: f32 = 0.5;
-const BOUNCE: f32 = 0.35;
+/// Godot's shade is filled by SDFGI's bounce off the sunlit land as much as by the sky: the sky's share by day and by
+/// night, and the bounce's against the key light, matched by eye on its shots (grey shade by day, near black at dusk).
+const SKY_FILL_DAY: f32 = 1.2;
+const SKY_FILL_NIGHT: f32 = 0.3;
+const BOUNCE: f32 = 2.2;
+/// Sunlit pasture and earth, linear: what the bounce takes its colour from.
+const GROUND: Vec3 = Vec3::new(0.18, 0.17, 0.15);
 /// The moon as Godot's night shots show it: its parameters alone light the land about three times brighter.
 const MOON_KEY: f32 = 0.35;
 
@@ -54,6 +54,12 @@ fn extinction(d: Vec3) -> Vec3 {
 
 fn exp_neg(v: Vec3) -> Vec3 {
     Vec3::new((-v.x).exp(), (-v.y).exp(), (-v.z).exp())
+}
+
+/// Godot's light, fog and fog albedo colours are sRGB colours, made linear for the renderer.
+fn linear(c: Vec3) -> Vec3 {
+    let f = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v.max(0.0) + 0.055) / 1.055).powf(2.4) };
+    Vec3::new(f(c.x), f(c.y), f(c.z))
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -153,7 +159,7 @@ pub struct SkyUniform {
     pub moon_light: [f32; 4],
     /// xy cloud drift, z radians per pixel, w the exponential fog's sky affect
     pub drift: [f32; 4],
-    /// rgb fog light colour (for the fog's sky affect), w the drawn sky's gain
+    /// rgb fog light colour (for the fog's sky affect), w unused
     pub fog: [f32; 4],
 }
 
@@ -255,18 +261,19 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     let clouds = air.clouds;
     let key_dir = if a.key_is_moon { air.m } else { air.s };
     let sun_y = air.s.y;
-    let sun_color = if a.key_is_moon {
+    let sun_color = linear(if a.key_is_moon {
         Vec3::new(0.62, 0.72, 1.0)
     } else {
         elevation_colour(sun_y) * Vec3::ONE.lerp(SUN_WARMTH, smoothstep(0.05, 0.5, sun_y))
-    };
+    });
     let exposure = (2.6 + (1.0 - 2.6) * daylight) * (1.0 + 0.2 * clouds * daylight) * EXPOSURE;
     let ambient_energy = (2.6 + (0.8 - 2.6) * daylight) * (1.0 + (AMBIENT - 1.0) * daylight);
     // SDFGI's energy (atmosphere.gd): a low sun leaves the woods lit by bounce, so it fills harder then.
     let elevation = sun_y.clamp(-1.0, 1.0).asin().to_degrees();
     let gi = 1.0 + daylight * (1.0 + (0.35 - 1.0) * smoothstep(12.0, 45.0, elevation));
     let key = a.key_strength.max(0.0) * if a.key_is_moon { MOON_KEY } else { 1.0 };
-    let bounce = sun_color * 3.1 * key * key_dir.y.max(0.0) * gi * BOUNCE;
+    // The sunlit land's bounce, its warm albedo carrying into the shade from below.
+    let bounce = sun_color * GROUND * 3.1 * key * key_dir.y.max(0.0) * gi * BOUNCE;
 
     // The fill: the light cubemap's sky, cosine-weighted over the upper hemisphere.
     let flat = Vec3::new(air.s.x, 0.0, air.s.z).normalize_or(Vec3::NEG_Z);
@@ -292,28 +299,28 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     let luminance = horizon.dot(Vec3::new(0.2126, 0.7152, 0.0722));
     let grey = Vec3::new(0.82, 0.84, 0.88) * (luminance * 0.75 + 0.002);
     let fog_color =
-        horizon.lerp(grey, (clouds * 1.2 - 0.1).clamp(0.0, 1.0)) * SKY_GAIN + Vec3::new(0.004, 0.006, 0.012) * night;
+        linear(horizon.lerp(grey, (clouds * 1.2 - 0.1).clamp(0.0, 1.0)) + Vec3::new(0.004, 0.006, 0.012) * night);
     let air_tint = elevation_colour(sun_y).lerp(Vec3::new(0.72, 0.78, 0.9), night);
 
     let blowing = Vec3::new(-a.wind_from.sin(), 0.0, a.wind_from.cos());
     let mut sky = air.uniform();
     sky.drift[3] = 0.3 * a.fog.max(a.rain).clamp(0.0, 1.0);
-    sky.fog = fog_color.extend(SKY_GAIN).to_array();
+    sky.fog = fog_color.extend(0.0).to_array();
     Look {
         sun_color,
         // Godot scales a light's energy by π, which its BRDF then divides out.
         sun_energy: 3.1 * key * std::f32::consts::PI,
         sun_direction: if key_dir.y > 0.02 { Some(key_dir) } else { None },
-        ambient: fill * ambient_energy * SKY_FILL + bounce,
-        sky_zenith: zenith * SKY_GAIN,
-        sky_horizon: air.cloudy(around(flat, std::f32::consts::PI, 0.05)) * SKY_GAIN,
-        sky_sunward: air.cloudy(around(flat, 0.0, 0.05)) * SKY_GAIN,
+        ambient: fill * ambient_energy * (SKY_FILL_NIGHT + (SKY_FILL_DAY - SKY_FILL_NIGHT) * daylight) + bounce,
+        sky_zenith: zenith,
+        sky_horizon: air.cloudy(around(flat, std::f32::consts::PI, 0.05)),
+        sky_sunward: air.cloudy(around(flat, 0.0, 0.05)),
         haze_density: 0.000_04 + (0.0042 - 0.000_04) * air.fog + 0.0009 * a.rain,
         haze_falloff: 0.0,
         fog_color,
         aerial: AERIAL,
         sun_scatter: 0.25 * (1.0 - clouds),
-        air_color: air_tint.lerp(Vec3::new(0.8, 0.82, 0.86), clouds),
+        air_color: linear(air_tint.lerp(Vec3::new(0.8, 0.82, 0.86), clouds)),
         air_density: (0.0016 + (0.01 - 0.0016) * air.fog) * (0.3 + 0.7 * daylight.max(air.fog)) + 0.002 * a.rain,
         air_length: AIR_LENGTH,
         air_anisotropy: AIR_ANISOTROPY,
