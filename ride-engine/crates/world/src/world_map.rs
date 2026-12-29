@@ -1,0 +1,340 @@
+//! Aeolia: the island's ground, roads and junctions, with the classic climbs' and imported routes' islands moored
+//! off it (ZephyrKit `WorldMap`, `HarbourBasins`).
+
+use crate::banks::RoadBanks;
+use crate::climb_data::ClimbData;
+use crate::climb_island::{self, ClimbIsland};
+use crate::design::BridgeKind;
+use crate::land::{AeoliaLand, BASIN_DEPTH};
+use crate::road::{Junction, Road, RoadSample, Traversal, ROAD_HALF_WIDTH};
+use crate::road_builder;
+use crate::road_fit::RoadFit;
+use crate::route::{Route, RouteStyle, SPACING};
+use crate::segments::{self, RouteSegment, Segment};
+use crate::surface::{cover, village_centres, RoadSurface, SurfaceStretch};
+use crate::swift::{remainder, smax, smin, smoothstep};
+use crate::towns::Town;
+use std::collections::HashMap;
+use std::f64::consts::PI;
+use std::sync::Arc;
+
+pub const SHOULDER_M: f64 = 9.0;
+pub const REACH_M: f64 = 90.0;
+pub const CELL_M: f64 = 64.0;
+pub const BASIN_RADIUS_M: f64 = 650.0;
+pub const QUAY_WIDTH_M: f64 = 9.0;
+
+pub fn key(cx: i64, cy: i64) -> i64 {
+    (cx << 32) | (cy as i32 as u32 as i64)
+}
+
+fn cell(v: f64) -> i64 {
+    (v / CELL_M).floor() as i64
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    Left,
+    Straight,
+    Right,
+}
+
+/// The nearest road to a point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoadHit {
+    pub distance_m: f64,
+    pub elevation_m: f64,
+    /// Positive to the right of the road's direction of travel.
+    pub side: f64,
+    pub heading: f64,
+    pub road: usize,
+    pub half_width: f64,
+    pub surface: RoadSurface,
+    pub bridge: bool,
+    pub along_m: f64,
+}
+
+impl RoadHit {
+    /// Distance from the centre line as it would be beside a main road with the same verge.
+    pub fn roadside_m(&self) -> f64 {
+        self.distance_m - self.surface.verge_m(self.half_width) + RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)
+    }
+}
+
+pub struct WorldMap {
+    pub land: Arc<AeoliaLand>,
+    pub junctions: Vec<Junction>,
+    pub roads: Vec<Road>,
+    pub islands: Vec<ClimbIsland>,
+    pub decks: HashMap<usize, BridgeKind>,
+    pub segments: Vec<Segment>,
+    pub towns: Vec<Town>,
+    pub fit: RoadFit,
+    pub banks: RoadBanks,
+    index: HashMap<i64, Vec<(usize, usize)>>,
+}
+
+impl WorldMap {
+    /// A world from its ground, the bundled climbs (matched to the design's bridges by id) and imported routes.
+    pub fn new(land: Arc<AeoliaLand>, bundled: Vec<ClimbData>, imported: Vec<ClimbData>) -> Self {
+        let design = &land.design;
+        let aeolia = road_builder::junctions(design, &land);
+        let mut pool = bundled;
+        let mut islands: Vec<ClimbIsland> = climb_island::placements(design)
+            .iter()
+            .filter_map(|p| {
+                let k = pool.iter().position(|c| c.id == p.id)?;
+                Some(ClimbIsland::new(p, pool.remove(k)))
+            })
+            .collect();
+        let moored = climb_island::moored(imported, &islands);
+        islands.extend(moored);
+        let mut junctions = aeolia.clone();
+        for island in &islands {
+            junctions.extend(island.junctions());
+        }
+        let local = road_builder::roads(&aeolia, design, &land, &village_centres(&design.centres));
+        let fit = RoadFit::new(&local);
+        let (links, decks) = climb_island::roads(&islands, &junctions, local.len());
+        let mut roads = local;
+        roads.extend(links);
+        let segments = segments::place(&roads, &islands);
+        let towns = Town::all(design);
+        let banks = RoadBanks::new(&junctions, &roads, &islands, &towns);
+        let mut index: HashMap<i64, Vec<(usize, usize)>> = HashMap::new();
+        for road in &roads {
+            for i in 0..road.samples.len().saturating_sub(1) {
+                let (a, b) = (road.samples[i], road.samples[i + 1]);
+                for cx in cell(smin(a.x, b.x) - REACH_M)..=cell(smax(a.x, b.x) + REACH_M) {
+                    for cy in cell(smin(a.y, b.y) - REACH_M)..=cell(smax(a.y, b.y) + REACH_M) {
+                        index.entry(key(cx, cy)).or_default().push((road.id, i));
+                    }
+                }
+            }
+        }
+        Self { land, junctions, roads, islands, decks, segments, towns, fit, banks, index }
+    }
+
+    pub fn junction(&self, id: &str) -> Option<&Junction> {
+        self.junctions.iter().find(|j| j.id == id)
+    }
+
+    /// The road nearest to a point, if one is within `REACH_M`.
+    pub fn nearest_road(&self, x: f64, y: f64) -> Option<RoadHit> {
+        let refs = self.index.get(&key(cell(x), cell(y)))?;
+        let mut best: Option<RoadHit> = None;
+        for &(r, s) in refs {
+            let samples = &self.roads[r].samples;
+            let (a, b) = (samples[s], samples[s + 1]);
+            let (ex, ey) = (b.x - a.x, b.y - a.y);
+            let length2 = smax(1e-9, ex * ex + ey * ey);
+            let t = smin(1.0, smax(0.0, ((x - a.x) * ex + (y - a.y) * ey) / length2));
+            let (px, py) = (a.x + ex * t, a.y + ey * t);
+            let distance = (x - px).hypot(y - py);
+            if distance < best.as_ref().map(|h| h.distance_m).unwrap_or(REACH_M) {
+                let along = (s as f64 + t) * SPACING;
+                let road = &self.roads[r];
+                best = Some(RoadHit {
+                    distance_m: distance,
+                    elevation_m: a.elevation_m + (b.elevation_m - a.elevation_m) * t,
+                    side: if ex * (y - a.y) - ey * (x - a.x) < 0.0 { 1.0 } else { -1.0 },
+                    heading: ey.atan2(ex),
+                    road: r,
+                    half_width: road.half_width_at(along),
+                    surface: road.surface_at(along),
+                    bridge: road.is_bridge(along),
+                    along_m: along,
+                });
+            }
+        }
+        best
+    }
+
+    fn on_climb(&self, x: f64, y: f64) -> bool {
+        self.islands.iter().any(|i| i.contains(x, y))
+    }
+
+    /// The ground with the roads cut in: level beside them, then easing back to the hillside.
+    pub fn height(&self, x: f64, y: f64) -> f64 {
+        let raw = self.terrain(x, y);
+        let Some(road) = self.nearest_road(x, y) else { return raw };
+        if (self.decks.contains_key(&road.road) || road.bridge) && raw < road.elevation_m - 1.5 {
+            return raw;
+        }
+        let class = self.roads[road.road].road_class;
+        let (rise, cut_share) = self.banks.bank(&self.land, x, y, &road, class, raw, self.on_climb(x, y));
+        let dz = (raw - road.elevation_m).abs();
+        let (easy, steep) = (12.0 + dz * 1.6, 4.0 + dz * 1.8);
+        let cut = if raw > road.elevation_m { cut_share } else { 0.0 };
+        let bank = SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut);
+        let w = smoothstep(bank, SHOULDER_M, road.roadside_m());
+        let sink = if road.surface == RoadSurface::Boardwalk { 0.85 } else { 0.12 };
+        self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise)
+    }
+
+    /// How fully a point lies in a polder road's roadside ditch (0 to 1).
+    pub fn roadside_ditch(&self, x: f64, y: f64) -> f64 {
+        let Some(road) = self.nearest_road(x, y) else { return 0.0 };
+        self.banks.ditch(&self.land, x, y, &road, self.roads[road.road].road_class, self.on_climb(x, y))
+    }
+
+    /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
+    pub fn terrain(&self, x: f64, y: f64) -> f64 {
+        let land = &self.land;
+        let mut h = land.harbour_front(x, y, land.channels(x, y, self.fit.fit(x, y, land.ground(x, y))));
+        for island in &self.islands {
+            if let Some(ih) = island.height(x, y) {
+                if ih > h {
+                    h = ih;
+                }
+            }
+        }
+        self.harbour_basin(x, y, h)
+    }
+
+    /// The climb island a point is on, if any.
+    pub fn island(&self, x: f64, y: f64) -> Option<&ClimbIsland> {
+        self.islands.iter().find(|i| i.contains(x, y) && i.height(x, y).unwrap_or(-1.0) > self.land.height(x, y))
+    }
+
+    /// `h` dug to the basin's depth where a harbour's water reaches: seaward of its streets, past their quay.
+    pub fn harbour_basin(&self, x: f64, y: f64, h: f64) -> f64 {
+        let land = &self.land;
+        let r = BASIN_RADIUS_M;
+        let near = land.harbours.iter().map(|t| smoothstep(r, r - 60.0, (t.x - x).hypot(t.y - y))).reduce(smax).unwrap_or(0.0);
+        if !(near > 0.0 && h < 7.0) {
+            return h;
+        }
+        let inland = land.inland(x, y);
+        if inland >= 320.0 {
+            return h;
+        }
+        let dug = match self.nearest_road(x, y) {
+            Some(road) if !self.decks.contains_key(&road.road) && !road.bridge => {
+                let right = (road.heading.sin(), -road.heading.cos());
+                let foot = (x - right.0 * road.side * road.distance_m, y - right.1 * road.side * road.distance_m);
+                let seaward = (land.inland(foot.0, foot.1) - inland) / smax(1.0, road.distance_m);
+                smoothstep(QUAY_WIDTH_M, QUAY_WIDTH_M + 2.5, road.distance_m - road.half_width) * smoothstep(0.35, 0.65, seaward)
+            }
+            _ => smoothstep(220.0, 180.0, inland),
+        };
+        h + (smin(h, BASIN_DEPTH) - h) * near * dug * smoothstep(7.0, 5.0, h)
+    }
+
+    pub fn samples(&self, t: Traversal) -> Vec<RoadSample> {
+        let s = &self.roads[t.road].samples;
+        if t.forward { s.clone() } else { s.iter().rev().copied().collect() }
+    }
+
+    pub fn end(&self, t: Traversal) -> &str {
+        if t.forward { &self.roads[t.road].to } else { &self.roads[t.road].from }
+    }
+
+    pub fn start(&self, t: Traversal) -> &str {
+        if t.forward { &self.roads[t.road].from } else { &self.roads[t.road].to }
+    }
+
+    /// Every way out of a junction.
+    pub fn departures(&self, junction: &str) -> Vec<Traversal> {
+        let mut out = vec![];
+        for road in &self.roads {
+            if road.from == junction {
+                out.push(Traversal { road: road.id, forward: true });
+            }
+            if road.to == junction {
+                out.push(Traversal { road: road.id, forward: false });
+            }
+        }
+        out
+    }
+
+    /// The road taken at the end of `t` for a turn: the sharpest left, the straightest on, or the sharpest right.
+    pub fn next(&self, t: Traversal, turn: Turn) -> Traversal {
+        let arriving = self.samples(t);
+        let (a, b) = (arriving[arriving.len().saturating_sub(6)], arriving[arriving.len() - 1]);
+        let in_heading = (b.y - a.y).atan2(b.x - a.x);
+        let options: Vec<Traversal> = self.departures(self.end(t)).into_iter().filter(|o| o.road != t.road).collect();
+        if options.is_empty() {
+            return Traversal { road: t.road, forward: !t.forward };
+        }
+        let scored: Vec<(Traversal, f64)> = options
+            .into_iter()
+            .map(|o| {
+                let leaving = self.samples(o);
+                let (p, q) = (leaving[0], leaving[(leaving.len() - 1).min(5)]);
+                (o, remainder((q.y - p.y).atan2(q.x - p.x) - in_heading, 2.0 * PI))
+            })
+            .collect();
+        let pick = |better: &dyn Fn(f64, f64) -> bool| {
+            let mut best = scored[0];
+            for &s in &scored[1..] {
+                if better(s.1, best.1) {
+                    best = s;
+                }
+            }
+            best.0
+        };
+        match turn {
+            // Swift's max(by:) and min(by:) both keep the first of equals.
+            Turn::Left => pick(&|a, b| a > b),
+            Turn::Right => pick(&|a, b| a < b),
+            Turn::Straight => pick(&|a, b| a.abs() < b.abs()),
+        }
+    }
+
+    /// A ride along these roads in order, as a route.
+    pub fn route(&self, id: &str, name: &str, style: RouteStyle, traversals: &[Traversal], is_loop: bool) -> Route {
+        let (mut samples, mut laid, mut joins): (Vec<RoadSample>, Vec<SurfaceStretch>, Vec<f64>) = (vec![], vec![], vec![]);
+        for &t in traversals {
+            let next = self.samples(t);
+            let offset = (samples.len() as f64 - 1.0).max(0.0) * SPACING;
+            joins.push(offset);
+            let road = &self.roads[t.road];
+            for s in &road.surfaces {
+                let a = if t.forward { s.start_m } else { road.length_m() - s.end_m };
+                let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
+                laid.push(SurfaceStretch::new(offset + a, offset + b, s.surface, s.name.clone(), s.half_width));
+            }
+            if samples.is_empty() {
+                samples.extend(next);
+            } else {
+                samples.extend_from_slice(&next[1..]);
+            }
+        }
+        let mut route = Route::new(id, name, style, &samples, is_loop);
+        let scale = route.length_m() / smax(1.0, (samples.len() as f64 - 1.0) * SPACING);
+        laid.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
+        let scaled: Vec<SurfaceStretch> =
+            laid.into_iter().map(|s| SurfaceStretch { start_m: s.start_m * scale, end_m: s.end_m * scale, ..s }).collect();
+        route.surfaces = cover(&scaled, route.length_m(), ROAD_HALF_WIDTH);
+        route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|j| j * scale).collect();
+        let mut segs: Vec<RouteSegment> = segments::along(&self.segments, &self.roads, traversals)
+            .into_iter()
+            .map(|s| RouteSegment { start_m: s.start_m * scale, end_m: s.end_m * scale, segment: s.segment })
+            .collect();
+        segs.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
+        route.segments = segs;
+        route
+    }
+
+    /// Junction ids in order round a loop, as the roads joining each to the next.
+    pub fn traversals(&self, stops: &[&str]) -> Option<Vec<Traversal>> {
+        traversals(stops, &self.roads)
+    }
+}
+
+/// Where two roads join the same junctions, a route takes the one it hasn't ridden yet: out one way, back the other.
+pub fn traversals(stops: &[&str], roads: &[Road]) -> Option<Vec<Traversal>> {
+    let mut out: Vec<Traversal> = vec![];
+    for w in stops.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let joins = |r: &&Road| (r.from == a && r.to == b) || (r.from == b && r.to == a);
+        let road = roads
+            .iter()
+            .filter(joins)
+            .find(|r| !out.iter().any(|t| t.road == r.id))
+            .or_else(|| roads.iter().find(joins))?;
+        out.push(Traversal { road: road.id, forward: road.from == a });
+    }
+    Some(out)
+}
