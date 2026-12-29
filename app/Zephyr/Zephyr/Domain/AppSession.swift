@@ -310,6 +310,14 @@ final class AppSession {
 
     func signInDismissed() { addingRider = false }
 
+    /// The plan question at the first sync: keep this device's plan or take the account's, then sync.
+    func choosePlan(keepThisDevice: Bool) {
+        Task {
+            await account.choosePlan(keepThisDevice: keepThisDevice, store: training)
+            await connections.syncCalendars()
+        }
+    }
+
     func select(_ tab: AppTab) { selectedTab = tab }
 
     /// Settings scrolls to this section when it next shows, then clears it.

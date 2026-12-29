@@ -62,6 +62,11 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $app.showsSignIn, onDismiss: app.signInDismissed) { SignInView() }
+        .sheet(item: Binding(get: { app.account.planChoice.map(PlanChoiceItem.init) }, set: { _ in })) { item in
+            PlanChoiceCard(choice: item.choice, keepThisDevice: { app.choosePlan(keepThisDevice: true) },
+                           useAccount: { app.choosePlan(keepThisDevice: false) })
+                .interactiveDismissDisabled()
+        }
         #if os(macOS)
         .sheet(item: Binding(get: { app.openedLink }, set: { app.openedLink = $0 })) { OpenedLinkSheet(link: $0) }
         #endif

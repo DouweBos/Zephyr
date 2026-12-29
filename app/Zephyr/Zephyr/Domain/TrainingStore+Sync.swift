@@ -54,6 +54,18 @@ extension TrainingStore: SyncStore {
         if !pulled.removed.isEmpty { refreshPlan() } else { persist() }
     }
 
+    var planOnThisDevice: TrainingPlan? { onboarded ? plan : nil }
+
+    func keepPlan(fromThisDevice: Bool) {
+        if fromThisDevice {
+            markChanged("plan", plan.id)
+            markChanged("settings", "settings")
+        } else {
+            changes = changes.filter { !$0.key.hasPrefix("plan:") && $0.key != "settings:settings" }
+        }
+        persist()
+    }
+
     /// What a pull changes: only records newer than this device's own change to them.
     private struct Pulled {
         var profile: AthleteProfile?

@@ -19,6 +19,9 @@ final class AccountStore {
     private(set) var signingInWith: AccountSignInProvider?
     private(set) var lastSync: Date?
     private(set) var isSyncing = false
+    /// A plan here and another in the account at this device's first sync: sync waits for the rider to keep one.
+    private(set) var planChoice: PlanChoice?
+    @ObservationIgnored private var planAnswered = false
     @ObservationIgnored let auth: any AccountAuthenticating
     @ObservationIgnored private let api: ZephyrAPI
     @ObservationIgnored private var engine: SyncEngine?
@@ -131,6 +134,7 @@ final class AccountStore {
         isSyncing = true
         defer { isSyncing = false }
         if engine == nil { engine = SyncEngine(api: api, defaults: syncDefaults) }
+        guard planChoice == nil, await planAgreed(store) else { return }
         repeat {
             syncAgain = false
             do {
@@ -143,6 +147,27 @@ final class AccountStore {
             }
             await uploadPendingFIT()
         } while syncAgain
+    }
+
+    /// Before the first sync, looks for a different plan in the account; finding one, asks rather than merging.
+    private func planAgreed(_ store: SyncStore) async -> Bool {
+        guard !planAnswered, let engine, !engine.hasSynced, let local = store.planOnThisDevice else { return true }
+        do {
+            planChoice = PlanChoice.needed(local: local, remote: try await engine.remoteRecords())
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+        return planChoice == nil
+    }
+
+    /// The rider's answer to the plan question; the sync it held back runs.
+    func choosePlan(keepThisDevice: Bool, store: SyncStore) async {
+        guard planChoice != nil else { return }
+        store.keepPlan(fromThisDevice: keepThisDevice)
+        planAnswered = true
+        planChoice = nil
+        await sync(store)
     }
 
     /// A ride recorded in Zephyr goes up as FIT with the next sync: the Worker files it beside the ride's record.

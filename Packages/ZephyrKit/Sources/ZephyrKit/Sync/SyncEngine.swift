@@ -6,6 +6,15 @@ public protocol SyncStore: AnyObject {
   func records(changedSince: Date) -> [SyncRecord]
   /// Applies remote records last-write-wins: a record older than the local copy is ignored.
   func apply(_ records: [SyncRecord])
+  /// The plan this device holds before its first sync, so a different one in the account is asked about, not merged.
+  var planOnThisDevice: TrainingPlan? { get }
+  /// The rider's answer: this device's plan (and settings) win the next sync, or the account's replace them.
+  func keepPlan(fromThisDevice: Bool)
+}
+
+public extension SyncStore {
+  var planOnThisDevice: TrainingPlan? { nil }
+  func keepPlan(fromThisDevice: Bool) {}
 }
 
 /// Offline-first sync: everything works locally; when signed in, local changes go up and remote ones come down.
@@ -43,6 +52,14 @@ public final class SyncEngine {
     defaults?.set(lastPushed.timeIntervalSince1970, forKey: "\(key).pushed")
     defaults?.set(cursor, forKey: "\(key).cursor")
     return Result(pushed: pushed, pulled: incoming.count)
+  }
+
+  /// Whether this device has pulled from the account yet.
+  public var hasSynced: Bool { cursor > 0 }
+
+  /// Everything in the account, without moving the cursor: to look before the first sync.
+  public func remoteRecords() async throws -> [SyncRecord] {
+    try await api.pull(since: 0).records
   }
 
   public func reset() {
