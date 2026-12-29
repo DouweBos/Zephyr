@@ -40,6 +40,7 @@ final class MockTrainer: TrainerControlling {
     @ObservationIgnored private var crank = CrankEvent(revolutions: 0, eventTime: 0)
     /// Off, the power meter stops sending (a flat battery), as `meter off` in a ride script.
     @ObservationIgnored var meterSends = true
+    @ObservationIgnored private var preferences: UserDefaults?
 
     init(connected: Bool = false, sensors: Bool = false, usesPowerMeter: Bool = true) {
         self.sensors.usesPowerMeter = usesPowerMeter
@@ -63,8 +64,16 @@ final class MockTrainer: TrainerControlling {
 
     func setUsesPowerMeter(_ on: Bool) {
         sensors.usesPowerMeter = on
+        preferences?.set(on, forKey: ZephyrPreferences.Key.usesPowerMeter)
         resend()
         publish()
+    }
+
+    /// A mock rider's own suite only: the standard defaults are the real app's, which the mock never reads.
+    func usePreferences(_ defaults: UserDefaults) {
+        guard defaults != .standard else { return preferences = nil }
+        preferences = defaults
+        if let on = defaults.object(forKey: ZephyrPreferences.Key.usesPowerMeter) as? Bool { setUsesPowerMeter(on) }
     }
 
     func startScan() {

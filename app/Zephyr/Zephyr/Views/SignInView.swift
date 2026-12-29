@@ -48,13 +48,13 @@ struct SignInForm: View {
                     .font(.system(size: 44))
                     .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)
-                Text("Sign in to Zephyr").font(.pageTitle)
-                Text("Your plan syncs between iPhone and Mac, and Strava, Garmin and Zwift connect through your account.")
+                Text(app.addingRider ? "Add a rider" : rejoining.map { "Sign in as \($0)" } ?? "Sign in to Zephyr").font(.pageTitle)
+                Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
                     .multilineTextAlignment(.center)
             }
-            if account.isSignedIn {
+            if account.isSignedIn && !app.addingRider {
                 Label("Signed in as \(account.profile?.displayName ?? "you")", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Theme.success)
                 Button("Done", action: onDone).buttonStyle(.borderedProminent)
@@ -75,6 +75,20 @@ struct SignInForm: View {
                 onDone()
             }
         }
+    }
+
+    /// A rider switched to whose session went signs in again as themselves.
+    private var rejoining: String? {
+        guard !account.isSignedIn, let rider = app.rider else { return nil }
+        return rider.profile.displayName
+    }
+
+    private var subtitle: String {
+        if app.addingRider {
+            return "Each rider on this Mac signs in to their own account and gets their own plan, rides and settings."
+        }
+        if rejoining != nil { return "Your session on this Mac ended. Sign in again to carry on with your plan." }
+        return "Your plan syncs between iPhone and Mac, and Strava, Garmin and Zwift connect through your account."
     }
 
     private var providers: some View {

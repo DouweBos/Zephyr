@@ -31,7 +31,8 @@ final class EdgeRemote: NSObject {
 
     private static let enabledKey = "ZephyrEdgeRemoteEnabled"
 
-    init(app: AppSession) {
+    /// `app` is whichever rider's session rides now, so the Edge follows a switch.
+    init(app: @escaping () -> AppSession?) {
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         super.init()
         hub = RemoteHub(pages: [

@@ -62,7 +62,7 @@ extension AppSession {
     private func rebuild(_ checkpoint: RideCheckpoint, world: WorldLoad) -> ZephyrRideSession? {
         let ride = ZephyrRideSession.resuming(checkpoint, profile: training.profile, trainer: trainer,
                                               history: SegmentHistory(activities: training.activities), world: world,
-                                              conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)))
+                                              conditions: rideConditions)
         if let ride { wire(ride) }
         return ride
     }

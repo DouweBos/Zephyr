@@ -27,14 +27,23 @@ final class AccountStore {
     @ObservationIgnored private(set) var pendingFIT: [String: Data] = [:]
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
     @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
+    /// Called when a sign-in leaves another account active (a rider added on this Mac), so the app can switch to them.
+    @ObservationIgnored var onAccountChange: ((String) async -> Void)?
+    /// The rider this store belongs to on a Mac shared by several; nil follows whichever account is active, unless
+    /// it belongs to nobody (the Mac with no rider chosen), which stays signed out.
+    @ObservationIgnored let riderID: String?
+    @ObservationIgnored private let followsActiveAccount: Bool
 
     /// Where sync keeps its cursors; nil (the mock) keeps them in memory, so sessions never read each other's.
     @ObservationIgnored private let syncDefaults: UserDefaults?
     /// Where waiting FIT files live, so quitting before they're up loses nothing; nil keeps them in memory.
     @ObservationIgnored private let fitDirectory: URL?
 
-    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard, fitDirectory: URL? = nil) {
+    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard, fitDirectory: URL? = nil,
+         riderID: String? = nil, followsActiveAccount: Bool = true) {
         self.auth = auth
+        self.riderID = riderID
+        self.followsActiveAccount = followsActiveAccount
         self.api = api
         self.syncDefaults = syncDefaults
         self.fitDirectory = fitDirectory
@@ -108,8 +117,9 @@ final class AccountStore {
         error = nil
     }
 
+    /// Signs this rider out of this device; the other riders stay signed in.
     func signOut() async {
-        try? await auth.signOut()
+        try? await auth.signOut(accountID: riderID)
         engine?.reset()
         refreshState()
     }
@@ -164,6 +174,7 @@ final class AccountStore {
         signingInWith = provider
         phase = .signingIn
         defer { signingInWith = nil }
+        let before = auth.accountID
         do {
             try await work()
         } catch is CancellationError {
@@ -172,12 +183,22 @@ final class AccountStore {
             self.error = error.localizedDescription
         }
         refreshState()
+        if let after = auth.accountID, after != before { await onAccountChange?(after) }
     }
 
     private func refreshState() {
         let was = isSignedIn
-        phase = auth.isSignedIn ? .signedIn : .signedOut
-        profile = auth.profile
+        if let riderID {
+            let account = auth.accounts.first { $0.id == riderID }
+            phase = account != nil ? .signedIn : .signedOut
+            profile = account?.profile
+        } else if followsActiveAccount {
+            phase = auth.isSignedIn ? .signedIn : .signedOut
+            profile = auth.profile
+        } else {
+            phase = .signedOut
+            profile = nil
+        }
         if was != isSignedIn { onSignedInChange?(isSignedIn) }
     }
 }

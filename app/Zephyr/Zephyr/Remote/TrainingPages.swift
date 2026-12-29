@@ -12,9 +12,10 @@ import ZephyrKit
 final class WorkoutPage: RemotePage {
     let title = "Workout"
     let columns = 2
-    private weak var app: AppSession?
+    private let session: () -> AppSession?
+    private var app: AppSession? { session() }
 
-    init(app: AppSession) { self.app = app }
+    init(app: @escaping () -> AppSession?) { session = app }
 
     /// The ride the Edge drives: Zephyr Ride's when one is open, else the indoor ride.
     private var ride: ActiveRide? {
@@ -178,9 +179,10 @@ enum ActiveRide {
 final class SwapPage: RemotePage {
     let title = "Swap"
     let columns = 2
-    private weak var app: AppSession?
+    private let session: () -> AppSession?
+    private var app: AppSession? { session() }
 
-    init(app: AppSession) { self.app = app }
+    init(app: @escaping () -> AppSession?) { session = app }
 
     private var ride: PlannedSession? { app?.training.todaysSessions.first { $0.kind.isRide && $0.status == .planned } }
     private var swapped: PlannedSession? {

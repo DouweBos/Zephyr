@@ -10,7 +10,7 @@ struct RemoteTests {
 
     private func hub(_ app: AppSession) -> (RemoteHub, Outbox) {
         let outbox = Outbox()
-        let hub = RemoteHub(pages: [WorkoutPage(app: app), SwapPage(app: app)]) { outbox.messages.append($0) }
+        let hub = RemoteHub(pages: [WorkoutPage { app }, SwapPage { app }]) { outbox.messages.append($0) }
         return (hub, outbox)
     }
 

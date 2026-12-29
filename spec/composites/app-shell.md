@@ -4,7 +4,7 @@ The frame around every screen: a tab bar on iPhone, a sidebar on the Mac, and th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md), [Edge remote](edge-remote.md)
+**Uses:** [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Library screen](library-screen.md), [Indoor ride](indoor-ride.md), [Strength session](strength-session.md), [Progress screen](progress-screen.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md), [Edge remote](edge-remote.md), [Riders on one Mac](riders.md)
 
 ## Anatomy
 
@@ -12,6 +12,7 @@ Status: observed
 
 - Signed in, iPhone: tab bar with Today, Plan, Progress, Settings. Library, Sample plans and Connections are reached from Plan and Settings. While the Mac rides, the [ride companion](ride-companion.md) covers the tabs. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 - Signed in, Mac: sidebar with Today, Plan, Progress, Zephyr Ride, Library, Sample Plans, Connections, Edge Remote; settings in the Settings window (⌘,).
+- Mac, signed in or out: the [rider switcher](riders.md) at the foot of the sidebar, and "Who's riding?" over the window at launch while several riders are signed in. (observed)
 - Signed out, iPhone: tab bar with Sample Plans, Library, Settings (sign-in and appearance only).
 - Signed out, Mac: sidebar with Sample Plans, Library and Zephyr Ride (offline, no account needed); the Settings window offers sign-in and appearance.
 - A toast floats over the bottom edge, in glass.
@@ -24,6 +25,7 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | Account loading | A spinner, so neither shell flashes |
+| Several riders signed in, at launch (Mac) | Who's riding? until a rider is picked; then that rider's shell (observed) |
 | Signed out | The read-only shell, on Sample Plans |
 | Signed in, not onboarded | Onboarding covers everything until finished |
 | Signed in, onboarded | The last selected tab, Today on launch |

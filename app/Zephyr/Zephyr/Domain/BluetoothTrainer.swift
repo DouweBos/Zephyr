@@ -21,6 +21,8 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
     private(set) var connectedCadence: String?
     var usesPowerMeter: Bool { sensors.usesPowerMeter }
     @ObservationIgnored private var sensors: RideSensors
+    /// The riding rider's settings, where whether their power meter supplies power is kept.
+    @ObservationIgnored private var preferences: UserDefaults = .standard
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripherals: [UUID: CBPeripheral] = [:]
     @ObservationIgnored private var trainer: CBPeripheral?
@@ -56,7 +58,13 @@ final class BluetoothTrainer: NSObject, TrainerControlling {
 
     func setUsesPowerMeter(_ on: Bool) {
         sensors.usesPowerMeter = on
-        UserDefaults.standard.set(on, forKey: ZephyrPreferences.Key.usesPowerMeter)
+        preferences.set(on, forKey: ZephyrPreferences.Key.usesPowerMeter)
+        refresh()
+    }
+
+    func usePreferences(_ defaults: UserDefaults) {
+        preferences = defaults
+        sensors.usesPowerMeter = ZephyrPreferences.usesPowerMeter(in: defaults)
         refresh()
     }
 

@@ -90,10 +90,12 @@ final class FileRideCheckpointStore: RideCheckpointStoring {
         url = base.appendingPathComponent("ride-checkpoint.json")
     }
 
-    /// The mock's checkpoint outlives the app, so a simulated crash can be resumed: `-ZephyrCheckpointFolder` or a scratch folder.
-    static var mock: FileRideCheckpointStore {
-        FileRideCheckpointStore(directory: LaunchOptions.checkpointFolder
-            ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockRide", isDirectory: true))
+    /// The mock's checkpoint outlives the app, so a simulated crash can be resumed: `-ZephyrCheckpointFolder` or a scratch
+    /// folder, with a folder in it for each rider, so an interrupted ride offers itself only to its rider.
+    static func mock(rider: Rider?, folder: URL? = nil) -> FileRideCheckpointStore {
+        let base = folder ?? LaunchOptions.checkpointFolder
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockRide", isDirectory: true)
+        return FileRideCheckpointStore(directory: base.appendingPathComponent(rider?.storageKey ?? "guest", isDirectory: true))
     }
 
     func load() -> RideCheckpoint? {

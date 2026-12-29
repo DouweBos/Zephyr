@@ -22,7 +22,7 @@ struct RemoteView: View {
 #if os(macOS)
 private struct RemoteContent: View {
     @Environment(EdgeRemote.self) private var remote
-    @AppStorage(AppleTVPage.nameKey) private var appleTVName = ""
+    @AppStorage(AppleTVPage.nameKey, store: .standard) private var appleTVName = ""
 
     var body: some View {
         @Bindable var remote = remote
@@ -130,6 +130,6 @@ private struct PageRow: View {
     return RemoteView()
         .environment(app)
         #if os(macOS)
-        .environment(EdgeRemote(app: app))
+        .environment(EdgeRemote { app })
         #endif
 }

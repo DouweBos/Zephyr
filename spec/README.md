@@ -123,6 +123,7 @@ Close gaps continuously:
 - [Connections screen](composites/connections-screen.md)
 - [Settings and onboarding](composites/settings-onboarding.md)
 - [Account sign-in](composites/account-sign-in.md)
+- [Riders on one Mac](composites/riders.md)
 - [Edge remote](composites/edge-remote.md)
 
 ### Engine

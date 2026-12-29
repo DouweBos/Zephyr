@@ -56,6 +56,8 @@ protocol TrainerControlling: AnyObject {
     /// A paired power meter supplies ride power, and power match moves ERG targets so it reads them.
     var usesPowerMeter: Bool { get }
     func setUsesPowerMeter(_ on: Bool)
+    /// The riding rider's settings: their power-meter choice is read from and kept there.
+    func usePreferences(_ defaults: UserDefaults)
     func startScan()
     func stopScan()
     func connect(_ device: TrainerDevice)

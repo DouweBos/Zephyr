@@ -56,13 +56,16 @@ final class ImportedRouteStore {
                                   transport: URLSessionTransport())
     }
 
-    /// The mock stays offline and keeps nothing, unless `-ZephyrImportCache` (Debug) gives it a scratch folder.
-    static func mock() -> ImportedRouteStore {
+    /// The mock stays offline and keeps nothing, unless `-ZephyrImportCache` (Debug) gives it a scratch folder: each
+    /// rider's islands in a folder of their own there, the tiles shared.
+    static func mock(rider: Rider? = nil) -> ImportedRouteStore {
         guard let folder = LaunchOptions.importCache else {
             return ImportedRouteStore(directory: nil, tileCache: nil, transport: OfflineTransport())
         }
-        return ImportedRouteStore(directory: folder.appendingPathComponent("Routes", isDirectory: true),
-                                  tileCache: folder.appendingPathComponent("Tiles", isDirectory: true), transport: URLSessionTransport())
+        let routes = rider.map { folder.appendingPathComponent("Riders/\($0.storageKey)/Routes", isDirectory: true) }
+            ?? folder.appendingPathComponent("Routes", isDirectory: true)
+        return ImportedRouteStore(directory: routes, tileCache: folder.appendingPathComponent("Tiles", isDirectory: true),
+                                  transport: URLSessionTransport())
     }
 
     func climb(for route: Route) -> ClimbData? { climbs.first { $0.id == route.id } }

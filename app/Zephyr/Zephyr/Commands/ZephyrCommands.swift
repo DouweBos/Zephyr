@@ -5,15 +5,20 @@
 
 #if os(macOS)
 import SwiftUI
+import ZephyrKit
 
 struct ZephyrCommands: Commands {
-    let app: AppSession
+    let riders: Riders
     let updater: AppUpdater
+
+    private var app: AppSession { riders.session }
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button("Check for Updates") { updater.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
+            Divider()
+            riderCommands
         }
         CommandMenu("Training") {
             Button("Start Today's Ride") { app.perform(.startRide) }
@@ -37,6 +42,20 @@ struct ZephyrCommands: Commands {
             }
             Divider()
         }
+    }
+
+    /// Switching riders from the app menu, as the sidebar's switcher does; never mid-ride.
+    @ViewBuilder private var riderCommands: some View {
+        Menu("Switch Rider") {
+            ForEach(riders.choices) { choice in
+                Toggle(choice.rider.profile.displayName, isOn: Binding(
+                    get: { choice.rider.id == riders.active?.id },
+                    set: { _ in Task { await riders.switchTo(choice.rider) } }))
+            }
+        }
+        .disabled(riders.isRiding || riders.riders.count < 2)
+        Button("Add Rider") { riders.addRider() }
+            .disabled(riders.isRiding)
     }
 }
 #endif

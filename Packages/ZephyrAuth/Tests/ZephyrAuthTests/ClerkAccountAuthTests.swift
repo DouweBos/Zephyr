@@ -9,6 +9,11 @@ struct ClerkAccountAuthTests {
     #expect(!auth.isSignedIn)
     #expect(auth.profile == nil)
     #expect(try await auth.token() == nil)
+    #expect(auth.accounts.isEmpty)
+    #expect(auth.accountID == nil)
+    #expect(!auth.allowsSeveralAccounts)
+    #expect(try await auth.token(for: "user_1") == nil)
+    await #expect(throws: ZephyrAuthError.notConfigured) { try await auth.switchAccount(to: "user_1") }
     await #expect(throws: ZephyrAuthError.self) { try await auth.verifyEmailCode("123456") }
   }
 

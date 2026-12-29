@@ -1,0 +1,211 @@
+// Domain/AppSession+Factories.swift
+// Zephyr
+//
+// Sessions for the live app, the mock and previews: each rider's stores over their own folder and defaults suite,
+// beside what the Mac shares between riders (sign-in, catalog, trainer and shifters, weather, place search).
+
+import Foundation
+import ZephyrAuth
+import ZephyrKit
+
+/// What every rider on this Mac shares. The mock also keeps each fixture rider's data here between switches.
+@MainActor
+final class SharedDevice {
+    let auth: any AccountAuthenticating
+    /// The active account's API, for the catalog; each rider's session has its own.
+    let api: ZephyrAPI
+    let catalog: CatalogStore
+    let trainer: any TrainerControlling
+    let shifters: HardwareShifters
+    let weather: WeatherStore
+    let placeSearch: any PlaceSearching
+    let isMock: Bool
+    /// Mock riders' plans and rides, kept in memory for the run.
+    var mockStores: [String: MemoryLocalStore] = [:]
+    /// Mock riders' checkpoints live under this folder, one folder per rider.
+    let mockCheckpointFolder: URL?
+
+    init(auth: any AccountAuthenticating, api: ZephyrAPI, catalog: CatalogStore, trainer: any TrainerControlling,
+         shifters: HardwareShifters, weather: WeatherStore, placeSearch: any PlaceSearching, isMock: Bool,
+         mockCheckpointFolder: URL? = nil) {
+        self.auth = auth
+        self.api = api
+        self.catalog = catalog
+        self.trainer = trainer
+        self.shifters = shifters
+        self.weather = weather
+        self.placeSearch = placeSearch
+        self.isMock = isMock
+        self.mockCheckpointFolder = mockCheckpointFolder
+    }
+
+    static func live() -> SharedDevice {
+        let auth = ClerkAccountAuth()
+        let api = ZephyrAPI(baseURL: AppConfig.apiBaseURL) { [auth] in try await auth.token() }
+        return SharedDevice(
+            auth: auth, api: api, catalog: CatalogStore(api: api, cacheURL: CatalogStore.liveCacheURL),
+            trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter()),
+            shifters: HardwareShifters(defaults: .standard),
+            weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
+            placeSearch: MapKitPlaceSearch(), isMock: false)
+    }
+
+    /// `riders` fixture accounts signed in (Sam, Alex, Robin), mock trainer, weather and places, no network.
+    static func mock(signedIn: Bool = LaunchOptions.signedIn, riders: Int = LaunchOptions.riders,
+                     transport: any HTTPTransport = OfflineTransport(), checkpointFolder: URL? = nil) -> SharedDevice {
+        let api = ZephyrAPI(baseURL: AppSession.mockBaseURL, transport: transport) { "mock-token" }
+        return SharedDevice(
+            auth: MockAccountAuth(signedIn: signedIn, riders: riders), api: api, catalog: AppSession.mockCatalog(api: api),
+            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
+            shifters: HardwareShifters(defaults: nil),
+            weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
+            placeSearch: MockPlaceSearch(), isMock: true, mockCheckpointFolder: checkpointFolder)
+    }
+}
+
+extension AppSession {
+    static let mockBaseURL = URL(string: "https://zephyr.invalid")!
+
+    /// A rider's session on this Mac: their plan, rides, checkpoint, routes, waiting FIT files and settings under their
+    /// own folder and suite. No rider (nobody signed in) keeps nothing: signed out, Zephyr is read only.
+    static func live(rider: Rider?, device: SharedDevice) -> AppSession {
+        let storage = rider.map(RiderStorage.live)
+        let api = ZephyrAPI(baseURL: AppConfig.apiBaseURL) { [auth = device.auth, id = rider?.id] in try await auth.token(for: id) }
+        let training = TrainingStore(store: storage?.directory.map { FileLocalStore(directory: $0) } ?? MemoryLocalStore())
+        let providers: [ProviderConnection] = ProviderID.allCases.map { WorkerConnection($0, api: api) }
+        let tiles = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Zephyr/Tiles", isDirectory: true)
+        return AppSession(
+            catalog: device.catalog, training: training,
+            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
+            weather: device.weather,
+            account: AccountStore(auth: device.auth, api: api, syncDefaults: storage?.defaults,
+                                  fitDirectory: storage?.subdirectory("PendingFIT"), riderID: rider?.id,
+                                  followsActiveAccount: false),
+            trainer: device.trainer, isMock: false,
+            checkpoints: storage?.directory.map { FileRideCheckpointStore(directory: $0) },
+            importedRoutes: ImportedRouteStore(directory: storage?.subdirectory("Routes"), tileCache: tiles,
+                                               transport: URLSessionTransport()),
+            rider: rider, preferences: storage?.defaults, shifters: device.shifters, placeSearch: device.placeSearch,
+            galleryRoot: storage?.subdirectory("Ride Gallery"))
+    }
+
+    /// A fixture rider on the mock Mac: Sam with four months of history, Alex a lighter climber with six weeks,
+    /// Robin not onboarded yet. Kept in memory for the run, so switching back finds what each rider did.
+    static func mock(rider: Rider?, device: SharedDevice, fitDirectory: URL? = nil) -> AppSession {
+        let api = ZephyrAPI(baseURL: mockBaseURL, transport: OfflineTransport()) { [auth = device.auth, id = rider?.id] in
+            try await auth.token(for: id) ?? "mock-token"
+        }
+        let key = rider?.id ?? "guest"
+        let store = device.mockStores[key] ?? MemoryLocalStore(mockSnapshot(for: rider?.id, onboarded: true))
+        device.mockStores[key] = store
+        let training = TrainingStore(store: store)
+        let storage = rider.map { RiderStorage.mock($0) }
+        let session = AppSession(
+            catalog: device.catalog, training: training,
+            connections: ConnectionsStore(providers: mockProviders(), training: training, zwiftDirectory: mockZwiftDirectory),
+            weather: device.weather,
+            account: AccountStore(auth: device.auth, api: api, syncDefaults: nil, fitDirectory: fitDirectory, riderID: rider?.id,
+                                  followsActiveAccount: false),
+            trainer: device.trainer, isMock: true,
+            checkpoints: FileRideCheckpointStore.mock(rider: rider, folder: device.mockCheckpointFolder),
+            importedRoutes: .mock(rider: rider), rider: rider, preferences: storage?.defaults,
+            shifters: device.shifters, placeSearch: device.placeSearch)
+        session.account.readSession()
+        session.accountChanged()
+        return session
+    }
+
+    /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
+    static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
+                     transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
+                     checkpoints: (any RideCheckpointStoring)? = nil) -> AppSession {
+        let api = ZephyrAPI(baseURL: mockBaseURL, transport: transport) { "mock-token" }
+        let catalog = mockCatalog(api: api)
+        let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(for: nil, onboarded: onboarded)))
+        let session = AppSession(
+            catalog: catalog,
+            training: training,
+            connections: ConnectionsStore(providers: mockProviders(), training: training, zwiftDirectory: mockZwiftDirectory),
+            weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
+            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
+                                  fitDirectory: fitDirectory),
+            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
+            isMock: true, checkpoints: checkpoints)
+        session.account.readSession()
+        session.accountChanged()
+        return session
+    }
+
+    static func preview(onboarded: Bool = true) -> AppSession {
+        let session = mock(onboarded: onboarded, signedIn: true)
+        session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
+        return session
+    }
+
+    static func mockCatalog(api: ZephyrAPI) -> CatalogStore {
+        guard let mockCatalog = MockCatalog.catalog else {
+            fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
+        }
+        return CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
+    }
+
+    private static func mockProviders() -> [ProviderConnection] {
+        [
+            MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
+            MockConnection(.garmin, connected: true),
+            MockConnection(.zwift, connected: false)
+        ]
+    }
+
+    private static func liveZwiftDirectory() -> URL? {
+        #if os(macOS)
+        ConnectionsStore.installedZwiftDirectory()
+        #else
+        nil
+        #endif
+    }
+
+    /// The mock never touches the real Zwift folder: `-ZephyrZwiftFolder` or a scratch folder.
+    private static func mockZwiftDirectory() -> URL? {
+        LaunchOptions.zwiftFolder ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockZwift", isDirectory: true)
+    }
+
+    /// Today's ride, waiting on the mock Strava for the first import.
+    private static func mockStravaRide() -> Activity {
+        var ride = Fixtures.recordedRide(on: .now)
+        ride.id = "strava-mock-today"
+        ride.source = .strava
+        ride.name = "Lunch Ride"
+        return ride
+    }
+
+    /// Sam (and anyone else) is the fixture athlete; Alex a lighter climber with six weeks of it; Robin hasn't onboarded.
+    static func mockSnapshot(for riderID: String?, onboarded: Bool) -> LocalSnapshot {
+        let routes = ["polder-ring", "harbour-crit", "beech-hills", "alpe-dhuez"].compactMap(RouteLibrary.route(id:))
+        var activities = Fixtures.zephyrRouteRides(Fixtures.activities(), routes: routes)
+        // The fixture import ride arrives through the mock Strava connection instead.
+        activities.removeAll { Calendar.training.isDateInToday($0.startDate) }
+        var profile = Fixtures.athlete
+        var onboarded = onboarded
+        switch riderID {
+        case "mock-alex":
+            profile.name = "Alex"
+            profile.focus = .climbing
+            profile.weightKg = 62
+            profile.weeklyHours = 7
+            profile.ftpOverride = 262
+            let cutoff = Date.now.addingTimeInterval(-42 * 86_400)
+            activities = activities.filter { $0.startDate > cutoff }.map { var ride = $0; ride.id = "alex-" + ride.id; return ride }
+        case "mock-robin":
+            profile = AthleteProfile()
+            profile.name = "Robin"
+            onboarded = false
+        default:
+            break
+        }
+        return LocalSnapshot(profile: profile, onboarded: onboarded,
+                             plan: onboarded ? Fixtures.planHistory(activities: activities) : nil,
+                             activities: onboarded ? activities : [], changes: [:])
+    }
+}

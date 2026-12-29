@@ -81,7 +81,7 @@ extension SensorRideTests {
         defer { UserDefaults.standard.set(before, forKey: ZephyrPreferences.Key.usesPowerMeter) }
         let trainer = BluetoothTrainer(usesPowerMeter: true)
         trainer.setUsesPowerMeter(false)
-        #expect(!trainer.usesPowerMeter && !ZephyrPreferences.usesPowerMeter)
-        #expect(!BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter).usesPowerMeter, "the next ride's trainer")
+        #expect(!trainer.usesPowerMeter && !ZephyrPreferences.usesPowerMeter())
+        #expect(!BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter()).usesPowerMeter, "the next ride's trainer")
     }
 }

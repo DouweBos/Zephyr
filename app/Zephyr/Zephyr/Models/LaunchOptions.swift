@@ -18,6 +18,9 @@ enum LaunchOptions {
     static var action: ZephyrAction? { defaults.string(forKey: "ZephyrAction").flatMap(ZephyrAction.init(rawValue:)) }
     static var forceOnboarding: Bool { defaults.bool(forKey: "ZephyrOnboarding") }
     static var signedIn: Bool { defaults.object(forKey: "ZephyrSignedIn") == nil || defaults.bool(forKey: "ZephyrSignedIn") }
+    /// The mock's riders signed in on this Mac (1–3: Sam, Alex, Robin), and the one to start as, skipping "Who's riding?".
+    static var riders: Int { min(3, max(1, defaults.integer(forKey: "ZephyrRiders"))) }
+    static var rider: String? { defaults.string(forKey: "ZephyrRider")?.lowercased() }
     /// `-ZephyrRoute <route id>` opens Zephyr Ride on that route, `free-ride`, or `workout` (today's ride on its best
     /// route), riding straight away with the mock.
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
@@ -165,7 +168,9 @@ enum ZephyrPreferences {
         defaults.set(feel.virtualShifting, forKey: Key.virtualShifting)
     }
 
-    static var usesPowerMeter: Bool { UserDefaults.standard.object(forKey: Key.usesPowerMeter) as? Bool ?? true }
+    static func usesPowerMeter(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: Key.usesPowerMeter) as? Bool ?? true
+    }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.

@@ -9,6 +9,7 @@ import ZephyrKit
 
 struct RootView: View {
     @Environment(AppSession.self) private var app
+    @Environment(Riders.self) private var riders: Riders?
     #if os(macOS)
     /// The sidebar folds away while Zephyr Ride rides, so the world has the window, and comes back as it was.
     @State private var columns = NavigationSplitViewVisibility.automatic
@@ -53,7 +54,7 @@ struct RootView: View {
                     .interactiveDismissDisabled()
             }
         }
-        .sheet(isPresented: $app.showsSignIn) { SignInView() }
+        .sheet(isPresented: $app.showsSignIn, onDismiss: app.signInDismissed) { SignInView() }
         .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
     }
 
@@ -78,10 +79,22 @@ struct RootView: View {
             }
             .navigationTitle("Zephyr")
             .navigationSplitViewColumnWidth(min: 180, ideal: 210)
+            .safeAreaInset(edge: .bottom) { riderSwitcher }
         } detail: {
             content(for: app.selectedTab)
         }
         .onChange(of: app.zephyrRide != nil, initial: true) { _, riding in foldSidebar(riding) }
+    }
+
+    /// Who rides now, at the sidebar's foot; absent outside the multi-rider host (previews of a lone session).
+    @ViewBuilder private var riderSwitcher: some View {
+        if let riders {
+            RiderSwitcher(active: riders.active, choices: riders.choices, isRiding: riders.isRiding,
+                          switchTo: { rider in Task { await riders.switchTo(rider) } }, add: riders.addRider,
+                          showPicker: riders.showPicker)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.sm)
+        }
     }
 
     private func foldSidebar(_ riding: Bool) {

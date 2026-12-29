@@ -1,7 +1,8 @@
 // Domain/AppSession.swift
 // Zephyr
 //
-// Owns the stores and the navigation they share; menus, the Edge remote and `-ZephyrAction` go through `handle(_:)`.
+// One rider's stores and the navigation they share; menus, the Edge remote and `-ZephyrAction` go through `handle(_:)`.
+// On a Mac shared by several riders, `Riders` keeps one session for the rider riding and swaps it on a switch.
 
 import Foundation
 import Observation
@@ -28,6 +29,18 @@ final class AppSession {
     /// `-ZephyrBuildRoute`'s points, for the route picker to open the builder on.
     var routeBuilderLaunch: RouteBuilderLaunch?
     let isMock: Bool
+    /// Whose session this is on a Mac shared by several riders; nil before anyone has signed in.
+    let rider: Rider?
+    /// This rider's own settings (trainer feel, HUD, sync cursors); the Mac's own live in `.standard`.
+    @ObservationIgnored let preferences: UserDefaults
+    /// Set by `Riders`: signing out removes this rider's data and moves on to another rider.
+    @ObservationIgnored var onSignOut: (() async -> Void)?
+    /// This rider's folder for ride galleries; nil (nobody signed in, or a lone session) keeps the Mac's.
+    @ObservationIgnored let galleryRoot: URL?
+    /// The sign-in sheet is adding another rider beside this one.
+    var addingRider = false
+    /// Other riders are signed in on this Mac too, so the companion names who rides.
+    @ObservationIgnored var sharesMacWithRiders = false
 
     var selectedTab: AppTab = .today
     /// The session shown in detail (pushed on iPhone, in the detail column on the Mac).
@@ -80,7 +93,12 @@ final class AppSession {
 
     init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore,
          account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
-         checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil) {
+         checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil,
+         rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
+         placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil) {
+        self.rider = rider
+        self.galleryRoot = galleryRoot
+        self.preferences = preferences ?? .standard
         self.checkpoints = checkpoints ?? MemoryRideCheckpointStore()
         self.catalog = catalog
         self.training = training
@@ -88,125 +106,45 @@ final class AppSession {
         self.weather = weather
         self.account = account
         health = HealthStore(source: isMock ? MockHealthSource() : HealthStore.liveSource(), training: training,
-                             defaults: isMock ? nil : .standard, enabled: isMock ? LaunchOptions.health : nil)
+                             defaults: isMock ? nil : preferences ?? .standard, enabled: isMock ? LaunchOptions.health : nil)
         self.trainer = trainer
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
-        placeSearch = isMock ? MockPlaceSearch() : MapKitPlaceSearch()
-        shifters = HardwareShifters(defaults: isMock ? nil : .standard)
-        shifters.perform = { [weak self] action in self?.performShifter(action) }
+        self.placeSearch = placeSearch ?? (isMock ? MockPlaceSearch() : MapKitPlaceSearch())
+        self.shifters = shifters ?? HardwareShifters(defaults: isMock ? nil : .standard)
+        self.shifters.perform = { [weak self] action in self?.performShifter(action) }
         training.onLocalChange = { [weak self] in self?.scheduleSync() }
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
         rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
-    }
-
-    // MARK: - Factories
-
-    static func live() -> AppSession {
-        let auth = ClerkAccountAuth()
-        let api = ZephyrAPI(baseURL: AppConfig.apiBaseURL) { [auth] in try await auth.token() }
-        // The catalog loads first: plans are built from it.
-        let catalog = CatalogStore(api: api, cacheURL: CatalogStore.liveCacheURL)
-        let training = TrainingStore(store: FileLocalStore())
-        let providers: [ProviderConnection] = ProviderID.allCases.map { WorkerConnection($0, api: api) }
-        return AppSession(
-            catalog: catalog,
-            training: training,
-            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: liveZwiftDirectory),
-            weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
-            account: AccountStore(auth: auth, api: api, fitDirectory: AccountStore.livePendingFITDirectory),
-            trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter),
-            isMock: false, checkpoints: FileRideCheckpointStore())
-    }
-
-    /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
-    static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
-                     transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
-                     checkpoints: (any RideCheckpointStoring)? = nil) -> AppSession {
-        let api = ZephyrAPI(baseURL: URL(string: "https://zephyr.invalid")!, transport: transport) { "mock-token" }
-        guard let mockCatalog = MockCatalog.catalog else {
-            fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
-        }
-        let catalog = CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
-        let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(onboarded: onboarded)))
-        let providers: [ProviderConnection] = [
-            MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
-            MockConnection(.garmin, connected: true),
-            MockConnection(.zwift, connected: false)
-        ]
-        let session = AppSession(
-            catalog: catalog,
-            training: training,
-            connections: ConnectionsStore(providers: providers, training: training, zwiftDirectory: mockZwiftDirectory),
-            weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
-            account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
-                                  fitDirectory: fitDirectory),
-            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            isMock: true, checkpoints: checkpoints)
-        session.account.readSession()
-        session.accountChanged()
-        return session
-    }
-
-    static func preview(onboarded: Bool = true) -> AppSession {
-        let session = mock(onboarded: onboarded, signedIn: true)
-        session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
-        return session
-    }
-
-    private static func liveZwiftDirectory() -> URL? {
-        #if os(macOS)
-        ConnectionsStore.installedZwiftDirectory()
-        #else
-        nil
-        #endif
-    }
-
-    /// The mock never touches the real Zwift folder: `-ZephyrZwiftFolder` or a scratch folder.
-    private static func mockZwiftDirectory() -> URL? {
-        LaunchOptions.zwiftFolder ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockZwift", isDirectory: true)
-    }
-
-    /// Today's ride, waiting on the mock Strava for the first import.
-    private static func mockStravaRide() -> Activity {
-        var ride = Fixtures.recordedRide(on: .now)
-        ride.id = "strava-mock-today"
-        ride.source = .strava
-        ride.name = "Lunch Ride"
-        return ride
-    }
-
-    private static func mockSnapshot(onboarded: Bool) -> LocalSnapshot {
-        let routes = ["polder-ring", "harbour-crit", "beech-hills", "alpe-dhuez"].compactMap(RouteLibrary.route(id:))
-        var activities = Fixtures.zephyrRouteRides(Fixtures.activities(), routes: routes)
-        // The fixture import ride arrives through the mock Strava connection instead.
-        activities.removeAll { Calendar.training.isDateInToday($0.startDate) }
-        return LocalSnapshot(profile: Fixtures.athlete, onboarded: onboarded,
-                             plan: onboarded ? Fixtures.planHistory(activities: activities) : nil,
-                             activities: onboarded ? activities : [], changes: [:])
+        trainer.usePreferences(self.preferences)
     }
 
     // MARK: - Lifecycle
 
-    func start() async {
+    /// `launch` is the app's first session: it also runs the launch flags. A rider switched to later only loads.
+    func start(launch: Bool = true) async {
         shifters.start()
-        if let tab = LaunchOptions.tab { selectedTab = tab }
-        if LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
+        if launch, let tab = LaunchOptions.tab { selectedTab = tab }
+        if launch, LaunchOptions.openSession == "today" { openSessionID = training.todaysSessions.first?.id }
         await catalog.refresh()
         await account.load()
         accountChanged()
+        // A rider whose session went (or gave way to another's) signs in again to carry on.
+        if rider != nil, !isSignedIn { showsSignIn = true }
         await offerUnfinishedRide()
-        await launchRideFromOptions()
-        if let pick = LaunchOptions.event { await launchEvent(pick) }
+        if launch {
+            await launchRideFromOptions()
+            if let pick = LaunchOptions.event { await launchEvent(pick) }
+        }
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()
             async let healthRefresh: Void = health.refresh()
             _ = await (weatherRefresh, statuses, healthRefresh)
         }
-        if let action = LaunchOptions.action { await handle(action) }
+        if launch, let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
         if isSignedIn { connections.syncZwiftFolder() }
         started = true
@@ -293,7 +231,7 @@ final class AppSession {
         case .refreshWeather:
             await weather.refresh()
         case .signOut:
-            await account.signOut()
+            if let onSignOut { await onSignOut() } else { await account.signOut() }
         }
     }
 
@@ -302,6 +240,8 @@ final class AppSession {
     }
 
     func openSession(_ id: String?) { openSessionID = id }
+
+    func signInDismissed() { addingRider = false }
 
     func select(_ tab: AppTab) { selectedTab = tab }
 

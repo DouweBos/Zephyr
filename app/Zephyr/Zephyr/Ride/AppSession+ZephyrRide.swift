@@ -7,6 +7,11 @@ import Foundation
 import ZephyrKit
 
 extension AppSession {
+    /// The world's clock, weather and sound as this rider left them, over the hour of today's forecast.
+    var rideConditions: RideConditions {
+        RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now), defaults: preferences)
+    }
+
     /// From a workout's detail or today's session: Zephyr Ride opens on the route matched to that workout, ready to start.
     func openZephyrRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
         zephyrRideWorkout = (template, session)
@@ -62,16 +67,16 @@ extension AppSession {
                                      session: workout == nil ? nil : pending?.session, startM: startM, ftp: training.ftp,
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
-                                     conditions: RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now)),
-                                     partner: partner, event: event, feel: ZephyrPreferences.trainerFeel())
+                                     conditions: rideConditions,
+                                     partner: partner, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences))
         wire(ride)
         zephyrRide = ride
     }
 
     /// The ride's callbacks into the app: saving, the checkpoint, FTP, trainer feel and the live level-up.
     func wire(_ ride: ZephyrRideSession) {
-        ride.onFeelChange = { ZephyrPreferences.save($0) }
-        ride.gallery.store = isMock ? .temporary : .standard
+        ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
+        ride.gallery.store = isMock ? .temporary : galleryRoot.map(RideGalleryStore.init(root:)) ?? .standard
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }

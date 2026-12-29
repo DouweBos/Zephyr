@@ -9,7 +9,8 @@ import ZephyrKit
 
 struct SettingsView: View {
     @Environment(AppSession.self) private var app
-    @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
+    // The Mac's, not the rider's: one appearance for everyone on it.
+    @AppStorage(ZephyrPreferences.Key.appearance, store: .standard) private var appearance = "system"
     @State private var showsSensors = LaunchOptions.settingsPage == "sensors"
 
     private var profile: Binding<AthleteProfile> {
@@ -85,12 +86,7 @@ private struct AccountSection: View {
             case .signedIn:
                 if let profile = account.profile {
                     HStack(spacing: Theme.Spacing.md) {
-                        Text(profile.initials)
-                            .font(.rowTitle)
-                            .foregroundStyle(Theme.onAccent)
-                            .frame(width: 40, height: 40)
-                            .background(Theme.accent, in: Circle())
-                            .accessibilityHidden(true)
+                        RiderInitials(profile: profile)
                         VStack(alignment: .leading) {
                             Text(profile.displayName).font(.rowTitle)
                             if let email = profile.email { Text(email).font(.caption).foregroundStyle(Theme.textSecondary) }
@@ -106,6 +102,9 @@ private struct AccountSection: View {
                 }
                 Button("Sync now") { app.perform(.syncNow) }
                 Button("Sign out", role: .destructive) { app.perform(.signOut) }
+                Text("Signing out removes your plan, rides and settings from this device; they stay in your account.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             case .signedOut, .signingIn:
                 Text("Sign in to get a plan fitted to you, synced across iPhone and Mac, with Strava, Garmin and Zwift.")
                     .font(.subheadline)
@@ -123,7 +122,7 @@ private struct AccountSection: View {
 
 #if os(macOS)
 private struct RideSection: View {
-    @AppStorage(ZephyrPreferences.Key.ridesFullScreen) private var fullScreen = true
+    @AppStorage(ZephyrPreferences.Key.ridesFullScreen, store: .standard) private var fullScreen = true
     @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @AppStorage(ZephyrPreferences.Key.worldClock) private var clock = RideConditions.defaultClock
@@ -172,7 +171,7 @@ private struct RideSection: View {
 
 private struct UpdatesSection: View {
     @Environment(AppUpdater.self) private var updater
-    @AppStorage(ZephyrPreferences.Key.receivesBetaUpdates) private var receivesBeta = false
+    @AppStorage(ZephyrPreferences.Key.receivesBetaUpdates, store: .standard) private var receivesBeta = false
 
     var body: some View {
         Section("Updates") {

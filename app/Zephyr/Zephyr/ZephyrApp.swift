@@ -1,14 +1,14 @@
 // ZephyrApp.swift
 // Zephyr
 //
-// Application entry point: one AppSession for the app's lifetime, live or mock.
+// Application entry point: the riders signed in on this Mac and the session of the one riding, live or mock.
 
 import SwiftUI
 import ZephyrKit
 
 @main
 struct ZephyrApp: App {
-    @State private var app: AppSession
+    @State private var riders: Riders
     @AppStorage(ZephyrPreferences.Key.appearance) private var appearance = "system"
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
@@ -17,11 +17,11 @@ struct ZephyrApp: App {
     #endif
 
     init() {
-        let app: AppSession = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock(checkpoints: FileRideCheckpointStore.mock) : .live()
-        _app = State(initialValue: app)
+        let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+        _riders = State(initialValue: riders)
         RiderAvatar.prewarm()
         #if os(macOS)
-        _remote = State(initialValue: EdgeRemote(app: app))
+        _remote = State(initialValue: EdgeRemote { [weak riders] in riders?.session })
         WorldWarmUp.shared.startIfNeeded()
         // Painted while the Mac is idle at launch: once a ride's world is building, the cores are all taken.
         MinimapBackdrop.warm()
@@ -34,10 +34,13 @@ struct ZephyrApp: App {
             main.environment(updater).environment(remote).frame(minWidth: 820, minHeight: 600).modifier(OpensSettingsAtLaunch())
         }
             .defaultSize(width: 1120, height: 780)
-            .commands { ZephyrCommands(app: app, updater: updater) }
+            .commands { ZephyrCommands(riders: riders, updater: updater) }
         Settings {
             SettingsView()
                 .environment(app)
+                .environment(riders)
+                .defaultAppStorage(app.preferences)
+                .id(ObjectIdentifier(app))
                 .environment(updater)
                 .preferredColorScheme(colorScheme)
                 .frame(width: 560, height: 620)
@@ -47,11 +50,12 @@ struct ZephyrApp: App {
         #endif
     }
 
+    private var app: AppSession { riders.session }
+
     private var main: some View {
-        RootView()
-            .environment(app)
+        RidersRoot()
+            .environment(riders)
             .preferredColorScheme(colorScheme)
-            .task { await app.start() }
             .onOpenURL { url in Task { await app.handleOpenURL(url) } }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { Task { await app.didBecomeActive() } }
