@@ -116,7 +116,11 @@ void fragment() {
 	float furrow = mix(0.5, 0.5 + 0.5 * sin(p.x * 8.4), keep(p, 1.34));
 	vec3 potatoes = mix(soil, potato, mix(0.65, smoothstep(0.3, 0.7, furrow), keep(p, 1.34)));
 	vec3 plough = soil * mix(0.85, 1.05, furrow);
-	vec3 mown = hay * mix(0.92, 1.05, mix(0.5, step(0.5, fract(p.x / 12.0)), keep(p, 0.083)));
+	// Hay: mown in stripes twelve metres wide, a shade apart, and on some parcels raked into windrows of drying grass.
+	float stripe = smoothstep(0.46, 0.54, abs(fract(p.x / 12.0) - 0.5) * 2.0);
+	vec3 mown = hay * mix(0.88, 1.08, mix(0.5, stripe, keep(p, 0.083)));
+	float windrow = 1.0 - smoothstep(0.2, 0.55, abs(fract(p.x / 6.0) - 0.5) * 6.0);
+	mown = mix(mown, meadow_dry * vec3(1.12, 1.06, 0.9), windrow * 0.75 * keep(p, 0.5) * step(0.87, pick));
 	vec3 field = pick < 0.15 ? crop : (pick < 0.27 ? potatoes : (pick < 0.35 ? plough : (pick < 0.75 ? sward : mown)));
 	field *= 0.94 + 0.08 * noise(p * 0.05 + pick * 9.0);
 	vec2 edge = abs(fract(parcel) - 0.5) * vec2(70.0, 210.0);
@@ -130,6 +134,8 @@ void fragment() {
 	// Pastures and the open lakeshore: a deeper grazed green, clover in soft drifts, mud at the gate and trough.
 	vec3 grazed = sward * (0.95 + 0.08 * noise(p * 0.05));
 	grazed = mix(grazed, clover, smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3 * keep(p, 1.7)) * 0.6);
+	// Rush tussocks the cattle leave, dark clumps a couple of metres across.
+	grazed = mix(grazed, sward * vec3(0.6, 0.66, 0.58), smoothstep(0.7, 0.82, noise(p * 0.45 + 2.0)) * 0.75 * keep(p, 0.45));
 	vec2 corner = p - floor(parcel) * vec2(70.0, 210.0);
 	float fray = (noise(p * 0.6) - 0.5) * 2.5;
 	float worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
@@ -251,7 +257,12 @@ void fragment() {
 	float down = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y;
 	// Each only where it shows: most ground is all turf or all brushwork.
 	vec2 tilt = vec2(0.0);
-	vec3 painted = green > 0.0 ? turf_paint(p, art_green(color), dist, down, 0.0, tilt) : color;
+	// Flowers by land: buttercups on the lowland meadows, white clover on the pastures, none in the crops or on the
+	// dunes' turf, a purple and white haze on the alpine meadows.
+	vec4 bloom = mix(vec4(0.88, 0.8, 0.28, 0.2), vec4(0.86, 0.88, 0.8, 0.2), max(pasture, shore));
+	bloom = mix(bloom, vec4(0.7, 0.58, 0.8, 0.26), clamp(alp, 0.0, 1.0) * (1.0 - tundra));
+	bloom.a *= (1.0 - dunes * 0.7) * (1.0 - polder * (1.0 - pasture) * 0.8) * (1.0 - forest);
+	vec3 painted = green > 0.0 ? turf_paint(p, art_green(color), dist, down, 0.0, bloom, tilt) : color;
 	vec3 brushed = green < 1.0 ? paint_strokes(color, p, pixel_metres(p)) : color;
 	color = mix(brushed, painted, green);
 	nmap = mix(nmap, normalize(vec3(tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));

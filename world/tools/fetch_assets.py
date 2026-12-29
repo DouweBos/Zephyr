@@ -2,7 +2,7 @@
 """Downloads Zephyr World's Poly Haven assets (CC0) into world/assets/polyhaven, checking each file's md5.
 
     python3 -I world/tools/fetch_assets.py            # what the world loads
-    python3 -I world/tools/fetch_assets.py --tools    # also the sources make_foliage_cards.py and make_grass_atlas.py cut from
+    python3 -I world/tools/fetch_assets.py --tools    # also the sources make_foliage_cards.py cuts from
 
 Assets already present with the right checksum are skipped, so it's cheap to rerun.
 """
@@ -38,22 +38,10 @@ MODELS = [
     ("rock_moss_set_01", "1k"),
     ("rock_moss_set_02", "1k"),
 ]
-# The tools' sources: leaf and needle atlases (4k, so single leaves stay sharp) and the plants the grass atlas is drawn
-# from. Never loaded by the world.
+# The tools' sources: leaf and needle atlases (4k, so single leaves stay sharp). Never loaded by the world.
 TOOL_TEXTURES = [
     ("tree_small_02", "4k", ["leaves_diff", "leaves_alpha", "leaves_nor_gl"]),
     ("fir_sapling_medium", "4k", ["twigs_diff", "twigs_alpha", "twigs_nor_gl"]),
-]
-TOOL_MODELS = [
-    ("grass_medium_01", "1k"),
-    ("grass_medium_02", "1k"),
-    ("celandine_01", "1k"),
-    ("dandelion_01", "1k"),
-    ("periwinkle_plant", "1k"),
-    ("weed_plant_02", "1k"),
-    ("nettle_plant", "1k"),
-    ("fern_02", "1k"),
-    ("shrub_03", "1k"),
 ]
 
 
@@ -81,7 +69,7 @@ def fetch(url, md5, dest):
 def main():
     tools = "--tools" in sys.argv[1:]
     textures = TEXTURES + (TOOL_TEXTURES if tools else [])
-    models = MODELS + (TOOL_MODELS if tools else [])
+    models = MODELS
     for asset, res in HDRIS:
         f = get_json(API + asset)["hdri"][res]["hdr"]
         fetch(f["url"], f["md5"], ROOT / "hdri" / f"{asset}_{res}.hdr")

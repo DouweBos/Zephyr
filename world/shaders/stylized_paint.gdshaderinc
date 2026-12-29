@@ -24,10 +24,11 @@ vec3 art_green(vec3 c) {
 	return shifted * (l / max(luma3(shifted), 1e-5));
 }
 
-// Turf over a grass `base`: a sward of fine clumps a hand to a stride across, soft drifts at fifteen metres and faint
-// dry and lush shifts at ten and thirty, a touch more saturated near the eye, warmer looking into the sun. `tilt` is
-// its bump for the normal map.
-vec3 turf_paint(vec2 p, vec3 base, float dist, float down, float toward_sun, out vec2 tilt) {
+// Turf over a grass `base`: a sward of fine clumps a hand to a stride across, patches of a few metres a shade lighter
+// or darker, soft drifts at fifteen metres and dry and lush shifts at ten and thirty, drifts of `bloom` (rgb, a its
+// share) where flowers are out, a touch more saturated near the eye, warmer looking into the sun. `tilt` is its bump
+// for the normal map.
+vec3 turf_paint(vec2 p, vec3 base, float dist, float down, float toward_sun, vec4 bloom, out vec2 tilt) {
 	float px = pixel_metres(p);
 	float near = 1.0 - smoothstep(50.0, 380.0, dist);
 	float value = 1.0 + 0.22 * (noise(p / 15.0 + 4.0) - 0.5) + 0.12 * (noise(p / 15.0 * vec2(1.0, 3.0) + 9.0) - 0.5);
@@ -35,6 +36,13 @@ vec3 turf_paint(vec2 p, vec3 base, float dist, float down, float toward_sun, out
 	vec3 c = base;
 	c *= mix(vec3(1.0), vec3(1.16, 1.05, 0.8), 0.5 * smoothstep(0.5, 0.8, drift));
 	c *= mix(vec3(1.0), vec3(0.86, 0.95, 0.88), 0.5 * smoothstep(0.5, 0.2, drift));
+	// Patches a few metres across, lighter and darker, held until a pixel covers about a metre.
+	float patches = noise(p / 4.0 + 13.0) * 0.65 + noise(p / 1.7 + 5.0) * 0.35;
+	value += 0.26 * (patches - 0.5) * (1.0 - smoothstep(0.3, 1.2, px));
+	c = mix(c, c * vec3(1.08, 1.04, 0.86), smoothstep(0.62, 0.8, patches) * 0.5 * (1.0 - smoothstep(0.3, 1.2, px)));
+	// Flowers in drifts: a wash of their colour at any distance, strongest in the middle of a drift.
+	float blooming = smoothstep(0.55, 0.82, noise(p / 9.0 + 21.0) * 0.7 + noise(p / 2.6 + 8.0) * 0.3);
+	c = mix(c, bloom.rgb, blooming * bloom.a);
 	tilt = vec2(0.0);
 	// The finer bands only where a pixel is small enough to show them; far ground skips the work.
 	float fine_k = 1.0 - smoothstep(0.04, 0.3, px);

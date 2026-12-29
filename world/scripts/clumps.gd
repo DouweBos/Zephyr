@@ -1,35 +1,7 @@
 class_name Clumps
 extends RefCounted
-# Grass clumps and shrubs built from make_foliage_cards.py's cards: a clump is a few drawn tufts crossed at its root, a
-# shrub a dome of soft leaf masses lit as one crown, so both read as clean colour masses rather than photoscanned leaves.
-
-
-## `count` grass clumps, each a fan of tuft cards about half a metre across and half a metre tall at size 1.
-static func grass(count: int, tint: Color) -> Array[Mesh]:
-	var material := _material("tuft", tint, false)
-	material.set_shader_parameter("sway", 0.05)
-	material.set_shader_parameter("sway_height", 0.4)
-	material.set_shader_parameter("alpha_cut", 0.4)
-	var out: Array[Mesh] = []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for k in count:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var cards := 4 + k % 2
-		for i in cards:
-			var angle := PI * i / cards + rng.randf_range(-0.2, 0.2)
-			var facing := Vector3(cos(angle), 0, sin(angle))
-			var width := rng.randf_range(0.38, 0.52)
-			var tall := rng.randf_range(0.4, 0.58)
-			var lean := facing.cross(Vector3.UP) * rng.randf_range(-0.08, 0.08)
-			_card(st, Vector3(rng.randf_range(-0.06, 0.06), 0, rng.randf_range(-0.06, 0.06)), facing, Vector3.UP + lean,
-				width, tall, rng.randi() % 2, Color.WHITE)
-		st.generate_tangents()
-		var mesh := st.commit()
-		mesh.surface_set_material(0, material)
-		out.append(mesh)
-	return out
+# Shrubs built from make_foliage_cards.py's cards: a dome of soft leaf masses lit as one crown, so they read as clean
+# colour masses rather than photoscanned leaves. Grass is Blades'.
 
 
 ## `count` shrubs, each a dome of leaf-mass cards about 1.5 m across and a metre tall at size 1.

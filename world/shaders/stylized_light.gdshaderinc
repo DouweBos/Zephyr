@@ -15,6 +15,8 @@ float stylized_ramp(float ndl) {
 	return mix(k[i], k[i + 1], f - float(i)) / 255.0;
 }
 
+// STYLIZED_RAMP_ONLY: just the ramp, for a shader with its own light().
+#ifndef STYLIZED_RAMP_ONLY
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	if (!LIGHT_IS_DIRECTIONAL) {
@@ -56,3 +58,4 @@ void light() {
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lobe * fresnel * SPECULAR_AMOUNT * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
 	}
 }
+#endif

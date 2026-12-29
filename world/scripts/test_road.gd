@@ -170,25 +170,26 @@ func _trees() -> void:
 
 
 func _grass() -> void:
-	var clumps := Clumps.grass(6, Color(0.7, 0.85, 0.5))
-	for set in [[clumps, 22000, 0.8, 1.3]]:
-		var meshes: Array = set[0]
-		for m in meshes:
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = m
-			var count: int = set[1] / meshes.size()
-			mm.instance_count = count
-			for i in count:
-				var z := rng.randf_range(-140.0, 12.0)
-				var side := 1.0 if rng.randf() < 0.5 else -1.0
-				var x := centre_x(z) + side * (7.3 + pow(rng.randf(), 2.2) * 30.0)
-				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(set[2], set[3]))
-				mm.set_instance_transform(i, Transform3D(basis, Vector3(x, terrain_height(x, z) - 0.03, z)))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(mmi)
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/grass_blades.gdshader")
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = Blades.mesh(Blades.Kind.MEADOW, material)
+	mm.instance_count = 22000
+	for i in mm.instance_count:
+		var z := rng.randf_range(-140.0, 12.0)
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var x := centre_x(z) + side * (7.3 + pow(rng.randf(), 2.2) * 30.0)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.4))
+		mm.set_instance_transform(i, Transform3D(basis, Vector3(x, terrain_height(x, z) - 0.03, z)))
+		mm.set_instance_color(i, Color(0.36, 0.48, 0.16).srgb_to_linear())
+		mm.set_instance_custom_data(i, Color(0, rng.randf(), rng.randf(), 0))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(mmi)
 
 
 func _camera() -> void:

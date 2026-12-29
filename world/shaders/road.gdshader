@@ -128,7 +128,7 @@ void fragment() {
 		vec2 tilt = vec2(0.0);
 		vec3 turf = verge_green;
 		if (grass > 0.0) {
-			turf = turf_paint(world_pos.xz, art_green(verge_green), dist, 1.0, 0.0, tilt);
+			turf = turf_paint(world_pos.xz, art_green(verge_green), dist, 1.0, 0.0, vec4(0.86, 0.8, 0.3, 0.16), tilt);
 		}
 		vec3 verge = turf;
 		if (cls == 3 || cls == 4) {

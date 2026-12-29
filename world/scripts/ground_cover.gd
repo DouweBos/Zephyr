@@ -1,18 +1,20 @@
-# Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass cards
-# from the atlas out to CARD_RADIUS, clumps of drawn tufts close in (Clumps), weeds along the verges, and shrubs and
+# Ground cover round the rider, streamed in 16 m chunks seeded by their coordinates (the same every ride): grass tufts
+# of opaque blades (Blades) out to CARD_RADIUS, thinning with distance into the ground's paint, and shrubs and
 # stones out to BIG_RADIUS, and woods and lone trees on the open slopes out to FAR_RADIUS. Placed on the app's level 0
 # and 1 ground, off the road, the beach and steep rock; sparse short tufts and stones on alpine tundra.
 extends Node3D
 
 const CHUNK := 16.0
-const CARD_RADIUS := 104.0
-const CLUMP_RADIUS := 16.0
+const CARD_RADIUS := 72.0
+## Past this the tufts' thinning keeps a third at most: chunks beyond draw only that third.
+const CARD_NEAR := 36.0
+## Chunks whose middle is further than this draw the tufts' lite meshes (half the blades, as single triangles).
+const CARD_LITE := 28.0
 const BIG_RADIUS := 260.0
 const FAR_RADIUS := 720.0
 const FAR_CHUNK := 64.0
 const FARM_RADIUS := 420.0
 const TREE_SHADOW_RADIUS := 150.0
-const SHADOW_RADIUS := 24.0
 const BIG_SHADOW_RADIUS := 80.0
 const BIG_FADE := 160.0
 const BUILDS_PER_FRAME := 6
@@ -29,13 +31,16 @@ const ROAD_CHUNK := 32
 var road_cells := {}
 ## The road mesh's height over each cell, by the same chunks: its verge can stand above the ground beneath it.
 var road_heights := {}
+## Metres from each cell's centre to the edge of the road's hard surface, negative on it, by the same chunks: the
+## cells are coarser than a tuft, so tufts root by this, interpolated, right up to the tarmac.
+var road_edges := {}
 var centre := Vector3(INF, 0, INF)
-enum Layer { CARDS, CLUMPS, BIG, FAR, FARM }
-const RADII := [CARD_RADIUS, CLUMP_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
+enum Layer { CARDS, BIG, FAR, FARM }
+const RADII := [CARD_RADIUS, BIG_RADIUS, FAR_RADIUS, FARM_RADIUS]
 const BIG_CHUNK := 32.0
-const SIZES := [CHUNK, CHUNK, BIG_CHUNK, FAR_CHUNK, FAR_CHUNK]
+const SIZES := [CHUNK, BIG_CHUNK, FAR_CHUNK, FAR_CHUNK]
 ## Built chunks by layer, and what's queued as [layer, key], nearest first.
-var chunks := [{}, {}, {}, {}, {}]
+var chunks := [{}, {}, {}, {}]
 var farm := Farm.new()
 ## The world's broadleaf, conifer and shrub models, for the far layer.
 var trees: Array = []
@@ -44,9 +49,7 @@ var far_models := {}
 var queue: Array = []
 ## Chunks built before all their level 0 ground came in, as (layer, key): built again once it does.
 var coarse := {}
-var card_mesh := _card_mesh()
-var card_material := ShaderMaterial.new()
-var clumps: Array[Mesh] = []
+var blade_material := ShaderMaterial.new()
 var shrubs: Array[Mesh] = []
 var stones: Array[Mesh] = []
 var patches := FastNoiseLite.new()
@@ -55,10 +58,7 @@ var woods := FastNoiseLite.new()
 
 
 func _ready() -> void:
-	card_material.shader = load("res://shaders/grass_card.gdshader")
-	card_material.set_shader_parameter("atlas", load(Look.GEN + "foliage/grass_atlas.png"))
-	card_mesh.surface_set_material(0, card_material)
-	clumps = Clumps.grass(6, Color(0.7, 0.85, 0.5))
+	blade_material.shader = load("res://shaders/grass_blades.gdshader")
 	shrubs = Clumps.shrubs(4, Color(0.75, 0.85, 0.6))
 	stones = Look.meshes(Look.PH + "models/rock_moss_set_02/rock_moss_set_02_1k.gltf")
 	patches.seed = 31
@@ -117,21 +117,50 @@ func add_road(arrays: Array) -> void:
 				if road_cells[key][at] != 1:
 					road_cells[key][at] = mark
 				road_heights[key][at] = a.y * u + b.y * v + c.y * (1.0 - u - v)
+				if not road_edges.has(key):
+					road_edges[key] = PackedFloat32Array()
+					road_edges[key].resize(ROAD_CHUNK * ROAD_CHUNK)
+					road_edges[key].fill(1.0)
+				if not uvs.is_empty():
+					var edge := _edge(uvs[ia].x, uvs[ia].x * u + uvs[ib].x * v + uvs[ic].x * (1.0 - u - v))
+					road_edges[key][at] = minf(road_edges[key][at], edge) if road_cells[key][at] != 0 else edge
 
 
 ## Whether a road point is hard surface (road.gdshader's packing: metres across plus 20 per surface and 160
 ## per class): tarmac, a pass's gravel shoulder, kerbs and paths, a gravel track or the boardwalk.
 static func _tarmac(packing: float, u: float) -> bool:
+	return _edge(packing, u) < 0.0
+
+
+## Metres from a road point to its hard surface's edge, negative on it (-1 for a road that's hard all across).
+static func _edge(packing: float, u: float) -> float:
 	var surface := floorf((packing + 10.0) / 20.0)
 	var across := absf(u - 20.0 * surface)
 	var cls := int(floorf((surface + 0.5) / 8.0))
 	var kind := int(fposmod(surface, 8.0) + 0.5)
 	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][clampi(cls, 0, 5)]
 	if cls == 0 or kind == 5 or (cls == 1 and (kind == 2 or kind == 4)):
-		return true
+		return -1.0
 	if kind == 3:
-		return across < 2.4
-	return across < hw + (1.1 if cls == 3 or cls == 4 else 0.04)
+		return across - 2.4
+	return across - hw - (1.1 if cls == 3 or cls == 4 else 0.04)
+
+
+## Metres from x, z to the road's hard surface edge (negative on it), interpolated between cells; 1 off the road.
+func edge_distance(x: float, z: float) -> float:
+	var fx := x / ROAD_CELL - 0.5
+	var fz := z / ROAD_CELL - 0.5
+	var i := floori(fx)
+	var j := floori(fz)
+	var d := [[0.0, 0.0], [0.0, 0.0]]
+	for dj in 2:
+		for di in 2:
+			var key := Vector2i(floori(float(i + di) / ROAD_CHUNK), floori(float(j + dj) / ROAD_CHUNK))
+			var at := posmod(j + dj, ROAD_CHUNK) * ROAD_CHUNK + posmod(i + di, ROAD_CHUNK)
+			d[dj][di] = road_edges[key][at] if road_edges.has(key) and road_cells[key][at] != 0 else 1.0
+	var tx := fx - i
+	var tz := fz - j
+	return lerpf(lerpf(d[0][0], d[0][1], tx), lerpf(d[1][0], d[1][1], tx), tz)
 
 
 ## Marks the cells a paved slab covers (a quay's wall and apron), `lo` to `hi` in its own x and z, as road.
@@ -296,24 +325,6 @@ func _distance(key: Vector2i, size := CHUNK) -> float:
 	return Vector2((key.x + 0.5) * size - centre.x, (key.y + 0.5) * size - centre.z).length()
 
 
-## Three quads crossing at 60 degrees, 1 m wide and as tall as the atlas strip's crop; UV.y 0 at the root.
-func _card_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := 0.5 * 0.72
-	for k in 3:
-		var a := k * PI / 3.0
-		var d := Vector3(cos(a), 0, sin(a)) * 0.5
-		var n := Vector3(-sin(a), 0, cos(a))
-		var corners := [[-d, Vector2(0, 0)], [d, Vector2(1, 0)], [d + Vector3(0, h, 0), Vector2(1, 1)],
-			[-d + Vector3(0, h, 0), Vector2(0, 1)]]
-		for i in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(n)
-			st.set_uv(corners[i][1])
-			st.add_vertex(corners[i][0])
-	return st.commit()
-
-
 func _build(layer: int, key: Vector2i) -> void:
 	if chunks[layer].has(key):
 		return
@@ -328,9 +339,7 @@ func _build(layer: int, key: Vector2i) -> void:
 		coarse[Vector3i(layer, key.x, key.y)] = true
 	match layer:
 		Layer.CARDS:
-			_cards(node, origin, rng, _distance(key))
-		Layer.CLUMPS:
-			_clumps(node, origin, rng)
+			_cards(node, origin, rng)
 		Layer.BIG:
 			_big(node, origin, rng, _distance(key, size))
 		Layer.FAR:
@@ -339,7 +348,7 @@ func _build(layer: int, key: Vector2i) -> void:
 			farm.build(node, origin, FAR_CHUNK, self, _distance(key, size) < TREE_SHADOW_RADIUS)
 
 
-func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float) -> void:
+func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 	var cards: Array = []
 	# Grass grows on the road's own verge once the chunk's road is known.
 	var edge := _fine(origin, CHUNK)
@@ -356,9 +365,9 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 		# The road's own mown verge: one grass mass whatever the land beyond, short tufts in runs at the
 		# tarmac's edge leaning over it.
 		var strip := edge and on_road(x, z)
-		var lip := strip and on_tarmac(x, z, 0.9)
-		# Verges by lanes and tracks come right up to the eye: thinner there keeps the overdraw down.
-		if roadside < 10.5 and rng.randf() < (0.1 if strip else 0.45):
+		var lip := strip and edge_distance(x, z) < 0.9
+		# Verges by lanes and tracks come right up to the eye: a little thinner there keeps the vertex work down.
+		if roadside < 10.5 and rng.randf() < (0.05 if strip else 0.25):
 			continue
 		if lip and detail.get_noise_2d(x * 0.5, z * 0.5) < -0.4:
 			continue
@@ -412,16 +421,102 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: flo
 			dryness = rng.randf_range(0.6, 0.9)
 		# A card spreads half its size each way: until the chunk's road is known its blades stop well short of the
 		# tarmac; then they root just off it.
-		if (not edge and (roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size))) or (edge and on_tarmac(x, z, 0.12 * size)):
+		if (not edge and (roadside - 0.5 * size < 7.3 or on_road(x, z, 0.3 * size))) or (edge and edge_distance(x, z) < 0.02):
 			continue
-		# Pastures grow a closer sward: a second card beside each.
+		# Pastures grow a closer sward: a second tuft beside each.
 		var root: float = road_height(x, z, s[0]) if strip else s[0]
+		var is_crop: bool = s[4] > 0.5 and not strip and parcel_pick(floori(x / 70.0), floori(z / 210.0)) < 0.35
+		var tone := _tone(x, z, s, strip, row, dryness, lush, is_crop)
+		var flowers := _region_index(x, z, s)
 		for k in 2 if lush > 0.0 else 1:
 			var at := Vector3(x, root - 0.04, z) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * k
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size))
-			cards.append([Transform3D(basis, at), Color(row, dryness, rng.randf(), lush)])
+			cards.append([Transform3D(basis, at), tone, Color(flowers, dryness, rng.randf(), 1.0 if is_crop else 0.0), row])
 	if not cards.is_empty():
-		_card_instances(node, cards, near)
+		_card_instances(node, cards)
+
+
+## terrain.gdshader's palette (sRGB), for the ground colour under a tuft.
+const MEADOW := Color(0.45, 0.585, 0.19)
+const MEADOW_DRY := Color(0.66, 0.68, 0.3)
+const SWARD := Color(0.33, 0.5, 0.15)
+const WHEAT := Color(0.83, 0.7, 0.33)
+const POTATO := Color(0.3, 0.48, 0.15)
+const HAY := Color(0.6, 0.68, 0.27)
+const WOODS := Color(0.2, 0.32, 0.12)
+const MARRAM := Color(0.62, 0.68, 0.43)
+const REED := Color(0.56, 0.6, 0.28)
+const MOOR := Color(0.5, 0.5, 0.3)
+const ALPINE := Color(0.54, 0.65, 0.29)
+const VERGE := Color(0.36, 0.48, 0.16)
+
+
+## The ground's colour under a tuft (linear), as the terrain paints it before its turf: the kept verge near the road
+## giving way to the land cover, polder crops, the regions' grasses and the alpine turf.
+func _tone(x: float, z: float, s: Array, strip: bool, row: int, dryness: float, lush: float, crop: bool) -> Color:
+	var c := MEADOW.lerp(MEADOW_DRY, clampf(dryness - 0.35, 0.0, 1.0) * 0.6)
+	var uv: Vector2 = s[2]
+	if s[4] > 0.5 and not strip:
+		var pick := parcel_pick(floori(x / 70.0), floori(z / 210.0))
+		c = WHEAT if pick < 0.15 else (POTATO if pick < 0.27 else (SWARD if pick < 0.75 else HAY))
+		if not crop and absf(fposmod(x / 70.0, 1.0) - 0.5) * 70.0 > 32.0:
+			c = MEADOW * 0.85
+	elif lush > 0.0:
+		c = SWARD
+	var region := Look.region_at(x, z)
+	c = c.lerp(MARRAM, clampf((region.r - 0.25) / 0.4, 0.0, 1.0))
+	c = c.lerp(REED, clampf((region.g - 0.25) / 0.4, 0.0, 1.0))
+	c = c.lerp(MOOR, clampf((region.b - 0.25) / 0.4, 0.0, 1.0))
+	if s[4] < 0.0:
+		c = c.lerp(ALPINE, fposmod(-float(s[4]) - 1.0, 1.0))
+	c = c.lerp(WOODS, floorf(uv.x / 100.0) / 9.0 * 0.6)
+	var roadside: float = s[3]
+	var kept := 1.0 if strip else 1.0 - smoothstep(0.0, 1.0, maxf(roadside - 8.0, 0.0) / 13.0)
+	if not crop:
+		c = c.lerp(VERGE, kept)
+	c = c.srgb_to_linear()
+	return c if crop else _drift(Vector2(x, z), c)
+
+
+## stylized_paint's turf drifts (dry and lush shifts at 8.5 and 29 m, value at 15 m) at a tuft's root, worked out once
+## per tuft rather than per blade vertex.
+static func _drift(p: Vector2, c: Color) -> Color:
+	var d := _value_noise(p / 8.5) * 0.55 + _value_noise(p / 29.0 + Vector2(3, 3)) * 0.45
+	var dry := 0.5 * smoothstep(0.5, 0.8, d)
+	var lush := 0.5 * smoothstep(0.5, 0.2, d)
+	var v := 1.0 + 0.22 * (_value_noise(p / 15.0 + Vector2(4, 4)) - 0.5) \
+		+ 0.12 * (_value_noise(p / 15.0 * Vector2(1, 3) + Vector2(9, 9)) - 0.5)
+	return Color(c.r * lerpf(1.0, 1.16, dry) * lerpf(1.0, 0.86, lush) * v, c.g * lerpf(1.0, 1.05, dry) * lerpf(1.0, 0.95, lush) * v,
+		c.b * lerpf(1.0, 0.8, dry) * lerpf(1.0, 0.88, lush) * v)
+
+
+## The shaders' value noise (smoothed lattice of hashed values), 0 to 1.
+static func _value_noise(p: Vector2) -> float:
+	var i := p.floor()
+	var f := p - i
+	var u := f * f * (Vector2(3, 3) - 2.0 * f)
+	var a := _hash(i)
+	var b := _hash(i + Vector2(1, 0))
+	var c := _hash(i + Vector2(0, 1))
+	var d := _hash(i + Vector2(1, 1))
+	return lerpf(lerpf(a, b, u.x), lerpf(c, d, u.x), u.y)
+
+
+static func _hash(p: Vector2) -> float:
+	var h := sin(p.dot(Vector2(127.1, 311.7))) * 43758.5453
+	return h - floorf(h)
+
+
+## Which flowers a tuft grows: 0 lowland, 1 dunes, 2 heath, 3 alpine.
+func _region_index(x: float, z: float, s: Array) -> int:
+	if s[4] < 0.0 and fposmod(-float(s[4]) - 1.0, 1.0) > 0.5:
+		return 3
+	var region := Look.region_at(x, z)
+	if region.r > 0.4:
+		return 1
+	if region.b > 0.4:
+		return 2
+	return 0
 
 
 ## The ditches round each parcel, as the terrain shader draws them (with a little margin).
@@ -462,27 +557,6 @@ func _parcel(x: float, z: float) -> Array:
 			return []
 		return [Row.MEADOW, 0.7, 1.0, 0.0, 1.0]
 	return [Row.MEADOW, 0.6, 0.9, 0.5]
-
-
-func _clumps(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
-	var groups := {}
-	var edge := _fine(origin, CHUNK)
-	# One clump a square metre: the cards beneath already fill the verge, and denser clumps cost half a millisecond.
-	for i in int(CHUNK * CHUNK):
-		var x := origin.x + rng.randf() * CHUNK
-		var z := origin.y + rng.randf() * CHUNK
-		var s := _ground(x, z, rng, edge)
-		if s.is_empty() or _tundra(s[2]):
-			continue
-		var size := rng.randf_range(1.0, 1.7)
-		# A clump spreads about half a metre at size 1.
-		if (on_road(x, z, 0.5 * size) if not edge else on_tarmac(x, z, 0.3 * size)):
-			continue
-		var root: float = road_height(x, z, s[0]) if edge else s[0]
-		_add(groups, clumps[rng.randi() % clumps.size()],
-			Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, root - 0.03, z)))
-	for m in groups:
-		_instances(node, m, groups[m], true, CLUMP_RADIUS + CHUNK)
 
 
 ## Shrubs in clumps along the field edges and the road, and the odd mossy stone.
@@ -592,22 +666,40 @@ func _add(groups: Dictionary, mesh: Mesh, at: Transform3D) -> void:
 	groups[mesh].append(at)
 
 
-func _card_instances(node: Node3D, cards: Array, near: float) -> void:
+## A chunk's tufts by kind: all of them in full near, their lite meshes from CARD_LITE, and past CARD_NEAR only the
+## third the thinning keeps (phase under 0.34), drawn by the same shader so the rings hand over without a seam.
+func _card_instances(node: Node3D, cards: Array) -> void:
+	var kinds := {}
+	for card in cards:
+		if not kinds.has(card[3]):
+			kinds[card[3]] = []
+		kinds[card[3]].append(card)
+	for kind in kinds:
+		var all: Array = kinds[kind]
+		var far := all.filter(func(c: Array) -> bool: return (c[2] as Color).b < 0.34)
+		_tuft_instances(node, Blades.mesh(kind, blade_material), all, 0.0, CARD_LITE)
+		_tuft_instances(node, Blades.mesh(kind, blade_material, true), all, CARD_LITE, CARD_NEAR + 12.0)
+		if not far.is_empty():
+			_tuft_instances(node, Blades.mesh(kind, blade_material, true), far, CARD_NEAR + 12.0, CARD_RADIUS + CHUNK)
+
+
+## Tufts cast no shadow (they take the sun's): blades in every shadow split cost more than the darker root shows.
+func _tuft_instances(node: Node3D, mesh: Mesh, tufts: Array, begin: float, end: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.use_custom_data = true
-	mm.mesh = card_mesh
-	mm.instance_count = cards.size()
-	for i in cards.size():
-		mm.set_instance_transform(i, cards[i][0])
-		mm.set_instance_custom_data(i, cards[i][1])
+	mm.mesh = mesh
+	mm.instance_count = tufts.size()
+	for i in tufts.size():
+		mm.set_instance_transform(i, tufts[i][0])
+		mm.set_instance_color(i, tufts[i][1])
+		mm.set_instance_custom_data(i, tufts[i][2])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near < SHADOW_RADIUS \
-		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = CARD_RADIUS + CHUNK
-	mmi.visibility_range_end_margin = 12.0
-	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_begin = begin
+	mmi.visibility_range_end = end
 	node.add_child(mmi)
 
 

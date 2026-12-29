@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Composes leaf-spray card textures for Zephyr World's trees from Poly Haven's photographed single leaves, and the
-grass tufts its clumps are made of.
+"""Composes leaf-spray card textures for Zephyr World's trees and shrubs from Poly Haven's photographed single leaves.
 
 Leaves are cut from tree_small_02's 4k leaf atlas (a temperate, beech-like leaf) by their alpha, then laid along drawn twigs, alternating sides, each
 turned, scaled and shaded a little differently, casting a soft shadow on the leaves under it and darker toward the twig,
@@ -258,38 +257,6 @@ def soften(colour, normal, reach):
     return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA"), soft_normal
 
 
-def tuft(seed, blades):
-    """A grass tuft drawn blade by blade, no photograph: tapered blades fanning from a root, darker at the root and
-    toward the back, lighter tips, a few straw ones; normals flat (the clump bends them)."""
-    rng = random.Random(seed)
-    colour = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(colour)
-    root = (SIZE * 0.5, SIZE * 0.99)
-    for k in range(blades):
-        lean = rng.uniform(-0.28, 0.28)
-        length = SIZE * rng.uniform(0.5, 0.95) * (1.0 - 0.35 * abs(lean))
-        width = SIZE * rng.uniform(0.018, 0.03)
-        start = (root[0] + rng.uniform(-0.1, 0.1) * SIZE, root[1])
-        bend = rng.uniform(0.1, 0.3) * math.copysign(1, lean)
-        pts_l, pts_r = [], []
-        for i in range(9):
-            t = i / 8
-            x = start[0] + (lean + bend * t * t) * length * t * 0.8
-            y = start[1] - length * t * (1 - 0.15 * t * abs(lean))
-            half = width * (1 - t) ** 0.8 / 2
-            pts_l.append((x - half, y))
-            pts_r.append((x + half, y))
-        back = k / blades
-        straw = rng.random() < 0.08
-        base = (150, 140, 70) if straw else (96 + int(40 * back), 140 + int(40 * back), 52 + int(14 * back))
-        shade = rng.uniform(0.82, 1.1)
-        draw.polygon(pts_l + pts_r[::-1], fill=tuple(int(c * shade) for c in base) + (255,))
-    arr = np.asarray(colour, dtype=np.float32)
-    ys = np.linspace(0, 1, SIZE)[:, None, None]
-    arr[..., :3] *= 0.75 + 0.25 * (1 - ys) ** 0.7 + 0.15 * (1 - ys)
-    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA"), Image.new("RGB", (SIZE, SIZE), (128, 128, 255))
-
-
 def atlas(name, sprays):
     """Two sprays side by side; tree cards pick a half by their uv. Saved as WebP (alpha lossless): the GPU gets them
     block-compressed anyway, and they stay small in git."""
@@ -310,7 +277,6 @@ def main():
     sprigs = load_sprigs()
     print(f"{len(sprigs)} sprigs")
     atlas("conifer", [soften(*conifer_spray(sprigs, 5, 21, 860), 18), soften(*conifer_spray(sprigs, 9, 18, 900), 18)])
-    atlas("tuft", [tuft(3, 70), tuft(8, 46)])
 
 
 if __name__ == "__main__":
