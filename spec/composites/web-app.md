@@ -1,6 +1,6 @@
 # Zephyr for web
 
-The browser client: Zephyr's planning in any browser, from a phone to a desktop. It plans, reviews and edits the training (Today, Plan, Progress, the library, connections, settings), all through the [backend](backend.md). It never rides: no Zephyr Ride, trainer, sensors, world, events, companion, Edge remote, Zwift folder or ride sounds.
+The browser client: Zephyr's planning in any browser, from a phone to a desktop. It plans, reviews and edits the training (Today, Plan, Progress, the library, connections, settings), all through the [backend](backend.md). For now it doesn't ride: no Zephyr Ride, trainer, sensors, world, events, companion, Edge remote, Zwift folder or ride sounds. It gains Zephyr Ride later through the [Ride engine](ride-engine.md). (confirmed by @DouweBos (owner), 2026-12-29 web rides later)
 
 **Level:** composite<br>
 **Leads:** iPhone for planning; the web follows it (the Mac where the layout has a sidebar)<br>
@@ -86,7 +86,7 @@ Status: proposed
 
 Status: proposed
 
-- [Web] Given any screen, when it shows, then it has no control that starts a ride, a strength session or anything under Zephyr Ride. no coverage: not built yet
+- [Web] Given any screen, when it shows, then it has no control that starts a ride, a strength session or anything under Zephyr Ride, until the [Ride engine](ride-engine.md) brings riding to the web. no coverage: not built yet
 - [Web] Given signed out, when a personal action runs, then Sign in opens and returns to the same place after. no coverage: not built yet
 - [Web] Given the plan, when Plan shows, then it is the backend's latest revision, the same the Mac and iPhone show. no coverage: not built yet
 - [Web] Given an edit (move, swap, ease, shape, another like this, make longer), when the rider makes it, then it goes to the backend as one op and the screen shows the plan the backend answers, never a local guess. no coverage: not built yet
@@ -118,11 +118,11 @@ Status: proposed
 
 Status: proposed
 
-- **Web:** planning only; a rider rides with the Mac or iPhone, and the web says so where a start button would be. (confirmed by @DouweBos (owner), 2026-12-29 planning-only scope)
+- **Web:** planning only for now; a rider rides with the Mac or iPhone, and the web says so where a start button would be. Riding comes later through the [Ride engine](ride-engine.md). (confirmed by @DouweBos (owner), 2026-12-29 web rides later)
 - **Web:** no assistant, now or through a cloud model. It runs on the Mac through the rider's own Claude accounts and Zephyr has no cloud AI. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Web:** no Health reading (browsers have no Health access); readiness uses what the iPhone synced.
 - **Web:** no calendar integration for now (EventKit is Apple only); an iCal subscription feed served by the backend comes later. (confirmed by @DouweBos (owner), 2026-12-29)
-- **Web:** no offline cache or queue, unlike the apps: no ride happens in a browser tab, and a cache would add conflicts for little gain.
+- **Web:** no offline cache or queue, unlike the apps: no ride happens in a browser tab yet, and a cache would add conflicts for little gain; revisit when the [Ride engine](ride-engine.md) brings rides to the web.
 - **Web:** OAuth returns to `/app/connections` instead of the `zephyr://` scheme; the backend records where to return in the OAuth state and allows only its own origin.
 
 ### Architecture
