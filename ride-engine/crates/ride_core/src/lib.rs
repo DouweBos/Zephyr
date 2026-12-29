@@ -1,6 +1,9 @@
 //! The engine every front end drives the same way: feed it WorldLink bytes, tell it the view's size, render.
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
+mod resolution;
+
+pub use resolution::DynamicResolution;
 use render::{Renderer, Scene};
 
 pub use render;
@@ -20,6 +23,7 @@ pub struct Engine {
     pub queue: wgpu::Queue,
     pub scene: Scene,
     pub renderer: Renderer,
+    pub resolution: Option<DynamicResolution>,
     reader: zwl::Reader,
     surface: Option<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration)>,
     /// The graphics backend in use: Metal, BrowserWebGpu, Gl (WebGL2 on the web), …
@@ -76,7 +80,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, reader: zwl::Reader::new(), surface, backend, errors: vec![] })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![] })
     }
 
 
@@ -99,8 +103,11 @@ impl Engine {
         }
     }
 
-    /// Draws a frame into the surface.
-    pub fn render(&mut self) -> Result<(), String> {
+    /// Draws a frame into the surface. `interval_ms`, the time since the last frame began, steers dynamic resolution.
+    pub fn render(&mut self, interval_ms: Option<f32>) -> Result<(), String> {
+        if let (Some(r), Some(ms)) = (&mut self.resolution, interval_ms) {
+            self.renderer.render_scale = r.update(ms);
+        }
         let Some((surface, config)) = &self.surface else { return Err("no surface".into()) };
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,

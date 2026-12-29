@@ -43,8 +43,14 @@ impl RideEngine {
         self.engine.resize(width, height);
     }
 
-    pub fn render(&mut self) -> Result<(), JsValue> {
-        self.engine.render().map_err(|e| JsValue::from_str(&e))
+    /// `interval_ms`: time since the last frame (requestAnimationFrame's delta), for dynamic resolution.
+    pub fn render(&mut self, interval_ms: f32) -> Result<(), JsValue> {
+        self.engine.render(Some(interval_ms)).map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// The share of the canvas the scene renders at this frame.
+    pub fn render_scale(&self) -> f32 {
+        self.engine.renderer.render_scale
     }
 
     pub fn tiles(&self) -> usize {

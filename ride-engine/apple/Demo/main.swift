@@ -64,8 +64,12 @@ view.start(recording)
 
 var frames = 0, failures = 0
 let started = Date()
+var previous = Date()
 Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { timer in
-    if ride_engine_render(view.engine) == 0 { frames += 1 } else { failures += 1 }
+    let now = Date()
+    let interval = Float(now.timeIntervalSince(previous) * 1000)
+    previous = now
+    if ride_engine_render(view.engine, interval) == 0 { frames += 1 } else { failures += 1 }
     if Date().timeIntervalSince(started) > seconds {
         timer.invalidate()
         print("frames \(frames), skipped \(failures), window \(window.windowNumber)")

@@ -83,9 +83,9 @@ pub unsafe extern "C" fn ride_engine_resize(engine: *mut RideEngine, width: u32,
 /// # Safety
 /// `engine` must be live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ride_engine_render(engine: *mut RideEngine) -> i32 {
+pub unsafe extern "C" fn ride_engine_render(engine: *mut RideEngine, interval_ms: f32) -> i32 {
     let Some(engine) = (unsafe { engine.as_mut() }) else { return -1 };
-    match engine.engine.render() {
+    match engine.engine.render((interval_ms > 0.0).then_some(interval_ms)) {
         Ok(()) => 0,
         Err(e) => engine.fail(e),
     }

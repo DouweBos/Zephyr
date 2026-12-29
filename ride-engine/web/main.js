@@ -21,12 +21,14 @@ const backend = engine.backend() === "Gl" ? "WebGL2" : engine.backend() === "Bro
 window.engine = engine;
 window.step = "running";
 
-let frames = 0, last = performance.now(), fps = 0;
+let frames = 0, last = performance.now(), fps = 0, previous = 0;
 function frame(now) {
+  const interval = previous ? now - previous : 0;
+  previous = now;
   frames++;
   if (now - last > 1000) { fps = frames * 1000 / (now - last); frames = 0; last = now; }
-  try { engine.render(); } catch (e) { console.warn(e); }
-  status.textContent = `${backend} · ${engine.tiles()} tiles · ${fps.toFixed(0)} fps`;
+  try { engine.render(interval); } catch (e) { console.warn(e); }
+  status.textContent = `${backend} · ${engine.tiles()} tiles · ${fps.toFixed(0)} fps · ${Math.round(engine.render_scale() * 100)}%`;
   requestAnimationFrame(frame);
 }
 
