@@ -65,6 +65,15 @@ impl EventRun {
     pub fn distance_m(&self) -> f64 {
         self.finish_m - self.start_m
     }
+
+    /// The field's median FTP per kilo, which the race's pace is set from.
+    pub fn field_wkg(&self) -> f64 {
+        self.field_wkg
+    }
+
+    pub fn pace_scale(&self) -> f64 {
+        self.pace_scale
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

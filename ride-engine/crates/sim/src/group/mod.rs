@@ -14,7 +14,7 @@ mod roster;
 mod steering;
 
 pub use bottle::CatchUpStatus;
-pub use event::{EventRun, LineResult, PEN_ROW_M, Scorer};
+pub use event::{EventRun, LineResult, PEN_ROW_M, Scorer, pen_ahead_m};
 pub use fence::FenceStatus;
 pub use results::{RaceGroup, RaceGroupLabel, RacePosition, Neighbour};
 pub use rider::{GroupRider, GroupStanding, Move, Role};
