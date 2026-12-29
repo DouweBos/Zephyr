@@ -153,6 +153,23 @@ final class TrainingStore {
         persist()
     }
 
+    /// Today's health markers from the iPhone: kept in the profile so they sync, without re-planning the week.
+    func recordHealth(_ markers: [HealthMarker]) {
+        guard profile.recordHealth(markers, on: now()) else { return }
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
+    /// Health turned off: every synced marker goes.
+    func clearHealth() {
+        guard profile.health != nil else { return }
+        profile.health = nil
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
     /// Extends the plan ahead and reconciles this week with what was actually done.
     func refreshPlan(tired: Bool = false) {
         plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())

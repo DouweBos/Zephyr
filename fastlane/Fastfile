@@ -304,7 +304,7 @@ platform :ios do
       language:       "en-US",
       sku:            "zephyr",
       platform:       "ios",
-      enable_services: { sign_in_with_apple: "on" }
+      enable_services: { sign_in_with_apple: "on", health_kit: "on" }
     )
     produce(app_identifier: IOS_WIDGETS_ID, app_name: "Zephyr Widgets", skip_itc: true)
     # The Matchfile skips profiles for the Mac's Developer ID cert; the iPhone app and its widgets need one each.

@@ -25,13 +25,14 @@ Settings, a grouped form:
 
 1. Account: avatar, name, email, last sync, Sync now, Sign out; or Sign in.
 2. Training, available time, you, weather swaps (see [Profile fields](../components/profile-fields.md)).
-3. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
-4. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
-5. Appearance: System, Light, Dark.
-6. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
-7. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
-8. Mac: Updates, with beta channel and Check for Updates.
-9. Show onboarding again, and the version.
+3. Health (signed in; observed). iPhone: "Use Health in readiness", off until the rider turns it on; on, a row each for HRV, Resting HR and Sleep with its state, and a footer saying Zephyr reads HRV, resting heart rate and sleep from Health whichever watch or ring wrote them, compares each with the rider's normal over the past month, that low HRV, raised resting HR or short sleep lower readiness a little while how they feel counts most, and that readings stay on the iPhone with only a daily summary syncing. Mac: today's synced markers with "From Zephyr on your iPhone", or a line saying to turn on Health in Zephyr on the iPhone. See [Readiness](../engine/readiness.md).
+4. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
+5. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
+6. Appearance: System, Light, Dark.
+7. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
+8. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
+9. Mac: Updates, with beta channel and Check for Updates.
+10. Show onboarding again, and the version.
 
 ## States
 
@@ -43,6 +44,12 @@ Status: observed
 | Signed out | Why to sign in, Sign in, Appearance and the version; no training fields |
 | Signed in | Profile, sync status, Sync now, Sign out |
 | Syncing | Spinner beside Sync |
+| Health off (iPhone) | The switch only (observed) |
+| Health on, reading | A spinner on each marker row (observed) |
+| Health marker ready | Its value and "normal", "below normal" or "above normal", the strain side in warning; the normal range below, and sleep's deep and REM time when recorded (observed) |
+| Health marker learning | "Learning your normal, N of 21 days" (observed) |
+| Health marker with nothing this week | "Nothing this week" (observed) |
+| Health on, nothing readable | "No data" on every row and a hint to allow Zephyr in the Health app under Sharing, Apps: Health never says whether access was refused (observed) |
 | Onboarding, last step | "Build my plan" |
 
 ## Rules
@@ -57,6 +64,7 @@ Status: observed
 - [Mac] [iPhone] Given signed in, when Zephyr comes back to the foreground at least 30 seconds after the last sync, then it syncs. no coverage: scene phase isn't driven in unit tests (confirmed by @DouweBos)
 - [Mac] [iPhone] Given Settings, when it shows, then every section is present. preview `Settings`
 - [Mac] [iPhone] Given Trainer and sensors, when it opens, then the pairing card shows on its own page. preview `Trainer and sensors` (observed)
+- [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 
 ## Interactions
@@ -64,6 +72,10 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given signed in, when the user taps Sign out, then the session ends and sync stops. test `SettingsTests.swift#signOutEndsTheSession`
+- [iPhone] Given Health off, when the user turns on "Use Health in readiness", then Health asks for read access to HRV, resting heart rate and sleep (only then, never at launch), the markers are read, and today's summary counts in readiness and syncs. test `HealthAppTests.swift#optingInAsksForAccessAndALowHRVWeekLowersReadiness` (observed)
+- [iPhone] Given access refused in Health, when the markers are read, then each says No data and readiness is the load and check-in alone. test `HealthAppTests.swift#refusedAccessReadsAsNoDataAndReadinessIsTheCheckInAlone` (observed)
+- [iPhone] Given Health on, when the user turns it off, then every synced marker is dropped and readiness goes back to load and check-in. test `HealthAppTests.swift#turningHealthOffForgetsTheMarkers` (observed)
+- [iPhone] Given Health on, when Zephyr launches signed in or comes back to the foreground, then it reads Health again. no coverage: scene phase isn't driven in unit tests (observed)
 - [Mac] Given the Mac, when the user turns off "Full screen while riding", then the next ride opens in the window as it is, its sidebar still folded away (see [Zephyr Ride](zephyr-ride.md)). no coverage: full screen isn't driven in unit tests
 - [Mac] Given the Mac, when the user drags Trainer difficulty or Descent feel, then it moves in 5% steps from 0% to 100% showing its value and its default, and the next ride starts with it. preview `Trainer feel settings`, test `TrainerFeelRideTests.swift#theFeelNeverChangesTheWorldTheRecordingOrTheLoad` (observed)
 - [Mac] Given the Mac, when the user turns on beta updates, then Sparkle also offers beta builds. no coverage: Sparkle is off in debug builds
@@ -74,7 +86,8 @@ Status: observed
 Status: observed
 
 - **Mac:** Settings is the Settings window (⌘,); Connections and Library are sidebar items instead of rows here; Updates is Mac-only (Sparkle).
-- **iPhone:** Settings is a tab and reaches Connections and the library.
+- **iPhone:** Settings is a tab and reaches Connections and the library. Health's switch is iPhone-only: HealthKit holds no data on the Mac. (observed)
+- **Mock:** `-ZephyrMock` offers the switch on both platforms, reading a fixture watch whose HRV dips over the last four mornings, so the Mac can drive it headlessly; `-ZephyrHealth YES` starts it on. (observed)
 
 ## Conformance
 
@@ -87,9 +100,11 @@ Status: observed
 
 ## Open questions
 
+- Should onboarding offer Health on iPhone, beside Strava? Owner: Douwe.
+- Should the Mac show the switch's state from the iPhone (on but nothing synced today) rather than one line? Owner: Douwe.
 - Should onboarding offer to connect Strava before building the plan, so the first plan uses real fitness? Owner: Douwe.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`

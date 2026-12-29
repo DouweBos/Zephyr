@@ -16,6 +16,8 @@ final class AppSession {
     let connections: ConnectionsStore
     let weather: WeatherStore
     let account: AccountStore
+    /// HRV, resting HR and sleep from Health on iPhone (fixtures in the mock), once the rider opts in.
+    let health: HealthStore
     @ObservationIgnored let trainer: any TrainerControlling
     /// Game controllers, remotes and Zwift's controllers shifting and marking laps in a ride.
     let shifters: HardwareShifters
@@ -85,6 +87,8 @@ final class AppSession {
         self.connections = connections
         self.weather = weather
         self.account = account
+        health = HealthStore(source: isMock ? MockHealthSource() : HealthStore.liveSource(), training: training,
+                             defaults: isMock ? nil : .standard, enabled: isMock ? LaunchOptions.health : nil)
         self.trainer = trainer
         self.isMock = isMock
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
@@ -199,7 +203,8 @@ final class AppSession {
         if isSignedIn {
             async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()
-            _ = await (weatherRefresh, statuses)
+            async let healthRefresh: Void = health.refresh()
+            _ = await (weatherRefresh, statuses, healthRefresh)
         }
         if let action = LaunchOptions.action { await handle(action) }
         await account.sync(training)
@@ -235,6 +240,7 @@ final class AppSession {
     /// Back in the foreground: pick up what other devices changed meanwhile.
     func didBecomeActive() async {
         guard started else { return }
+        await health.refresh()
         if let last = account.lastSync, Date.now.timeIntervalSince(last) < 30 { return }
         await account.sync(training)
     }

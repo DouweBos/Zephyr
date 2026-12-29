@@ -108,6 +108,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var fatigueDays: Double?
   /// How the rider felt, by day (`YYYY-MM-DD`, 1 awful to 5 great). Kept in the profile so it syncs; pruned to two weeks.
   public var checkIns: [String: Int]?
+  /// Health markers against the rider's baseline, by day, from the iPhone; a daily summary, never raw readings. Two weeks.
+  public var health: [String: [HealthMarker]]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
   public var updatedAt: Date
@@ -165,6 +167,23 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
     all[ISO8601.day(date, calendar: calendar)] = feeling.rawValue
     let cutoff = ISO8601.day(calendar.date(byAdding: .day, value: -14, to: date) ?? date, calendar: calendar)
     checkIns = all.filter { $0.key >= cutoff }
+  }
+
+  public func healthMarkers(on date: Date, calendar: Calendar = .training) -> [HealthMarker] {
+    health?[ISO8601.day(date, calendar: calendar)] ?? []
+  }
+
+  /// Records today's health markers and drops days older than two weeks; no markers clears today. Returns whether it changed.
+  @discardableResult
+  public mutating func recordHealth(_ markers: [HealthMarker], on date: Date, calendar: Calendar = .training) -> Bool {
+    let day = ISO8601.day(date, calendar: calendar)
+    let cutoff = ISO8601.day(calendar.date(byAdding: .day, value: -14, to: date) ?? date, calendar: calendar)
+    var all = (health ?? [:]).filter { $0.key >= cutoff }
+    all[day] = markers.isEmpty ? nil : markers
+    let next = all.isEmpty ? nil : all
+    guard next != health else { return false }
+    health = next
+    return true
   }
 }
 

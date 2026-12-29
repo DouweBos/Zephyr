@@ -29,7 +29,7 @@ public enum Feeling: Int, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 /// How ready the rider is to train today: training load (form, yesterday's ride, days in a row) and, when given, how they
-/// feel. It describes load and self-report; it doesn't predict performance on the day.
+/// feel and health markers against their own baseline. It describes load and self-report; it doesn't predict performance.
 public struct Readiness: Hashable, Sendable {
   public enum Level: String, Sendable {
     case ready, steady, recover
@@ -47,6 +47,15 @@ public struct Readiness: Hashable, Sendable {
   public let level: Level
   public let factors: [Factor]
   public let feeling: Feeling?
+  /// The health markers that went in, each with its factor among `factors`.
+  public let health: [HealthMarker]
+
+  /// "From your training load, how you feel and Health".
+  public var source: String {
+    let parts = ["your training load"] + (feeling == nil ? [] : ["how you feel"]) + (health.isEmpty ? [] : ["Health"])
+    let joined = parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts.last! : parts[0]
+    return "From " + joined
+  }
 
   public var headline: String {
     switch level {
@@ -68,9 +77,13 @@ public struct Readiness: Hashable, Sendable {
   static let formWeight = 1.2
   static let readyFrom = 70
   static let steadyFrom = 50
+  /// Below-normal HRV, raised resting HR and short sleep; together they never outweigh feeling awful.
+  static let lowHRV = -8
+  static let raisedRestingHR = -3
+  static let shortSleep = -5
 
   /// Needs two weeks of history and some fitness; nil means not enough to say.
-  public static func assess(_ points: [FitnessPoint], feeling: Feeling? = nil) -> Readiness? {
+  public static func assess(_ points: [FitnessPoint], feeling: Feeling? = nil, health: [HealthMarker] = []) -> Readiness? {
     guard points.count >= 14, let today = points.last, today.fitness >= 3 else { return nil }
     let yesterday = points[points.count - 2]
     var factors: [Factor] = []
@@ -81,6 +94,8 @@ public struct Readiness: Hashable, Sendable {
     if let feeling {
       factors.append(Factor(title: "Feeling", detail: feeling.title, points: feeling.points))
     }
+
+    factors += health.map(factor)
 
     if yesterday.tss > max(yesterday.fitness * 1.5, 80) {
       factors.append(Factor(title: "Big day yesterday", detail: "\(Int(yesterday.tss.rounded())) TSS", points: -8))
@@ -93,6 +108,16 @@ public struct Readiness: Hashable, Sendable {
 
     let score = Int(min(max(baseline + Double(factors.reduce(0) { $0 + $1.points }), 0), 100))
     let level: Level = score >= readyFrom ? .ready : score >= steadyFrom ? .steady : .recover
-    return Readiness(score: score, level: level, factors: factors, feeling: feeling)
+    return Readiness(score: score, level: level, factors: factors, feeling: feeling, health: health)
+  }
+
+  /// Only the direction that signals strain counts; the other side of normal shows at zero.
+  static func factor(_ marker: HealthMarker) -> Factor {
+    let points = switch marker.kind {
+    case .hrv: lowHRV
+    case .restingHeartRate: raisedRestingHR
+    case .sleep: shortSleep
+    }
+    return Factor(title: marker.kind.title, detail: marker.detail, points: marker.isStrain ? points : 0)
   }
 }

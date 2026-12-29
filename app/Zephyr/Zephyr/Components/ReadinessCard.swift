@@ -35,7 +35,7 @@ struct ReadinessCard: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     Text(readiness.headline).font(.cardTitle).foregroundStyle(Theme.textPrimary)
                     Text(readiness.advice).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    Text(feeling == nil ? "From your training load" : "From your training load and how you feel")
+                    Text(readiness.source)
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -81,9 +81,9 @@ struct ReadinessCard: View {
             HStack(spacing: Theme.Spacing.xs) {
                 Text(factor.title).font(.caption.weight(.semibold))
                 Text(factor.detail).font(.caption)
-                Text(factor.points >= 0 ? "+\(factor.points)" : "\(factor.points)")
+                Text(factor.points > 0 ? "+\(factor.points)" : "\(factor.points)")
                     .font(.monoCaption)
-                    .foregroundStyle(factor.points >= 0 ? Theme.success : Theme.danger)
+                    .foregroundStyle(factor.points > 0 ? Theme.success : factor.points < 0 ? Theme.danger : Theme.textSecondary)
             }
             .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, Theme.Spacing.sm)
@@ -127,4 +127,12 @@ struct ReadinessCard: View {
     }
     .padding()
     .background(Theme.background)
+}
+
+#Preview("Readiness with Health") {
+    let app = AppSession.preview()
+    let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
+    ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .good, health: markers), feeling: .good)
+        .padding()
+        .background(Theme.background)
 }

@@ -1,9 +1,9 @@
 # Readiness
 
-A daily 0–100 readiness score from training load and the rider's morning check-in, with the reasons behind it. It describes load, it doesn't predict performance.
+A daily 0–100 readiness score from training load, the rider's morning check-in and, when they opt in on iPhone, HRV, resting heart rate and sleep from Health, with the reasons behind it. It describes load, it doesn't predict performance.
 
 **Level:** engine<br>
-**Used by:** [Readiness card](../components/readiness-card.md), [Today screen](../composites/today-screen.md), [Training load](training-load.md)
+**Used by:** [Readiness card](../components/readiness-card.md), [Today screen](../composites/today-screen.md), [Settings and onboarding](../composites/settings-onboarding.md), [Training load](training-load.md)
 
 ## Model
 
@@ -12,11 +12,20 @@ Status: observed
 - Needs 14 days of history and fitness of at least 3; otherwise there's no score (convention: Zephyr).
 - Starts at 75. Form (today's TSB, which is yesterday's fitness minus fatigue) adds 1.2 points per TSB point, between −45 and +20 (a Zephyr convention; form fits training after the fact but doesn't predict the day [E1] [E2]).
 - The morning check-in (Awful, Tired, OK, Good, Great) adds −25, −12, 0, +5 or +10. Self-reported wellness tracks the training response better than objective markers [E7] and separated overreached riders from adapted ones [E8]; the weights are a Zephyr convention. It's stored per day in the profile, so it syncs, and kept for 14 days.
+- Health markers (iPhone, opt-in; status observed): HRV, resting heart rate and sleep, read from Health whichever watch or ring wrote them, each against the rider's own rolling baseline:
+  - HRV is what Health stores, SDNN from short readings, not the rMSSD the training studies use. Short-reading SDNN is noisier and more biased than rMSSD [E21], and Apple Watch HRV is off ECG by about 30% [E22], so only the change against the rider's own baseline from the same source counts, never an absolute value, and it weighs less than the check-in.
+  - HRV is averaged as ln(ms) per day, keeping readings from midnight to 10:00 when there are any: overnight HRV is reliable and tracks load [E17] [E18], daytime readings follow exercise and posture (convention: Zephyr).
+  - HRV and resting HR compare their 7-day mean, needing 3 days with readings in the week [E13], against the 28 days before that week [E14] [E15]. Sleep compares last night's time asleep against the same 28 nights. A marker needs 14 days of baseline (convention: Zephyr) before it counts.
+  - The normal range is the baseline mean ± 0.5 SD of its daily values for HRV [E14], ± 1 SD for resting HR and sleep (convention: Zephyr; resting HR's day-to-day noise is large [E10] [E11]), never narrower than ±3% HRV, ±2 bpm or ±15 min (convention: Zephyr).
+  - Only the side that signals strain counts: HRV below normal takes 8, resting HR above normal 3, short sleep 5. Above-normal HRV can mean adaptation or overload [E19] [E20], so it shows at zero (convention: Zephyr; see Open questions). Six hours' sleep or less is short whatever the rider's normal [E26]. Together they take at most 16, under feeling awful's 25: self-report tracks the training response better [E7].
+  - Sleep stages are read when the source records them and shown, never scored: consumer staging agrees poorly with polysomnography [E24] [E25]; duration is valid [E24].
+  - A marker in its normal range shows at zero, so the rider sees it counted. With no data, too little baseline or nothing recent, a marker is left out and readiness is the load and check-in alone.
+  - The iPhone keeps today's markers (each value and normal range, not the readings) in the profile, so they sync and the Mac scores the day the same way; kept 14 days, and dropped when Health is turned off.
 - No acute:chronic load-ratio penalty: the ratio predicts no better than chance [E5] [E6].
 - A big day yesterday (more than 1.5 × fitness and more than 80 TSS) takes 8 (convention: Zephyr).
 - Five or more days in a row with 20 TSS or more takes 5 (convention; overload needs recovery [E12], but no study sets a day count).
 - Clamped to 0–100. Ready from 70, steady from 50, recover below (convention: Zephyr; no study validates readiness bands).
-- The card says the score comes "from your training load", and "and how you feel" once checked in: it describes load, not a prediction [E1].
+- The card says the score comes "from your training load", adding "how you feel" once checked in and "Health" when markers count: it describes load, not a prediction [E1].
 - Low readiness on a quality day suggests easing the next days; it never changes the plan by itself.
 
 ## Parameters
@@ -29,6 +38,14 @@ Status: observed
 | Form weight | 1.2 per TSB point, −45 to +20 | convention: Zephyr; TSB as a readiness predictor is contested [E1] [E2] |
 | Check-in weights | Awful −25, Tired −12, OK 0, Good +5, Great +10 | convention: Zephyr; subjective wellness is the best-supported readiness input [E7] [E8], weights not studied; feeling bad counts more than feeling good, since it can drop a rider a band |
 | Big day | > 1.5 × fitness and > 80 TSS, −8 | convention: Zephyr |
+| Health recent window | 7-day mean, ≥ 3 days with readings; sleep: last night | [E13] [E14] |
+| Health baseline | the 28 days before the recent week, ≥ 14 days | [E14] [E15]; the 14-day minimum is a Zephyr convention |
+| HRV normal range | ln mean ± 0.5 SD of baseline days, at least ±3% | [E14]; SWC width not validated [E14], floor convention: Zephyr |
+| Resting HR and sleep range | mean ± 1 SD, at least ±2 bpm / ±15 min | convention: Zephyr; resting HR noise [E10] [E11] |
+| HRV readings used | midnight to 10:00 when any, else the day's | [E17] [E18]; the cut-off is a Zephyr convention |
+| Health weights | HRV low −8, resting HR high −3, sleep short −5, at most −16 | convention: Zephyr; below the check-in [E7], SDNN weaker than rMSSD [E21] [E22] |
+| Short sleep | ≤ 6 h, or below the rider's range | [E26] |
+| Sleep stages | shown, not scored | [E24] [E25] |
 | Days in a row | ≥ 5 days of ≥ 20 TSS, −5 | convention: coaching practice; recovery principle [E12], no evidence on a day count |
 | Bands | ready ≥ 70, steady ≥ 50 | convention: Zephyr |
 | History needed | 14 days, fitness ≥ 3 | convention: Zephyr |
@@ -41,12 +58,21 @@ Status: observed
 - [Engine] Given a check-in, when readiness is assessed, then feeling awful takes 25 points and feeling great adds some, as a Feeling reason. test `DashboardTests.swift#feelingMovesReadinessMoreThanGoodForm`
 - [Engine] Given check-ins, when a new one is saved, then ones older than two weeks are dropped. test `DashboardTests.swift#checkInsSyncInTheProfileAndExpire`
 - [Engine] Given under two weeks of history, when readiness is assessed, then there's no score. test `DashboardTests.swift#readinessNeedsHistory`
+- [Engine] Given a week of below-normal HRV, when readiness is assessed with it, then it takes 8 as an HRV reason naming the value and normal range, and the source names Health. test `HealthReadinessTests.swift#aLowHRVWeekLowersReadiness` (observed)
+- [Engine] Given markers in their normal range, when readiness is assessed, then each shows as a reason at zero and the score doesn't move. test `HealthReadinessTests.swift#markersInTheirNormalRangeShowButAddNothing` (observed)
+- [Engine] Given low HRV, raised resting HR and short sleep, when readiness is assessed, then they take 8, 3 and 5, less than feeling awful; the opposite side of normal takes nothing. test `HealthReadinessTests.swift#onlyTheStrainSideOfNormalCounts` (observed)
+- [Engine] Given six hours' sleep or less, when it's compared, then it's short even inside the rider's normal range. test `HealthReadinessTests.swift#sixHoursOrLessIsShortWhateverTheRidersNormal` (observed)
+- [Engine] Given under 14 days of baseline, or fewer than 3 recent days (sleep: no night last night), when markers are assessed, then that marker is learning or not recent and doesn't count. test `HealthReadinessTests.swift#aMarkerWaitsForTwoWeeksOfBaselineAndRecentReadings` (observed)
+- [Engine] Given no health data, when readiness is assessed, then it's the load and check-in alone. test `HealthReadinessTests.swift#withoutHealthDataReadinessIsTheCheckInAlone` (observed)
+- [Engine] Given daytime HRV readings beside overnight ones, when a day is averaged, then the overnight and morning ones are used. test `HealthReadinessTests.swift#hrvPrefersTheNightAndMorningOverDaytimeReadings` (observed)
+- [Engine] Given a source that records sleep stages, when last night is compared, then its deep and REM time carry through for display. test `HealthReadinessTests.swift#sleepStagesCarryThroughWhenRecorded` (observed)
+- [Engine] Given today's markers, when they're recorded, then the profile keeps them by day for two weeks, they survive a sync round trip, and recording none clears the day. test `HealthReadinessTests.swift#healthSyncsInTheProfileAsADailySummaryAndExpires` (observed)
 
 ## Evidence
 
 Status: observed
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-29
 
 - [E1] Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F (2025). Statistical flaws of the fitness-fatigue sports performance prediction model. Sci Rep. doi:10.1038/s41598-025-88153-7. Supports: contradicts form as a predictor; the fatigue term added no out-of-sample prediction in two datasets. Grade: moderate
 - [E2] Hellard P et al. (2006). Assessing the limitations of the Banister model in monitoring training. J Sports Sci. doi:10.1080/02640410500244697. Supports: partly contradicts form as a predictor; good fit but ill-conditioned with wide parameter intervals (9 elite swimmers). Grade: limited
@@ -60,6 +86,22 @@ Last reviewed: 2026-12-24
 - [E10] Bosquet L, Merkari S, Arvisais D, Aubert AE (2008). Is heart rate a convenient tool to monitor over-reaching? A systematic review of the literature. Br J Sports Med. doi:10.1136/bjsm.2007.042200. Supports: resting HR changes after overload sit within day-to-day noise. Grade: moderate
 - [E11] Buchheit M (2014). Monitoring training status with HR measures: do all roads lead to Rome? Front Physiol. doi:10.3389/fphys.2014.00073. Supports: near-daily HRV against the rider's own rolling baseline, alongside logs and questionnaires. Grade: practice
 - [E12] Meeusen R et al. (2013). Prevention, diagnosis, and treatment of the overtraining syndrome: ECSS/ACSM joint consensus. MSSE. doi:10.1249/MSS.0b013e318279a10a. Supports: overload needs recovery; no single marker detects overtraining. Grade: practice
+- [E13] Plews DJ, Laursen PB, Le Meur Y, Hausswirth C, Kilding AE, Buchheit M (2014). Monitoring training with heart rate-variability: how much compliance is needed for valid assessment? IJSPP. doi:10.1123/ijspp.2013-0455. Supports: at least 3 readings a week give a valid weekly mean; trained triathletes. Grade: moderate
+- [E14] Vesterinen V et al. (2016). Individual Endurance Training Prescription with Heart Rate Variability. MSSE. doi:10.1249/mss.0000000000000910. Supports: the 7-day rolling mean against mean ± 0.5 SD of a separate 4-week baseline, easing when it leaves the band on either side; the 0.5 SD width is not validated; 40 recreational runners. Grade: moderate
+- [E15] Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M (2019). Training Prescription Guided by Heart-Rate Variability in Cycling. IJSPP. doi:10.1123/ijspp.2018-0122. Supports: a 4-week baseline then HRV-guided training in well-trained cyclists; gains within the group, no significant difference between groups (n=17). Grade: moderate
+- [E16] Plews DJ, Laursen PB, Kilding AE, Buchheit M (2012). Heart rate variability in elite triathletes, is variation in variability the key to effective training? A case comparison. Eur J Appl Physiol. doi:10.1007/s00421-012-2354-4. Supports: the 7-day lnRMSSD fell towards overreaching and its CV fell rather than rose; n=2 elite. Grade: limited
+- [E17] Nuuttila OP, Seipäjärvi S, Kyröläinen H, Nummela A (2022). Reliability and Sensitivity of Nocturnal Heart Rate and Heart-Rate Variability in Monitoring Individual Responses to Training Load. IJSPP. doi:10.1123/ijspp.2022-0145. Supports: overnight HR and lnRMSSD are reliable night to night and respond to a hard effort; recreational runners. Grade: moderate
+- [E18] Nuuttila OP, Kyröläinen H, Kokkonen VP, Uusitalo A (2024). Morning versus Nocturnal Heart Rate and Heart Rate Variability Responses to Intensified Training in Recreational Runners. Sports Med Open. doi:10.1186/s40798-024-00779-5. Supports: morning and overnight values correlate but respond differently to overload; overnight values tracked the training response (n=24). Grade: moderate
+- [E19] Le Meur Y et al. (2013). Evidence of parasympathetic hyperactivity in functionally overreached athletes. MSSE. doi:10.1249/mss.0b013e3182980125. Supports: in functional overreaching resting HR fell and weekly lnRMSSD rose; triathletes. Grade: moderate
+- [E20] Bellenger CR et al. (2016). Monitoring Athletic Training Status Through Autonomic Heart Rate Regulation: A Systematic Review and Meta-Analysis. Sports Med. doi:10.1007/s40279-016-0484-2. Supports: resting rMSSD rises with positive adaptation and is largely unaffected by overreaching, so a change is ambiguous. Grade: strong
+- [E21] Munoz ML et al. (2015). Validity of (Ultra-)Short Recordings for Heart Rate Variability Measurements. PLoS One. doi:10.1371/journal.pone.0138921. Supports: in short recordings rMSSD is more robust than SDNN, which carries more bias (n=3,387). Grade: strong
+- [E22] O'Grady B et al. (2024). The Validity of Apple Watch Series 9 and Ultra 2 for Serial Measurements of Heart Rate Variability and Resting Heart Rate. Sensors. doi:10.3390/s24196220. Supports: Apple Watch HRV reads low with about 29% error and isn't equivalent to a chest strap; its resting HR is accurate (n=39). Grade: limited
+- [E23] Cao R et al. (2022). Accuracy Assessment of Oura Ring Nocturnal Heart Rate and Heart Rate Variability in Comparison With Electrocardiography. JMIR. doi:10.2196/27487. Supports: Oura's overnight HR and rMSSD are accurate; SDNN only as a whole-night average (n=35). Grade: limited
+- [E24] Miller DJ, Sargent C, Roach GD (2022). A Validation of Six Wearable Devices for Estimating Sleep, Heart Rate and Heart Rate Variability in Healthy Adults. Sensors. doi:10.3390/s22166317. Supports: six wearables are valid for sleep duration; stage agreement is poor (Apple Watch κ 0.20) (n=53). Grade: moderate
+- [E25] Chinoy ED et al. (2021). Performance of seven consumer sleep-tracking devices compared with polysomnography. Sleep. doi:10.1093/sleep/zsaa291. Supports: good at detecting sleep, poor at wake and inconsistent on stages (n=34). Grade: moderate
+- [E26] Craven J et al. (2022). Effects of Acute Sleep Loss on Physical Performance: A Systematic and Meta-Analytical Review. Sports Med. doi:10.1007/s40279-022-01706-y. Supports: 6 h of sleep or less lowers next-day performance by about 7.6%, endurance included; 69 studies, mostly men. Grade: strong
+- [E27] Walsh NP et al. (2021). Sleep and the athlete: narrative review and 2021 expert consensus recommendations. BJSM. doi:10.1136/bjsports-2020-102025. Supports: short sleep is under 7 h; an individual approach rather than a fixed target. Grade: practice
+- [E28] Kiviniemi AM, Hautala AJ, Kinnunen H, Tulppo MP (2007). Endurance training guided individually by daily heart rate variability measurements. Eur J Appl Physiol. doi:10.1007/s00421-007-0552-2. Supports: HRV-guided training against a 10-day mean − 1 SD in moderately fit men (n=26). Grade: moderate
 
 Disagreements and gaps:
 
@@ -67,12 +109,23 @@ Disagreements and gaps:
 - The load spike rests on the acute:chronic ratio, whose thresholds come from team-sport injury data [E3] [E4] and which recent analyses argue against using at all [E5] [E6].
 - Subjective readiness is the best-supported addition [E7] [E8]; HRV helps a little [E9] [E11]; resting HR alone is noise [E10].
 - Nothing found on how many training days in a row is too many; tolerance varies between riders [E8].
+- The HRV studies [E13] [E14] [E15] [E28] use rMSSD from a standardised morning or overnight reading; Health holds SDNN from short, scattered readings, noisier and biased [E21] [E22]. Carrying rMSSD evidence over to SDNN is a judgement: only relative change against the rider's own baseline is used, and it weighs less than the check-in.
+- HRV-guided training gives small, mostly non-significant gains over a plan [E9] [E15]; HRV changes are ambiguous in direction [E19] [E20]. No study validated the 0.5 SD band [E14] or a 28-day rolling (rather than fixed) baseline.
+- A rising day-to-day HRV CV as a fatigue sign isn't supported: in [E16] it fell towards overreaching. Zephyr doesn't use CV.
+- No verified fixed resting-HR threshold; its noise is about ±3–5 bpm [E11] [E22], and it can fall in overreaching [E19].
+- Sources (a watch and a ring) disagree on HRV [E22] [E23]; Zephyr pools Health's HRV samples rather than keeping a baseline per source.
 
 ## Open questions
 
 - Soreness as a second check-in question [E7]; and whether a check-in should replace the fixed streak rule. Owner: Douwe.
-- HRV from Health against a 7-day baseline as an optional iPhone input [E9] [E11]; not resting HR alone [E10]. Owner: Douwe.
+- Above-normal HRV: [E14] eased on either side of the band, but higher HRV also follows positive adaptation [E20]; Zephyr shows it at zero. Should it count, perhaps only with raised resting HR or a poor check-in? Owner: Douwe.
+- Baseline per source: HRV differs between devices [E22] [E23]; keep a baseline per writing app, or the preferred one only? Owner: Douwe.
+- Sleep under 7 h [E27] but over 6 h counts only when below the rider's range; and whether several short nights should weigh more than one. Owner: Douwe.
+- Health weights (−8, −3, −5) and the ±1 SD resting HR and sleep bands are unstudied conventions. Owner: Douwe.
+- Exclude sick days from the baseline, as [E14] advises: needs a way to mark them. Owner: Douwe.
 
 ## Implementations
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/Readiness.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthBaseline.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthReadings.swift`

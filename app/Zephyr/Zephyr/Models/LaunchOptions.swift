@@ -28,6 +28,8 @@ enum LaunchOptions {
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
     /// `-ZephyrMockSensors YES`: the mock trainer, power meter and cadence sensor start paired (and every mock ride pairs them).
     static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }
+    /// `-ZephyrHealth YES` (mock only) starts with Health readings on: the fixture watch's low-HRV week.
+    static var health: Bool { defaults.bool(forKey: "ZephyrHealth") }
     /// `-ZephyrSettingsPage sensors` opens Settings' Trainer and sensors page.
     static var settingsPage: String? { defaults.string(forKey: "ZephyrSettingsPage") }
     static var rideWorkout: String? { defaults.string(forKey: "ZephyrRideWorkout") }

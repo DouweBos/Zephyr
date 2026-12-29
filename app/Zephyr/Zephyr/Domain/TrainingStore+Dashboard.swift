@@ -7,7 +7,9 @@ import Foundation
 import ZephyrKit
 
 extension TrainingStore {
-    var readiness: Readiness? { Readiness.assess(fitnessSeries, feeling: todaysFeeling) }
+    var readiness: Readiness? { Readiness.assess(fitnessSeries, feeling: todaysFeeling, health: todaysHealth) }
+    /// Synced from the iPhone, so the Mac scores the same day the same way.
+    var todaysHealth: [HealthMarker] { profile.healthMarkers(on: now()) }
     var todaysFeeling: Feeling? { profile.feeling(on: now()) }
     var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
 

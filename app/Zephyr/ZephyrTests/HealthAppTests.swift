@@ -1,0 +1,84 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+import ZephyrKit
+@testable import Zephyr
+
+@MainActor
+struct HealthAppTests {
+    @Test func optingInAsksForAccessAndALowHRVWeekLowersReadiness() async throws {
+        let app = AppSession.mock()
+        let plan = app.training.plan
+        let source = MockHealthSource()
+        let health = HealthStore(source: source, training: app.training, defaults: nil)
+        let before = try #require(app.training.readiness)
+        #expect(!health.isEnabled && app.training.todaysHealth.isEmpty)
+
+        await health.setEnabled(true)
+        #expect(source.accessRequests == 1)
+        let hrv = try #require(health.readings[.hrv]?.marker)
+        #expect(hrv.status == .low)
+        let after = try #require(app.training.readiness)
+        #expect(after.score == before.score - 8)
+        #expect(after.factors.contains { $0.title == "HRV" && $0.points < 0 })
+        #expect(after.source == "From your training load and Health")
+        #expect(app.training.plan == plan)
+        // The daily summary rides in the synced profile, so the Mac scores the day the same way.
+        let record = try #require(app.training.records(changedSince: .distantPast).first { $0.kind == .settings })
+        let synced = try record.payload.decode(AthleteProfile.self)
+        #expect(synced.healthMarkers(on: .now).contains(hrv))
+    }
+
+    @Test func turningHealthOffForgetsTheMarkers() async throws {
+        let app = AppSession.mock()
+        let before = try #require(app.training.readiness)
+        await app.health.setEnabled(true)
+        #expect(!app.training.todaysHealth.isEmpty)
+        await app.health.setEnabled(false)
+        #expect(app.training.profile.health == nil && app.health.readings.isEmpty)
+        #expect(try #require(app.training.readiness) == before)
+    }
+
+    @Test func refusedAccessReadsAsNoDataAndReadinessIsTheCheckInAlone() async throws {
+        let app = AppSession.mock()
+        app.checkIn(.tired)
+        let before = try #require(app.training.readiness)
+        let health = HealthStore(source: MockHealthSource(data: .empty), training: app.training, defaults: nil)
+        await health.setEnabled(true)
+        #expect(HealthMarker.Kind.allCases.allSatisfy { health.readings[$0] == .noData })
+        #expect(app.training.todaysHealth.isEmpty)
+        #expect(try #require(app.training.readiness) == before)
+    }
+
+    @Test func withoutHealthKitTheMacShowsWhatTheIPhoneSynced() async throws {
+        let app = AppSession.mock()
+        let health = HealthStore(source: nil, training: app.training, defaults: nil, enabled: true)
+        #expect(!health.isAvailable)
+        await health.refresh()
+        #expect(health.readings.isEmpty && app.training.todaysHealth.isEmpty)
+        // A summary pulled from the iPhone counts in the Mac's readiness.
+        let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
+        app.training.recordHealth(markers)
+        #expect(try #require(app.training.readiness).health == markers)
+    }
+
+    @Test func theOptInAndTheReadinessExplanationRender() async throws {
+        let app = AppSession.mock()
+        try render(Form { HealthSettingsSection() }.formStyle(.grouped).environment(app), "health-settings-off", height: 260)
+        await app.health.setEnabled(true)
+        try render(Form { HealthSettingsSection() }.formStyle(.grouped).environment(app), "health-settings-on", height: 480)
+        app.checkIn(.good)
+        try render(ReadinessCard(readiness: app.training.readiness, feeling: .good).padding(), "readiness-with-health", height: 420)
+    }
+
+    private func render(_ view: some View, _ name: String, width: CGFloat = 393, height: CGFloat) throws {
+        let host = NSHostingView(rootView: view.background(Theme.background).environment(\.colorScheme, .light))
+        host.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now.addingTimeInterval(0.4))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try SnapshotWriter.save(try #require(bitmap.cgImage), name: name, in: "health")
+    }
+}
