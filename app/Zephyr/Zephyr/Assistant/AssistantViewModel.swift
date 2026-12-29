@@ -38,7 +38,7 @@ final class AssistantViewModel: Identifiable {
     @ObservationIgnored private weak var claude: AssistantController?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    init(claude: AssistantController, record: AssistantChatRecord? = nil) {
+    init(claude: AssistantController?, record: AssistantChatRecord? = nil) {
         self.claude = claude
         id = record?.id ?? UUID()
         created = record?.created ?? .now
@@ -50,7 +50,7 @@ final class AssistantViewModel: Identifiable {
         }
         totalCost = record.totalCost
         // Another account's session can't be resumed; the chat then carries on in a new one.
-        if record.accountID == nil || record.accountID == claude.activeAccount?.id {
+        if record.accountID == nil || record.accountID == claude?.activeAccount?.id {
             sessionID = record.sessionID
             sessionAccountID = record.accountID
         }

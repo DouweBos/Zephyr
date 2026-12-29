@@ -16,7 +16,8 @@ final class AssistantTabs {
     /// Every saved chat, newest first.
     private(set) var history: [AssistantChatSummary]
 
-    @ObservationIgnored private unowned let claude: AssistantController
+    // Weak: a running turn can outlive the rider's session, which owns the controller.
+    @ObservationIgnored private weak var claude: AssistantController?
     @ObservationIgnored let store: AssistantHistoryStore
 
     init(claude: AssistantController, store: AssistantHistoryStore) {
