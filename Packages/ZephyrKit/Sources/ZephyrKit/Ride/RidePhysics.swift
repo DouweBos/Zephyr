@@ -7,6 +7,10 @@ nonisolated public struct RidePhysics: Hashable, Sendable {
   public var bikeKg = 8.0
   public var cda = 0.32
   public var crr = 0.004
+  /// Vibration loss on a rough surface as a Crr at `vibrationReferenceSpeed`: its force grows with speed, so the power it
+  /// takes grows with speed squared.
+  public var vibration = 0.0
+  public static let vibrationReferenceSpeed = 27.5 / 3.6
   public var drivetrainEfficiency = 0.975
   public var airDensity = 1.225
   public static let gravity = 9.80665
@@ -17,6 +21,12 @@ nonisolated public struct RidePhysics: Hashable, Sendable {
 
   public var massKg: Double { riderKg + bikeKg }
 
+  /// Rolling on `surface`: the tyre's Crr, and the vibration the roughness adds on top of it.
+  public mutating func roll(on surface: RoadSurface) {
+    crr = surface.crr - surface.vibrationCrr
+    vibration = surface.vibrationCrr
+  }
+
   /// Resisting force in newtons at a speed (m/s) on a grade (rise over run); `draft` is the share of air drag another
   /// rider's slipstream takes away (see `Drafting`).
   public func resistance(speed: Double, grade: Double, draft: Double = 0) -> Double {
@@ -24,7 +34,8 @@ nonisolated public struct RidePhysics: Hashable, Sendable {
     let rolling = massKg * Self.gravity * crr * cos(angle)
     let climbing = massKg * Self.gravity * sin(angle)
     let drag = 0.5 * airDensity * cda * (1 - draft) * speed * abs(speed)
-    return rolling + climbing + drag
+    let shaking = massKg * Self.gravity * vibration * speed / Self.vibrationReferenceSpeed
+    return rolling + climbing + drag + shaking
   }
 
   /// The speed (m/s) a steady power holds on a grade. Bisection: resistance × speed rises with speed above zero.

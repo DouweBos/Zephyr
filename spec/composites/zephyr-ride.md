@@ -285,7 +285,7 @@ Decisions taken (confirmed by Douwe (delegated to the lead agent), 2026-12-28):
 - Road feel stays on in ERG on trainers that have it: vibration only, never a change of resistance.
 - An all-out or free-ride step releases the trainer and rides the road in SIM.
 - Today opens a planned ride in the world by default; the existing thresholds (compliance band, handover, catch-up gap) stand unless the evidence review changes them.
-- The handover between ERG and SIM takes 5 s, linear, either way (see the evidence review in [Ride simulation](../engine/ride-simulation.md)).
+- The handover between ERG and SIM takes 5 s, linear, either way, a big jump into a target a second longer per 50 W up to 10 s (confirmed by Douwe, 2026-12-29) (see the evidence review in [Ride simulation](../engine/ride-simulation.md)).
 - Only "Today's ride" completes today's planned session; a library workout ridden instead counts toward fitness and completes no session.
 - The phone companion starts today's planned ride or any library workout from here, as the Mac's workout picker does. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 - The ride's keys are W (workout), L (laps) and E (extend the interval).

@@ -17,6 +17,18 @@ struct RideTests {
     #expect(physics.steadySpeed(power: 0, grade: -0.06) * 3.6 > 40)
   }
 
+  @Test func aHeavierRiderClimbsSlowerAtTheSamePower() {
+    // The rider's profile weight goes into gravity's pull: 250 W up 8% at 60 kg against 90 kg.
+    let light = RidePhysics(riderKg: 60), heavy = RidePhysics(riderKg: 90)
+    let up = (light.steadySpeed(power: 250, grade: 0.08), heavy.steadySpeed(power: 250, grade: 0.08))
+    #expect(up.1 < up.0 * 0.8)
+    // On the flat the extra weight barely matters: air drag dominates.
+    let flat = (light.steadySpeed(power: 250, grade: 0), heavy.steadySpeed(power: 250, grade: 0))
+    #expect(flat.1 > flat.0 * 0.97)
+    // At the same watts per kilo they climb at much the same speed.
+    #expect(abs(RidePhysics(riderKg: 90).steadySpeed(power: 375, grade: 0.08) - up.0) < 0.35)
+  }
+
   @Test func speedBuildsTowardsTheSteadyState() {
     var speed = 0.0
     for _ in 0..<600 { speed = physics.advance(speed: speed, power: 250, grade: 0, dt: 0.1) }

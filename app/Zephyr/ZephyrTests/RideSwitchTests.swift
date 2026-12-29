@@ -30,10 +30,10 @@ struct RideSwitchTests {
         let today = (template: try #require(session.rideTemplate), session: session)
         app.startWorkoutInRide(today.template, session: today.session)
         #expect(ride.isRidingWorkout && ride.title == today.template.name)
-        // The first target is reached over five seconds from the 160 W being ridden, never in one jump.
+        // The first target is reached over the handover from the 160 W being ridden, never in one jump.
         let target = try #require(ride.player?.targetWatts)
         var seen: [Int] = []
-        for _ in 0...TrainerHandover.seconds {
+        for _ in 0...TrainerHandover.longestSeconds {
             self.ride(seconds: 1, ride, from: &clock)
             seen.append(trainer.target ?? 0)
         }

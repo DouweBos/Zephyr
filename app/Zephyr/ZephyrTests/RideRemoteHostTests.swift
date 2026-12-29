@@ -66,7 +66,7 @@ struct RideRemoteHostTests {
         #expect(ride.feel.difficulty == 0.75 && ride.remoteStatus.trainerDifficulty == 75)
         // In ERG the phone sees no gear, and a shift from it does nothing.
         app.startWorkoutInRide(try #require(WorkoutLibrary.template(id: "vo2-5x4")))
-        for _ in 0...TrainerHandover.seconds { ride.second() }
+        for _ in 0...TrainerHandover.longestSeconds { ride.second() }
         #expect(ride.isErg && ride.remoteStatus.gear == nil)
         ride.perform(.shift(up: true))
         #expect(ride.gears.gear == VirtualGears.neutral + 2)

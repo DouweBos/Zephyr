@@ -49,7 +49,8 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     }
   }
 
-  /// Coefficient of rolling resistance for 25–28 mm road tyres (spec/engine/ride-simulation.md, Parameters).
+  /// Coefficient of rolling resistance for 25–28 mm road tyres at 27.5 km/h, vibration included: what the trainer
+  /// gets in SIM (spec/engine/ride-simulation.md, Parameters).
   public var crr: Double {
     switch self {
     case .asphalt: 0.004
@@ -58,6 +59,15 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .bricks: 0.006
     case .cobbles: 0.011
     case .gravel: 0.012
+    }
+  }
+
+  /// The share of `crr` lost to vibration rather than the tyre: everything a rough surface adds over asphalt. It grows
+  /// with speed in `RidePhysics`; the boardwalk's joints are left to the road feel.
+  public var vibrationCrr: Double {
+    switch self {
+    case .asphalt, .boardwalk: 0
+    case .worn, .bricks, .cobbles, .gravel: crr - RoadSurface.asphalt.crr
     }
   }
 }

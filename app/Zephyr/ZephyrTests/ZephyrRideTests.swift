@@ -138,6 +138,25 @@ struct ZephyrRideTests {
         #expect(trainer.target == nil && trainer.simulationWrites == 1)
     }
 
+    @Test func aHeavierRiderClimbsSlowerByTheirProfileWeight() throws {
+        // Up the Alpe's hairpins at 250 W for a minute: 60 kg against 90 kg on the rider's profile.
+        let climbed = try [60.0, 90.0].map { kg in
+            let app = AppSession.mock()
+            app.training.updateProfile { $0.weightKg = kg }
+            let trainer = try #require(app.trainer as? MockTrainer)
+            app.startZephyrRide(route: try #require(RouteLibrary.route(id: "alpe-dhuez")), startM: 12_000)
+            let ride = try #require(app.zephyrRide)
+            ride.worldLoading(.ready)
+            #expect(ride.physics.riderKg == kg)
+            trainer.simulate(power: 250)
+            ride.start()
+            let start = Date.now
+            for k in 1...600 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+            return ride.ridden
+        }
+        #expect(climbed[1] < climbed[0] * 0.85)
+    }
+
     @Test func theSurfaceSetsRollingResistanceAndRoadFeel() throws {
         // Polder Classic starts in Polder Cross's brick village centre.
         let setup = try ride(on: "polder-classic")

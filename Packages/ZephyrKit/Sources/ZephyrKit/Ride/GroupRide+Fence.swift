@@ -56,7 +56,7 @@ nonisolated extension GroupRide {
     run?.leftAt = time
     run?.fenceSince = nil
     run?.towUntil = nil
-    partnerWaits = false
+    stopWaiting(rodeOn: false)
   }
 
   /// The fence's countdown card, while you're past it.

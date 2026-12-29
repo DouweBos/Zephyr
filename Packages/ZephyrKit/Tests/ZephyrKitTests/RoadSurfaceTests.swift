@@ -57,12 +57,33 @@ struct RoadSurfaceTests {
   @Test func roughSurfacesSlowTheRider() {
     var physics = RidePhysics(riderKg: 75)
     let asphalt = physics.steadySpeed(power: 200, grade: 0)
-    physics.crr = RoadSurface.cobbles.crr
+    physics.roll(on: .cobbles)
     let cobbles = physics.steadySpeed(power: 200, grade: 0)
-    physics.crr = RoadSurface.gravel.crr
+    physics.roll(on: .gravel)
     let gravel = physics.steadySpeed(power: 200, grade: 0)
     #expect(cobbles < asphalt * 0.95)
     #expect(gravel < cobbles)
     #expect(RoadSurface.allCases.allSatisfy { $0.crr >= RoadSurface.asphalt.crr })
+  }
+
+  @Test func vibrationLosesEnergyWithSpeedSquaredOnItsOwnTerm() {
+    var cobbles = RidePhysics(riderKg: 75)
+    cobbles.roll(on: .cobbles)
+    var tyre = RidePhysics(riderKg: 75)
+    tyre.crr = cobbles.crr
+    let shaking = { (v: Double) in (cobbles.resistance(speed: v, grade: 0) - tyre.resistance(speed: v, grade: 0)) * v }
+    // Its own term beside the tyre's: the power it takes quadruples when speed doubles.
+    #expect(cobbles.vibration > 0 && cobbles.crr == RoadSurface.asphalt.crr)
+    #expect(abs(shaking(10) / shaking(5) - 4) < 0.001)
+    // At 27.5 km/h it sums to the surface's measured Crr, which the trainer gets.
+    var lumped = RidePhysics(riderKg: 75)
+    lumped.crr = RoadSurface.cobbles.crr
+    let reference = RidePhysics.vibrationReferenceSpeed
+    #expect(abs(cobbles.resistance(speed: reference, grade: 0) - lumped.resistance(speed: reference, grade: 0)) < 1e-9)
+    // So slow on the cobbles costs less than a lumped Crr, fast costs more.
+    #expect(cobbles.resistance(speed: 4, grade: 0) < lumped.resistance(speed: 4, grade: 0))
+    #expect(cobbles.resistance(speed: 11, grade: 0) > lumped.resistance(speed: 11, grade: 0))
+    // Smooth surfaces don't shake.
+    #expect(RoadSurface.asphalt.vibrationCrr == 0 && RoadSurface.boardwalk.vibrationCrr == 0)
   }
 }

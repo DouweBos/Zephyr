@@ -16,6 +16,9 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   var partnerIndex: Int?
   /// The pace partner is easing up to bring you back into their group after you were dropped.
   public internal(set) var partnerWaits = false
+  /// When the partner began easing, and whether they've ridden on after waiting their longest for you.
+  var partnerWaitedSince: Double?
+  var partnerRodeOn = false
   /// In a workout the group rides your workout with you: riders in touch match your efforts without spending their
   /// reserve, so intervals never shed them and recoveries never leave you behind; out of touch they ride their own pace.
   public var ridesYourWorkout = false

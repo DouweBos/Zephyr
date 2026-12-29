@@ -12,24 +12,45 @@ struct PacePartnerChangeTests {
     var rig = GroupRideVarietyTests.Rig(route: route, partner: partner)
     rig.ride(seconds: 30) { _ in 2.4 * 72 }
     // Sitting up: dropped past 5 s, the partner eases to 85% of their W/kg.
-    rig.ride(seconds: 90) { _ in 90 }
+    var waitedAt: Double?
+    rig.ride(seconds: 60, each: { if waitedAt == nil, $0.partnerWaits { waitedAt = $0.time } }) { _ in 90 }
     let dropped = try #require(rig.group.partnerStatus)
     #expect(dropped.gapSeconds > GroupRide.catchUpGapS && dropped.isWaiting && rig.group.partnerWaits)
+    #expect(rig.group.time - (try #require(waitedAt)) < GroupRide.longestPartnerWaitS - 10)
     var held: [Double] = []
-    rig.ride(seconds: 20, each: { held.append($0.pacePartner?.power ?? 0) }) { _ in 90 }
+    rig.ride(seconds: 10, each: { held.append($0.pacePartner?.power ?? 0) }) { _ in 90 }
     let mean = held.reduce(0, +) / Double(held.count)
     #expect(abs(mean - 2.4 * 72 * GroupRide.catchUpShare) < 12)
-    // Riding their own pace closes it, and they're back to their W/kg once you're in their group.
+    // Riding hard closes it, and they're back to their W/kg once you're in their group.
     var powers: [Double] = []
     var back = false
     rig.ride(seconds: 400, each: { group in
       powers.append(group.you.power)
       back = back || group.partnerStatus?.isWith == true
-    }) { _ in 2.4 * 72 }
+    }) { _ in back ? 2.4 * 72 : 260 }
     #expect(back)
     #expect(!rig.group.partnerWaits)
     // Honest: the ride never adds a watt to yours.
-    #expect(powers.allSatisfy { abs($0 - 2.4 * 72) < 0.001 })
+    #expect(powers.allSatisfy { abs($0 - 2.4 * 72) < 0.001 || abs($0 - 260) < 0.001 })
+  }
+
+  @Test func aPartnerWaitsAtMostFortyFiveSecondsThenRidesOn() throws {
+    let route = try #require(RouteLibrary.route(id: "polder-loop"))
+    var rig = GroupRideVarietyTests.Rig(route: route, partner: PacePartner(name: "Ansel Hart", wattsPerKg: 2.4, pace: .endurance))
+    rig.ride(seconds: 30) { _ in 2.4 * 72 }
+    var waitedAt: Double?, rodeOnAt: Double?
+    rig.ride(seconds: 150, each: { group in
+      if waitedAt == nil, group.partnerWaits { waitedAt = group.time }
+      if waitedAt != nil, rodeOnAt == nil, !group.partnerWaits { rodeOnAt = group.time }
+    }) { _ in 90 }
+    let waited = try #require(rodeOnAt) - (try #require(waitedAt))
+    #expect(abs(waited - GroupRide.longestPartnerWaitS) <= 1.05)
+    // Still dropped, they ride on at their pace and don't ease again.
+    #expect(rig.group.partnerStatus?.isWith == false && !rig.group.partnerWaits)
+    var held: [Double] = []
+    rig.ride(seconds: 20, each: { held.append($0.pacePartner?.power ?? 0) }) { _ in 90 }
+    #expect(held.reduce(0, +) / Double(held.count) > 2.4 * 72 * 0.95)
+    #expect(!rig.group.partnerWaits)
   }
 
   @Test func changingPartnerPutsTheNewOneOnTheWheelAheadAndTheGroupBehindThem() throws {

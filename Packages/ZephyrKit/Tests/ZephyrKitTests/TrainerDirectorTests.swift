@@ -116,15 +116,15 @@ struct TrainerDirectorTests {
   }
 
   @Test func switchingModesRampsOverFiveSecondsWithoutASpike() {
-    // Into ERG from 150 W towards a 300 W target: a fifth of the way each second, never past the target.
+    // Into ERG from 150 W towards a 190 W target: a fifth of the way each second, never past the target.
     var handover = TrainerHandover(fromWatts: 150)
     var watts: [Int] = []
     while !handover.isDone {
-      if case .erg(let w) = handover.shape(.erg(300)) { watts.append(w) }
+      if case .erg(let w) = handover.shape(.erg(190)) { watts.append(w) }
       handover.step()
     }
-    if case .erg(let w) = handover.shape(.erg(300)) { watts.append(w) }
-    #expect(watts == [150, 180, 210, 240, 270, 300])
+    if case .erg(let w) = handover.shape(.erg(190)) { watts.append(w) }
+    #expect(watts == [150, 158, 166, 174, 182, 190])
     #expect(TrainerHandover.seconds == 5)
     // Onto the road up a 6% climb: the grade climbs from flat, the surface and draft go straight through.
     var road = TrainerHandover(fromWatts: 250)
@@ -135,13 +135,32 @@ struct TrainerDirectorTests {
     #expect(road.shape(.released) == .released)
     // A director fed the ramp writes each new target, so the trainer follows it second by second.
     var director = TrainerDirector()
-    var ramp = TrainerHandover(fromWatts: 100)
+    var ramp = TrainerHandover(fromWatts: 160)
     var targets = 0
     for _ in 0...TrainerHandover.seconds {
       targets += director.commands(for: ramp.shape(.erg(200))).filter { if case .targetPower = $0 { true } else { false } }.count
       ramp.step()
     }
     #expect(targets == TrainerHandover.seconds + 1)
+  }
+
+  @Test func aBigJumpIntoATargetHandsOverForLonger() {
+    // A 120 W recovery spin into a 320 W VO2max target: 200 W of jump adds 4 s to the 5.
+    var handover = TrainerHandover(fromWatts: 120)
+    var watts: [Int] = []
+    while !handover.isDone {
+      if case .erg(let w) = handover.shape(.erg(320)) { watts.append(w) }
+      handover.step()
+    }
+    #expect(handover.length == 9 && watts.count == 9)
+    #expect(zip(watts, watts.dropFirst()).allSatisfy { $1 > $0 && $1 - $0 <= 23 })
+    #expect(handover.shape(.erg(320)) == .erg(320))
+    // Never past 10 s however far the jump; under 50 W, and onto the road, it stays at 5 s.
+    #expect(TrainerHandover.seconds(from: 100, to: 600) == 10)
+    #expect(TrainerHandover.seconds(from: 200, to: 240) == 5)
+    var road = TrainerHandover(fromWatts: 100)
+    _ = road.shape(.road(grade: 0.08, crr: 0.004, draft: 0))
+    #expect(road.length == 5)
   }
 
   @Test func aRideSplitsIntoLapsAndWeighsAPartOnItsOwn() {

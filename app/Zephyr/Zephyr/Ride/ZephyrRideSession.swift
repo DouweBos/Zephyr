@@ -287,9 +287,9 @@ final class ZephyrRideSession {
         guard phase == .riding, !isPaused else { return }
         let before = route.elevation(at: distance), power = metrics.power ?? 0
         conditions.step(dt: dt)
-        // The surface under the wheels sets the rolling resistance.
+        // The surface under the wheels sets the rolling resistance and the vibration loss.
         var physics = physics
-        physics.crr = surface.crr
+        physics.roll(on: surface)
         group.step(route: route, distance: distance, speed: speed, power: power, dt: dt)
         // The sticky bottle moves you, never your power or the trainer.
         speed = group.towed(physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt))

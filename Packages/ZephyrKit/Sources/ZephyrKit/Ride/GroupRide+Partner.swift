@@ -5,11 +5,24 @@ nonisolated extension GroupRide {
   /// back in their group (within 2.5 s). Your own power is never touched: you close the gap yourself.
   public static let catchUpGapS = 5.0
   public static let catchUpShare = 0.85
+  /// Eased this long, the partner rides on at their pace so a steady session's dose isn't lost to waiting.
+  public static let longestPartnerWaitS = 45.0
 
   /// Once a second: whether the partner should ease up to bring you back.
   mutating func watchForYou() {
-    guard let status = partnerStatus else { return partnerWaits = false }
-    if status.gapSeconds > Self.catchUpGapS { partnerWaits = true } else if status.isWith { partnerWaits = false }
+    guard let status = partnerStatus else { return stopWaiting(rodeOn: false) }
+    if status.isWith { return stopWaiting(rodeOn: false) }
+    guard status.gapSeconds > Self.catchUpGapS, !partnerRodeOn else { return }
+    let since = partnerWaitedSince ?? time
+    if time - since >= Self.longestPartnerWaitS { return stopWaiting(rodeOn: true) }
+    partnerWaitedSince = since
+    partnerWaits = true
+  }
+
+  mutating func stopWaiting(rodeOn: Bool) {
+    partnerWaits = false
+    partnerWaitedSince = nil
+    partnerRodeOn = rodeOn
   }
 
   /// A new pace partner mid-ride, alongside you on the wheel ahead: they take the old partner's place in the ride (or,
@@ -28,7 +41,7 @@ nonisolated extension GroupRide {
     rider.power = partner.wattsPerKg * PacePartner.kg
     if slot < riders.count { riders[slot] = rider } else { riders.append(rider) }
     partnerIndex = slot
-    partnerWaits = false
+    stopWaiting(rodeOn: false)
     guard !hadPartner else { return }
     // The partner leads: the group drops in behind them, strongest first, leaving their wheel to you.
     let group = riders.indices.filter { riders[$0].role == .group && riders[$0].isOnRoad }.sorted { riders[$0].ftp > riders[$1].ftp }
