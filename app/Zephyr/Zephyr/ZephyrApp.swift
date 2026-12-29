@@ -17,11 +17,14 @@ struct ZephyrApp: App {
     #endif
 
     init() {
-        let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
-        _riders = State(initialValue: riders)
-        RiderAvatar.prewarm()
         // The island and its routes take seconds to build: start now, off the main thread, before a screen asks for them.
         RouteWarmUp.shared.start()
+        // The test host's own session waits for them too, so its window doesn't freeze; the tests' stores still compute at once.
+        TrainingStore.waitsForRoutes = true
+        let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
+        TrainingStore.waitsForRoutes = !LaunchOptions.isSandboxed
+        _riders = State(initialValue: riders)
+        RiderAvatar.prewarm()
         #if os(macOS)
         _remote = State(initialValue: EdgeRemote { [weak riders] in riders?.session })
         WorldWarmUp.shared.startIfNeeded()

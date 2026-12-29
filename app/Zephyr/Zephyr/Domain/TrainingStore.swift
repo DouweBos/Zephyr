@@ -25,6 +25,9 @@ final class TrainingStore {
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
     private(set) var progression = Progression.empty
     @ObservationIgnored private var awaitsRoutes = false
+    /// Tests and previews compute progression at once so they're deterministic; the app catches up once the island is built.
+    static var waitsForRoutes = !LaunchOptions.isSandboxed
+    @ObservationIgnored private let waitsForRoutes = TrainingStore.waitsForRoutes
     @ObservationIgnored var changes: [String: Date]
     /// Imported rides scored against their sessions, so a detail doesn't search the streams again on every draw.
     @ObservationIgnored var complianceCache: [String: WorkoutCompliance?] = [:]
@@ -219,7 +222,7 @@ final class TrainingStore {
 
     func refreshProgression() {
         // Badges need the island's routes: until they're built off the main thread, keep what's shown and catch up after.
-        guard RouteWarmUp.shared.isReady || LaunchOptions.isSandboxed else {
+        guard RouteWarmUp.shared.isReady || !waitsForRoutes else {
             guard !awaitsRoutes else { return }
             awaitsRoutes = true
             Task {
