@@ -174,11 +174,20 @@ fn grade(c: vec3<f32>) -> vec3<f32> {
 
 @group(0) @binding(5) var bloom: texture_2d<f32>;
 
+fn to_srgb(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+fn to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
 @fragment
 fn fs_output(in: Screen) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(scene, clamp_sampler, in.uv, 0.0).rgb;
     c += textureSampleLevel(bloom, clamp_sampler, in.uv, 0.0).rgb * post.params.z;
-    c = grade(tonemap(c * post.params.y));
+    // Godot grades display values (its LUT sits after the sRGB encode); the target encodes again on write.
+    c = to_linear(grade(to_srgb(tonemap(c * post.params.y))));
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
     c *= mix(1.0, 0.79, smoothstep(0.55, 1.0, r));
