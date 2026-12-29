@@ -67,7 +67,7 @@ Status: observed
 
 - **Mac:** the Zwift folder card; Zwift reads `~/Documents/Zwift/Workouts/<id>/`, one numbered folder per Zwift account; with none yet, Zephyr writes to a `Zephyr` folder there. Picking another profile clears Zephyr's files from the old one.
 - **iPhone:** no folder; rides are shared as .zwo from the session detail.
-- **Web:** no Zwift workouts folder; OAuth returns to the web origin. See [Zephyr for web](web-app.md). (proposed)
+- **Web:** no Zwift workouts folder; OAuth returns to `/app/connections`. See [Zephyr for web](web-app.md). (proposed)
 
 ## Conformance
 

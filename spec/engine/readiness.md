@@ -141,7 +141,7 @@ Disagreements and gaps:
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; readiness and the Health baselines move to the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone), with its rule proofs moving to TypeScript tests and the Swift deleted at cut-over ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; readiness and the Health baselines move to the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone), with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/Readiness.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthBaseline.swift`

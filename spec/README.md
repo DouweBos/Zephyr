@@ -6,7 +6,7 @@ Living documents describing how Zephyr's features look and behave, state by stat
 
 Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). There is no iPad app. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
 
-**Zephyr for web** (proposed, not built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it never rides ([Zephyr for web](composites/web-app.md)). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by @DouweBos (owner), 2026-12-29 backend decision).
+**Zephyr for web** (at zephyr.houwert.dev/app; only its scaffold is built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it never rides ([Zephyr for web](composites/web-app.md)). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by @DouweBos (owner), 2026-12-29 backend decision).
 
 ### Adding a platform
 

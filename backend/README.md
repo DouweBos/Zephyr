@@ -1,16 +1,22 @@
-# Zephyr Worker
+# Zephyr backend
 
-Cloudflare Worker behind `https://zephyr.houwert.dev`. Zephyr generates plans on-device, so this backend only:
-verifies Clerk sessions, syncs records (last-write-wins), stores FIT files in R2, runs provider OAuth and
-holds provider tokens (KV), proxies provider calls, and receives provider webhooks.
+The Cloudflare Worker behind `https://zephyr.houwert.dev`. It owns planning: the API under `/api` verifies Clerk
+sessions, holds the rider's profile, plan, check-ins, Health summaries and activities in D1, serializes plan writes
+through one `RiderLock` Durable Object per rider, and will run the TypeScript engine (`../engine`) in-process. It also
+stores FIT files and route islands in R2, runs provider OAuth and holds provider tokens (KV), and receives webhooks.
+Everything outside `/api` is the site: `web/`'s build, a landing page at `/` and Zephyr for web at `/app`.
+
+The apps still sync records through `/api/sync` until the engine is ported; then that route goes.
 
 ## Develop
 
+Part of the root npm workspace; install from the repository root.
+
 ```sh
-npm install
+npm install                      # from the root
 cp .dev.vars.example .dev.vars   # fill in what you have; everything is optional locally
 npm run db:migrate:local
-npm run dev                      # http://localhost:8787
+npm run dev                      # http://localhost:8787, after building web/ (wrangler's [build])
 npm test
 npm run typecheck
 ```
@@ -19,7 +25,10 @@ On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own sess
 
 ## Layout
 
+- `src/index.ts`: `/api/*` to the router, everything else to the site (`src/site.ts`: static assets, the `/app` fallback, CSP and headers)
 - `src/router.ts`: route table, auth, per-user / per-IP rate limits
+- `src/planning/`: the planning model's routes (profile, plan, ops, check-ins, Health days, activities, changes); routes whose engine isn't ported answer 501
+- `src/riderLock.ts`: the `RiderLock` Durable Object, one per rider, serializing plan writes; the data stays in D1
 - `src/sync.ts`, `src/fit.ts`: `/api/sync`, `/api/fit/:id`
 - `src/importedRoutes.ts`: `/api/routes` (the rider's imported routes, tombstones too), `PUT|GET|DELETE /api/routes/:id?updatedAt=` (an island file in R2 beside the FIT files, last write wins), so routes built on one Mac reach the rider's others
 - `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line

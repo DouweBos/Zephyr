@@ -36,7 +36,7 @@ iOS simulator: `xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedData
 
 `-ZephyrMock YES` runs the whole app on fixtures (a rider four months into training, a rainy forecast, mock providers, mock sign-in with code `424242`), with no network.
 
-The Worker: `cd backend && npm install && npm test`, `npm run dev` for `wrangler dev`. See [backend/README.md](backend/README.md). The Edge app: see [garmin/README.md](garmin/README.md).
+The backend, engine, shared API types and web app are one npm workspace: `npm install && npm test` from the root, `npm run dev:backend` for the Worker with the site on :8787, `npm run dev:web` for Vite. See [backend/README.md](backend/README.md). The Edge app: see [garmin/README.md](garmin/README.md).
 
 UX specs live in [`spec/`](spec/README.md); check them with `npx tsx scripts/check-specs.ts`.
 
@@ -46,7 +46,10 @@ UX specs live in [`spec/`](spec/README.md); check them with `npx tsx scripts/che
 Packages/ZephyrKit   UI-free engine: models, workout + strength libraries, metrics, planner, weather, connections, remote, trainer
 Packages/ZephyrAuth  Clerk sign-in behind ZephyrKit's AccountAuthenticating
 app/Zephyr/Zephyr    the SwiftUI app (one target for macOS and iOS)
-backend/             Cloudflare Worker: Clerk verification, sync (D1), FIT files (R2), provider OAuth + tokens (KV), webhooks
+backend/             the API Worker at zephyr.houwert.dev/api: Clerk verification, planning data (D1), the per-rider write lock, FIT files (R2), provider OAuth + tokens (KV), webhooks; serves the landing page and /app
+engine/              the TypeScript training engine, ported from ZephyrKit spec by spec; the workout catalog
+api/                 request and response types shared by backend/ and web/
+web/                 the landing page and Zephyr for web (Vite, React, zustand)
 garmin/              Connect IQ app: a generic page renderer for the Edge remote
 world/               Zephyr World: the Mac's Godot renderer for Zephyr Ride
 ```

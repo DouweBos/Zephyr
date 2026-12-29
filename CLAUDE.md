@@ -10,11 +10,14 @@ A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning an
 Packages/ZephyrKit/     # the UI-free engine (training model, library, metrics, planner, weather, connections, remote, trainer)
 Packages/ZephyrAuth/    # Clerk sign-in behind ZephyrKit's AccountAuthenticating; the only package importing ClerkKit
 app/Zephyr/             # Zephyr.xcodeproj, app sources (Zephyr/), the iPhone widget extension (ZephyrWidgets/), tests, Config/Zephyr.xcconfig
-backend/                # Cloudflare Worker at zephyr.houwert.dev (TypeScript, wrangler): sync, OAuth, webhooks
+backend/                # the API Worker at zephyr.houwert.dev (TypeScript, wrangler): /api, D1, the rider lock, OAuth, webhooks; serves web/'s build
+engine/                 # the TypeScript training engine (being ported from ZephyrKit) and catalog/catalog.json
+api/                    # request and response types (zod) shared by backend/ and web/
+web/                    # the landing page at / and Zephyr for web at /app (Vite, React, zustand, Lucide)
 garmin/                 # Connect IQ app for the Edge remote (Monkey C), a generic page renderer
 spec/                   # UX specs, the source of truth for UX
 scripts/                # render-icon.swift, check-specs.ts
-fastlane/  .github/workflows/release.yml  .changeset/
+fastlane/  .github/workflows/{release,ci}.yml  .changeset/
 ```
 
 ## Build and test
@@ -23,7 +26,10 @@ fastlane/  .github/workflows/release.yml  .changeset/
 swift build && swift test                              # ZephyrKit, from the repository root
 swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves clerk-ios)
 npx tsx scripts/check-specs.ts                         # specs, from the repository root
-cd backend && npm test && npx tsc --noEmit              # the Worker
+npm install && npm test && npm run typecheck           # the TypeScript workspace (api, engine, backend, web), from the root
+npm run build:web                                      # the landing page and /app into web/dist
+npm run dev:backend                                    # the Worker with the site on :8787 (builds web/ first)
+npm run dev:web                                        # Vite on :5173, /api proxied to :8787
 cd app/Zephyr
 xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' build
 xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' test -only-testing:ZephyrTests
@@ -44,11 +50,12 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 - ViewModels use `@Observable` and `@MainActor`. `AppSession` owns the stores (`TrainingStore`, `ConnectionsStore`, `WeatherStore`, `AccountStore`, the ride and the Edge remote); menus and `-ZephyrAction` go through `AppSession.handle(_:)`.
 - Never move toolbar items out of `.toolbar {}` into the view hierarchy.
 - One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder, the companion's Live Activity (ActivityKit; its iOS-only `ZephyrWidgets` extension shares `Theme.swift` and the asset catalog). Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
-- Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks. Keep `backend/`'s API and `ZephyrAPI` in step.
+- Backend plus frontends: the backend (`backend/`, with the engine in `engine/`) plans for every client and holds the training data in D1; the Mac, iPhone and web ask it and the apps cache what it answers, so rides work offline. Until each engine spec is ported, the apps still plan on-device in ZephyrKit and sync records through `/api/sync`; when they switch, the Swift planning code and `/api/sync` go in the same change (`spec/composites/backend.md`). Keep `api/`, the backend's routes and `ZephyrAPI` in step.
+- The API lives under `/api` with no version: Zephyr has never been live, so a route changes in place, with no compatibility layer. Nothing is migrated.
 
 ## ZephyrKit
 
-`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`.
+`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`. Its planning, metrics, library and progress code moves to `engine/` spec by spec; what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) stays.
 
 - No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
 - All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.

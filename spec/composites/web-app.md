@@ -7,7 +7,7 @@ The browser client: Zephyr's planning in any browser, from a phone to a desktop.
 **Uses:** [Zephyr backend](backend.md), [Account sign-in](account-sign-in.md), [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Shape your training](shape-training.md), [Progress screen](progress-screen.md), [Achievements and levels](achievements.md), [Library screen](library-screen.md), [Workout builder](workout-builder.md), [Workout import](workout-import.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md)<br>
 **Used by:** none
 
-Nothing here is built; beyond the backend decision and the planning-only scope, nothing is confirmed yet.
+It lives at `zephyr.houwert.dev/app`, beside a landing page at `zephyr.houwert.dev` and the API under `/api`, all served by the backend's one Worker. Only the scaffold is built: the landing page and a signed-out placeholder at `/app`. (confirmed by @DouweBos (owner), 2026-12-29)
 
 ## Anatomy
 
@@ -21,6 +21,7 @@ Status: proposed
 4. A toast over the bottom edge (above the tab bar on a phone) for three seconds after an action.
 5. Sheets for sign-in, Shape your training, the workout builder and import: a bottom sheet on a phone, a centred dialog from 900 px.
 6. In Settings, a line "Ride with Zephyr for Mac or the iPhone app", linking the Mac download and the App Store.
+7. Onboarding runs on the web too: a rider without a Mac or iPhone can build their first plan here, since the backend plans. (confirmed by @DouweBos (owner), 2026-12-29)
 
 ### Sign-in
 
@@ -41,20 +42,20 @@ The same methods as the Mac and iPhone ([Account sign-in](account-sign-in.md)): 
 | [Workout import](workout-import.md) | iPhone | All of it, parsed by the backend | Nothing |
 | [Sample plans](sample-plans.md) | iPhone | All of it; starting from one signs in, then onboards | Nothing |
 | [Connections](connections-screen.md) | iPhone | Strava, Garmin, intervals.icu (with its calendar toggle and backfill offer), Import rides, Send the next 7 days | The Zwift workouts folder (Mac only); Zwift as a provider shows when the backend offers it |
-| [Settings and onboarding](settings-onboarding.md) | iPhone | Account (name, email, Sign out), training, available time, you, weather swaps, the Shape your training row, the training area for weather, Appearance (System, Light, Dark, kept in this browser), Show onboarding again, the version; onboarding's steps including Connect Strava | Health reading (a read-only line instead: "Readiness uses Health from your iPhone", with the last day it arrived), Plan in your calendar, trainer and sensors, Zephyr Ride, trainer defaults, Claude, Updates |
+| [Settings and onboarding](settings-onboarding.md) | iPhone | Account (name, email, Sign out), training, available time, you, weather swaps, the Shape your training row, the training area for weather (asked once, rounded to about 10 km), Appearance (System, Light, Dark, kept in this browser), Anonymous usage & crash reports, Show onboarding again, the version; onboarding's steps including Connect Strava | Health reading (a read-only line instead: "Readiness uses Health from your iPhone", with the last day it arrived), Plan in your calendar (later), trainer and sensors, Zephyr Ride, trainer defaults, Claude, Updates |
 
 Left out entirely: Zephyr Ride and everything under it, ride events, the garage, the indoor ride and strength session players, the companion, the Edge remote, riders on one Mac (one account per browser), the assistant, and Health reading.
 
 ### Routes
 
-Real paths, so a link or a reload opens the same screen: `/today`, `/plan`, `/plan/shape`, `/sessions/:id`, `/progress`, `/progress/achievements`, `/activities`, `/activities/:id`, `/library`, `/library/:workoutId`, `/library/new`, `/library/yours/:id`, `/sample-plans`, `/sample-plans/:id`, `/connections`, `/settings`, `/onboarding`, `/sign-in`.
+Real paths under `/app`, so a link or a reload opens the same screen: `/today`, `/plan`, `/plan/shape`, `/sessions/:id`, `/progress`, `/progress/achievements`, `/activities`, `/activities/:id`, `/library`, `/library/:workoutId`, `/library/new`, `/library/yours/:id`, `/sample-plans`, `/sample-plans/:id`, `/connections`, `/settings`, `/onboarding`, `/sign-in`.
 
 ### Look
 
 - Colours come from the apps' Theme tokens (Background, Surface, SurfaceRaised, Border, TextPrimary, TextSecondary, AccentColor, OnAccent, Success, Warning, Danger, Info, Zone1 to Zone7, ChartFatigue, ChartForm, StravaOrange), generated from the asset catalog into CSS custom properties for light and dark, so a token changes in one place. The fills (selection, accent, warning, danger, success, subtle) use the apps' opacities.
 - Content sits in cards (radius 16, the apps' spacing scale of 4 to 32) on Background; one accent; colour carries meaning (zones, weather, form). Translucent blur only on floating chrome (the phone's tab bar, toasts, sheet headers), never on cards.
 - Type: the system font stack (SF Pro on Apple devices), rounded semibold for page and card titles where the browser has it, tabular figures for every number.
-- Icons: SF Symbols may not be used outside Apple platforms, so the web uses one open icon set, mapped symbol by symbol to the apps' choices.
+- Icons: SF Symbols may not be used outside Apple platforms, so the web uses Lucide, mapped symbol by symbol to the apps' choices. (confirmed by @DouweBos (owner), 2026-12-29)
 - Charts (fitness, power curve, weekly load, zones, workout profile) are SVG drawn from the same series the apps get, coloured by the zone, fatigue and form tokens.
 
 ## States
@@ -90,7 +91,8 @@ Status: proposed
 - [Web] Given the plan, when Plan shows, then it is the backend's latest revision, the same the Mac and iPhone show. no coverage: not built yet
 - [Web] Given an edit (move, swap, ease, shape, another like this, make longer), when the rider makes it, then it goes to the backend as one op and the screen shows the plan the backend answers, never a local guess. no coverage: not built yet
 - [Web] Given the browser is offline, when any screen shows, then the offline state covers it and no edit is possible. no coverage: not built yet
-- [Web] Given any colour on screen, when it renders, then it comes from a Theme token's CSS property, in light and dark. no coverage: not built yet
+- [Web] Given any colour on screen, when it renders, then it comes from a Theme token's CSS property, in light and dark. no coverage: nothing yet checks that the CSS uses only token properties; the tokens themselves match the asset catalog, test `theme.test.ts#matches the apps' asset catalog in light and dark`
+- [Web] Given a link to any screen under `/app`, when it's opened or reloaded, then the app's page loads at that path and is kept out of search. test `site.test.ts#falls back to the app's page for a deep link under /app, kept out of search`
 - [Web] Given any width from 320 px to a desktop, when a screen shows, then nothing scrolls sideways and every control stays reachable. no coverage: not built yet
 - [Web] Given the sign-in sheet, when it shows, then it offers Apple, Google, an email code, and username and password, as the apps do. no coverage: not built yet
 
@@ -117,19 +119,20 @@ Status: proposed
 Status: proposed
 
 - **Web:** planning only; a rider rides with the Mac or iPhone, and the web says so where a start button would be. (confirmed by @DouweBos (owner), 2026-12-29 planning-only scope)
-- **Web:** no assistant. It runs on the Mac through the rider's own Claude accounts and Zephyr has no cloud AI, so the web has nothing to run it on.
+- **Web:** no assistant, now or through a cloud model. It runs on the Mac through the rider's own Claude accounts and Zephyr has no cloud AI. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Web:** no Health reading (browsers have no Health access); readiness uses what the iPhone synced.
-- **Web:** no calendar integration (EventKit is Apple only); see Open questions for a subscription feed.
+- **Web:** no calendar integration for now (EventKit is Apple only); an iCal subscription feed served by the backend comes later. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Web:** no offline cache or queue, unlike the apps: no ride happens in a browser tab, and a cache would add conflicts for little gain.
-- **Web:** OAuth returns to the web origin instead of the `zephyr://` scheme; the backend records where to return in the OAuth state and allows only its own web origin.
+- **Web:** OAuth returns to `/app/connections` instead of the `zephyr://` scheme; the backend records where to return in the OAuth state and allows only its own origin.
 
 ### Architecture
 
 - **Planning:** the [backend](backend.md) plans for every client (confirmed by @DouweBos (owner), 2026-12-29 backend decision); the web is a frontend over its API, with no engine of its own.
-- **Stack (recommended):** Vite, React and TypeScript with one zustand store per domain, as Argus's hosted web client is built, importing the backend's shared `api/` types so every request is typed end to end; a small router on the History API.
-- **Auth:** Clerk JS from the instance's frontend API at a pinned version with Subresource Integrity, as Argus's web client does; the session token goes to the backend as a Bearer token like the apps', and the backend accepts the web origin as the token's authorized party.
-- **Hosting:** a Worker with static assets on its own origin (recommended `app.zephyr.houwert.dev`), serving the app for every route so deep links and reloads work, with security headers on every response: a CSP allowing this origin's scripts, Clerk and Turnstile, and `connect-src` to the API and Clerk; no framing, sniffing or referrer.
+- **Stack:** Vite, React and TypeScript with one zustand store per domain, as Argus's hosted web client is built, importing the shared `api/` types so every request is typed end to end; a small router on the History API. (confirmed by @DouweBos (owner), 2026-12-29)
+- **Auth:** Clerk JS from the instance's frontend API at a pinned version with Subresource Integrity, as Argus's web client does; the session token goes to `/api` as a Bearer token like the apps', on the same origin.
+- **Hosting:** `zephyr.houwert.dev/app`, with a landing page at `zephyr.houwert.dev`, following argus.houwert.dev: one Vite build with two pages (the landing page at `/`, the app at `/app/`), served as static assets by the backend's Worker, which falls back to the app's page for any path under `/app` so deep links and reloads work. Security headers on every response: a CSP allowing this origin's scripts, Clerk and Turnstile, and `connect-src` to this origin, Clerk and PostHog; no framing, sniffing or referrer; `/app` is kept out of search. The API is same-origin under `/api`. (confirmed by @DouweBos (owner), 2026-12-29)
 - **Theme:** a build script reads the asset catalog's colour sets into CSS custom properties, so the apps and the web share one source of truth.
+- **Telemetry:** PostHog as Argus does it, the same setup as the Mac and iPhone: the EU host, a random install id kept in local storage, never identified or linked to the account, no autocapture or replay. `presence` (the default) sends one pageview per visit with only the app version; `full` (the Settings toggle "Anonymous usage & crash reports") adds screens as route patterns (never ids), the shared event names with `client: "web"`, and scrubbed exceptions. Never sent: names, emails, account ids, Health, location, power, heart rate, files, plan or workout contents, or anything typed. Not built yet. (confirmed by @DouweBos (owner), 2026-12-29)
 
 ## Conformance
 
@@ -139,18 +142,12 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Not applicable | This spec is the web client; the Mac's screens have their own specs |
 | iPhone | Not applicable | This spec is the web client; the iPhone's screens have their own specs |
-| Web | Missing | Not built |
+| Web | Missing | Only the scaffold: the landing page and a signed-out placeholder at `/app`, coloured by Theme tokens |
 
 ## Open questions
 
-- Domain: `app.zephyr.houwert.dev` (recommended: its own origin for Clerk and the CSP, beside the API at `zephyr.houwert.dev`), `zephyr.houwert.dev/app`, or `houwert.dev/zephyr/app`. Owner: Douwe.
-- Framework: Vite, React and zustand like Argus's web client (recommended: known stack, Argus's Clerk and Worker setup to copy, shared TS types with the backend), or another (SvelteKit, Next). Owner: Douwe.
-- Icon set standing in for SF Symbols: Lucide (recommended: broad, MIT, a stroke style close to SF Symbols) or Phosphor. Owner: Douwe.
-- Plan in your calendar on the web: an iCal subscription URL served by the backend (recommended, later: works with any calendar, read-only, one secret link per rider), or nothing. Owner: Douwe.
-- Onboarding on the web: allow building a plan from the web (recommended: the backend plans, so a rider without a Mac can start there), or require the Mac or iPhone for onboarding. Owner: Douwe.
-- An assistant on the web later, through a cloud model on the backend: not proposed, since Zephyr has no cloud AI today. Owner: Douwe.
-- Telemetry: none for now (recommended), or PostHog behind consent as Argus's web client does. Owner: Douwe.
+- None: Douwe settled them on 2026-12-29 (domain, stack, icons, calendar later, onboarding allowed, no assistant, PostHog telemetry).
 
 ## Implementations
 
-- Web: not built.
+- Web: `web/src/app/App.tsx`, `web/src/app/SignedOut.tsx`, `web/src/landing/Landing.tsx`, `web/scripts/theme.mjs`, `backend/src/site.ts`
