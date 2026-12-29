@@ -15,6 +15,9 @@ pub struct Primitive {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub uvs1: Vec<[f32; 2]>,
+    /// TEXCOORD_2 and _3, Godot's CUSTOM0 (the people's elbows).
+    pub uvs2: Vec<[f32; 2]>,
+    pub uvs3: Vec<[f32; 2]>,
     /// COLOR_0 as unorm8, which Godot reads as COLOR (the generators store data there, not paint).
     pub colors: Vec<[u8; 4]>,
     pub joints: Vec<[u16; 4]>,
@@ -141,6 +144,8 @@ impl Model {
                             normals: r.read_normals().map(Iterator::collect).unwrap_or_default(),
                             uvs: r.read_tex_coords(0).map(|t| t.into_f32().collect()).unwrap_or_default(),
                             uvs1: r.read_tex_coords(1).map(|t| t.into_f32().collect()).unwrap_or_default(),
+                            uvs2: r.read_tex_coords(2).map(|t| t.into_f32().collect()).unwrap_or_default(),
+                            uvs3: r.read_tex_coords(3).map(|t| t.into_f32().collect()).unwrap_or_default(),
                             colors: r.read_colors(0).map(|c| c.into_rgba_u8().collect()).unwrap_or_default(),
                             joints: r.read_joints(0).map(|j| j.into_u16().collect()).unwrap_or_default(),
                             weights: r.read_weights(0).map(|w| w.into_f32().collect()).unwrap_or_default(),
@@ -232,6 +237,8 @@ fn append(o: &mut Primitive, p: &Primitive) {
     extend(&mut o.normals, &p.normals, base, p.positions.len(), [0.0, 1.0, 0.0]);
     extend(&mut o.uvs, &p.uvs, base, p.positions.len(), [0.0; 2]);
     extend(&mut o.uvs1, &p.uvs1, base, p.positions.len(), [0.0; 2]);
+    extend(&mut o.uvs2, &p.uvs2, base, p.positions.len(), [0.0; 2]);
+    extend(&mut o.uvs3, &p.uvs3, base, p.positions.len(), [0.0; 2]);
     extend(&mut o.colors, &p.colors, base, p.positions.len(), [255; 4]);
     extend(&mut o.joints, &p.joints, base, p.positions.len(), [0; 4]);
     extend(&mut o.weights, &p.weights, base, p.positions.len(), [1.0, 0.0, 0.0, 0.0]);

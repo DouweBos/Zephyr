@@ -8,6 +8,10 @@ mod batch;
 mod draw;
 pub mod dressing;
 pub mod atmosphere;
+mod ground;
+mod horizon;
+mod impostor;
+mod life;
 pub mod mesh;
 mod post;
 pub mod scene;
@@ -140,6 +144,8 @@ pub struct Renderer {
     pub look: Look,
     /// The share of the output's size the scene renders at, 0.5–1; the temporal resolve upsamples the rest.
     pub render_scale: f32,
+    /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
+    pub ground_cover: bool,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,
     sky: sky::Sky,
     shadow_pipeline: wgpu::RenderPipeline,
@@ -158,11 +164,15 @@ pub struct Renderer {
     batches: batch::Batches,
     /// GPU time per pass, once `enable_gpu_timer` finds the device can tell.
     pub timer: Option<timer::GpuTimer>,
-    /// Parts left out, from `RIDE_SKIP` (a comma list of ao, shadows, dressing, scenery, ground, riders, sky): for
+    /// Parts left out, from `RIDE_SKIP` (a comma list of ao, shadows, dressing, scenery, ground, riders, sky, cover,
+    /// impostors, life): for
     /// measuring what each costs.
     skip: Vec<String>,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
+    ground: ground::GroundCover,
+    life: Option<life::Life>,
+    impostors: Option<impostor::Impostors>,
     targets: Option<Targets>,
     frame: u64,
     current: usize,
@@ -200,6 +210,7 @@ impl Renderer {
         ]
         .join("\n");
         let surfaces_module = module("surfaces", &surfaces_source);
+        let ground_module = module("ground", include_str!("shaders/ground.wgsl"));
         let float = wgpu::TextureSampleType::Float { filterable: true };
         let d2 = wgpu::TextureViewDimension::D2;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -260,6 +271,7 @@ impl Renderer {
                 (m, p)
             })
             .collect();
+        let ground = ground::GroundCover::new(device, queue, &layout, &pipeline_layout, &ground_module, &targets);
         let sky = sky::Sky::new(device, queue, &layout, common);
 
         let shadows = shadow::Shadows::new(device);
@@ -330,6 +342,7 @@ impl Renderer {
             format,
             look: Look::default(),
             render_scale: 1.0,
+            ground_cover: true,
             surfaces,
             sky,
             shadow_pipeline,
@@ -349,6 +362,9 @@ impl Renderer {
             timer: None,
             skip: std::env::var("RIDE_SKIP").map(|s| s.split(',').map(str::to_owned).collect()).unwrap_or_default(),
             dressing: None,
+            life: None,
+            impostors: None,
+            ground,
             targets: None,
             frame: 0,
             current: 0,
@@ -494,10 +510,33 @@ impl Renderer {
             let common = include_str!("shaders/common.wgsl");
             self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
         }
+        if let (None, Some(d)) = (&self.life, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.life = Some(life::Life::new(device, &self.layout, &self.shadows.layout, common, &targets, &d.library));
+        }
+        if let Some(life) = &mut self.life {
+            life.update(device, queue, scene);
+        }
+        if let (None, Some(d)) = (&self.impostors, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, common, &targets));
+        }
+        if let Some(impostors) = &mut self.impostors {
+            impostors.update(device, &scene.ground);
+        }
         self.batches.update(device, &mut encoder, scene);
         if let Some(t) = &self.timer {
             t.reset();
         }
+        let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
+        if self.ground_cover {
+            self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye);
+            self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
+            self.ground.extend_draws(scene, eye, false, &mut ground_draws);
+        }
+        ground_draws.sort_by_key(|d| d.mesh.material);
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -522,8 +561,16 @@ impl Renderer {
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, casts);
             }
+            if !self.skips("cover") {
+                for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
+                    d.issue(&mut pass);
+                }
+            }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
-                dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+                dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+            }
+            if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+                life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
             }
         }
 
@@ -563,7 +610,27 @@ impl Renderer {
                 draw::riders(&mut pass, scene, select);
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
-                dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
+                dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
+            }
+            if self.ground_cover && !self.skips("cover") {
+                let mut bound = None;
+                for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
+                    if bound != Some(d.mesh.material) {
+                        bound = Some(d.mesh.material);
+                        select(&mut pass, d.mesh.material);
+                    }
+                    d.issue(&mut pass);
+                }
+                self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors")) {
+                let woods = self.ground.trees(eye, false);
+                let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
+                impostors.draw(&mut pass, groups, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+                pass.set_bind_group(0, &bind_group, &[]);
+                life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             if !self.skips("sky") {

@@ -13,6 +13,8 @@ use crate::mesh::Instance;
 
 pub const LOD_NEAR: f32 = 24.0;
 pub const LOD_MARGIN: f32 = 12.0;
+/// Past this each tree crosses over to its impostor (impostor.rs).
+pub const LOD_DISTANCE: f32 = 60.0;
 const NEAR_CELL: f32 = 24.0;
 
 /// SceneryKind raw values Zephyr World draws with its own trees.
@@ -50,6 +52,8 @@ pub struct Tree {
     pub mid: Vec<Part>,
     /// The full model's height, which the app's model's height scales it to.
     pub height: f32,
+    /// The full model's bounds, which its impostor's cards span.
+    pub bounds: (Vec3, Vec3),
 }
 
 /// One kind and variant's trees in a tile, sorted by cell.
@@ -108,10 +112,10 @@ pub fn load(
                     .collect()
             };
             let (near_parts, mid_parts) = match &mid {
-                Some(m) => (level(&near, 0.0, LOD_NEAR), level(m, LOD_NEAR, 0.0)),
-                None => (level(&near, 0.0, 0.0), Vec::new()),
+                Some(m) => (level(&near, 0.0, LOD_NEAR), level(m, LOD_NEAR, LOD_DISTANCE)),
+                None => (level(&near, 0.0, LOD_DISTANCE), Vec::new()),
             };
-            trees.push(Tree { near: near_parts, mid: mid_parts, height: hi.y - lo.y });
+            trees.push(Tree { near: near_parts, mid: mid_parts, height: hi.y - lo.y, bounds: (lo, hi) });
         }
         if !trees.is_empty() {
             out.insert(spec.kind, trees);
