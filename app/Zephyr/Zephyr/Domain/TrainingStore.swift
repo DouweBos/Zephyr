@@ -101,7 +101,8 @@ final class TrainingStore {
 
     /// FTP in about four weeks if the plan is ridden: shown beside the estimate, never used for zones or the planner.
     var ftpPrediction: FTPPrediction? {
-        FTPPredictor.predict(currentFTP: ftp, history: ftpHistory(), fitness: fitnessSeries, forecast: fitnessForecast)
+        FTPPredictor.predict(currentFTP: ftp, history: ftpHistory(), fitness: fitnessSeries, forecast: fitnessForecast,
+                             tuning: FTPPredictionLog.tuning(profile.ftpPredictions ?? []))
     }
 
     func ftpHistory(weeks: Int = 16) -> [(Date, Double)] {
@@ -182,6 +183,17 @@ final class TrainingStore {
     /// Today's health markers from the iPhone: kept in the profile so they sync, without re-planning the week.
     func recordHealth(_ markers: [HealthMarker]) {
         guard profile.recordHealth(markers, on: now()) else { return }
+        profile.updatedAt = now()
+        markChanged("settings", "settings")
+        persist()
+    }
+
+    /// Logs this week's FTP prediction and checks those whose day has come; it syncs in the profile.
+    func refreshPredictionLog() {
+        var log = profile.ftpPredictions ?? []
+        guard FTPPredictionLog.update(&log, prediction: ftpPrediction, currentFTP: ftp, eFTP: estimate.eFTP, today: now())
+        else { return }
+        profile.ftpPredictions = log
         profile.updatedAt = now()
         markChanged("settings", "settings")
         persist()
@@ -327,6 +339,7 @@ final class TrainingStore {
         recompute()
         refreshPlan()
         refreshLimiter()
+        refreshPredictionLog()
         return added
     }
 

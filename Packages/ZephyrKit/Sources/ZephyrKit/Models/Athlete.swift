@@ -131,6 +131,8 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var health: [String: [HealthMarker]]?
   /// How sore the rider's legs were, by day (1 not sore to 4 very sore), answered beside the check-in. Two weeks.
   public var soreness: [String: Int]?
+  /// FTP predictions, one a week, each checked against the eFTP when its day comes; tunes later predictions.
+  public var ftpPredictions: [FTPPredictionRecord]?
   /// How the rider looks in Zephyr Ride (the Garage); nil until they choose.
   public var look: RiderLook?
   /// The rider's nudges on their plan ("more threshold", "easier VO2max"); nil plans as the focus has it.

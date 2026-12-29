@@ -15,6 +15,8 @@ Status: observed
 - It's a range, not a number: half to one and a half times the response, because individual responses to the same training vary widely and little predicts them [E4]; then widened by 3% either side, the test–retest error of the 20-minute test ([Fitness tests](fitness-tests.md) E8), since eFTP is no more precise than a test.
 - It applies to the FTP the rider sees (their own number when set). No prediction without 6 weekly estimates, 42 days of fitness history and 14 days of plan ahead (convention: Zephyr).
 - It never feeds back: zones, workout targets and the planner keep using today's FTP.
+- It's logged, one a week (when the last is seven days old, checked as rides come in): the day it was made, the day it points to, the eFTP then, the range as changes against the FTP it was made from, and the fitness change. When the day comes, the eFTP's change since is recorded beside it; the eFTP, not a hand-set FTP, so the check measures what the rides did. The log syncs in the profile and keeps two years (convention: Zephyr).
+- Once a season of predictions is checked (20, about five months of weeks), they tune it: the typical response becomes their least-squares change per fitness point, and the estimate's error the spread of what's left, both kept within the bounds above (error 2–8%). The rider's own eFTP trend, when it qualifies, still comes first (convention: Zephyr; individual responses vary too widely to trust a population rate for long [E4]).
 
 ## Parameters
 
@@ -28,6 +30,8 @@ Status: observed
 | Typical response | 0.3% of FTP per fitness point | convention: Zephyr, unvalidated; no study gives an FTP-per-CTL rate [E1] [E3] |
 | Response bounds | 0.1–0.6% per point | convention: Zephyr; the floor follows short-term detraining losses [E5] |
 | Range spread | 0.5–1.5 × response | convention: Zephyr; individual responses vary widely [E4] |
+| Log | one a week, checked on its day, two years kept | convention: Zephyr |
+| Tuning | after 20 checked; response by least squares, error 2–8% | convention: Zephyr; responses vary between riders [E4] |
 | Estimate error | ±3% | convention: Zephyr, from the 20-minute test's CV of 2.9% ([Fitness tests](fitness-tests.md) E8) |
 
 ## Rules
@@ -39,7 +43,7 @@ Status: observed
 - [Engine] Given a building plan, when FTP is predicted, then the range centres above today's FTP and is wider than the estimate's error alone. test `FTPPredictionTests.swift#buildingPlanGivesARisingRangeWiderThanTheEstimateError` (observed)
 - [Engine] Given eFTP that followed fitness, when the response is read, then it's the rider's own slope, held between 0.1% and 0.6% per point. test `FTPPredictionTests.swift#responseComesFromTheRidersTrendWithinBounds` (observed)
 - [Engine] Given fitness that barely moved, when the response is read, then it's the typical one. test `FTPPredictionTests.swift#flatFitnessFallsBackToATypicalResponse` (observed)
-- [Engine] Given a prediction, when it's made, then it's logged and checked against the eFTP 28 days later, the typical response and spread tuned once a season of data exists. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a prediction, when it's made, then it's logged and checked against the eFTP 28 days later, the typical response and spread tuned once a season of data exists. test `FTPPredictionLogTests.swift#aWeeklyPredictionIsLoggedAndChecked28DaysLater`, test `FTPPredictionLogTests.swift#aSeasonOfChecksTunesTheResponseAndSpread` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -68,3 +72,4 @@ Disagreements and gaps:
 ## Implementations
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FTPPrediction.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FTPPredictionLog.swift`
