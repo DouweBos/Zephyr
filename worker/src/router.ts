@@ -16,6 +16,7 @@ import {
   syncCalendar,
   webhook,
 } from "./providers/routes";
+import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
 import { getSync, putSync } from "./sync";
@@ -53,6 +54,10 @@ const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/workouts$/, handler: pushWorkouts, auth: true },
   { method: "PUT", pattern: /^\/v1\/providers\/([a-z]+)\/calendar$/, handler: syncCalendar, auth: true },
   { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/backfill$/, handler: backfillRides, auth: true },
+  { method: "POST", pattern: /^\/v1\/push\/tokens$/, handler: registerToken, auth: true },
+  { method: "DELETE", pattern: /^\/v1\/push\/tokens\/([0-9a-fA-F]+)$/, handler: unregisterToken, auth: true },
+  { method: "POST", pattern: /^\/v1\/push\/activity$/, handler: pushActivity, auth: true },
+  { method: "POST", pattern: /^\/v1\/push\/notify$/, handler: pushNotify, auth: true },
   { method: "GET", pattern: /^\/oauth\/([a-z]+)\/callback$/, handler: callback, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },
   { method: "POST", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },

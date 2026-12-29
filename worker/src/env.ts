@@ -21,6 +21,12 @@ export interface Env {
   ZWIFT_API_BASE?: string;
   INTERVALS_CLIENT_ID?: string;
   INTERVALS_CLIENT_SECRET?: string;
+  /** APNs auth key (.p8 contents), its key id and the Apple team id: secrets; push answers 503 without them. */
+  APNS_AUTH_KEY?: string;
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  /** The iPhone app's bundle id, `dev.houwert.zephyr` unless set. */
+  APNS_TOPIC?: string;
 }
 
 /** `pk_(test|live)_<base64("<host>$")>` → `https://<host>`. */

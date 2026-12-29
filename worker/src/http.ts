@@ -6,7 +6,8 @@ export type ErrorCode =
   | "too_large"
   | "rate_limited"
   | "internal"
-  | "provider_error";
+  | "provider_error"
+  | "unavailable";
 
 const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
@@ -17,6 +18,7 @@ const STATUS: Record<ErrorCode, number> = {
   rate_limited: 429,
   internal: 500,
   provider_error: 502,
+  unavailable: 503,
 };
 
 /** Thrown anywhere in a handler; the router turns it into `{ error }`. */
