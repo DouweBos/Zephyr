@@ -28,6 +28,12 @@ final class WorkoutImportModel: Identifiable {
 
     func rename(_ name: String) { self.name = name }
     func setNotes(_ notes: String) { self.notes = notes }
+
+    /// Steps the file left open were given a length, so the saved workout opens in the builder to set them; otherwise
+    /// saving is the end of it.
+    func builderAfterSave(_ saved: CustomWorkout) -> WorkoutBuilderModel? {
+        imported.adjustedOpenSteps ? WorkoutBuilderModel(editing: saved) : nil
+    }
 }
 
 extension UTType {

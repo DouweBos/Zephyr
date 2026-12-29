@@ -54,6 +54,8 @@ final class AppSession {
     var openSessionID: String?
     /// A workout, ride or route opened from a link (the assistant's cards), shown in a sheet over the screen.
     var openedLink: ZephyrLink?
+    /// A workout file opened with Zephyr from Finder or Files, or shared to it, in its import preview.
+    var openedWorkoutFile: WorkoutImportModel?
     private(set) var ride: RideViewModel?
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
@@ -246,6 +248,7 @@ final class AppSession {
     func handleOpenURL(_ url: URL) async {
         // zephyr://session/…, /workout/…, /route/… from the assistant's answers; everything else is an OAuth callback.
         if let link = ZephyrLink(url: url) { return open(link) }
+        if url.isFileURL { return openWorkoutFile(url) }
         await connections.handleCallback(url)
     }
 

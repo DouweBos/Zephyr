@@ -47,7 +47,7 @@ struct LibraryContent: View {
                 }
             }
             .sheet(item: $builder) { WorkoutBuilderView(model: $0).sheetFrame(width: 620, height: 720) }
-            .sheet(item: $importing) { WorkoutImportSheet(model: $0).sheetFrame(width: 620, height: 720) }
+            .workoutImport($importing)
             .fileImporter(isPresented: $picksFile, allowedContentTypes: UTType.workoutFiles) { result in
                 if case .success(let url) = result { importFile(url) }
             }

@@ -49,6 +49,36 @@ struct WorkoutImportTests {
         #expect(UTType.workoutFiles.map { $0.preferredFilenameExtension } == ["zwo", "erg", "mrc", "fit"])
     }
 
+    @Test func savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted() throws {
+        let app = AppSession.mock()
+        // intervals.fit has a step until lap, given 5 min: the builder opens on the saved workout to set it.
+        let fit = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
+        app.training.saveCustomWorkout(fit.workout)
+        let builder = try #require(fit.builderAfterSave(fit.workout))
+        #expect(builder.id == fit.id && !builder.isNew)
+        // A Zwift file is all timed: saving is the end of it, though some of it wasn't kept as written.
+        let zwift = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
+        #expect(!zwift.imported.notes.isEmpty && zwift.builderAfterSave(zwift.workout) == nil)
+    }
+
+    @Test func aWorkoutFileOpenedWithZephyrOpensItsImport() async throws {
+        let app = AppSession.mock()
+        await app.handleOpenURL(Self.fixtures.appendingPathComponent("every-block.zwo"))
+        #expect(app.openedWorkoutFile?.imported.name == "Every block & more")
+        app.closeWorkoutFile()
+        #expect(app.openedWorkoutFile == nil)
+        await app.handleOpenURL(Self.fixtures.appendingPathComponent("running.zwo"))
+        #expect(app.openedWorkoutFile == nil && app.toast?.contains("running workout") == true)
+        let signedOut = AppSession.mock(signedIn: false)
+        await signedOut.handleOpenURL(Self.fixtures.appendingPathComponent("every-block.zwo"))
+        #expect(signedOut.openedWorkoutFile == nil && signedOut.showsSignIn)
+        // Finder's Open With and the iPhone's share sheet offer Zephyr for every kind it imports.
+        let types = try #require(Bundle.main.infoDictionary?["CFBundleDocumentTypes"] as? [[String: Any]])
+        let declared = types.flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
+        #expect(declared == UTType.workoutFiles.map(\.identifier))
+        #expect(types.allSatisfy { $0["CFBundleTypeRole"] as? String == "Viewer" && $0["LSHandlerRank"] as? String == "Alternate" })
+    }
+
     @Test func theImportPreviewRendersForZwiftAndFIT() throws {
         let app = AppSession.mock()
         for (file, name) in [("every-block.zwo", "import-zwo"), ("intervals.fit", "import-fit")] {

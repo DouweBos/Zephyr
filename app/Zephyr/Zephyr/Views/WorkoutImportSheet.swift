@@ -83,7 +83,7 @@ struct WorkoutImportSheet: View {
         MetricTile(label: "Duration", value: Format.minutes(template.durationMinutes(for: .indoor)))
         MetricTile(label: "Load", value: Format.tss(template.tss(for: .indoor)))
         MetricTile(label: "IF", value: String(format: "%.2f", template.intensityFactor(for: .indoor)))
-        MetricTile(label: "Kind", value: template.category.title, color: Theme.category(template.category))
+        MetricTile(label: "Kind", value: template.kindTitle, color: Theme.category(template.category))
     }
 
     private var details: some View {
@@ -124,6 +124,34 @@ struct WorkoutImportSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.warningFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         }
+    }
+}
+
+/// Presents a workout file's import preview and, when its open steps were given a length, the builder on the saved
+/// workout once the preview has gone.
+struct WorkoutImportPresenter: ViewModifier {
+    @Binding var importing: WorkoutImportModel?
+    @State private var pendingBuilder: WorkoutBuilderModel?
+    @State private var builder: WorkoutBuilderModel?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $importing, onDismiss: showPendingBuilder) { model in
+                WorkoutImportSheet(model: model) { pendingBuilder = model.builderAfterSave($0) }
+                    .sheetFrame(width: 620, height: 720)
+            }
+            .sheet(item: $builder) { WorkoutBuilderView(model: $0).sheetFrame(width: 620, height: 720) }
+    }
+
+    private func showPendingBuilder() {
+        builder = pendingBuilder
+        pendingBuilder = nil
+    }
+}
+
+extension View {
+    func workoutImport(_ importing: Binding<WorkoutImportModel?>) -> some View {
+        modifier(WorkoutImportPresenter(importing: importing))
     }
 }
 
