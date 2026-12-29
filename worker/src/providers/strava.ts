@@ -51,6 +51,8 @@ export function mapStravaStreams(raw: unknown): Streams | null {
     power: numArray(streamData(raw, "watts")),
     heartRate: numArray(streamData(raw, "heartrate")),
     cadence: numArray(streamData(raw, "cadence")),
+    distance: numArray(streamData(raw, "distance")),
+    altitude: numArray(streamData(raw, "altitude")),
     latlng: latlng
       ? latlng.filter((p): p is [number, number] => Array.isArray(p) && p.length === 2).map(([a, b]) => [a, b])
       : null,
@@ -98,7 +100,7 @@ async function fetchFull(token: TokenSet, externalId: string): Promise<Activity>
   try {
     streams = mapStravaStreams(
       await getJson(
-        `${API}/activities/${externalId}/streams?keys=time,watts,heartrate,cadence,latlng&key_by_type=true`,
+        `${API}/activities/${externalId}/streams?keys=time,watts,heartrate,cadence,latlng,distance,altitude&key_by_type=true`,
         token.accessToken,
       ),
     );

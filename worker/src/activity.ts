@@ -9,6 +9,9 @@ export interface Streams {
   heartRate: number[] | null;
   cadence: number[] | null;
   latlng: [number, number][] | null;
+  /** Metres ridden so far and height above sea level, for the activity's speed and elevation charts. */
+  distance?: number[] | null;
+  altitude?: number[] | null;
 }
 
 export interface Lap {

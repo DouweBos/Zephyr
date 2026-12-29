@@ -164,6 +164,8 @@ describe("Strava webhooks", () => {
         watts: { data: [200, 210, null] },
         heartrate: { data: [130, 131, 132] },
         cadence: { data: [85, 86, 87] },
+        distance: { data: [0, 8, 16] },
+        altitude: { data: [12, 12.5, 13] },
       }),
     });
     const res = await svc.call("POST", "/webhooks/strava", {
@@ -189,7 +191,8 @@ describe("Strava webhooks", () => {
       maxHeartRate: 172,
       avgCadence: 88,
       kilojoules: 775.4,
-      streams: { time: [0, 1, 2], power: [200, 210, 0], heartRate: [130, 131, 132], cadence: [85, 86, 87], latlng: null },
+      streams: { time: [0, 1, 2], power: [200, 210, 0], heartRate: [130, 131, 132], cadence: [85, 86, 87], latlng: null,
+        distance: [0, 8, 16], altitude: [12, 12.5, 13] },
       laps: [
         { startSec: 0, durationSec: 600, avgPower: 150, avgHeartRate: 120 },
         { startSec: 600, durationSec: 3100, avgPower: 230, avgHeartRate: null },
@@ -280,9 +283,9 @@ describe("Garmin", () => {
             activityId: 555,
             summary: { activityName: "Morning ride", activityType: "ROAD_BIKING", startTimeInSeconds: 1766390400, durationInSeconds: 3, distanceInMeters: 30 },
             samples: [
-              { startTimeInSeconds: 1766390400, powerInWatts: 200, heartRate: 120 },
-              { startTimeInSeconds: 1766390401, powerInWatts: 220, heartRate: 121 },
-              { startTimeInSeconds: 1766390402, powerInWatts: 240, heartRate: 122 },
+              { startTimeInSeconds: 1766390400, powerInWatts: 200, heartRate: 120, totalDistanceInMeters: 0, elevationInMeters: 4 },
+              { startTimeInSeconds: 1766390401, powerInWatts: 220, heartRate: 121, totalDistanceInMeters: 10, elevationInMeters: 4.5 },
+              { startTimeInSeconds: 1766390402, powerInWatts: 240, heartRate: 122, totalDistanceInMeters: 20, elevationInMeters: 5 },
             ],
             laps: [{ startTimeInSeconds: 1766390400 }],
           },
@@ -292,7 +295,8 @@ describe("Garmin", () => {
     await svc.settle();
     const a = JSON.parse((db.prepare("SELECT payload FROM provider_activities").get() as { payload: string }).payload);
     expect(a).toMatchObject({ id: "garmin-555", sport: "ride", avgPower: 220, durationSec: 3, startDate: "2025-12-22T08:00:00.000Z" });
-    expect(a.streams).toMatchObject({ time: [0, 1, 2], power: [200, 220, 240], heartRate: [120, 121, 122], cadence: null });
+    expect(a.streams).toMatchObject({ time: [0, 1, 2], power: [200, 220, 240], heartRate: [120, 121, 122], cadence: null,
+      distance: [0, 10, 20], altitude: [4, 4.5, 5] });
     expect(a.laps).toEqual([{ startSec: 0, durationSec: 3, avgPower: 220, avgHeartRate: 121 }]);
 
     await svc.call("POST", "/webhooks/garmin", { body: { deregistrations: [{ userId: "g1" }] } });

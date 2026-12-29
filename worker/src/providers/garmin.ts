@@ -60,6 +60,8 @@ function samplesToStreams(samples: Record<string, unknown>[], start: number): St
     power: series("powerInWatts"),
     heartRate: series("heartRate"),
     cadence: series("bikeCadenceInRPM"),
+    distance: series("totalDistanceInMeters"),
+    altitude: series("elevationInMeters"),
     latlng,
   };
 }
