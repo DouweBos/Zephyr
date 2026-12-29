@@ -111,6 +111,11 @@ void fragment() {
 	if (lod_discard(lod, FRAGCOORD.xy, TIME)) {
 		discard;
 	}
+	// Leaves within a couple of metres of the camera dissolve, as riders do, so a roadside shrub never fills the chase
+	// view on a narrow lane (the shadow pass's eye is far off, so their shadows stay).
+	if (bake == 0 && lod_dither(FRAGCOORD.xy, TIME) > smoothstep(0.8, 2.4, length(VERTEX))) {
+		discard;
+	}
 	// Sampled a mip or two softer: the leaves merge into clusters with soft, clean edges, not a photo's leaf noise. Up
 	// close a crown sharpens and its masses' edges break into leaf-sized scallops, so it reads as leaf clusters.
 	float near_leaf = crown_cards && column.x == 0.0 && bake == 0 ? 1.0 - smoothstep(6.0, 28.0, length(VERTEX)) : 0.0;
