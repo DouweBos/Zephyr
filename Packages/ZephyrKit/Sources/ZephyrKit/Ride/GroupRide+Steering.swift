@@ -62,10 +62,11 @@ nonisolated extension GroupRide {
     let rider = all[k]
     guard rider.isOnRoad else { return }
     let band = Self.band(route: route, at: rider.distance, ahead: max(Self.lookaheadMinM, rider.speed * Self.lookaheadS))
+    let lanes = Self.lanes(route: route, at: rider.distance)
     var goal = band.right
     // Solo riders keep a line of their own a metre outside the group's, passing it or being passed without a tangle.
     // The pace partner holds the right of the pair, the line their group forms round.
-    let ownLine = rider.role == .solo ? max(Self.laneRange.lowerBound + 0.1, band.left - Self.soloOffsetM)
+    let ownLine = rider.role == .solo ? max(lanes.lowerBound + 0.1, band.left - Self.soloOffsetM)
       : rider.isPacePartner ? band.right : nil
     let place = formationLane(of: rider, band: band, among: all)
     let formation = place ?? ownLine
@@ -98,7 +99,7 @@ nonisolated extension GroupRide {
         all.filter { $0.isOnRoad && $0.id != rider.id && abs($0.distance - rider.distance) < 3 }.map { abs($0.lane - lane) }.min() ?? 9
       }
       let left = wheel.lane - Self.shoulderM - 0.15, right = wheel.lane + Self.shoulderM + 0.15
-      let leftOK = Self.laneRange.contains(left), rightOK = Self.laneRange.contains(right)
+      let leftOK = lanes.contains(left), rightOK = lanes.contains(right)
       goal = rightOK && (!leftOK || room(right) >= room(left)) ? right : left
       riders[k].passingID = wheel.id
       riders[k].passingLane = goal
@@ -116,10 +117,14 @@ nonisolated extension GroupRide {
       let away = apart == 0 ? (rider.id < other.id ? -1.0 : 1.0) : (apart > 0 ? 1.0 : -1.0)
       push += (Self.shoulderM - abs(apart)) * away * 3
     }
+    // Onto a line the road ahead leaves room for: out of a tight corner's inside, in from a narrowing edge.
+    let open = Self.lanes(route: route, at: rider.distance, ahead: max(Self.lookaheadMinM, rider.speed * Self.lookaheadS))
+    goal = min(open.upperBound, max(open.lowerBound, goal))
     let wanted = min(Self.maxLaneSpeed, max(-Self.maxLaneSpeed, (goal - rider.lane) * 1.0))
     let change = min(Self.laneAccel * dt, max(-Self.laneAccel * dt, wanted - rider.laneSpeed))
     riders[k].laneSpeed = rider.laneSpeed + change
     let velocity = min(Self.maxLaneSpeed * 1.5, max(-Self.maxLaneSpeed * 1.5, riders[k].laneSpeed + push))
+    // Lanes change only at their gentle rate; where the road squeezes faster than that, the pose keeps them on it.
     riders[k].lane = min(Self.laneRange.upperBound, max(Self.laneRange.lowerBound, rider.lane + velocity * dt))
   }
 

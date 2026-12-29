@@ -234,9 +234,13 @@ nonisolated public final class WorldMap: Sendable {
     var samples: [RoadSample] = []
     var laid: [SurfaceStretch] = []
     var joins: [Double] = []
+    var roadM = 0.0
     for traversal in traversals {
-      let next = self.samples(traversal)
-      let offset = Double(max(0, samples.count - 1)) * Route.spacing
+      // Along the curve the road is drawn on, not its samples' chords.
+      let curve = RoadCurve.dense(roads[traversal.road].samples, steps: RoadCurve.routeSteps)
+      let next = traversal.forward ? curve : curve.reversed()
+      let offset = roadM
+      roadM += roads[traversal.road].lengthM
       joins.append(offset)
       let road = roads[traversal.road]
       for stretch in road.surfaces {
@@ -248,15 +252,32 @@ nonisolated public final class WorldMap: Sendable {
       samples += samples.isEmpty ? next : Array(next.dropFirst())
     }
     var route = Route(id: id, name: name, style: style, samples: samples, isLoop: isLoop)
-    // Resampling stretches the samples' metres a fraction to the route's; the stretches follow.
-    let scale = route.lengthM / max(1, Double(samples.count - 1) * Route.spacing)
+    // Road metres to route metres: along the curve, which runs longer than the chords round bends; a loop's points
+    // are then spread evenly round it. Each dense sample is one road metre on.
+    var arc = [0.0]
+    arc.reserveCapacity(samples.count)
+    for (a, b) in zip(samples, samples.dropFirst()) { arc.append(arc[arc.count - 1] + hypot(b.x - a.x, b.y - a.y)) }
+    let even = isLoop ? route.lengthM / max(1, arc[arc.count - 1]) : 1
+    let perStep = Route.spacing / Double(RoadCurve.routeSteps)
+    func scale(_ m: Double) -> Double {
+      let u = min(Double(arc.count - 1), max(0, m / perStep)), i = min(arc.count - 2, max(0, Int(u)))
+      guard arc.count > 1 else { return 0 }
+      return min(route.lengthM, (arc[i] + (arc[i + 1] - arc[i]) * (u - Double(i))) * even)
+    }
     let scaled = laid.sorted { $0.startM < $1.startM }.map {
-      SurfaceStretch(startM: $0.startM * scale, endM: $0.endM * scale, surface: $0.surface, name: $0.name, halfWidth: $0.halfWidth)
+      SurfaceStretch(startM: scale($0.startM), endM: scale($0.endM), surface: $0.surface, name: $0.name, halfWidth: $0.halfWidth)
     }
     route.surfaces = SurfaceLayout.cover(scaled, length: route.lengthM)
-    route.junctionsM = (isLoop ? joins : Array(joins.dropFirst())).map { $0 * scale }
+    route.junctionsM = (isLoop ? joins : Array(joins.dropFirst())).map(scale)
+    // Where the route rides back down the road it came up: a dead end's turnaround.
+    route.turnaroundsM = traversals.indices.compactMap { k in
+      guard k > 0 || isLoop, traversals.count > 1 else { return nil }
+      let before = traversals[(k - 1 + traversals.count) % traversals.count], after = traversals[k]
+      return before.road == after.road && before.forward != after.forward ? scale(joins[k]) : nil
+    }
+    route.measureRoom(PavedRoads(Set(traversals.map(\.road)).sorted().map { roads[$0] }))
     route.segments = segments(along: traversals).map {
-      RouteSegment(segment: $0.segment, startM: $0.startM * scale, endM: $0.endM * scale)
+      RouteSegment(segment: $0.segment, startM: scale($0.startM), endM: scale($0.endM))
     }.sorted { $0.startM < $1.startM }
     return route
   }

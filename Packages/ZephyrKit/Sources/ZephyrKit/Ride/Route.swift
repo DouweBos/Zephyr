@@ -97,15 +97,16 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
     points[min(points.count - 1, Int(wrap(distanceM) / Self.spacing))]
   }
 
-  /// Interpolated position and height, so the rider and the camera glide rather than step.
-  public func position(at distanceM: Double) -> RoutePosition {
-    let d = wrap(distanceM) / Self.spacing
-    let i = min(points.count - 1, Int(d)), f = d - Double(i)
-    let a = points[i], b = points[isLoop ? (i + 1) % points.count : min(points.count - 1, i + 1)]
-    let turn = remainder(b.heading - a.heading, 2 * .pi)
-    return RoutePosition(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f,
-                         elevationM: a.elevationM + (b.elevationM - a.elevationM) * f, heading: a.heading + turn * f)
-  }
+  /// Where the route turns back down the road it came, in route metres (a climb's top, an out-and-back's end).
+  public var turnaroundsM: [Double] = []
+  /// The line every `trackStep` metres, so a rider's metres along it are metres on the ground round a tight bend too,
+  /// where the 10 m points' curve would run them fast and slow.
+  public let track: [SIMD2<Float>]
+  public static let trackStep = 1.0
+  /// How far a rider's centre may sit right and left of the route's line every `roomSpacing` metres and stay on the
+  /// drawn tarmac (`edgeMarginM` inside it), where a junction's corner or a hairpin's inside leaves less than the width.
+  public var roomRight: [Float] = []
+  public var roomLeft: [Float] = []
 
   public func elevation(at distanceM: Double) -> Double { position(at: distanceM).elevationM }
 
@@ -142,9 +143,13 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
     }
     climbs = Self.climbs(in: points, isLoop: isLoop)
     steadySections = Self.steadySections(in: points, climbs: climbs, isLoop: isLoop)
+    var dense = isLoop ? Self.resampleEvenly(samples, split: Int(Self.spacing / Self.trackStep))
+      : Self.resample(samples, step: Self.trackStep)
+    if isLoop, dense.count > 1 { dense.removeLast() }
+    track = dense.map { SIMD2(Float($0.x), Float($0.y)) }
   }
 
-  static func resample(_ samples: [RoadSample]) -> [RoadSample] {
+  static func resample(_ samples: [RoadSample], step spacing: Double = spacing) -> [RoadSample] {
     guard var previous = samples.first else { return [] }
     var out = [previous]
     var carried = 0.0
@@ -165,10 +170,11 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   }
 
   /// A loop's points spread evenly round it, the last on the first, so it closes without a short step.
-  static func resampleEvenly(_ samples: [RoadSample]) -> [RoadSample] {
+  /// `split` points between each of the 10 m ones, for the track.
+  static func resampleEvenly(_ samples: [RoadSample], split: Int = 1) -> [RoadSample] {
     let lengths = zip(samples, samples.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
     let total = lengths.reduce(0, +)
-    let count = max(1, Int((total / spacing).rounded()))
+    let count = max(1, Int((total / spacing).rounded())) * split
     var out: [RoadSample] = []
     var segment = 0, walked = 0.0
     for k in 0..<count {

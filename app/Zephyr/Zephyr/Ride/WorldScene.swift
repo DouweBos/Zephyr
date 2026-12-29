@@ -66,11 +66,9 @@ final class WorldScene {
         let here = route.position(at: distance)
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
         let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
-        let ahead = route.position(at: distance + 2.5)
-        let lane = Float(group.you.lane - route.laneShift(at: distance))
-        let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
-        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
-        let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane
+        let placed = Self.placement(route.riderPose(at: distance, lane: group.you.lane, laneSpeed: group.you.laneSpeed, speed: speed))
+        let position = placed.position, target = placed.target
+        let lane = Self.across(position, from: here)
         // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
         shakeClock += dt
         let shake = Self.shake(route.surface(at: distance), speed: speed, time: shakeClock)
@@ -111,8 +109,8 @@ final class WorldScene {
         let here = route.position(at: bot.distance)
         let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
         let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
-        let lane = Float(bot.lane - route.laneShift(at: bot.distance))
-        let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
+        let position = Self.placement(route.riderPose(at: bot.distance, lane: bot.lane, laneSpeed: bot.laneSpeed, speed: bot.speed)).position
+        let lane = Self.across(position, from: here)
         return RideCameraSubject(route: route, distance: bot.distance, position: position, forward: forward, right: right, lane: lane,
                                  speed: bot.speed, crank: rider.crank, cadence: bot.cadence, standing: Float(rider.posture.standing),
                                  sprint: Float(rider.posture.sprint), lean: Float(rider.lean.angle), frameScale: rider.avatar.frameScale)
@@ -146,6 +144,17 @@ final class WorldScene {
                         riders: riders.map(\.linkPieces),
                         standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
                         sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) }, view: cameraMode)
+    }
+
+    /// A rider's place on the road in RealityKit's frame (y up, z south) and a point ahead they face.
+    static func placement(_ pose: RiderPose) -> (position: SIMD3<Float>, target: SIMD3<Float>) {
+        let position = SIMD3(Float(pose.x), Float(pose.elevationM) + 0.08, Float(-pose.y))
+        return (position, position + SIMD3(Float(cos(pose.heading)), 0, Float(-sin(pose.heading))) * 2.5)
+    }
+
+    /// How far right of the road's middle `position` is, for the cameras that frame the rider from the road.
+    static func across(_ position: SIMD3<Float>, from here: RoutePosition) -> Float {
+        Float((Double(position.x) - here.x) * sin(here.heading) + (Double(-position.z) - here.y) * -cos(here.heading))
     }
 
     /// A vertical jitter for the surface: up to 6 mm on cobbles at 30 km/h, scaled like its road feel, from sines at

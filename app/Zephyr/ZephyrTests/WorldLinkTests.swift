@@ -218,6 +218,21 @@ struct WorldLinkTests {
         try write(scene, around: route.position(at: distance), name: "pack-close")
     }
 
+    /// The riders Zephyr World is sent stand where ZephyrKit poses them, on the road's curve and inside its edge: a
+    /// still at the Koppenberg's corner, as the snapshots pose it.
+    @Test func ridersStandWhereTheRoutePosesThem() throws {
+        let route = try #require(RouteLibrary.route(id: "koppenberg"))
+        let distance = WorldViews.up("koppenberg", 0.6)
+        let scene = WorldScene()
+        scene.update(route: route, distance: distance, cadence: 85, speed: 8, dt: 1)
+        let group = try #require(scene.group)
+        for (k, bot) in group.drawn.enumerated() where bot.isOnRoad {
+            let pose = route.riderPose(at: bot.distance, lane: bot.lane, laneSpeed: bot.laneSpeed, speed: bot.speed)
+            let at = scene.pack.riders[k].avatar.root.position(relativeTo: nil)
+            #expect(hypot(Double(at.x) - pose.x, Double(-at.z) - pose.y) < 0.01, "rider \(bot.id)")
+        }
+    }
+
     @Test func atmosphereCarriesTheHourAndWeather() {
         let night = Atmosphere(hour: 23, dayOfYear: WorldClock.equinox, weather: .rain, wetness: 1)
         let message = WorldLink.atmosphere(night)

@@ -62,7 +62,7 @@ nonisolated public struct GroupRider: Hashable, Sendable, Identifiable {
   var passingID: Int?
   var passingLane = 0.0
   /// Metres a second across the road, eased so lane changes are gentle.
-  var laneSpeed = 0.0
+  public internal(set) var laneSpeed = 0.0
   /// When a joiner turns onto the road at the next junction ahead, on the ride's clock.
   var joinsAfter: Double?
   /// Leaves the road at the first junction they reach after this time.

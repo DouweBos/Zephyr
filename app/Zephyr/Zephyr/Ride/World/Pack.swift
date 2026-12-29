@@ -45,7 +45,8 @@ final class Pack {
     /// camera sees them.
     func stillGroup(route: Route, distance: Double) -> GroupRide {
         if let still, abs(still.anchor - distance) < 1 { return still.group }
-        let group = GroupRide(yourKg: 72, yourFTP: 250, at: distance + 12, isLoop: route.isLoop)
+        var group = GroupRide(yourKg: 72, yourFTP: 250, at: distance + 12, isLoop: route.isLoop)
+        group.settle(on: route)
         still = (distance, group)
         return group
     }
@@ -64,13 +65,9 @@ final class Pack {
             }
             let bot = bots[k]
             rider.avatar.root.isEnabled = true
-            let here = route.position(at: bot.distance), ahead = route.position(at: bot.distance + 2.5)
-            let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
-            let aheadRight = SIMD3(Float(sin(ahead.heading)), 0, Float(cos(ahead.heading)))
-            let lane = Float(bot.lane - route.laneShift(at: bot.distance))
-            let position = SIMD3(Float(here.x), Float(here.elevationM) + 0.08, Float(-here.y)) + right * lane
-            let target = SIMD3(Float(ahead.x), Float(ahead.elevationM) + 0.08, Float(-ahead.y)) + aheadRight * lane
-            rider.avatar.root.look(at: target, from: position, relativeTo: nil)
+            let placed = WorldScene.placement(route.riderPose(at: bot.distance, lane: bot.lane, laneSpeed: bot.laneSpeed,
+                                                              speed: bot.speed))
+            rider.avatar.root.look(at: placed.target, from: placed.position, relativeTo: nil)
             riders[k].lean.update(speed: bot.speed, curvature: route.curvature(at: bot.distance), dt: Double(dt))
             rider.avatar.lean(riders[k].lean.angle)
             riders[k].crank += Float(bot.cadence / 60 * 2 * .pi) * dt

@@ -56,7 +56,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
   public static let yourLane = 3.75
   public static let maxLaneSpeed = 0.8
   /// How close beside another rider anyone rides (handlebar to handlebar).
-  public static let shoulderM = 0.6
+  public static let shoulderM = 0.7
   /// Wheels closer than this side to side are in line: one rider can't ride through the other, only steer round.
   public static let wheelOverlapM = 0.4
   /// A wheel within this far ahead and this far to one side is one to follow.
@@ -112,6 +112,7 @@ nonisolated public struct GroupRide: Hashable, Sendable {
     for k in riders.indices.dropFirst() where riders[k].isOnRoad { ride(k, route: route, dt: dt) }
     let before = riders
     for k in riders.indices { steer(k, among: before, route: route, dt: dt) }
+    keepWheelsApart(route: route)
     let spots = riders.filter(\.isOnRoad).map(\.spot)
     for k in riders.indices where riders[k].isOnRoad {
       riders[k].draft = Drafting.saving(at: riders[k].spot, among: spots.filter { $0 != riders[k].spot })

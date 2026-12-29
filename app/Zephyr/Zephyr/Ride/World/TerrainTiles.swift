@@ -221,16 +221,8 @@ nonisolated enum TerrainTiles {
     static func ribbon(_ road: Road, from start: Int, to end: Int, lift: Double, into mesh: inout WorldMesh) {
         let s = road.samples
         let layer = lift + layer(road)
-        func sample(_ i: Int) -> RoadSample { s[min(s.count - 1, max(0, i))] }
-        /// Catmull-Rom between samples i and i + 1.
-        func point(_ i: Int, _ t: Double) -> RoadSample {
-            let p0 = sample(i - 1), p1 = sample(i), p2 = sample(i + 1), p3 = sample(i + 2)
-            func cr(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
-                0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
-            }
-            return RoadSample(x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y),
-                              elevationM: p1.elevationM + (p2.elevationM - p1.elevationM) * t)
-        }
+        // The same curve the riders' route follows (`RoadCurve`), so they ride on what's drawn.
+        func point(_ i: Int, _ t: Double) -> RoadSample { RoadCurve.point(s, i, t) }
         var previousRow: [UInt32] = []
         var previousLook: (RoadSurface, RoadClass)?
         let steps = (start...end).flatMap { i in (0..<(i == end ? 1 : ribbonSteps)).map { (i, Double($0) / Double(ribbonSteps)) } }
