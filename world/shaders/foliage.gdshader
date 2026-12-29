@@ -33,6 +33,8 @@ float noise(vec2 p) { return 0.5; }
 #define STYLIZED_CROWN crown_cards
 #include "res://shaders/stylized_light.gdshaderinc"
 
+float leaf_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
 varying vec2 lod;
 varying vec3 variety;
 varying float crease;
@@ -60,7 +62,7 @@ void vertex() {
 		float r = length(VERTEX.xz);
 		float a = atan(VERTEX.z, VERTEX.x);
 		float base = column_radius(VERTEX.y, a);
-		VERTEX.xz *= mix(r, base * mix(0.62, 1.0, COLOR.r), 0.9) / max(r, 1e-3);
+		VERTEX.xz *= mix(r, base * mix(0.62, 1.0, COLOR.r), 0.97) / max(r, 1e-3);
 		vec3 dy = column_point(VERTEX.y + 0.3, a) - column_point(VERTEX.y - 0.3, a);
 		vec3 da = column_point(VERTEX.y, a + 0.1) - column_point(VERTEX.y, a - 0.1);
 		column_n = normalize(cross(dy, da));
@@ -96,11 +98,29 @@ void fragment() {
 	if (lod_discard(lod, FRAGCOORD.xy, TIME)) {
 		discard;
 	}
-	// Sampled a mip or two softer: the leaves merge into clusters with soft, clean edges, not a photo's leaf noise.
-	vec4 c = texture(albedo_tex, UV, crown_cards ? 2.0 : 0.75);
+	// Sampled a mip or two softer: the leaves merge into clusters with soft, clean edges, not a photo's leaf noise. Up
+	// close a crown sharpens and its masses' edges break into leaf-sized scallops, so it reads as leaf clusters.
+	float near_leaf = crown_cards && column.x == 0.0 && bake == 0 ? 1.0 - smoothstep(6.0, 28.0, length(VERTEX)) : 0.0;
+	vec4 c = texture(albedo_tex, UV, crown_cards ? mix(2.0, 0.6, near_leaf) : 0.75);
 	float a = use_alpha_tex ? texture(alpha_tex, UV, 0.75).r : texture(albedo_tex, UV, 0.75).a;
+	float leafy = 0.5;
+	if (near_leaf > 0.0) {
+		vec2 q = UV * vec2(55.0, 27.5);
+		vec2 cell = floor(q), f = fract(q);
+		float d = 1.0;
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 o = vec2(float(i), float(j));
+				vec2 r = o + vec2(leaf_hash(cell + o), leaf_hash(cell + o + 7.3)) - f;
+				d = min(d, dot(r, r));
+			}
+		}
+		leafy = 1.0 - smoothstep(0.12, 0.42, d);
+		a = mix(a, a * (0.55 + 0.9 * leafy), near_leaf);
+	}
 	float depth = crown_cards ? COLOR.r : 1.0;
 	vec3 shade = crown_cards ? variety * (0.86 + 0.28 * COLOR.g) * mix(0.62, 1.0, depth) : vec3(1.0);
+	shade *= mix(1.0, 0.86 + 0.24 * leafy, near_leaf);
 	float l = clamp(dot(c.rgb, vec3(0.3, 0.59, 0.11)) * 3.0, 0.0, 1.5);
 	vec3 base = mix(art_green(tint * leaf), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * 0.8);
 	ALBEDO = base * mix(1.0, l, column.x > 0.0 ? photo_detail * 0.3 : photo_detail) * shade;
@@ -110,7 +130,7 @@ void fragment() {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
 		// A poplar's column takes only cards facing the eye, or its edge-on ones streak across it.
-		a *= column.x > 0.0 ? smoothstep(0.2, 0.5, facing) : smoothstep(0.1, 0.4, facing);
+		a *= column.x > 0.0 ? smoothstep(0.3, 0.6, facing) : smoothstep(0.1, 0.4, facing);
 	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
