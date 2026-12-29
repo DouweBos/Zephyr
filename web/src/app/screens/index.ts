@@ -1,8 +1,8 @@
 import type { ComponentType } from "react";
 import type { RoutePattern } from "../lib/routes";
-import { Placeholder } from "./Placeholder";
 import { Achievements } from "./Achievements";
 import { Activities, ActivityDetail } from "./Activities";
+import { Connections } from "./Connections";
 import { Library } from "./Library";
 import { Onboarding } from "./Onboarding";
 import { Plan } from "./Plan";
@@ -10,6 +10,7 @@ import { Progress } from "./Progress";
 import { SamplePlanDetail, SamplePlans } from "./SamplePlans";
 import { SessionDetail } from "./SessionDetail";
 import { Shape } from "./Shape";
+import { Settings } from "./Settings";
 import { SignIn } from "./SignIn";
 import { Today } from "./Today";
 import { WorkoutBuilder } from "./WorkoutBuilder";
@@ -30,8 +31,8 @@ export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/library/:workoutId": WorkoutDetail,
   "/sample-plans": SamplePlans,
   "/sample-plans/:id": SamplePlanDetail,
-  "/connections": Placeholder,
-  "/settings": Placeholder,
+  "/connections": Connections,
+  "/settings": Settings,
   "/onboarding": Onboarding,
   "/sign-in": SignIn,
 };
