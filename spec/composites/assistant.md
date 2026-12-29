@@ -1,10 +1,10 @@
 # Assistant
 
-Claude as a coach beside every screen on the Mac: it reads the rider's plan, rides and form through Zephyr's own tools and changes the plan only through Zephyr's planner. It runs the Claude CLI bundled in Zephyr.app, signed in with Claude accounts the rider adds to Zephyr, never the Mac's own Claude login and never through Zephyr's Worker.
+Claude as a coach beside every screen on the Mac, and on the iPhone through the Mac while it's awake: it reads the rider's plan, rides and form through Zephyr's own tools and changes the plan only through Zephyr's planner. It runs the Claude CLI bundled in Zephyr.app, signed in with Claude accounts the rider adds to Zephyr, never the Mac's own Claude login and never through Zephyr's Worker.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Settings and onboarding](settings-onboarding.md), [Replanning](../engine/replanning.md)<br>
+**Uses:** [Settings and onboarding](settings-onboarding.md), [Replanning](../engine/replanning.md), [Ride companion](ride-companion.md)<br>
 **Used by:** [Settings and onboarding](settings-onboarding.md), [App shell](app-shell.md), [Session detail](session-detail.md), [Progress](progress-screen.md)
 
 ## Anatomy
@@ -33,6 +33,14 @@ Status: observed
 11. **Mention picker** above the composer while `@` is typed: this week's and next week's sessions, recent rides, the library's workouts and the routes, best matches first, with a symbol and a second line each.
 12. **Ask Claude:** a sparkles button on a session's detail, the ride summary and Progress (fitness), and Training › Ask Claude About Today.
 
+### iPhone through the Mac
+
+Status: observed
+
+13. **Where it lives:** an Assistant row in the iPhone's Settings, and the same sparkles Ask Claude buttons as the Mac's on a session's detail and Progress, each opening the assistant as a sheet with the item mentioned. (confirmed by Douwe, 2026-12-29)
+14. **The link:** the [ride companion](ride-companion.md)'s local-network link, nothing else: the phone asks, the Mac runs the turn as its rider's own Claude account with Zephyr's tools and streams each line back. No Worker, no cloud relay, no Claude login on the phone. (confirmed by Douwe, 2026-12-29)
+15. **The sheet:** a header naming the Mac and the account ("On Douwe's MacBook · rider@example.com"), Chat History and New Chat; the greeting with its four questions; the transcript as the Mac draws it (the rider's messages, Claude's answers with their links, a line per tool call with the raised hand while it waits for the rider's yes, change rows with Undo, the time footer); the same reference cards under an answer, built on the phone from its own synced plan, rides, library and routes; follow-up chips; the composer with `@` mentions and Send or Stop.
+
 ## States
 
 Status: observed
@@ -54,7 +62,7 @@ Status: observed
 | ----- | ---------- |
 | Signed out of Zephyr | No panel and no toggle |
 | Hidden | The screen alone; the toolbar's toggle off |
-| Riding in Zephyr Ride | No panel, so the world has the window; it comes back after the ride |
+| Riding in Zephyr Ride | No panel, so the world has the window; it comes back after the ride (the iPhone's sheet still works then) |
 | Empty chat | The greeting |
 | Claude answering | The tab's dot in the accent, a spinner under the transcript, Stop instead of Send |
 | A plan change done | Its change row with Undo |
@@ -65,6 +73,18 @@ Status: observed
 | Limit reached | A banner to try later or switch accounts |
 | No CLI in this build | A banner saying so |
 | A turn failed | A banner with the error |
+
+### iPhone through the Mac
+
+| State | What shows |
+| ----- | ---------- |
+| The Mac awake, signed in as this rider, with a Claude account | The sheet, ready; the header names the Mac and account |
+| No Mac found (asleep, off, Zephyr closed or another network) | "Your Mac runs the assistant. Open Zephyr on your Mac, on this Wi-Fi, and keep it awake." and no composer |
+| The Mac goes to sleep or away mid-turn | "Lost your Mac" over the transcript so far, the composer off; the turn finishes on the Mac and is in Chat History next time |
+| The Mac signed in as another rider, or signed out | "Zephyr on your Mac is open as someone else." and no composer |
+| No Claude account on the Mac for this rider | "Add a Claude account in Zephyr on your Mac." |
+| The account needs signing in again, or its limit is reached | The Mac's banner wording, with "on your Mac" |
+| A link to something the phone hasn't synced yet | No card for it; the link stays in the text |
 
 ### Cards and mentions
 
@@ -84,6 +104,7 @@ Status: observed
 - [Mac] Given a run's own error says the login expired or the plan's limit is reached, when it ends, then the account is flagged, and a later successful run clears it. test `ClaudeAccountsTests.swift#aRunsOwnErrorsFlagTheAccountAndASuccessClearsThem`
 - [Mac] Given a run with Zephyr's tools, when the CLI starts, then it may use Zephyr's tools and Claude's reading, web and to-do tools only: no shell, no file editing, no other MCP servers, no slash commands. test `ClaudeAccountsTests.swift#runsGetZephyrsToolsAndClaudesReadingAndWebToolsButNoShellOrEditing`
 - [Mac] Given Settings signed in, when it shows, then the Claude section lists the rider's accounts. preview `Claude accounts`, preview `Claude accounts, none`, test `AssistantSettingsTests.swift#theClaudeSectionListsTheRidersAccounts`
+- [Mac] Given several riders on one Mac, when one adds a Claude account, then it's in that rider's own Claude folder only: another rider never sees it, uses it or its chats, and Zephyr has no Mac-wide Claude folder to fall back to, so a session with no rider gets an empty one of its own. test `AssistantSettingsTests.swift#aClaudeAccountBelongsToOneRiderAndIsNeverShared`, test `ClaudeAccountsTests.swift#everyRunGetsTheAccountsOwnFoldersAndNoInheritedLogin` (confirmed by Douwe, 2026-12-29)
 - [Mac] Given a Release build, when it's made, then the pinned CLI (`scripts/claude-version`) is in Contents/Helpers with Anthropic's own signature, or the build fails. no coverage: only the release lane builds Release
 
 ### Tools
@@ -104,6 +125,14 @@ Status: observed
 - [Mac] Given the panel, when it's open, then it sits beside the screen at the width it was left at, and the screen keeps at least its minimum width. preview `Docked panel split`, test `AssistantChatTests.swift#thePanelSitsBesideAScreen`
 - [Mac] Given an empty chat, when it shows, then the greeting offers questions to start from. preview `Assistant panel`
 - [Mac] Given the system prompt, when a run starts, then it frames Claude as the rider's coach working through Zephyr's tools, with the engine's rules for load, FTP, zones, periodization, the week planner, replanning, readiness and weather. test `AssistantChatKitTests.swift#slashCommandsExpandOrActLocallyAndFollowUpsAreCleaned`
+
+### iPhone through the Mac
+
+- [Mac] [iPhone] Given the companion's link, when the assistant crosses it, then its requests and transcript lines are small versioned messages beside the ride's, each fitting in one message, with links as zephyr:// URLs; an older peer skips them and keeps the ride. test `AssistantRemoteTests.swift#assistantMessagesCrossTheCompanionsLinkWithTheirLinks`, test `AssistantRemoteTests.swift#anOlderPhoneSkipsAssistantMessagesAndKeepsTheRide`, test `AssistantRemoteTests.swift#everyItemFitsInOneMessage`
+- [Mac] [iPhone] Given a phone, when it asks the Mac's assistant, then only a phone signed in to the Mac's active rider gets an answer; another rider's phone or one signed out gets "open as someone else" and nothing of the chats or plan. test `AssistantRemoteTests.swift#onlyAPhoneSignedInAsTheMacsRiderReachesTheAssistant` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given Zephyr open and a rider signed in, when the Mac is awake, then it advertises the companion's service with or without a ride open; when it sleeps it stops, and it advertises again on waking. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given the Mac's assistant ready, when the rider asks, then the turn streams into the sheet as on the Mac, a plan change is the Mac's planner command with its Undo, and a destructive action waits for the rider's yes in their next message. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given an answer linking sessions, workouts, rides or routes, when it shows on the phone, then the same reference cards sit under it and open where they live on the phone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
 ### Cards, mentions and Ask Claude
 
@@ -139,8 +168,8 @@ Status: observed
 
 Status: observed
 
-- **iPhone:** no assistant: the CLI runs only on the Mac, and a phone has no place for it. Nothing the assistant does is iPhone-specific; plan changes it makes sync like any other.
-- **Accounts per rider:** a Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder, with their chats and panel width; switching rider stops the last rider's chats, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
+- **iPhone:** the CLI runs only on the Mac, so the phone reaches the assistant through it over the ride companion's local-network link, only while the Mac is awake with Zephyr open and the same rider signed in. The chats live on the Mac; the phone keeps none. Plan changes sync like any other (confirmed by Douwe, 2026-12-29).
+- **Accounts per rider:** one Claude account per rider, never shared between riders (confirmed by Douwe, 2026-12-29). A Claude account belongs to the rider who added it, in a Claude folder inside that rider's own folder, with their chats and panel width; switching rider stops the last rider's chats, and signing a rider out of Zephyr deletes their Claude folder with the rest of their data.
 - **No cloud model:** nothing goes through Zephyr's Worker; the CLI talks to Anthropic as the rider's own account.
 - **Mock:** `-ZephyrMock` never runs the CLI: it starts with a fixture account (`-ZephyrClaudeAccount NO` for none) and adding one adds another fixture account. Turns replay a script that calls Zephyr's real tools on the fixture rider, so cards, changes and Undo all work offline.
 - **The planner decides:** the assistant never edits the plan itself; every change is one of the app's own plan commands, so the planner's rules (no hard days back to back, enough time on the day) hold for it too.
@@ -153,16 +182,16 @@ Status: observed
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
 | Mac      | Leads          |       |
-| iPhone   | Not applicable | The CLI runs only on the Mac |
+| iPhone   | Missing        | Not built yet: the assistant sheet through the Mac and the Mac advertising while awake without a ride; the link's messages and access rule are in (decided 2026-12-29) |
 
 ## Open questions
 
-- Should a Claude account be shareable between riders on one Mac, or stay strictly per rider? Owner: Douwe.
-- Should the iPhone get the assistant by asking the Mac over the companion link? Owner: Douwe.
+None.
 
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Assistant/AssistantController.swift`, `app/Zephyr/Zephyr/Assistant/ClaudeLoginSession.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeAccountsSection.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeLoginSheet.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/ClaudeEnvironment.swift`, `scripts/fetch-claude.sh`
 - Tools: `app/Zephyr/Zephyr/Assistant/ZephyrTools.swift`, `app/Zephyr/Zephyr/Assistant/ZephyrToolCatalog.swift`, `app/Zephyr/Zephyr/Assistant/MCPServer.swift`, `app/Zephyr/Zephyr/Domain/AppSession+PlanCommands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/MCPDispatcher.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
 - Panel: `app/Zephyr/Zephyr/Assistant/AssistantViewModel.swift`, `app/Zephyr/Zephyr/Assistant/AssistantTabs.swift`, `app/Zephyr/Zephyr/Views/Assistant/AssistantPanel.swift`, `app/Zephyr/Zephyr/Views/Assistant/DockedPanelSplit.swift`, `app/Zephyr/Zephyr/Mocks/MockAssistantScript.swift`
+- iPhone through the Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Remote/AssistantRemote.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`
 - Cards and mentions: `app/Zephyr/Zephyr/Views/Assistant/AssistantReferenceCards.swift`, `app/Zephyr/Zephyr/Views/Assistant/MentionPicker.swift`, `app/Zephyr/Zephyr/Components/AskClaudeButton.swift`

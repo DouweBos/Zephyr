@@ -312,6 +312,9 @@ nonisolated public enum RideRemoteMessage: Codable, Hashable, Sendable {
   case command(RideRemoteCommand)
   case hello(RideRemoteHello)
   case setup(RideRemoteSetup)
+  /// The assistant on the phone through the Mac, whether or not a ride is open; an older peer skips them.
+  case assistantRequest(AssistantRemoteRequest)
+  case assistantEvent(AssistantRemoteEvent)
 }
 
 /// Messages on a stream: each is its JSON preceded by its length as four big-endian bytes.

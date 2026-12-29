@@ -125,6 +125,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - **Mac:** hosts the companion while its ride screen shows, in Zephyr World or the [flat ride view](flat-ride-view.md) alike.
 - **iPhone:** the companion is the phone's only ride with the world; it never renders it in 3D. Riding without a Mac, the phone has the [indoor ride](indoor-ride.md).
+- **Assistant:** the same link carries the [assistant](assistant.md) on the iPhone, so the Mac advertises it whenever Zephyr is open, awake and signed in, not only while a ride shows; with no ride it says idle and the companion stays closed. (observed; not built yet: advertising without a ride)
 - **Ride On:** the riders round you are Zephyr's own, not people, so there's no Ride On or wave to give.
 
 ## Conformance

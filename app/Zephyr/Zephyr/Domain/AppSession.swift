@@ -126,7 +126,7 @@ final class AppSession {
         #if os(macOS)
         // The rider's own Claude folder: their accounts, CLI config and chats go with them.
         makeAssistant = {
-            isMock ? .mock(signedIn: claudeAccount) : AssistantController(root: claudeRoot ?? AssistantController.liveRoot, isMock: false,
+            isMock ? .mock(signedIn: claudeAccount) : AssistantController(root: AssistantController.root(for: claudeRoot), isMock: false,
                                                                           defaults: preferences ?? .standard)
         }
         #endif

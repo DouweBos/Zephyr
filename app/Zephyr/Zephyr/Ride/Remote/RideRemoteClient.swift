@@ -92,7 +92,7 @@ final class RideRemoteClient {
             course = nil
         case .hello(let hello): macVersion = hello.version
         case .setup(let setup): course = setup.course()
-        case .command: break
+        case .command, .assistantRequest, .assistantEvent: break
         }
         if status?.rideID != rideBefore { rideChanged(status?.rideID) }
     }

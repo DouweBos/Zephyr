@@ -62,10 +62,11 @@ final class AssistantController {
         if !isMock { locateCLI() }
     }
 
-    /// Where Claude's folder goes for a session without a rider of its own; each rider's is in their own folder.
-    static var liveRoot: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Zephyr/Claude", isDirectory: true)
+    /// The rider's own Claude folder; a session with no rider gets an empty one of its own, so a Claude account is
+    /// never shared between riders through a Mac-wide folder.
+    static func root(for riderRoot: URL?) -> URL {
+        riderRoot ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrNoRiderClaude-\(UUID().uuidString)",
+                                                                                    isDirectory: true)
     }
 
     /// A fresh folder per run, with one fixture account unless `-ZephyrClaudeAccount NO`.

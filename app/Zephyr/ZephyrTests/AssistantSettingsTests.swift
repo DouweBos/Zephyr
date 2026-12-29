@@ -24,6 +24,24 @@ struct AssistantSettingsTests {
         #expect(app.assistant.login == nil)
         #expect(app.assistant.accounts.count == 1 && app.assistant.hasAccount)
     }
+
+    @Test func aClaudeAccountBelongsToOneRiderAndIsNeverShared() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrRiders-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let sam = temp.appendingPathComponent("Riders/sam/Claude"), alex = temp.appendingPathComponent("Riders/alex/Claude")
+        try ClaudeAccountStore(root: sam).upsert(AssistantController.fixtureAccount)
+        let samsAssistant = AssistantController(root: AssistantController.root(for: sam), isMock: true)
+        let alexsAssistant = AssistantController(root: AssistantController.root(for: alex), isMock: true)
+        #expect(samsAssistant.accounts.map(\.id) == [AssistantController.fixtureAccount.id])
+        #expect(alexsAssistant.accounts.isEmpty, "Alex never sees Sam's account")
+        let environment = ClaudeEnvironment(root: sam)
+        #expect(environment.configDirectory(for: AssistantController.fixtureAccount).path.hasPrefix(sam.path),
+                "the CLI's config and keychain namespace live in the rider's own folder")
+        // No rider: an empty folder of its own each time, never a Mac-wide one another rider could reach.
+        let none = AssistantController.root(for: nil)
+        #expect(none != AssistantController.root(for: nil) && !none.path.hasPrefix(temp.path))
+        #expect(AssistantController(root: none, isMock: true).accounts.isEmpty)
+    }
 }
 
 /// Renders a view in a window-less host for the assistant's proofs.
