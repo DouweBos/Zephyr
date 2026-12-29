@@ -57,11 +57,11 @@ impl Sky {
                 buffers: &[],
             },
             primitive: Default::default(),
-            // Only where the reversed depth is still clear: the march never runs under the land.
+            // Only where the reversed depth is still clear (nothing nearer than its 0): the march never runs under the land.
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH,
                 depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Equal),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
