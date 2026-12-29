@@ -65,7 +65,12 @@ pub fn route(v: &Value) -> sim::route::Route {
             RoutePoint { distance_m: p[0], x: p[1], y: p[2], elevation_m: p[3], grade: p[4], heading: p[5] }
         })
         .collect();
-    let mut r = Route::from_points(v["id"].as_str().unwrap(), v["name"].as_str().unwrap(), points, v["isLoop"].as_bool().unwrap());
+    let mut r = Route::from_points(
+        v["id"].as_str().unwrap(),
+        v["name"].as_str().unwrap(),
+        points,
+        v["isLoop"].as_bool().unwrap(),
+    );
     r.surfaces = serde_json::from_value(v["surfaces"].clone()).unwrap();
     r.segments = serde_json::from_value(v["segments"].clone()).unwrap();
     r.junctions_m = fs(&v["junctionsM"]);
@@ -111,8 +116,29 @@ impl SeededGolden {
 /// Drops null fields, as Swift's synthesized `Codable` leaves out nil optionals.
 pub fn strip_nulls(v: Value) -> Value {
     match v {
-        Value::Object(m) => Value::Object(m.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, strip_nulls(v))).collect()),
+        Value::Object(m) => {
+            Value::Object(m.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, strip_nulls(v))).collect())
+        }
         Value::Array(a) => Value::Array(a.into_iter().map(strip_nulls).collect()),
         v => v,
+    }
+}
+
+/// A `RideEvent` as the Sim harnesses write one.
+pub fn event(v: &Value) -> sim::events::RideEvent {
+    use sim::events::{EventKind, Finish, RideEvent};
+    let kind = serde_json::from_value::<EventKind>(v["kind"].clone()).unwrap();
+    RideEvent {
+        id: v["id"].as_str().unwrap().into(),
+        kind,
+        name: v["name"].as_str().unwrap().into(),
+        start: 0.0,
+        route_id: v["routeID"].as_str().unwrap().into(),
+        laps: v["laps"].as_i64().unwrap(),
+        band: v.get("band").map(|b| (f(&b[0]), f(&b[1]))),
+        workout_id: v.get("workoutID").and_then(|w| w.as_str()).map(Into::into),
+        field_size: v["fieldSize"].as_i64().unwrap(),
+        session_id: None,
+        finish: v.get("finish").map(|f| serde_json::from_value::<Finish>(f.clone()).unwrap()),
     }
 }

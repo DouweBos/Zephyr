@@ -4,7 +4,6 @@
 mod common;
 use common::*;
 use serde_json::{Value, json};
-use sim::events::{EventKind, Finish, RideEvent};
 use sim::group::{GroupRide, Move};
 use sim::partner::{Pace, PacePartner};
 use sim::physics::RidePhysics;
@@ -42,23 +41,6 @@ fn watch_json(s: &RaceWatchStatus) -> Value {
         "rows": s.rows.iter().map(|r| json!([r.id as f64, r.place as f64, r.seconds.unwrap_or(-1.0), r.metres_to_go,
             if r.is_rival { 1.0 } else { 0.0 }, if r.is_watched { 1.0 } else { 0.0 }])).collect::<Vec<_>>(),
     })
-}
-
-fn event(v: &Value) -> RideEvent {
-    let kind = serde_json::from_value::<EventKind>(v["kind"].clone()).unwrap();
-    RideEvent {
-        id: v["id"].as_str().unwrap().into(),
-        kind,
-        name: v["name"].as_str().unwrap().into(),
-        start: 0.0,
-        route_id: v["routeID"].as_str().unwrap().into(),
-        laps: v["laps"].as_i64().unwrap(),
-        band: v.get("band").map(|b| (f(&b[0]), f(&b[1]))),
-        workout_id: v.get("workoutID").and_then(|w| w.as_str()).map(Into::into),
-        field_size: v["fieldSize"].as_i64().unwrap(),
-        session_id: None,
-        finish: v.get("finish").map(|f| serde_json::from_value::<Finish>(f.clone()).unwrap()),
-    }
 }
 
 fn run(input: &Value) -> Value {
