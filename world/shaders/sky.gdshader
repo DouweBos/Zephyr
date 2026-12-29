@@ -28,7 +28,7 @@ const float CLOUD_TOP = 3200.0;
 // The moon's light against the sun's.
 const float MOON = 0.0025;
 const float SKY_SATURATION = 0.45;
-const float SHADE_PALE = 0.5;
+const float SHADE_PALE = 0.6;
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -219,7 +219,7 @@ vec4 sky_and_clouds(vec3 v, vec3 s, vec3 m, int steps, float jitter) {
 	float day_sky = smoothstep(0.02, 0.2, s.y);
 	float sky_luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	if (AT_CUBEMAP_PASS) {
-		col = mix(col, vec3(sky_luma) * vec3(1.0, 0.97, 1.02), SHADE_PALE * day_sky);
+		col = mix(col, vec3(sky_luma) * vec3(1.05, 0.96, 1.0), SHADE_PALE * day_sky);
 	} else {
 		// Richest overhead; a pale milky band stays along the horizon, as painted skies keep one.
 		float overhead = smoothstep(0.0, 0.35, v.y);

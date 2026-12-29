@@ -137,6 +137,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Sky (sixth pass) | a few large fair-weather cumulus with open blue between and a bank of cumulus heads along a pale horizon (observed) | |
 | Banks (sixth pass) | grassy banks and cuttings beside the roads in stretches, about 1.3 m high in the polder and 3.2 m in the hills (observed) | |
 | Roadside (sixth pass) | | clipped flat-topped hedgerows on the Downs and in the hills, with gate gaps and overgrown stretches (observed) |
+| Light (sixth pass) | shade a warmer, lighter violet-grey (observed) | |
 | Roads | darker warm asphalt (about #55 to #5E in the sun) with roller streaks, crisp white edge lines and a dark edge, red cycle lanes, grey setts, red-brown klinkers that stay terracotta in a low sun, pale gravel | concrete kerbs, clay footpaths, grass over the tarmac's edge |
 
 ### Training in the world

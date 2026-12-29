@@ -146,7 +146,7 @@ static func vignette(parent: Node) -> void:
 
 ## How the atmosphere's exposure, ambient and sun scale: a harder sun, deeper shade.
 const EXPOSURE := 0.48
-const AMBIENT := 0.8
+const AMBIENT := 0.88
 const SUN := 1.0
 ## Sunlight warmed past the air's own reddening, strongest high in the day, against the sky's cool fill: warm light,
 ## cool shade.

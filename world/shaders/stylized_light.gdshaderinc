@@ -13,7 +13,7 @@
 #endif
 
 #ifndef SHADOW_TAKE
-#define SHADOW_TAKE vec3(0.046, 0.042, 0.035)
+#define SHADOW_TAKE vec3(0.02, 0.026, 0.034)
 #endif
 
 float stylized_ramp(float ndl) {
