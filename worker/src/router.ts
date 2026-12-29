@@ -12,6 +12,7 @@ import {
   providerActivities,
   providerConfig,
   pushWorkouts,
+  syncCalendar,
   webhook,
 } from "./providers/routes";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
@@ -44,6 +45,7 @@ const ROUTES: Route[] = [
   { method: "DELETE", pattern: /^\/v1\/providers\/([a-z]+)$/, handler: disconnectProvider, auth: true },
   { method: "GET", pattern: /^\/v1\/providers\/([a-z]+)\/activities$/, handler: providerActivities, auth: true },
   { method: "POST", pattern: /^\/v1\/providers\/([a-z]+)\/workouts$/, handler: pushWorkouts, auth: true },
+  { method: "PUT", pattern: /^\/v1\/providers\/([a-z]+)\/calendar$/, handler: syncCalendar, auth: true },
   { method: "GET", pattern: /^\/oauth\/([a-z]+)\/callback$/, handler: callback, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },
   { method: "POST", pattern: /^\/webhooks\/([a-z]+)$/, handler: webhook, auth: false, ipLimit: HOOKS },

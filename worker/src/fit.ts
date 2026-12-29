@@ -1,5 +1,6 @@
 import type { Ctx } from "./context";
 import { HttpError, json } from "./http";
+import { forwardRide } from "./providers/routes";
 
 export const MAX_FIT_BYTES = 25 * 1024 * 1024;
 const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
@@ -22,7 +23,7 @@ export async function putFit(ctx: Ctx): Promise<Response> {
   await ctx.env.DB.prepare("UPDATE completed_workouts SET fit_key = ? WHERE user_id = ? AND id = ?")
     .bind(key, ctx.userId, activityId)
     .run();
-  return json({ key });
+  return json({ key, uploads: await forwardRide(ctx, activityId, body) });
 }
 
 export async function getFit(ctx: Ctx): Promise<Response> {

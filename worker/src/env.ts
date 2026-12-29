@@ -19,6 +19,8 @@ export interface Env {
   ZWIFT_CLIENT_SECRET?: string;
   ZWIFT_WEBHOOK_SECRET?: string;
   ZWIFT_API_BASE?: string;
+  INTERVALS_CLIENT_ID?: string;
+  INTERVALS_CLIENT_SECRET?: string;
 }
 
 /** `pk_(test|live)_<base64("<host>$")>` → `https://<host>`. */

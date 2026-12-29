@@ -69,6 +69,8 @@ export function makeService(overrides: Partial<Env> = {}) {
     ZWIFT_CLIENT_SECRET: "zwift-secret",
     ZWIFT_WEBHOOK_SECRET: "zwift-hook",
     ZWIFT_API_BASE: "https://zwift.test",
+    INTERVALS_CLIENT_ID: "icu-id",
+    INTERVALS_CLIENT_SECRET: "icu-secret",
     ...overrides,
   };
   const pending: Promise<unknown>[] = [];

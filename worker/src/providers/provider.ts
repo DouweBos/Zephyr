@@ -2,11 +2,18 @@ import type { Activity, PlannedWorkout, WorkoutResult } from "../activity";
 import type { WaitUntil } from "../context";
 import type { Env } from "../env";
 import { garmin } from "./garmin";
+import { intervals } from "./intervals";
 import { strava } from "./strava";
 import { zwift } from "./zwift";
 
-export type ProviderId = "strava" | "garmin" | "zwift";
-export type Capability = "activities" | "workouts" | "webhooks";
+export type ProviderId = "strava" | "garmin" | "zwift" | "intervals";
+export type Capability = "activities" | "workouts" | "webhooks" | "uploads" | "calendar";
+
+/** Inclusive `YYYY-MM-DD` days a calendar sync owns. */
+export interface CalendarWindow {
+  from: string;
+  to: string;
+}
 
 /** Stored in KV at `tokens:<provider>:<userId>`. `expiresAt` is epoch ms. */
 export interface TokenSet {
@@ -36,9 +43,13 @@ export interface Provider {
   fetchActivities?(env: Env, token: TokenSet, after: number, userId: string): Promise<Activity[]>;
   pushWorkouts?(env: Env, token: TokenSet, workouts: PlannedWorkout[]): Promise<WorkoutResult[]>;
   webhook?(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response>;
+  /** Makes Zephyr's planned workouts in `window` exactly `workouts`, leaving the rider's own entries alone. */
+  syncCalendar?(env: Env, token: TokenSet, window: CalendarWindow, workouts: PlannedWorkout[]): Promise<{ results: WorkoutResult[]; removed: number }>;
+  /** Sends a finished Zephyr ride's FIT; `permanent` when the provider refused it for good, so it isn't retried. */
+  uploadRide?(env: Env, token: TokenSet, activityId: string, fit: ArrayBuffer): Promise<{ externalId: string | null; permanent: boolean }>;
 }
 
-export const PROVIDERS: Provider[] = [strava, garmin, zwift];
+export const PROVIDERS: Provider[] = [strava, garmin, zwift, intervals];
 
 export function providerById(id: string): Provider | undefined {
   return PROVIDERS.find((p) => p.id === id);

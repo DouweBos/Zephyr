@@ -9,6 +9,8 @@ GARMIN_CLIENT_SECRET=
 ZWIFT_CLIENT_SECRET=
 # Shared secret Zwift signs webhook bodies with (x-zwift-signature, HMAC-SHA256 hex).
 ZWIFT_WEBHOOK_SECRET=
+# intervals.icu OAuth app client secret (intervals.icu/settings/apps, after the app is approved).
+INTERVALS_CLIENT_SECRET=
 # Local only: trust this issuer + inline JWKS instead of Clerk when serving on localhost.
 ZEPHYR_DEV_ISSUER=
 ZEPHYR_DEV_JWKS=

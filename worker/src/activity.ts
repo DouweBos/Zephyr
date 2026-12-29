@@ -1,6 +1,6 @@
 import { HttpError, isRecord } from "./http";
 
-export type ActivitySource = "strava" | "garmin" | "zwift" | "zephyr" | "manual";
+export type ActivitySource = "strava" | "garmin" | "zwift" | "intervals" | "zephyr" | "manual";
 export type Sport = "ride" | "virtualRide" | "strength" | "other";
 
 export interface Streams {

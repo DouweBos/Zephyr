@@ -9,7 +9,7 @@ describe("FIT storage", () => {
     const bytes = new Uint8Array([14, 16, 1, 2, 3, 4]);
     const put = await svc.call("PUT", "/v1/fit/act-1", { token, raw: bytes });
     expect(put.status).toBe(200);
-    expect(put.json).toEqual({ key: "users/user_1/fit/act-1.fit" });
+    expect(put.json).toEqual({ key: "users/user_1/fit/act-1.fit", uploads: {} });
     const get = await svc.call("GET", "/v1/fit/act-1", { token });
     expect(get.status).toBe(200);
     expect(get.headers.get("content-type")).toBe("application/vnd.ant.fit");

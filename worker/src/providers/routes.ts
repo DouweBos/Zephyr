@@ -157,6 +157,49 @@ export async function pushWorkouts(ctx: Ctx): Promise<Response> {
   return json({ results: await p.pushWorkouts(ctx.env, token, workouts) });
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A calendar sync covers at most this many days, so one call can't sweep a whole season. */
+export const MAX_CALENDAR_DAYS = 31;
+
+export async function syncCalendar(ctx: Ctx): Promise<Response> {
+  const p = provider(ctx);
+  if (!p.syncCalendar) throw new HttpError("not_found");
+  const body = await readJson(ctx.request);
+  const workouts = parsePlannedWorkouts(body);
+  const { from, to } = body as { from?: unknown; to?: unknown };
+  if (typeof from !== "string" || typeof to !== "string" || !DAY.test(from) || !DAY.test(to)) throw new HttpError("bad_request");
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  if (!(days >= 0 && days <= MAX_CALENDAR_DAYS)) throw new HttpError("bad_request");
+  if (workouts.some((w) => w.date < from || w.date > to)) throw new HttpError("bad_request");
+  const token = await connectedToken(ctx, p);
+  return json(await p.syncCalendar(ctx.env, token, { from, to }, workouts));
+}
+
+/**
+ * Hands a stored FIT to every connected provider that takes finished rides. Throws (so the app keeps the file and
+ * retries) only when a provider might take it later; a refusal for good is logged and passed over.
+ */
+export async function forwardRide(ctx: Ctx, activityId: string, fit: ArrayBuffer): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  let retry = false;
+  for (const p of PROVIDERS) {
+    if (!p.uploadRide) continue;
+    const token = await getTokens(ctx.env, p.id, ctx.userId);
+    if (!token) continue;
+    try {
+      const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit);
+      if (permanent) console.warn(`${p.id} refused ride ${activityId}`);
+      out[p.id] = permanent ? "rejected" : "sent";
+    } catch (err) {
+      console.warn(`${p.id} ride upload`, err);
+      out[p.id] = "failed";
+      retry = true;
+    }
+  }
+  if (retry) throw new HttpError("provider_error", "ride upload failed");
+  return out;
+}
+
 export async function webhook(ctx: Ctx): Promise<Response> {
   const p = provider(ctx);
   if (!p.webhook) throw new HttpError("not_found");
