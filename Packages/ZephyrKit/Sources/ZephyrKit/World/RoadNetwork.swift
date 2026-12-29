@@ -43,6 +43,18 @@ nonisolated public struct Road: Hashable, Sendable, Identifiable {
 
   /// Whether `metres` from `from` is on a bridge.
   public func isBridge(at metres: Double) -> Bool { bridges.contains { $0.contains(metres) } }
+
+  /// Whether a polder road's fietspad runs beside it at `metres`: on its own asphalt, not through a village's paving.
+  public func hasPath(at metres: Double) -> Bool {
+    guard roadClass == .polder else { return false }
+    let surface = surface(at: metres)
+    return surface == .asphalt || surface == .worn
+  }
+
+  /// How much further out the verge begins on `side` (positive right) at `metres`, for the fietspad there.
+  public func pathVergeM(at metres: Double, side: Double) -> Double {
+    side > 0 && hasPath(at: metres) ? RoadClass.polderPathVergeM : 0
+  }
 }
 
 /// One way along a road.

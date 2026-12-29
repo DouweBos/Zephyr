@@ -73,7 +73,8 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
   - lane: about 4 m with no centre line between grass verges, hedgerows and dry-stone walls (three courses of flat, uneven grey stones laid breaking joint, each face lit flat so they read as split rock) in stretches of a few hundred metres. Hedgerow shrubs, roadside shrubs and boulders stand far enough back for their spread to stay off the tarmac and its verge, at least half a metre clear of a lane's edge. (observed)
   - pass: 5.8 m, edge lines and a dashed centre line, a gravel shoulder that fades into the earth beside it, stone parapets (timber rails lower down) on the drop side and round the outside of every hairpin, rock breaking through the cut above, red and white snow poles above 600 m (1500 m on the classic climbs).
   - coast road: 6.6 m with edge lines and a low whitewashed wall on the sea side.
-  - dyke: a single lane on the crest, grass falling away to the polder.
+  - dyke: 5.8 m on the crest with a red fietsstrook about 1.45 m wide inside each edge behind a dashed line, grass falling away to a ditch at its foot.
+  - polder road: a country road with a 2.5 m two-way red fietspad on its right beyond a 2.5 m grass verge (Sluice Road).
 - **Downs, Vineyards and lanes:** winding, bends of 60–180 m radius with a little seeded wander.
 - **Coast and river roads:** following the coast or the river at a set distance in long sweeping bends.
 - **Pinewood:** narrow gravel tracks, 4.2 m wide, winding through the trees.

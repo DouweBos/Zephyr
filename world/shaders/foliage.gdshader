@@ -165,7 +165,8 @@ void fragment() {
 		// Cards seen edge-on smear into streaks: they thin away, and the cards behind them that face the eye show.
 		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
 		// A poplar's column takes only cards facing the eye, or its edge-on ones streak across it.
-		a *= column.x > 0.0 ? smoothstep(0.3, 0.6, facing) : smoothstep(0.1, 0.4, facing);
+		// A hedge's cards keep more of themselves edge on: they're small and packed, and thinning them bares its core.
+		a *= column.x > 0.0 ? smoothstep(0.3, 0.6, facing) : (box.x > 0.0 ? smoothstep(0.0, 0.2, facing) : smoothstep(0.1, 0.4, facing));
 	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;

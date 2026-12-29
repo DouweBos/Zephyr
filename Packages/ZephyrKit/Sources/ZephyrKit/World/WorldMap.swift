@@ -25,11 +25,13 @@ nonisolated public struct RoadHit: Sendable {
   public var bridge = false
   /// Metres along the road from its `from` end to the nearest point.
   public var alongM = 0.0
+  /// How much further out the verge begins here for a fietspad beside the road (a polder road's right side).
+  public var pathVergeM = 0.0
 
   /// Distance from the centre line as it would be beside a main road with the same verge, so verge, bank and scenery
   /// rules made for main roads fit lanes, tracks and the boardwalk too.
   public var roadsideM: Double {
-    distanceM - surface.vergeM(halfWidth: halfWidth) + RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
+    distanceM - surface.vergeM(halfWidth: halfWidth) - pathVergeM + RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
   }
 }
 
@@ -132,7 +134,8 @@ nonisolated public final class WorldMap: Sendable {
         let side = ex * (y - a.y) - ey * (x - a.x) < 0 ? 1.0 : -1.0
         best = RoadHit(distanceM: distance, elevationM: a.elevationM + (b.elevationM - a.elevationM) * t, side: side,
                        heading: atan2(ey, ex), road: ref.road, halfWidth: roads[ref.road].halfWidth(at: along),
-                       surface: roads[ref.road].surface(at: along), bridge: roads[ref.road].isBridge(at: along), alongM: along)
+                       surface: roads[ref.road].surface(at: along), bridge: roads[ref.road].isBridge(at: along), alongM: along,
+                       pathVergeM: roads[ref.road].pathVergeM(at: along, side: side))
       }
     }
     return best

@@ -128,7 +128,7 @@ nonisolated enum IslandRenderer {
   static func roadStyle(_ c: RoadClass) -> (CGColor, CGFloat) {
     switch c {
     case .boulevard: (CGColor(red: 0.25, green: 0.25, blue: 0.27, alpha: 1), 2.4)
-    case .country: (CGColor(red: 0.35, green: 0.33, blue: 0.30, alpha: 1), 2)
+    case .country, .polder: (CGColor(red: 0.35, green: 0.33, blue: 0.30, alpha: 1), 2)
     case .lane: (CGColor(red: 0.40, green: 0.30, blue: 0.18, alpha: 1), 1.4)
     case .pass: (CGColor(red: 0.55, green: 0.24, blue: 0.16, alpha: 1), 2)
     case .coast: (CGColor(red: 0.20, green: 0.30, blue: 0.45, alpha: 1), 2)

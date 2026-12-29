@@ -2,7 +2,7 @@
 // planks are drawn, not photographed: each stone its own shade and a pillowed bump, the joints fading out before
 // they're small enough to shimmer. Same packed UVs: UV.x metres across (signed) plus 20 per surface (0 asphalt, 1 rough
 // asphalt, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) and 160 per road class (0 boulevard, 1 country road, 2 lane, 3
-// pass, 4 coast road, 5 dyke); UV.y metres along.
+// pass, 4 coast road, 5 dyke, 6 polder road); UV.y metres along.
 shader_type spatial;
 
 uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -68,8 +68,8 @@ void fragment() {
 	int cls = int(floor((surface + 0.5) / 8.0));
 	bool lane_road = cls != 0;
 	int kind = int(mod(surface, 8.0) + 0.5);
-	float hw = cls == 0 ? 4.6 : cls == 1 ? 3.0 : cls == 2 ? 2.1 : cls == 3 ? 2.9 : cls == 4 ? 3.3 : 1.9;
-	bool kerbed = cls == 0 ? (kind != 3 && kind != 5) : (cls == 1 && (kind == 2 || kind == 4));
+	float hw = cls == 0 ? 4.6 : cls == 1 ? 3.0 : cls == 2 ? 2.1 : cls == 3 ? 2.9 : cls == 4 ? 3.3 : cls == 5 ? 2.9 : 3.0;
+	bool kerbed = cls == 0 ? (kind != 3 && kind != 5) : ((cls == 1 || cls == 6) && (kind == 2 || kind == 4));
 	float across = abs(x), along = UV.y;
 	vec2 rp = vec2(x, along);
 	float dist = length(VERTEX);
@@ -172,8 +172,18 @@ void fragment() {
 		float lined = cls == 3 || cls == 4 ? 1.0 : 0.0;
 		float centre = smoothstep(0.07, 0.055, across) * step(fract(along / (cls == 1 ? 6.0 : 9.0)), cls == 1 ? 0.3 : 0.45)
 			* (cls == 1 ? 0.5 + 0.3 * wear : lined * (0.85 + 0.15 * wear));
-		// A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge.
+		// A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge; a polder road's dashed
+		// (3 m on, 3 m off) and no centre line, as Dutch 60 km/h roads are marked; none beside a dyke's red strips.
 		float edge_line = smoothstep(hw - 0.29, hw - 0.27, across) * smoothstep(hw - 0.16, hw - 0.18, across) * (0.9 + 0.1 * wear);
+		edge_line *= cls == 5 ? 0.0 : (cls == 6 ? step(fract(along / 6.0), 0.5) : 1.0);
+		if (cls == 5) {
+			// A dyke's red cycle strips (fietsstroken) from 1.45 m out to the edge, split from the grey middle by a
+			// short dashed line, 1 m on and 1 m off.
+			float strip = smoothstep(1.44, 1.48, across);
+			albedo = mix(albedo, lane_red * mix(0.92, 1.04, noise(rp * 0.3)) * (0.96 + 0.08 * stretch), strip);
+			float dash = smoothstep(1.34, 1.36, across) * smoothstep(1.46, 1.44, across) * step(fract(along / 2.0), 0.5);
+			edge_line = max(edge_line, dash * (0.85 + 0.15 * wear));
+		}
 		albedo = mix(albedo, line_color, max(centre, edge_line));
 		rough = mix(rough, 0.6, max(centre, edge_line));
 		// The tarmac's last few centimetres darker, loose grit just inside it.
@@ -202,6 +212,19 @@ void fragment() {
 		albedo = mix(albedo, verge, grass);
 		nmap = mix(nmap, normalize(vec3(tilt * 0.6, 1.0)) * 0.5 + 0.5, grass);
 		rough = mix(rough, 0.95, grass);
+		if (cls == 6 && x > 5.2) {
+			// A polder road's two-way fietspad on its right, 5.5 to 8 m out: red asphalt, a darker worn edge and the
+			// verge's grass creeping over it in runs.
+			float into = min(x - 5.5, 8.0 - x);
+			float prun = noise(vec2(along / 3.5, x > 6.75 ? 7.0 : 5.0));
+			float creep = 0.18 * smoothstep(0.5, 0.9, prun) + 0.05 * blade - 0.02;
+			float on_path = smoothstep(-creep - aa, -creep + aa, into);
+			vec3 red = lane_red * 0.9 * mix(0.9, 1.04, noise(rp * 0.3)) * (0.95 + 0.1 * stretch + 0.05 * (noise(rp * 4.0) - 0.5));
+			red *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.12, into));
+			albedo = mix(albedo, red, on_path);
+			nmap = mix(nmap, mix(flat_n, texture(asphalt_normal, rp / 3.5).rgb, close * 0.3), on_path);
+			rough = mix(rough, 0.85, on_path);
+		}
 	} else if (paved) {
 		// Red cycle lanes, flat through; crisp edge lines and a dashed centre.
 		float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);

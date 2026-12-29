@@ -15,9 +15,14 @@ nonisolated struct TileKey: Hashable, Sendable {
     let x: Int
     let y: Int
 
-    /// Level 0 and 1 share 256 m tiles at 4 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m.
+    /// Level 0 and 1 share 256 m tiles at 2 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m. Level 0's
+    /// 2 m holds a roadside bank's steep face, which a 4 m lattice smoothed into a gentle rise; away from the roads it
+    /// is drawn at 4 m (`fineReachM`).
     static let sizes: [Double] = [256, 256, 1024, 4096]
-    static let cells = [64, 16, 16, 16]
+    static let cells = [128, 16, 16, 16]
+
+    /// How near a road level 0's ground keeps its 2 m triangles; past it, 4 m ones, which is all the slopes there need.
+    static let fineReachM = 18.0
 
     var size: Double { Self.sizes[level] }
     var step: Double { size / Double(Self.cells[level]) }
@@ -124,6 +129,7 @@ nonisolated enum TerrainTiles {
         let n = cells + 1
         var heights = [Double](repeating: 0, count: n * n)
         var uvs = [SIMD2<Float>](repeating: .zero, count: n * n)
+        var near = [Bool](repeating: false, count: n * n)
         for j in 0..<n {
             for i in 0..<n {
                 let x = key.minX + Double(i) * step, y = key.minY + Double(j) * step
@@ -135,8 +141,10 @@ nonisolated enum TerrainTiles {
                 // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.
                 if key.level < 2, Scenery.inGlade(x: x, y: y) { roadside = min(roadside, 13.5) }
                 uvs[j * n + i] = SIMD2(Float((cover.forest * 9).rounded() * 100 + roadside), cover.packed)
+                near[j * n + i] = (ground.road?.roadsideM ?? 99) < TileKey.fineReachM
             }
         }
+        let coarse = key.level == 0 ? coarseBlocks(cells: cells, near: near, heights: &heights) : []
         func normal(_ i: Int, _ j: Int) -> SIMD3<Float> {
             let l = heights[j * n + max(0, i - 1)], r = heights[j * n + min(n - 1, i + 1)]
             let d = heights[max(0, j - 1) * n + i], u = heights[min(n - 1, j + 1) * n + i]
@@ -152,6 +160,13 @@ nonisolated enum TerrainTiles {
         }
         for j in 0..<cells {
             for i in 0..<cells {
+                if !coarse.isEmpty, coarse[(j / 2) * (cells / 2) + i / 2] {
+                    guard i % 2 == 0, j % 2 == 0 else { continue }
+                    let a = UInt32(j * n + i), b = a + 2, c = a + 2 * UInt32(n) + 2, d = a + 2 * UInt32(n)
+                    mesh.triangle(a, b, c)
+                    mesh.triangle(a, c, d)
+                    continue
+                }
                 let a = UInt32(j * n + i), b = a + 1, c = a + UInt32(n) + 1, d = a + UInt32(n)
                 mesh.triangle(a, b, c)
                 mesh.triangle(a, c, d)
@@ -180,6 +195,32 @@ nonisolated enum TerrainTiles {
             }
         }
         return mesh
+    }
+
+    /// Which 4 m blocks of a level 0 tile are far enough from every road to draw as two triangles. Their middle and edge
+    /// vertices are moved onto those triangles, so a finer neighbour meets them without a crack and Zephyr World's
+    /// ground cover, sampling the 2 m lattice, stands on the ground drawn.
+    static func coarseBlocks(cells: Int, near: [Bool], heights: inout [Double]) -> [Bool] {
+        let n = cells + 1, blocks = cells / 2
+        var coarse = [Bool](repeating: false, count: blocks * blocks)
+        for bj in 0..<blocks {
+            for bi in 0..<blocks {
+                let a = 2 * bj * n + 2 * bi
+                coarse[bj * blocks + bi] = !(0...2).contains { dj in (0...2).contains { di in near[a + dj * n + di] } }
+            }
+        }
+        for bj in 0..<blocks {
+            for bi in 0..<blocks where coarse[bj * blocks + bi] {
+                let a = 2 * bj * n + 2 * bi, b = a + 2, c = a + 2 * n + 2, d = a + 2 * n
+                // Triangles a-b-c and a-c-d: edge midpoints halve their edge, the middle halves the diagonal.
+                heights[a + 1] = (heights[a] + heights[b]) / 2
+                heights[d + 1] = (heights[d] + heights[c]) / 2
+                heights[a + n] = (heights[a] + heights[d]) / 2
+                heights[b + n] = (heights[b] + heights[c]) / 2
+                heights[a + n + 1] = (heights[a] + heights[c]) / 2
+            }
+        }
+        return coarse
     }
 
     /// The asphalt road's cross-section, for scenery that lines it.

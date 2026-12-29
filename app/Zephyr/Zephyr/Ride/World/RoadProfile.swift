@@ -48,8 +48,16 @@ nonisolated enum RoadProfile {
     /// A coast road: 6.6 m of tarmac, a gravel shoulder where the wall or rail stands.
     static let coast: [Column] = [(1.6, 0), (3.25, 0), (3.32, 0.02), (3.7, 0.05), (4.1, 0.1), (4.6, 0.18), (5.1, 0.25), (5.6, 0.3)]
 
-    /// A single lane on a dyke's crest, grass falling away either side.
-    static let dyke: [Column] = [(0.9, 0), (1.85, 0), (1.95, 0.03), (2.3, 0.1), (2.8, 0.2), (3.4, 0.32), (4.0, 0.45), (4.8, 0.6)]
+    /// A road on a dyke's crest, 5.8 m with a red strip along each edge, grass falling away either side.
+    static let dyke: [Column] = [(1.4, 0), (2.85, 0), (2.95, 0.03), (3.3, 0.1), (3.8, 0.2), (4.4, 0.32), (5.0, 0.45), (5.8, 0.6)]
+
+    /// A polder road's fietspad side: the carriageway, a grass verge sunk under the ground's turf, then the two-way path
+    /// standing a few centimetres proud of the grass, and its edge.
+    static let polderPath: [Column] = {
+        let path = RoadClass.polderPathM
+        return [(1.5, 0), (2.93, 0), (3.0, 0.02), (3.5, 0.3), (path.lowerBound - 0.3, 0.3), (path.lowerBound, 0.07),
+                (path.upperBound, 0.07), (path.upperBound + 0.4, 0.3)]
+    }()
 
     /// A gravel track 4.2 m wide, its loose edge slipping under the verge: no kerbs, no paint.
     static let gravel: [Column] = [(0.7, 0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3),
@@ -64,19 +72,25 @@ nonisolated enum RoadProfile {
     static let boardwalkEdge = 2.3
 
     static func right(_ surface: RoadSurface, roadClass: RoadClass = .boulevard) -> [Column] {
+        if roadClass == .polder, surface == .asphalt || surface == .worn { return polderPath }
+        return left(surface, roadClass: roadClass)
+    }
+
+    /// The left half, mirrored: as the right but for a polder road's fietspad, which runs on its right only.
+    static func left(_ surface: RoadSurface, roadClass: RoadClass = .boulevard) -> [Column] {
         switch surface {
         case .gravel: gravel
         case .boardwalk: boardwalk
         case .asphalt, .worn: tarmac(roadClass)
-        case .bricks: roadClass == .boulevard ? paved : roadClass == .country ? laneKerbed : narrowSetts
-        case .cobbles: roadClass == .boulevard ? cobbled : roadClass == .country ? laneKerbed : narrowSetts
+        case .bricks: roadClass == .boulevard ? paved : roadClass == .country || roadClass == .polder ? laneKerbed : narrowSetts
+        case .cobbles: roadClass == .boulevard ? cobbled : roadClass == .country || roadClass == .polder ? laneKerbed : narrowSetts
         }
     }
 
     private static func tarmac(_ roadClass: RoadClass) -> [Column] {
         switch roadClass {
         case .boulevard: paved
-        case .country: lanePaved
+        case .country, .polder: lanePaved
         case .lane: narrowLane
         case .pass: pass
         case .coast: coast
@@ -86,8 +100,8 @@ nonisolated enum RoadProfile {
 
     /// The whole cross-section, left edge to right edge through the centre.
     static func across(_ surface: RoadSurface, roadClass: RoadClass = .boulevard) -> [Column] {
-        let right = right(surface, roadClass: roadClass)
-        return right.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right
+        let left = left(surface, roadClass: roadClass)
+        return left.reversed().map { (-$0.offset, $0.drop) } + [(0, 0)] + right(surface, roadClass: roadClass)
     }
 
     /// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street.
@@ -109,7 +123,7 @@ nonisolated enum RoadProfile {
 
     /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface and 160 per class.
     static func packedU(offset: Double, surface: RoadSurface, roadClass: RoadClass = .boulevard) -> Float {
-        Float(max(-7.2, min(7.2, offset)) + 20 * Double(Int(surface.rawValue) + 8 * roadClass.index))
+        Float(max(-9.5, min(9.5, offset)) + 20 * Double(Int(surface.rawValue) + 8 * roadClass.index))
     }
 
     struct Packed {

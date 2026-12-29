@@ -43,6 +43,7 @@ enum WorldViews {
         View("sprint", "harbour-crit", 560, .chase),
         View("seven-mills", "mills-and-marsh", 7000, .chase),
         View("windmill-corner", "polder-loop", 11_700, .chase),
+        View("polder-path", "polder-ring", 4000, .chase),
         View("north-bay-street", "the-long-road", 120, .side),
         View("sprint-board", "harbour-crit", 680, .chase),
         View("mills-sprint", "polder-loop", 9550, .chase),

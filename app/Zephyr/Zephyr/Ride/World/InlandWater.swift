@@ -80,7 +80,7 @@ nonisolated extension TerrainTiles {
     static func roadsideDitches(_ key: TileKey, map: WorldMap, into mesh: inout WorldMesh) {
         struct Bed { let x: Double, y: Double, h: Double, nx: Double, ny: Double }
         let half = 0.75
-        for road in map.roads where road.roadClass != .dyke {
+        for road in map.roads {
             let s = road.samples
             guard s.count > 2, s.contains(where: { $0.x > key.minX - 20 && $0.x < key.minX + key.size + 20
                 && $0.y > key.minY - 20 && $0.y < key.minY + key.size + 20 }) else { continue }
@@ -92,7 +92,7 @@ nonisolated extension TerrainTiles {
                     // The right-hand normal, then out to the ditch's middle on this side.
                     let nx = dy / l * side, ny = -dx / l * side
                     let out = WorldMap.ditchMiddleM - RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
-                        + road.surface(at: metres).vergeM(halfWidth: road.halfWidth(at: metres))
+                        + road.surface(at: metres).vergeM(halfWidth: road.halfWidth(at: metres)) + road.pathVergeM(at: metres, side: side)
                     let x = s[i].x + nx * out, y = s[i].y + ny * out
                     let inside = x >= key.minX && x < key.minX + key.size && y >= key.minY && y < key.minY + key.size
                     guard inside || last != nil, map.roadsideDitch(x: x, y: y) > 0.6,

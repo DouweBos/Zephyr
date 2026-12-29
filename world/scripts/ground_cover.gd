@@ -25,7 +25,7 @@ const HEDGE_RADIUS := 200.0
 const TREE_LINE_BAND := Vector2(10.5, 13.5)
 const TREE_LINE_RADIUS := 360.0
 ## Level 0 and level 1 tiles: their size and the cells Zephyr sends; each tile's own count is read from its mesh.
-const LEVELS := [[256.0, 64], [256.0, 16]]
+const LEVELS := [[256.0, 128], [256.0, 16]]
 enum Row { MEADOW, TALL, FLOWERS, VERGE, REED }
 
 var ground := [{}, {}]
@@ -185,15 +185,20 @@ static func _tarmac(packing: float, u: float) -> bool:
 ## Metres from a road point to its hard surface's edge, negative on it (-1 for a road that's hard all across).
 static func _edge(packing: float, u: float) -> float:
 	var surface := floorf((packing + 10.0) / 20.0)
-	var across := absf(u - 20.0 * surface)
+	var x := u - 20.0 * surface
+	var across := absf(x)
 	var cls := int(floorf((surface + 0.5) / 8.0))
 	var kind := int(fposmod(surface, 8.0) + 0.5)
-	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][clampi(cls, 0, 5)]
-	if cls == 0 or kind == 5 or (cls == 1 and (kind == 2 or kind == 4)):
+	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0][clampi(cls, 0, 6)]
+	if cls == 0 or kind == 5 or ((cls == 1 or cls == 6) and (kind == 2 or kind == 4)):
 		return -1.0
 	if kind == 3:
 		return across - 2.4
-	return across - hw - (1.1 if cls == 3 or cls == 4 else 0.04)
+	var edge := across - hw - (1.1 if cls == 3 or cls == 4 else 0.04)
+	# A polder road's fietspad, 5.5 to 8 m to its right (RoadClass.polderPathM), is hard too.
+	if cls == 6 and x > 0.0:
+		edge = minf(edge, maxf(5.5 - x, x - 8.0))
+	return edge
 
 
 ## Metres from x, z to the road's hard surface edge (negative on it), interpolated between cells; 1 off the road.
@@ -865,8 +870,9 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator, edge := false, samp
 	var uv: Vector2 = s[2]
 	var normal: Vector3 = s[1]
 	var roadside := fmod(uv.x, 100.0)
-	# Beaches lie below 3 m, but polders are fields down to their ditches. A roadside bank is grassed up its steeper face.
-	var steepest := 0.66 if roadside < 26.0 and uv.y >= 0.0 else 0.8
+	# Beaches lie below 3 m, but polders are fields down to their ditches. A roadside bank is grassed up its steeper face,
+	# and up a sunken lane's close wall to about 63 degrees.
+	var steepest := (0.45 if roadside < 16.0 else 0.66) if roadside < 26.0 and uv.y >= 0.0 else 0.8
 	if (not edge and roadside < 7.35 + rng.randf() * 0.5) or normal.y < steepest or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
 	# A sea cliff's face is bare rock (the terrain shader's sea_cliff), only its brink turfed.

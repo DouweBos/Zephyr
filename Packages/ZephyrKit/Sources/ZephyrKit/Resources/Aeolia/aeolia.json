@@ -293,7 +293,7 @@
       "reach": 6
     },
     {
-      "name": "Sluice Road", "class": "country",
+      "name": "Sluice Road", "class": "polder",
       "from": "polder-cross",
       "to": "sea-sluice",
       "path": [[-8.3, -5.0, 26]],
