@@ -27,6 +27,7 @@ swift build && swift test                              # ZephyrKit, from the rep
 swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves clerk-ios)
 npx tsx scripts/check-specs.ts                         # specs, from the repository root
 npm install && npm test && npm run typecheck           # the TypeScript workspace (api, engine, backend, web), from the root
+scripts/write-goldens.sh [SuiteName]                   # rewrites engine/test/golden/ from ZephyrKit (TZ=Europe/Amsterdam), for the engine's parity tests
 npm run build:web                                      # the landing page and /app into web/dist
 npm run dev:backend                                    # the Worker with the site on :8787 (builds web/ first)
 npm run dev:web                                        # Vite on :5173, /api proxied to :8787

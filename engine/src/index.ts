@@ -1,14 +1,29 @@
 // The training engine: pure functions, ported from ZephyrKit spec by spec (spec/engine/). No clock, no I/O.
 import catalogJson from "../catalog/catalog.json";
+import type { Catalog } from "./core/models";
+import { Library } from "./library/library";
 
 /** Recorded on every plan revision, so a bug report can name the engine that made it. */
-export const ENGINE_VERSION = "0.0.0";
-
-export interface Catalog {
-  version: string;
-  workouts: unknown[];
-  exercises: unknown[];
-  strengthSessions: unknown[];
-}
+export const ENGINE_VERSION = "0.1.0";
 
 export const catalog: Catalog = catalogJson as Catalog;
+
+let shared: Library | undefined;
+
+/** The library built from the bundled catalog; build a fresh one (`new Library(catalog)`) to register a rider's own workouts. */
+export function bundledLibrary(): Library {
+  shared ??= new Library(catalog);
+  return shared;
+}
+
+export * from "./core/calendar";
+export * from "./core/context";
+export * from "./core/models";
+export * from "./library/blocks";
+export * from "./library/breakdown";
+export * from "./library/classify";
+export * from "./library/library";
+export * from "./library/notation";
+export * from "./library/strength";
+export * from "./library/workout";
+export * from "./metrics/zones";
