@@ -81,6 +81,7 @@ final class AppSession {
     /// The Mac's ride on the iPhone's lock screen and Dynamic Island.
     @ObservationIgnored let companionActivity = CompanionActivity()
     var showsRideRemote = false
+    @ObservationIgnored var macIsAwake = true
     /// The Mac's ride the companion last came up for, so closing it keeps it closed for that ride.
     @ObservationIgnored var companionRideShown: String?
     private(set) var strength: StrengthSessionTarget?
@@ -107,6 +108,7 @@ final class AppSession {
         return made
     }
     @ObservationIgnored private var assistantStorage: AssistantController?
+    var madeAssistant: AssistantController? { assistantStorage }
 
     /// Another rider takes the Mac: this rider's chats stop and their tool server closes.
     func stopAssistant() {
@@ -364,6 +366,7 @@ final class AppSession {
             showsOnboarding = false
             if !AppTab.tabs(signedIn: false).contains(selectedTab) { selectedTab = .samplePlans }
         }
+        updateRideRemoteHosting()
     }
 
     /// Start from a sample plan: sign in first if needed, then onboarding with its focus and hours.

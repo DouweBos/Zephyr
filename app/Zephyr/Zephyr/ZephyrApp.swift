@@ -75,6 +75,15 @@ struct ZephyrApp: App {
                 if phase == .active { app.findRideRemote() } else if phase == .background { app.rideRemoteWentToBackground() }
                 #endif
             }
+            #if os(macOS)
+            // Asleep, the Mac stops advertising the companion's link; awake again, the rider's phone finds it.
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in
+                app.macAwakeChanged(false)
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+                app.macAwakeChanged(true)
+            }
+            #endif
     }
 
     private var colorScheme: ColorScheme? {

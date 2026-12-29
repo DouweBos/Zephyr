@@ -3,7 +3,6 @@
 //
 // The list `@` opens above the composer: sessions, workouts, rides and routes matching what's typed after it.
 
-#if os(macOS)
 import SwiftUI
 import ZephyrKit
 
@@ -60,4 +59,3 @@ struct MentionPicker: View {
         .padding()
         .background(Theme.background)
 }
-#endif

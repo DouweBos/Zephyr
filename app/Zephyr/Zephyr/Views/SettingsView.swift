@@ -49,6 +49,8 @@ struct SettingsView: View {
                         NavigationLink { SamplePlansContent() } label: {
                             Label("Sample plans", systemImage: AppTab.samplePlans.symbol)
                         }
+                        Button { app.showPhoneAssistant() } label: { Label("Assistant", systemImage: "sparkles") }
+                            .accessibilityHint("Asks Claude through Zephyr on your Mac")
                     } }
                     if app.isSignedIn { Section("Zephyr Ride") {
                         NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }

@@ -1,7 +1,8 @@
 // Ride/Remote/AppSession+RideRemote.swift
 // Zephyr
 //
-// The iPhone remote's two ends: the Mac hosts while Zephyr Ride is on screen, the phone looks for it while in the foreground.
+// The iPhone companion's two ends: the Mac hosts while Zephyr is open, awake and signed in, the phone looks for it while
+// in the foreground.
 
 import Foundation
 import ZephyrKit
@@ -12,8 +13,37 @@ extension AppSession {
         rideRemoteHost.perform = { [weak self] command in self?.performRideRemote(command) }
         rideRemoteHost.setup = { [weak self] in self?.zephyrRide?.remoteSetup }
         rideRemoteHost.riderID = { [weak self] in self?.rider?.id }
-        rideRemoteHost.start()
+        #if os(macOS)
+        rideRemoteHost.assistant = { [weak self] request, phone in self?.handleAssistantRemote(request, from: phone) }
+        rideRemoteHost.assistantTick = { [weak self] in self?.madeAssistant?.remote.tick() }
+        rideRemoteHost.phoneLeft = { [weak self] phone in self?.madeAssistant?.remote.phoneLeft(phone) }
+        #endif
+        // The test host never advertises: its sessions come and go by the hundred.
+        if !LaunchOptions.hostsTests { rideRemoteHost.start() }
     }
+
+    /// The Mac advertises the companion's link whenever Zephyr is open, awake and signed in, ride or not, so the
+    /// iPhone's assistant reaches it too; with no ride it says idle.
+    var hostsRideRemote: Bool { isSignedIn && macIsAwake }
+
+    func updateRideRemoteHosting() {
+        #if os(macOS)
+        if hostsRideRemote { hostRideRemote() } else { stopHostingRideRemote() }
+        #endif
+    }
+
+    func macAwakeChanged(_ awake: Bool) {
+        macIsAwake = awake
+        updateRideRemoteHosting()
+    }
+
+    #if os(macOS)
+    func handleAssistantRemote(_ request: AssistantRemoteRequest, from phone: ObjectIdentifier) {
+        let relay = assistant.remote
+        relay.send = { [weak self] event, phone in self?.rideRemoteHost.sendAssistant(event, to: phone) }
+        relay.handle(request, from: phone)
+    }
+    #endif
 
     var rideRemoteMessage: RideRemoteMessage {
         guard let ride = zephyrRide else { return .idle }

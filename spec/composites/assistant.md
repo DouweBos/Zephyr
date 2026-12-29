@@ -130,9 +130,10 @@ Status: observed
 
 - [Mac] [iPhone] Given the companion's link, when the assistant crosses it, then its requests and transcript lines are small versioned messages beside the ride's, each fitting in one message, with links as zephyr:// URLs; an older peer skips them and keeps the ride. test `AssistantRemoteTests.swift#assistantMessagesCrossTheCompanionsLinkWithTheirLinks`, test `AssistantRemoteTests.swift#anOlderPhoneSkipsAssistantMessagesAndKeepsTheRide`, test `AssistantRemoteTests.swift#everyItemFitsInOneMessage`
 - [Mac] [iPhone] Given a phone, when it asks the Mac's assistant, then only a phone signed in to the Mac's active rider gets an answer; another rider's phone or one signed out gets "open as someone else" and nothing of the chats or plan. test `AssistantRemoteTests.swift#onlyAPhoneSignedInAsTheMacsRiderReachesTheAssistant` (confirmed by Douwe, 2026-12-29)
-- [Mac] Given Zephyr open and a rider signed in, when the Mac is awake, then it advertises the companion's service with or without a ride open; when it sleeps it stops, and it advertises again on waking. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [iPhone] Given the Mac's assistant ready, when the rider asks, then the turn streams into the sheet as on the Mac, a plan change is the Mac's planner command with its Undo, and a destructive action waits for the rider's yes in their next message. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [iPhone] Given an answer linking sessions, workouts, rides or routes, when it shows on the phone, then the same reference cards sit under it and open where they live on the phone. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] Given Zephyr open and a rider signed in, when the Mac is awake, then it advertises the companion's service with or without a ride open; when it sleeps it stops, and it advertises again on waking. test `PhoneAssistantTests.swift#theMacAdvertisesWhileAwakeAndSignedInWithOrWithoutARide` (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given the Mac's assistant ready, when the rider asks, then the turn streams into the sheet as on the Mac, a plan change is the Mac's planner command with its Undo, and a destructive action waits for the rider's yes in their next message. test `PhoneAssistantTests.swift#aPhonesQuestionRunsOnTheMacAndStreamsBackAsTheMacDrawsIt`, test `PhoneAssistantTests.swift#aPlanChangeFromThePhoneIsTheMacsPlannerCommandWithItsUndo`, test `AssistantRemoteTests.swift#thePhoneKeepsTheOpenChatAsTheMacStreamsIt` (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given no Mac on the link, another rider's Mac, no Claude account or a link lost mid-turn, when the sheet shows, then it says why in the States table's words and the composer is off. preview `Phone assistant, no Mac`, preview `Phone assistant, another rider`, test `PhoneAssistantTests.swift#thePhoneSaysWhyTheMacCantAnswer`
+- [iPhone] Given an answer linking sessions, workouts, rides or routes, when it shows on the phone, then the same reference cards sit under it and open where they live on the phone. preview `Phone assistant`, test `PhoneAssistantTests.swift#thePhonesSheetRenders` (confirmed by Douwe, 2026-12-29)
 
 ### Cards, mentions and Ask Claude
 
@@ -182,7 +183,7 @@ Status: observed
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
 | Mac      | Leads          |       |
-| iPhone   | Missing        | Not built yet: the assistant sheet through the Mac and the Mac advertising while awake without a ride; the link's messages and access rule are in (decided 2026-12-29) |
+| iPhone   | Matches        | Through the Mac (decided 2026-12-29). The sheet's states are proved on the Mac's render of the shared view only; no iOS simulator snapshot |
 
 ## Open questions
 
@@ -193,5 +194,5 @@ None.
 - Mac: `app/Zephyr/Zephyr/Assistant/AssistantController.swift`, `app/Zephyr/Zephyr/Assistant/ClaudeLoginSession.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeAccountsSection.swift`, `app/Zephyr/Zephyr/Views/Assistant/ClaudeLoginSheet.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/ClaudeEnvironment.swift`, `scripts/fetch-claude.sh`
 - Tools: `app/Zephyr/Zephyr/Assistant/ZephyrTools.swift`, `app/Zephyr/Zephyr/Assistant/ZephyrToolCatalog.swift`, `app/Zephyr/Zephyr/Assistant/MCPServer.swift`, `app/Zephyr/Zephyr/Domain/AppSession+PlanCommands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Assistant/MCPDispatcher.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
 - Panel: `app/Zephyr/Zephyr/Assistant/AssistantViewModel.swift`, `app/Zephyr/Zephyr/Assistant/AssistantTabs.swift`, `app/Zephyr/Zephyr/Views/Assistant/AssistantPanel.swift`, `app/Zephyr/Zephyr/Views/Assistant/DockedPanelSplit.swift`, `app/Zephyr/Zephyr/Mocks/MockAssistantScript.swift`
-- iPhone through the Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Remote/AssistantRemote.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`
+- iPhone through the Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Remote/AssistantRemote.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/AssistantRemoteTranscript.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Remote/RideRemote.swift`, `app/Zephyr/Zephyr/Assistant/AssistantRemoteRelay.swift`, `app/Zephyr/Zephyr/Assistant/PhoneAssistant.swift`, `app/Zephyr/Zephyr/Views/Assistant/PhoneAssistantSheet.swift`, `app/Zephyr/Zephyr/Views/Assistant/PhoneAssistantTranscript.swift`
 - Cards and mentions: `app/Zephyr/Zephyr/Views/Assistant/AssistantReferenceCards.swift`, `app/Zephyr/Zephyr/Views/Assistant/MentionPicker.swift`, `app/Zephyr/Zephyr/Components/AskClaudeButton.swift`

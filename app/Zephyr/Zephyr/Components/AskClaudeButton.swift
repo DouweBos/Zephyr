@@ -1,8 +1,8 @@
 // Components/AskClaudeButton.swift
 // Zephyr
 //
-// "Ask Claude" on a screen's item: opens the docked assistant with the item mentioned. The Mac only; the iPhone has
-// no assistant, so the button isn't there.
+// "Ask Claude" on a screen's item: opens the assistant with the item mentioned, docked on the Mac and as a sheet
+// through the Mac on the iPhone.
 
 import SwiftUI
 import ZephyrKit
@@ -16,7 +16,6 @@ struct AskClaudeButton: View {
     var before: () -> Void = {}
 
     var body: some View {
-        #if os(macOS)
         if app.isSignedIn {
             Button {
                 before()
@@ -26,7 +25,6 @@ struct AskClaudeButton: View {
             }
             .help("Ask Claude about this in the assistant")
         }
-        #endif
     }
 }
 

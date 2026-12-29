@@ -67,8 +67,11 @@ struct RootView: View {
                            useAccount: { app.choosePlan(keepThisDevice: false) })
                 .interactiveDismissDisabled()
         }
-        #if os(macOS)
         .sheet(item: Binding(get: { app.openedLink }, set: { app.openedLink = $0 })) { OpenedLinkSheet(link: $0) }
+        #if os(iOS)
+        .sheet(isPresented: Binding(get: { app.rideRemoteClient.assistant.isShown }, set: { if !$0 { app.hidePhoneAssistant() } })) {
+            PhoneAssistantSheet(assistant: app.rideRemoteClient.assistant)
+        }
         #endif
         .workoutImport(Binding(get: { app.openedWorkoutFile }, set: { if $0 == nil { app.closeWorkoutFile() } }))
         .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }

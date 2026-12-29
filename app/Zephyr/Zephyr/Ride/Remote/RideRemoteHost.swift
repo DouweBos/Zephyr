@@ -1,9 +1,9 @@
 // Ride/Remote/RideRemoteHost.swift
 // Zephyr
 //
-// The Mac's side of the iPhone remote: while Zephyr Ride is on screen it advertises itself on the local network,
-// says hello, sends each connected phone the ride's road and workout once and its numbers twice a second, and runs
-// the commands they send back.
+// The Mac's side of the iPhone companion: while Zephyr is open, awake and signed in it advertises itself on the local
+// network, says hello, sends each connected phone the ride's road and workout once and its numbers twice a second (or
+// idle), runs the commands they send back and carries the assistant for the rider's own phone.
 
 import Foundation
 import Network
@@ -23,6 +23,10 @@ final class RideRemoteHost {
     @ObservationIgnored var setup: () -> RideRemoteSetup? = { nil }
     /// The riding rider's account: a phone signed in to another only watches.
     @ObservationIgnored var riderID: () -> String? = { nil }
+    /// The Mac's assistant for a phone signed in as its rider, told each tick and when a phone goes.
+    @ObservationIgnored var assistant: (AssistantRemoteRequest, ObjectIdentifier) -> Void = { _, _ in }
+    @ObservationIgnored var assistantTick: () -> Void = {}
+    @ObservationIgnored var phoneLeft: (ObjectIdentifier) -> Void = { _ in }
 
     private struct Link {
         let connection: NWConnection
@@ -75,6 +79,7 @@ final class RideRemoteHost {
             connection.stateUpdateHandler = nil
             connection.send(content: idle, completion: .contentProcessed { _ in connection.cancel() })
         }
+        links.keys.forEach(phoneLeft)
         links = [:]
         phones = 0
     }
@@ -119,6 +124,11 @@ final class RideRemoteHost {
         case .command(let command):
             guard controller == id else { return }
             perform(command)
+        case .assistantRequest(let request):
+            guard AssistantRemoteAccess.allows(phone: links[id]?.accountID, rider: riderID()) else {
+                return sendAssistant(.state(.otherRider), to: id)
+            }
+            assistant(request, id)
         default: break
         }
     }
@@ -127,6 +137,12 @@ final class RideRemoteHost {
         links[id]?.connection.cancel()
         links[id] = nil
         phones = links.count
+        phoneLeft(id)
+    }
+
+    func sendAssistant(_ event: AssistantRemoteEvent, to id: ObjectIdentifier) {
+        guard let link = links[id] else { return }
+        send(.assistantEvent(event), to: link.connection)
     }
 
     /// The phone driving the ride; every other one is sent its status view-only.
@@ -138,6 +154,7 @@ final class RideRemoteHost {
     private func broadcast() {
         let message = status()
         for id in links.keys { send(message, to: id) }
+        assistantTick()
     }
 
     private func send(_ message: RideRemoteMessage, to id: ObjectIdentifier) {

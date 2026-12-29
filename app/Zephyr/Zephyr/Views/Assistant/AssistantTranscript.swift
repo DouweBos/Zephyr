@@ -4,9 +4,29 @@
 // The chat's transcript: the rider's messages, Claude's answers with their links, each tool call (with Undo for a
 // plan change) and a quiet footer per turn. It follows the newest line while a turn streams.
 
-#if os(macOS)
 import SwiftUI
 import ZephyrKit
+
+/// Claude's answer as Markdown; `zephyr://` links open in Zephyr through the panel's open-URL action.
+struct AssistantAnswer: View {
+    let text: String
+
+    var body: some View {
+        Text(Self.markdown(text))
+            .textSelection(.enabled)
+            .foregroundStyle(Theme.textPrimary)
+            .tint(Theme.accent)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static func markdown(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+}
+
+#if os(macOS)
 
 struct AssistantTranscript: View {
     let chat: AssistantViewModel
@@ -64,25 +84,6 @@ struct TranscriptRow: View {
         if !parts.isEmpty {
             Text(parts.joined(separator: " · ")).font(.monoCaption).foregroundStyle(Theme.textSecondary)
         }
-    }
-}
-
-/// Claude's answer as Markdown; `zephyr://` links open in Zephyr through the panel's open-URL action.
-struct AssistantAnswer: View {
-    let text: String
-
-    var body: some View {
-        Text(Self.markdown(text))
-            .textSelection(.enabled)
-            .foregroundStyle(Theme.textPrimary)
-            .tint(Theme.accent)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    static func markdown(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 }
 

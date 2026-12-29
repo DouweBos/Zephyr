@@ -81,13 +81,6 @@ struct AssistantIssueBanner: View {
 struct AssistantGreeting: View {
     let chat: AssistantViewModel
 
-    private static let starters = [
-        ("sun.horizon", "What's today's session about?"),
-        ("questionmark.bubble", "Why did my plan change this week?"),
-        ("bed.double", "I slept badly. What should I do today?"),
-        ("bolt", "Where's my FTP heading?")
-    ]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
@@ -101,7 +94,7 @@ struct AssistantGreeting: View {
                     .font(.callout).foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    ForEach(Self.starters, id: \.1) { symbol, question in
+                    ForEach(AssistantStarters.all, id: \.1) { symbol, question in
                         Button { chat.send(question) } label: {
                             Label(question, systemImage: symbol)
                                 .frame(maxWidth: .infinity, alignment: .leading)

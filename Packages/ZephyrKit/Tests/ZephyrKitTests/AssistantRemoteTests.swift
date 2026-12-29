@@ -53,4 +53,29 @@ struct AssistantRemoteTests {
     #expect(!AssistantRemoteAccess.allows(phone: "sam", rider: nil), "a Mac signed out has no assistant")
     #expect(RideRemoteAccess.allowsControl(phone: nil, rider: "sam"), "watching a ride stays as it was")
   }
+
+  @Test func thePhoneKeepsTheOpenChatAsTheMacStreamsIt() {
+    var phone = AssistantRemoteTranscript()
+    #expect(!phone.canAsk)
+    phone.apply(.state(.available(account: "rider@example.com", model: "sonnet")))
+    #expect(phone.canAsk)
+    let chat = UUID(), other = UUID()
+    phone.apply(.chat(id: chat, title: "How's my week?"))
+    let answer = AssistantRemoteItem(kind: .assistant("Look"))
+    phone.apply(.item(chatID: chat, AssistantRemoteItem(kind: .user("How's my week?"))))
+    phone.apply(.turn(chatID: chat, running: true, followUps: [], issue: nil))
+    phone.apply(.item(chatID: chat, answer))
+    var longer = answer
+    longer.kind = .assistant("Looking good: rest Thursday.")
+    phone.apply(.item(chatID: chat, longer))
+    // Another chat's lines, still streaming on the Mac, stay out of this one.
+    phone.apply(.item(chatID: other, AssistantRemoteItem(kind: .assistant("Elsewhere"))))
+    #expect(phone.items.count == 2 && phone.items.last == longer && phone.isRunning)
+    phone.apply(.turn(chatID: chat, running: false, followUps: ["Move Thursday"], issue: nil))
+    #expect(!phone.isRunning && phone.followUps == ["Move Thursday"])
+    phone.lostMac()
+    #expect(!phone.canAsk && phone.items.count == 2)
+    phone.startFresh()
+    #expect(phone.chatID == nil && phone.items.isEmpty)
+  }
 }

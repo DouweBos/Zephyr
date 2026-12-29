@@ -4,7 +4,6 @@
 // Rich cards for what an answer links to, as Atrium shows pages and threads: a session or workout with its profile and
 // TSS, a ride with its stats, a route with its climbing. Each opens where it lives in Zephyr.
 
-#if os(macOS)
 import SwiftUI
 import ZephyrKit
 
@@ -12,13 +11,15 @@ import ZephyrKit
 struct AssistantReferenceCards: View {
     @Environment(AppSession.self) private var app
     let text: String
+    /// Where a card opens; nil opens it in Zephyr as a link would.
+    var open: ((ZephyrLink) -> Void)?
 
     var body: some View {
         let links = ZephyrLink.extract(from: text).filter { if case .screen = $0 { false } else { true } }.prefix(4)
         if !links.isEmpty {
             VStack(spacing: Theme.Spacing.sm) {
                 ForEach(Array(links), id: \.self) { link in
-                    AssistantReferenceCard(link: link)
+                    AssistantReferenceCard(link: link, open: open)
                 }
             }
         }
@@ -28,10 +29,11 @@ struct AssistantReferenceCards: View {
 struct AssistantReferenceCard: View {
     @Environment(AppSession.self) private var app
     let link: ZephyrLink
+    var open: ((ZephyrLink) -> Void)?
 
     var body: some View {
         if let content = content {
-            Button { app.open(link) } label: {
+            Button { open.map { $0(link) } ?? app.open(link) } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     HStack(spacing: Theme.Spacing.sm) {
                         Image(systemName: content.symbol).foregroundStyle(content.tint).frame(width: 18).accessibilityHidden(true)
@@ -136,7 +138,9 @@ struct OpenedLinkSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             }
         }
+        #if os(macOS)
         .frame(minWidth: 520, idealWidth: 620, minHeight: 480, idealHeight: 680)
+        #endif
     }
 }
 
@@ -152,4 +156,3 @@ struct OpenedLinkSheet: View {
         .frame(width: 400, height: 560)
         .background(Theme.background)
 }
-#endif

@@ -11,7 +11,7 @@ The iPhone while Zephyr Ride rides on the Mac, as Zwift Companion is to Zwift: o
 
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
-1. **Finding the Mac:** while the iPhone app is in the foreground it browses for Zephyr's Bonjour service (`_zephyr-ride._tcp`) and connects to the first Mac it finds; the Mac advertises while its ride screen shows. Peer to peer over the Network framework: no server, no account. The first look asks for local network access.
+1. **Finding the Mac:** while the iPhone app is in the foreground it browses for Zephyr's Bonjour service (`_zephyr-ride._tcp`) and connects to the first Mac it finds; the Mac advertises whenever Zephyr is open, awake and signed in, saying idle while no ride is open. Peer to peer over the Network framework: no server, no account. The first look asks for local network access.
 2. **Coming up:** when the Mac opens a ride the phone hasn't shown yet, the companion covers the tabs full screen. Close goes back to the tabs and a glass banner at the top ("Control your ride on the Mac", the ride's name and power) brings it back; when the Mac closes the ride the companion and the banner go by themselves.
 3. **The screen**, top to bottom in cards on the background, scrolling under a floating control bar:
    - **Now:** power in the hero numerals with the phase (ready, paused, finished) and, from the second lap, the lap; in a workout, beside it, the interval's name, its time left and its target in its zone's colour, with ERG or SIM under it (not while paused, when the trainer is let go). (observed)
@@ -99,7 +99,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given the Mac's ride finished, when the phone shows it, then it shows the Mac's summary (saved with time, distance, climbing, load, NP and the plan's verdict, or not saved), not the trainer's live numbers. test `RideCompanionTests.swift#theFinishedRideGoesToThePhoneAsTheMacsSummary`, test `RideRemoteTests.swift#theFinishedSummaryCrossesAndAnOlderPhoneReadsPastIt`, preview `Companion summary` (observed)
 - [iPhone] Given the companion's Live Activity, when the Mac's status arrives, then its clocks are dates that count on their own (held while paused), finished it shows the ride's time, distance and NP, and it updates at once for a new phase, interval or name and otherwise at most every two seconds, without its timers jittering. test `CompanionLiveStateTests.swift#theClocksAreDatesSoTheyCountOnTheirOwn`, test `CompanionLiveStateTests.swift#itUpdatesAtOnceForANewIntervalAndOtherwiseEveryTwoSeconds`, preview `Companion live activity`, preview `Companion Dynamic Island`, preview `Companion Dynamic Island, compact` (observed)
 - [iPhone] Given a ride on the lock screen, when the phone goes to the background, then it keeps the link while iOS allows and lets it go when that runs out; the companion's ride going ends the activity. no coverage: background time and ActivityKit need a device or simulator; checked live on the simulator (observed)
-- [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; the Mac advertises only while the ride screen shows. no coverage: needs two devices on a network (observed)
+- [Mac] Given Zephyr Ride on screen, when a phone connects, then the Mac sends it the ride twice a second and straight after each command; with no ride it sends idle. no coverage: needs two devices on a network (observed)
 - [iPhone] Given a phone already connected as the companion, when a second phone connects, then the second is view-only: it shows the ride with its controls off and says another phone is driving; when the first goes, the next one in drives. test `RideRemoteTests.swift#theFirstPhoneDrivesAndASecondOnlyWatches`, preview `Ride companion, second phone` (confirmed by Douwe, 2026-12-29)
 - [iPhone] Given the phone locked during a ride, when the Mac's numbers change, then the Live Activity keeps updating through push updates (ActivityKit push tokens registered with a push relay, as Argus does). no coverage: not built yet (confirmed by Douwe, 2026-12-29)
 
@@ -124,9 +124,9 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
-- **Mac:** hosts the companion while its ride screen shows, in Zephyr World or the [flat ride view](flat-ride-view.md) alike.
+- **Mac:** hosts the companion whenever Zephyr is open, awake and signed in; a ride shows in Zephyr World or the [flat ride view](flat-ride-view.md) alike.
 - **iPhone:** the companion is the phone's only ride with the world; it never renders it in 3D. Riding without a Mac, the phone has the [indoor ride](indoor-ride.md).
-- **Assistant:** the same link carries the [assistant](assistant.md) on the iPhone, so the Mac advertises it whenever Zephyr is open, awake and signed in, not only while a ride shows; with no ride it says idle and the companion stays closed. (observed; not built yet: advertising without a ride)
+- **Assistant:** the same link carries the [assistant](assistant.md) on the iPhone, so the Mac advertises it whenever Zephyr is open, awake and signed in, not only while a ride shows; with no ride it says idle and the companion stays closed. Asleep it stops, and the test host never advertises. (observed)
 - **Ride On:** the riders round you are Zephyr's own, not people, so there's no Ride On or wave to give.
 
 ## Conformance

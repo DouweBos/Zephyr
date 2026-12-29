@@ -84,12 +84,8 @@ struct RideScreen: View {
             withAnimation { showsControls = true }
         }
         #if os(macOS)
-        .onAppear { app.hostRideRemote() }
         .background(RideWindowReader())
-        .onDisappear {
-            app.stopHostingRideRemote()
-            RideWindow.rideEnded()
-        }
+        .onDisappear { RideWindow.rideEnded() }
         .onKeyPress(.escape) {
             if ride.isCleanView {
                 ride.setCleanView(false)

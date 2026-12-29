@@ -24,6 +24,8 @@ final class RideRemoteClient {
     private(set) var macVersion: Int?
     /// Whether the Mac's messages are arriving; false while a held ride waits for the link to come back.
     private(set) var isLive = false
+    /// The Mac's assistant, reached over this link.
+    let assistant = PhoneAssistant()
     /// Told when the Mac opens a ride (its id) or closes it (nil), and of every new status.
     @ObservationIgnored var rideChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var statusChanged: (RideRemoteStatus?) -> Void = { _ in }
@@ -40,6 +42,10 @@ final class RideRemoteClient {
     @ObservationIgnored private var deframer = RideRemoteCodec.Deframer()
     @ObservationIgnored private(set) var holding: Task<Void, Never>?
     @ObservationIgnored private var retrying: Task<Void, Never>?
+
+    init() {
+        assistant.send = { [weak self] request in self?.sendAssistant(request) }
+    }
 
     var isConnected: Bool { connection != nil }
     /// The Mac's rider is someone other than this phone's account: the companion shows the ride but can't drive it.
@@ -80,6 +86,11 @@ final class RideRemoteClient {
         connection.send(content: data, completion: .idempotent)
     }
 
+    private func sendAssistant(_ request: AssistantRemoteRequest) {
+        guard let connection, let data = try? RideRemoteCodec.frame(.assistantRequest(request)) else { return }
+        connection.send(content: data, completion: .idempotent)
+    }
+
     /// Fed by the connection, and by previews and tests.
     func receive(_ message: RideRemoteMessage) {
         let rideBefore = status?.rideID
@@ -90,9 +101,12 @@ final class RideRemoteClient {
         case .idle:
             status = nil
             course = nil
-        case .hello(let hello): macVersion = hello.version
+        case .hello(let hello):
+            macVersion = hello.version
+            assistant.macFound(named: macName)
         case .setup(let setup): course = setup.course()
-        case .command, .assistantRequest, .assistantEvent: break
+        case .assistantEvent(let event): assistant.receive(event)
+        case .command, .assistantRequest: break
         }
         if status?.rideID != rideBefore { rideChanged(status?.rideID) }
     }
@@ -179,5 +193,6 @@ final class RideRemoteClient {
         self.connection = nil
         connection?.cancel()
         isLive = false
+        assistant.macLost()
     }
 }

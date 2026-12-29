@@ -90,6 +90,15 @@ final class AssistantController {
         return made
     }
 
+    /// The phones using this rider's assistant over the companion's link.
+    var remote: AssistantRemoteRelay {
+        if let remoteStorage { return remoteStorage }
+        let made = AssistantRemoteRelay(claude: self)
+        remoteStorage = made
+        return made
+    }
+    @ObservationIgnored private var remoteStorage: AssistantRemoteRelay?
+
     /// The mock's stand-in for the CLI, answering from a script through the real tools.
     func scripted() -> ScriptedClaude {
         ScriptedClaude(tools: try? makeTools(), suggestions: MockAssistantScript.followUps,

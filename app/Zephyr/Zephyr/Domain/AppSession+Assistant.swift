@@ -1,9 +1,9 @@
 // Domain/AppSession+Assistant.swift
 // Zephyr
 //
-// Ask Claude from anywhere in Zephyr: the item becomes a mention in the docked assistant's composer.
+// Ask Claude from anywhere in Zephyr: the item becomes a mention in the assistant's composer, the docked panel on the
+// Mac and the sheet through the Mac on the iPhone.
 
-#if os(macOS)
 import Foundation
 import ZephyrKit
 
@@ -11,7 +11,20 @@ extension AppSession {
     /// Opens the assistant with `link` mentioned and, if given, the question after it, ready to send.
     func askAssistant(about link: ZephyrLink, question: String? = nil) {
         guard isSignedIn else { return showsSignIn = true }
+        #if os(macOS)
         assistant.ask(about: mention(for: link), question: question)
+        #else
+        rideRemoteClient.assistant.ask(about: mention(for: link), question: question)
+        #endif
+    }
+
+    func showPhoneAssistant() {
+        rideRemoteClient.assistant.isShown = true
+        rideRemoteClient.assistant.refreshHistory()
+    }
+
+    func hidePhoneAssistant() {
+        rideRemoteClient.assistant.isShown = false
     }
 
     func mention(for link: ZephyrLink) -> AssistantMention {
@@ -35,4 +48,3 @@ extension AppSession {
         return AssistantMention(link: link, title: "Item")
     }
 }
-#endif
