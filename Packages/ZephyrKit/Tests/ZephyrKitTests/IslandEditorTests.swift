@@ -179,6 +179,30 @@ struct IslandEditorTests {
     #expect(throws: IslandEditor.EditError.self) { try e.apply(.setBridge(island: "mont-blanc", s)) }
   }
 
+  @Test func theCoastIsMovedReshapedAndRetyped() throws {
+    var e = try editor()
+    let count = try #require(e.document["coast"]?.array?.count)
+    let first = try #require(e.document["coast"]?.array?.first?.array)
+    let (x, y) = (try #require(first[0].number), try #require(first[1].number))
+    // Pushing a dyke point out to sea grows the land there.
+    #expect(try e.preview().ground(x: (x - 0.6) * 1000, y: y * 1000) < 0)
+    try e.apply(.moveCoastPoint(index: 0, x: x - 1.2, y: y))
+    #expect(try e.preview().ground(x: (x - 0.6) * 1000, y: y * 1000) > 0)
+    try e.apply(.insertCoastPoint(index: 1, x: x - 1.2, y: y + 1.5, kind: "cliff", height: 30))
+    #expect(e.document["coast"]?.array?.count == count + 1)
+    #expect(e.document["coast"]?.array?[1].array?.count == 4)
+    try e.apply(.setCoastPoint(index: 1, kind: "beach", height: nil))
+    #expect(e.document["coast"]?.array?[1].array?.count == 3 && e.document["coast"]?.array?[1].array?[2].string == "beach")
+    try e.apply(.removeCoastPoint(index: 1))
+    try e.apply(.moveCoastPoint(index: 0, x: x, y: y))
+    #expect(e.document["coast"] == (try editor()).document["coast"])
+    #expect(throws: IslandEditor.EditError.self) { try e.apply(.insertCoastPoint(index: 1, x: x, y: y, kind: "cliff", height: nil)) }
+    #expect(throws: IslandEditor.EditError.self) { try e.apply(.setCoastPoint(index: 0, kind: "reef", height: nil)) }
+    #expect(throws: IslandEditor.EditError.self) { try e.apply(.moveCoastPoint(index: count, x: x, y: y)) }
+    let coast = try IslandQueries.run("coast", args: .object([]), editor: e)
+    #expect(coast.array?.count == count && coast.array?.first?["kind"]?.string == first[2].string)
+  }
+
   @Test func theShippedBridgesAreTheOnesTheWorldBuilds() {
     #expect(ClimbIsland.all.map(\.bridgehead) == ["east-bay", "east-cross", "north-bay", "saltpans"])
     #expect(ClimbIsland.all.map(\.bridgeName) == ["Vent Viaduct", "Oisans Bridge", "North Bay Bridge", "Saltpans Causeway"])
@@ -207,6 +231,8 @@ struct IslandEditorTests {
       .addLandmark(kind: "chapel", name: "C", spot: .road("R", fraction: 0.5, side: -12), heading: nil),
       .moveLandmark(.index(3), spot: .point(x: 1, y: 2), heading: 1.5), .removeLandmark(.name("C")),
       .setBridge(island: "koppenberg", bridge),
+      .moveCoastPoint(index: 3, x: -12, y: 1), .insertCoastPoint(index: 4, x: -12, y: 2, kind: "cliff", height: 40),
+      .removeCoastPoint(index: 4), .setCoastPoint(index: 2, kind: "dune", height: nil),
     ]
     #expect(Set(edits.map(\.command)) == Set(IslandCommand.edits.map(\.name)))
     for edit in edits { #expect(try IslandEdit(command: edit.command, args: edit.args) == edit, "\(edit.command)") }

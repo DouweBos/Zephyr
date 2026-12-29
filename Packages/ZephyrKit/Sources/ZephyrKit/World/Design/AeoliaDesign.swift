@@ -5,7 +5,7 @@ import Foundation
 /// towns and landmarks. Positions in kilometres (x east, y north); heights, widths and radii in metres.
 nonisolated struct AeoliaDesign: Decodable, Sendable {
   /// How the land meets the sea along a stretch of coast.
-  enum CoastKind: String, Decodable, Sendable {
+  enum CoastKind: String, Decodable, Sendable, CaseIterable {
     case beach, cliff, dyke, dune, flat
   }
 

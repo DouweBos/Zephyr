@@ -73,6 +73,28 @@ nonisolated extension IslandEditor {
     guard (0..<(count + (inserting ? 1 : 0))).contains(index) else { throw EditError("the region has \(count) corners; \(index) isn't one") }
   }
 
+  /// The coast stays a closed shape round the island.
+  static let minimumCoast = 8
+
+  static func coastPoint(_ index: Int, doc: DesignJSON, inserting: Bool) throws {
+    let count = doc["coast"]?.array?.count ?? 0
+    guard (0..<(count + (inserting ? 1 : 0))).contains(index) else {
+      throw EditError("the coast has \(count) points (0 to \(count - 1)); \(index) isn't one\(inserting ? " to insert before" : "")")
+    }
+  }
+
+  /// `[x, y, kind]`, or `[x, y, "cliff", height]`: only a cliff keeps a height.
+  static func coastRow(x: Double, y: Double, kind: String, height: Double?) throws -> DesignJSON {
+    let kinds = AeoliaDesign.CoastKind.allCases.map(\.rawValue)
+    guard kinds.contains(kind) else { throw EditError("a coast point is \(kinds.joined(separator: ", "))") }
+    var row: [DesignJSON] = [.number(x), .number(y), .string(kind)]
+    if kind == "cliff" {
+      guard let height, height.isFinite, height > 0 else { throw EditError("a cliff needs its height above the sea, metres") }
+      row.append(.number(height))
+    }
+    return .array(row)
+  }
+
   static func append(_ value: DesignJSON, to key: String, in doc: inout DesignJSON) throws {
     if doc[key] == nil { doc[key] = .array([]) }
     try doc.modify([.key(key)]) { list in list = .array((list.array ?? []) + [value]) }

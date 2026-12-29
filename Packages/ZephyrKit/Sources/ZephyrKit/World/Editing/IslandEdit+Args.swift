@@ -165,6 +165,13 @@ nonisolated extension IslandEdit {
       s.name = try a.optionalString("name")
       if args["footElevation"] != nil { s.footElevation = .some(try a.optionalNumber("footElevation")) }
       self = .setBridge(island: try a.string("island"), s)
+    case "move-coast-point": self = .moveCoastPoint(index: try a.integer("index"), x: try a.number("x"), y: try a.number("y"))
+    case "insert-coast-point":
+      self = .insertCoastPoint(index: try a.integer("index"), x: try a.number("x"), y: try a.number("y"), kind: try a.string("kind"),
+                               height: try a.optionalNumber("height"))
+    case "remove-coast-point": self = .removeCoastPoint(index: try a.integer("index"))
+    case "set-coast-point":
+      self = .setCoastPoint(index: try a.integer("index"), kind: try a.optionalString("kind"), height: try a.optionalNumber("height"))
     default: throw EditError("no edit called \(command)")
     }
   }
@@ -197,6 +204,10 @@ nonisolated extension IslandEdit {
     case .moveLandmark: "move-landmark"
     case .removeLandmark: "remove-landmark"
     case .setBridge: "set-bridge"
+    case .moveCoastPoint: "move-coast-point"
+    case .insertCoastPoint: "insert-coast-point"
+    case .removeCoastPoint: "remove-coast-point"
+    case .setCoastPoint: "set-coast-point"
     }
   }
 
@@ -256,6 +267,11 @@ nonisolated extension IslandEdit {
       put("island", str(island)); put("bridgehead", str(s.bridgehead)); put("foot", s.foot.map { .numbers($0) }); put("heading", num(s.heading))
       put("kind", str(s.kind)); put("name", str(s.name))
       if let e = s.footElevation { put("footElevation", num(e) ?? .null) }
+    case let .moveCoastPoint(i, x, y): put("index", num(Double(i))); put("x", num(x)); put("y", num(y))
+    case let .insertCoastPoint(i, x, y, kind, height):
+      put("index", num(Double(i))); put("x", num(x)); put("y", num(y)); put("kind", str(kind)); put("height", num(height))
+    case let .removeCoastPoint(i): put("index", num(Double(i)))
+    case let .setCoastPoint(i, kind, height): put("index", num(Double(i))); put("kind", str(kind)); put("height", num(height))
     }
     return o
   }

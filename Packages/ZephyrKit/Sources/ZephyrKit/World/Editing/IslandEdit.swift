@@ -88,4 +88,10 @@ nonisolated public enum IslandEdit: Sendable, Equatable {
   case removeLandmark(Pick)
 
   case setBridge(island: String, BridgeSettings)
+
+  case moveCoastPoint(index: Int, x: Double, y: Double)
+  case insertCoastPoint(index: Int, x: Double, y: Double, kind: String, height: Double?)
+  case removeCoastPoint(index: Int)
+  /// nil leaves the kind or height as it is; a height only counts on a cliff.
+  case setCoastPoint(index: Int, kind: String?, height: Double?)
 }
