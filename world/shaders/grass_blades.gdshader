@@ -18,6 +18,8 @@ uniform float thin_pixels = 0.9;
 // Radians a pixel spans at 1080p (shadow passes have their own projection, so not read from it).
 uniform float pixel_radians = 0.0011;
 uniform float sway = 0.085;
+// A flower head never drawn smaller than this across, so it can't pop on and off between pixel centres.
+uniform float head_pixels = 3.5;
 
 // The paint include wants a noise; only its art_green and luma3 are used here.
 float noise(vec2 p) { return 0.5; }
@@ -53,6 +55,8 @@ void vertex() {
 	// Flower heads and seed stalks only near; beyond, the ground's painted bloom carries them.
 	stand *= part > 1.5 ? 1.0 - smoothstep(22.0, 34.0, dist) : 1.0;
 	tip = UV.y;
+	// How fully a flower head shows its own colour: held to head_pixels, it melts into the grass as it falls below.
+	float bloom = 1.0;
 	if (stand <= 0.0) {
 		VERTEX = vec3(0.0);
 	} else {
@@ -61,6 +65,12 @@ void vertex() {
 		vec3 local = VERTEX - origin;
 		local.xz *= min(inversesqrt(kept), 2.0);
 		local.y *= stand;
+		if (part > 1.5) {
+			vec3 off = mat3(MODEL_MATRIX) * vec3(UV2.x, CUSTOM0.w, UV2.y);
+			float px = CUSTOM0.z * scale / max(dist * pixel_radians, 1e-5);
+			local += off * (max(1.0, head_pixels / px) - 1.0);
+			bloom = smoothstep(0.15, 0.6, px / head_pixels);
+		}
 		// At least thin_pixels wide, so a blade never breaks into sub-pixel flicker.
 		float least = 0.5 * thin_pixels * distance(origin + local, view_position) * pixel_radians;
 		local += across * UV.x * max(0.0, least - CUSTOM0.z * scale);
@@ -96,7 +106,7 @@ void vertex() {
 	if (part > 0.5 && part < 1.5) {
 		base = mix(base * 0.8, straw_colour * vec3(1.05, 1.0, 0.9), smoothstep(0.3, 0.9, UV.y));
 	}
-	tone = part > 1.5 ? flower_colour(INSTANCE_CUSTOM.r, CUSTOM0.y) : base;
+	tone = part > 1.5 ? mix(base, flower_colour(INSTANCE_CUSTOM.r, CUSTOM0.y), bloom) : base;
 }
 
 void fragment() {
@@ -110,6 +120,11 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	vec3 n = NORMAL - 2.0 * min(dot(NORMAL, up), 0.0) * up;
 	NORMAL = normalize(mix(n, up, 0.5));
+	// Flower heads take only part of the sky's fill, so in shade they sit in the grass instead of glowing.
+	if (part > 1.5) {
+		AO = 0.55;
+		AO_LIGHT_AFFECT = 0.0;
+	}
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 }

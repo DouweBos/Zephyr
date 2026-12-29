@@ -93,20 +93,35 @@ static func _blade(st: SurfaceTool, root: Vector3, out: Vector3, tall: float, le
 	for k in ([0, 1, 4] if simple else [0, 1, 2, 2, 1, 3, 2, 3, 4]):
 		st.set_normal(normal)
 		st.set_uv(uvs[k])
+		st.set_uv2(Vector2.ZERO)
 		st.set_custom(0, Color(part, own, widths[k], 0.0))
 		st.add_vertex(base[k])
 
 
-## A flower head: two crossed petals' quads and one lying flat, `size` across.
+## A flower head `size` across: five rounded petals lying flat and two crossed upright discs, so it reads round from
+## above and from the saddle. Each vertex carries its offset from the head's middle (UV2.x, CUSTOM0.w, UV2.y) and the
+## head's size (CUSTOM0.z), for the shader to hold it to a few pixels on screen.
 static func _flower(st: SurfaceTool, at: Vector3, size: float, turn: float, hue: float) -> void:
-	var h := size * 0.5
-	var quads := [[Vector3(-h, -h, 0), Vector3(h, -h, 0), Vector3(h, h, 0), Vector3(-h, h, 0), Vector3(0, 0, 1)],
-		[Vector3(0, -h, -h), Vector3(0, -h, h), Vector3(0, h, h), Vector3(0, h, -h), Vector3(1, 0, 0)],
-		[Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h), Vector3(0, 1, 0)]]
-	for q in quads:
-		var uvs := [Vector2(-1, 1), Vector2(1, 1), Vector2(1, 1), Vector2(-1, 1)]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.set_normal((Vector3(q[4]).rotated(Vector3.UP, turn) + Vector3.UP).normalized())
-			st.set_uv(uvs[k])
-			st.set_custom(0, Color(FLOWER, hue, 0.0, 0.0))
-			st.add_vertex(at + Vector3(q[k]).rotated(Vector3.UP, turn))
+	var r := size * 0.6
+	var fans: Array = []
+	var star: Array[Vector3] = []
+	for k in 10:
+		var a := turn + k * TAU / 10.0
+		star.append(Vector3(cos(a), 0.0, sin(a)) * r * (1.0 if k % 2 == 0 else 0.62))
+	fans.append([star, Vector3.UP])
+	for d in [turn, turn + PI * 0.5]:
+		var across := Vector3(cos(d), 0.0, sin(d))
+		var disc: Array[Vector3] = []
+		for k in 6:
+			var a := k * TAU / 6.0
+			disc.append(across * cos(a) * r * 0.8 + Vector3.UP * sin(a) * r * 0.8)
+		fans.append([disc, (Vector3.UP + across.cross(Vector3.UP)).normalized()])
+	for f in fans:
+		var rim: Array[Vector3] = f[0]
+		for k in rim.size():
+			for v in [Vector3.ZERO, rim[k], rim[(k + 1) % rim.size()]]:
+				st.set_normal(f[1])
+				st.set_uv(Vector2(0, 1))
+				st.set_uv2(Vector2(v.x, v.z))
+				st.set_custom(0, Color(FLOWER, hue, size, v.y))
+				st.add_vertex(at + v)
