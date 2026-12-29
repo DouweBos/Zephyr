@@ -11,6 +11,7 @@ extension AppSession {
         rideRemoteHost.status = { [weak self] in self?.rideRemoteMessage ?? .idle }
         rideRemoteHost.perform = { [weak self] command in self?.performRideRemote(command) }
         rideRemoteHost.setup = { [weak self] in self?.zephyrRide?.remoteSetup }
+        rideRemoteHost.riderID = { [weak self] in self?.rider?.id }
         rideRemoteHost.start()
     }
 
@@ -22,6 +23,9 @@ extension AppSession {
         // The phone's toast for a level-up or a badge, once the ride is saved.
         if ride.phase == .finished, ride.savedActivity != nil { status.progress = lastRideProgress }
         if ride.phase == .finished { status.summary = Self.remoteSummary(ride) }
+        status.riderID = rider?.id
+        // Named only on a Mac several riders share, where it's worth saying who's on the bike.
+        if sharesMacWithRiders { status.riderName = rider?.profile.displayName }
         return .status(status)
     }
 

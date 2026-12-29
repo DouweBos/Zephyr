@@ -87,6 +87,10 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var trainerDifficulty: Int?
   /// The camera Zephyr World shows the ride through; nil from an older Mac or over the flat ride view.
   public var camera: RideCamera?
+  /// The rider riding on a Mac shared by several: their account id, so a phone signed in as someone else only watches,
+  /// and their name for the companion. Optional, so either side reads past an older one.
+  public var riderID: String?
+  public var riderName: String?
 
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool
@@ -272,12 +276,24 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   case snapPhoto
 }
 
-/// The first message each way: which protocol the sender speaks.
+/// The first message each way: which protocol the sender speaks, and from a phone the account it's signed in to.
 nonisolated public struct RideRemoteHello: Codable, Hashable, Sendable {
   public var version: Int
+  /// The phone's account id; nil from a Mac, a phone signed out, or one from before several riders shared a Mac.
+  public var accountID: String?
 
-  public init(version: Int = RideRemoteCodec.version) {
+  public init(version: Int = RideRemoteCodec.version, accountID: String? = nil) {
     self.version = version
+    self.accountID = accountID
+  }
+}
+
+/// Who may drive a ride from a phone: a phone signed in to the riding rider's account, or one that says no account
+/// (signed out, or from before accounts crossed the link). A phone signed in as another rider only watches.
+nonisolated public enum RideRemoteAccess {
+  public static func allowsControl(phone: String?, rider: String?) -> Bool {
+    guard let phone, let rider else { return true }
+    return phone == rider
   }
 }
 

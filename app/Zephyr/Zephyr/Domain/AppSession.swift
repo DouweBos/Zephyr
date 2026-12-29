@@ -118,6 +118,7 @@ final class AppSession {
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
         rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
+        rideRemoteClient.accountID = { [weak account] in account?.auth.accountID }
         trainer.usePreferences(self.preferences)
     }
 

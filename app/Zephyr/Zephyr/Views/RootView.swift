@@ -38,7 +38,8 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { app.showsRideRemote }, set: { if !$0 { app.closeRideRemote() } })) {
             RideRemoteView(status: app.rideRemoteClient.status, course: app.rideRemoteClient.course,
                            macVersion: app.rideRemoteClient.macVersion, isReconnecting: app.rideRemoteClient.isReconnecting,
-                           macName: app.rideRemoteClient.macName, send: app.sendRideRemote, close: app.closeRideRemote)
+                           macName: app.rideRemoteClient.macName, isWatchOnly: app.rideRemoteClient.isWatchOnly,
+                           send: app.sendRideRemote, close: app.closeRideRemote)
         }
         #endif
         .sheet(item: Binding(get: { app.strength }, set: { if $0 == nil { app.closeStrength() } })) { target in

@@ -140,6 +140,16 @@ struct RidersTests {
         #expect(riders.session.unfinishedRide != nil)
     }
 
+    @Test func theCompanionNamesTheRiderAndOnlyTheirPhoneDrivesTheRide() throws {
+        let riders = riders()
+        let app = riders.session
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
+        #expect(status.riderID == "mock-sam" && status.riderName == "Sam Rider")
+        #expect(RideRemoteAccess.allowsControl(phone: "mock-sam", rider: status.riderID))
+        #expect(!RideRemoteAccess.allowsControl(phone: "mock-alex", rider: status.riderID))
+    }
+
     @Test func eachRidersOwnSensorsComeAndGoWithThemAndTheTrainerStays() async throws {
         let riders = riders()
         let trainer = try #require(riders.device.trainer as? MockTrainer)

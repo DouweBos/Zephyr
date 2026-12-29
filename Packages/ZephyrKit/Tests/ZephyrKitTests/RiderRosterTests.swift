@@ -79,4 +79,17 @@ struct RiderRosterTests {
     try await auth.verifyEmailCode("424242")
     #expect(auth.accounts.map(\.id) == ["mock-alex"])
   }
+
+  @Test func onlyAPhoneSignedInAsSomeoneElseIsRefusedControl() throws {
+    #expect(RideRemoteAccess.allowsControl(phone: "a", rider: "a"))
+    #expect(RideRemoteAccess.allowsControl(phone: nil, rider: "a"))
+    #expect(RideRemoteAccess.allowsControl(phone: "a", rider: nil))
+    #expect(!RideRemoteAccess.allowsControl(phone: "b", rider: "a"))
+    // Older builds read past the added fields.
+    let hello = try RideRemoteCodec.frame(.hello(RideRemoteHello(accountID: "a")))
+    var deframer = RideRemoteCodec.Deframer()
+    #expect(try deframer.push(hello) == [.hello(RideRemoteHello(accountID: "a"))])
+    let old = Data(#"{"hello":{"_0":{"version":2}}}"#.utf8)
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: old) == .hello(RideRemoteHello()))
+  }
 }

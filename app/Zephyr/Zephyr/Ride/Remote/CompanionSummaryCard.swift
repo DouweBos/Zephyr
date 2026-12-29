@@ -54,6 +54,27 @@ struct CompanionReconnecting: View {
     }
 }
 
+/// Who rides on a Mac shared by several riders; watching only when it's someone other than this phone's account.
+struct CompanionRiderLine: View {
+    let name: String
+    let isWatchOnly: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Image(systemName: isWatchOnly ? "eye" : "person.fill").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+            Text(isWatchOnly ? "\(name) is riding. You're signed in as someone else, so you can watch but not control it."
+                             : "\(name) is riding")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, Theme.Spacing.sm)
+        .background(Theme.subtleFill, in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #Preview("Companion summary") {
     VStack(spacing: Theme.Spacing.lg) {
         CompanionSummaryCard(summary: .init(isSaved: true, durationSec: 3_720, distanceM: 34_200, climbedM: 410, tss: 71,

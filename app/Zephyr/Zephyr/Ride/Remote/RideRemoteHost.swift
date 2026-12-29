@@ -21,12 +21,16 @@ final class RideRemoteHost {
     @ObservationIgnored var status: () -> RideRemoteMessage = { .idle }
     @ObservationIgnored var perform: (RideRemoteCommand) -> Void = { _ in }
     @ObservationIgnored var setup: () -> RideRemoteSetup? = { nil }
+    /// The riding rider's account: a phone signed in to another only watches.
+    @ObservationIgnored var riderID: () -> String? = { nil }
 
     private struct Link {
         let connection: NWConnection
         var deframer = RideRemoteCodec.Deframer()
         /// The setup this phone has, so it's sent again only when it changes.
         var setupKey: String?
+        /// The account the phone said hello from.
+        var accountID: String?
     }
 
     var isRunning: Bool { listener != nil }
@@ -97,11 +101,21 @@ final class RideRemoteHost {
                     let messages = try? link.deframer.push(data)
                     self.links[id] = link
                     guard let messages else { return self.drop(id) }
-                    for case .command(let command) in messages { self.perform(command) }
+                    for message in messages { self.handle(message, from: id) }
                     if !messages.isEmpty { self.broadcast() }
                 }
                 if isComplete || error != nil { self.drop(id) } else { self.receive(on: connection) }
             }
+        }
+    }
+
+    private func handle(_ message: RideRemoteMessage, from id: ObjectIdentifier) {
+        switch message {
+        case .hello(let hello): links[id]?.accountID = hello.accountID
+        case .command(let command):
+            guard RideRemoteAccess.allowsControl(phone: links[id]?.accountID, rider: riderID()) else { return }
+            perform(command)
+        default: break
         }
     }
 

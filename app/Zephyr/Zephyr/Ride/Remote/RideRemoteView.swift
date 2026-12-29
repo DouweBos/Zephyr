@@ -15,6 +15,8 @@ struct RideRemoteView: View {
     /// The link has dropped and these are the last numbers the Mac sent.
     var isReconnecting = false
     var macName: String?
+    /// The Mac's rider is signed in to another account than this phone: the ride shows, its controls don't.
+    var isWatchOnly = false
     let send: (RideRemoteCommand) -> Void
     let close: () -> Void
     @State private var showsWorkouts = false
@@ -79,17 +81,18 @@ struct RideRemoteView: View {
                         .onAppear { Haptics.play(.success) }
                 }
                 if isReconnecting { CompanionReconnecting(macName: macName) }
+                if let name = status.riderName { CompanionRiderLine(name: name, isWatchOnly: isWatchOnly) }
                 if status.phase == .finished {
                     // The ride's numbers, not the trainer's: the rider has stopped.
                     if let summary = status.summary { CompanionSummaryCard(summary: summary) }
                 } else {
-                    riding(status)
+                    riding(status).disabled(isWatchOnly)
                 }
             }
             .padding(Theme.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom) {
-            if status.phase != .finished {
+            if status.phase != .finished, !isWatchOnly {
                 CompanionControlBar(status: status, partners: course?.setup.partners ?? [], tap: tap,
                                     workouts: { showsWorkouts = true })
                     .disabled(isReconnecting)
@@ -264,6 +267,12 @@ extension RideRemoteCourse {
 
 #Preview("Ride companion, older Mac") {
     RideRemoteView(status: .companionPreview, macVersion: 1, send: { _ in }, close: {})
+}
+
+#Preview("Ride companion, another rider") {
+    var status = RideRemoteStatus.companionPreview
+    status.riderName = "Alex Climber"
+    return RideRemoteView(status: status, course: .preview, isWatchOnly: true, send: { _ in }, close: {})
 }
 
 extension RideRemoteStatus {

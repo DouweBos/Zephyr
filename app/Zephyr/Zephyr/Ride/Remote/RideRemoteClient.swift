@@ -27,6 +27,8 @@ final class RideRemoteClient {
     /// Told when the Mac opens a ride (its id) or closes it (nil), and of every new status.
     @ObservationIgnored var rideChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var statusChanged: (RideRemoteStatus?) -> Void = { _ in }
+    /// The phone's account, said in hello so a Mac riding someone else's ride lets this phone only watch.
+    @ObservationIgnored var accountID: () -> String? = { nil }
     /// How long a ride is held after the link drops before the companion lets it go.
     @ObservationIgnored var grace: Duration = .seconds(6)
     /// Waits out the grace and the retry; tests pass their own so the hold ends when they say, not on a busy clock.
@@ -40,6 +42,8 @@ final class RideRemoteClient {
     @ObservationIgnored private var retrying: Task<Void, Never>?
 
     var isConnected: Bool { connection != nil }
+    /// The Mac's rider is someone other than this phone's account: the companion shows the ride but can't drive it.
+    var isWatchOnly: Bool { !RideRemoteAccess.allowsControl(phone: accountID(), rider: status?.riderID) }
     var isIncompatible: Bool { macVersion.map { $0 != RideRemoteCodec.version } ?? false }
     /// A ride shown from before the link dropped, waiting for it to come back.
     var isReconnecting: Bool { status != nil && !isLive }
@@ -151,7 +155,9 @@ final class RideRemoteClient {
         connection.start(queue: .main)
         self.connection = connection
         deframer = RideRemoteCodec.Deframer()
-        if let hello = try? RideRemoteCodec.frame(.hello(RideRemoteHello())) { connection.send(content: hello, completion: .idempotent) }
+        if let hello = try? RideRemoteCodec.frame(.hello(RideRemoteHello(accountID: accountID()))) {
+            connection.send(content: hello, completion: .idempotent)
+        }
         read(connection)
     }
 
