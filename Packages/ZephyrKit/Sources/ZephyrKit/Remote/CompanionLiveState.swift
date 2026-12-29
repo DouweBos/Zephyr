@@ -42,7 +42,7 @@ nonisolated public struct CompanionLiveState: Codable, Hashable, Sendable {
     interval = status.phase == .finished ? nil : status.interval.map {
       Interval(label: $0.label, targetWatts: $0.targetWatts, zone: $0.zone,
                ends: riding ? now.addingTimeInterval(Double($0.secondsLeft)) : nil, secondsLeft: $0.secondsLeft, next: $0.next,
-               isErg: status.isErg, guideWatts: $0.guideWatts)
+               isErg: status.isErg && $0.note == nil, guideWatts: $0.guideWatts)
     }
   }
 

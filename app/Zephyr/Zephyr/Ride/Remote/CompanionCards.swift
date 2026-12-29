@@ -41,8 +41,10 @@ struct CompanionNowCard: View {
                         .foregroundStyle(interval.zone.map { Theme.zone(index: $0) } ?? Theme.accent)
                     // Paused, the trainer is let go either way.
                     if status.phase != .paused {
-                        Text(status.isErg ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
-                            .accessibilityLabel(status.isErg ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
+                        // A rep by feel or all out rides the road even in ERG, as its note says.
+                        let holds = status.isErg && interval.note == nil
+                        Text(holds ? "ERG" : "SIM").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                            .accessibilityLabel(holds ? "ERG: the workout sets the resistance" : "SIM: the road sets the resistance")
                     }
                 }
                 if let guide = RideRemoteStatus.guideText(interval.guideWatts) {

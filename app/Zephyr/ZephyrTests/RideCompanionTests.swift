@@ -212,7 +212,7 @@ struct RideCompanionTests {
         #expect(interval.guideWatts == guide && interval.targetText == "By feel")
         #expect(RideRemoteStatus.guideText(interval.guideWatts) == "About \(guide) W as a guide")
         let live = CompanionLiveState(status: ride.remoteStatus, now: clock)
-        #expect(live.interval?.targetText == "By feel")
+        #expect(live.interval?.targetText == "By feel" && live.interval?.isErg == false, "the trainer rides the road")
         try render(app, ride, name: "companion-by-feel")
     }
 
