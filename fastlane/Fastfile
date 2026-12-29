@@ -36,6 +36,16 @@ def sh_retrying(*command, attempts: 4, pause: 20)
 end
 
 # Sparkle and TestFlight order builds by CFBundleVersion: the workflow's run number keeps it growing on both.
+# The PostHog key from the `POSTHOG_KEY` secret, as a build setting: on the command line it wins over the xcconfig's
+# empty default. Unset, the build sends nothing.
+def telemetry_xcargs
+  key = ENV["POSTHOG_KEY"].to_s
+  host = ENV["POSTHOG_HOST"].to_s
+  args = key.empty? ? "" : " ZEPHYR_POSTHOG_KEY=#{key}"
+  args += " ZEPHYR_POSTHOG_HOST=#{host}" unless host.empty?
+  args
+end
+
 def ci_build_number
   run = ENV["GITHUB_RUN_NUMBER"].to_s
   UI.user_error!("GITHUB_RUN_NUMBER is not set: release builds come from the GitHub workflow") if run.empty?
@@ -142,7 +152,7 @@ platform :mac do
       output_name: "Zephyr",
       skip_package_pkg: true,
       xcargs: "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build} " \
-              "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Developer ID Application' DEVELOPMENT_TEAM=#{TEAM_ID}"
+              "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Developer ID Application' DEVELOPMENT_TEAM=#{TEAM_ID}" + telemetry_xcargs
     )
     app = File.join(DIST, "Zephyr.app")
     sign_zephyr_world(app)
@@ -338,7 +348,7 @@ platform :ios do
       export_method:    "app-store",
       export_options:   { provisioningProfiles: IOS_APP_IDS.to_h { |id| [id, "match AppStore #{id}"] } },
       output_directory: out,
-      xcargs:           "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}"
+      xcargs:           "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}" + telemetry_xcargs
     )
 
     notes = pending.flat_map { |changeset| changeset[:notes] }.map { |line| "- #{line}" }.join("\n")
