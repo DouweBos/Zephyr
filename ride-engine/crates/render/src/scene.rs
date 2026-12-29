@@ -59,6 +59,8 @@ pub struct Scene {
     pub camera: Camera,
     pub sea_level: f32,
     pub sun: Vec3,
+    /// The hour and weather the stream last sent; until then the renderer keeps Zephyr World's clear afternoon.
+    pub atmosphere: Option<zwl::Atmosphere>,
     pub version: u32,
     /// Aeolia's regions, once the stream sends them; `land_revision` bumps when they change.
     pub land_cover: Option<zwl::LandCover>,
@@ -82,6 +84,7 @@ impl Default for Scene {
             camera: Camera::default(),
             sea_level: 0.0,
             sun: Vec3::new(0.4, 0.8, 0.3).normalize(),
+            atmosphere: None,
             version: zwl::VERSION,
             focus: Vec3::ZERO,
             land_cover: None,
@@ -147,7 +150,11 @@ impl Scene {
             }
             zwl::Message::Atmosphere(a) => {
                 let toward = Vec3::from(if a.key_is_moon { a.moon } else { a.sun });
-                self.sun = toward.normalize_or(self.sun);
+                // Below the horizon the key light keeps its last direction, as Godot's does.
+                if toward.y > 0.02 {
+                    self.sun = toward.normalize_or(self.sun);
+                }
+                self.atmosphere = Some(a);
             }
             zwl::Message::Other(8, payload) => {
                 if let Some(d) = &mut self.dressing {

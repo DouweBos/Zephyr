@@ -53,7 +53,8 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     c = mix(c, vec3<f32>(0.89, 0.82, 0.63), beach);
     let verge = 1.0 - smoothstep(8.0, 20.0, in.uv.x - 100.0 * floor(in.uv.x / 100.0));
     c = mix(c, vec3<f32>(0.36, 0.48, 0.16), verge);
-    return shade(in, front, c, in.normal, 0.95, 0.3, 1u);
+    let wet = wet_ground(c, 0.95, 1.0, p);
+    return shade(in, front, wet.rgb, in.normal, wet.a, 0.3, 1u);
 }
 
 @fragment
@@ -71,7 +72,8 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let dash = step(0.5, fract(in.uv.y / 9.0)) * (1.0 - smoothstep(0.05, 0.07, abs(x))) * f32(cls == 0 || cls == 1 || cls == 4);
     c = mix(c, vec3<f32>(0.9, 0.89, 0.85), max(edge * f32(cls != 2 && cls != 5), dash) * keep(rp, 4.0));
     c = mix(c, vec3<f32>(0.36, 0.48, 0.16), smoothstep(hw + 0.1, hw + 0.6, abs(x)));
-    return shade(in, front, c, in.normal, 0.82, 0.3, 1u);
+    let wet = wet_ground(c, 0.82, 0.0, in.world.xz);
+    return shade(in, front, wet.rgb, in.normal, wet.a, 0.3 + g.haze.z * 0.7, 1u);
 }
 
 @fragment

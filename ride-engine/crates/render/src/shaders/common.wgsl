@@ -16,8 +16,13 @@ struct Globals {
     sky_horizon: vec4<f32>,
     haze: vec4<f32>,               // x density per metre, y height falloff, z wetness, w rain
     shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
-    wind: vec4<f32>,               // xy direction, z strength, w gust phase
+    wind: vec4<f32>,               // xy downwind, z sway strength, w time in seconds
     view: vec4<f32>,               // xy render size, zw jitter in pixels
+    sky_sunward: vec4<f32>,        // rgb the horizon toward the sun
+    fog: vec4<f32>,                // rgb Godot's fog light colour, w aerial perspective
+    fog_params: vec4<f32>,         // x sun scatter, y thin air's density, z its depth in metres, w its anisotropy
+    air: vec4<f32>,                // rgb the thin air's albedo
+    weather: vec4<f32>,            // x street lamps lit (0-1), y daylight, z cloud cover, w fog
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -146,7 +151,8 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
         }
     }
     let fade = smoothstep(g.shadow.y * 0.85, g.shadow.y, distance);
-    return mix(lit / 9.0, 1.0, fade);
+    // Cloud fades shadows (Godot's shadow opacity) rather than softening them.
+    return mix(1.0, mix(lit / 9.0, 1.0, fade), g.shadow.w);
 }
 
 struct Light {
@@ -200,22 +206,54 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     return out;
 }
 
+// The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and along
+// the horizon toward and away from the sun.
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
     let up = clamp(dir.y, 0.0, 1.0);
-    var c = mix(g.sky_horizon.rgb, g.sky_zenith.rgb, pow(up, 0.5));
-    let toward_sun = max(dot(dir, g.sun.xyz), 0.0);
-    c += g.sun_color.rgb * pow(toward_sun, 8.0) * 0.25;
-    return c;
+    let flat_sun = normalize(vec3<f32>(g.sun.x, 0.0, g.sun.z) + vec3<f32>(0.0, 0.0, 1e-4));
+    let flat_dir = normalize(vec3<f32>(dir.x, 0.0, dir.z) + vec3<f32>(1e-4, 0.0, 0.0));
+    let toward = 0.5 + 0.5 * dot(flat_dir, flat_sun);
+    let horizon = mix(g.sky_horizon.rgb, g.sky_sunward.rgb, toward * toward);
+    return mix(horizon, g.sky_zenith.rgb, pow(up, 0.5));
 }
 
-// Aerial perspective: thinner air higher up, so haze falls off with the height along the view.
+fn henyey_greenstein(c: f32, k: f32) -> f32 {
+    return 0.0795775 * (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k * c, 1.5);
+}
+
+// Godot's fog: depth fog toward the horizon's colour, part the sky behind (aerial perspective) and lit toward the
+// sun, then the thin volumetric air over its first stretch, scattering the sun forward.
 fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let to_point = world - g.camera.xyz;
     let distance = length(to_point);
     let dir = to_point / max(distance, 0.001);
+    let sun = g.sun_color.rgb * g.sun.w / PI;
+    let toward = dot(dir, g.sun.xyz);
+    var fog = mix(g.fog.rgb, sky_color(vec3<f32>(dir.x, max(dir.y, 0.02), dir.z)), g.fog.w);
+    fog += sun * pow(max(toward, 0.0), 8.0) * g.fog_params.x;
     let mid = max(0.5 * (world.y + g.camera.y) - g.camera.w, 0.0);
     let amount = 1.0 - exp(-distance * g.haze.x * exp(-mid * g.haze.y));
-    return mix(color, sky_color(vec3<f32>(dir.x, max(dir.y, 0.02), dir.z)), amount);
+    var c = mix(color, fog, amount);
+    let through = exp(-g.fog_params.y * min(distance, g.fog_params.z));
+    let scatter = g.air.rgb * sun * henyey_greenstein(toward, g.fog_params.w) * PI;
+    return c * through + scatter * (1.0 - through);
+}
+
+// Rain on the ground (weather.gdshaderinc): wet surfaces darken and turn glossy, and puddles gather in the dips of
+// sealed ground. `porous` 0 for asphalt and stone, 1 for grass and earth, which soak rain up rather than pooling it;
+// `p` the ground's x and z. Returns the albedo and roughness.
+fn wet_ground(albedo: vec3<f32>, roughness: f32, porous: f32, p: vec2<f32>) -> vec4<f32> {
+    let wet = g.haze.z;
+    if (wet < 0.002) {
+        return vec4<f32>(albedo, roughness);
+    }
+    var a = albedo * mix(1.0, mix(0.58, 0.8, porous), wet);
+    var r = mix(roughness, mix(0.16, 0.6, porous), wet);
+    let dips = noise(p * 0.22) * 0.65 + noise(p * 0.9 + 3.7) * 0.35;
+    let puddle = smoothstep(0.6, 0.66, dips + wet * 0.08 - porous * 0.3) * smoothstep(0.4, 1.0, wet);
+    a = mix(a, a * 0.55, puddle);
+    r = mix(r, 0.02, puddle);
+    return vec4<f32>(a, r);
 }
 
 // Last frame's ambient occlusion where this point was then on screen.

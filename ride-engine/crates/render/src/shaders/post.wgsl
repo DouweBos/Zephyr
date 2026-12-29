@@ -8,6 +8,8 @@ struct Post {
     params: vec4<f32>,
     // xy this frame's jitter in render pixels
     jitter: vec4<f32>,
+    // x rain, y daylight, z time in seconds, w the wind across the view
+    weather: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -174,10 +176,42 @@ fn grade(c: vec3<f32>) -> vec3<f32> {
 
 @group(0) @binding(5) var bloom: texture_2d<f32>;
 
+fn rain_hash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+// Falling rain (atmosphere.gd's streaks): faint thin streaks in three depths, leaning with the wind, drawn after the
+// temporal resolve so they don't smear. How much of the pixel a streak covers.
+fn rain_streaks(uv: vec2<f32>) -> f32 {
+    let aspect = post.sizes.z / post.sizes.w;
+    var cover = 0.0;
+    for (var i = 0; i < 3; i++) {
+        let depth = f32(i);
+        let cells = vec2<f32>(90.0, 7.0) * (1.0 + depth * 0.8);
+        var p = vec2<f32>(uv.x * aspect, uv.y);
+        p.x += p.y * clamp(post.weather.w * 0.03, -0.3, 0.3);
+        p.y -= post.weather.z * (1.6 - depth * 0.35);
+        let q = p * cells;
+        let cell = floor(q);
+        let f = fract(q);
+        let h = rain_hash(cell + depth * 17.0);
+        let x = 0.15 + 0.7 * fract(h * 13.7);
+        let width = (0.9 + depth * 0.2) * cells.x / post.sizes.w;
+        let along = smoothstep(0.0, 0.2, f.y) * smoothstep(0.75, 0.45, f.y + fract(h * 7.3) * 0.25);
+        cover += step(0.6, h) * (1.0 - smoothstep(0.0, width, abs(f.x - x))) * along * (0.9 - depth * 0.25);
+    }
+    return clamp(cover, 0.0, 1.0);
+}
+
 @fragment
 fn fs_output(in: Screen) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(scene, clamp_sampler, in.uv, 0.0).rgb;
     c += textureSampleLevel(bloom, clamp_sampler, in.uv, 0.0).rgb * post.params.z;
+    if (post.weather.x > 0.03) {
+        // Unshaded pale streaks, darkened toward night; Godot's are a centimetre wide, so most cover a pixel thinly.
+        let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
+        c = mix(c, streak, rain_streaks(in.uv) * 0.07 * clamp(post.weather.x, 0.0, 1.0));
+    }
     c = grade(tonemap(c * post.params.y));
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
