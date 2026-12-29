@@ -74,7 +74,7 @@ struct RootView: View {
         }
         #endif
         .workoutImport(Binding(get: { app.openedWorkoutFile }, set: { if $0 == nil { app.closeWorkoutFile() } }))
-        .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed) }
+        .onboardingCover(isPresented: $app.showsOnboarding) { OnboardingView(seed: app.onboardingSeed, asksConsent: app.asksUsageConsent) }
     }
 
     #if os(iOS)

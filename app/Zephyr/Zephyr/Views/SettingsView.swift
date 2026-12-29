@@ -2,7 +2,7 @@
 // Zephyr
 //
 // Account and sync, then (signed in) training, the rider, weather limits, Health, the calendar, connections (iPhone), trainer and
-// sensors, appearance, Claude accounts and updates (Mac).
+// sensors, appearance, privacy, Claude accounts and updates (Mac).
 
 import SwiftUI
 import ZephyrKit
@@ -68,6 +68,7 @@ struct SettingsView: View {
                             Text("Dark").tag("dark")
                         }
                     }
+                    PrivacySection()
                     #if os(macOS)
                     if app.isSignedIn { ClaudeAccountsSection() }
                     RideSection()
@@ -136,6 +137,20 @@ private struct AccountSection: View {
             }
         } header: {
             Text("Account")
+        }
+    }
+}
+
+/// The install's telemetry consent, the same choice and words as Argus's.
+private struct PrivacySection: View {
+    @Environment(AppSession.self) private var app
+
+    var body: some View {
+        Section("Privacy") {
+            Toggle(isOn: Binding(get: { app.sharesUsageData }, set: { app.setSharesUsageData($0) })) {
+                Text("Anonymous usage & crash reports")
+                Text(PrivacyCopy.settingsFooter)
+            }
         }
     }
 }

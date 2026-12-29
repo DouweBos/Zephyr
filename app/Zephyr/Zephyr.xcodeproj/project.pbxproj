@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		BE4106062F90000000C0FFEE /* ZephyrKit in Frameworks */ = {isa = PBXBuildFile; productRef = BE4106052F90000000C0FFEE /* ZephyrKit */; };
 		BE4106082F90000000C0FFEE /* ZephyrAuth in Frameworks */ = {isa = PBXBuildFile; productRef = BE4106092F90000000C0FFEE /* ZephyrAuth */; };
+		BE4109032F90000000C0FFEE /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = BE4109022F90000000C0FFEE /* PostHog */; };
 		BE4106032F90000000C0FFEE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = BE4106022F90000000C0FFEE /* Sparkle */; };
 		BE4108012F90000000C0FFEE /* ZephyrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BE4108022F90000000C0FFEE /* ZephyrWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BE4108032F90000000C0FFEE /* ZephyrKit in Frameworks */ = {isa = PBXBuildFile; productRef = BE4108042F90000000C0FFEE /* ZephyrKit */; };
@@ -120,6 +121,7 @@
 				BE4106032F90000000C0FFEE /* Sparkle in Frameworks */,
 				BE4106062F90000000C0FFEE /* ZephyrKit in Frameworks */,
 				BE4106082F90000000C0FFEE /* ZephyrAuth in Frameworks */,
+				BE4109032F90000000C0FFEE /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,6 +219,7 @@
 				BE4106022F90000000C0FFEE /* Sparkle */,
 				BE4106052F90000000C0FFEE /* ZephyrKit */,
 				BE4106092F90000000C0FFEE /* ZephyrAuth */,
+				BE4109022F90000000C0FFEE /* PostHog */,
 			);
 			productName = Zephyr;
 			productReference = BE41058D2F6D84D200DE8FDD /* Zephyr.app */;
@@ -330,6 +333,7 @@
 				BE4106012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */,
 				BE4106042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrKit" */,
 				BE4106072F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/ZephyrAuth" */,
+				BE4109012F90000000C0FFEE /* XCRemoteSwiftPackageReference "posthog-ios" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BE41058E2F6D84D200DE8FDD /* Products */;
@@ -914,6 +918,14 @@
 				minimumVersion = 2.10.0;
 			};
 		};
+		BE4109012F90000000C0FFEE /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -933,6 +945,11 @@
 		BE4108042F90000000C0FFEE /* ZephyrKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ZephyrKit;
+		};
+		BE4109022F90000000C0FFEE /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BE4109012F90000000C0FFEE /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

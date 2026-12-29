@@ -12,6 +12,8 @@ enum LaunchOptions {
 
     /// `-ZephyrMock YES`: fixtures, mock providers, weather, trainer and sign-in; no network.
     static var isMock: Bool { defaults.bool(forKey: "ZephyrMock") }
+    /// `-ZephyrTelemetry YES` (Debug) lets a build with a PostHog key send; Debug sends nothing otherwise, the mock never.
+    static var telemetry: Bool { defaults.bool(forKey: "ZephyrTelemetry") }
     static var tab: AppTab? { defaults.string(forKey: "ZephyrTab").flatMap(AppTab.init(rawValue:)) }
     /// `-ZephyrOpenSession today` opens today's first session.
     static var openSession: String? { defaults.string(forKey: "ZephyrOpenSession") }
@@ -204,6 +206,17 @@ enum AppConfig {
     static var clerkPublishableKey: String? {
         let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrClerkPublishableKey") as? String
         return value?.isEmpty == false ? value : nil
+    }
+
+    /// Empty unless the release build fills `ZEPHYR_POSTHOG_KEY`: no key, nothing is ever sent.
+    static var postHogKey: String? {
+        let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrPostHogKey") as? String
+        return value?.isEmpty == false ? value : nil
+    }
+
+    static var postHogHost: String {
+        let value = Bundle.main.object(forInfoDictionaryKey: "ZephyrPostHogHost") as? String
+        return value?.isEmpty == false ? value! : "https://eu.i.posthog.com"
     }
 }
 

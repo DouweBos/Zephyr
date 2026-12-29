@@ -24,6 +24,8 @@ final class ConnectionsStore {
     private(set) var pastRidesOffer: ProviderID?
     private(set) var isUploadingPastRides = false
     private(set) var message: String?
+    /// A provider's failure, for anonymous error reports.
+    @ObservationIgnored var onError: ((any Error) -> Void)?
     /// Providers whose calendar the rider asked Zephyr to keep in step with the plan, and when each last was.
     private(set) var calendarProviders: Set<ProviderID>
     private(set) var lastCalendarSync: [ProviderID: Date] = [:]
@@ -75,6 +77,7 @@ final class ConnectionsStore {
             return try await provider(id)?.authorizationURL()
         } catch {
             message = error.localizedDescription
+            onError?(error)
             return nil
         }
     }
@@ -89,6 +92,7 @@ final class ConnectionsStore {
             offerPastRides(to: id)
         } catch {
             message = error.localizedDescription
+            onError?(error)
         }
     }
 
@@ -101,6 +105,7 @@ final class ConnectionsStore {
             lastCalendarSync[id] = nil
         } catch {
             message = error.localizedDescription
+            onError?(error)
         }
     }
 
@@ -130,6 +135,7 @@ final class ConnectionsStore {
                     + (result.failed > 0 ? " \(result.failed) didn't go; they're not retried." : "")
         } catch {
             message = "\(id.name): \(error.localizedDescription)"
+            onError?(error)
         }
     }
 
@@ -147,6 +153,7 @@ final class ConnectionsStore {
                 incoming += try await provider.fetchActivities(since: since)
             } catch {
                 message = "\(provider.providerID.name): \(error.localizedDescription)"
+                onError?(error)
             }
         }
         let added = training.addActivities(incoming)
@@ -212,6 +219,7 @@ final class ConnectionsStore {
             return results.filter { $0.status == .sent }.count
         } catch {
             message = "\(provider.providerID.name): \(error.localizedDescription)"
+            onError?(error)
             return nil
         }
     }
@@ -233,6 +241,7 @@ final class ConnectionsStore {
             zwiftFolder = .synced(directory, count: rides.count, at: .now)
         } catch {
             zwiftFolder = .failed(error.localizedDescription)
+            onError?(error)
         }
         #endif
     }
@@ -306,6 +315,7 @@ final class ConnectionsStore {
             message = results.contains { $0.status == .sent } ? "Sent \(template.name) to \(id.name)." : "\(id.name) didn't take it."
         } catch {
             message = "\(id.name): \(error.localizedDescription)"
+            onError?(error)
         }
     }
 
@@ -325,6 +335,7 @@ final class ConnectionsStore {
             return url
         } catch {
             message = error.localizedDescription
+            onError?(error)
             return nil
         }
     }
@@ -388,6 +399,7 @@ extension ConnectionsStore {
                 : "Put \(sent) \(sent == 1 ? "workout" : "workouts") on \(id.name)."
         } catch {
             message = "\(id.name): \(error.localizedDescription)"
+            onError?(error)
         }
     }
 }

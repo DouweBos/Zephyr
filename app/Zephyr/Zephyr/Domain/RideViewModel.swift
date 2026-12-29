@@ -34,6 +34,7 @@ final class RideViewModel {
     @ObservationIgnored private var director = TrainerDirector()
     @ObservationIgnored private var recent: [Double] = []
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    @ObservationIgnored var onStart: () -> Void = {}
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
     /// A 20-minute test with heart rate measures threshold HR too, set with its FTP.
     @ObservationIgnored var onAcceptThresholdHR: (Int) -> Void = { _ in }
@@ -61,6 +62,7 @@ final class RideViewModel {
         guard phase == .ready else { return }
         recorder = RideRecorder(startDate: .now)
         phase = .riding
+        onStart()
         pushTarget()
         ticker = Task { [weak self] in
             while !Task.isCancelled {

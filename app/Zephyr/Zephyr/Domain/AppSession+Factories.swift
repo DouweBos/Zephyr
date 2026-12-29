@@ -20,6 +20,8 @@ final class SharedDevice {
     let fan: any FanControlling
     let weather: WeatherStore
     let placeSearch: any PlaceSearching
+    /// One per install, whoever rides: the consent and the anonymous id belong to the device, not a rider.
+    let telemetry: TelemetryClient
     let isMock: Bool
     /// Mock riders' plans and rides, kept in memory for the run.
     var mockStores: [String: MemoryLocalStore] = [:]
@@ -28,7 +30,7 @@ final class SharedDevice {
 
     init(auth: any AccountAuthenticating, api: ZephyrAPI, catalog: CatalogStore, trainer: any TrainerControlling,
          shifters: HardwareShifters, fan: any FanControlling, weather: WeatherStore, placeSearch: any PlaceSearching,
-         isMock: Bool, mockCheckpointFolder: URL? = nil) {
+         telemetry: TelemetryClient = .off(), isMock: Bool, mockCheckpointFolder: URL? = nil) {
         self.auth = auth
         self.api = api
         self.catalog = catalog
@@ -37,6 +39,7 @@ final class SharedDevice {
         self.fan = fan
         self.weather = weather
         self.placeSearch = placeSearch
+        self.telemetry = telemetry
         self.isMock = isMock
         self.mockCheckpointFolder = mockCheckpointFolder
     }
@@ -49,7 +52,7 @@ final class SharedDevice {
             trainer: BluetoothTrainer(usesPowerMeter: ZephyrPreferences.usesPowerMeter()),
             shifters: HardwareShifters(defaults: .standard), fan: BluetoothFan(),
             weather: WeatherStore(provider: WeatherKitProvider(), location: CoreLocationProvider()),
-            placeSearch: MapKitPlaceSearch(), isMock: false)
+            placeSearch: MapKitPlaceSearch(), telemetry: AppTelemetry.live(), isMock: false)
     }
 
     /// `riders` fixture accounts signed in (Sam, Alex, Robin), mock trainer, weather and places, no network.
@@ -90,7 +93,8 @@ extension AppSession {
             importedRoutes: ImportedRouteStore(directory: storage?.subdirectory("Routes"), tileCache: tiles,
                                                transport: URLSessionTransport()),
             rider: rider, preferences: storage?.defaults, shifters: device.shifters, placeSearch: device.placeSearch,
-            galleryRoot: storage?.subdirectory("Ride Gallery"), claudeRoot: storage?.subdirectory("Claude"), fan: device.fan)
+            galleryRoot: storage?.subdirectory("Ride Gallery"), claudeRoot: storage?.subdirectory("Claude"), fan: device.fan,
+            telemetry: device.telemetry)
     }
 
     /// A fixture rider on the mock Mac: Sam with four months of history, Alex a lighter climber with six weeks,
@@ -113,17 +117,18 @@ extension AppSession {
             trainer: device.trainer, isMock: true,
             checkpoints: FileRideCheckpointStore.mock(rider: rider, folder: device.mockCheckpointFolder),
             importedRoutes: .mock(rider: rider), rider: rider, preferences: storage?.defaults,
-            shifters: device.shifters, placeSearch: device.placeSearch, fan: device.fan)
+            shifters: device.shifters, placeSearch: device.placeSearch, fan: device.fan, telemetry: device.telemetry)
         session.account.readSession()
         session.accountChanged()
         return session
     }
 
-    /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in.
+    /// Fixture rider with four months of history, mock providers, weather, trainer and sign-in. `telemetry` is for tests:
+    /// the mock's own sends nothing.
     static func mock(onboarded: Bool = true, signedIn: Bool = LaunchOptions.signedIn,
                      transport: any HTTPTransport = OfflineTransport(), fitDirectory: URL? = nil,
                      checkpoints: (any RideCheckpointStoring)? = nil, calendar: MockPlanCalendar? = nil,
-                     claudeAccount: Bool = LaunchOptions.claudeAccount) -> AppSession {
+                     claudeAccount: Bool = LaunchOptions.claudeAccount, telemetry: (any Telemetry)? = nil) -> AppSession {
         let api = ZephyrAPI(baseURL: mockBaseURL, transport: transport) { "mock-token" }
         let catalog = mockCatalog(api: api)
         let training = TrainingStore(store: MemoryLocalStore(mockSnapshot(for: nil, onboarded: onboarded)))
@@ -135,7 +140,7 @@ extension AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, syncDefaults: nil,
                                   fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
-            isMock: true, checkpoints: checkpoints, calendar: calendar, claudeAccount: claudeAccount)
+            isMock: true, checkpoints: checkpoints, calendar: calendar, claudeAccount: claudeAccount, telemetry: telemetry)
         session.account.readSession()
         session.accountChanged()
         return session

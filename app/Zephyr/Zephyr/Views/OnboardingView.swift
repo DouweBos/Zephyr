@@ -1,7 +1,8 @@
 // Views/OnboardingView.swift
 // Zephyr
 //
-// After the first sign-in: focus, time, equipment, the rider and Strava (with Health on iPhone), then the plan is built.
+// After the first sign-in: the install's privacy choice (once), focus, time, equipment, the rider and Strava (with Health on
+// iPhone), then the plan is built.
 // No event, no goal date.
 
 import SwiftUI
@@ -11,9 +12,11 @@ struct OnboardingView: View {
     @Environment(AppSession.self) private var app
     @State private var step = Step.welcome
     @State private var profile: AthleteProfile
+    /// Asked once per install, so a second rider on the Mac skips it.
+    private let asksConsent: Bool
 
     enum Step: Int, CaseIterable {
-        case welcome, focus, time, equipment, rider, connect, coach
+        case welcome, privacy, focus, time, equipment, rider, connect, coach
 
         /// The Mac ends on the optional Claude step; the iPhone has no assistant.
         static var order: [Step] {
@@ -26,17 +29,20 @@ struct OnboardingView: View {
     }
 
     /// `seed` carries a chosen sample plan's focus and hours.
-    init(seed: AthleteProfile = AthleteProfile(), start: Step = .welcome) {
+    init(seed: AthleteProfile = AthleteProfile(), start: Step = .welcome, asksConsent: Bool = false) {
         _profile = State(initialValue: seed)
         _step = State(initialValue: start)
+        self.asksConsent = asksConsent || start == .privacy
     }
+
+    private var steps: [Step] { Step.order.filter { $0 != .privacy || asksConsent } }
 
     var body: some View {
         VStack(spacing: 0) {
-            ProgressView(value: Double(position), total: Double(Step.order.count - 1))
+            ProgressView(value: Double(position), total: Double(steps.count - 1))
                 .tint(Theme.accent)
                 .padding(Theme.Spacing.lg)
-                .accessibilityLabel("Step \(position + 1) of \(Step.order.count)")
+                .accessibilityLabel("Step \(position + 1) of \(steps.count)")
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     content
@@ -89,6 +95,8 @@ struct OnboardingView: View {
                 .formStyle(.grouped)
                 .frame(minHeight: 320)
                 .scrollDisabled(true)
+        case .privacy:
+            OnboardingPrivacyStep()
         case .connect:
             OnboardingConnectStep()
         case .coach:
@@ -98,7 +106,7 @@ struct OnboardingView: View {
         }
     }
 
-    private var position: Int { Step.order.firstIndex(of: step) ?? 0 }
+    private var position: Int { steps.firstIndex(of: step) ?? 0 }
 
     private func title(_ text: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -113,7 +121,10 @@ struct OnboardingView: View {
                 Button("Back") { move(-1) }.buttonStyle(.bordered)
             }
             Spacer()
-            if step == Step.order.last {
+            if step == .privacy {
+                Button("Just count me") { choosePrivacy(shares: false) }.buttonStyle(.bordered)
+                Button("Share anonymous data") { choosePrivacy(shares: true) }.buttonStyle(.borderedProminent)
+            } else if step == steps.last {
                 Button("Build my plan") {
                     Haptics.play(.success)
                     app.completeOnboarding(profile)
@@ -133,12 +144,21 @@ struct OnboardingView: View {
     private func move(_ delta: Int) {
         Haptics.play(.tap)
         let next = position + delta
-        if Step.order.indices.contains(next) { step = Step.order[next] }
+        if steps.indices.contains(next) { step = steps[next] }
+    }
+
+    private func choosePrivacy(shares: Bool) {
+        app.setSharesUsageData(shares)
+        move(1)
     }
 }
 
 #Preview("Onboarding") {
     OnboardingView().environment(AppSession.preview(onboarded: false))
+}
+
+#Preview("Onboarding, privacy choice") {
+    OnboardingView(start: .privacy).environment(AppSession.preview(onboarded: false))
 }
 
 #Preview("Onboarding, connect step") {

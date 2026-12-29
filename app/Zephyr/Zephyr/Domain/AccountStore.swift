@@ -36,6 +36,8 @@ final class AccountStore {
     @ObservationIgnored private(set) var pendingFIT: [String: Data] = [:]
     /// Called when the rider signs in or out, so the app can switch between its personal and read-only shells.
     @ObservationIgnored var onSignedInChange: ((Bool) -> Void)?
+    /// A sign-in or sync failure and where (`sign_in`, `sync`), for anonymous error reports.
+    @ObservationIgnored var onError: ((any Error, String) -> Void)?
     /// Called when a sign-in leaves another account active (a rider added on this Mac), so the app can switch to them.
     @ObservationIgnored var onAccountChange: ((String) async -> Void)?
     /// The rider this store belongs to on a Mac shared by several; nil follows whichever account is active, unless
@@ -187,6 +189,7 @@ final class AccountStore {
                 error = nil
             } catch {
                 self.error = error.localizedDescription
+                onError?(error, "sync")
                 return
             }
             await uploadPendingFIT()
@@ -202,6 +205,7 @@ final class AccountStore {
             planChoice = PlanChoice.needed(local: local, remote: try await engine.remoteRecords())
         } catch {
             self.error = error.localizedDescription
+            onError?(error, "sync")
             return false
         }
         return planChoice == nil
@@ -252,6 +256,7 @@ final class AccountStore {
             // Closing the sign-in page isn't an error.
         } catch {
             self.error = error.localizedDescription
+            onError?(error, "sign_in")
         }
         refreshState()
         if let after = auth.accountID, after != before { await onAccountChange?(after) }

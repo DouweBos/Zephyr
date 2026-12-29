@@ -4,7 +4,7 @@ Onboarding after the first sign-in (focus, time, equipment, the rider) builds th
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Plan in your calendar](plan-calendar.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md), [Shape your training](shape-training.md)<br>
+**Uses:** [Anonymous usage data](telemetry.md), [Profile fields](../components/profile-fields.md), [Account sign-in](account-sign-in.md), [Plan in your calendar](plan-calendar.md), [Garage](garage.md), [Trainer pairing](../components/trainer-pairing.md), [Hardware shifters](../components/hardware-shifters.md), [Shape your training](shape-training.md)<br>
 **Used by:** [App shell](app-shell.md)
 
 ## Anatomy
@@ -13,7 +13,7 @@ Status: observed
 
 Onboarding, one step a page with a progress bar and Back / Continue:
 
-1. Welcome: what Zephyr does, no race date needed.
+1. Welcome: what Zephyr does, no race date needed. Then, once per install (a second rider on the Mac skips it), Help improve Zephyr: "Just count me" and "Share anonymous data" cards in Argus's words, a "What we never collect" card, and the two choices in place of Continue; see [Anonymous usage data](telemetry.md). (observed)
 2. Focus: all-round, climbing, sprint, endurance, Get started, Get back into it; Get back into it adds "Time off the bike" (Under a month, 1 to 3 months, Over 3 months), which sets how low the comeback starts ([Periodization](../engine/periodization.md)). Settings' Training section shows the same picker under Focus for Get back into it.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
@@ -31,7 +31,7 @@ Settings, a grouped form:
 4. Calendar (signed in; observed): "Plan in your calendar", off until the rider turns it on, keeping the planned sessions in a calendar of Zephyr's own; see [Plan in your calendar](plan-calendar.md).
 5. iPhone: Services, with Connections and the workout library; then (signed in) Zephyr Ride, with the [Garage](garage.md). (observed)
 6. Trainer and sensors: a row opening the [Trainer pairing](../components/trainer-pairing.md) card on its own page, to pair the trainer, power meter, cadence sensor and strap and choose the power source, the [Smart fan](../components/smart-fan.md) card under it (observed), with the [Hardware shifters](../components/hardware-shifters.md) card below it. (observed)
-7. Appearance: System, Light, Dark.
+7. Appearance: System, Light, Dark. Then Privacy: "Anonymous usage & crash reports", off by default, with what off and on send and what's never sent; see [Anonymous usage data](telemetry.md). (observed)
 8. Mac: Zephyr Ride, with the [Garage](garage.md) (observed), "Full screen while riding" (on by default), "Names over riders" (on by default; observed), "Ride screen" (Simple or Advanced, Advanced by default; observed), Time of day (Day cycle by default), Weather (Clear by default), "Ride sound" (on) and a volume slider (observed), and a footer saying a ride takes the whole screen, Esc leaves it, names show each nearby rider's name and w/kg, what Day cycle (each ride starts mid-morning, a short night; observed) and Today's weather do, that time and weather never change resistance or speed, and that the ride's controls change them mid-ride.
 9. Mac: Trainer, the defaults every ride starts with (observed): Trainer difficulty and Descent feel as 0–100% sliders in 5% steps, each with its value and "Default 50%"; Steady climb (off) and Virtual shifting (off); and a footer saying these shape only how the trainer resists when it rides the road, never speed, climbing recorded, ERG targets or training load, what each does and that - and = shift. Kept on this Mac, like the other Zephyr Ride settings; the ride's controls change them mid-ride ([Zephyr Ride](zephyr-ride.md)).
 10. Mac (signed in): Claude, the rider's own Claude accounts for the assistant, with Add Claude Account (see [Assistant](assistant.md); observed).
@@ -75,6 +75,7 @@ Status: observed
 - [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
 - [Mac] [iPhone] Given Get back into it, when the focus is chosen in onboarding or Settings, then "Time off the bike" asks how long the break was, 1 to 3 months until answered. preview `Comeback break`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an install that hasn't chosen yet, when onboarding shows, then the privacy step follows Welcome and either choice moves on; once chosen, no rider sees it again. preview `Onboarding, privacy choice`, test `TelemetryAppTests.swift#notSharingIsTheDefaultAndOnboardingAsksOnce` (observed)
 - [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)
 - [iPhone] Given onboarding on an iPhone, when it reaches connections, then it offers Health beside Strava. test `OnboardingConnectTests.swift#healthIsOfferedBesideStravaWhereHealthExists`, preview `Onboarding connect` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given onboarding, when it's about to build the first plan, then it offers to connect Strava first so the plan uses real fitness. test `OnboardingConnectTests.swift#stravaIsOfferedRightBeforeThePlanIsBuilt`, test `OnboardingConnectTests.swift#connectingStravaBeforeThePlanImportsRidesFirst`, preview `Onboarding, connect step` (confirmed by Douwe, 2026-12-29)
@@ -124,5 +125,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Views/OnboardingPrivacyStep.swift`, `app/Zephyr/Zephyr/Updates/AppUpdater.swift`, `app/Zephyr/Zephyr/Components/TrainerFeelViews.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SettingsView.swift`, `app/Zephyr/Zephyr/Views/HealthSettingsSection.swift`, `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/HealthStore.swift`, `app/Zephyr/Zephyr/Domain/HealthKitSource.swift`, `app/Zephyr/Zephyr/Views/OnboardingView.swift`, `app/Zephyr/Zephyr/Views/OnboardingConnectStep.swift`, `app/Zephyr/Zephyr/Views/OnboardingPrivacyStep.swift`, `app/Zephyr/Zephyr/Views/SensorSettingsView.swift`

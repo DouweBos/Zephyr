@@ -27,6 +27,8 @@ struct ZephyrApp: App {
         let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
         TrainingStore.waitsForRoutes = !LaunchOptions.isSandboxed
         _riders = State(initialValue: riders)
+        // The launch heartbeat; a mock or test-hosting Mac's client has nowhere to send it.
+        riders.device.telemetry.start()
         RiderAvatar.prewarm()
         #if os(macOS)
         // Hosting tests: no Dock icon, no focus and no window, so tests holding the main thread never beachball on screen.

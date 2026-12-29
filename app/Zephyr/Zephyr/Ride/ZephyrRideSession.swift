@@ -9,8 +9,7 @@ import Foundation
 import Observation
 import ZephyrKit
 
-/// How far the world a ride draws has got: Zephyr World starting, then building the tiles round the rider; the
-/// flat ride view is ready at once.
+/// How far the world a ride draws has got: Zephyr World starting, then building the tiles round the rider (flat: at once).
 enum WorldLoad: Equatable {
     case starting
     case building(Double)
@@ -43,8 +42,7 @@ final class ZephyrRideSession {
     // The world reads these every frame; views refresh with the once-a-second readout, so the HUD doesn't re-render at 20 Hz.
     /// Metres ridden since the start, laps included.
     @ObservationIgnored private(set) var distance: Double
-    /// m/s.
-    @ObservationIgnored private(set) var speed = 0.0
+    @ObservationIgnored private(set) var speed = 0.0 // m/s
     @ObservationIgnored private(set) var climbed = 0.0
     /// The riders round you, moved every tick; the world reads them every frame.
     @ObservationIgnored var group: GroupRide
@@ -109,6 +107,7 @@ final class ZephyrRideSession {
     @ObservationIgnored private var draftSum = 0.0
     @ObservationIgnored private var draftTicks = 0
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    @ObservationIgnored var onStart: () -> Void = {}
     /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
     @ObservationIgnored var onCheckpoint: (RideCheckpoint?) -> Void = { _ in }
     /// Restored from a checkpoint: the next start carries on its recording after the gap.
@@ -262,6 +261,7 @@ final class ZephyrRideSession {
         if resumes { recorder.resume(at: .now) } else { recorder = RideRecorder(startDate: .now) }
         resumes = false
         phase = .riding
+        onStart()
         lastSecond = .now
         pushTrainer()
         let speed = timeScale, dt = 1 / Self.tickRate

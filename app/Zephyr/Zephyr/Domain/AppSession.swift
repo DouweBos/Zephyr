@@ -36,6 +36,8 @@ final class AppSession {
     /// `-ZephyrBuildRoute`'s points, for the route picker to open the builder on.
     var routeBuilderLaunch: RouteBuilderLaunch?
     let isMock: Bool
+    /// Anonymous usage data, behind the rider's consent; captured from `handle(_:)` and the functions below, never views.
+    @ObservationIgnored let telemetry: any Telemetry
     /// Whose session this is on a Mac shared by several riders; nil before anyone has signed in.
     let rider: Rider?
     /// This rider's own settings (trainer feel, HUD, sync cursors); the Mac's own live in `.standard`.
@@ -49,9 +51,9 @@ final class AppSession {
     /// Other riders are signed in on this Mac too, so the companion names who rides.
     @ObservationIgnored var sharesMacWithRiders = false
 
-    var selectedTab: AppTab = .today
+    var selectedTab: AppTab = .today { didSet { if selectedTab != oldValue { telemetry.screen(selectedTab.rawValue) } } }
     /// The session shown in detail (pushed on iPhone, in the detail column on the Mac).
-    var openSessionID: String?
+    var openSessionID: String? { didSet { if openSessionID != nil, openSessionID != oldValue { telemetry.screen("session") } } }
     /// A workout, ride or route opened from a link (the assistant's cards), shown in a sheet over the screen.
     var openedLink: ZephyrLink?
     /// A workout file opened with Zephyr from Finder or Files, or shared to it, in its import preview.
@@ -129,7 +131,7 @@ final class AppSession {
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
          placeSearch: (any PlaceSearching)? = nil, galleryRoot: URL? = nil, calendar: (any PlanCalendarWriting)? = nil,
          claudeAccount: Bool = LaunchOptions.claudeAccount, claudeRoot: URL? = nil,
-         fan: (any FanControlling)? = nil, reminders: (any RatingReminding)? = nil) {
+         fan: (any FanControlling)? = nil, reminders: (any RatingReminding)? = nil, telemetry: (any Telemetry)? = nil) {
         #if os(macOS)
         // The rider's own Claude folder: their accounts, CLI config and chats go with them.
         makeAssistant = {
@@ -154,6 +156,8 @@ final class AppSession {
                                 training: training, defaults: preferences ?? .standard, owner: rider?.id, riderName: riderName)
         self.trainer = trainer
         self.isMock = isMock
+        // The mock never sends: its sessions get a client with nowhere to send to.
+        self.telemetry = telemetry ?? TelemetryClient.off()
         self.reminders = reminders ?? (isMock ? MockRatingReminders() : NotificationRatingReminders.shared)
         self.importedRoutes = importedRoutes ?? (isMock ? .mock() : .live())
         self.placeSearch = placeSearch ?? (isMock ? MockPlaceSearch() : MapKitPlaceSearch())
@@ -176,6 +180,7 @@ final class AppSession {
         rideRemoteClient.accountID = { [weak account] in account?.auth.accountID }
         trainer.usePreferences(self.preferences)
         trainer.onDeviceChange = { [weak self] change in self?.trainerDeviceChanged(change) }
+        wireTelemetryErrors()
     }
 
     // MARK: - Lifecycle
@@ -269,6 +274,7 @@ final class AppSession {
 
     func handle(_ action: ZephyrAction) async {
         guard isSignedIn || !action.isPersonal else { return showsSignIn = true }
+        telemetry.capture(.actionPerformed(action: action.rawValue))
         await run(action)
         if let message = connections.message {
             show(message)
@@ -360,6 +366,7 @@ final class AppSession {
         // Sample Plans is in both shells, so only an actual sign-in (not launch) moves the rider to Today.
         let justSignedIn = shownSignedIn == false && isSignedIn
         shownSignedIn = isSignedIn
+        if justSignedIn { telemetry.capture(.signedIn) }
         if isSignedIn {
             showsOnboarding = !training.onboarded || LaunchOptions.forceOnboarding || pendingSample != nil
             if justSignedIn || !AppTab.tabs(signedIn: true).contains(selectedTab) { selectedTab = .today }
@@ -388,17 +395,20 @@ final class AppSession {
         guard isSignedIn else { return showsSignIn = true }
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onStart = { [weak self] in self?.rideStarted(kind: .indoor, planned: session != nil) }
         ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
         ride.onAcceptThresholdHR = { [weak self] bpm in self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } }
         self.ride = ride
     }
 
     func closeRide() {
+        if let ride { rideClosedUnsaved(ride) }
         ride?.discard()
         ride = nil
     }
 
     func finishRide(_ activity: Activity) {
+        rideEnded(kind: telemetryKind(of: activity), saved: true, seconds: activity.durationSec)
         account.queueFIT(for: activity)
         let before = training.lastChanges
         let progressBefore = training.progression
@@ -418,6 +428,7 @@ final class AppSession {
     /// From a test result: the rider's FTP becomes a fixed value, which they can hand back to the estimate in Settings.
     func setFTP(_ watts: Double) {
         training.updateProfile { $0.ftpOverride = watts.rounded() }
+        telemetry.capture(.ftpAccepted)
         show("FTP set to \(Int(watts.rounded())) W.")
     }
 
@@ -437,7 +448,9 @@ final class AppSession {
     }
 
     func shuffle(_ session: PlannedSession) {
-        if let next = training.shuffle(session) {
+        let next = training.shuffle(session)
+        telemetry.capture(.sessionShuffled(found: next != nil))
+        if let next {
             show("Swapped for \(next.name).")
         } else {
             show("Nothing similar fits this day.")
@@ -461,6 +474,7 @@ final class AppSession {
 
     func logStrength(_ log: StrengthLog) {
         let activity = training.logStrength(log, sessionID: strength?.session?.id)
+        telemetry.capture(.strengthLogged(planned: strength?.session != nil))
         if let reminder = RatingReminder.after(activity, finishedAt: training.now()) { reminders.schedule(reminder) }
         strength = nil
         Haptics.play(.success)
@@ -469,11 +483,13 @@ final class AppSession {
 
     func rateActivity(id: String, rpe: Int) {
         training.rateActivity(id: id, rpe: rpe)
+        telemetry.capture(.activityRated)
         reminders.cancel(id: RatingReminder.id(for: id))
     }
 
     func completeOnboarding(_ profile: AthleteProfile) {
         training.completeOnboarding(profile)
+        telemetry.capture(.onboardingCompleted(fromSample: pendingSample != nil))
         pendingSample = nil
         showsOnboarding = false
     }

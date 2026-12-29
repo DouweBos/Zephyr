@@ -12,6 +12,10 @@
 	<string>$(ZEPHYR_API_BASE_URL)</string>
 	<key>ZephyrClerkPublishableKey</key>
 	<string>$(ZEPHYR_CLERK_PUBLISHABLE_KEY)</string>
+	<key>ZephyrPostHogKey</key>
+	<string>$(ZEPHYR_POSTHOG_KEY)</string>
+	<key>ZephyrPostHogHost</key>
+	<string>$(ZEPHYR_POSTHOG_HOST)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

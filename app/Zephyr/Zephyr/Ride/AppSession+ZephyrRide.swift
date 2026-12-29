@@ -88,6 +88,9 @@ extension AppSession {
         ride.onFeelChange = { [preferences] in ZephyrPreferences.save($0, in: preferences) }
         ride.onShift = { [shifters] up in shifters.zwift.buzz(up: up) }
         ride.gallery.store = galleryStore
+        ride.onStart = { [weak self, weak ride] in
+            if let ride { self?.rideStarted(kind: ride.telemetryKind, planned: ride.isPlanned) }
+        }
         ride.onFinish = { [weak self, weak ride] activity in
             if let ride, let free = ride.freeRide { self?.freeRideMemory.remember(free.spot(at: ride.distance)) }
             self?.finishRide(activity)
@@ -131,6 +134,7 @@ extension AppSession {
     }
 
     func closeZephyrRide() {
+        if let zephyrRide { rideClosedUnsaved(zephyrRide) }
         if zephyrRide?.phase == .riding { zephyrRide?.discard() }
         if let ride = zephyrRide, ride.savedActivity == nil { ride.gallery.discard() }
         // A resumed ride closed before it rode on is still on disk: offer it again.

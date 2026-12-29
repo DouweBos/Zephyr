@@ -15,6 +15,10 @@ SLASH = /
 ZEPHYR_API_BASE_URL = https:$(SLASH)$(SLASH)zephyr.houwert.dev
 // Empty: the app asks the Worker's /api/config for Clerk's publishable key.
 ZEPHYR_CLERK_PUBLISHABLE_KEY =
+// Anonymous usage data (PostHog). Empty by default, so nothing is sent; the release lane fills it from the
+// `POSTHOG_KEY` secret. Debug builds send only with `-ZephyrTelemetry YES`, the mock never.
+ZEPHYR_POSTHOG_KEY =
+ZEPHYR_POSTHOG_HOST = https:$(SLASH)$(SLASH)eu.i.posthog.com
 
 // WeatherKit, HealthKit and Sign in with Apple need a provisioning profile with
 // those capabilities. Debug builds sign without one by default (weather then
