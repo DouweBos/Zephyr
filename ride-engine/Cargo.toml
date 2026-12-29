@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 zwl = { path = "crates/zwl" }
 render = { path = "crates/render" }
+assets = { path = "crates/assets" }
 ride_core = { path = "crates/ride_core" }
 wgpu = "31"
 glam = { version = "0.34", features = ["bytemuck"] }
