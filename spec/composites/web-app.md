@@ -142,7 +142,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Not applicable | This spec is the web client; the Mac's screens have their own specs |
 | iPhone | Not applicable | This spec is the web client; the iPhone's screens have their own specs |
-| Web | Missing | Only the scaffold: the landing page and a signed-out placeholder at `/app`, coloured by Theme tokens |
+| Web | Partial | The shell (sidebar, icon sidebar, phone tab bar, toasts, sheets, offline and failure states), Clerk sign-in and routing under `/app` are built; screens land one by one |
 
 ## Open questions
 
@@ -150,4 +150,4 @@ Status: observed
 
 ## Implementations
 
-- Web: `web/src/app/App.tsx`, `web/src/app/SignedOut.tsx`, `web/src/landing/Landing.tsx`, `web/scripts/theme.mjs`, `backend/src/site.ts`
+- Web: `web/src/app/App.tsx`, `web/src/app/shell/`, `web/src/app/auth/`, `web/src/app/lib/`, `web/src/app/stores/`, `web/src/app/screens/`, `web/src/landing/Landing.tsx`, `web/scripts/theme.mjs`, `web/scripts/dev-token.mjs`, `backend/src/site.ts`

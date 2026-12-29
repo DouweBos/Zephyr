@@ -4,6 +4,16 @@ import { join, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
+/** The apps' marketing version, so the web reports the release it shipped with. */
+function appVersion(): string {
+  try {
+    const pbx = readFileSync(resolve(__dirname, "../app/Zephyr/Zephyr.xcodeproj/project.pbxproj"), "utf8");
+    return pbx.match(/MARKETING_VERSION = ([\d.]+);/)?.[1] ?? "dev";
+  } catch {
+    return "dev";
+  }
+}
+
 /** The landing page at `/` and the app at `/app/`, as argus.houwert.dev serves them; assets stay at the root. */
 const PAGES = ["index.html", "app/index.html"];
 
@@ -31,6 +41,7 @@ function subresourceIntegrity(): Plugin {
 
 export default defineConfig({
   base: "/",
+  define: { __ZEPHYR_VERSION__: JSON.stringify(appVersion()) },
   plugins: [react(), subresourceIntegrity()],
   // `npm run dev:backend` serves the API on 8787; the dev server forwards to it so the app stays same-origin.
   server: { proxy: { "/api": "http://localhost:8787" } },

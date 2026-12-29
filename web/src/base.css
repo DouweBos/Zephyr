@@ -86,3 +86,28 @@ a {
     animation: none !important;
   }
 }
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.button-danger {
+  background: var(--danger-fill);
+  color: var(--danger);
+}
+
+.button-plain {
+  background: transparent;
+  color: var(--accent);
+  padding: var(--space-2) var(--space-3);
+}
+
+.button-small {
+  padding: var(--space-2) var(--space-4);
+  font-size: 0.9375rem;
+}
