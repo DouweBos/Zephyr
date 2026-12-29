@@ -1,6 +1,6 @@
 # Zephyr World: draws the island Zephyr streams to it, in its painted materials under real light.
 # Replay a recording:  Godot --path world -- --replay=<file.zwl[.gz]> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
-#                      [--frames=<n>] [--find=<kind>[:<metres>]]
+#                      [--frames=<n>] [--find=<kind>[:<metres>]] [--dolly=<m/s>:<dir>]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
 
@@ -67,6 +67,8 @@ var closeup := ""
 var closeup_rider := 0
 ## --tilt=<pitch>[:<yaw>] turns a replay's camera by that many degrees, to look at the sky or along the woods.
 var tilt := Vector2.ZERO
+## --dolly=<m/s>:<dir> drives a replay's camera ahead at that speed, saving each frame there, to see shimmer in motion.
+var dolly := []
 ## Covers a ride's view until its first frame and the tiles round it are in, so it opens on the road, not the void.
 var veil: ColorRect
 var framed := false
@@ -114,6 +116,8 @@ func _ready() -> void:
 		elif arg.begins_with("--tilt="):
 			var turn := arg.substr(7).split(":")
 			tilt = Vector2(float(turn[0]), float(turn[1]) if turn.size() > 1 else 0.0)
+		elif arg.begins_with("--dolly="):
+			dolly = arg.substr(8).split(":")
 		elif arg.begins_with("--closeup"):
 			var spec := arg.trim_prefix("--closeup").trim_prefix("=").split(":")
 			closeup = spec[0] if spec[0] in ["front", "profile", "portrait", "rear", "hands", "nape"] else "side"
@@ -603,6 +607,8 @@ func _process(delta: float) -> void:
 	tags.follow(riders, camera, delta)
 	if film != "":
 		FilmScript.record(self, film, frames, linked)
+	if not dolly.is_empty() and shot_frame > 0:
+		FilmScript.dolly(self, camera, float(dolly[0]), dolly[1], frames, shot_frame)
 	if shot_path != "" and frames == shot_frame:
 		get_viewport().get_texture().get_image().save_png(shot_path)
 		get_tree().quit()

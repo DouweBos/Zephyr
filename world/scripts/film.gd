@@ -46,6 +46,19 @@ static func record(root: Node, film: String, frames: int, linked: bool) -> void:
 		still.save_jpg(film.path_join("%06d.jpg" % frames), 0.85)
 
 
+## Drives `camera` ahead along its heading at `speed` m/s (a 60 fps step) over the last 72 frames before `last`,
+## saving each of the last 24 into `folder` at full size.
+static func dolly(root: Node, camera: Camera3D, speed: float, folder: String, frames: int, last: int) -> void:
+	if frames < last - 72:
+		return
+	var ahead := -camera.global_basis.z
+	ahead.y = 0.0
+	camera.global_position += ahead.normalized() * speed / 60.0
+	if frames > last - 24:
+		DirAccess.make_dir_recursive_absolute(folder)
+		root.get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.png" % frames))
+
+
 ## A still's camera framed on a rider: from the side, or "front", "profile", "rear", "portrait", "nape" or "hands".
 static func closeup(camera: Camera3D, body: Transform3D, closeup: String) -> void:
 	var eye := body.origin + body.basis.x * 2.2 + body.basis.z * 1.6 + Vector3(0, 1.1, 0)
