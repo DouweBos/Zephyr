@@ -33,11 +33,11 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a strength log, when it's scored, then load counts completed sets and their RPE. test `LibraryTests.swift#strengthLogLoadCountsCompletedSetsAndRPE`
-- [Engine] Given a session RPE, when the log is scored, then it wins over set ratings, and heavier weights at the same ratings add nothing. test `LibraryTests.swift#sessionRPEWinsAndHeavyWeightsAddNothing`
-- [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`
+- [Engine] Given a strength log, when it's scored, then load counts completed sets and their RPE. test `LibraryTests.swift#strengthLogLoadCountsCompletedSetsAndRPE`, test `metrics-prediction.test.ts#strengthLogLoadCountsCompletedSetsAndRPE`
+- [Engine] Given a session RPE, when the log is scored, then it wins over set ratings, and heavier weights at the same ratings add nothing. test `LibraryTests.swift#sessionRPEWinsAndHeavyWeightsAddNothing`, test `metrics-prediction.test.ts#sessionRPEWinsAndHeavyWeightsAddNothing`
+- [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`, test `metrics-prediction.test.ts#strengthSessionsCoverEveryEquipmentAndHaveLoad`
 - [Engine] Given a strength session finished, when 30 minutes have passed, then the rider is reminded to rate it, as the studies took the rating [E2] [E3] [E8]. test `RatingReminderTests.swift#aStrengthSessionIsRemindedThirtyMinutesAfter` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). test `RPECalibrationTests.swift#twentyRatedRidesWithPowerCalibrateTheMapping` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). test `RPECalibrationTests.swift#twentyRatedRidesWithPowerCalibrateTheMapping`, test `metrics-prediction.test.ts#twentyRatedRidesWithPowerCalibrateTheMapping` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -78,3 +78,7 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/RPECalibration.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/StrengthRating.swift`
 - `app/Zephyr/Zephyr/Domain/RatingReminders.swift`
+- `engine/src/library/strength.ts`
+- `engine/src/metrics/rpeCalibration.ts`
+- `engine/test/metrics-prediction.test.ts`
+- `engine/test/metrics-prediction.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PredictionGoldenTests.swift`)

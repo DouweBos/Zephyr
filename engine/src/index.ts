@@ -34,3 +34,6 @@ export * from "./metrics/load";
 export * from "./metrics/powerCurve";
 export * from "./metrics/health";
 export * from "./metrics/readiness";
+export * from "./metrics/fatigueFit";
+export * from "./metrics/ftpPrediction";
+export * from "./metrics/rpeCalibration";

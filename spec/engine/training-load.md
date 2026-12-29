@@ -53,7 +53,7 @@ Status: observed
 - [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `FitnessForecastTests.swift#forecastMatchesTheSeriesOnceThePlanIsRidden`, test `metrics-load.test.ts#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
 - [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `FitnessForecastTests.swift#forecastFollowsThePlanWhenItChanges`, test `metrics-load.test.ts#forecastFollowsThePlanWhenItChanges` (observed)
 - [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `FitnessForecastTests.swift#strengthCountsAndSkippedOrPastSessionsDont`, test `metrics-load.test.ts#strengthCountsAndSkippedOrPastSessionsDont`, test `FitnessForecastTests.swift#noPlanAheadMeansNoForecast`, test `metrics-load.test.ts#noPlanAheadMeansNoForecast` (observed)
-- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `FatigueFitTests.swift#aYearOfDataFitsTheRidersFatigueConstant`, test `FatigueFitTests.swift#underAYearItStaysOff`, test `FatigueFitTests.swift#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `FatigueFitTests.swift#aYearOfDataFitsTheRidersFatigueConstant`, test `metrics-prediction.test.ts#aYearOfDataFitsTheRidersFatigueConstant`, test `FatigueFitTests.swift#underAYearItStaysOff`, test `metrics-prediction.test.ts#underAYearItStaysOff`, test `FatigueFitTests.swift#aRiderWhoFitsTheDefaultKeepsIt`, test `metrics-prediction.test.ts#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR`, test `metrics-load.test.ts#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -100,3 +100,7 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `engine/src/metrics/fitness.ts`
 - `engine/test/metrics-load.test.ts`
 - `engine/test/metrics-load.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/LoadGoldenTests.swift`)
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FatigueFit.swift`
+- `engine/src/metrics/fatigueFit.ts`
+- `engine/test/metrics-prediction.test.ts`
+- `engine/test/metrics-prediction.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PredictionGoldenTests.swift`)
