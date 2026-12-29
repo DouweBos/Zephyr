@@ -90,4 +90,4 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/ShortReps.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/CustomSwap.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
-- `worker/src/sync.ts`
+- `backend/src/sync.ts`

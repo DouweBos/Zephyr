@@ -158,7 +158,7 @@ extension AppSession {
 
     static func mockCatalog(api: ZephyrAPI) -> CatalogStore {
         guard let mockCatalog = MockCatalog.catalog else {
-            fatalError("The mock needs worker/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
+            fatalError("The mock needs engine/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
         }
         return CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
     }

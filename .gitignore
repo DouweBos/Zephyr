@@ -35,10 +35,10 @@ release-ios/
 vendor/bundle/
 .bundle/
 
-# Worker
-worker/node_modules/
-worker/.wrangler/
-worker/.dev.vars
+# Backend (npm workspace)
+node_modules/
+backend/.wrangler/
+backend/.dev.vars
 
 # Connect IQ
 garmin/bin/

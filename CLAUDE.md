@@ -2,7 +2,7 @@
 
 A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning and as the ride's companion: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
 
-**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `worker/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts (Claude included), run the real Claude CLI, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `engine/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts (Claude included), run the real Claude CLI, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
 
 ## Repository layout
 
@@ -10,7 +10,7 @@ A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning an
 Packages/ZephyrKit/     # the UI-free engine (training model, library, metrics, planner, weather, connections, remote, trainer)
 Packages/ZephyrAuth/    # Clerk sign-in behind ZephyrKit's AccountAuthenticating; the only package importing ClerkKit
 app/Zephyr/             # Zephyr.xcodeproj, app sources (Zephyr/), the iPhone widget extension (ZephyrWidgets/), tests, Config/Zephyr.xcconfig
-worker/                 # Cloudflare Worker at zephyr.houwert.dev (TypeScript, wrangler): sync, OAuth, webhooks
+backend/                # Cloudflare Worker at zephyr.houwert.dev (TypeScript, wrangler): sync, OAuth, webhooks
 garmin/                 # Connect IQ app for the Edge remote (Monkey C), a generic page renderer
 spec/                   # UX specs, the source of truth for UX
 scripts/                # render-icon.swift, check-specs.ts
@@ -23,7 +23,7 @@ fastlane/  .github/workflows/release.yml  .changeset/
 swift build && swift test                              # ZephyrKit, from the repository root
 swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves clerk-ios)
 npx tsx scripts/check-specs.ts                         # specs, from the repository root
-cd worker && npm test && npx tsc --noEmit              # the Worker
+cd backend && npm test && npx tsc --noEmit              # the Worker
 cd app/Zephyr
 xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' build
 xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -derivedDataPath build -destination 'platform=macOS,arch=arm64' test -only-testing:ZephyrTests
@@ -44,7 +44,7 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 - ViewModels use `@Observable` and `@MainActor`. `AppSession` owns the stores (`TrainingStore`, `ConnectionsStore`, `WeatherStore`, `AccountStore`, the ride and the Edge remote); menus and `-ZephyrAction` go through `AppSession.handle(_:)`.
 - Never move toolbar items out of `.toolbar {}` into the view hierarchy.
 - One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder, the companion's Live Activity (ActivityKit; its iOS-only `ZephyrWidgets` extension shares `Theme.swift` and the asset catalog). Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
-- Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks. Keep `worker/`'s API and `ZephyrAPI` in step.
+- Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks. Keep `backend/`'s API and `ZephyrAPI` in step.
 
 ## ZephyrKit
 
@@ -52,7 +52,7 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 
 - No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
 - All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.
-- Workouts are data: the catalog (workouts in `WorkoutNotation`, exercises, strength sessions) lives in `worker/catalog/catalog.json`, served at `/v1/catalog`; add sessions there, not in code. ZephyrKit tests and the debug mock read the repository copy.
+- Workouts are data: the catalog (workouts in `WorkoutNotation`, exercises, strength sessions) lives in `engine/catalog/catalog.json`, served at `/v1/catalog`; add sessions there, not in code. ZephyrKit tests and the debug mock read the repository copy.
 - Keep `swift build && swift test` at the repository root green, along with the app's build and tests. Its `Package.swift` and the root one must keep the same targets and settings.
 - Fix bugs found through the app in ZephyrKit, not around them in the app.
 

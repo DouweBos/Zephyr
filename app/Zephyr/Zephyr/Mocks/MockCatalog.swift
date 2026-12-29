@@ -15,5 +15,5 @@ enum MockCatalog {
     }()
 
     static let repositoryCopy = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../../../../worker/catalog/catalog.json").standardizedFileURL
+        .appendingPathComponent("../../../../engine/catalog/catalog.json").standardizedFileURL
 }

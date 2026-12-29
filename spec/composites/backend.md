@@ -14,7 +14,7 @@ Decided by Douwe on 2026-12-29: Zephyr moves to a backend plus frontends model. 
 This reverses today's guidance, and the implementation must change it in the commit that starts the work (this spec-only commit doesn't):
 
 - CLAUDE.md, Development Guidelines: "Plans are generated on-device in ZephyrKit and synced through the Worker; the Worker only holds secrets (OAuth exchanges, provider tokens) and webhooks." It becomes: plans, metrics and readiness are computed by the backend's TypeScript engine; the apps cache them and ride with them.
-- CLAUDE.md's ZephyrKit section and repository layout (ZephyrKit keeps only what a ride needs live, plus the API client and caches), and `worker/README.md`'s opening ("Zephyr generates plans on-device, so this backend only…").
+- CLAUDE.md's ZephyrKit section and repository layout (ZephyrKit keeps only what a ride needs live, plus the API client and caches), and `backend/README.md`'s opening ("Zephyr generates plans on-device, so this backend only…").
 - Every engine spec that moves: its Implementations name the TypeScript code and its rule proofs move to TypeScript tests. Each engine spec now says where it runs.
 
 ## Anatomy
@@ -79,7 +79,7 @@ web/                 # Zephyr for web
 Packages/ZephyrKit/  # Swift: what the ride needs live, plus the API client and caches
 ```
 
-An npm workspace at the root ties `backend/`, `engine/`, `api/` and `web/` together; `worker/catalog/catalog.json` moves to `engine/catalog/`.
+An npm workspace at the root ties `backend/`, `engine/`, `api/` and `web/` together; the catalog lives in `engine/catalog/`.
 
 ## States
 
@@ -183,6 +183,6 @@ Status: observed
 
 ## Implementations
 
-- Backend: `worker/src/router.ts`, `worker/src/sync.ts` (today's Worker, which this replaces; the engine and `/v2` aren't built)
+- Backend: `backend/src/router.ts`, `backend/src/sync.ts` (today's Worker, which this replaces; the engine and `/v2` aren't built)
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/SyncEngine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Sync.swift`
 - iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/SyncEngine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Sync.swift`

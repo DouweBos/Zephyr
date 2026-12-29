@@ -1,4 +1,4 @@
-import catalog from "../catalog/catalog.json";
+import catalog from "../../engine/catalog/catalog.json";
 import type { Ctx } from "./context";
 
 /** The workout catalog: public, so signed-out riders can browse it, and cached by its content hash. */
