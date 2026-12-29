@@ -216,9 +216,9 @@ nonisolated struct MapFeatures: Sendable {
     }
   }
 
-  /// Each climb's name from the summit or place nearest its top.
+  /// Each climb's name from the summit or place nearest its top, in the language spoken where the route starts.
   func climbNames(tops: [(x: Double, y: Double)]) -> [String?] {
-    ClimbNames.climbs(tops: tops, peaks: peaks, places: localities)
+    ClimbNames.climbs(tops: tops, peaks: peaks, places: localities, language: .at(lat: frame.lat0, lon: frame.lon0))
   }
 
   /// The town or village nearest the start, within 5 km, to name the route's foot.
