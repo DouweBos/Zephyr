@@ -78,27 +78,32 @@ void fragment() {
 	float age = noise(vec2(x * 0.3, along * 0.03) + 5.0) - 0.5;
 	float fleck = 0.36 * (noise(rp * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.016, px))
 		+ 0.22 * (noise(rp * 13.0 + 3.0) - 0.5) * (1.0 - smoothstep(0.012, 0.05, px));
-	vec3 albedo = asphalt * (0.93 + rollers * 0.26 + age * 0.18 + fleck) * vec3(0.97, 0.99, 1.03);
-	// Tyres polish two paths down each lane a shade lighter and smoother; oil drips darken the lane's middle.
+	// Stretches laid at different times, tens of metres long, and a mottle a stride across: tonal variation that still
+	// reads from the saddle, where the fine fleck has long gone.
+	float stretch = noise(vec2(x * 0.08, along * 0.018) + 11.0) - 0.5;
+	float mottle = noise(rp * vec2(0.7, 0.35) + 2.0) - 0.5;
+	vec3 albedo = asphalt * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck);
+	// Tyres polish two paths down each lane lighter and smoother; oil darkens a band down the lane's middle.
 	float lane_w = cls == 0 ? 2.84 : (cls == 2 || cls == 5 ? hw * 2.0 : hw);
 	float lane_x = cls == 2 || cls == 5 ? across : abs(across - lane_w * 0.5);
-	float tracks = smoothstep(0.5, 0.12, abs(lane_x - 0.8)) * (0.6 + 0.4 * noise(vec2(along * 0.1, x)));
-	float drips = smoothstep(0.35, 0.0, lane_x) * smoothstep(0.35, 0.7, noise(vec2(along * 0.4, x * 3.0)));
-	albedo *= (1.0 + 0.09 * tracks) * (1.0 - 0.12 * drips);
+	float tracks = smoothstep(0.55, 0.15, abs(lane_x - 0.8)) * (0.55 + 0.45 * noise(vec2(along * 0.1, x)));
+	float drips = smoothstep(0.45, 0.05, lane_x) * (0.45 + 0.55 * smoothstep(0.3, 0.7, noise(vec2(along * 0.4, x * 3.0))));
+	albedo *= (1.0 + 0.16 * tracks) * (1.0 - 0.17 * drips);
 	vec3 nmap = mix(flat_n, texture(asphalt_normal, rp / 3.5).rgb, close * 0.35);
 	float rough = 0.82 - 0.12 * tracks;
 	float wear = noise(rp * 0.6);
 	bool paved = kind == 0 || kind == 1 || kind == 4;
 	if (kind <= 1 && across < hw) {
-		// Repairs: squares of newer, darker tar in the lanes, sealed round their edges.
+		// Repairs: patches of newer, darker tar in the lanes, their edges wandering and feathered over a hand's width
+		// (raked tar, not a cut rectangle), with no sealed rim to outline them.
 		vec2 pcell = floor(vec2(along / 7.0, (x + 10.0) / (lane_w * 0.5)));
 		vec2 pf = vec2(fract(along / 7.0) * 7.0, fract((x + 10.0) / (lane_w * 0.5)) * lane_w * 0.5);
 		float pick = hash(pcell + 17.0);
-		vec2 lo = vec2(0.6 + 2.0 * hash(pcell + 3.0), 0.15), hi = vec2(4.0 + 2.6 * hash(pcell + 5.0), lane_w * 0.5 - 0.15);
-		float fray = (noise(rp * 3.0) - 0.5) * 0.08;
+		vec2 lo = vec2(0.6 + 2.0 * hash(pcell + 3.0), 0.2), hi = vec2(4.0 + 2.6 * hash(pcell + 5.0), lane_w * 0.5 - 0.2);
+		float fray = (noise(rp * 1.1) - 0.5) * 0.35 + (noise(rp * 4.0) - 0.5) * 0.1;
 		vec2 inside = min(pf - lo, hi - pf) + fray;
-		float in_patch = step(0.86, pick) * smoothstep(-px, px, min(inside.x, inside.y));
-		albedo = mix(albedo, albedo * mix(0.86, 0.94, hash(pcell + 8.0)) * vec3(0.98, 0.99, 1.02), in_patch);
+		float in_patch = step(0.86, pick) * smoothstep(-0.06 - px, 0.1 + px, min(inside.x, inside.y));
+		albedo = mix(albedo, albedo * mix(0.86, 0.93, hash(pcell + 8.0)) * (0.96 + 0.08 * noise(rp * 0.8)), in_patch);
 		// Crack seals: tar run along the centre joint, across the lane here and there, and in a loose network,
 		// shiny black up close, fading to a faint darkening before they could shimmer.
 		float seal_k = 1.0 - smoothstep(0.02, 0.06, px);
@@ -123,13 +128,12 @@ void fragment() {
 			float net = (sqrt(f2) - sqrt(f1)) * 0.5 / 1.15;
 			float net_on = smoothstep(0.7, 0.8, noise(rp * 0.06 + 7.0)) * step(0.35, hash(near_cell + 9.0)) * (0.3 + 0.7 * tracks)
 				* (kind == 1 ? 1.25 : 1.0) * 0.7;
-			float rim = min(abs(min(inside.x, inside.y)), 1.0) + (1.0 - step(0.86, pick));
 			float w = 0.014;
 			float seal = max(max(smoothstep(w + px, w - px * 0.5, joint) * step(0.6, noise(vec2(along * 0.05, 3.0))),
 				smoothstep(w + px, w - px * 0.5, cross_at) * cross_on),
-				max(smoothstep(w + px, w - px * 0.5, net) * min(net_on, 1.0), smoothstep(w * 1.5 + px, w * 1.5 - px * 0.5, rim)));
+				smoothstep(w + px, w - px * 0.5, net) * min(net_on, 1.0));
 			seal *= seal_k * clamp(2.0 * w / max(px, 1e-4), 0.0, 1.0);
-			albedo = mix(albedo, asphalt * 0.5, seal * 0.75);
+			albedo = mix(albedo, asphalt * 0.55, seal * 0.6);
 			rough = mix(rough, 0.5, seal);
 		}
 		// Road grime toward the edge: dust and leaf litter a brown shade over the last half metre.
@@ -141,8 +145,11 @@ void fragment() {
 		// Rough asphalt: darker, patched in squares, tar in its cracks.
 		albedo = mix(albedo, asphalt_patch, 0.45);
 		vec2 cell = floor(vec2(along / 6.0, (x + 8.0) / 2.2));
-		float patch = step(0.6, hash(cell)) * step(0.15, fract(along / 6.0)) * step(fract((x + 8.0) / 2.2), 0.85);
-		albedo = mix(albedo, asphalt_patch * 0.85, patch);
+		vec2 cf = vec2(fract(along / 6.0) * 6.0, fract((x + 8.0) / 2.2) * 2.2);
+		float wander = (noise(rp * 1.2 + 3.0) - 0.5) * 0.3;
+		float edge = min(min(cf.x - 0.9, 6.0 - cf.x), min(cf.y, 1.87 - cf.y)) + wander;
+		float patch = step(0.6, hash(cell)) * smoothstep(-0.05 - px, 0.12 + px, edge);
+		albedo = mix(albedo, asphalt_patch * mix(0.84, 0.94, hash(cell + 2.0)), patch);
 		float crack = smoothstep(0.03, 0.0, abs(noise(rp * 1.3) - 0.5)) * step(across, 4.4) * keep(rp, 6.0);
 		albedo *= 1.0 - 0.45 * crack;
 		rough = 0.9;
