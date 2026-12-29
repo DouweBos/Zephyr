@@ -141,7 +141,6 @@ static func _skin(app: StandardMaterial3D, female: bool, build: int) -> ShaderMa
 	m.set_shader_parameter("tint", Vector3(c.r / mean.r, c.g / mean.g, c.b / mean.b))
 	m.set_shader_parameter("albedo_tex", load(DIR + "skin_%s.jpg" % pick))
 	m.set_shader_parameter("normal_tex", load(DIR + "skin_%s_normal.jpg" % pick))
-	m.set_shader_parameter("pores", load(DIR + "pores.png"))
 	m.set_shader_parameter("face", load(DIR + "face_%d.png" % build))
 	return m
 

@@ -143,7 +143,7 @@ func step(delta: float, camera: Camera3D, riders: Array) -> void:
 	sun.light_energy = 3.1 * now.key * Stylized.SUN
 	sun.light_color = Color(0.62, 0.72, 1.0) if now.is_moon else Atmos.sun_colour(rad_to_deg(asin(clampf(now.sun.y, -1, 1))))
 	# Cloud softens shadows mostly by fading them: a wider penumbra costs the soft-shadow filter several ms.
-	sun.light_angular_distance = lerpf(0.6, 1.6, now.clouds * now.clouds) * Stylized.SHADOW_SOFTNESS
+	sun.light_angular_distance = lerpf(0.0, 1.6, now.clouds * now.clouds) * Stylized.SHADOW_SOFTNESS
 	sun.shadow_opacity = lerpf(1.0, 0.4, now.clouds * now.clouds)
 	sun.visible = now.key > 0.002
 	env.tonemap_exposure = lerpf(NIGHT_EXPOSURE, DAY_EXPOSURE, daylight) * (1.0 + 0.2 * now.clouds * daylight) * Stylized.EXPOSURE

@@ -1,8 +1,10 @@
 // A rider's printed kit: designs drawn from where each point stands on the body at rest (COLOR, from make_rider.py),
-// in the app's jersey and accent colours, over a knitted weave laid on the body's UVs. Bibs get side stripes.
+// in the app's jersey and accent colours, flat and bold under the painted light, the knitted weave only a faint bump.
 shader_type spatial;
 #include "res://shaders/print.gdshaderinc"
 #include "res://shaders/rider_fade.gdshaderinc"
+#define STYLIZED_RIDER
+#include "res://shaders/stylized_light.gdshaderinc"
 
 uniform vec3 base : source_color = vec3(0.1, 0.6, 0.55);
 uniform vec3 accent : source_color = vec3(1.0);
@@ -38,23 +40,6 @@ float band(float d, float w) {
 float over(float d) {
 	float aa = max(fwidth(d), 0.002);
 	return smoothstep(-aa, aa, d);
-}
-
-// Folds where the fabric bunches as the body bends: across the belly, over the hip crease and behind the knee (a
-// bent-over back is stretched smooth). Returns a height in metres.
-float ridges(float u) {
-	return pow(0.5 + 0.5 * cos(u), 6.0);
-}
-
-float folds(vec3 p) {
-	float wobble = sin(p.x * 41.0) * 0.5 + sin(p.x * 19.0 + p.y * 30.0) * 0.7;
-	float belly = smoothstep(1.0, 1.06, p.z) * (1.0 - smoothstep(1.14, 1.22, p.z)) * smoothstep(0.02, -0.04, p.y);
-	float crease = smoothstep(0.84, 0.88, p.z) * (1.0 - smoothstep(0.93, 0.98, p.z)) * step(p.y, 0.0);
-	float knee = (1.0 - smoothstep(0.55, 0.6, p.z)) * smoothstep(0.48, 0.52, p.z) * step(0.0, p.y);
-	float patch = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(p.x * 29.0 + p.z * 50.0));
-	float h = ridges(p.z * 110.0 + wobble) * belly + ridges(p.z * 150.0 + wobble * 1.4) * crease
-		+ ridges(p.z * 170.0 + wobble) * knee;
-	return h * patch * 0.0007;
 }
 
 void fragment() {
@@ -116,18 +101,11 @@ void fragment() {
 	if (debug_rest) {
 		ALBEDO = vec3(step(0.5, fract(p.z * 10.0)), step(0.5, fract(p.x * 10.0)), step(0.0, -p.y));
 	}
-	// Bump the folds from their screen-space slope.
-	float h = folds(p);
-	vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
-	vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
-	float det = dot(dpdx, r1);
-	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	NORMAL = normalize(abs(det) * NORMAL - grad);
 	NORMAL_MAP = texture(weave, uv).rgb;
-	NORMAL_MAP_DEPTH = 0.7;
-	ROUGHNESS = roughness * (0.75 + 0.5 * texture(weave_rough, uv).r);
-	SPECULAR = bibs ? 0.6 : 0.45;
-	// Knit and lycra throw a soft sheen at grazing angles.
-	RIM = bibs ? 0.3 : 0.18;
+	NORMAL_MAP_DEPTH = 0.25;
+	ROUGHNESS = roughness * (0.9 + 0.2 * texture(weave_rough, uv).r);
+	SPECULAR = bibs ? 0.5 : 0.35;
+	// Lycra keeps a faint sheen at grazing angles.
+	RIM = bibs ? 0.12 : 0.05;
 	RIM_TINT = 0.6;
 }

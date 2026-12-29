@@ -5,6 +5,11 @@ from types import SimpleNamespace
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+# The helmet shell's outer face off the skull and its thickness, metres: a road helmet's EPS hugging the head.
+SHELL_GROW = 0.022
+SHELL_THICKNESS = 0.015
 
 def rigid(body, obj, materials):
     """Joins a piece into the body, rigged wholly to the head, with its own materials."""
@@ -82,31 +87,67 @@ def head_fit(body):
              if any(g.group == head_group and g.weight > 0.5 for g in v.groups) and abs(v.co.x - cx) < 0.012 and v.co.y < eye.y]
     chin = min(front, key=lambda p: p.z)
 
-    # Helmet: an ellipsoid shell a foam's depth off the skull, drawn back into a short tail, its rim just above the
-    # brows at the front and low over the occiput.
+    # Helmet: a sleek road shell hugging the skull itself (its bounding ellipsoid stands well off the temples and
+    # crown), a foam's depth off it all round, drawn back into a short tail, its rim just above the brows at the front
+    # and low over the occiput. The skull's distance from its centre is cast every few degrees and smoothed, so the
+    # shell follows the head's shape without its bumps.
+    centre = Vector((cx, cy + 0.006, cz))
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    n_t, n_p = 40, 96
+
+    def direction(theta, phi):
+        return Vector((rx * math.sin(theta) * math.cos(phi), ry * math.sin(theta) * math.sin(phi), rz * math.cos(theta))).normalized()
+
+    def ellipsoid(d):
+        return 1.0 / math.sqrt((d.x / rx) ** 2 + (d.y / ry) ** 2 + (d.z / rz) ** 2)
+
+    skull = []
+    for i in range(n_t + 1):
+        row = []
+        for j in range(n_p):
+            d = direction(math.pi * 0.75 * i / n_t, 2 * math.pi * j / n_p)
+            hit = bvh.ray_cast(centre, d, 0.3)
+            row.append(min(hit[3], ellipsoid(d) * 1.05) if hit[0] is not None else ellipsoid(d))
+        skull.append(row)
+    raw = [r[:] for r in skull]
+    for _ in range(6):
+        skull = [[(skull[i][j] * 2 + skull[max(i - 1, 0)][j] + skull[min(i + 1, n_t)][j] + skull[i][(j - 1) % n_p]
+                   + skull[i][(j + 1) % n_p]) / 6 for j in range(n_p)] for i in range(n_t + 1)]
+    # Smoothing never pulls the shell into the head.
+    skull = [[max(skull[i][j], raw[i][j]) for j in range(n_p)] for i in range(n_t + 1)]
+
+    def skull_at(theta, phi):
+        u = min(max(theta / (math.pi * 0.75), 0.0), 1.0) * n_t
+        v = (phi / (2 * math.pi)) % 1.0 * n_p
+        i, j = min(int(u), n_t - 1), int(v) % n_p
+        fu, fv = u - i, v - int(v)
+        a = skull[i][j] * (1 - fv) + skull[i][(j + 1) % n_p] * fv
+        b = skull[i + 1][j] * (1 - fv) + skull[i + 1][(j + 1) % n_p] * fv
+        return a * (1 - fu) + b * fu
+
     def rim_height(y):
         v = (y - cy) / ry
         k = min(max((v + 0.4) / 1.3, 0.0), 1.0)
         return eye.z + 0.036 - 0.09 * k * k * (3 - 2 * k)
 
     def shell_point(theta, phi, grow):
-        back = max(math.sin(phi), 0.0)
-        return Vector((cx + (rx + grow) * math.sin(theta) * math.cos(phi),
-                       cy + 0.006 + (ry + grow + 0.03 * back ** 2) * math.sin(theta) * math.sin(phi),
-                       cz + (rz + grow) * math.cos(theta)))
+        d = direction(theta, phi)
+        back = max(d.y, 0.0)
+        return centre + d * (skull_at(theta, phi) + grow) + Vector((0, 0.025 * back ** 2 * math.sin(theta), 0))
+
+    def angles(d):
+        q = Vector((d.x / rx, d.y / ry, d.z / rz)).normalized()
+        return math.acos(min(max(q.z, -1.0), 1.0)), math.atan2(q.y, q.x)
 
     def inside_helmet(p, margin=0.004):
-        """`p` pulled in under the helmet's foam (its inner face 14 mm off the skull, less `margin`) where it's above
-        the rim; elsewhere as it is."""
+        """`p` pulled in under the helmet's foam (its inner face SHELL_GROW - SHELL_THICKNESS off the skull, less
+        `margin`) where it's above the rim; elsewhere as it is."""
         if p.z <= rim_height(p.y):
             return p
-        centre = Vector((cx, cy + 0.006, cz))
         d = p - centre
-        back = max(d.y, 0.0) / max(d.length, 1e-6)
-        grow = 0.014 - margin
-        radii = Vector((rx + grow, ry + grow + 0.03 * back ** 2, rz + grow))
-        r = math.sqrt((d.x / radii.x) ** 2 + (d.y / radii.y) ** 2 + (d.z / radii.z) ** 2)
-        return p if r <= 1.0 else centre + d / r
+        theta, phi = angles(d)
+        inner = skull_at(theta, phi) + SHELL_GROW - SHELL_THICKNESS - margin
+        return p if d.length <= inner else centre + d.normalized() * inner
 
     return SimpleNamespace(eye=eye, cx=cx, cy=cy, cz=cz, rx=rx, ry=ry, rz=rz, ear=ear, chin=chin, rim_height=rim_height,
                            shell_point=shell_point, inside_helmet=inside_helmet)
@@ -122,12 +163,15 @@ def headgear(body, fit):
     verts, faces = [], []
     for i in range(n_phi):
         phi = 2 * math.pi * i / n_phi
-        theta_cut = math.pi / 2
-        for _ in range(8):
-            p = shell_point(theta_cut, phi, 0.03)
-            theta_cut = math.acos(min(max((rim_height(p.y) - cz) / (rz + 0.03), -1.0), 1.0))
+        # Where the shell meets the rim's height, found by halving.
+        lo, hi = 0.0, math.pi * 0.75
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            p = shell_point(mid, phi, SHELL_GROW)
+            lo, hi = (mid, hi) if p.z > rim_height(p.y) else (lo, mid)
+        theta_cut = lo
         for j in range(n_theta + 1):
-            verts.append(shell_point(theta_cut * max(j, 0.02) / n_theta, phi, 0.03))
+            verts.append(shell_point(theta_cut * max(j, 0.02) / n_theta, phi, SHELL_GROW))
     def vent(i, j):
         # Grid-aligned ports: four long ones running front to back over the crown, two more at each side.
         phi = 2 * math.pi * (i + 0.5) / n_phi
@@ -152,7 +196,7 @@ def headgear(body, fit):
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
     solid = helmet.modifiers.new("solid", "SOLIDIFY")
-    solid.thickness = 0.016
+    solid.thickness = SHELL_THICKNESS
     solid.offset = -1.0
     solid.use_rim = True
     solid.material_offset_rim = 1

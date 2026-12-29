@@ -1,13 +1,13 @@
-// A rider's skin: the photographed skin tinted to the rider's tone, pores close up, and from make_rider.py's maps the
-// grooves between muscles (COLOR.a), redder lips, light glowing through the thin ears and nose, stubble along the
-// jaw, and pale bands where sleeves, shorts and socks ride up (the face mask's r, g, b and a).
+// A rider's skin, simply shaded under the painted light: the photographed skin tinted to the rider's tone, and from
+// make_rider.py's maps the grooves between muscles (COLOR.a), redder lips, stubble along the jaw, and pale bands where
+// sleeves, shorts and socks ride up (the face mask's r, b and a).
 shader_type spatial;
-render_mode sss_mode_skin;
 #include "res://shaders/rider_fade.gdshaderinc"
+#define STYLIZED_RIDER
+#include "res://shaders/stylized_light.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
-uniform sampler2D pores : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D face : filter_linear_mipmap;
 uniform vec3 tint = vec3(1.0);
 uniform vec3 stubble_colour : source_color = vec3(0.1, 0.07, 0.05);
@@ -36,11 +36,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.4;
 	// Lips and the nose's tip shine; stubble dulls.
 	ROUGHNESS = mix(mix(0.55, 0.36, m.r), 0.62, m.b * stubble);
-	SPECULAR = 0.4;
-	vec3 base = texture(normal_tex, UV).rgb * 2.0 - 1.0;
-	vec3 fine = texture(pores, UV * 48.0).rgb * 2.0 - 1.0;
-	NORMAL_MAP = normalize(vec3(base.xy + fine.xy * 0.8, base.z * fine.z)) * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 0.7;
-	SSS_STRENGTH = 0.35 + 0.45 * m.g;
-	BACKLIGHT = vec3(0.55, 0.12, 0.06) * m.g * 0.35;
+	SPECULAR = 0.3;
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.45;
 }

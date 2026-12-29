@@ -77,14 +77,15 @@ static func environment(env: Environment) -> void:
 const EXPOSURE := 0.52
 const AMBIENT := 0.72
 const SUN := 1.0
-## The sun's disc as the shadows see it, against the sky's: a rider's shadow on the road crisp at the chase camera.
+## The sun's disc as the shadows see it under full cloud, against the sky's; a clear sky casts with no disc at all (no
+## soft-shadow search), so a rider's shadow on the road is a crisp silhouette of bike and body at the chase camera.
 const SHADOW_SOFTNESS := 0.35
 
 
 ## A tighter first shadow split, so the riders and the road just ahead get the sharpest texels.
 static func sun(light: DirectionalLight3D) -> void:
 	light.directional_shadow_split_1 = 0.1
-	light.shadow_blur = 0.6
+	light.shadow_blur = 0.4
 
 
 ## Marks a wall part's trim (window frames, glazing bars: pieces no thicker than TRIM in two directions) with vertex

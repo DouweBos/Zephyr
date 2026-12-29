@@ -7,8 +7,9 @@ render_mode cull_disabled;
 
 uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normals : filter_linear_mipmap, repeat_disable;
-// Leaves let a little of the light behind them through.
-uniform float translucency = 0.35;
+// Lit as the near trees' crowns are (stylized_light.gdshaderinc), so nothing changes as a tree crosses over.
+#define STYLIZED_CROWN true
+#include "res://shaders/stylized_light.gdshaderinc"
 
 varying vec2 lod;
 varying vec3 variety;
@@ -27,7 +28,9 @@ void fragment() {
 	}
 	vec4 c = texture(picture, UV);
 	ALBEDO = c.rgb * variety;
-	ALPHA = c.a;
+	// Each card thins away edge-on, so the crossed one doesn't show as a lit or dark seam down the crown.
+	float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
+	ALPHA = c.a * smoothstep(0.12, 0.4, facing);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	// Normals were pictured in the tree's own space; the instance turns and scales it.
 	vec3 n = texture(normals, UV).xyz * 2.0 - 1.0;
@@ -36,11 +39,3 @@ void fragment() {
 	AO = mix(0.3, 0.85, smoothstep(1.0, 0.2, UV.y));
 }
 
-// The sun or moon on the crown: wrapped round it as light through foliage is, dimmed where the crown would shade itself,
-// and a little let through from behind.
-void light() {
-	float facing = dot(NORMAL, LIGHT);
-	float self_shade = mix(0.4, 1.0, smoothstep(0.95, 0.15, UV.y));
-	float lit = max((facing + 0.35) / 1.35, 0.0) * self_shade + max(-facing, 0.0) * translucency;
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * lit / PI;
-}

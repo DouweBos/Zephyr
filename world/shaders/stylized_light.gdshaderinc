@@ -1,7 +1,8 @@
 // Zephyr World's painted sunlight: a soft banded ramp over half-Lambert, so a face turned from the sun keeps some of it
 // and form reads in broad bands while the cast shadows carry the contrast, with a soft sheen toward the sun. Define
 // STYLIZED_GROUND first for terrain (flat ground lit by the sun's height, slopes relative to it) or STYLIZED_CROWN for
-// tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges).
+// tree crowns (wrapped further, a little sun kept in their own shade, light through the thin edges) or STYLIZED_RIDER
+// for riders (a softer ramp from a brighter floor, so kit colours stay bold on the shaded side).
 
 #ifndef SHADOW_TAKE
 #define SHADOW_TAKE vec3(0.046, 0.042, 0.035)
@@ -40,6 +41,8 @@ void light() {
 			DIFFUSE_LIGHT += LIGHT_COLOR * shadow * vec3(0.19, 0.16, 0.068) * 3.0 * forward * forward * (0.32 + 0.68 * forward)
 				* thin * (1.0 - smoothstep(0.1, 0.8, ndl)) / PI;
 		}
+#elif defined(STYLIZED_RIDER)
+		ramp = mix(88.0 / 255.0, 1.0, (stylized_ramp(ndl) - 44.0 / 255.0) / (211.0 / 255.0));
 #else
 		ramp = stylized_ramp(ndl);
 #endif
