@@ -141,3 +141,29 @@ export function trimWhitespace(text: string): string {
 export function trimWhitespaceAndNewlines(text: string): string {
   return text.replace(/^[\p{Zs}\t\n\r\u000B\u000C\u0085\u2028\u2029]+|[\p{Zs}\t\n\r\u000B\u000C\u0085\u2028\u2029]+$/gu, "");
 }
+
+/**
+ * `String(format: "%.<digits>f", x)`: the exact binary value rounded, ties to even, as printf does (`toFixed` sends
+ * exact ties up: 2.25 is "2.3" there and "2.2" in Swift).
+ */
+export function formatFixed(x: number, digits: number): string {
+  if (!Number.isFinite(x)) return String(x);
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, Math.abs(x));
+  const bits = view.getBigUint64(0);
+  const exponentBits = Number((bits >> 52n) & 0x7ffn);
+  const fraction = bits & ((1n << 52n) - 1n);
+  const mantissa = exponentBits === 0 ? fraction : fraction | (1n << 52n);
+  const exponent = (exponentBits === 0 ? 1 : exponentBits) - 1075;
+  // |x| · 10^digits · 2 is an odd integer exactly when |x| sits halfway between two outputs.
+  const shift = -(exponent + 1);
+  const q = mantissa * 10n ** BigInt(digits);
+  if (shift > 0 && q % (1n << BigInt(shift)) === 0n && (q >> BigInt(shift)) % 2n === 1n) {
+    let n = ((q >> BigInt(shift)) - 1n) / 2n;
+    if (n % 2n === 1n) n += 1n;
+    const text = n.toString().padStart(digits + 1, "0");
+    const body = digits === 0 ? text : `${text.slice(0, -digits)}.${text.slice(-digits)}`;
+    return x < 0 ? `-${body}` : body;
+  }
+  return x.toFixed(digits);
+}
