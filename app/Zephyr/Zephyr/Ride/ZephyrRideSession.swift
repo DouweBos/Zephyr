@@ -132,6 +132,9 @@ final class ZephyrRideSession {
     var rivalIDs: Set<Int> = []
     /// The camera Zephyr World shows the ride through, kept for the next ride.
     var camera = ZephyrPreferences.rideCamera()
+    /// The clean view: every panel and the controls hidden over the world; and when it last came on, for its hint.
+    var isCleanView = false
+    var cleanViewSince: Date?
     /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
@@ -387,6 +390,7 @@ final class ZephyrRideSession {
         guard phase == .riding else { return }
         ticker?.cancel()
         release()
+        setCleanView(false)
         phase = .finished
         onCheckpoint(nil)
         guard recorder.seconds >= 60 else { return }

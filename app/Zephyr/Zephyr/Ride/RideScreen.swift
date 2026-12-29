@@ -30,6 +30,8 @@ struct RideScreen: View {
             } else if !ride.isWorldReady {
                 LoadingWorldCard(load: ride.world, title: ride.title, startsWhenReady: ride.startsWhenReady,
                                  penSeconds: ride.penSeconds, start: { ride.start() }, close: { app.closeZephyrRide() })
+            } else if ride.isCleanView {
+                CleanViewHint(since: ride.cleanViewSince)
             } else {
                 overlay
             }
@@ -53,6 +55,11 @@ struct RideScreen: View {
             return .handled
         }
         .onKeyPress("w") { showsWorkouts.toggle(); return .handled }
+        .onKeyPress("h") {
+            guard showsWorld else { return .ignored }
+            ride.toggleCleanView()
+            return .handled
+        }
         .onKeyPress("l") { ride.markLap(); return .handled }
         .onKeyPress("v") { layout = layout.toggled; return .handled }
         .onKeyPress("e") { ride.extendInterval(); return .handled }
@@ -76,6 +83,10 @@ struct RideScreen: View {
             RideWindow.rideEnded()
         }
         .onKeyPress(.escape) {
+            if ride.isCleanView {
+                ride.setCleanView(false)
+                return .handled
+            }
             guard RideWindow.isFullScreen else { return .ignored }
             RideWindow.toggle()
             return .handled
@@ -105,7 +116,7 @@ struct RideScreen: View {
                         cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
                         atmosphere: { ride.atmosphere }, camera: { ride.camera }, look: app.training.profile.riderLook,
-                        showsNameTags: showsNameTags, title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
+                        showsNameTags: showsNameTags && !ride.isCleanView, title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
     }

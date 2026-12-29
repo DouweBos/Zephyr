@@ -114,6 +114,28 @@ struct RideCameraTests {
         #expect(script.due(at: 40) == [.camera(.firstPerson), .camera(.drone), .camera(.roadside)])
     }
 
+    @Test func theCleanViewTogglesAndEndsWithTheRide() throws {
+        let app = AppSession.mock()
+        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        ride.start()
+        ride.toggleCleanView()
+        #expect(ride.isCleanView && ride.cleanViewSince != nil)
+        ride.setCamera(.drone)
+        #expect(ride.isCleanView, "it stays through a change of camera")
+        ride.toggleCleanView()
+        #expect(!ride.isCleanView && ride.cleanViewSince == nil)
+        ride.setCleanView(true)
+        ride.finish()
+        #expect(!ride.isCleanView, "the summary always shows")
+        ride.setCleanView(true)
+        #expect(!ride.isCleanView)
+        var script = RideScript("10 clean on; 20 clean off; 30 clean maybe")
+        #expect(script.due(at: 30) == [.clean(true), .clean(false)])
+        ride.setCamera(.chase)
+    }
+
     @Test func cAndTheCommandsChangeTheRidesCamera() throws {
         let app = AppSession.mock()
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
