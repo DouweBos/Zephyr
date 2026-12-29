@@ -71,4 +71,6 @@ export * from "./planning/nudges";
 export * from "./planning/periodization";
 export * from "./planning/plan";
 export * from "./planning/profile";
+export * from "./planning/readinessAdvice";
+export * from "./planning/replanner";
 export * from "./planning/weekPlanner";
