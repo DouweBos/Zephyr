@@ -116,6 +116,7 @@ impl Ao {
         target: &wgpu::TextureView,
         target_size: (u32, u32),
         params: [f32; 4],
+        timer: Option<&crate::timer::GpuTimer>,
     ) {
         let uniform = AoUniform {
             clip_from_view: projection.to_cols_array_2d(),
@@ -141,7 +142,7 @@ impl Ao {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::WHITE), store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
-            timestamp_writes: None,
+            timestamp_writes: timer.and_then(|t| t.pass("ao")),
             occlusion_query_set: None,
             multiview_mask: None,
         });

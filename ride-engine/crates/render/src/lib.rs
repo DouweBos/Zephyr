@@ -15,6 +15,7 @@ mod shadow;
 mod sky;
 mod targets;
 mod textures;
+pub mod timer;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
@@ -155,6 +156,11 @@ pub struct Renderer {
     post: post::Post,
     ao: ao::Ao,
     batches: batch::Batches,
+    /// GPU time per pass, once `enable_gpu_timer` finds the device can tell.
+    pub timer: Option<timer::GpuTimer>,
+    /// Parts left out, from `RIDE_SKIP` (a comma list of ao, shadows, dressing, scenery, ground, riders, sky): for
+    /// measuring what each costs.
+    skip: Vec<String>,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
     targets: Option<Targets>,
@@ -340,12 +346,29 @@ impl Renderer {
             post: post::Post::new(device, queue, format),
             ao: ao::Ao::new(device),
             batches: batch::Batches::default(),
+            timer: None,
+            skip: std::env::var("RIDE_SKIP").map(|s| s.split(',').map(str::to_owned).collect()).unwrap_or_default(),
             dressing: None,
             targets: None,
             frame: 0,
             current: 0,
             previous: None,
         }
+    }
+
+    /// Times each pass on the GPU from now on, if the device has timestamp queries.
+    pub fn enable_gpu_timer(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        self.timer = timer::GpuTimer::new(device, queue);
+        self.timer.is_some()
+    }
+
+    fn skips(&self, part: &str) -> bool {
+        self.skip.iter().any(|s| s == part)
+    }
+
+    /// Which of the packed ground and scenery to draw.
+    fn parts(&self) -> draw::Parts {
+        draw::Parts { ground: !self.skips("ground"), scenery: !self.skips("scenery") }
     }
 
     /// Drops the temporal history, as after a camera cut.
@@ -472,6 +495,9 @@ impl Renderer {
             self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
         }
         self.batches.update(device, &mut encoder, scene);
+        if let Some(t) = &self.timer {
+            t.reset();
+        }
         for (i, light) in cascades.iter().enumerate() {
             let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -482,21 +508,26 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i + 1 == shadow::CASCADES)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
+            if self.skips("shadows") {
+                continue;
+            }
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, casts);
-            draw::riders(&mut pass, scene, casts);
-            if let Some(dressing) = &self.dressing {
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), casts);
+            if !self.skips("riders") {
+                draw::riders(&mut pass, scene, casts);
+            }
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
                 dressing.shadow(&mut pass, scene, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
         }
 
-        self.sky.march(device, &mut encoder, &bind_group, render);
+        self.sky.march(device, &mut encoder, &bind_group, render, self.timer.as_ref());
         let targets = self.targets.as_ref().unwrap();
         {
             let frustum = Frustum::new(clip_from_world);
@@ -516,7 +547,7 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.pass("scene")),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -527,17 +558,22 @@ impl Renderer {
                 pass.set_pipeline(pipeline);
                 true
             };
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, select);
-            draw::riders(&mut pass, scene, select);
-            if let Some(dressing) = &self.dressing {
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), select);
+            if !self.skips("riders") {
+                draw::riders(&mut pass, scene, select);
+            }
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
                 dressing.draw(&mut pass, scene, &|a, b| frustum.sees(a, b));
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
-            self.sky.draw(&mut pass);
+            if !self.skips("sky") {
+                self.sky.draw(&mut pass);
+            }
         }
 
         let view_projection = Mat4::from_translation(offset) * projection;
-        self.ao.run(
+        if !self.skips("ao") {
+            self.ao.run(
             device,
             queue,
             &mut encoder,
@@ -547,14 +583,19 @@ impl Renderer {
             &targets.ao.view,
             targets.ao_size,
             [look.ao_radius, look.ao_intensity, look.ao_power, (self.frame % 64) as f32],
-        );
+            self.timer.as_ref(),
+            );
+        }
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
             jitter: [jitter.0, jitter.1, 0.0, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
-        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view);
+        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view, self.timer.as_ref());
+        if let Some(t) = &self.timer {
+            t.resolve(&mut encoder);
+        }
         queue.submit([encoder.finish()]);
         self.current = 1 - self.current;
         self.frame += 1;

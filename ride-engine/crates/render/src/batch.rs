@@ -40,6 +40,8 @@ pub struct Placed {
 #[derive(Default)]
 pub struct Batches {
     revision: Option<u64>,
+    /// Whether draws can offset their indices by a base vertex (not on WebGL2).
+    pub base_vertex: bool,
     pub ground: Vec<Ground>,
     pub placed: Vec<Placed>,
 }
@@ -53,6 +55,7 @@ impl Batches {
             return;
         }
         self.revision = Some(scene.revision);
+        self.base_vertex = device.adapter_info().backend != wgpu::Backend::Gl;
         // Finer tiles first, so near ground hides what's under it before the coarse tiles' fragments run; tiles in
         // key order otherwise, so neighbours sit together and visible runs merge.
         let mut tiles: Vec<_> = scene.tiles.values().collect();

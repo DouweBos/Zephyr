@@ -141,7 +141,14 @@ impl Sky {
     }
 
     /// Marches the air and clouds into the quarter-size target, before the scene pass reads it.
-    pub fn march(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, world: &wgpu::BindGroup, render: (u32, u32)) {
+    pub fn march(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        world: &wgpu::BindGroup,
+        render: (u32, u32),
+        timer: Option<&crate::timer::GpuTimer>,
+    ) {
         let size = ((render.0 / 4).max(1), (render.1 / 4).max(1));
         if self.low.as_ref().map(|l| l.0) != Some(size) {
             let view = crate::targets::target(device, "sky low", size, HDR).view;
@@ -165,7 +172,7 @@ impl Sky {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
-            timestamp_writes: None,
+            timestamp_writes: timer.and_then(|t| t.pass("sky")),
             occlusion_query_set: None,
             multiview_mask: None,
         });

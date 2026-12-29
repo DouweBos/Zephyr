@@ -184,6 +184,7 @@ impl Post {
         current: usize,
         uniform: PostUniform,
         view: &wgpu::TextureView,
+        timer: Option<&crate::timer::GpuTimer>,
     ) {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
         let mut plain = uniform;
@@ -194,21 +195,21 @@ impl Post {
         let previous = &targets.history[1 - current].view;
 
         let resolve = self.group(device, &self.uniform, &targets.color.view, &targets.motion.view, previous, black);
-        pass(encoder, "resolve", history, &self.resolve, &resolve, true);
+        pass(encoder, "resolve", history, &self.resolve, &resolve, true, timer.and_then(|t| t.span("post", true, false)));
 
         let levels = &targets.bloom;
         for (i, level) in levels.iter().enumerate() {
             let (source, uniform) = if i == 0 { (history, &self.uniform) } else { (&levels[i - 1].view, &self.plain) };
             let group = self.group(device, uniform, source, black, black, black);
-            pass(encoder, "bloom down", &level.view, &self.down, &group, true);
+            pass(encoder, "bloom down", &level.view, &self.down, &group, true, None);
         }
         for i in (1..levels.len()).rev() {
             let group = self.group(device, &self.plain, &levels[i].view, black, black, black);
-            pass(encoder, "bloom up", &levels[i - 1].view, &self.up, &group, false);
+            pass(encoder, "bloom up", &levels[i - 1].view, &self.up, &group, false, None);
         }
 
         let output = self.group(device, &self.uniform, history, black, black, &levels[0].view);
-        pass(encoder, "output", view, &self.output, &output, true);
+        pass(encoder, "output", view, &self.output, &output, true, timer.and_then(|t| t.span("post", false, true)));
     }
 }
 
@@ -219,6 +220,7 @@ fn pass(
     pipeline: &wgpu::RenderPipeline,
     group: &wgpu::BindGroup,
     clear: bool,
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
@@ -232,7 +234,7 @@ fn pass(
             },
         })],
         depth_stencil_attachment: None,
-        timestamp_writes: None,
+        timestamp_writes,
         occlusion_query_set: None,
         multiview_mask: None,
     });

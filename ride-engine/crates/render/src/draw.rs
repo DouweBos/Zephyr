@@ -6,6 +6,12 @@ use crate::batch::{visible_runs, Batches};
 use crate::mesh::{GpuMesh, Material};
 use crate::scene::Scene;
 
+#[derive(Clone, Copy)]
+pub struct Parts {
+    pub ground: bool,
+    pub scenery: bool,
+}
+
 /// Draws everything packed in `batches` that `frustum` sees. `select` binds a material's pipeline, or says to skip it.
 pub fn batches(
     pass: &mut wgpu::RenderPass<'_>,
@@ -13,6 +19,7 @@ pub fn batches(
     batches: &Batches,
     identity: &wgpu::Buffer,
     frustum: &Frustum,
+    parts: Parts,
     mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool,
 ) {
     // Each model's visible placements, worked out once and shared by its parts.
@@ -28,19 +35,28 @@ pub fn batches(
     for material in Material::ALL {
         let mut selected = None;
         let mut bind = |pass: &mut wgpu::RenderPass<'_>| *selected.get_or_insert_with(|| select(pass, material));
-        for g in batches.ground.iter().filter(|g| g.material == material) {
+        for g in batches.ground.iter().filter(|g| parts.ground && g.material == material) {
             if !bind(pass) {
                 break;
             }
-            pass.set_vertex_buffer(0, g.vertices.slice(..));
             pass.set_vertex_buffer(1, identity.slice(..));
             pass.set_index_buffer(g.indices.slice(..), wgpu::IndexFormat::Uint32);
+            if batches.base_vertex {
+                pass.set_vertex_buffer(0, g.vertices.slice(..));
+            }
             for item in g.items.iter().filter(|i| frustum.sees(i.min, i.max)) {
-                pass.draw_indexed(item.first..item.first + item.count, item.base_vertex, 0..1);
+                if batches.base_vertex {
+                    pass.draw_indexed(item.first..item.first + item.count, item.base_vertex, 0..1);
+                } else {
+                    // WebGL2 has no base vertex: the vertex buffer starts at the item instead.
+                    let at = item.base_vertex as u64 * size_of::<crate::mesh::Vertex>() as u64;
+                    pass.set_vertex_buffer(0, g.vertices.slice(at..));
+                    pass.draw_indexed(item.first..item.first + item.count, 0, 0..1);
+                }
             }
         }
         for (placed, ranges) in batches.placed.iter().zip(&ranges) {
-            if ranges.is_empty() {
+            if ranges.is_empty() || !parts.scenery {
                 continue;
             }
             let Some(model) = scene.models.get(&placed.model) else { continue };

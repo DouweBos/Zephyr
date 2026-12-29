@@ -57,7 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle() });
     let adapter = pollster::block_on(instance.request_adapter(&Default::default()))?;
     let limits = if args.gl { wgpu::Limits::downlevel_webgl2_defaults() } else { wgpu::Limits::default() };
+    // Timestamp queries where the GPU has them, to print the time each pass takes.
+    let timing = adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features: timing,
         required_limits: limits.using_resolution(adapter.limits()),
         ..Default::default()
     }))?;
@@ -88,6 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
+    renderer.enable_gpu_timer(&device, &queue);
     let (width, height) = args.size;
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shot"),
@@ -119,6 +123,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     device.poll(wgpu::PollType::wait_indefinitely())?;
     eprintln!("frame {:.2?} pipelined, {:.2?} of it on the cpu (mean of {frames})", run.elapsed() / frames, cpu / frames);
+    if renderer.timer.is_some() {
+        // A few frames' passes, timed alone, so the numbers are the GPU's own.
+        let mut sums: Vec<(&str, f32)> = Vec::new();
+        for _ in 0..20 {
+            renderer.render(&device, &queue, &scene, &view, args.size);
+            for (label, ms) in renderer.timer.as_ref().unwrap().read(&device) {
+                match sums.iter_mut().find(|s| s.0 == label) {
+                    Some(s) => s.1 += ms,
+                    None => sums.push((label, ms)),
+                }
+            }
+        }
+        let total: f32 = sums.iter().map(|s| s.1).sum::<f32>() / 20.0;
+        let passes: Vec<String> = sums.iter().map(|(l, ms)| format!("{l} {:.2}", ms / 20.0)).collect();
+        eprintln!("gpu {total:.2} ms: {}", passes.join(", "));
+    }
 
     let image = read_back(&device, &queue, &target, args.size)?;
     image.save(&args.out)?;
