@@ -3,13 +3,14 @@
 The rider's own workouts from the builder: how they're written and stored, how one is named, and what swapping one in for a planned session does to the week.
 
 **Level:** engine<br>
-**Used by:** [Workout builder](../composites/workout-builder.md), [Library screen](../composites/library-screen.md), [Session detail](../composites/session-detail.md)
+**Used by:** [Workout builder](../composites/workout-builder.md), [Workout import](workout-import.md), [Library screen](../composites/library-screen.md), [Session detail](../composites/session-detail.md)
 
 ## Model
 
 Status: observed
 
 - **Written like the catalog:** a custom workout is a name, notes and a [Workout library](workout-library.md) notation string, so it rides, exports and loads exactly as a catalog workout does. The builder's blocks are Zwift's: warm-up and cool-down ramps between two percentages (`wu10@45-70`, `cd8@65-40`), steady blocks with an optional cadence, interval sets (`4x(4@105, 3@50)`), free rides (`10@~60`, the trainer released and the number only the expected effort for load), all-out steps (`15s@!200`) and text cues on any step (`{Stay seated}`, or `{30s:Hold it}` 30 s in). Targets are shares of FTP, so the workout follows FTP as it changes (convention: Coggan zones, [Power zones](power-zones.md)).
+- **Imported from files:** Zwift, ERG, MRC and FIT workout files read into the same notation, with what couldn't be kept as written named ([Workout import](workout-import.md)).
 - **Stored per rider:** custom workouts sync as their own record kind, last write wins with tombstones on delete, like plans (convention: Zephyr). They're found by id wherever a workout is, but the planner never picks one and the library lists them apart.
 - **Ridden as written:** the indoor trim of long endurance blocks doesn't apply; the outdoor ±3% band does (convention: Zephyr).
 - **Load:** TSS and IF from the targets as a perfect execution, as for the catalog ([Workout library](workout-library.md)); free rides and all-out steps count at their expected effort. Free riding isn't scored for compliance: nothing was asked.

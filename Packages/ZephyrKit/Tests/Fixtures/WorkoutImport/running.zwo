@@ -1,0 +1,5 @@
+<workout_file>
+  <name>Tempo run</name>
+  <sportType>run</sportType>
+  <workout><SteadyState Duration="1200" Power="0.85" pace="2"/></workout>
+</workout_file>

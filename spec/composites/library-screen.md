@@ -4,14 +4,14 @@ Every workout Zephyr can plan, filterable by category and searchable, each one r
 
 **Level:** composite<br>
 **Leads:** both<br>
-**Uses:** [Workout profile](../components/workout-profile.md), [Workout builder](workout-builder.md)<br>
+**Uses:** [Workout profile](../components/workout-profile.md), [Workout builder](workout-builder.md), [Workout import](workout-import.md)<br>
 **Used by:** [Plan screen](plan-screen.md)
 
 ## Anatomy
 
 Status: observed
 
-1. Toolbar: New workout (plus), opening the [Workout builder](workout-builder.md).
+1. Toolbar: Import workout, opening the file picker for a [Workout import](workout-import.md), and New workout (plus), opening the [Workout builder](workout-builder.md). On the Mac a workout file dropped on the list imports too.
 2. Category chips: All, then the ten categories (Recovery through Sprint, then Torque and Tests).
 3. Your workouts, when the rider has built any: a card each (name, duration · load, profile), filtered by the chips and search like the rest.
 4. A count of workouts ("279 workouts"); each workout counts once, whatever lengths it comes in.
@@ -30,7 +30,8 @@ Status: observed
 | Catalog loading | "Loading workouts" with a spinner |
 | Catalog unavailable | "Workouts need a connection the first time" and Try again |
 | Your workouts | Above the count, under "Your workouts" |
-| Signed out | No Your workouts; New workout asks to sign in; the whole catalog; workout detail without Ride it now, with Sign in to ride it; targets as % of FTP with no heart rate |
+| Import failed | A red banner above Your workouts saying why ([Workout import](workout-import.md)) |
+| Signed out | No Your workouts; New workout and Import workout ask to sign in; the whole catalog; workout detail without Ride it now, with Sign in to ride it; targets as % of FTP with no heart rate |
 
 ## Rules
 
@@ -53,6 +54,7 @@ Status: observed
 - [Mac] [iPhone] Given a workout in several lengths, when the user picks a length, then the numbers and profile switch to that length and Ride it now rides it. preview `Workout template`
 - [Mac] [iPhone] Given a chip, when the user taps it, then the list filters to that category. preview `Library`
 - [Mac] [iPhone] Given signed in, when the user taps New workout, then the workout builder opens; a saved workout lists under Your workouts. test `WorkoutBuilderTests.swift#aSavedWorkoutSyncsAndComesBackFromAnotherDevice`
+- [Mac] [iPhone] Given signed in, when the user imports a workout file and saves its preview, then it lists under Your workouts. test `WorkoutImportTests.swift#anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne`
 
 ## Platform notes
 

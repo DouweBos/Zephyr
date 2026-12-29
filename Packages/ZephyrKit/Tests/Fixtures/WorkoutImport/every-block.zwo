@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written for Zephyr's tests: every Zwift block, case variants and messages. -->
+<workout_file>
+    <author>Zephyr tests</author>
+    <name>Every block &amp; more</name>
+    <description>Over-unders, a ramp, free riding and a sprint.</description>
+    <sportType>bike</sportType>
+    <tags><tag name="Test"/></tags>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.25" PowerHigh="0.75" Cadence="85"/>
+        <SteadyState Duration="300" Power="0.88" Cadence="90">
+            <textevent timeoffset="0" message="Settle in, find {your} rhythm"/>
+            <TextEvent TimeOffset="60" Message="One minute down"/>
+            <textevent timeoffset="400" message="Too late"/>
+        </SteadyState>
+        <IntervalsT Repeat="5" OnDuration="60" OffDuration="60" OnPower="1.2" OffPower="0.5" Cadence="100" CadenceResting="85">
+            <textevent timeoffset="5" message="Go"/>
+            <textevent timeoffset="65" message="Easy"/>
+            <textevent timeoffset="125" message="Second rep"/>
+        </IntervalsT>
+        <Ramp Duration="240" PowerLow="0.6" PowerHigh="0.9"/>
+        <SolidState Duration="180" Power="0.95"/>
+        <steadystate duration="120" powerlow="0.70" powerhigh="0.80"/>
+        <FreeRide Duration="600" FlatRoad="1"/>
+        <MaxEffort Duration="20"/>
+        <Unknown Duration="60"/>
+        <SteadyState Power="0.5"/>
+        <Cooldown Duration="480" PowerLow="0.75" PowerHigh="0.40"/>
+    </workout>
+</workout_file>

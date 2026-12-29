@@ -36,6 +36,20 @@ extension TrainingStore {
         persist()
     }
 
+    /// Reads a workout file (Zwift, ERG, MRC or FIT) for the import preview; watts and heart rates are read against the
+    /// rider's FTP and heart rates. Nothing is saved until the preview's Save.
+    func importWorkout(from url: URL) throws -> WorkoutImport {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            throw WorkoutFileError.unreadable(fileName: url.lastPathComponent)
+        }
+        return try WorkoutImporter.read(data, fileName: url.lastPathComponent, context: WorkoutImportContext(profile: profile, ftp: ftp))
+    }
+
     func swapPreview(_ template: WorkoutTemplate, for session: PlannedSession) -> CustomSwapPreview? {
         guard let week = week(containing: session) else { return nil }
         return CustomSwap.preview(template, for: session, in: week, profile: profile)
@@ -66,6 +80,16 @@ extension TrainingStore {
                 week.sessions[index].isKey = template.category.isKey
             }
             update(week)
+        }
+    }
+}
+
+enum WorkoutFileError: LocalizedError {
+    case unreadable(fileName: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable(let file): "Zephyr couldn't open “\(file)”. Check it's downloaded and try again."
         }
     }
 }

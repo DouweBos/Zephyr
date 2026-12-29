@@ -2,9 +2,11 @@
 // Zephyr
 //
 // Every workout Zephyr can plan, by category, to browse or ride on its own, with the rider's own workouts first.
-// One card per workout; lengths are picked in its detail.
+// One card per workout; lengths are picked in its detail. Workout files import from the toolbar or, on the Mac, dropped
+// on the list.
 
 import SwiftUI
+import UniformTypeIdentifiers
 import ZephyrKit
 
 struct LibraryView: View {
@@ -18,6 +20,10 @@ struct LibraryContent: View {
     @State private var category: WorkoutCategory?
     @State private var query = ""
     @State private var builder: WorkoutBuilderModel?
+    @State private var importing: WorkoutImportModel?
+    @State private var picksFile = false
+    @State private var dropTargeted = false
+    @State private var importError: String?
 
     private var templates: [WorkoutTemplate] { WorkoutLibrary.families.filter(matches) }
     private var custom: [WorkoutTemplate] { app.isSignedIn ? app.training.customTemplates.filter(matches) : [] }
@@ -33,10 +39,18 @@ struct LibraryContent: View {
             .navigationTitle("Library")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button(action: pickFile) { Label("Import workout", systemImage: "square.and.arrow.down") }
+                        .accessibilityLabel("Import a workout file")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button(action: newWorkout) { Label("New workout", systemImage: "plus") }
                 }
             }
             .sheet(item: $builder) { WorkoutBuilderView(model: $0).sheetFrame(width: 620, height: 720) }
+            .sheet(item: $importing) { WorkoutImportSheet(model: $0).sheetFrame(width: 620, height: 720) }
+            .fileImporter(isPresented: $picksFile, allowedContentTypes: UTType.workoutFiles) { result in
+                if case .success(let url) = result { importFile(url) }
+            }
     }
 
     private var list: some View {
@@ -47,6 +61,10 @@ struct LibraryContent: View {
                         chip(nil, title: "All")
                         ForEach(WorkoutCategory.allCases) { chip($0, title: $0.title) }
                     }
+                }
+                if let importError {
+                    Banner(symbol: "exclamationmark.triangle", message: importError, tone: .negative,
+                           onDismiss: { self.importError = nil })
                 }
                 if !custom.isEmpty {
                     Text("YOUR WORKOUTS").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
@@ -73,6 +91,38 @@ struct LibraryContent: View {
         }
         .id(app.catalog.version)
         .searchable(text: $query, prompt: "Search workouts")
+        // A workout file dropped from Finder opens the same preview as Import workout.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: { WorkoutImport.Format(fileName: $0.lastPathComponent) != nil }) ?? urls.first else {
+                return false
+            }
+            importFile(url)
+            return true
+        } isTargeted: { dropTargeted = $0 }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: Theme.Radius.card)
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    .padding(Theme.Spacing.sm)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func pickFile() {
+        guard app.isSignedIn else { return app.showsSignIn = true }
+        picksFile = true
+    }
+
+    /// Reads the file into the preview, or says why it can't; signed out it asks to sign in, as New workout does.
+    private func importFile(_ url: URL) {
+        guard app.isSignedIn else { return app.showsSignIn = true }
+        do {
+            importing = WorkoutImportModel(try app.training.importWorkout(from: url))
+            importError = nil
+        } catch {
+            importError = error.localizedDescription
+        }
     }
 
     /// Your own workouts are personal: signed out, the button asks you to sign in first.
