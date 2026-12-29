@@ -1,12 +1,13 @@
 # Zephyr World: draws the island Zephyr streams to it, in its painted materials under real light.
 # Replay a recording:  Godot --path world -- --replay=<file.zwl[.gz]> [--shot=<png>] [--atmosphere=<file.zwl>] [--tilt=<pitch>:<yaw>]
-#                      [--frames=<n>] [--find=<kind>[:<metres>]] [--dolly=<m/s>:<dir>]
+#                      [--frames=<n>] [--find=<kind>[:<metres>]] [--dolly=<m/s>:<dir>] [--check-scatter]
 # Ride:                Godot --path world -- --port=<port>   (started by Zephyr, which listens on localhost)
 extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
 const Scatter := preload("res://scripts/ground_cover.gd")
 const FilmScript := preload("res://scripts/film.gd")
+const ScatterCheck := preload("res://scripts/scatter_check.gd")
 
 # SceneryKind in the app, by raw value.
 enum Kind { BROADLEAF, SHRUB, CONIFER, POPLAR, ROCK, HOUSE, WINDMILL, LIGHTHOUSE, LAMP_POST, STONE_WALL, RAILING,
@@ -18,6 +19,8 @@ var shot_path := ""
 ## ZEPHYR_WORLD_FILM=<folder>: a live ride saves a small still there every sixth frame, to look back over the motion.
 var film := ""
 var shot_frame := 150
+## --check-scatter: at the shot, print how far the near tufts stand off the terrain, and fail over 0.3 m.
+var check_scatter := false
 var frames := 0
 var reader := LinkReaderScript.new()
 ## Tiles and their removals from the link, in order, built a few milliseconds' worth a frame (more the longer the queue,
@@ -116,6 +119,8 @@ func _ready() -> void:
 		elif arg.begins_with("--tilt="):
 			var turn := arg.substr(7).split(":")
 			tilt = Vector2(float(turn[0]), float(turn[1]) if turn.size() > 1 else 0.0)
+		elif arg == "--check-scatter":
+			check_scatter = true
 		elif arg.begins_with("--dolly="):
 			dolly = arg.substr(8).split(":")
 		elif arg.begins_with("--closeup"):
@@ -611,4 +616,9 @@ func _process(delta: float) -> void:
 		FilmScript.dolly(self, camera, float(dolly[0]), dolly[1], frames, shot_frame)
 	if shot_path != "" and frames == shot_frame:
 		get_viewport().get_texture().get_image().save_png(shot_path)
+		if check_scatter:
+			var off := ScatterCheck.worst(grass)
+			print("SCATTER %.2f m" % off)
+			get_tree().quit(1 if off > 0.3 else 0)
+			return
 		get_tree().quit()
