@@ -19,7 +19,11 @@ fn vs_tree_shadow(
 ) -> ShadowOut {
     var out: ShadowOut;
     let p = column_shape(position, color.r);
-    out.clip = light_from_world * mat4x4<f32>(m0, m1, m2, m3) * vec4<f32>(p, 1.0);
+    let model = mat4x4<f32>(m0, m1, m2, m3);
+    out.clip = light_from_world * model * vec4<f32>(p, 1.0);
+    // Cast from one plane through the crown's middle facing the sun, as Zephyr World's impostor cards cast a tree's
+    // shadow: the ground's shadow keeps its shape, and the crown's sunward half stays lit rather than shading itself.
+    out.clip.z = (light_from_world * model * vec4<f32>(0.0, mat.lod.w * 0.6, 0.0, 1.0)).z;
     out.uv = uv;
     return out;
 }

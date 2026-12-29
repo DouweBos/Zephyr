@@ -69,6 +69,8 @@ pub struct Scene {
     pub revision: u64,
     /// Zephyr World's models dressing the scene in place of the app's (`set_assets`).
     pub dressing: Option<Dressing>,
+    /// Holds every dressed rider this far out of the saddle and sprinting (Zephyr World's --standing and --sprint).
+    pub pose_override: Option<(f32, f32)>,
 }
 
 impl Default for Scene {
@@ -86,6 +88,7 @@ impl Default for Scene {
             land_revision: 0,
             revision: 0,
             dressing: None,
+            pose_override: None,
         }
     }
 }
@@ -221,7 +224,8 @@ impl Scene {
             let Some(rider) = rider else { continue };
             let mut at: Vec<Mat4> = placed.pieces.iter().map(|t| Mat4::from_cols_array_2d(&t.to_cols())).collect();
             if let Some(body) = &mut rider.dressed {
-                body.pose(queue, &mut at, placed.standing, placed.sprint);
+                let (standing, sprint) = self.pose_override.unwrap_or((placed.standing, placed.sprint));
+                body.pose(queue, &mut at, standing.max(sprint), sprint);
             }
             for (piece, m) in rider.pieces.iter().zip(&at) {
                 queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: m.to_cols_array_2d() }));
