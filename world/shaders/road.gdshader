@@ -9,7 +9,8 @@ uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic
 uniform vec3 asphalt : source_color = vec3(0.33, 0.32, 0.3);
 uniform vec3 asphalt_patch : source_color = vec3(0.25, 0.245, 0.235);
 uniform vec3 line_color : source_color = vec3(0.9, 0.89, 0.85);
-uniform vec3 lane_red : source_color = vec3(0.72, 0.27, 0.18);
+// Red asphalt's tint over the grey's own grain: a muted brick red, as Dutch cycle lanes weather to.
+uniform vec3 lane_red : source_color = vec3(0.46, 0.255, 0.25);
 uniform vec3 brick : source_color = vec3(0.5, 0.36, 0.29);
 uniform vec3 sett : source_color = vec3(0.55, 0.54, 0.52);
 uniform vec3 gravel : source_color = vec3(0.5, 0.45, 0.37);
@@ -32,6 +33,17 @@ float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+
+// Red asphalt: the grey's own grain, patches and wear (`grey` over the base asphalt) tinted brick red, a little uneven
+// in hue, darkened along the tyre lines `tyre` metres off and dirtier toward its edges `edge` metres off.
+vec3 red_asphalt(vec3 grey, vec3 base, vec3 tint, vec2 rp, float tyre, float edge) {
+	vec3 hue = mix(vec3(1.0), vec3(0.93, 1.06, 1.1), noise(rp * vec2(0.12, 0.05) + 3.0));
+	// The grain a little stronger than the grey's: red shows the same stone with less light to hide it.
+	vec3 c = max(1.0 + (grey / base - 1.0) * 1.4, vec3(0.2)) * tint * hue * mix(0.94, 1.05, noise(rp * 0.3));
+	c *= 1.0 - 0.18 * smoothstep(0.3, 0.06, tyre) * (0.6 + 0.4 * noise(vec2(rp.y * 0.2, rp.x * 3.0)));
+	float grime = (1.0 - smoothstep(0.04, 0.4, edge)) * (0.55 + 0.45 * noise(vec2(rp.y * 0.3, rp.x * 2.0)));
+	return mix(c, c * vec3(0.86, 0.84, 0.76), grime);
 }
 
 #include "res://shaders/weather.gdshaderinc"
@@ -180,7 +192,9 @@ void fragment() {
 			// A dyke's red cycle strips (fietsstroken) from 1.45 m out to the edge, split from the grey middle by a
 			// short dashed line, 1 m on and 1 m off.
 			float strip = smoothstep(1.44, 1.48, across);
-			albedo = mix(albedo, lane_red * mix(0.92, 1.04, noise(rp * 0.3)) * (0.96 + 0.08 * stretch), strip);
+			vec3 red = red_asphalt(albedo, asphalt, lane_red, rp, abs(across - 2.2), min(across - 1.46, hw - across));
+			albedo = mix(albedo, red, strip);
+			rough = mix(rough, rough + 0.04, strip);
 			float dash = smoothstep(1.34, 1.36, across) * smoothstep(1.46, 1.44, across) * step(fract(along / 2.0), 0.5);
 			edge_line = max(edge_line, dash * (0.85 + 0.15 * wear));
 		}
@@ -219,16 +233,18 @@ void fragment() {
 			float prun = noise(vec2(along / 3.5, x > 6.75 ? 7.0 : 5.0));
 			float creep = 0.18 * smoothstep(0.5, 0.9, prun) + 0.05 * blade - 0.02;
 			float on_path = smoothstep(-creep - aa, -creep + aa, into);
-			vec3 red = lane_red * 0.9 * mix(0.9, 1.04, noise(rp * 0.3)) * (0.95 + 0.1 * stretch + 0.05 * (noise(rp * 4.0) - 0.5));
-			red *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.12, into));
+			vec3 grey = asphalt * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck);
+			vec3 red = red_asphalt(grey, asphalt, lane_red, rp, min(abs(x - 6.15), abs(x - 7.35)), into);
+			red *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.1, into));
 			albedo = mix(albedo, red, on_path);
 			nmap = mix(nmap, mix(flat_n, texture(asphalt_normal, rp / 3.5).rgb, close * 0.3), on_path);
-			rough = mix(rough, 0.85, on_path);
+			rough = mix(rough, 0.86, on_path);
 		}
 	} else if (paved) {
 		// Red cycle lanes, flat through; crisp edge lines and a dashed centre.
 		float lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);
-		albedo = mix(albedo, lane_red * mix(0.94, 1.04, noise(rp * 0.3)), lane);
+		albedo = mix(albedo, red_asphalt(albedo, asphalt, lane_red, rp, abs(across - 3.77), min(across - 3.04, 4.5 - across)), lane);
+		rough = mix(rough, rough + 0.04, lane);
 		float edge = smoothstep(2.84, 2.86, across) * smoothstep(3.0, 2.98, across);
 		float centre = smoothstep(0.075, 0.06, across) * step(fract(along / 9.0), 0.4);
 		float paint = max(edge, centre) * (0.88 + 0.12 * wear) * (kind == 1 ? 0.7 : 1.0);
