@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { RoutePattern } from "../lib/routes";
 import { Placeholder } from "./Placeholder";
+import { Onboarding } from "./Onboarding";
 import { SignIn } from "./SignIn";
 
 export const SCREENS: Record<RoutePattern, ComponentType> = {
@@ -20,6 +21,6 @@ export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/sample-plans/:id": Placeholder,
   "/connections": Placeholder,
   "/settings": Placeholder,
-  "/onboarding": Placeholder,
+  "/onboarding": Onboarding,
   "/sign-in": SignIn,
 };
