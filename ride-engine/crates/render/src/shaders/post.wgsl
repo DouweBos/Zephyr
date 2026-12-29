@@ -72,6 +72,13 @@ fn history_sample(uv: vec2<f32>) -> vec3<f32> {
     return max(c / weight, vec3<f32>(0.0));
 }
 
+// Zero for non-finite values: one NaN fragment otherwise spreads through history and bloom into a black block.
+// Tested on the bits, since Metal's fast math folds `x != x` away.
+fn finite(c: vec3<f32>) -> vec3<f32> {
+    let bad = (bitcast<vec3<u32>>(c) & vec3<u32>(0x7f800000u)) == vec3<u32>(0x7f800000u);
+    return select(c, vec3<f32>(0.0), bad);
+}
+
 @fragment
 fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     let render = post.sizes.xy;
@@ -87,7 +94,7 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = clamp(base + vec2<i32>(x, y), vec2<i32>(0), limit);
-            let c = to_ycocg(soft(textureLoad(scene, at, 0).rgb));
+            let c = to_ycocg(soft(finite(textureLoad(scene, at, 0).rgb)));
             m1 += c;
             m2 += c * c;
             let d = length(vec2<f32>(at) - src);
@@ -100,13 +107,13 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     }
     let mean = m1 / 9.0;
     let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3<f32>(0.0)));
-    let motion = textureLoad(motion_tex, nearest, 0).xy;
+    let motion = finite(vec3<f32>(textureLoad(motion_tex, nearest, 0).xy, 0.0)).xy;
     let previous = in.uv - motion;
     var weight = post.params.x;
     if (any(previous < vec2<f32>(0.0)) || any(previous > vec2<f32>(1.0))) {
         weight = 0.0;
     }
-    let past = to_ycocg(soft(history_sample(previous)));
+    let past = to_ycocg(soft(finite(history_sample(previous))));
     let clipped = clamp(past, mean - sigma * 1.25, mean + sigma * 1.25);
     // Upscaling: an output pixel far from any render sample leans on history more.
     let coverage = clamp(1.0 - best, 0.25, 1.0);
