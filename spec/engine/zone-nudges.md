@@ -10,7 +10,7 @@ The rider's bias on their plan, per kind of training: more or less threshold, VO
 Status: observed
 
 - **Focuses and steps.** Five focuses: endurance volume, threshold and sweet spot, VO2max, anaerobic and sprints, strength. Each has a "how much" step from −2 to +2 (strength −2 to +1), and the three interval focuses a "how hard" step from −2 to +2 (convention: Zephyr, after TrainerRoad's training-approach nudges). Each nudge lasts until a date (the end of the current four-week block, [Periodization](periodization.md)) or until changed; a week starting on or after its date plans without it. Nudges live in the rider's profile and sync with it.
-- **How much, for interval focuses.** A focus reweights its categories in the phase's quality rotation ([Week planner](week-planner.md)): each step moves a category's weight by half its own, so +1 is half as many again, +2 double, −1 half, −2 none (convention: Zephyr; no study tests a step size, but shifts between moderate and hard sessions inside a mostly-easy week change outcomes little [E1] [E2] [E6]). The reweighted rotation is spread evenly through the weeks, so a nudge shows up as more or fewer of those sessions over a block, not as a different count each week. With no nudge the rotation is the focus's own, unchanged.
+- **How much, for interval focuses.** A focus reweights its categories in the phase's quality rotation ([Week planner](week-planner.md)): each step moves a category's weight by half its own, so +1 is half as many again, +2 double, −1 half, −2 none (convention: Zephyr; no study tests a step size, but shifts between moderate and hard sessions inside a mostly-easy week change outcomes little [E1] [E2] [E6]). Each quality session keeps the kind the un-nudged rotation gives it unless the nudge moves it: "more" moves a share of the other kinds' sessions into the focus's categories, "less" moves a share of the focus's sessions out, each share the difference between the two rotations, so over a block the mix matches the reweighted rotation, and the moved sessions follow a golden-ratio sequence through the weeks' quality sessions so they spread evenly (convention: Zephyr). A nudge therefore never plans fewer of what "more" asked for in any week, and leaves the other kinds' sessions where they were. With no nudge the rotation is the focus's own, unchanged.
 - **How hard.** Among the workouts of a category about as long as the day calls for, a harder step keeps the harder half by intensity factor (a third at +2), an easier step the easier half (a third at −2); the week's seed then picks among them as usual. Targets are never rescaled: every session is a library workout at its written intensities ([Workout library](workout-library.md)), so its category's bounds hold by construction (convention: Zephyr; letting riders lean towards what they enjoy is plausible [E11] [E12] but untested in trained cyclists).
 - **Endurance volume.** Each step moves the long ride's share of the week's load by 4 points (38% becomes 46% at +2, 30% at −2), and each positive step trims a quality session's aim by 10 minutes, never below 45 (convention: Zephyr). The week's load stays the same, so more endurance means more easy minutes and shorter intervals, not more load; time below the first threshold goes with durability [E8 in week-planner](week-planner.md).
 - **Strength.** Each negative step drops a strength session that week (−2 drops all); +1 adds one in base weeks only, up to two (convention: Zephyr; [Week planner](week-planner.md) holds the strength evidence).
@@ -29,6 +29,7 @@ Status: observed
 | --------- | ----- | ----- |
 | Step range | −2…+2 (strength −2…+1) | convention: Zephyr, after TrainerRoad; no study sets a range [E1] [E2] |
 | Weight per step | half a category's own weight | convention: Zephyr; distributions differ little in outcomes [E1] [E2] [E6] |
+| Sessions moved by a nudge | the difference in each kind's share between the plain and the reweighted rotation, chosen along a golden-ratio sequence of quality sessions | convention: Zephyr |
 | Harder or easier pool | half the candidates at one step, a third at two | convention: Zephyr; preference and enjoyment [E11] [E12] |
 | Long ride share per endurance step | 4 points of the week's load | convention: Zephyr |
 | Quality aim per endurance step | −10 min, floor 45 | convention: Zephyr; the 45-minute floor from [Week planner](week-planner.md) |
@@ -43,6 +44,7 @@ Status: observed
 Status: observed
 
 - [Engine] Given more or less threshold, when a year of loading weeks is planned, then threshold and sweet spot's share of quality sessions rises or falls, and VO2max at none never appears. test `ZoneNudgeTests.swift#moreOfAFocusRaisesItsShareAndLessLowersIt`
+- [Engine] Given more or less of a focus, any training focus, base or build, when each week is laid out, then every quality session whose kind changed moved into the focus (more) or out of it (less), and much more or much less moves at least one session in four cycles. test `ZoneNudgeTests.swift#aNudgeOnlyMovesSessionsTowardsWhatItAsks`
 - [Engine] Given harder or easier VO2max, when its sessions are picked, then their mean intensity factor rises or falls, all still VO2max. test `ZoneNudgeTests.swift#harderAndEasierPickWithinTheCategory`
 - [Engine] Given harder sessions, when they're planned, then each is a library workout at its written targets. test `ZoneNudgeTests.swift#intensityTargetsStayTheCategorys`
 - [Engine] Given the most extreme nudges either way, any focus and any phase, when a week is laid out, then its load target, quality-session count, spacing, availability, strength spacing and recovery week's one short session all hold, and its load stays within 10% of the un-nudged week. test `ZoneNudgeTests.swift#safetyRulesHoldUnderExtremeNudges`
@@ -95,4 +97,5 @@ None.
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingBias.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/NudgePlanner.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/NudgedRotation.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WeekPlanner.swift`

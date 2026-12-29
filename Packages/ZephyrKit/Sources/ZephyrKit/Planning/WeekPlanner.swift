@@ -42,9 +42,11 @@ public enum WeekPlanner {
       guard let day = ranked.first else { break }
       keyDays.append(day)
     }
-    let categories = NudgePlanner.rotation(
-      Periodization.keyCategories(focus: profile.focus, phase: position.phase), bias: bias, phase: position.phase, notes: &notes)
-    for (k, day) in keyDays.sorted().enumerated() where !categories.isEmpty {
+    let baseRotation = Periodization.keyCategories(focus: profile.focus, phase: position.phase)
+    let rotation = NudgedRotation(
+      base: baseRotation, nudged: NudgePlanner.rotation(baseRotation, bias: bias, phase: position.phase, notes: &notes))
+    let turn = ((position.cycle - 1) * Periodization.cycleLength + position.weekInCycle - 1) * 2
+    for (k, day) in keyDays.sorted().enumerated() where !baseRotation.isEmpty {
       let variant: RideVariant = profile.hasSmartTrainer && day < 5 ? .indoor : .outdoor
       // Recovery weeks keep one short session: intensity held with less work keeps fitness.
       let room = position.phase == .recovery ? min(minutes[day], 50) : minutes[day]
@@ -52,9 +54,9 @@ public enum WeekPlanner {
       let desired = min(room, position.phase == .recovery ? 45 : aim)
       if k == 0, let test, test != .aerobicDurability, let template = testTemplate(test, max: minutes[day]) {
         add(template, day: day, variant: test == .ramp ? .indoor : variant, note: "Fitness test")
-      } else if let template = (0..<categories.count).lazy.compactMap({ step -> WorkoutTemplate? in
+      } else if let template = (0..<baseRotation.count).lazy.compactMap({ step -> WorkoutTemplate? in
         // A short day may fit no session of its category; the next in the rotation keeps the quality day.
-        let category = categories[(seed + k + step) % categories.count]
+        let category = rotation.category(at: seed + k + step, turn: turn + k)
         return pick(category, max: room, desired: desired, variant: variant, seed: seed + k, avoid: used,
                     intensity: NudgePlanner.intensity(for: category, bias: bias, phase: position.phase, notes: &notes))
       }).first {

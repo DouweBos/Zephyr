@@ -18,8 +18,8 @@ struct ZoneNudgeTests {
   }
 
   /// Twelve cycles of loading weeks, each planned on its own so rotation memory doesn't mask the bias.
-  func keySessions(_ profile: AthleteProfile, phase: TrainingPhase = .build) -> [PlannedSession] {
-    (1...12).flatMap { cycle in
+  func keySessions(_ profile: AthleteProfile, phase: TrainingPhase = .build, cycles: Int = 12) -> [PlannedSession] {
+    (1...cycles).flatMap { cycle in
       (1...3).compactMap { week -> TrainingWeek? in
         let position = Periodization.position(
           of: calendar.date(byAdding: .day, value: ((cycle - 1) * 4 + week - 1) * 7, to: monday)!, anchor: monday)
@@ -40,6 +40,33 @@ struct ZoneNudgeTests {
     #expect(more > plain && plain > less, "\(less) < \(plain) < \(more)")
     let noVO2 = share(of: .vo2max, in: keySessions(profile { $0.setAmount(-2, for: .vo2max) }))
     #expect(noVO2 == 0)
+  }
+
+  /// Each week's quality sessions under a nudge, slot by slot against the un-nudged week: a slot that changes kind
+  /// moves into what "more" asks for, or out of what "less" asks for, so no week gets fewer of what "more" asked for.
+  @Test(arguments: [NudgeFocus.threshold, .vo2max, .anaerobic], [-2, 1, 2])
+  func aNudgeOnlyMovesSessionsTowardsWhatItAsks(focus: NudgeFocus, step: Int) {
+    for trainingFocus in TrainingFocus.allCases {
+      for phase in [TrainingPhase.base, .build] {
+        let plain = keySessions(profile(focus: trainingFocus), phase: phase, cycles: 4)
+        let nudged = keySessions(profile({ $0.setAmount(step, for: focus) }, focus: trainingFocus), phase: phase, cycles: 4)
+        #expect(plain.count == nudged.count)
+        var moved = 0
+        for (before, after) in zip(plain, nudged) {
+          guard let was = before.workout?.category, let now = after.workout?.category, was != now else { continue }
+          moved += 1
+          if step > 0 {
+            #expect(focus.categories.contains(now), "\(trainingFocus) \(phase): \(was) became \(now)")
+          } else {
+            #expect(focus.categories.contains(was), "\(trainingFocus) \(phase): \(was) became \(now)")
+          }
+        }
+        let inPhase = Periodization.keyCategories(focus: trainingFocus, phase: phase).contains { focus.categories.contains($0) }
+        if inPhase && abs(step) == 2 && Set(Periodization.keyCategories(focus: trainingFocus, phase: phase)).count > 1 {
+          #expect(moved > 0, "\(trainingFocus) \(phase): much \(step > 0 ? "more" : "less") \(focus) moved nothing")
+        }
+      }
+    }
   }
 
   @Test func harderAndEasierPickWithinTheCategory() {
@@ -141,6 +168,7 @@ struct ZoneNudgeTests {
     let secondWeek = calendar.date(byAdding: .day, value: 7, to: monday)!
     var bias = TrainingBias()
     bias.setAmount(2, for: .threshold)
+    bias.setAmount(-2, for: .vo2max)
     bias.setUntil(secondWeek)
     #expect(!bias.active(on: monday).isNeutral)
     #expect(bias.active(on: secondWeek).isNeutral)
