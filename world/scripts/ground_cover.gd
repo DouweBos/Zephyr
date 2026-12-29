@@ -397,6 +397,10 @@ func _cards(node: Node3D, origin: Vector2, rng: RandomNumberGenerator) -> void:
 		if s.is_empty():
 			continue
 		var roadside: float = s[3]
+		# A bank's face turns to the camera, so its tufts crowd more to the pixel than on flat ground: fewer there.
+		var tilt: float = (s[1] as Vector3).y
+		if tilt < 0.95 and rng.randf() > remap(tilt, 0.66, 0.95, 0.5, 1.0):
+			continue
 		var patch := patches.get_noise_2d(x, z)
 		var row := Row.MEADOW
 		var size := rng.randf_range(0.9, 1.5)
