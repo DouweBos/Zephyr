@@ -18,6 +18,12 @@ const TREE_SHADOW_RADIUS := 150.0
 const BIG_SHADOW_RADIUS := 80.0
 const BIG_FADE := 160.0
 const BUILDS_PER_FRAME := 6
+## Hedgerows and scrub frame the road in runs, in a band this far from its centre line (just past the kept verge),
+## drawn out to HEDGE_RADIUS; field-edge tree lines stand behind them out to TREE_LINE_RADIUS.
+const HEDGE_BAND := Vector2(8.0, 10.8)
+const HEDGE_RADIUS := 200.0
+const TREE_LINE_BAND := Vector2(10.5, 13.5)
+const TREE_LINE_RADIUS := 360.0
 ## Level 0 and level 1 tiles: their size and cells.
 const LEVELS := [[256.0, 64], [256.0, 16]]
 enum Row { MEADOW, TALL, FLOWERS, VERGE }
@@ -55,6 +61,8 @@ var stones: Array[Mesh] = []
 var patches := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
 var woods := FastNoiseLite.new()
+## Where the roadside runs of hedge and tree line are, tens of metres long with gaps between.
+var runs := FastNoiseLite.new()
 
 
 func _ready() -> void:
@@ -69,6 +77,9 @@ func _ready() -> void:
 	woods.seed = 83
 	woods.frequency = 0.004
 	woods.fractal_octaves = 3
+	runs.seed = 59
+	runs.frequency = 0.014
+	runs.fractal_octaves = 2
 
 
 func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
@@ -607,9 +618,54 @@ func _big(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 			var stone := rng.randf_range(0.3, 0.8)
 			_add(groups, stones[rng.randi() % stones.size()],
 				Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * stone), Vector3(x, s[0] - 0.15 * stone, z)))
+	if near < HEDGE_RADIUS:
+		_hedges(groups, origin, rng)
 	# Past BIG_SHADOW_RADIUS a shrub's shadow is a few pixels; past BIG_FADE it is gone into the field's own texture.
 	for m in groups:
 		_instances(node, m, groups[m], near < BIG_SHADOW_RADIUS, BIG_FADE)
+
+
+## How thick the roadside framing grows at a point (0 none, 1 a full hedge), by region: hedgerows on the Downs and in
+## the hills, gorse scrub on the heath, thin runs in the polder, none on the dunes, marsh or among the vines, nor on the
+## climb islands, whose woods and walls frame them already.
+func _framing(x: float, z: float, s: Array) -> float:
+	if s[4] < 0.0:
+		return 0.0
+	var region := Look.region_at(x, z)
+	if region.r > 0.4 or region.g > 0.4 or region.a > 0.4 or Look.lakeshore_at(x, z) > 0.3:
+		return 0.0
+	if s[4] > 0.5:
+		return 0.0 if _in_ditch(x, z) else 0.35
+	return 0.7 if region.b > 0.4 else 1.0
+
+
+## Hedgerows along the road in runs: shrubs packed shoulder to shoulder in a band just past the kept verge, taller and
+## denser where the region is hedged, found from a 4 m grid of the ground's road distance so only the band is searched.
+func _hedges(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) -> void:
+	for gj in int(BIG_CHUNK / 4.0):
+		for gi in int(BIG_CHUNK / 4.0):
+			var cx := origin.x + (gi + 0.5) * 4.0
+			var cz := origin.y + (gj + 0.5) * 4.0
+			var c := sample(cx, cz)
+			if c.is_empty() or absf(fmod((c[2] as Vector2).x, 100.0) - (HEDGE_BAND.x + HEDGE_BAND.y) * 0.5) > 4.5:
+				continue
+			var run := runs.get_noise_2d(cx, cz)
+			for k in 4:
+				var x := cx + rng.randf_range(-2.0, 2.0)
+				var z := cz + rng.randf_range(-2.0, 2.0)
+				var g := _ground(x, z, rng, true)
+				if g.is_empty() or g[3] < HEDGE_BAND.x or g[3] > HEDGE_BAND.y:
+					continue
+				var thick := _framing(x, z, g)
+				if thick <= 0.0 or run < 0.35 - 0.5 * thick or rng.randf() > thick:
+					continue
+				var size := rng.randf_range(1.0, 1.45) * lerpf(0.75, 1.0, thick)
+				# On the outer part of the road mesh's verge strip too, but two metres or so off the tarmac.
+				if on_tarmac(x, z, 1.1 * size + 1.0):
+					continue
+				var tall := rng.randf_range(1.25, 1.7) * lerpf(0.7, 1.0, thick)
+				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size * 1.25, size * tall, size * 1.25))
+				_add(groups, shrubs[rng.randi() % shrubs.size()], Transform3D(basis, Vector3(x, road_height(x, z, g[0]) - 0.15, z)))
 
 
 ## Woods where the noise rises, lone trees and thickets elsewhere; conifers take over with height.
@@ -639,8 +695,36 @@ func _far(node: Node3D, origin: Vector2, rng: RandomNumberGenerator, near: float
 		var size := rng.randf_range(0.75, 1.3) * (1.6 if kind == 2 else 1.0)
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.85, 1.2), size))
 		_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
+	if near < TREE_LINE_RADIUS:
+		_tree_lines(groups, origin, rng)
 	for m in groups:
 		Look.lod_instances(node, m, far_models.get(m), groups[m], near < TREE_SHADOW_RADIUS)
+
+
+## Field-edge tree lines behind the hedges, where the runs are strongest: a broadleaf every 7 to 14 m (conifers up
+## high), so the road runs between banks of green rather than open fields.
+func _tree_lines(groups: Dictionary, origin: Vector2, rng: RandomNumberGenerator) -> void:
+	for gj in int(FAR_CHUNK / 6.0):
+		for gi in int(FAR_CHUNK / 6.0):
+			var x := origin.x + (gi + rng.randf()) * 6.0
+			var z := origin.y + (gj + rng.randf()) * 6.0
+			if runs.get_noise_2d(x, z) < 0.12 or rng.randf() < 0.35:
+				continue
+			var g := _ground(x, z, rng, true)
+			if g.is_empty() or g[3] < TREE_LINE_BAND.x or g[3] > TREE_LINE_BAND.y or (g[1] as Vector3).y < 0.8:
+				continue
+			# Hedged land only: the polder keeps its poplars, the heath stays open, the climbs' woods frame them already.
+			if g[4] < 0.0:
+				continue
+			var thick := _framing(x, z, g)
+			if thick < 0.9 or Look.region_at(x, z).b > 0.4 or on_tarmac(x, z, 4.0):
+				continue
+			var height: float = g[0]
+			var kind := 1 if rng.randf() < clampf((height - 35.0) / 90.0, 0.0, 0.92) else 0
+			var models: Array = trees[kind]
+			var size := rng.randf_range(0.8, 1.2)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
+			_add(groups, models[rng.randi() % models.size()], Transform3D(basis, Vector3(x, height - 0.3, z)))
 
 
 ## The ground under a point, if ground cover may grow there: [height, normal, uv, metres to road, polder share]. With
