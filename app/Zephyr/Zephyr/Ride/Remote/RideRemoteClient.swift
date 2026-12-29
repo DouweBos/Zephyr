@@ -31,6 +31,10 @@ final class RideRemoteClient {
     @ObservationIgnored var statusChanged: (RideRemoteStatus?) -> Void = { _ in }
     /// The phone's account, said in hello so a Mac riding someone else's ride lets this phone only watch.
     @ObservationIgnored var accountID: () -> String? = { nil }
+    /// The companion's Live Activity push token, said in hello (again once iOS issues it) so the Mac can push it.
+    @ObservationIgnored var activityToken: String? {
+        didSet { if activityToken != oldValue, let connection { sayHello(on: connection) } }
+    }
     /// How long a ride is held after the link drops before the companion lets it go.
     @ObservationIgnored var grace: Duration = .seconds(6)
     /// Waits out the grace and the retry; tests pass their own so the hold ends when they say, not on a busy clock.
@@ -169,10 +173,13 @@ final class RideRemoteClient {
         connection.start(queue: .main)
         self.connection = connection
         deframer = RideRemoteCodec.Deframer()
-        if let hello = try? RideRemoteCodec.frame(.hello(RideRemoteHello(accountID: accountID()))) {
-            connection.send(content: hello, completion: .idempotent)
-        }
+        sayHello(on: connection)
         read(connection)
+    }
+
+    private func sayHello(on connection: NWConnection) {
+        guard let hello = try? RideRemoteCodec.frame(.hello(RideRemoteHello(accountID: accountID(), activityToken: activityToken))) else { return }
+        connection.send(content: hello, completion: .idempotent)
     }
 
     private func read(_ connection: NWConnection) {

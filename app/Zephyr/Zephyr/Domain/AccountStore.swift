@@ -24,6 +24,7 @@ final class AccountStore {
     @ObservationIgnored private var planAnswered = false
     @ObservationIgnored let auth: any AccountAuthenticating
     @ObservationIgnored private let api: ZephyrAPI
+    var pushAPI: ZephyrAPI { api }
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
     /// The imported routes this rider shares between their Macs, synced after the training data.

@@ -306,10 +306,14 @@ nonisolated public struct RideRemoteHello: Codable, Hashable, Sendable {
   public var version: Int
   /// The phone's account id; nil from a Mac, a phone signed out, or one from before several riders shared a Mac.
   public var accountID: String?
+  /// The companion's Live Activity push token, so the Mac can keep the lock screen current through the Worker while
+  /// the link is down; said again in a later hello once iOS issues it.
+  public var activityToken: String?
 
-  public init(version: Int = RideRemoteCodec.version, accountID: String? = nil) {
+  public init(version: Int = RideRemoteCodec.version, accountID: String? = nil, activityToken: String? = nil) {
     self.version = version
     self.accountID = accountID
+    self.activityToken = activityToken
   }
 }
 

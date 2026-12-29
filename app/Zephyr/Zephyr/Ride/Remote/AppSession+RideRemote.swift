@@ -13,9 +13,14 @@ extension AppSession {
         rideRemoteHost.perform = { [weak self] command in self?.performRideRemote(command) }
         rideRemoteHost.setup = { [weak self] in self?.zephyrRide?.remoteSetup }
         rideRemoteHost.riderID = { [weak self] in self?.rider?.id }
+        rideRemoteHost.onTick = { [weak self] in
+            #if os(macOS)
+            self?.madeAssistant?.remote.tick()
+            #endif
+            self?.pushCompanionWhileAway()
+        }
         #if os(macOS)
         rideRemoteHost.assistant = { [weak self] request, phone in self?.handleAssistantRemote(request, from: phone) }
-        rideRemoteHost.assistantTick = { [weak self] in self?.madeAssistant?.remote.tick() }
         rideRemoteHost.phoneLeft = { [weak self] phone in self?.madeAssistant?.remote.phoneLeft(phone) }
         #endif
         // The test host never advertises: its sessions come and go by the hundred.
@@ -26,10 +31,30 @@ extension AppSession {
     /// iPhone's assistant reaches it too; with no ride it says idle.
     var hostsRideRemote: Bool { isSignedIn && macIsAwake }
 
+    /// With the rider's phone off the link (locked, out of Wi-Fi), its Live Activity is kept current through the
+    /// Worker; back on the link, the phone updates it itself.
+    func pushCompanionWhileAway(now: Date = .now) {
+        guard let token = rideRemoteHost.activityToken else { return }
+        guard rideRemoteHost.phones == 0, case .status(let status) = rideRemoteMessage else { return rideRemoteHost.companionPush.reset() }
+        guard let push = rideRemoteHost.companionPush.next(CompanionLiveState(status: status, now: now), now: now) else { return }
+        if case .end = push { rideRemoteHost.activityToken = nil }
+        Task { [weak self] in
+            guard let self, await !self.account.pushCompanion(token: token, push, now: now),
+                  self.rideRemoteHost.activityToken == token else { return }
+            self.rideRemoteHost.activityToken = nil
+        }
+    }
+
     func updateRideRemoteHosting() {
         #if os(macOS)
         if hostsRideRemote { hostRideRemote() } else { stopHostingRideRemote() }
         #endif
+    }
+
+    /// The phone's Live Activity got its push token: the Worker learns it's this rider's, and the Mac hears it in hello.
+    func companionPushTokenIssued(_ token: String) {
+        rideRemoteClient.activityToken = token
+        Task { await account.registerPushToken(token, kind: .activity) }
     }
 
     func macAwakeChanged(_ awake: Bool) {

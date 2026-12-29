@@ -172,6 +172,7 @@ final class AppSession {
         catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
         rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
+        companionActivity.onPushToken = { [weak self] token in self?.companionPushTokenIssued(token) }
         rideRemoteClient.accountID = { [weak account] in account?.auth.accountID }
         trainer.usePreferences(self.preferences)
         trainer.onDeviceChange = { [weak self] change in self?.trainerDeviceChanged(change) }
@@ -373,16 +374,6 @@ final class AppSession {
     func startSamplePlan(focus: TrainingFocus, hours: Double) {
         pendingSample = (focus, hours)
         if isSignedIn { showsOnboarding = true } else { showsSignIn = true }
-    }
-
-    /// Where onboarding starts: a chosen sample plan's focus and hours, or the defaults.
-    var onboardingSeed: AthleteProfile {
-        var profile = training.onboarded ? training.profile : AthleteProfile()
-        if let pendingSample {
-            profile.focus = pendingSample.focus
-            profile.weeklyHours = pendingSample.hours
-        }
-        return profile
     }
 
     /// Starts an indoor ride for a planned session, or a free endurance ride when there's none.

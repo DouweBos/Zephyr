@@ -223,7 +223,7 @@ public final class ZephyrAPI: Sendable {
     return try JSONDecoder.zephyr.decode(T.self, from: try await perform(request))
   }
 
-  private func send<T: Decodable, B: Encodable>(_ method: String, _ path: String, body: B?) async throws -> T {
+  func send<T: Decodable, B: Encodable>(_ method: String, _ path: String, body: B?) async throws -> T {
     var request = try await request(method, path)
     if let body {
       request.httpBody = try JSONEncoder.zephyr.encode(body)

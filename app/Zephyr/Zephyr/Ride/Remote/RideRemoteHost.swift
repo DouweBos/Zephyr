@@ -25,7 +25,10 @@ final class RideRemoteHost {
     @ObservationIgnored var riderID: () -> String? = { nil }
     /// The Mac's assistant for a phone signed in as its rider, told each tick and when a phone goes.
     @ObservationIgnored var assistant: (AssistantRemoteRequest, ObjectIdentifier) -> Void = { _, _ in }
-    @ObservationIgnored var assistantTick: () -> Void = {}
+    @ObservationIgnored var onTick: () -> Void = {}
+    /// The rider's phone's Live Activity token and when it was last pushed, for while its link is down.
+    @ObservationIgnored var activityToken: String?
+    @ObservationIgnored var companionPush = CompanionPushSchedule()
     @ObservationIgnored var phoneLeft: (ObjectIdentifier) -> Void = { _ in }
 
     private struct Link {
@@ -120,7 +123,13 @@ final class RideRemoteHost {
 
     private func handle(_ message: RideRemoteMessage, from id: ObjectIdentifier) {
         switch message {
-        case .hello(let hello): links[id]?.accountID = hello.accountID
+        case .hello(let hello):
+            links[id]?.accountID = hello.accountID
+            // Only the rider's own phone's lock screen is kept current through the Worker.
+            if let token = hello.activityToken, AssistantRemoteAccess.allows(phone: hello.accountID, rider: riderID()) {
+                activityToken = token
+                companionPush.reset()
+            }
         case .command(let command):
             guard controller == id else { return }
             perform(command)
@@ -154,7 +163,7 @@ final class RideRemoteHost {
     private func broadcast() {
         let message = status()
         for id in links.keys { send(message, to: id) }
-        assistantTick()
+        onTick()
     }
 
     private func send(_ message: RideRemoteMessage, to id: ObjectIdentifier) {

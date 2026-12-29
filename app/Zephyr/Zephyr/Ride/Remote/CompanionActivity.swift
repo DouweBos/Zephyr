@@ -3,7 +3,8 @@
 //
 // The Mac's ride as a Live Activity on the iPhone: started when the companion first hears the ride, updated as its
 // numbers arrive (at once for a new interval, otherwise every couple of seconds), ended with the ride. Off to the
-// background, it keeps the link a little longer so the lock screen stays current; a no-op on the Mac.
+// background, it keeps the link a little longer so the lock screen stays current, and its push token lets the Mac keep
+// it current through the Worker once the link goes; a no-op on the Mac.
 
 import Foundation
 import ZephyrKit
@@ -18,6 +19,8 @@ final class CompanionActivity {
     static let finishedLingers: TimeInterval = 10 * 60
     /// The lock screen marks the numbers stale this long after the last update.
     static let staleAfter: TimeInterval = 20
+    /// Told each push token iOS issues for the activity, as hex.
+    var onPushToken: (String) -> Void = { _ in }
 
     #if os(iOS)
     private var activity: ActivityKit.Activity<CompanionActivityAttributes>?
@@ -37,8 +40,9 @@ final class CompanionActivity {
             // A ride already over when first heard isn't worth starting for; nor can one start from the background.
             guard status.phase != .finished, UIApplication.shared.applicationState == .active,
                   ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-            activity = try? ActivityKit.Activity.request(attributes: CompanionActivityAttributes(rideID: id),
-                                             content: .init(state: state, staleDate: now.addingTimeInterval(Self.staleAfter)))
+            activity = Self.request(CompanionActivityAttributes(rideID: id),
+                                    content: .init(state: state, staleDate: now.addingTimeInterval(Self.staleAfter)))
+            watchPushTokens()
             rideID = id
             sent = state
             sentAt = now
@@ -86,6 +90,22 @@ final class CompanionActivity {
     }
 
     #if os(iOS)
+    /// With a push token when the build can take pushes; a build without the push entitlement starts it without one.
+    private static func request(_ attributes: CompanionActivityAttributes,
+                                content: ActivityContent<CompanionLiveState>) -> ActivityKit.Activity<CompanionActivityAttributes>? {
+        (try? ActivityKit.Activity.request(attributes: attributes, content: content, pushType: .token))
+            ?? (try? ActivityKit.Activity.request(attributes: attributes, content: content))
+    }
+
+    private func watchPushTokens() {
+        guard let activity else { return }
+        Task { [weak self] in
+            for await data in activity.pushTokenUpdates {
+                self?.onPushToken(data.map { String(format: "%02x", $0) }.joined())
+            }
+        }
+    }
+
     private func end(dismissal: ActivityUIDismissalPolicy) {
         rideID = nil
         sent = nil
