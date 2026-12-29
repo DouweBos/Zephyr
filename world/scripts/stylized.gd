@@ -84,6 +84,11 @@ const LUT_SIZE := 32
 static var _grade: ImageTexture3D
 
 
+## How far deep shaded green goes to olive, and the olive (relative to its value).
+const OLIVE := 0.75
+const OLIVE_TINT := Color(1.02, 1.18, 0.84)
+
+
 static func grade() -> ImageTexture3D:
 	if _grade:
 		return _grade
@@ -110,10 +115,16 @@ static func graded(c: Color) -> Color:
 	var luma := v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	var chroma := maxf(v.x, maxf(v.y, v.z)) - minf(v.x, minf(v.y, v.z))
 	# Vibrance lifts the muted colours (grass, foliage, sky) but spares near-greys and whites, whose faint tint it
-	# would blow up into cream or lilac, and the darks, so shade stays a deep grey rather than navy or olive.
+	# would blow up into cream or lilac, and the darks, so shade on stone and asphalt stays grey rather than navy.
 	var muted := smoothstep(0.03, 0.14, chroma) * (1.0 - smoothstep(0.14, 0.6, chroma))
 	var sat := SATURATION + VIBRANCE * muted * smoothstep(0.04, 0.3, luma) * (1.0 - smoothstep(0.7, 0.95, luma))
 	v = (Vector3.ONE * luma).lerp(v, sat).clamp(Vector3.ZERO, Vector3.ONE)
+	# Shaded grass and leaves read olive, as a painter mixes shade, not the saturated near-black green a blue sky fill
+	# and the tonemap leave of them (its blue clipped to nothing): dark, strongly green colours go toward a warm olive
+	# of their own value.
+	var green := smoothstep(0.45, 0.8, (v.y - v.z) / maxf(v.y, 1e-3)) * smoothstep(0.9, 1.05, v.y / maxf(v.x, 1e-3))
+	var olive := green * (1.0 - smoothstep(0.16, 0.46, luma)) * OLIVE
+	v = v.lerp(Vector3(luma * OLIVE_TINT.r, luma * OLIVE_TINT.g, luma * OLIVE_TINT.b), olive).clamp(Vector3.ZERO, Vector3.ONE)
 	return Color(v.x, v.y, v.z)
 
 

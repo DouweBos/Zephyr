@@ -147,6 +147,7 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Shade is a warmer violet-grey and a touch lighter: a cast shadow takes back less of the sun's warm bounce (more of its blue), the sky's fill is paler and leans violet, and the daylight ambient is a little higher (0.88), so shadowed asphalt reads a warm grey of about #45403C (it was a blue-grey, about #2E343C) and shadowed grass a shade lighter.
 - **Seventh pass (observed), after the owner listed the framing, the shade and the enclosure:**
   - The chase camera is framed as JOIN's (Cameras in [Zephyr Ride](zephyr-ride.md)): lower in the sky, higher over the road and tipped down, the horizon a third of the way down, the road and verges filling the frame, the rider whole.
+  - Shaded grass and leaves read olive, not a saturated near-black green: the grade LUT takes dark, strongly green colours (green leading blue by more than about half, at or over red) three quarters of the way to a warm olive of their own value, fading out by mid-tones (`Stylized.graded`, `OLIVE`), so shaded verges come out about #2E3B1B where they were #283E04 (JOIN's about #343F2A). Stone, asphalt and brown earth are untouched.
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by side-by-side renders of the same recordings (`world/tools/render-recordings.sh`) and `world/tools/perf-budget.sh`
 
 ## Interactions
