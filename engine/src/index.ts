@@ -73,6 +73,7 @@ export * from "./planning/edits";
 export * from "./planning/generator";
 export * from "./planning/milestone";
 export * from "./planning/nudges";
+export * from "./planning/orchestration";
 export * from "./planning/periodization";
 export * from "./planning/plan";
 export * from "./planning/planChoice";
