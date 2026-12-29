@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -33,5 +34,41 @@ struct ProgressTests {
     @Test func fitnessSeriesEndsToday() throws {
         let last = try #require(AppSession.mock().training.fitnessSeries.last)
         #expect(Calendar.training.isDateInToday(last.date))
+    }
+
+    @Test func forecastStartsTodayAndFollowsThePlan() throws {
+        let training = AppSession.mock().training
+        let forecast = training.fitnessForecast
+        let today = try #require(training.today)
+        #expect(forecast.count > 14)
+        #expect(Calendar.training.isDate(try #require(forecast.first).date, inSameDayAs: today.date))
+        #expect(forecast.first?.form == today.form)
+        let before = try #require(forecast.last).fitness
+        // Skip every session still to do: the forecast drops with the plan.
+        let tomorrow = Calendar.training.startOfDay(for: training.now()).addingTimeInterval(86_400)
+        for var week in training.plan.weeks {
+            for index in week.sessions.indices where week.sessions[index].date >= tomorrow { week.sessions[index].status = .skipped }
+            training.update(week)
+        }
+        #expect(try #require(training.fitnessForecast.last).fitness < before - 1)
+    }
+
+    @Test func forecastChartRenders() throws {
+        let training = AppSession.mock().training
+        try ProgressSnapshots.save(FitnessChart(points: Array(training.fitnessSeries.suffix(90)), forecast: training.fitnessForecast),
+                                   name: "fitness-forecast")
+    }
+}
+
+@MainActor
+enum ProgressSnapshots {
+    static func save(_ view: some View, name: String) throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let renderer = ImageRenderer(content: view.frame(width: 640).padding().background(Theme.background)
+                .environment(\.colorScheme, scheme))
+            renderer.scale = 2
+            try SnapshotWriter.save(try #require(renderer.cgImage), name: "\(name)-\(scheme == .light ? "light" : "dark")",
+                                    in: "progress")
+        }
     }
 }

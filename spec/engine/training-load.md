@@ -17,6 +17,7 @@ Status: observed
 - A week can mix power- and HR-scored rides without a flag: HR is only used when a ride has no power, so for most riders it's a few rides at most, even though the two scales differ [E2] [E3].
 - Form (TSB) is yesterday's fitness minus yesterday's fatigue, so today's ride doesn't change today's form.
 - Form bands: fresh at 5 or more, neutral from −10, productive from −30, very tired below that (about ±10 is neutral [E11]; the link to readiness is weak [E6]).
+- The forecast carries fitness, fatigue and form from today through the planned weeks with the same maths, each day's load being its still-planned sessions' TSS: rides and strength alike, as [Strength load](strength-load.md) plans them; rest, skipped and missed days count zero. Today adds its still-planned sessions to what's already ridden, so with nothing left today the forecast starts exactly at today's point, and once the plan is ridden as written the real series matches it (convention: Zephyr, after TrainerRoad's four-week training simulation [E13]). It's redrawn whenever the plan changes. (observed)
 - Ramp rate is fitness gained per week; above about 8 risks overreaching (coaching practice [E12]; weekly load at 120–150% of baseline overreached trained cyclists [E10]).
 
 ## Parameters
@@ -34,6 +35,8 @@ Status: observed
 | Average-HR uplift | 3% | convention: Zephyr |
 | Unmeasured ride load | 50 TSS/h | convention: Zephyr |
 | Form bands | ≥5, −10, −30 | convention: Coggan treats about −10 to +10 as neutral [E11]; weak link to readiness [E6] |
+| Forecast load | planned TSS of sessions still to do; rest, skipped and missed days 0 | convention: Zephyr, as TrainerRoad's training simulation [E13] |
+| Forecast horizon | to the plan's last day (this week and three more) | convention: Zephyr; the plan runs three weeks ahead ([Periodization](periodization.md)) |
 | Safe ramp rate | ~8 fitness/week | convention: Friel, 5–8 a week [E12]; experiments use % of weekly load [E10] |
 
 ## Rules
@@ -45,6 +48,10 @@ Status: observed
 - [Engine] Given a ride with heart rate and no power, when it's scored, then TSS comes from heart rate. test `MetricsTests.swift#heartRateFallbackWhenNoPower`
 - [Engine] Given a rider's fatigue constant and threshold HR, when they're read, then the constant is clamped to 4–12 days and a measured threshold HR replaces 90% of max. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`
 - [Engine] Given hard days, when the series runs, then fitness rises and form drops. test `MetricsTests.swift#fitnessRisesWithLoadAndFormDropsAfterHardDays`
+- [Engine] Given today's point and a plan, when the forecast runs, then it starts at today's point and ends on the plan's last day. test `FitnessForecastTests.swift#forecastStartsAtTodaysPoint` (observed)
+- [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `FitnessForecastTests.swift#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
+- [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `FitnessForecastTests.swift#forecastFollowsThePlanWhenItChanges` (observed)
+- [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `FitnessForecastTests.swift#strengthCountsAndSkippedOrPastSessionsDont`, test `FitnessForecastTests.swift#noPlanAheadMeansNoForecast` (observed)
 
 ## Evidence
 
@@ -64,9 +71,11 @@ Last reviewed: 2026-12-24
 - [E10] Woods AL et al. (2018). The effects of intensified training on resting metabolic rate, body composition and performance in trained cyclists. PLoS One. doi:10.1371/journal.pone.0191644. Supports: weekly load at 120–150% of baseline caused overreaching that reversed with recovery (13 trained cyclists). Grade: limited
 - [E11] Coggan A (2023). The Science of the Performance Manager. TrainingPeaks. https://www.trainingpeaks.com/learn/articles/the-science-of-the-performance-manager/. Supports: TSS and the PMC are Banister's model with 42/7 as nominal defaults; some riders fit 4–5 or 10–12 day fatigue; about ±10 TSB is neutral. Grade: practice
 - [E12] Friel J (2026). Why Ramp Rate Is an Important Training Metric. TrainingPeaks. https://www.trainingpeaks.com/learn/articles/why-ramp-rate-is-an-important-training-metric/. Supports: 5–8 fitness points a week for most athletes, above 10 only briefly, from coaching experience. Grade: practice
+- [E13] TrainerRoad (2026). See 4 Weeks Ahead: Training With TrainerRoad AI's New Training Simulation. https://www.trainerroad.com/blog/see-4-weeks-ahead-training-with-trainerroad-ais-new-training-simulation/. Supports: the forecast; a commercial planner re-simulates the next four weeks after every ride, miss or edit, with no accuracy figures. Grade: practice
 
 Disagreements and gaps:
 
+- The forecast is arithmetic, not a prediction of how the rider will feel or perform: it's only as good as the plan being ridden, and form doesn't predict the day [E6].
 - NP, IF and TSS have no published origin or validation paper; as a dose measure TSS is about as good as TRIMP, not better [E1] [E7].
 - 42/7 are nominal defaults [E11]; fitted constants are wide and unstable [E5] [E6], and experts advise against general constants [E4].
 - Form doesn't predict performance on the day out of sample [E6]; the bands are guidance only.
@@ -82,3 +91,4 @@ Disagreements and gaps:
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingLoad.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessModel.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessForecast.swift`

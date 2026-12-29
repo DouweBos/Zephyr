@@ -1,6 +1,6 @@
 # Fitness chart
 
-Fitness (42-day load), fatigue (7-day load) and form (yesterday's fitness minus fatigue) over time.
+Fitness (42-day load), fatigue (7-day load) and form (yesterday's fitness minus fatigue) over time, and where they're heading if the rider follows the plan.
 
 **Level:** component<br>
 **Leads:** both<br>
@@ -12,7 +12,8 @@ Status: observed
 
 1. Title and a readout of the selected (or latest) day: date, fitness, form.
 2. Chart: form as a soft area around zero, fitness as a thick accent line, fatigue as a thin line; a zero rule; monthly gridlines.
-3. Legend.
+3. Forecast: from today to the end of the planned weeks, the same three series dashed and faded, past a dotted rule at today ([Training load](../engine/training-load.md) has the maths). (observed)
+4. Legend, with "Forecast from your plan" as a dashed swatch when the forecast shows; it wraps to a column when the row doesn't fit. (observed)
 
 ## States
 
@@ -21,14 +22,18 @@ Status: observed
 | State | What shows |
 | ----- | ---------- |
 | No selection | Latest day in the readout |
-| Scrubbing | A vertical rule and that day's numbers |
+| Scrubbing | A vertical rule and that day's numbers; a forecast day reads "Forecast" before its date |
+| Planned weeks ahead | The forecast past today, and its legend entry |
+| No plan ahead | No forecast, no today rule, no legend entry |
 
 ## Rules
 
 Status: observed
 
 - [Mac] [iPhone] Given history, when the chart shows, then the series ends today. test `ProgressTests.swift#fitnessSeriesEndsToday`
-- [Mac] [iPhone] Given VoiceOver, when the chart is focused, then it reads today's fitness, fatigue and form. preview `Fitness chart`
+- [Mac] [iPhone] Given VoiceOver, when the chart is focused, then it reads today's fitness, fatigue and form, then the forecast's last day. preview `Fitness chart`
+- [Mac] [iPhone] Given a plan ahead, when the chart shows, then the forecast starts at today's point and runs to the plan's last day. test `ProgressTests.swift#forecastStartsTodayAndFollowsThePlan`, test `ProgressTests.swift#forecastChartRenders` (observed)
+- [Mac] [iPhone] Given a replan, swap or skip, when the plan changes, then the forecast is redrawn from the new plan. test `ProgressTests.swift#forecastStartsTodayAndFollowsThePlan` (observed)
 
 ## Interactions
 
@@ -53,7 +58,7 @@ Status: observed
 
 ## Open questions
 
-- Should the chart project fitness through the planned weeks? Owner: Douwe.
+- The forecast answers the earlier question of projecting fitness through the planned weeks, as TrainerRoad's training simulation and TrainingPeaks' planned fitness do; confirm it, and whether it should reach past the three planned weeks. Owner: Douwe.
 
 ## Implementations
 

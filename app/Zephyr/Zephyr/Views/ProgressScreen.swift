@@ -34,7 +34,7 @@ struct ProgressScreen: View {
                                        actionTitle: "Import rides", action: { app.perform(.importActivities) })
                             .card()
                     } else {
-                        FitnessChart(points: Array(training.fitnessSeries.suffix(range)))
+                        FitnessChart(points: Array(training.fitnessSeries.suffix(range)), forecast: training.fitnessForecast)
                         PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime,
                                         estimate: training.estimate)
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,

@@ -60,6 +60,12 @@ final class TrainingStore {
     }
 
     var today: FitnessPoint? { fitnessSeries.last }
+
+    /// Fitness carried through the planned weeks; computed, so every replan, swap or skip redraws it.
+    var fitnessForecast: [FitnessPoint] {
+        guard let today else { return [] }
+        return FitnessForecast.project(from: today, plan: plan, fatigueDays: profile.fatigueTimeConstant)
+    }
     var form: Double { today?.form ?? 0 }
     var formState: FormState { FormState(form: form) }
     var currentWeek: TrainingWeek? { plan.week(containing: now()) }
