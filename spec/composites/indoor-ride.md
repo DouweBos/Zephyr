@@ -62,7 +62,7 @@ Status: observed
 - [Mac] [iPhone] Given riding, when the user taps + or −, then the intensity moves by 5%. test `RideTests.swift#intensityStepsByFivePercent`
 - [Mac] [iPhone] Given riding, when the user taps end, then a dialog offers Save ride or Discard. preview `Indoor ride, riding`
 - [Mac] [iPhone] Given a finished FTP test, when the user taps Set FTP to N W, then FTP is set by hand to N and a toast confirms it. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
-- [Mac] [iPhone] Given a finished 20-minute test with heart rate, when the user taps Set FTP to N W, then the threshold HR it measured is set by hand too. no coverage: app tests are paused while the app beachballs the maintainer's screen; the measurement is proved by `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (observed)
+- [Mac] [iPhone] Given a finished 20-minute test with heart rate, when the user taps Set FTP to N W, then the threshold HR it measured is set by hand too. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`, test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (observed)
 - [Mac] [iPhone] Given the ready state, when the user taps Start, then the clock starts and ERG takes over. preview `Indoor ride, ready`
 - [Mac] Given the Edge remote, when the rider presses Skip, Pause ERG or ±5% on the Edge, then the ride does the same. no coverage: needs an Edge
 
