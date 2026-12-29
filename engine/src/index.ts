@@ -32,3 +32,5 @@ export * from "./metrics/fitness";
 export * from "./metrics/fitnessTest";
 export * from "./metrics/load";
 export * from "./metrics/powerCurve";
+export * from "./metrics/health";
+export * from "./metrics/readiness";
