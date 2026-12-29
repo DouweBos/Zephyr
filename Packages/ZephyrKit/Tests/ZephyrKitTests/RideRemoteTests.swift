@@ -189,3 +189,21 @@ struct RideRemoteTests {
     #expect(player.totalSec == total + WorkoutPlayer.extendSeconds)
   }
 }
+
+struct RideRemoteControllerTests {
+  @Test func theFirstPhoneDrivesAndASecondOnlyWatches() throws {
+    // Two phones signed in as the rider: the one connected first drives.
+    let phones: [(id: String, order: Int, account: String?)] = [("b", 2, "sam"), ("a", 1, "sam")]
+    #expect(RideRemoteAccess.controller(among: phones, rider: "sam") == "a")
+    // When it goes, the next one in takes over; another rider's phone never drives.
+    #expect(RideRemoteAccess.controller(among: [("b", 2, "sam"), ("c", 0, "alex")], rider: "sam") == "b")
+    #expect(RideRemoteAccess.controller(among: [("c", 0, "alex")], rider: "sam") == nil)
+    // The flag crosses on the status, and an older phone reads past it.
+    var status = RideRemoteStatus(title: "Free ride", phase: .riding)
+    status.viewOnly = true
+    let data = try JSONEncoder().encode(RideRemoteMessage.status(status))
+    #expect(try JSONDecoder().decode(RideRemoteMessage.self, from: data) == .status(status))
+    let json = try #require(String(data: data, encoding: .utf8))
+    #expect(json.contains("viewOnly"))
+  }
+}

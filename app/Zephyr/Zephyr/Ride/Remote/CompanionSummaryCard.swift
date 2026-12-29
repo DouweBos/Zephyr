@@ -54,16 +54,23 @@ struct CompanionReconnecting: View {
     }
 }
 
-/// Who rides on a Mac shared by several riders; watching only when it's someone other than this phone's account.
+/// Who rides on a Mac shared by several riders, and why this phone only watches: another account, or another phone
+/// connected first and drives the ride.
 struct CompanionRiderLine: View {
-    let name: String
+    let name: String?
     let isWatchOnly: Bool
+    var anotherPhoneDrives = false
+
+    private var text: String {
+        if anotherPhoneDrives { return "Another phone is driving this ride, so you can watch but not control it." }
+        let name = name ?? "Someone"
+        return isWatchOnly ? "\(name) is riding. You're signed in as someone else, so you can watch but not control it." : "\(name) is riding"
+    }
 
     var body: some View {
         HStack(spacing: Theme.Spacing.sm) {
             Image(systemName: isWatchOnly ? "eye" : "person.fill").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-            Text(isWatchOnly ? "\(name) is riding. You're signed in as someone else, so you can watch but not control it."
-                             : "\(name) is riding")
+            Text(text)
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
             Spacer(minLength: 0)

@@ -43,7 +43,7 @@ final class RideRemoteClient {
 
     var isConnected: Bool { connection != nil }
     /// The Mac's rider is someone other than this phone's account: the companion shows the ride but can't drive it.
-    var isWatchOnly: Bool { !RideRemoteAccess.allowsControl(phone: accountID(), rider: status?.riderID) }
+    var isWatchOnly: Bool { !RideRemoteAccess.allowsControl(phone: accountID(), rider: status?.riderID) || status?.viewOnly == true }
     var isIncompatible: Bool { macVersion.map { $0 != RideRemoteCodec.version } ?? false }
     /// A ride shown from before the link dropped, waiting for it to come back.
     var isReconnecting: Bool { status != nil && !isLive }

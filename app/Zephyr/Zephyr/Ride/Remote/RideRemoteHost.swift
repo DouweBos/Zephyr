@@ -31,7 +31,10 @@ final class RideRemoteHost {
         var setupKey: String?
         /// The account the phone said hello from.
         var accountID: String?
+        /// When it connected: the first in drives the ride, later ones watch.
+        let order: Int
     }
+    @ObservationIgnored private var connections = 0
 
     var isRunning: Bool { listener != nil }
 
@@ -78,7 +81,8 @@ final class RideRemoteHost {
 
     private func accept(_ connection: NWConnection) {
         let id = ObjectIdentifier(connection)
-        links[id] = Link(connection: connection)
+        connections += 1
+        links[id] = Link(connection: connection, order: connections)
         phones = links.count
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
@@ -113,7 +117,7 @@ final class RideRemoteHost {
         switch message {
         case .hello(let hello): links[id]?.accountID = hello.accountID
         case .command(let command):
-            guard RideRemoteAccess.allowsControl(phone: links[id]?.accountID, rider: riderID()) else { return }
+            guard controller == id else { return }
             perform(command)
         default: break
         }
@@ -125,6 +129,12 @@ final class RideRemoteHost {
         phones = links.count
     }
 
+    /// The phone driving the ride; every other one is sent its status view-only.
+    private var controller: ObjectIdentifier? {
+        RideRemoteAccess.controller(among: links.map { (id: $0.key, order: $0.value.order, account: $0.value.accountID) },
+                                    rider: riderID())
+    }
+
     private func broadcast() {
         let message = status()
         for id in links.keys { send(message, to: id) }
@@ -132,6 +142,11 @@ final class RideRemoteHost {
 
     private func send(_ message: RideRemoteMessage, to id: ObjectIdentifier) {
         guard var link = links[id] else { return }
+        var message = message
+        if case .status(var status) = message {
+            status.viewOnly = controller != id
+            message = .status(status)
+        }
         for out in Self.outgoing(message, phoneHas: &link.setupKey, setup: setup) { send(out, to: link.connection) }
         links[id] = link
     }

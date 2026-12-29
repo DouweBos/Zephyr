@@ -81,7 +81,11 @@ struct RideRemoteView: View {
                         .onAppear { Haptics.play(.success) }
                 }
                 if isReconnecting { CompanionReconnecting(macName: macName) }
-                if let name = status.riderName { CompanionRiderLine(name: name, isWatchOnly: isWatchOnly) }
+                if let name = status.riderName {
+                    CompanionRiderLine(name: name, isWatchOnly: isWatchOnly, anotherPhoneDrives: status.viewOnly == true)
+                } else if status.viewOnly == true {
+                    CompanionRiderLine(name: nil, isWatchOnly: true, anotherPhoneDrives: true)
+                }
                 if status.phase == .finished {
                     // The ride's numbers, not the trainer's: the rider has stopped.
                     if let summary = status.summary { CompanionSummaryCard(summary: summary) }
@@ -272,6 +276,12 @@ extension RideRemoteCourse {
 #Preview("Ride companion, another rider") {
     var status = RideRemoteStatus.companionPreview
     status.riderName = "Alex Climber"
+    return RideRemoteView(status: status, course: .preview, isWatchOnly: true, send: { _ in }, close: {})
+}
+
+#Preview("Ride companion, second phone") {
+    var status = RideRemoteStatus.companionPreview
+    status.viewOnly = true
     return RideRemoteView(status: status, course: .preview, isWatchOnly: true, send: { _ in }, close: {})
 }
 

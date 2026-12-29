@@ -96,6 +96,9 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// and their name for the companion. Optional, so either side reads past an older one.
   public var riderID: String?
   public var riderName: String?
+  /// Set for each phone: another phone connected first and drives the ride, so this one only watches. Nil from an
+  /// older Mac.
+  public var viewOnly: Bool?
 
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool
@@ -316,6 +319,11 @@ nonisolated public enum RideRemoteAccess {
   public static func allowsControl(phone: String?, rider: String?) -> Bool {
     guard let phone, let rider else { return true }
     return phone == rider
+  }
+
+  /// Which phone drives the ride: the first connected (lowest `order`) that may control it; every other one watches.
+  public static func controller<ID: Hashable>(among phones: [(id: ID, order: Int, account: String?)], rider: String?) -> ID? {
+    phones.filter { allowsControl(phone: $0.account, rider: rider) }.min { $0.order < $1.order }?.id
   }
 }
 
