@@ -105,6 +105,11 @@ void fragment() {
 	float lift = part > 1.5 ? 1.0 : mix(0.46, 1.0, pow(max(tip, 0.0), 0.7));
 	vec3 c = tone * lift * mix(vec3(1.0), vec3(1.04, 1.04, 0.88), smoothstep(0.6, 1.0, tip));
 	ALBEDO = c;
+	// A back face's flipped normal points down into the dark lower sky: mirror it up, so a shaded blade takes the
+	// sky's fill as the turf under it does rather than going near black.
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	vec3 n = NORMAL - 2.0 * min(dot(NORMAL, up), 0.0) * up;
+	NORMAL = normalize(mix(n, up, 0.5));
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 }

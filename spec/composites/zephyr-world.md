@@ -153,6 +153,8 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Kit and skin take no highlight toward the sun, only a soft sheen where they turn away from the eye (`STYLIZED_RIDER` in `stylized_light.gdshaderinc`), so bibs, jerseys and gloves stay matte from the chase camera with the sun behind it, where the bibs had shown two glossy spots.
   - Leaves within about 2.4 m of the camera dissolve in the same per-pixel dither as riders near it (gone by 0.8 m), so a roadside shrub never fills the chase view on a narrow lane; their shadows stay.
   - No single-pixel flash blooms in the grass: a blade's root shade is taken from its height clamped at the ground, where interpolation had dipped it a hair below zero and `pow` returned NaN, which glow spread into a white blob with a dark centre for a frame about once a second. (observed)
+- **Eighth pass (observed), after the owner listed the shaded grass, the clouds, the scrub, the banks and the polder:**
+  - Grass in shade reads olive like the turf under it, not near black: a blade seen from its back no longer turns its normal down into the dark lower sky, but mirrors it up and leans it half way to the vertical, so shaded blades take the sky's fill as the ground does (`grass_blades.gdshader`). The deep shade of a polder verge at midday measures about #344A1F where it was #1B2313 (JOIN's about #343F2A).
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by side-by-side renders of the same recordings (`world/tools/render-recordings.sh`) and `world/tools/perf-budget.sh`
 
 ## Interactions
