@@ -1,0 +1,116 @@
+# Island level
+
+Aeolia as authored content: a level saved as files (terrain, ground cover, road splines with their junction and road-change pieces, and every placed model) that the [Ride engine](ride-engine.md) loads as it is, and that the [Island editor](island-editor.md) and its [app](island-editor-app.md) edit in place, in the engine's own 3D view. It replaces building the world from `aeolia.json` at every launch.
+
+**Level:** composite<br>
+**Leads:** Mac<br>
+**Uses:** [Ride engine](ride-engine.md), [Aeolia world design](aeolia-world-design.md), [Modelled scenery](modelled-scenery.md), [Model gallery](model-gallery.md)<br>
+**Used by:** [Island editor](island-editor.md), [Island editor app](island-editor-app.md), [Zephyr Ride](zephyr-ride.md), [Zephyr for web](web-app.md)
+
+### The decision
+
+Decided by Douwe on 2026-12-30 (confirmed by @DouweBos (owner), 2026-12-30): stop changing the design's data and hoping the generator draws it well. Douwe: "why dont we just start modelling the island as well instead of constantly changing data and praying the engine/renderer works. This is what that level editor should have been for".
+
+- **The level is the source.** Today's generator runs once more to bake Aeolia into a level; from then on the level's files are the island, and `aeolia.json` is only the input of the draft generator.
+- **What you see is what ships.** The editor edits the level in the engine's renderer, so an edit looks the same in the editor, on the Mac, on the iPhone and on the web.
+- **Generators become brushes.** The village, field, forest and verge generators run on an area the author picks, save what they make, and never overwrite what was placed or locked by hand.
+- **Junctions and road changes are pieces.** Each junction and each change of surface or road class is a piece with a type, picked from a reusable set rather than left to the meeting ribbons, as Zwift builds its roads from pieces.
+
+## Anatomy
+
+Status: confirmed by @DouweBos (owner), 2026-12-30
+
+### The level's files
+
+Under `world/level/aeolia/`, text where people and agents diff it, compact binary where it's bulk, all in 1 km tiles on the island's grid so an edit touches only the tiles it changes:
+
+- **`level.json`:** the manifest: format version, tile size, bounds, sea level, the islands (Aeolia and the climb islands) and their tiles, the light and weather defaults, and the files below.
+- **`roads.json`:** the road graph. Nodes are junctions and road ends; each road is a spline of points (position, height, bank) with its width, class and surface stretches, its cuttings and banks, and its named sectors. Each junction names its piece and the piece's parameters; each road change names its piece too.
+- **`routes.json`:** the route library: each route's stops through the road graph, name, style, segments and start. Routes come from the road splines, so riders ride exactly what's drawn.
+- **`terrain/<x>_<y>.bin`:** the ground's height on a 4 m grid for each land or shore tile, compressed. Sea tiles hold none.
+- **`cover/<x>_<y>.bin`:** the ground cover class on the same grid (grass, crops by kind, heath, sand, rock, mud, paved yard…), painted.
+- **`instances/<x>_<y>.jsonl`:** every placed model in the tile, one per line: a stable id, the model (an asset id from `world/assets/`), position, yaw, scale, variant, its source (`hand`, `bake` or `brush:<name>`) and whether it's locked.
+- **Scatter stays scatter:** grass, flowers, crop rows, stones and other ground clutter nobody looks at one by one are still scattered at runtime from the painted cover, with a fixed seed per tile, so the files stay small. Anything a rider notices on its own (trees, hedges, houses, walls, fences, lamps, signs, props, landmarks, boats at their berths) is an instance.
+
+### Pieces
+
+Road ribbons are still built in code, but from the authored splines, and they stop short of each junction; a piece fills the gap.
+
+- **Junction pieces:** T-junction, crossroads, Y-fork, shallow merge, mini roundabout and town square, picked from the number of arms, their angles and surfaces, or named by the author. Each has rounded kerbs at its corners, no edge lines across its mouths, give-way teeth and a stop line on the minor arms (the main road's lines run through), and blends arms of different width or surface. The riders' room is measured against the piece, so no line cuts its corners.
+- **Road-change pieces**, 8 to 15 m long, wherever a road's surface or class changes: polder into town (the road narrows, a band of setts, the kerb begins, the lines end, optionally a raised table and a name sign), asphalt to brick (a kerbed threshold band, the widths tapering into each other), asphalt to gravel, cobbles or concrete (a ragged feathered edge), and bridge approaches.
+- Their fixed parts (kerb stones, sign posts, gateway posts, bollards) are model files from the Blender tools; their shape follows the roads they join.
+
+### The engine
+
+- Loads the level and builds tiles from it: terrain and ground from the height and cover tiles, roads from the splines and pieces, instances placed as their files say, scatter from the cover. Nothing about where things go is decided at load.
+- Routes, the riders' room, the minimap and the HUD's profile come from `roads.json` and `routes.json`.
+- The Mac and iPhone apps bundle the level; the web fetches its tiles as it fetches assets.
+
+### The editor
+
+- **3D view first:** the [Island editor app](island-editor-app.md)'s World view becomes where the island is edited, drawn by the engine's renderer exactly as a ride draws it. Click picks an instance, a road point, a junction or a piece. Gizmos move, turn and scale. Instances can be added from the model catalogue, deleted, duplicated and locked. Road points are dragged on the ground, and a junction's piece is picked from a list. Ground cover and terrain are painted with brushes (raise, lower, smooth, flatten to a road).
+- **Every edit is a command** of the island tool's table (`scripts/zephyr-island`, MCP and `serve`), validated and undoable, so agents make the same edits and check them with stills from the renderer.
+- **Brushes:** `village`, `farmstead`, `field`, `forest`, `verge`, `hedgerow`, `harbour` and `scatter-trees` run today's generators on an area and save what they make with their source, skipping locked and hand-placed instances. Rerunning one replaces only its own unlocked output there.
+- **Map view** stays for the overview: the road graph, the routes and the tiles, drawn from the level.
+
+## States
+
+Status: confirmed by @DouweBos (owner), 2026-12-30
+
+| State | What shows |
+| ----- | ---------- |
+| Baking (step 1) | The generator writes the level; the engine can load either the level or the design, and both build identical tiles |
+| Editing in 3D (step 2) | The editor's World view picks, moves, adds and deletes instances, and saves them to the level |
+| Pieces (step 3) | Junctions and road changes are pieces; road points and pieces are edited in the 3D view |
+| Painting (step 4) | Terrain and ground cover are painted in the editor |
+| Brushes (step 5) | The generators run as brushes on an area |
+| Level only (step 6) | The engine loads only the level; building the world from `aeolia.json` at runtime is gone |
+
+## Rules
+
+Status: confirmed by @DouweBos (owner), 2026-12-30
+
+- [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. no coverage: not built yet (step 1)
+- [Mac] [iPhone] [Web] Given a ride, when the engine loads Aeolia, then everything it places comes from the level's files and the scatter seeded from its cover, and nothing is generated from the design. no coverage: not built yet (step 6)
+- [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. no coverage: not built yet (step 2)
+- [Mac] Given a brush run on an area, when it saves, then no locked or hand-placed instance is moved, removed or covered, and its own earlier unlocked output there is replaced. no coverage: not built yet (step 5)
+- [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths, and riders through it stay inside its tarmac. no coverage: not built yet (step 3)
+- [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. no coverage: not built yet (step 3)
+- [Mac] Given a road edited in the level, when its routes are rebuilt, then each route still rides its stops and the riders ride on the drawn road. no coverage: not built yet (step 3)
+
+## Interactions
+
+Status: confirmed by @DouweBos (owner), 2026-12-30
+
+- [Mac] Given the World view, when the author clicks a model, then it's selected with a gizmo, its properties (model, variant, source, locked) beside it; dragging the gizmo moves it on the ground, and Delete removes it. no coverage: not built yet (step 2)
+- [Mac] Given the model catalogue, when the author drags a model into the World view, then it's placed on the ground there as a hand-placed instance. no coverage: not built yet (step 2)
+- [Mac] Given a junction picked in the World view, when the author picks another piece type, then the junction is rebuilt with it at once. no coverage: not built yet (step 3)
+- [Mac] Given a brush and an area painted in the World view, when the author runs it, then its output shows at once and is one undoable edit. no coverage: not built yet (step 5)
+
+## Platform notes
+
+Status: confirmed by @DouweBos (owner), 2026-12-30
+
+- **Editor:** a local web app (`zephyr-island serve`), so it runs on the Mac in a browser; the apps only load the level and don't edit it.
+
+## Conformance
+
+Status: observed
+
+| Platform | Status | Notes |
+| -------- | ------ | ----- |
+| Mac      | Leads  | Not built: the engine builds the world from `aeolia.json` at launch (2026-12-30) |
+| iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
+| Web      | Drift  | Not built; the browser builds the world from `aeolia.json` in Web Workers |
+
+## Open questions
+
+- Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: Douwe.
+- The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: Douwe.
+- Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: Douwe.
+- The backend's events schedule and route distances read routes; they read `routes.json` once the level is the source. Owner: Douwe.
+
+## Implementations
+
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Web: `ride-engine/web/world/worker.js`

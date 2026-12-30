@@ -4,7 +4,7 @@ A Rust engine for everything a ride needs: the world's design, the island editor
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Zephyr World](zephyr-world.md), [Aeolia world design](aeolia-world-design.md), [Island editor](island-editor.md), [Model gallery](model-gallery.md), [Zephyr Ride](zephyr-ride.md), [Ride simulation](../engine/ride-simulation.md)<br>
+**Uses:** [Island level](island-level.md), [Zephyr World](zephyr-world.md), [Aeolia world design](aeolia-world-design.md), [Island editor](island-editor.md), [Model gallery](model-gallery.md), [Zephyr Ride](zephyr-ride.md), [Ride simulation](../engine/ride-simulation.md)<br>
 **Used by:** [Zephyr for web](web-app.md), [Zephyr Ride](zephyr-ride.md), [Island editor app](island-editor-app.md)
 
 ### The decision
@@ -23,6 +23,8 @@ Decided on 2026-12-30 (confirmed by @DouweBos (owner), 2026-12-30):
 - **Swift is only the apps.** Everything about the world and the ride is an asset file or Rust: the world's design and building, routes, GPX import and the route builder, the riders, cameras and life, the island editor, and the ride's physics and trainer logic. The Swift copies are deleted as each Rust layer takes over, not kept beside it.
 - **Models are asset files.** Every model the world draws (buildings, landmarks, climb props, bridges, quays, arches, signs, animals, the rider and bike, the windmill with its sails as an animation) is a glTF file written by the Blender and Python tools, as assets-112 started. Code builds only what follows from the design: the terrain, ground, roads, water and glaciers.
 - **Godot goes** with the Swift world: the engine is the only renderer.
+
+Decided on 2026-12-30, later (confirmed by @DouweBos (owner), 2026-12-30): **the island is authored, not regenerated.** Aeolia is baked once into a level of files (terrain, cover, road splines with junction and road-change pieces, every placed model) that the engine loads as it is and the island editor edits in the engine's 3D view; the generators become brushes. See [Island level](island-level.md).
 
 Planning stays in the TypeScript [backend](backend.md); this engine covers only what happens during a ride. The two meet at the catalog's expanded workout steps and the FIT file the ride records.
 
