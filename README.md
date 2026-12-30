@@ -110,4 +110,4 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 
 - [ ] Garage in Godot (queue item 113) dropped: Godot is being retired for the Rust ride engine, so the Garage should move to the new renderer instead.
 - [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.
-- [ ] Modelled buildings (112): fourteen buildings and landmarks are now glTF files in `world/assets/models/`, built by `world/tools/make_buildings.py`; town houses, farms and most climb props stay in Swift. Should a long roof keep one clay shade (the shader picks it by a 9 m grid, as the code models did)? See `spec/composites/modelled-scenery.md`.
+- [ ] Modelled buildings (112): fourteen buildings and landmarks are now glTF files in `world/assets/models/`, built by `world/tools/make_buildings.py`; town houses, farms and most climb props stay in Swift. Each modelled building's roof now keeps one clay shade, picked by where it stands. The town houses still built in Swift keep the 9 m grid.
