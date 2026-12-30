@@ -1,6 +1,8 @@
+#![recursion_limit = "256"]
 //! The engine every front end drives the same way: feed it WorldLink bytes, tell it the view's size, render.
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
+mod hosted;
 pub mod live;
 mod resolution;
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,6 +51,8 @@ pub struct Engine {
     pub ride: Option<LiveRide>,
     /// Each rider's frame size as their Rider message gave it, you first.
     pub frame_scales: Vec<f32>,
+    /// Poses a ride the app's host runs (`pose`), in place of `ride`.
+    pub poser: Option<live::pose::Poser>,
     /// The world the engine builds itself round the camera, once `build_world` has started it.
     #[cfg(not(target_arch = "wasm32"))]
     pub world: Option<world_stream::WorldStream>,
@@ -104,7 +108,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], #[cfg(not(target_arch = "wasm32"))] world: None, framed: false })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false })
     }
 
 

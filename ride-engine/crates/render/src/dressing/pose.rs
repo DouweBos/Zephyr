@@ -1,6 +1,7 @@
 //! rider_pose.gd: moves a rider each frame from the riding pose its body was baked in. The legs follow the app's
-//! thighs, shins and shoes, the hips rock with the stroke, and out of the saddle the bike swings under the rider while
-//! the hips come forward; sprinting, the hips rise over the saddle's nose, the back goes flat and the hands drop into the hooks.
+//! thighs, shins and shoes, the hips rock with the stroke and the bike a little with them, and out of the saddle the
+//! bike swings under the rider while the hips come forward; sprinting, the hips rise over the saddle's nose, the back
+//! goes flat and the hands drop into the hooks.
 
 use std::collections::HashMap;
 use std::f32::consts::PI;
@@ -21,6 +22,8 @@ const SPRINT_LEG: f32 = 0.995;
 const SPRINT_BACK: f32 = 8.0 * PI / 180.0;
 const SPRINT_REACH: f32 = 0.82;
 const SPRINT_ELBOWS: f32 = 0.6;
+/// Seated, the bike rocks a little under the hips' sway, so rider and bike move together.
+const SEATED_ROCK: f32 = 2.0 * PI / 180.0;
 const ROCK: f32 = 8.0 * PI / 180.0;
 const SPRINT_ROCK: f32 = 15.0 * PI / 180.0;
 const FOLLOW: f32 = 0.25;
@@ -140,7 +143,7 @@ impl RiderPose {
         let k = smoothstep(sprint);
         let a = self.crank((pieces[0] * self.unsize).inverse(), pieces);
         self.last_crank = a;
-        let roll = -a.sin() * (ROCK + (SPRINT_ROCK - ROCK) * k) * s;
+        let roll = -a.sin() * (SEATED_ROCK * (1.0 - s) + (ROCK + (SPRINT_ROCK - ROCK) * k) * s);
         rock(pieces, self.unsize, roll);
         let mut hips = self.rest_of("pelvis");
         let pivot = (origin(&self.rest_of("thigh_l")) + origin(&self.rest_of("thigh_r"))) / 2.0;
@@ -296,4 +299,64 @@ fn two_bone(start: Vec3, end: Vec3, a: f32, b: f32, bend: Vec3) -> Vec3 {
     let side = (bend - along * bend.dot(along)).normalize();
     let x = (a * a - b * b + d * d) / (2.0 * d);
     start + along * x + side * (a * a - x * x).max(0.0).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn look(from: Vec3, at: Vec3) -> Mat4 {
+        glam::camera::rh::view::look_at_mat4(from, at, Vec3::Y).inverse()
+    }
+
+    /// RiderAvatar's pieces at crank `a` on a bike standing at the origin, -z forward: body, wheels, cranks, then
+    /// thigh, shin and shoe for each leg (the shoes' cleats on the pedals, the shins reaching their ankles).
+    fn pieces(a: f32) -> Vec<Mat4> {
+        let mut out = vec![Mat4::IDENTITY; 10];
+        for leg in 0..2 {
+            let angle = a + leg as f32 * PI;
+            let x = if leg == 0 { 0.1 } else { -0.1 };
+            let pedal = BOTTOM_BRACKET + Vec3::new(x * 1.05, -angle.cos() * CRANK, angle.sin() * CRANK);
+            let shoe = pedal - CLEAT;
+            let ankle = shoe + Vec3::new(0.0, 0.05, 0.025);
+            let hip = Vec3::new(x, 1.065, 0.27);
+            let knee = (hip + ankle) / 2.0 + Vec3::new(0.0, 0.0, -0.2);
+            out[4 + leg * 3] = look(hip, knee);
+            out[5 + leg * 3] = Mat4::from_translation(knee) * Mat4::from_quat(Quat::from_rotation_arc(Vec3::NEG_Z, (ankle - knee).normalize())) * Mat4::from_scale(Vec3::splat(SHIN_LENGTH / knee.distance(ankle)));
+            out[6 + leg * 3] = Mat4::from_translation(shoe);
+        }
+        out
+    }
+
+    fn rider() -> Option<(Skeleton, RiderPose)> {
+        let library = assets::Library::from_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../world/assets"));
+        let model = library.model("generated/rider/rider_0.glb")?;
+        let skeleton = Skeleton::new(&model, model.skins.first()?);
+        let pose = RiderPose::new(&skeleton, 1.0);
+        Some((skeleton, pose))
+    }
+
+    /// The bike's roll (radians, about its forward axis) and the hips' sideways shift in the world (metres).
+    fn sway(standing: f32, a: f32) -> (f32, f32) {
+        let (mut skeleton, mut pose) = rider().expect("world/assets has the rider");
+        let mut p = pieces(a);
+        pose.pose(&mut skeleton, &mut p, standing, 0.0);
+        let up = p[0].transform_vector3(Vec3::Y);
+        let roll = up.x.atan2(up.y);
+        let hips = (p[0] * pose.unsize).transform_point3(origin(&skeleton.global_pose(pose.bones["pelvis"])));
+        (roll, hips.x)
+    }
+
+    #[test]
+    fn the_bike_rocks_under_a_swaying_rider() {
+        for standing in [0.0, 1.0] {
+            let (roll, hips) = sway(standing, PI / 2.0);
+            let (back, hips_back) = sway(standing, -PI / 2.0);
+            // As the hips swing to one side the bike leans that way under them, and back with the other stroke.
+            assert!(hips.abs() > 0.005 && hips.signum() == hips_back.signum() * -1.0, "{standing}: hips {hips} {hips_back}");
+            assert!(roll.abs() > 0.5f32.to_radians(), "{standing}: the bike stays upright ({roll}) as the hips sway {hips}");
+            assert!(roll.signum() == back.signum() * -1.0, "{standing}: {roll} {back}");
+            assert!(roll.signum() == hips.signum(), "{standing}: the bike leans away from the hips ({roll}, {hips})");
+        }
+    }
 }

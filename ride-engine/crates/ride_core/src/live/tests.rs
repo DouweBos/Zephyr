@@ -1,5 +1,6 @@
 use super::camera::CameraMode;
 use super::*;
+use glam::Vec3;
 use sim::route::{RoadSample, RouteStyle};
 
 /// A 2 km loop with a 6% kicker, round enough to lean into.

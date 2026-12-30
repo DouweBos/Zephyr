@@ -20,6 +20,9 @@ const ACCENT: u8 = 1;
 const BIBS_COVER: u8 = 3;
 const SKIN: u8 = 4;
 const HAIR: u8 = 5;
+const GRIPPER: u8 = 2;
+const GLOVE_COVER: u8 = 6;
+const SOCK: u8 = 7;
 /// The app's RiderAvatar.Finish raw values the dressing reads.
 const PLAIN: u8 = 0;
 const PAINT: u8 = 5;
@@ -30,6 +33,31 @@ const HAIR_COLOURS: [[f32; 3]; 7] = [
 ];
 const MIRRORS: [[f32; 3]; 5] = [[0.15, 0.45, 0.95], [1.0, 0.45, 0.1], [0.95, 0.8, 0.2], [0.55, 0.35, 0.9], [0.9, 0.2, 0.25]];
 const DESIGNS: usize = 6;
+/// The app's skin tones (Theme.World.skins), for riders sent without a kit.
+const SKIN_TONES: [[f32; 3]; 3] = [[0.839, 0.635, 0.494], [0.725, 0.51, 0.373], [0.478, 0.314, 0.22]];
+const GLOVE: [f32; 3] = [0.11, 0.118, 0.133];
+const WHITE: [f32; 3] = [0.957, 0.957, 0.945];
+
+/// The kit's colours by cover, the app's defaults (`RiderAvatar.surfaces`) filling what a rider sent without its
+/// parts (the web's bunch) leaves out: a skin tone by index, white socks and grippers, dark gloves.
+fn kit_with_defaults(kit: &HashMap<u8, zwl::Surface>, index: usize) -> HashMap<u8, zwl::Surface> {
+    let mut kit = kit.clone();
+    let plain = |color: [f32; 3], roughness: f32| zwl::Surface {
+        color,
+        roughness,
+        metallic: 0.0,
+        clearcoat: 0.0,
+        sheen: false,
+        finish: PLAIN,
+        cover: None,
+        mesh: zwl::Mesh { positions: Vec::new(), normals: Vec::new(), uvs: Vec::new(), indices: Vec::new() },
+    };
+    kit.entry(SKIN).or_insert_with(|| plain(SKIN_TONES[index % SKIN_TONES.len()], 0.55));
+    kit.entry(GRIPPER).or_insert_with(|| plain(WHITE, 0.45));
+    kit.entry(GLOVE_COVER).or_insert_with(|| plain(GLOVE, 0.6));
+    kit.entry(SOCK).or_insert_with(|| plain(WHITE, 0.85));
+    kit
+}
 
 /// The rider's Garage look (the app's WorldLink.look), sent before their rider.
 #[derive(Clone, Debug)]
@@ -202,7 +230,8 @@ pub fn dress(
     let skin = model.skins.first()?;
     let skeleton = Skeleton::new(&model, skin);
     let pose = RiderPose::new(&skeleton, r.frame_scale);
-    let colour = |c: u8| paints.kit.get(&c).map(|s| s.color);
+    let kit_colours = kit_with_defaults(&paints.kit, index);
+    let colour = |c: u8| kit_colours.get(&c).map(|s| s.color);
     let tone = colour(SKIN).unwrap_or([0.0; 3]);
     let mut jersey = colour(JERSEY).unwrap_or([0.8, 0.1, 0.1]);
     let mut accent = colour(ACCENT).unwrap_or([1.0; 3]);
@@ -263,7 +292,7 @@ pub fn dress(
             }
             Some(HAIR) => plain(scaled(hair, 0.65), 0.8, 0.0),
             Some(c) if c <= 7 => {
-                let s = paints.kit.get(&c)?;
+                let s = kit_colours.get(&c)?;
                 plain(s.color, s.roughness, s.metallic)
             }
             _ if name.starts_with("brows_") => {
@@ -352,5 +381,27 @@ impl DressedRider {
         let skeleton_world = pieces[0] * self.pose.unsize;
         self.centre = skeleton_world.transform_point3(glam::Vec3::new(0.0, 0.8, 0.0));
         queue.write_buffer(&self.joints, 0, bytemuck::cast_slice(&self.skeleton.joints(skeleton_world)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rider_sent_without_a_kit_still_wears_socks_gloves_grippers_and_skin() {
+        // The socks are the shins (make_rider.py's kit_sock runs knee to ankle): without them the shoes float.
+        for index in 0..4 {
+            let kit = kit_with_defaults(&HashMap::new(), index);
+            for cover in [GRIPPER, SKIN, GLOVE_COVER, SOCK] {
+                assert!(kit.contains_key(&cover), "rider {index} has no cover {cover}");
+            }
+            assert!(lum(kit[&SKIN].color) > 0.1, "skin isn't black");
+        }
+        let mut sent = HashMap::new();
+        let mut sock = kit_with_defaults(&HashMap::new(), 0)[&SOCK].clone();
+        sock.color = [0.1, 0.2, 0.3];
+        sent.insert(SOCK, sock);
+        assert_eq!(kit_with_defaults(&sent, 0)[&SOCK].color, [0.1, 0.2, 0.3], "a sent kit wins");
     }
 }

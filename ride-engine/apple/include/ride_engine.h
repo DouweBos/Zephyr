@@ -113,6 +113,99 @@ void ride_engine_ble_notify(RideEngine *engine, uint8_t role, uint16_t character
 /// 1 with the next queued write in `out`, 0 when there are none; make them in order, one at a time.
 int32_t ride_engine_ble_next_write(RideEngine *engine, RideEngineWrite *out);
 
+// MARK: The apps' ride (RideSession) and trainer link (RideTrainer), apart from any renderer
+
+typedef struct RideSession RideSession;
+typedef struct RideTrainer RideTrainer;
+
+/// The numbers a frame reads; NaN where there are none.
+typedef struct {
+    double distance;
+    double speed;
+    double climbed;
+    double draft;
+    double display_power;
+    double pen_seconds;
+    double clock;
+    int64_t seconds;
+    int64_t script_second;
+    /// 0 ready, 1 riding, 2 finished.
+    uint8_t phase;
+    uint8_t paused;
+    uint8_t world_ready;
+    uint8_t watching;
+    /// Bumped whenever ride_session_status would answer differently.
+    uint32_t revision;
+} RideSessionNumbers;
+
+/// A ride from `setup_json`: route (ride_core's route format), startM, ftp, kg, thresholdHR, day, and optionally
+/// workout, partner, event, eventWorkout, eventSessionID, feel, scenery, worldReady, waitsForStart, restore.
+/// NULL on failure (see ride_session_error). Strings a session returns live until its next call returning one.
+RideSession *ride_session_create(const char *setup_json);
+void ride_session_destroy(RideSession *session);
+const char *ride_session_error(void);
+/// Runs the ride `dt` seconds on with the trainer's readings, telling the trainer what to write.
+/// `trainer_now`: the clock the trainer's bytes were stamped with; `unix`: the wall clock.
+void ride_session_advance(RideSession *session, RideTrainer *trainer, double dt, double trainer_now, double unix);
+void ride_session_numbers(const RideSession *session, RideSessionNumbers *out);
+/// One control as JSON, `{"do": "skip"}`. 0, or -1 (see ride_session_error).
+int32_t ride_session_command(RideSession *session, const char *json, double unix);
+/// What the ride shows, as JSON.
+const char *ride_session_status(RideSession *session);
+/// What happened since the last call, as a JSON array: started, cue, shifted, still, checkpoint, finished.
+const char *ride_session_take_events(RideSession *session);
+/// The ride as it stands, as JSON for ride_session_create's `restore`.
+const char *ride_session_checkpoint(RideSession *session);
+/// The saved ride as a FIT file in `*bytes`; its length, 0 before the ride is saved.
+size_t ride_session_fit(RideSession *session, int32_t utc_offset_s, const uint8_t **bytes);
+
+/// Poses the session's riders and camera (RideCamera's order) for the next render, `dt` after the last pose.
+void ride_engine_pose(RideEngine *engine, const RideSession *session, float dt, uint8_t camera);
+/// A gallery still of a `still` event's moment (JSON) from the camera it calls for, written to `path` as a JPEG.
+int32_t ride_engine_snap(RideEngine *engine, const char *moment_json, uint32_t width, uint32_t height, uint8_t quality,
+                         const char *path);
+/// The Garage: the rider stood `distance` m along `route_json`, the camera `angle` radians round them.
+int32_t ride_engine_showcase(RideEngine *engine, const char *route_json, double distance, float angle, float radius,
+                             float height, float aim, float field_of_view);
+
+/// A trainer link: the app's Bluetooth carries its bytes. `uses_power_meter` credits a paired meter with power.
+RideTrainer *ride_trainer_create(uint8_t uses_power_meter);
+void ride_trainer_destroy(RideTrainer *trainer);
+/// The services to scan for (a JSON array of UUIDs).
+const char *ride_trainer_scan_services(RideTrainer *trainer);
+/// The role (RIDE_ENGINE_TRAINER…) of a device advertising these services (a JSON array).
+uint8_t ride_trainer_role(const char *services_json);
+/// The characteristics to subscribe to on a device of `role` (a JSON array).
+const char *ride_trainer_notifications(RideTrainer *trainer, uint8_t role);
+void ride_trainer_connected(RideTrainer *trainer, uint8_t role, const char *name, const char *characteristics_json);
+void ride_trainer_disconnected(RideTrainer *trainer, uint8_t role);
+/// A notification's value at `now` (a monotonic clock in seconds).
+void ride_trainer_notify(RideTrainer *trainer, uint8_t role, const char *characteristic, const uint8_t *bytes,
+                         size_t length, double now);
+/// A mock device's reading (the strap's bpm in `power`); NaN for none.
+void ride_trainer_reading(RideTrainer *trainer, uint8_t role, double power, double cadence, double speed_kph, double now);
+
+typedef struct {
+    uint8_t role;
+    uint8_t without_response;
+    uint8_t length;
+    uint8_t bytes[20];
+    char characteristic[40];
+} RideTrainerWrite;
+
+/// 1 with the next write in `out`, 0 when none waits; make them in order.
+int32_t ride_trainer_next_write(RideTrainer *trainer, RideTrainerWrite *out);
+/// About once a second: resends what power match moved, times out a calibration.
+void ride_trainer_refresh(RideTrainer *trainer, double now);
+/// Outside a ride: `{"erg": 200}`, `{"erg": null}`, `{"sim": [grade, crr]}`, `{"usesPowerMeter": true}`,
+/// `{"calibrate": true}`, and a mock meter's `{"calibration": "running"|{"done": offset}|…}`.
+void ride_trainer_command(RideTrainer *trainer, const char *json, double now);
+/// Readings and devices as JSON: power, cadence, heartRate, speedKph, source, devices, names, hasControl,
+/// supportsRoadFeel, powerMatch, usesPowerMeter, calibration.
+const char *ride_trainer_status(RideTrainer *trainer, double now);
+/// What the trainer was told since the last call (erg, sim, draft, roadFeel, matched), as a JSON array.
+const char *ride_trainer_take_changes(RideTrainer *trainer);
+
 #ifdef __cplusplus
 }
 #endif
