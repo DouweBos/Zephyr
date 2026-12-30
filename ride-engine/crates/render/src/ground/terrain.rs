@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 
-/// Level 0 to 3 tiles: their cells across (the app's grids; a level 0 tile is 256 m in 4 m cells).
-const CELLS: [usize; 4] = [64, 16, 16, 16];
+/// Level 0 to 3 tiles are kept; each tile's cells are read from its mesh.
+const LEVELS: usize = 4;
 pub const ROAD_CELL: f32 = 0.5;
 pub const ROAD_CHUNK: i32 = 32;
 const PER: usize = (ROAD_CHUNK * ROAD_CHUNK) as usize;
@@ -48,13 +48,13 @@ pub struct Ground {
 impl Ground {
     pub fn add_tile(&mut self, t: &zwl::Tile) {
         let level = t.key.level as usize;
-        if level >= CELLS.len() {
+        if level >= LEVELS {
             return;
         }
-        let cells = CELLS[level];
-        let n = cells + 1;
         let m = &t.terrain;
-        if m.positions.len() >= n * n && m.uvs.len() >= n * n {
+        let cells = tile_cells(m.positions.len());
+        let n = cells + 1;
+        if cells > 0 && m.normals.len() >= n * n && m.uvs.len() >= n * n {
             let size = m.positions[n - 1][0] - m.positions[0][0];
             self.grids.insert(
                 t.key,
@@ -252,6 +252,13 @@ impl Ground {
     }
 }
 
+/// A tile's cells from its vertex count: an n x n lattice (n = cells + 1) and a skirt of n down each edge; 0 if it
+/// fits none. Read, not assumed: the app's level 0 tiles went from 64 to 128 cells, and rows read at 64 floated grass.
+pub fn tile_cells(vertices: usize) -> usize {
+    let n = ((vertices as f64 + 4.0).sqrt().round() as usize).saturating_sub(2);
+    if n > 1 && (n + 2) * (n + 2) - 4 == vertices { n - 1 } else { 0 }
+}
+
 impl Grid {
     /// The app's triangles: a-b-c and a-c-d.
     pub fn sample(&self, x: f32, z: f32) -> Sample {
@@ -291,4 +298,51 @@ pub fn edge(packing: f32, u: f32) -> f32 {
         return across - 2.4;
     }
     across - hw - if class == 3 || class == 4 { 1.1 } else { 0.04 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A level 0 tile at key (0, 0) of `cells` cells with skirts, its height x + 2 * (north of its south edge).
+    fn tile(cells: usize) -> zwl::Tile {
+        let (n, step) = (cells + 1, 256.0 / cells as f32);
+        let mut m = zwl::Mesh { positions: Vec::new(), normals: Vec::new(), uvs: Vec::new(), indices: Vec::new() };
+        for j in 0..n {
+            for i in 0..n {
+                let (x, north) = (i as f32 * step, j as f32 * step);
+                m.positions.push([x, x + 2.0 * north, -north]);
+                m.normals.push([0.0, 1.0, 0.0]);
+                m.uvs.push([99.0, 0.0]);
+            }
+        }
+        for k in 0..4 * n {
+            let p = m.positions[k % n];
+            m.positions.push([p[0], p[1] - 3.0, p[2]]);
+            m.normals.push([0.0, 1.0, 0.0]);
+            m.uvs.push([99.0, 0.0]);
+        }
+        let empty = zwl::Mesh { positions: Vec::new(), normals: Vec::new(), uvs: Vec::new(), indices: Vec::new() };
+        zwl::Tile { key: zwl::TileKey { level: 0, x: 0, y: 0 }, terrain: m, road: empty.clone(), water: empty, instances: Vec::new() }
+    }
+
+    #[test]
+    fn samples_a_tile_at_whatever_cells_it_comes_in() {
+        for cells in [64, 128] {
+            let mut g = Ground::default();
+            g.add_tile(&tile(cells));
+            for (x, z) in [(10.0, -30.0), (200.5, -140.25), (3.0, -251.0)] {
+                let h = g.sample(x, z).expect("sampled").height;
+                assert!((h - (x - 2.0 * z)).abs() < 1e-3, "{cells} cells at {x}, {z}: {h}");
+            }
+        }
+    }
+
+    #[test]
+    fn reads_cells_from_the_vertex_count() {
+        assert_eq!(tile_cells(65 * 65 + 4 * 65), 64);
+        assert_eq!(tile_cells(129 * 129 + 4 * 129), 128);
+        assert_eq!(tile_cells(17 * 17 + 4 * 17), 16);
+        assert_eq!(tile_cells(1000), 0);
+    }
 }
