@@ -9,7 +9,7 @@ fn ftms(link: &mut TrainerLink) {
 fn an_ftms_trainer_is_asked_for_control_then_started_then_given_the_waiting_target() {
     let mut link = TrainerLink::default();
     ftms(&mut link);
-    assert_eq!(link.take_writes(), vec![Write { role: Role::Trainer, characteristic: "2AD9", bytes: vec![0x00] }]);
+    assert_eq!(link.take_writes(), vec![Write { role: Role::Trainer, characteristic: "2AD9", bytes: vec![0x00], without_response: false }]);
     link.apply(&TrainerCommand::TargetPower(Some(200)), 0.0);
     assert!(link.take_writes().is_empty(), "nothing is written before control is granted");
     link.notify(Role::Trainer, "2AD9", &[0x80, 0x00, 0x01], 0.1);

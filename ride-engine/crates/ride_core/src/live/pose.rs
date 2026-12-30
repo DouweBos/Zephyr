@@ -1,0 +1,212 @@
+//! You and the drawn bunch posed on the route and the ride's camera framing you (or the rider watched), as the app's
+//! `WorldScene` and `Pack` placed them: written as the WorldLink frame the renderer draws.
+
+use glam::{Mat4, Vec3};
+use sim::group::GroupRider;
+use sim::ride::RideSession;
+use sim::route::{Route, RiderPose, RoutePosition};
+use sim::trainer::RoadFeel;
+
+use super::avatar::{self, look_at, transform, Avatar};
+use super::camera::{right_of, CameraMode, CameraRig, Ground, Shot, Subject, UP};
+use super::posture::{curvature, CorneringLean, SaddlePosture};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Motion {
+    pub avatar: Avatar,
+    pub posture: SaddlePosture,
+    pub lean: CorneringLean,
+}
+
+/// The app's WorldScene field of view, which the high and side cameras keep.
+pub const FIELD_OF_VIEW: f32 = 56.0;
+/// Riders not on the road are sunk well under the ground, as the app did for Zephyr World, which draws every rider.
+const HIDDEN: Vec3 = Vec3::new(0.0, -2000.0, 0.0);
+
+/// The camera and every rider's motion from frame to frame.
+#[derive(Debug, Clone)]
+pub struct Poser {
+    pub rig: CameraRig,
+    pub you: Motion,
+    pub pack: Vec<Motion>,
+    shake_clock: f32,
+    /// The last shot and its subject's frame, for the gallery's stills.
+    pub shot: Option<Shot>,
+    pub subject: Option<StillSubject>,
+    watched: Option<i64>,
+}
+
+/// Where the subject of the last frame stood, for a still taken from it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StillSubject {
+    pub position: Vec3,
+    pub forward: Vec3,
+    pub right: Vec3,
+}
+
+impl Poser {
+    /// `frame_scales` are the riders' frame sizes, you first.
+    pub fn new(frame_scales: &[f32]) -> Self {
+        let scale = |k: usize| frame_scales.get(k).copied().unwrap_or(1.0);
+        let you = Motion { avatar: Avatar::new(scale(0), 0.0), posture: SaddlePosture::new(0.0), lean: CorneringLean::default() };
+        let pack = (0..frame_scales.len().saturating_sub(1))
+            .map(|k| Motion {
+                avatar: Avatar::new(scale(k + 1), k as f32 * 0.9),
+                posture: SaddlePosture::new(k as f64 * 7.3),
+                lean: CorneringLean::default(),
+            })
+            .collect();
+        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None }
+    }
+
+    /// A new frame size for a rider (a pace partner re-dressed), keeping their stroke.
+    pub fn rescale(&mut self, frame_scales: &[f32]) {
+        if let Some(s) = frame_scales.first() {
+            self.you.avatar.frame_scale = *s;
+        }
+        for (k, m) in self.pack.iter_mut().enumerate() {
+            if let Some(s) = frame_scales.get(k + 1) {
+                m.avatar.frame_scale = *s;
+            }
+        }
+    }
+
+    pub fn set_camera(&mut self, mode: CameraMode) {
+        self.rig.set_mode(mode);
+    }
+
+    /// Poses everyone `dt` after the last frame: the sim's distances carried on by `since_tick` of a tick so the
+    /// world glides, the camera on you or on the bot `watching`.
+    pub fn frame(&mut self, s: &RideSession, since_tick: f64, watching: Option<i64>, dt: f32, ground: Ground) -> zwl::Frame {
+        let route = &s.route;
+        let paused = s.is_paused;
+        let distance = s.distance + s.speed * since_tick;
+        let speed = s.speed;
+        let power = if paused { None } else { s.metrics.power };
+        let cadence = if paused { 0.0 } else { s.metrics.cadence.unwrap_or(0.0) };
+        let you_rider = s.group.you();
+        let here = route.position(distance);
+        let (forward, right) = (forward_of(here.heading), right_of(here.heading));
+        let (position, _) = placement(route.rider_pose(distance, you_rider.lane, you_rider.lane_speed, speed));
+        let lane = across(position, &here);
+        // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
+        self.shake_clock += dt;
+        let shake = shake(route.surface(distance), speed, self.shake_clock);
+        let ftp = Some(s.ftp);
+        let you = &mut self.you;
+        you.lean.update(speed, curvature(route, distance, 6.0), dt as f64);
+        you.avatar.pedal(cadence, speed, dt);
+        you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
+        let mut riders = vec![rider(route.rider_pose(distance, you_rider.lane, you_rider.lane_speed, speed), you, shake)];
+        let bots = s.group.drawn();
+        let mut followed = None;
+        for (k, motion) in self.pack.iter_mut().enumerate() {
+            let Some(bot) = bots.get(k).filter(|b| b.is_on_road) else {
+                let hidden = transform(Mat4::from_translation(HIDDEN));
+                riders.push(zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 });
+                continue;
+            };
+            let d = bot.distance + bot.speed * since_tick;
+            motion.lean.update(bot.speed, curvature(route, d, 6.0), dt as f64);
+            motion.avatar.pedal(bot.cadence(), bot.speed, dt);
+            motion.posture.update(route.smoothed_grade(d, 30.0), bot.cadence(), Some(bot.power), Some(bot.ftp), dt as f64);
+            riders.push(rider(route.rider_pose(d, bot.lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
+            if Some(bot.id) == watching {
+                followed = Some(((*bot).clone(), d, *motion));
+            }
+        }
+        if watching != self.watched {
+            self.watched = watching;
+            self.rig.cut();
+        }
+        let you = &self.you;
+        let subject = match followed {
+            Some((bot, d, m)) => bot_subject(route, bot, d, &m),
+            None => Subject {
+                route,
+                distance,
+                position,
+                forward,
+                right,
+                lane,
+                crank: you.avatar.crank,
+                cadence,
+                standing: you.posture.standing as f32,
+                sprint: you.posture.sprint as f32,
+                lean: you.lean.angle as f32,
+                frame_scale: you.avatar.frame_scale,
+            },
+        };
+        self.subject = Some(StillSubject { position: subject.position, forward: subject.forward, right: subject.right });
+        let shot = self.rig.shot(&subject, dt, FIELD_OF_VIEW, ground);
+        self.shot = Some(shot);
+        // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
+        let buzz = if self.rig.mode == CameraMode::FirstPerson { 1.0 } else { 1.4 };
+        let camera = avatar::looking(shot.from + shake * buzz, shot.look + shake * 0.6, shot.up);
+        zwl::Frame { camera: transform(camera), field_of_view: shot.field_of_view, riders, view: self.rig.mode as u8 }
+    }
+
+    /// The rider standing still at `distance` with the camera at `camera` (camera-to-world): the Garage's stage.
+    pub fn still_frame(&mut self, route: &Route, distance: f64, camera: Mat4, field_of_view: f32) -> zwl::Frame {
+        self.you.avatar.crank = 1.1;
+        let pose = route.rider_pose(distance, 0.0, 0.0, 0.0);
+        let mut riders = vec![rider(pose, &self.you, Vec3::ZERO)];
+        let hidden = transform(Mat4::from_translation(HIDDEN));
+        riders.extend(self.pack.iter().map(|_| zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 }));
+        zwl::Frame { camera: transform(camera), field_of_view, riders, view: CameraMode::Chase as u8 }
+    }
+}
+
+fn forward_of(heading: f64) -> Vec3 {
+    Vec3::new(heading.cos() as f32, 0.0, -heading.sin() as f32)
+}
+
+/// The bot `bot` as the camera follows them (`WorldScene.watchedSubject`).
+fn bot_subject<'a>(route: &'a Route, bot: GroupRider, d: f64, m: &Motion) -> Subject<'a> {
+    let here = route.position(d);
+    let position = placement(route.rider_pose(d, bot.lane, bot.lane_speed, bot.speed)).0;
+    Subject {
+        route,
+        distance: d,
+        position,
+        forward: forward_of(here.heading),
+        right: right_of(here.heading),
+        lane: across(position, &here),
+        crank: m.avatar.crank,
+        cadence: bot.cadence(),
+        standing: m.posture.standing as f32,
+        sprint: m.posture.sprint as f32,
+        lean: m.lean.angle as f32,
+        frame_scale: m.avatar.frame_scale,
+    }
+}
+
+/// A rider's place on the road (y up, z south) and a point 2.5 m ahead they face, as the app's `WorldScene.placement`.
+pub fn placement(pose: RiderPose) -> (Vec3, Vec3) {
+    let position = Vec3::new(pose.x as f32, pose.elevation_m as f32 + 0.08, -pose.y as f32);
+    (position, position + Vec3::new(pose.heading.cos() as f32, 0.0, -pose.heading.sin() as f32) * 2.5)
+}
+
+/// How far right of the road's middle `position` is, for the cameras that frame the rider from the road.
+fn across(position: Vec3, here: &RoutePosition) -> f32 {
+    ((position.x as f64 - here.x) * here.heading.sin() + (-position.z as f64 - here.y) * -here.heading.cos()) as f32
+}
+
+/// A rider posed on the road's drawn curve and tarmac, leaned and pedalling.
+fn rider(pose: RiderPose, motion: &Motion, shake: Vec3) -> zwl::FrameRider {
+    let (position, target) = placement(pose);
+    let root = look_at(position + shake, target + shake * 0.5) * Mat4::from_rotation_z(motion.lean.angle as f32);
+    let pieces = motion.avatar.pieces(root).into_iter().map(transform).collect();
+    zwl::FrameRider { pieces, standing: motion.posture.standing as f32, sprint: motion.posture.sprint as f32 }
+}
+
+/// A vertical jitter: up to 6 mm on cobbles at 30 km/h, scaled like its road feel, from sines that never line up.
+fn shake(surface: sim::surface::RoadSurface, speed: f64, time: f32) -> Vec3 {
+    let strength = RoadFeel::on(surface, speed, 1.0).intensity as f32 / 55.0;
+    if strength <= 0.0 {
+        return Vec3::ZERO;
+    }
+    let tau = 2.0 * std::f32::consts::PI;
+    let buzz = (time * tau * 17.0).sin() * 0.5 + (time * tau * 23.7 + 1.3).sin() * 0.3 + (time * tau * 31.1 + 2.1).sin() * 0.2;
+    UP * (buzz * 0.006 * strength)
+}

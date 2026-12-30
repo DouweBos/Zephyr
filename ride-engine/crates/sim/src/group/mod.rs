@@ -20,6 +20,7 @@ pub use fence::FenceStatus;
 pub use results::{RaceGroup, RaceGroupLabel, RacePosition, Neighbour};
 pub use rider::{GroupRider, GroupStanding, Move, Role};
 pub use rivals::{RivalGap, RivalPick, RivalPicks};
+pub use roster::MAX_BOTS;
 pub use spacing::{FOOTPRINT_CLEAR_M, FOOTPRINT_LENGTH_M, FOOTPRINT_WIDTH_M, footprint_gap, lanes, lanes_ahead};
 pub use steering::LaneBand;
 

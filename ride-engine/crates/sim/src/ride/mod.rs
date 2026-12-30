@@ -111,6 +111,8 @@ pub struct RideSession {
     pub event_laps_marked: usize,
     pub event_finished_sec: Option<i64>,
     pub event_left_sec: Option<i64>,
+    /// Watching the rest of a race past your line: nothing is timed or recorded, and the trainer spins easy.
+    pub watching: bool,
     /// The sensors' latest reading, as the trainer's `metrics` reads in the apps.
     pub metrics: Metrics,
     director: TrainerDirector,
@@ -178,6 +180,7 @@ impl RideSession {
             event_laps_marked: 0,
             event_finished_sec: None,
             event_left_sec: None,
+            watching: false,
             metrics: Metrics::default(),
             director: TrainerDirector::new(),
             last_second: 0.0,
@@ -230,10 +233,11 @@ impl RideSession {
         self.push_trainer();
     }
 
-    /// One frame: `dt` of riding at the current metrics; the second's work runs once `now` is a second on.
-    pub fn tick(&mut self, dt: f64, now: f64) {
+    /// One frame: `dt` of riding at the current metrics; the second's work runs once `now` is a second on, and then
+    /// it returns true (watching, the host does the second's work itself).
+    pub fn tick(&mut self, dt: f64, now: f64) -> bool {
         if self.phase != Phase::Riding || self.is_paused {
-            return;
+            return false;
         }
         let before = self.route.elevation(self.distance);
         let power = self.metrics.power.unwrap_or(0.0);
@@ -247,14 +251,20 @@ impl RideSession {
         self.draft_sum += self.group.you().draft;
         self.draft_ticks += 1;
         self.distance += self.speed * dt;
-        self.time_segments(power, dt);
+        // Past the line while watching, nothing more is yours to time.
+        if !self.watching {
+            self.time_segments(power, dt);
+        }
         self.climbed += (self.route.elevation(self.distance) - before).max(0.0);
         // A hair under a second, so a sped-up clock's rounding never stretches a ride second to 21 ticks.
         if now - self.last_second < 0.999 {
-            return;
+            return false;
         }
         self.last_second = now;
-        self.second();
+        if !self.watching {
+            self.second();
+        }
+        true
     }
 
     fn time_segments(&mut self, power: f64, dt: f64) {
@@ -371,6 +381,13 @@ impl RideSession {
     }
 
     pub fn push_trainer(&mut self) {
+        if self.watching {
+            // A flat road with no draft or road feel: an easy spin whatever the field rides.
+            let control = crate::workout::Control::Road { grade: 0.0, crr: RoadSurface::Asphalt.crr(), draft: 0.0 };
+            let commands = self.director.commands(control, Some(RoadFeel::OFF));
+            self.commands.extend(commands);
+            return;
+        }
         let road = Road {
             grade: self.feel.road_grade(&self.route, self.distance),
             crr: self.surface().crr(),

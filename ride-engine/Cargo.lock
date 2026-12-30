@@ -1225,6 +1225,7 @@ dependencies = [
  "log",
  "meshes",
  "render",
+ "serde",
  "serde_json",
  "sim",
  "wgpu",
@@ -1239,6 +1240,8 @@ dependencies = [
  "log",
  "pollster",
  "ride_core",
+ "serde_json",
+ "sim",
  "wgpu",
 ]
 
