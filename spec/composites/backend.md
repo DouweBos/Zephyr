@@ -123,7 +123,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-29 backend decision
 - [Web] Given an op the planner refuses, when the backend applies it, then the plan keeps its revision and the answer gives the planner's reason. test `engine.test.ts#refuses a move into a day that has gone, keeping the plan`
 - [Web] Given the rider's training area, when Today asks for weather swaps, then the backend reads Open-Meteo for the area rounded to about 11 km, caches it an hour, and shows no swaps when it can't be had. test `engine.test.ts#offers weather swaps for a wet weekend from Open-Meteo, and applies the indoor one`, test `engine.test.ts#answers Today without weather when Open-Meteo fails`
 - [iPhone] Given Health in readiness is on, when the iPhone syncs, then only the daily summaries go up, never raw samples. test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced`, test `planning.test.ts#takes only daily Health summaries, never raw samples`
-- [Mac] [iPhone] Given a finished ride's FIT, when the backend accepts it, then it computes the ride's numbers from the FIT and the device's own figures are discarded. no coverage: not built yet (confirmed by @DouweBos (owner), 2026-12-29)
+- [Mac] [iPhone] Given a finished ride's FIT, when the backend accepts it, then it computes the ride's numbers from the FIT and the device's own figures are discarded. test `fit.test.ts#recomputes a recorded ride's numbers from its FIT and replans, the device's figures discarded`, test `fit.test.ts#reads a FIT that came before its record when the record arrives`, test `fitActivity.golden.test.ts#reads each recorded ride back as the app recorded it` (confirmed by @DouweBos (owner), 2026-12-29)
 
 ### Consistency
 
@@ -162,7 +162,7 @@ Zephyr has never been live or used, so there is nothing to carry over or keep wo
 1. **Decide and document.** Confirm this spec and [Zephyr for web](web-app.md); update CLAUDE.md, the backend README and the engine specs' wording. Done.
 2. **Skeleton.** The workspace layout, `api/` types, the planning routes under `/api` (501 where the engine isn't ported), the rider Durable Object, the D1 schema, the landing page and `/app`, CI for the workspace. Done.
 3. **Port the engine with parity.** Library and notation first (smallest, and everything depends on it), then training load and metrics, zones and FTP, readiness, periodization and the week planner, replanning, nudges, progression, weather swaps. Each engine spec's proofs move as its rules pass parity. Done: `engine/` matches ZephyrKit on the goldens `scripts/write-goldens.sh` writes.
-4. **Serve it.** Plan, Today, Progress, ops, uploads and webhook replans on the backend, behind the parity suite. Done, with ride uploads, ratings, deletions, provider imports and webhook rides replanning on the backend; FIT decoding of uploads to come.
+4. **Serve it.** Plan, Today, Progress, ops, uploads and webhook replans on the backend, behind the parity suite. Done, with ride uploads, ratings, deletions, provider imports and webhook rides replanning on the backend, and uploaded FITs decoded and the ride rescored from them.
 5. **Switch the Apple apps.** The API client and caches in ZephyrKit, the offline queue, the "Needs a connection" states, and in the same change delete the Swift engine, `/api/sync` and the parity writer. Done for planning; Progress and achievements still read on-device metrics.
 6. **Zephyr for web.** Read-only screens first (sign-in, Today, Plan, Progress, Library), then editing, onboarding, connections and settings.
 
@@ -174,7 +174,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Drift | Asks the backend for the profile, plan, Today, history and custom workouts and caches them; every plan change is an op. Drift: planner actions answer offline with a toast instead of being disabled; Progress and achievements are computed on the device from the cached history, not read from `/api/progress` and `/api/achievements`; no `/api/changes` cursor (it refreshes on launch, foreground and after changes) |
 | iPhone | Drift | As the Mac |
-| Web | Missing | The API serves the engine: onboarding, plan ops, Today, Progress, achievements, sample plans, check-ins, strength logs and custom workouts are live; FIT decoding of uploads, webhook replans, queues and the morning cron are still to come, and no screen uses them yet |
+| Web | Missing | The API serves the engine: onboarding, plan ops, Today, Progress, achievements, sample plans, check-ins, strength logs and custom workouts are live, and uploaded FITs are decoded and rescored; webhook replans, queues and the morning cron are still to come, and no screen uses them yet |
 
 ## Open questions
 

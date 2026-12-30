@@ -182,6 +182,18 @@ export const ReplanAnswer = z.object({
   added: z.number().int().optional(),
 });
 
+/**
+ * What `PUT /api/fit/:id` answers: the file's key, the providers it went on to, and what reading it did: `scored` (the
+ * ride's numbers recomputed from it and the week replanned, with the replan's answer), `waiting` (no ride under the id
+ * yet: its upload will read the file), `unreadable` (stored, not a FIT it can read) or `noRide` (a FIT without records).
+ */
+export const FitUploadAnswer = ReplanAnswer.partial().extend({
+  key: z.string(),
+  uploads: z.record(z.string(), z.string()),
+  fit: z.enum(["scored", "waiting", "unreadable", "noRide"]),
+});
+export type FitUploadAnswer = z.infer<typeof FitUploadAnswer>;
+
 /** Pulls a connected provider's rides since `after` (epoch seconds) into the history, and replans. */
 export const ProviderImport = z.object({ after: z.number().int().nonnegative() });
 

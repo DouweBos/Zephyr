@@ -1,5 +1,5 @@
 // Writes besides plan ops that replan, each run inside the rider's lock: onboarding, a check-in, a strength log, a
-// ride from a device or a provider, a rating and a deletion.
+// ride from a device or a provider, a ride's FIT, a rating and a deletion.
 import type { ActivityUpload, Checkin, Onboarding, Plan, StrengthUpload } from "@zephyr/api";
 import {
   type Activity,
@@ -23,6 +23,7 @@ import {
 import type { Env } from "../env";
 import { HttpError } from "../http";
 import { notifyRider } from "../push";
+import { withStoredFIT } from "./fitRide";
 import { commit, limiterFocus, planAt } from "./ops";
 import { derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, replanInputs, type Rider, validZone } from "./state";
 import { changeStatement } from "./store";
@@ -34,7 +35,8 @@ export type LockAction =
   | { kind: "activity"; body: ActivityUpload }
   | { kind: "rate"; id: string; sessionRPE: number }
   | { kind: "deleteActivity"; id: string }
-  | { kind: "import"; activities: Activity[] };
+  | { kind: "import"; activities: Activity[] }
+  | { kind: "fit"; id: string };
 
 /** What every write that replans answers: the sessions it changed, what the replan said about them, and the plan after it. */
 export interface ReplanAnswer {
@@ -317,7 +319,15 @@ async function deleteActivity(env: Env, userId: string, id: string, nowMs: numbe
   return { changed, messages, plan: await planAt(env, userId) };
 }
 
-export function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {
+/** A ride's FIT arrived after its record: its numbers are recomputed from the file. No ride yet: its upload will read it. */
+async function refit(env: Env, userId: string, id: string, nowMs: number): Promise<ReplanAnswer> {
+  const rider = await loadRider(env, userId, nowMs);
+  const existing = rider.activities.find((a) => a.id === id);
+  if (!existing) return { changed: [], messages: [], plan: await planAt(env, userId), added: 0 };
+  return addRides(env, userId, [await withStoredFIT(env, userId, existing)], "ride", nowMs);
+}
+
+export async function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {
   switch (action.kind) {
     case "onboarding":
       return onboard(env, userId, action.body, nowMs);
@@ -326,12 +336,14 @@ export function runAction(env: Env, userId: string, action: LockAction, nowMs: n
     case "strength":
       return strength(env, userId, action.id, action.body, nowMs);
     case "activity":
-      return addRides(env, userId, [action.body.activity as unknown as Activity], "ride", nowMs);
+      return addRides(env, userId, [await withStoredFIT(env, userId, action.body.activity as unknown as Activity)], "ride", nowMs);
     case "rate":
       return rate(env, userId, action.id, action.sessionRPE, nowMs);
     case "deleteActivity":
       return deleteActivity(env, userId, action.id, nowMs);
     case "import":
       return addRides(env, userId, action.activities, "import", nowMs);
+    case "fit":
+      return refit(env, userId, action.id, nowMs);
   }
 }
