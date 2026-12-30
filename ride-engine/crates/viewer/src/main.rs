@@ -26,7 +26,7 @@ struct Args {
     /// Fed after the recording, as Godot's --atmosphere= lays an hour and weather over a replay.
     atmosphere: Option<PathBuf>,
     ground: bool,
-    near_kind: Option<(u8, usize)>,
+    near_kind: Option<(u8, Option<u8>, usize)>,
     crowd: bool,
     raise: f32,
 }
@@ -61,14 +61,16 @@ fn args() -> Result<Args, String> {
             "--crowd" => crowd = true,
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
             "--near-kind" => {
-                let s = rest.next().ok_or("--near-kind needs kind[:index]")?;
+                let s = rest.next().ok_or("--near-kind needs kind[/variant][:index]")?;
                 let (k, i) = s.split_once(':').unwrap_or((&s, "0"));
-                near_kind = Some((k.parse().map_err(|_| "bad kind")?, i.parse().map_err(|_| "bad index")?));
+                let (k, v) = k.split_once('/').map_or((k, None), |(k, v)| (k, Some(v)));
+                let variant = v.map(|v| v.parse::<u8>().map_err(|_| "bad variant")).transpose()?;
+                near_kind = Some((k.parse().map_err(|_| "bad kind")?, variant, i.parse().map_err(|_| "bad index")?));
             }
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd] [--raise m]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
@@ -129,8 +131,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         scene.set_assets(&device, &queue, assets::Library::from_dir(dir));
     }
     let mut count = 0;
+    let mut placed = Vec::new();
     while let Some(message) = reader.next() {
-        scene.apply(&device, &queue, message?);
+        let message = message?;
+        if let (Some(_), zwl::Message::Tile(t)) = (args.near_kind, &message) {
+            placed.extend(t.instances.iter().cloned());
+        }
+        scene.apply(&device, &queue, message);
         count += 1;
     }
     eprintln!(
@@ -141,15 +148,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // --near-kind 38[:n]: the camera 14 m from the nth placement of that scenery kind (life's included), to look at it.
-    if let Some((kind, index)) = args.near_kind {
+    if let Some((kind, variant, index)) = args.near_kind {
         let mut keys: Vec<_> = scene.tiles.keys().copied().collect();
         keys.sort_by_key(|k| (std::cmp::Reverse(k.level), k.x, k.y));
-        let spots: Vec<glam::Vec3> = keys
+        // Every placement of the kind, life's and the tiles' own, nearest the rider first.
+        let mut spots: Vec<glam::Vec3> = keys
             .iter()
             .flat_map(|k| scene.tiles[k].life.iter())
-            .filter(|i| i.kind == kind)
+            .chain(placed.iter())
+            .filter(|i| i.kind == kind && variant.is_none_or(|v| i.variant == v))
             .map(|i| glam::Mat4::from_cols_array_2d(&i.transform.to_cols()).w_axis.truncate())
             .collect();
+        spots.sort_by(|a, b| a.distance(scene.focus).total_cmp(&b.distance(scene.focus)));
         if let Some(&at) = spots.get(index) {
             let eye = at + glam::Vec3::new(10.0, 4.0, 10.0);
             let back = (eye - at - glam::Vec3::Y).normalize();
