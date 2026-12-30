@@ -199,9 +199,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = BE4105B02F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "Zephyr" */;
 			buildPhases = (
+				BE41A0012F90000000C0FFEE /* Build Ride Engine */,
 				BE4105892F6D84D200DE8FDD /* Sources */,
 				BE41058A2F6D84D200DE8FDD /* Frameworks */,
 				BE41058B2F6D84D200DE8FDD /* Resources */,
+				BE41A0022F90000000C0FFEE /* Bundle Ride Engine Assets */,
 				BE41060F2F90000000C0FFEE /* Bundle Zephyr World */,
 				BE4106102F90000000C0FFEE /* Embed Claude CLI */,
 				BE4108122F90000000C0FFEE /* Embed Foundation Extensions */,
@@ -381,6 +383,46 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		BE41A0012F90000000C0FFEE /* Build Ride Engine */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Ride Engine";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec \"$SRCROOT/../../ride-engine/apple/xcode-build.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		BE41A0022F90000000C0FFEE /* Bundle Ride Engine Assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle Ride Engine Assets";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The generated models the ride engine dresses the world with; Debug builds read the repository's (RustWorld).\n[ \"$PLATFORM_NAME\" = macosx ] || exit 0\nif [ \"$CONFIGURATION\" != Release ] && [ \"${ZEPHYR_BUNDLE_WORLD:-NO}\" != YES ]; then exit 0; fi\nSRC=\"$SRCROOT/../../world/assets/generated\"\nDEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorldAssets/generated\"\nmkdir -p \"$DEST\"\nrsync -a --delete --include '*/' --include '*.glb' --include '*.png' --include '*.json' --include '*.r8' --exclude '*' \"$SRC/\" \"$DEST/\"\n";
+			showEnvVarsInLog = 0;
+		};
 		BE41060F2F90000000C0FFEE /* Bundle Zephyr World */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

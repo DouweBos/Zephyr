@@ -19,6 +19,8 @@ final class ZephyrWorld {
         case surface(UInt32)
         /// Drawing in a window of its own: run from a project without the native extension built.
         case ownWindow
+        /// Drawn by the Rust ride engine in Zephyr's own window (RustWorld).
+        case engine
         /// Never connected, or quit: the flat ride view takes over.
         case gone
     }

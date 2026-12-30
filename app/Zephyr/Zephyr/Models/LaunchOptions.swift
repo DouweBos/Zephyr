@@ -105,6 +105,11 @@ enum LaunchOptions {
         nil
         #endif
     }
+    /// `-ZephyrRenderer godot` rides in Zephyr World (Godot) instead of the Rust ride engine, until Godot is retired.
+    static var rendersWithGodot: Bool { defaults.string(forKey: "ZephyrRenderer") == "godot" }
+    /// `-ZephyrWorldAssets <path to world/assets>`: the models the ride engine dresses the world with, for a build
+    /// that neither bundles them nor sits in its repository.
+    static var worldAssets: URL? { defaults.string(forKey: "ZephyrWorldAssets").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.

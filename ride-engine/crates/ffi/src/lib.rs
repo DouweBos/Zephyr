@@ -108,3 +108,22 @@ pub unsafe extern "C" fn ride_engine_tile_count(engine: *const RideEngine) -> u3
 pub unsafe extern "C" fn ride_engine_last_error(engine: *const RideEngine) -> *const c_char {
     unsafe { engine.as_ref() }.map_or(std::ptr::null(), |e| e.last_error.as_ptr())
 }
+
+/// Dresses the world with Zephyr World's asset files under `directory` (its `world/assets`, or the copy the app
+/// bundles): trees, riders, bikes and life. Returns 1 when the riders can be dressed, 0 when not.
+///
+/// # Safety
+/// `engine` must be live and `directory` a NUL-terminated path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_load_assets(engine: *mut RideEngine, directory: *const c_char) -> i32 {
+    let Some(engine) = (unsafe { engine.as_mut() }) else { return 0 };
+    if directory.is_null() {
+        return 0;
+    }
+    let dir = unsafe { std::ffi::CStr::from_ptr(directory) }.to_string_lossy().into_owned();
+    let library = ride_core::assets::Library::from_dir(&dir);
+    let dressed = library.has("generated/bike/frame.glb");
+    let e = &mut engine.engine;
+    e.scene.set_assets(&e.device, &e.queue, library);
+    i32::from(dressed && e.scene.dressing.is_some())
+}

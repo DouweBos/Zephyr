@@ -47,6 +47,12 @@ struct ZephyrWorldView: View {
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            case .engine:
+                if let rust = driver?.world as? RustWorld {
+                    RustWorldSurface(view: rust.surface)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             case .ownWindow:
                 RideHandedOffCard()
             case .starting, .gone, nil:
@@ -95,7 +101,7 @@ struct ZephyrWorldView: View {
 @Observable
 final class WorldDriver: NSObject {
     @ObservationIgnored let scene: WorldScene
-    @ObservationIgnored let world = ZephyrWorld()
+    @ObservationIgnored let world: any WorldRenderer = WorldRenderers.make()
     private(set) var phase = ZephyrWorld.Phase.starting
     @ObservationIgnored var onLoad: (WorldLoad) -> Void = { _ in }
     @ObservationIgnored var gallery: RideGallery?

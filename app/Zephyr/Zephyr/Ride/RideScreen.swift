@@ -113,7 +113,7 @@ struct RideScreen: View {
     }
 
     #if os(macOS)
-    static var worldAvailable: Bool { ZephyrWorld.isAvailable }
+    static var worldAvailable: Bool { WorldRenderers.isAvailable }
     #else
     static let worldAvailable = false
     #endif
