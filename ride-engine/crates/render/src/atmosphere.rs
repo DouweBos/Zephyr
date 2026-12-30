@@ -29,14 +29,14 @@ const AERIAL: f32 = 0.35;
 const AIR_LENGTH: f32 = 160.0;
 const AIR_ANISOTROPY: f32 = 0.45;
 /// Godot's shade is filled by SDFGI's bounce off the sunlit land as much as by the sky: the sky's share by day and by
-/// night, and the bounce's against the key light, matched by eye on its shots (grey shade by day, near black at dusk).
+/// night, and the bounce's against the key light, matched on its shots' shade (grey by day, dim violet at dusk).
 const SKY_FILL_DAY: f32 = 1.2;
-const SKY_FILL_NIGHT: f32 = 0.3;
+const SKY_FILL_NIGHT: f32 = 0.6;
 const BOUNCE: f32 = 2.2;
 /// Sunlit pasture and earth, linear: what the bounce takes its colour from.
 const GROUND: Vec3 = Vec3::new(0.18, 0.17, 0.15);
-/// The moon as Godot's night shots show it: its parameters alone light the land about three times brighter.
-const MOON_KEY: f32 = 0.35;
+/// The moon against Godot's night shots, measured on the moonlit verges and road.
+const MOON_KEY: f32 = 0.8;
 
 fn far(o: Vec3, d: Vec3, r: f32) -> f32 {
     let b = o.dot(d);

@@ -13,6 +13,7 @@ pub mod atmosphere;
 mod ground;
 mod horizon;
 mod impostor;
+mod lights;
 mod life;
 mod lod;
 pub mod mesh;
@@ -60,6 +61,8 @@ struct Globals {
     fog_params: [f32; 4],
     air: [f32; 4],
     weather: [f32; 4],
+    rider_light: [f32; 4],
+    lights: [[f32; 4]; lights::RIDERS * 3],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -176,6 +179,7 @@ pub struct Renderer {
     ground: ground::GroundCover,
     life: Option<life::Life>,
     impostors: Option<impostor::Impostors>,
+    tail_lights: lights::TailLights,
     targets: Option<Targets>,
     frame: u64,
     current: usize,

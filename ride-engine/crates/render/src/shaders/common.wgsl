@@ -23,6 +23,8 @@ struct Globals {
     fog_params: vec4<f32>,         // x sun scatter, y thin air's density, z its depth in metres, w its anisotropy
     air: vec4<f32>,                // rgb the thin air's albedo
     weather: vec4<f32>,            // x street lamps lit (0-1), y daylight, z cloud cover, w fog
+    rider_light: vec4<f32>,        // x riders lit, y front light's energy, zw the rear lens' green and blue
+    lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -193,7 +195,7 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     } else if (kind == 3u) {
         ramp = mix(88.0 / 255.0, 1.0, (ramp - 44.0 / 255.0) / (211.0 / 255.0));
     }
-    out.diffuse += sun * shadow * ramp / PI;
+    out.diffuse += sun * shadow * ramp / PI + headlights(world, n);
     out.diffuse -= sun * (1.0 - attenuation) * smoothstep(0.0, 0.3, ndl) * vec3<f32>(0.02, 0.026, 0.034) / PI;
     if (kind == 3u) {
         let graze = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
@@ -206,6 +208,27 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
         out.specular = sun * attenuation * lobe * fresnel * specular * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
     }
     return out;
+}
+
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl (light_process_spot)
+// Riders' front lights (atmosphere.gd's SpotLight3D: 32 m, 24°, decay 0.8), Lambert as Godot lights all but the sun.
+fn headlights(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let count = u32(g.rider_light.x);
+    let cone = 0.913545; // cos 24°
+    var sum = 0.0;
+    for (var i = 0u; i < count; i++) {
+        let rel = g.lights[i * 3u].xyz - world;
+        let d = max(length(rel), 1e-4);
+        let l = rel / d;
+        var nd = d / 32.0;
+        nd *= nd;
+        nd *= nd;
+        nd = max(1.0 - nd, 0.0);
+        let scos = max(dot(-l, g.lights[i * 3u + 1u].xyz), cone);
+        let rim = max(1e-4, (1.0 - scos) / (1.0 - cone));
+        sum += nd * nd * pow(d, -0.8) * (1.0 - rim) * max(dot(n, l), 0.0);
+    }
+    return vec3<f32>(0.89, 0.93, 1.0) * g.rider_light.y * sum;
 }
 
 // The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and along

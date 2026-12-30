@@ -40,6 +40,7 @@ impl Renderer {
             Some(m) if !refresh_far => cascades[1] = m,
             _ => self.far_cascade = Some(cascades[1]),
         }
+        let rider_lights = lights::gather(scene, eye, look.weather.x);
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),
             clip_from_world: clip_from_world.to_cols_array_2d(),
@@ -61,6 +62,8 @@ impl Renderer {
             fog_params: [look.sun_scatter, look.air_density, look.air_length, look.air_anisotropy],
             air: look.air_color.extend(0.0).to_array(),
             weather: look.weather.to_array(),
+            rider_light: rider_lights.header,
+            lights: rider_lights.lights,
         };
         let mut sky = look.sky;
         let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);
@@ -209,6 +212,10 @@ impl Renderer {
             if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
                 pass.set_bind_group(0, &bind_group, &[]);
                 life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
+            }
+            if !self.skips("riders") {
+                pass.set_bind_group(0, &bind_group, &[]);
+                self.tail_lights.draw(&mut pass, rider_lights.header[0] as u32);
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             if !self.skips("sky") {
