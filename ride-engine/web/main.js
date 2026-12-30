@@ -2,6 +2,7 @@ import init, { RideEngine } from "./pkg/ride_web.js";
 
 // ?recording=<url of a .zwl.gz>&webgl=1 (force the WebGL2 fallback)&orbit=1 (drag to look round the rider)
 // &assets=<url of world/assets, default assets/> (assets=0: the app's own models)
+// &ride=1 rides the recording's route once it has streamed in (ride/ride.js has the ride's own parameters)
 const params = new URLSearchParams(location.search);
 const status = document.getElementById("status");
 const canvas = document.getElementById("view");
@@ -22,12 +23,14 @@ const backend = engine.backend() === "Gl" ? "WebGL2" : engine.backend() === "Bro
 window.engine = engine;
 window.step = "running";
 
-let frames = 0, last = performance.now(), fps = 0, previous = 0;
+let frames = 0, last = performance.now(), fps = 0, previous = 0, ride = null;
+if (params.has("ride")) document.body.classList.add("riding");
 function frame(now) {
   const interval = previous ? now - previous : 0;
   previous = now;
   frames++;
   if (now - last > 1000) { fps = frames * 1000 / (now - last); frames = 0; last = now; }
+  if (ride) ride.frame(interval, now);
   try { engine.render(interval); } catch (e) { console.warn(e); }
   status.textContent = `${backend} · ${engine.tiles()} tiles · ${fps.toFixed(0)} fps · ${Math.round(engine.render_scale() * 100)}%`;
   requestAnimationFrame(frame);
@@ -82,5 +85,9 @@ for (;;) {
   fed += value.length;
 }
 if (window.orbitApply) window.orbitApply();
+if (params.has("ride")) {
+  const { startRide } = await import("./ride/ride.js");
+  ride = await startRide(engine, params);
+}
 document.title = `Ride engine · ${backend} · ready`;
 console.log(`fed ${(fed / 1e6).toFixed(0)} MB on ${backend}`);

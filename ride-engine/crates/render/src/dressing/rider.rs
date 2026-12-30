@@ -332,11 +332,20 @@ pub fn dress(
 
 impl DressedRider {
     /// Poses the body for this frame: `pieces` are the app's transforms, swung here under a standing rider.
-    pub fn pose(&mut self, queue: &wgpu::Queue, pieces: &mut [Mat4], standing: f32, sprint: f32) {
+    /// `headless` folds the head away, as Zephyr World draws your body for the rider's-eye camera.
+    pub fn pose(&mut self, queue: &wgpu::Queue, pieces: &mut [Mat4], standing: f32, sprint: f32, headless: bool) {
         if pieces.is_empty() {
             return;
         }
         self.pose.pose(&mut self.skeleton, pieces, standing, sprint);
+        // The neck folds too, as Zephyr World's first-person copy has neither; the head goes with it.
+        if headless {
+            let neck = self.skeleton.find("neck_01");
+            if neck != 0 {
+                let at = self.skeleton.global_pose(neck);
+                self.skeleton.set_global_pose(neck, at * Mat4::from_scale(glam::Vec3::splat(1e-3)));
+            }
+        }
         let skeleton_world = pieces[0] * self.pose.unsize;
         self.centre = skeleton_world.transform_point3(glam::Vec3::new(0.0, 0.8, 0.0));
         queue.write_buffer(&self.joints, 0, bytemuck::cast_slice(&self.skeleton.joints(skeleton_world)));

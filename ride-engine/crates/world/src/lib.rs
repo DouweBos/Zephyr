@@ -22,6 +22,7 @@ pub mod road_fit;
 pub mod road_follow;
 pub mod route;
 pub mod route_library;
+pub mod route_ride;
 pub mod segments;
 pub mod shaper;
 pub mod shapes;

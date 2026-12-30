@@ -12,7 +12,7 @@ impl Route {
     pub fn climb_kilometre(&self, distance_m: f64) -> Option<ClimbKilometre> {
         let d = self.wrap(distance_m);
         let climb = self.segments.iter().find(|s| s.segment.kind == SegmentKind::Climb && d >= s.start_m && d < s.end_m)?;
-        ClimbKilometre::boards(climb.start_m, climb.end_m, |m| self.position(m).2).into_iter().rev().find(|k| k.start_m <= d)
+        ClimbKilometre::boards(climb.start_m, climb.end_m, |m| self.position(m).elevation_m).into_iter().rev().find(|k| k.start_m <= d)
     }
 }
 

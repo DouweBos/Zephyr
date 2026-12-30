@@ -52,7 +52,8 @@ pub struct Junction {
     pub elevation_m: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RoadSample {
     pub x: f64,
     pub y: f64,
@@ -136,7 +137,7 @@ impl Road {
 }
 
 /// One way along a road.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Traversal {
     pub road: usize,
     pub forward: bool,
