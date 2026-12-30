@@ -43,6 +43,8 @@ pub struct Asset {
     pub animations: Vec<String>,
     pub replaces: Option<String>,
     pub afloat: bool,
+    /// How far its foundations reach below ground by design (its sidecar's), metres.
+    pub foundation: f64,
 }
 
 #[derive(Default)]
@@ -81,6 +83,7 @@ struct Sidecar {
     name: Option<String>,
     replaces: Option<String>,
     afloat: Option<bool>,
+    foundation: Option<f64>,
     levels: BTreeMap<String, String>,
     variants: BTreeMap<String, String>,
 }
@@ -94,7 +97,14 @@ fn sidecar(path: &Path) -> Option<Sidecar> {
             .map(|m| m.iter().filter_map(|(a, b)| b.as_str().map(|b| (a.clone(), b.to_string()))).collect())
             .unwrap_or_default()
     };
-    Some(Sidecar { name: s("name"), replaces: s("replaces"), afloat: v.get("afloat").and_then(|b| b.as_bool()), levels: map("levels"), variants: map("variants") })
+    Some(Sidecar {
+        name: s("name"),
+        replaces: s("replaces"),
+        afloat: v.get("afloat").and_then(|b| b.as_bool()),
+        foundation: v.get("foundation").and_then(|f| f.as_f64()),
+        levels: map("levels"),
+        variants: map("variants"),
+    })
 }
 
 impl Catalog {
@@ -210,6 +220,7 @@ impl Catalog {
                 variants = v;
             }
             let afloat = side.as_ref().and_then(|s| s.afloat).unwrap_or(["boat", "yacht"].iter().any(|b| stem.contains(b)));
+            let foundation = side.as_ref().and_then(|s| s.foundation).unwrap_or(0.0);
             self.assets.push(Asset {
                 id: format!("{category}/{stem}"),
                 name: side.as_ref().and_then(|s| s.name.clone()).unwrap_or(stem.clone()),
@@ -219,6 +230,7 @@ impl Catalog {
                 animations,
                 replaces: side.and_then(|s| s.replaces),
                 afloat,
+                foundation,
             });
         }
     }

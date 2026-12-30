@@ -27,6 +27,10 @@ pub fn landmark(pick: &Pick, doc: &Json) -> R<usize> {
     find(pick, list(doc, "landmarks"), "landmark")
 }
 
+pub fn ridge(pick: &Pick, doc: &Json) -> R<usize> {
+    find(pick, list(doc, "ridges"), "ridge")
+}
+
 fn find(pick: &Pick, list: &[Json], what: &str) -> R<usize> {
     match pick {
         Pick::Index(i) => {
@@ -99,6 +103,36 @@ pub fn polygon_point(index: i64, i: usize, doc: &Json, inserting: bool) -> R<()>
         return Err(format!("the region has {count} corners; {index} isn't one"));
     }
     Ok(())
+}
+
+/// How the land meets the sea, as `AeoliaDesign.CoastKind` names them.
+pub const COAST_KINDS: [&str; 5] = ["beach", "cliff", "dyke", "dune", "flat"];
+
+/// The coast stays a closed shape round the island.
+pub const MINIMUM_COAST: usize = 8;
+
+pub fn coast_point(index: i64, doc: &Json, inserting: bool) -> R<()> {
+    let count = list(doc, "coast").len() as i64;
+    if index < 0 || index >= count + inserting as i64 {
+        let before = if inserting { " to insert before" } else { "" };
+        return Err(format!("the coast has {count} points (0 to {}); {index} isn't one{before}", count - 1));
+    }
+    Ok(())
+}
+
+/// `[x, y, kind]`, or `[x, y, "cliff", height]`: only a cliff keeps a height.
+pub fn coast_row(x: f64, y: f64, kind: &str, height: Option<f64>) -> R<Json> {
+    if !COAST_KINDS.contains(&kind) {
+        return Err(format!("a coast point is {}", COAST_KINDS.join(", ")));
+    }
+    let mut row = vec![Json::num(x), Json::num(y), Json::str(kind)];
+    if kind == "cliff" {
+        match height {
+            Some(h) if h.is_finite() && h > 0.0 => row.push(Json::num(h)),
+            _ => return Err("a cliff needs its height above the sea, metres".into()),
+        }
+    }
+    Ok(Json::array(row))
 }
 
 pub fn append(value: Json, key: &str, doc: &mut Json) -> R<()> {

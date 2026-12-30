@@ -2,6 +2,7 @@
 use crate::assets::{ANGLES, CATEGORIES, LEVEL_VIEWS, TIMES, WEATHERS};
 use crate::commands::{Command, Kind, Param, Shape::*, command, one_of, p, req};
 use crate::editor::PLACEABLE_LANDMARKS;
+use crate::lookup::COAST_KINDS;
 use world::design::{Biome, BridgeKind, TownKind};
 use world::road::RoadClass;
 
@@ -151,6 +152,30 @@ fn edits() -> Vec<Command> {
             p("name", String, "The bridge's name."),
             p("footElevation", NullableNumber, "The foot's height, metres; null keeps the climb's real heights."),
         ]),
+        command("move-coast-point", E, "Drag a point of the coast; the land grows or shrinks with it.", vec![
+            req("index", Integer, "The point's index round the coast, from 0 (see coast)."),
+            req("x", Number, "New km east."), req("y", Number, "New km north."),
+        ]),
+        command("insert-coast-point", E, "Add a point to the coast before index (index = count appends).", vec![
+            req("index", Integer, "Where round the coast, from 0."),
+            req("x", Number, "km east."), req("y", Number, "km north."),
+            req("kind", one_of(&COAST_KINDS), "How the land meets the sea from here: beach, cliff, dyke, dune or flat (harbour fronts)."),
+            p("height", Number, "A cliff's height above the sea, metres (cliffs only)."),
+        ]),
+        command("remove-coast-point", E, "Remove a point from the coast (it keeps eight).", vec![
+            req("index", Integer, "The point's index."),
+        ]),
+        command("set-coast-point", E, "Change how the land meets the sea at a coast point: its kind or cliff height.", vec![
+            req("index", Integer, "The point's index."),
+            p("kind", one_of(&COAST_KINDS), "beach, cliff, dyke, dune or flat."),
+            p("height", Number, "A cliff's height above the sea, metres."),
+        ]),
+        command("add-ridge", E, "Raise a ridge or knoll: the ground rises to its crest line and falls away on its flanks.", vec![
+            req("name", String, "Its name."),
+            req("line", Path, "Its crest, [[x, y, crest m], …] km and metres; one point makes a knoll."),
+            req("slope", Number, "How steeply its flanks fall, metres a km (Beacon Hill's knoll 150, the Vent ridge 500)."),
+        ]),
+        command("remove-ridge", E, "Remove a ridge or knoll.", vec![req("ridge", Pick, "Its index or unique name.")]),
     ]
 }
 
@@ -169,6 +194,7 @@ fn queries() -> Vec<Command> {
             p("road", String, "A road's name."), p("route", String, "Or a route's id."),
             p("step", Number, "Metres between points (100 if unset)."),
         ]),
+        command("coast", Q, "The coast's points in order round the island: index, [x, y] km, kind and cliff height.", vec![]),
         command("validate", Q, "Check the design: roads joined and rideable, routes resolving, climbs intact, landmarks clear.", vec![]),
         command("diff", Q, "The lines of aeolia.json the edits changed, as a unified diff against the design as opened.", vec![]),
         command("render", Q, "Draw the design (relief, land cover, water, roads, junctions, landmarks) as a PNG; MCP returns the image.", vec![

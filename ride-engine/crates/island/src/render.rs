@@ -138,7 +138,7 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
 fn road_style(c: RoadClass) -> (Rgba, f64) {
     match c {
         RoadClass::Boulevard => ([0.25, 0.25, 0.27, 1.0], 2.4),
-        RoadClass::Country => ([0.35, 0.33, 0.30, 1.0], 2.0),
+        RoadClass::Country | RoadClass::Polder => ([0.35, 0.33, 0.30, 1.0], 2.0),
         RoadClass::Lane => ([0.40, 0.30, 0.18, 1.0], 1.4),
         RoadClass::Pass => ([0.55, 0.24, 0.16, 1.0], 2.0),
         RoadClass::Coast => ([0.20, 0.30, 0.45, 1.0], 2.0),

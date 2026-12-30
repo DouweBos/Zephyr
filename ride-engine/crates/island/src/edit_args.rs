@@ -32,6 +32,12 @@ impl Edit {
             MoveLandmark { .. } => "move-landmark",
             RemoveLandmark { .. } => "remove-landmark",
             SetBridge { .. } => "set-bridge",
+            MoveCoastPoint { .. } => "move-coast-point",
+            InsertCoastPoint { .. } => "insert-coast-point",
+            RemoveCoastPoint { .. } => "remove-coast-point",
+            SetCoastPoint { .. } => "set-coast-point",
+            AddRidge { .. } => "add-ridge",
+            RemoveRidge { .. } => "remove-ridge",
         }
     }
 
@@ -198,6 +204,30 @@ impl Edit {
                     put("footElevation", Some(num(e).unwrap_or_else(Json::null)));
                 }
             }
+            MoveCoastPoint { index, x, y } => {
+                put("index", i(*index));
+                put("x", n(*x));
+                put("y", n(*y));
+            }
+            InsertCoastPoint { index, x, y, kind, height } => {
+                put("index", i(*index));
+                put("x", n(*x));
+                put("y", n(*y));
+                put("kind", s(kind));
+                put("height", num(*height));
+            }
+            RemoveCoastPoint { index } => put("index", i(*index)),
+            SetCoastPoint { index, kind, height } => {
+                put("index", i(*index));
+                put("kind", str(kind));
+                put("height", num(*height));
+            }
+            AddRidge { name, line, slope } => {
+                put("name", s(name));
+                put("line", points(line));
+                put("slope", n(*slope));
+            }
+            RemoveRidge { pick: p } => put("ridge", pick(p)),
         }
         o
     }

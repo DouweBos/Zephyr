@@ -85,6 +85,14 @@ pub enum Edit {
     MoveLandmark { pick: Pick, spot: Spot, heading: Option<f64> },
     RemoveLandmark { pick: Pick },
     SetBridge { island: String, settings: BridgeSettings },
+    MoveCoastPoint { index: i64, x: f64, y: f64 },
+    InsertCoastPoint { index: i64, x: f64, y: f64, kind: String, height: Option<f64> },
+    RemoveCoastPoint { index: i64 },
+    /// None leaves the kind or height as it is; a height only counts on a cliff.
+    SetCoastPoint { index: i64, kind: Option<String>, height: Option<f64> },
+    /// A crest line `[[x, y, crest m], …]` the ground rises to, falling `slope` metres a km on its flanks; one point is a knoll.
+    AddRidge { name: String, line: Vec<Vec<f64>>, slope: f64 },
+    RemoveRidge { pick: Pick },
 }
 
 /// Reads arguments, naming what's missing or the wrong shape.
@@ -310,6 +318,20 @@ impl Edit {
                 }
                 SetBridge { island: a.string("island")?, settings: s }
             }
+            "move-coast-point" => MoveCoastPoint { index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? },
+            "insert-coast-point" => InsertCoastPoint {
+                index: a.integer("index")?,
+                x: a.number("x")?,
+                y: a.number("y")?,
+                kind: a.string("kind")?,
+                height: a.opt_number("height")?,
+            },
+            "remove-coast-point" => RemoveCoastPoint { index: a.integer("index")? },
+            "set-coast-point" => {
+                SetCoastPoint { index: a.integer("index")?, kind: a.opt_string("kind")?, height: a.opt_number("height")? }
+            }
+            "add-ridge" => AddRidge { name: a.string("name")?, line: a.points("line", true)?, slope: a.number("slope")? },
+            "remove-ridge" => RemoveRidge { pick: a.pick("ridge")? },
             _ => return Err(format!("no edit called {command}")),
         })
     }

@@ -98,7 +98,7 @@ fn placement(asset: &Asset, near: &Level, budget: &Budget) -> Vec<Finding> {
         return out;
     }
     let tolerance = 0.05f64.max(size[1] * GROUND_TOLERANCE);
-    if !asset.afloat && (near.min[1] > tolerance || near.min[1] < -(tolerance + budget.sink)) {
+    if !asset.afloat && (near.min[1] > tolerance || near.min[1] < -(tolerance + budget.sink.max(asset.foundation))) {
         add(true, "pivot-off-ground", format!("its base is {} m from its pivot; models stand on y = 0", format(near.min[1])));
     }
     let centre = ((near.min[0] + near.max[0]) / 2.0, (near.min[2] + near.max[2]) / 2.0);

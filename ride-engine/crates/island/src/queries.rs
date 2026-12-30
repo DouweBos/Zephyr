@@ -14,6 +14,7 @@ pub fn run(command: &str, args: &Json, editor: &Editor) -> R<Json> {
         "routes" => routes(editor),
         "profile" => profile(args, editor),
         "validate" => Ok(validate(editor)),
+        "coast" => coast(editor),
         _ => Err(format!("no query called {command}")),
     }
 }
@@ -41,6 +42,26 @@ pub fn issues(list: &[Issue]) -> Json {
             })
             .collect(),
     )
+}
+
+fn coast(editor: &Editor) -> R<Json> {
+    use world::design::CoastKind::*;
+    let d = decode(&editor.document)?;
+    let points = d.coast.iter().enumerate().map(|(k, c)| {
+        let kind = match c.kind {
+            Beach => "beach",
+            Cliff => "cliff",
+            Dyke => "dyke",
+            Dune => "dune",
+            Flat => "flat",
+        };
+        let mut o = Json::object(vec![("index", n(k)), ("point", Json::numbers(&[c.x, c.y])), ("kind", Json::str(kind))]);
+        if c.kind == Cliff {
+            o.put("height", Json::num(c.height));
+        }
+        o
+    });
+    Ok(Json::array(points.collect()))
 }
 
 pub fn validate(editor: &Editor) -> Json {
