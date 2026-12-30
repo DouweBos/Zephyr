@@ -113,7 +113,6 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
   - When to remove Godot: Release builds still bundle the Zephyr World export (about 43 MB of engine assets as well).
   - The engine renders on the main thread, from the display link. Fine at 6–9 ms a frame on this Mac; a render thread would keep the UI smoother on slower Macs.
   - Gallery stills ignore the rider's own head being hidden in first person.
-  - `ci.yml` doesn't run `cargo test` yet; the release workflow installs Rust only to build it.
   - The app still builds the world in Swift and streams it to Rust. Should the Rust `world`/`meshes` crates (byte-identical ports) take over and the Swift builders go? The same question for routes: the Mac sends route JSON without the drawn curve's track and room, so the engine falls back to chords for them.
 - [ ] Ride engine looks: night, rain and dusk now match Zephyr World closely (rider lights, wet road reflections, hazy dusk). Rain grass and road are still a bit darker than Godot's. Thatch, door, shutter and lantern colours on the modelled buildings are approximations.
 - [ ] Island editor app: `cd ride-engine && web/build.sh && cargo run --release -p island -- serve --open` opens a browser editor with Map (edit the design), World (the modelled island in the Rust engine, ride a route, whole-island view) and Models (every model and model file with its levels and checks). Should it also open as a window in the Mac app? Model files show their glTF colours, not Zephyr World's foliage shaders; spectators show in bind pose.
