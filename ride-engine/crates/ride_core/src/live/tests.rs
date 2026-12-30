@@ -137,3 +137,32 @@ fn the_group_is_drawn_in_formation_from_the_first_frame_and_never_slides_into_it
         assert!((b.distance - you).abs() < 15.0 && b.speed > ride.session.speed * 0.8, "{} left behind", b.name);
     }
 }
+
+#[test]
+fn a_riders_moves_across_the_road_are_drawn_smoothly_between_ticks() {
+    let mut ride = LiveRide::new(route(), RideOptions { start_m: 600.0, ..Default::default() }, &[1.0; 16]);
+    ride.manual = Some((230.0, 88.0));
+    let dt = 1.0 / 144.0;
+    let mut last: Vec<Option<(i64, f64)>> = vec![None; 16];
+    let (mut moved, mut worst) = (0.0f64, 0.0f64);
+    for _ in 0..(144 * 40) {
+        ride.tick(dt);
+        let frame = ride.frame(dt as f32, &flat);
+        for k in 1..frame.riders.len() {
+            let Some(bot) = ride.session.group.drawn().get(k - 1).copied().filter(|b| b.is_on_road && b.role == sim::group::Role::Group) else {
+                last[k] = None;
+                continue;
+            };
+            let x = drawn_across(&ride, &frame, k);
+            if let Some((id, was)) = last[k].filter(|l| l.0 == bot.id) {
+                let _ = id;
+                worst = worst.max((x - was).abs());
+                moved += (x - was).abs();
+            }
+            last[k] = Some((bot.id, x));
+        }
+    }
+    // Lanes change at most 1.2 m/s: about 8 mm a frame at 144 Hz, where a 20 Hz step would be 60 mm.
+    assert!(moved > 1.0, "the group moved across {moved} m in all");
+    assert!(worst < 0.02, "a rider stepped {worst} m across in one frame");
+}

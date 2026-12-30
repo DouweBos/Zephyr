@@ -1,7 +1,8 @@
 //! A rider's drawn distance from frame to frame. The sim moves at 20 Hz and corrects riders now and then (a bot
 //! dropped back off a wheel, moved up onto one), so carrying its distance on by speed between ticks inched a rider
 //! forward and snapped them back at the next tick. Drawn a tick behind instead, between the sim's last two
-//! distances, a rider moves exactly as the sim did, spread smoothly over the tick.
+//! distances, a rider moves exactly as the sim did, spread smoothly over the tick. Their lane glides the same way,
+//! so a move across the road is smooth rather than stepping at 20 Hz.
 
 /// A jump this big (a rejoin, a new rider in the slot) is taken at once.
 pub const SNAP_M: f64 = 5.0;
