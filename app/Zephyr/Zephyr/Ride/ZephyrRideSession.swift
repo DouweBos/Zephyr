@@ -84,6 +84,9 @@ final class ZephyrRideSession {
     @ObservationIgnored let profile: AthleteProfile
     @ObservationIgnored let engine: EngineRide
     @ObservationIgnored private var ticker: Task<Void, Never>?
+    /// When the world's refresh last ran the ride, and the real time it has run since the HUD last read it.
+    @ObservationIgnored private var framedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var unshown = 0.0
     @ObservationIgnored private var revision = -1
     var announcement: RideAnnouncement?
     @ObservationIgnored var progressWatch: RideProgressWatch?
@@ -225,12 +228,14 @@ final class ZephyrRideSession {
     }
 
     /// 20 Hz on the main actor, from the moment the ride exists: the engine waits for the world and the gun itself.
+    /// It stands by while the world's display refresh runs the ride (`advanceFrame`).
     private func startTicking() {
         let dt = 1 / Self.tickRate
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(Int(1000 / Self.tickRate)))
                 guard let self else { return }
+                if let framed = self.framedAt, framed.duration(to: .now) < .milliseconds(250) { continue }
                 self.tick(dt: dt * Double(self.timeScale))
             }
         }
@@ -239,10 +244,32 @@ final class ZephyrRideSession {
     /// The engine `dt` ride seconds on with the trainer's readings; then the trainer told, and the ride shown.
     func tick(dt: Double) {
         guard phase != .finished else { return }
+        run(dt: dt)
+        show()
+    }
+
+    /// The world's display refresh: the ride `dt` real seconds on, so each frame draws the sim where it is between its
+    /// ticks; the HUD's numbers still read at the ticker's rate.
+    func advanceFrame(dt: Double) {
+        guard phase != .finished else { return }
+        framedAt = .now
+        let dt = dt * Double(timeScale)
+        run(dt: dt)
+        unshown += dt / Double(timeScale)
+        if unshown >= 1 / Self.tickRate {
+            unshown = 0
+            show()
+        }
+    }
+
+    private func run(dt: Double) {
         // The hour and weather move only while riding, as the ride's clock does.
         if phase == .riding, !isPaused { conditions.step(dt: dt) }
         engine.advance(dt: dt, link: trainer.link, trainerNow: trainer.linkNow, unix: Date.now.timeIntervalSince1970)
         trainer.linkAdvanced()
+    }
+
+    private func show() {
         growRoad()
         sync()
     }

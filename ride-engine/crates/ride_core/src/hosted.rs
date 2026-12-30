@@ -37,7 +37,7 @@ impl Engine {
         let height = |x: f32, z: f32| ground.sample(x, z).map_or(f32::NEG_INFINITY, |s| s.height);
         let poser = self.poser.as_mut().expect("posed");
         poser.set_camera(mode);
-        let frame = poser.frame(&host.session, host.since_tick, watched, dt, &height);
+        let frame = poser.frame(&host.session, host.clock(), host.since_tick, watched, dt, &height);
         self.scene.apply(&self.device, &self.queue, zwl::Message::Frame(frame));
         self.framed = true;
     }

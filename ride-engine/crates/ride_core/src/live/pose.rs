@@ -38,8 +38,8 @@ pub struct Poser {
     pub shot: Option<Shot>,
     pub subject: Option<StillSubject>,
     watched: Option<i64>,
-    /// The last frame's time into the sim's tick, to tell when it has ticked.
-    since_tick: Option<f64>,
+    /// The sim's clock at the last frame, to tell when it has ticked.
+    clock: Option<f64>,
 }
 
 /// Where the subject of the last frame stood, for a still taken from it.
@@ -63,7 +63,7 @@ impl Poser {
                 glide: Glide::default(),
             })
             .collect();
-        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, since_tick: None }
+        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None }
     }
 
     /// A new frame size for a rider (a pace partner re-dressed), keeping their stroke.
@@ -83,13 +83,14 @@ impl Poser {
     }
 
     /// Poses everyone `dt` after the last frame, each drawn between their distances at the sim's last two ticks,
-    /// `since_tick` into the next, so the world glides; the camera on you or on the bot `watching`.
-    pub fn frame(&mut self, s: &RideSession, since_tick: f64, watching: Option<i64>, dt: f32, ground: Ground) -> zwl::Frame {
+    /// `since_tick` into the next, so the world glides; the camera on you or on the bot `watching`. `clock` is the
+    /// sim's (its ticks' seconds): the ride must be advanced by each frame's time for `since_tick` to glide.
+    pub fn frame(&mut self, s: &RideSession, clock: f64, since_tick: f64, watching: Option<i64>, dt: f32, ground: Ground) -> zwl::Frame {
         let route = &s.route;
         let paused = s.is_paused;
         let step = 1.0 / sim::ride::TICK_RATE;
-        let ticked = self.since_tick.is_none_or(|was| since_tick < was + dt as f64 - 1e-6);
-        self.since_tick = Some(since_tick);
+        let ticked = self.clock != Some(clock);
+        self.clock = Some(clock);
         let into = since_tick / step;
         let you_rider = s.group.you();
         let distance = self.you.glide.step(you_rider.id, s.distance, into, ticked, s.speed > 0.0 && !paused);

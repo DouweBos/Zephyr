@@ -24,6 +24,8 @@ mod camera_tests;
 mod posture_tests;
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod smooth_tests;
 
 use camera::{CameraMode, Ground};
 use pose::Poser;
@@ -138,7 +140,7 @@ impl LiveRide {
 
     /// Poses everyone and the camera for a frame `dt` after the last, as WorldLink's frame message carries them.
     pub fn frame(&mut self, dt: f32, ground: Ground) -> zwl::Frame {
-        self.poser.frame(&self.session, self.since_tick, None, dt, ground)
+        self.poser.frame(&self.session, self.clock, self.since_tick, None, dt, ground)
     }
 
     /// The numbers the HUD shows.

@@ -38,7 +38,7 @@ final class RustWorld {
     private var progress: Float = 0
     private var isReady = false
     private var failures = 0
-    private var timing = (frames: 0, renderMs: 0.0, intervalMs: 0.0)
+    private var timing = (frames: 0, renderMs: 0.0, intervalMs: 0.0, late: 0, worstMs: 0.0)
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "RustWorld")
 
     /// Ready once the tiles round the camera are in, or after this long whatever has come.
@@ -176,14 +176,19 @@ final class RustWorld {
         }
     }
 
-    /// Every 600 frames, the mean time in the engine's render call and between frames, for measuring the world.
+    /// Every 600 frames, the mean time in the engine's render call and between frames, how many frames came over 20 ms
+    /// after the last (a refresh missed at 60 Hz) and the longest gap, for measuring the world.
     private func logTiming(render: Double, interval: Double) {
-        timing = (timing.frames + 1, timing.renderMs + render, timing.intervalMs + interval)
+        timing.frames += 1
+        timing.renderMs += render
+        timing.intervalMs += interval
+        timing.late += interval > 20 ? 1 : 0
+        timing.worstMs = max(timing.worstMs, interval)
         guard timing.frames == 600 else { return }
-        let (r, i) = (timing.renderMs / 600, timing.intervalMs / 600)
-        let line = String(format: "%.2f ms in render, %.2f ms apart", r, i)
+        let line = String(format: "%.2f ms in render, %.2f ms apart, %d over 20 ms, longest %.1f ms", timing.renderMs / 600,
+                          timing.intervalMs / 600, timing.late, timing.worstMs)
         log.debug("Frames: \(line, privacy: .public)")
-        timing = (0, 0, 0)
+        timing = (0, 0, 0, 0, 0)
     }
 
     /// A gallery still of `moment`, drawn offscreen through the engine from the camera the moment calls for.
