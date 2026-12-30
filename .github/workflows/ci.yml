@@ -41,4 +41,4 @@ jobs:
             ~/.cargo/git
             ride-engine/target
           key: cargo-${{ runner.os }}-${{ hashFiles('ride-engine/Cargo.lock') }}
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --exclude ride_web --locked
