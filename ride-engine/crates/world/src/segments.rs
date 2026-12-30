@@ -115,15 +115,17 @@ const fn plan(id: &'static str, name: &'static str, kind: SegmentKind, road: &'s
 }
 
 use SegmentKind::{Climb as C, Sector as X, Sprint as S};
-pub const PLANS: [Plan; 16] = [
+pub const PLANS: [Plan; 18] = [
     plan("havenmouth-sprint", "Havenmouth Sprint", S, "The Promenade", 0.515, 0.76, false),
     plan("mills-sprint", "Mills Sprint", S, "Mill Dyke", 0.657, 0.71, true),
     plan("saltpans-sprint", "Saltpans Sprint", S, "Sluice Road", 0.235, 0.28, false),
     plan("north-bay-sprint", "North Bay Sprint", S, "Dune Road", 0.738, 0.765, false),
+    plan("westgate-sprint", "Westgate Sprint", S, "Westgate Road", 0.85, 0.905, true),
     plan("cobblers-wall", "Cobbler's Wall", C, "Cobbler's Wall", 0.33, 0.53, false),
     plan("chapel-wall", "Chapel Wall", C, "Chapel Wall", 0.6, 0.96, false),
     plan("fort-street", "Fort Street", C, "Fort Street", 0.02, 0.4, false),
     plan("beacon-hill", "Beacon Hill", C, "Beacon Road", 0.5, 0.98, false),
+    plan("isle-hill", "Isle Hill", C, "Isle Hill", 0.09, 0.42, false),
     plan("col-du-vent-south", "Col du Vent, south side", C, "Col du Vent, south side", 0.01, 0.99, false),
     plan("col-du-vent-north", "Col du Vent, north side", C, "Col du Vent, north side", 0.996, 0.004, false),
     plan("col-du-vent-east", "Col du Vent, east side", C, "Col du Vent, east side", 0.99, 0.01, false),

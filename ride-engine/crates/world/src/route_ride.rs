@@ -5,6 +5,7 @@ use crate::road::ROAD_HALF_WIDTH;
 use crate::route::{self, Climb, Route, RoutePoint};
 use crate::segments::{RouteSegment, SegmentKind};
 use crate::surface::{RoadSurface, SurfaceStretch};
+use crate::swift::{smax, smin};
 
 impl Route {
     pub const SPACING: f64 = route::SPACING;
@@ -71,15 +72,26 @@ impl Route {
         self.stretch(distance_m).map(|s| s.surface).unwrap_or_default()
     }
 
-    /// Half the road's width, eased over 40 m either side of a change so the road narrows rather than steps.
+    /// Half the road's width, averaged over 40 m either side so the road narrows rather than steps, and the riders'
+    /// lanes move across smoothly with it.
     pub fn half_width(&self, distance_m: f64) -> f64 {
-        let step = Self::WIDTH_EASE_M / 2.0;
-        let mut total = 0.0;
-        for k in 0..5 {
-            let side = -Self::WIDTH_EASE_M + k as f64 * step;
-            total += self.stretch(distance_m + side).map(|s| s.half_width).unwrap_or(ROAD_HALF_WIDTH);
+        let (from, to) = (distance_m - Self::WIDTH_EASE_M, distance_m + Self::WIDTH_EASE_M);
+        let (mut d, mut total) = (from, 0.0);
+        while d < to - 1e-9 {
+            let here = self.stretch(d);
+            // To the end of this stretch, or the next metre where none is laid.
+            let mut end = here.map(|s| d + (self.wrap_end(s, d) - d)).unwrap_or(d + 1.0);
+            end = smin(to, smax(end, d + 1e-3));
+            total += here.map(|s| s.half_width).unwrap_or(ROAD_HALF_WIDTH) * (end - d);
+            d = end;
         }
-        total / 5.0
+        total / (to - from)
+    }
+
+    /// Where `stretch` (holding `d`) ends, in the same lap's metres as `d`.
+    fn wrap_end(&self, stretch: &SurfaceStretch, d: f64) -> f64 {
+        let local = self.wrap(d);
+        d + smax(1e-3, stretch.end_m - local)
     }
 
     /// How far the riders' lanes move towards the centre line on a road narrower than a main road.

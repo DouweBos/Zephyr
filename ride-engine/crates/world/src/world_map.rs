@@ -1,6 +1,7 @@
 //! Aeolia: the island's ground, roads and junctions, with the classic climbs' and imported routes' islands moored
 //! off it (ZephyrKit `WorldMap`, `HarbourBasins`).
 
+use crate::road_curve;
 use crate::banks::RoadBanks;
 use crate::climb_data::ClimbData;
 use crate::climb_island::{self, ClimbIsland};
@@ -52,12 +53,14 @@ pub struct RoadHit {
     pub surface: RoadSurface,
     pub bridge: bool,
     pub along_m: f64,
+    /// How much further out the verge begins here for a fietspad beside the road (a polder road's right side).
+    pub path_verge_m: f64,
 }
 
 impl RoadHit {
     /// Distance from the centre line as it would be beside a main road with the same verge.
     pub fn roadside_m(&self) -> f64 {
-        self.distance_m - self.surface.verge_m(self.half_width) + RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)
+        self.distance_m - self.surface.verge_m(self.half_width) - self.path_verge_m + RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)
     }
 }
 
@@ -134,16 +137,18 @@ impl WorldMap {
             if distance < best.as_ref().map(|h| h.distance_m).unwrap_or(REACH_M) {
                 let along = (s as f64 + t) * SPACING;
                 let road = &self.roads[r];
+                let side = if ex * (y - a.y) - ey * (x - a.x) < 0.0 { 1.0 } else { -1.0 };
                 best = Some(RoadHit {
                     distance_m: distance,
                     elevation_m: a.elevation_m + (b.elevation_m - a.elevation_m) * t,
-                    side: if ex * (y - a.y) - ey * (x - a.x) < 0.0 { 1.0 } else { -1.0 },
+                    side,
                     heading: ey.atan2(ex),
                     road: r,
                     half_width: road.half_width_at(along),
                     surface: road.surface_at(along),
                     bridge: road.is_bridge(along),
                     along_m: along,
+                    path_verge_m: road.path_verge_m(along, side),
                 });
             }
         }
@@ -282,14 +287,19 @@ impl WorldMap {
         }
     }
 
-    /// A ride along these roads in order, as a route.
+    /// A ride along these roads in order, as a route, along the curve each road is drawn on.
     pub fn route(&self, id: &str, name: &str, style: RouteStyle, traversals: &[Traversal], is_loop: bool) -> Route {
         let (mut samples, mut laid, mut joins): (Vec<RoadSample>, Vec<SurfaceStretch>, Vec<f64>) = (vec![], vec![], vec![]);
+        let mut road_m = 0.0;
         for &t in traversals {
-            let next = self.samples(t);
-            let offset = (samples.len() as f64 - 1.0).max(0.0) * SPACING;
-            joins.push(offset);
             let road = &self.roads[t.road];
+            let mut next = road_curve::dense(&road.samples, road_curve::ROUTE_STEPS);
+            if !t.forward {
+                next.reverse();
+            }
+            let offset = road_m;
+            road_m += road.length_m();
+            joins.push(offset);
             for s in &road.surfaces {
                 let a = if t.forward { s.start_m } else { road.length_m() - s.end_m };
                 let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
@@ -302,15 +312,48 @@ impl WorldMap {
             }
         }
         let mut route = Route::new(id, name, style, &samples, is_loop);
-        let scale = route.length_m() / smax(1.0, (samples.len() as f64 - 1.0) * SPACING);
+        // Road metres to route metres: along the curve, which runs longer than the chords round bends; a loop's points
+        // are then spread evenly round it. Each dense sample is one road metre on.
+        let mut arc = Vec::with_capacity(samples.len());
+        arc.push(0.0);
+        for w in samples.windows(2) {
+            arc.push(arc[arc.len() - 1] + (w[1].x - w[0].x).hypot(w[1].y - w[0].y));
+        }
+        let length = route.length_m();
+        let even = if is_loop { length / smax(1.0, arc[arc.len() - 1]) } else { 1.0 };
+        let per_step = SPACING / road_curve::ROUTE_STEPS as f64;
+        let scale = |m: f64| -> f64 {
+            let u = smin((arc.len() - 1) as f64, smax(0.0, m / per_step));
+            let i = (arc.len() as i64 - 2).min((u as i64).max(0));
+            if arc.len() <= 1 {
+                return 0.0;
+            }
+            let i = i as usize;
+            smin(length, (arc[i] + (arc[i + 1] - arc[i]) * (u - i as f64)) * even)
+        };
         laid.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
         let scaled: Vec<SurfaceStretch> =
-            laid.into_iter().map(|s| SurfaceStretch { start_m: s.start_m * scale, end_m: s.end_m * scale, ..s }).collect();
-        route.surfaces = cover(&scaled, route.length_m(), ROAD_HALF_WIDTH);
-        route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|j| j * scale).collect();
+            laid.into_iter().map(|s| SurfaceStretch { start_m: scale(s.start_m), end_m: scale(s.end_m), ..s }).collect();
+        route.surfaces = cover(&scaled, length, ROAD_HALF_WIDTH);
+        route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|&j| scale(j)).collect();
+        // Where the route rides back down the road it came up: a dead end's turnaround.
+        let n = traversals.len();
+        route.turnarounds_m = (0..n)
+            .filter_map(|k| {
+                if !((k > 0 || is_loop) && n > 1) {
+                    return None;
+                }
+                let (before, after) = (traversals[(k + n - 1) % n], traversals[k]);
+                (before.road == after.road && before.forward != after.forward).then(|| scale(joins[k]))
+            })
+            .collect();
+        let mut ridden: Vec<usize> = traversals.iter().map(|t| t.road).collect();
+        ridden.sort_unstable();
+        ridden.dedup();
+        route.measure_room(&road_curve::PavedRoads::new(&ridden.iter().map(|&r| &self.roads[r]).collect::<Vec<_>>()));
         let mut segs: Vec<RouteSegment> = segments::along(&self.segments, &self.roads, traversals)
             .into_iter()
-            .map(|s| RouteSegment { start_m: s.start_m * scale, end_m: s.end_m * scale, segment: s.segment })
+            .map(|s| RouteSegment { start_m: scale(s.start_m), end_m: scale(s.end_m), segment: s.segment })
             .collect();
         segs.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
         route.segments = segs;

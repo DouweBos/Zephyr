@@ -24,7 +24,7 @@ pub struct Extent {
     pub max_y: f64,
 }
 
-pub const EXTENT: Extent = Extent { min_x: -14_000.0, min_y: -12_500.0, max_x: 13_500.0, max_y: 12_500.0 };
+pub const EXTENT: Extent = Extent { min_x: -25_000.0, min_y: -12_500.0, max_x: 13_500.0, max_y: 12_500.0 };
 pub const STEP: f64 = 40.0;
 pub const SEABED: f64 = -30.0;
 pub const SEED: u64 = 0xAE0_11B;

@@ -26,6 +26,10 @@ pub const JUNCTION_M: f64 = 45.0;
 pub const BRIDGE_M: f64 = 70.0;
 pub const CREST: (f64, f64) = (SHOULDER_M + 0.4, SHOULDER_M + 6.5);
 pub const TAIL: (f64, f64) = (24.0, 40.0);
+/// Along steep stretches of hill road the bank's face stands close and steep instead, a sunken lane's grassy wall.
+pub const STEEP_CREST: (f64, f64) = (ASPHALT_VERGE + 1.2, ASPHALT_VERGE + 5.2);
+/// `RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)`: a main road's verge.
+const ASPHALT_VERGE: f64 = crate::road::ROAD_HALF_WIDTH + 2.7;
 pub const POLDER_M: f64 = 1.3;
 pub const HILL_M: f64 = 4.4;
 pub const DITCH_TOP: (f64, f64) = (SHOULDER_M + 0.8, SHOULDER_M + 4.4);
@@ -102,13 +106,18 @@ impl RoadBanks {
         smoothstep(-0.3, -0.02, noise::fbm(x / 260.0, y / 260.0, 3, 0xBA4C))
     }
 
+    /// How much of a stretch's bank is the steep close face (0 to 1): runs of a couple of hundred metres.
+    pub fn steepness(x: f64, y: f64) -> f64 {
+        smoothstep(-0.05, 0.2, noise::fbm(x / 210.0, y / 210.0, 2, 0x57EE))
+    }
+
     pub fn ditch_stretch(x: f64, y: f64) -> f64 {
         smoothstep(-0.12, 0.12, noise::fbm(x / 320.0, y / 320.0, 2, 0xD17C))
     }
 
     /// How fully a roadside point is in a polder road's ditch (0 to 1).
-    pub fn ditch(&self, land: &AeoliaLand, x: f64, y: f64, road: &RoadHit, class: RoadClass, on_climb: bool) -> f64 {
-        if on_climb || road.bridge || road.surface == RoadSurface::Boardwalk || class == RoadClass::Dyke {
+    pub fn ditch(&self, land: &AeoliaLand, x: f64, y: f64, road: &RoadHit, _class: RoadClass, on_climb: bool) -> f64 {
+        if on_climb || road.bridge || road.surface == RoadSurface::Boardwalk {
             return 0.0;
         }
         let polder = smoothstep(0.5, 0.8, land.biome(Biome::Polder, x, y));
@@ -122,11 +131,15 @@ impl RoadBanks {
     /// wall applies there (0 to 1).
     pub fn bank(&self, land: &AeoliaLand, x: f64, y: f64, road: &RoadHit, class: RoadClass, raw: f64, on_climb: bool) -> (f64, f64) {
         let side = road.roadside_m();
-        if !(side > CREST.0 && side < TAIL.1 && !road.bridge && road.surface != RoadSurface::Boardwalk && class != RoadClass::Dyke) {
+        if !(side > STEEP_CREST.0 && side < TAIL.1 && !road.bridge && road.surface != RoadSurface::Boardwalk) {
             return (0.0, 0.0);
         }
         let ditch = if side < DITCH_TOP.1 { self.ditch(land, x, y, road, class, on_climb) } else { 0.0 };
         let dip = ditch * DITCH_DEPTH * smoothstep(DITCH_TOP.0, DITCH_BED.0, side) * smoothstep(DITCH_TOP.1, DITCH_BED.1, side);
+        // A dyke's crest carries no berm or bank, only the ditch at its foot.
+        if class == RoadClass::Dyke {
+            return (-dip, 0.0);
+        }
         let polder_cover = land.biome(Biome::Polder, x, y);
         let amount = Self::stretch(x, y) * self.open(x, y) * (1.0 - if on_climb { 0.0 } else { Self::ditch_stretch(x, y) * polder_cover });
         if amount <= 0.0 {
@@ -137,7 +150,11 @@ impl RoadBanks {
         let berm = if class == RoadClass::Pass { 0.0 } else { 1.0 };
         let uphill = smoothstep(-3.0, 0.5, raw - road.elevation_m);
         let height = (POLDER_M + (HILL_M - POLDER_M) * (1.0 - polder)) * (0.8 + 0.35 * noise::value(x / 45.0, y / 45.0, 0x5E));
-        let across = smoothstep(CREST.0, CREST.1, side) * smoothstep(TAIL.1, TAIL.0, side);
+        // Off the polder, along steep stretches, the face draws in to the road and stands steep.
+        let steep = Self::steepness(x, y) * (1.0 - polder) * berm;
+        let from = CREST.0 + (STEEP_CREST.0 - CREST.0) * steep;
+        let to = CREST.1 + (STEEP_CREST.1 - CREST.1) * steep;
+        let across = smoothstep(from, to, side) * smoothstep(TAIL.1, TAIL.0, side);
         let w = amount * (1.0 - bare) * (1.0 - polder * (1.0 - Self::ditch_clear(x, y)));
         (height * across * w * berm * uphill - dip, w * (1.0 - polder))
     }

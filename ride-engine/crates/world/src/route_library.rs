@@ -28,6 +28,9 @@ pub const PLANS: &[Plan] = &[
         style: F,
         stops: &["polder-cross", "windmill-corner", "north-dyke", "dyke-gate", "sea-sluice", "saltpans", "sea-sluice", "polder-cross"],
     },
+    // The New Polder beyond the old sea dyke: long straight roads for steady power and racing.
+    Plan { id: "newland-ring", name: "Newland Ring", style: F, stops: &["dyke-gate", "newland", "south-cross", "sea-sluice", "dyke-gate"] },
+    Plan { id: "outer-dyke", name: "Outer Dyke", style: F, stops: &["newland", "westgate", "west-hook", "hook-sluice", "south-cross", "newland"] },
     Plan { id: "harbour-crit", name: "Harbour Crit", style: C, stops: &["havenmouth", "quay", "fort-hill", "havenmouth"] },
     Plan { id: "harbour-loop", name: "Harbour Loop", style: C, stops: &["havenmouth", "saltpans", "market", "havenmouth"] },
     Plan { id: "cliffs-and-vines", name: "Cliffs and Vines", style: C, stops: &["havenmouth", "quay", "lighthouse", "vintners-cross", "chapel-hill", "fort-hill", "havenmouth"] },
@@ -56,6 +59,14 @@ pub const PLANS: &[Plan] = &[
             "polder-cross",
         ],
     },
+    // The Old Isle: a former island in the New Polder, rolling, with the Isle Hill climb.
+    Plan { id: "old-isle", name: "Old Isle", style: H, stops: &["newland", "isleby", "north-hook", "westgate", "newland"] },
+    Plan {
+        id: "isle-circuit",
+        name: "Isle Circuit",
+        style: H,
+        stops: &["westgate", "newland", "dyke-gate", "polder-cross", "windmill-corner", "north-dyke", "isleby", "north-hook", "westgate"],
+    },
     Plan { id: "col-du-vent", name: "Col du Vent", style: A, stops: &["mere-end", "ridge-foot", "col", "north-bay", "beacon", "mere-end"] },
     Plan { id: "high-passes", name: "High Passes", style: A, stops: &["ridge-foot", "col", "east-bay", "east-cross", "ridge-foot"] },
     Plan { id: "the-long-road", name: "The Long Road", style: A, stops: &["north-bay", "col", "ridge-foot", "beacon", "north-bay"] },
@@ -64,6 +75,16 @@ pub const PLANS: &[Plan] = &[
         name: "Island Tour",
         style: A,
         stops: &["havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "north-bay", "col", "east-bay", "east-cross", "lighthouse", "quay", "havenmouth"],
+    },
+    // West and back: the marsh dykes, the Old Isle, the dunes, Beacon Hill, the Ridgeway and the Chapel Wall.
+    Plan {
+        id: "grand-tour",
+        name: "Grand Tour",
+        style: H,
+        stops: &[
+            "havenmouth", "saltpans", "hook-sluice", "west-hook", "westgate", "north-hook", "isleby", "north-dyke", "north-bay", "beacon", "hawthorn",
+            "market", "chapel-hill", "fort-hill", "havenmouth",
+        ],
     },
     Plan {
         id: "tour-of-aeolia",

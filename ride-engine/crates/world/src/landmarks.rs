@@ -203,7 +203,7 @@ fn clear(mark: Landmark, map: &WorldMap, push: Option<(f64, f64)>) -> Landmark {
     let mut m = mark;
     for _ in 0..40 {
         let Some(hit) = map.nearest_road(m.x, m.y) else { break };
-        if hit.distance_m >= m.kind.footprint_m() + hit.surface.verge_m(hit.half_width) + CLEARANCE_M {
+        if hit.distance_m >= m.kind.footprint_m() + hit.surface.verge_m(hit.half_width) + hit.path_verge_m + CLEARANCE_M {
             break;
         }
         let away = push.unwrap_or((hit.heading.sin() * hit.side, -hit.heading.cos() * hit.side));

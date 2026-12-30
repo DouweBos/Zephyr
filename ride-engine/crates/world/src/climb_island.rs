@@ -252,6 +252,25 @@ pub fn even(samples: &[RoadSample]) -> Vec<RoadSample> {
         .collect()
 }
 
+/// A classic climb's survey without its spurs: a point the line runs out to and straight back from (turning past
+/// 160°), which no road does. Imported tracks clean up their own.
+pub fn without_spurs(samples: &[RoadSample]) -> Vec<RoadSample> {
+    let mut out = samples.to_vec();
+    let mut i = 1;
+    while i + 1 < out.len() {
+        let (a, b, c) = (out[i - 1], out[i], out[i + 1]);
+        let (ux, uy, vx, vy) = (b.x - a.x, b.y - a.y, c.x - b.x, c.y - b.y);
+        let lengths = ux.hypot(uy) * vx.hypot(vy);
+        if lengths > 0.0 && (ux * vx + uy * vy) / lengths < (160.0 * std::f64::consts::PI / 180.0).cos() {
+            out.remove(i);
+            i = 1.max(i - 1);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 /// A road's surfaces covering it end to end, its class's width, the narrow surfaces narrower.
 pub fn lay(road: &mut Road, laid: &[SurfaceStretch], kind: RoadClass) {
     road.road_class = kind;
@@ -282,7 +301,7 @@ pub fn roads(islands: &[ClimbIsland], junctions: &[Junction], first_id: usize) -
             format!("{} {}", island.climb.name, island.climb.side),
             island.foot_junction(),
             island.top_junction(),
-            even(&climb),
+            even(&if island.climb.is_imported { climb.clone() } else { without_spurs(&climb) }),
         );
         let total = length(&climb);
         let scale = up.length_m() / smax(1.0, total);

@@ -14,11 +14,19 @@ pub enum RoadClass {
     Pass,
     Coast,
     Dyke,
+    /// A country road with a two-way red fietspad on its right, beyond a grass verge.
+    Polder,
 }
 
 impl RoadClass {
-    pub const ALL: [RoadClass; 6] = [Self::Boulevard, Self::Country, Self::Lane, Self::Pass, Self::Coast, Self::Dyke];
-    pub const NAMES: [&'static str; 6] = ["boulevard", "country", "lane", "pass", "coast", "dyke"];
+    pub const ALL: [RoadClass; 7] = [Self::Boulevard, Self::Country, Self::Lane, Self::Pass, Self::Coast, Self::Dyke, Self::Polder];
+    pub const NAMES: [&'static str; 7] = ["boulevard", "country", "lane", "pass", "coast", "dyke", "polder"];
+    /// A dyke road's red strips run from here to its edge, metres from the centre line.
+    pub const DYKE_STRIP_M: f64 = 1.45;
+    /// A polder road's fietspad, metres right of the centre line.
+    pub const POLDER_PATH_M: (f64, f64) = (5.5, 8.0);
+    /// How much further out a polder road's verge begins on its fietspad's side than a country road's.
+    pub const POLDER_PATH_VERGE_M: f64 = Self::POLDER_PATH_M.1 + 0.4 - (3.0 + 0.3);
 
     pub fn named(s: &str) -> Option<Self> {
         Self::NAMES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
@@ -34,7 +42,8 @@ impl RoadClass {
             Self::Lane => 2.1,
             Self::Pass => 2.9,
             Self::Coast => 3.3,
-            Self::Dyke => 1.9,
+            Self::Dyke => 2.9,
+            Self::Polder => 3.0,
         }
     }
     /// Its index in the road mesh's packed uv, the same in both renderers.
@@ -128,6 +137,17 @@ impl Road {
 
     pub fn surface_at(&self, metres: f64) -> crate::surface::RoadSurface {
         self.stretch(metres).map(|s| s.surface).unwrap_or(crate::surface::RoadSurface::Asphalt)
+    }
+
+    /// Whether a polder road's fietspad runs beside it at `metres`: on its own asphalt, not through a village's paving.
+    pub fn has_path(&self, metres: f64) -> bool {
+        use crate::surface::RoadSurface;
+        self.road_class == RoadClass::Polder && matches!(self.surface_at(metres), RoadSurface::Asphalt | RoadSurface::Worn)
+    }
+
+    /// How much further out the verge begins on `side` (positive right) at `metres`, for the fietspad there.
+    pub fn path_verge_m(&self, metres: f64, side: f64) -> f64 {
+        if side > 0.0 && self.has_path(metres) { RoadClass::POLDER_PATH_VERGE_M } else { 0.0 }
     }
 
     /// Where the road turns back on itself.
