@@ -1,5 +1,5 @@
 //! The asset commands (`assets-list`, `-show`, `-check`, `-snapshot`): the world's model files with their checks,
-//! and stills from Zephyr World of those and of the app's code models (by `<kind>-<variant>`).
+//! and stills of them through the ride engine's renderer, by id or by the `<kind>-<variant>` a file stands in for.
 pub mod catalog;
 pub mod checks;
 pub mod glb;
@@ -17,14 +17,11 @@ pub const ANGLES: [&str; 5] = ["front", "three-quarter", "side", "back", "top"];
 pub const TIMES: [&str; 4] = ["morning", "midday", "evening", "night"];
 pub const WEATHERS: [&str; 4] = ["clear", "overcast", "rain", "fog"];
 pub const LEVEL_VIEWS: [&str; 4] = ["all", "near", "mid", "far"];
-/// A models recording kept from before every model was a file, which Zephyr World's gallery renders the code models from.
-pub const MODELS_PATH: &str = "app/Zephyr/build/snapshots/models/models.zwl.gz";
-
-/// The checkout holding `start`, found upward by its `world/project.godot`.
+/// The checkout holding `start`, found upward by its `world/assets`.
 pub fn repository(start: &Path) -> Option<PathBuf> {
     let mut folder = standardized(start);
     loop {
-        if folder.join("world/project.godot").exists() {
+        if folder.join("world/assets").is_dir() {
             return Some(folder);
         }
         if !folder.pop() {
@@ -66,7 +63,7 @@ impl AssetTool {
                 Ok(Output::new(Json::object(vec![
                     ("count", Json::num(assets.len() as f64)),
                     ("assets", Json::array(assets)),
-                    ("codeModels", Json::str(format!("the app's code models render by <kind>-<variant> (house-2) from {MODELS_PATH}"))),
+                    ("replaced", Json::str("assets-snapshot also takes the <kind>-<variant> a model file stands in for (house-2)")),
                 ])))
             }
             "assets-show" => {

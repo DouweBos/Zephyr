@@ -1,0 +1,6 @@
+#!/bin/sh
+# The island editor (spec/composites/island-editor.md): builds the Rust tool when its sources changed, then runs it.
+set -e
+engine="$(cd "$(dirname "$0")/../ride-engine" && pwd)"
+cargo build --release --quiet -p island --manifest-path "$engine/Cargo.toml"
+exec "$engine/target/release/zephyr-island" "$@"

@@ -7,13 +7,16 @@ The island editor with a window: a local web app that `zephyr-island serve` open
 **Uses:** [Island editor](island-editor.md), [Ride engine](ride-engine.md), [Aeolia world design](aeolia-world-design.md), [Model gallery](model-gallery.md)<br>
 **Used by:** none
 
+
+The World view becomes where the island is edited (picking, moving, adding and deleting models, road points, junction pieces, painting): see [Island level](island-level.md).
+
 ## Anatomy
 
 Status: observed
 
 ### The server
 
-- `zephyr-island serve [--design <file>] [--port <n>] [--open] [--no-autosave]` (from `ride-engine/`, `cargo run --release -p island -- serve`) opens the design as the CLI does and serves the editor on `http://127.0.0.1:<port>/` (8790 unless set; loopback only). It prints the address; `--open` opens it in the default browser.
+- `zephyr-island serve [--design <file>] [--port <n>] [--open] [--no-autosave]` (`scripts/zephyr-island serve`, or from `ride-engine/`, `cargo run --release -p island -- serve`; listed in `zephyr-island help`) opens the design as the CLI does and serves the editor on `http://127.0.0.1:<port>/` (8790 unless set; loopback only). It prints the address; `--open` opens it in the default browser.
 - **Commands:** `POST /api/run` takes `{command, args}` and answers exactly what the CLI prints for that command, through the same `Tool`: edits save at once (unless `--no-autosave`), undo and redo stay in memory as in the MCP server, and `GET /api/tools` lists the commands as MCP's `tools/list` does. The editor's every change is one of these commands; it has no edits of its own.
 - **Design:** `GET /api/design` answers the document as `aeolia.json` holds it, its revision, whether it's edited and can undo or redo, and the summary's issues. A change to the file on disk (the CLI or an agent's MCP server editing the same design) is reloaded on the next poll, as `reload` does.
 - **Map:** `GET /api/map.png?center=x,y&span=km&size=px&highlight=id` is the `render` command's PNG, its view box in the `X-View` header.
@@ -92,9 +95,8 @@ Status: observed
 
 ## Open questions
 
-- Coast and ridge edits are in the Swift table but not the Rust one yet; the map shows the coast but can't drag it. Owner: Douwe.
+- Coast and ridge edits are in the command table (CLI and MCP), but the map shows the coast without dragging it. Owner: Douwe.
 - Model files show in their own glTF colours (a colour per material or vertex-colour group), not Zephyr World's foliage, bark and life shaders; should the catalogue use the world's dressing for trees and spectators? Owner: Douwe.
-- `serve` isn't in `zephyr-island help`, whose text the transcript test holds to the Swift tool's; add it there once the Swift tool is retired? Owner: Douwe.
 - Should the editor also run in the Mac app (a Develop menu window hosting the same page), or stay a browser tab? Owner: Douwe.
 
 ## Implementations

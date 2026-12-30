@@ -86,4 +86,4 @@ None.
 ## Implementations
 
 - Mac, iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/RustGaragePreview.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
-- Mac: `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`
+- Mac, iPhone: `ride-engine/crates/ride_core/src/dress.rs`, `ride-engine/crates/render/src/dressing/rider.rs`, `ride-engine/crates/render/src/dressing/bike.rs`, `world/tools/make_bike.py`

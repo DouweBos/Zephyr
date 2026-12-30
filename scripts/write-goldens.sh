@@ -3,10 +3,10 @@
 # ride-engine/tests/golden/sim's routes and random numbers, for the TypeScript engine's and the Rust ride engine's parity tests
 # (spec/composites/backend.md, spec/composites/ride-engine.md). Frozen, their Swift gone: the planning, metrics, readiness and
 # progression goldens; engine/test/golden/fit/activities.json; ride-engine/tests/golden/meshes/ (the app's world builders, now the
-# meshes crate's); and the rest of ride-engine/tests/golden/sim/ (physics, drafting, the group, events' schedule, layouts and loads, the
-# trainer, sensors, fan, feel, power match, workout players and recorders, ride sessions, FIT), the ride's Swift having moved to
-# the ride engine in step 2: `cargo test -p sim` keeps replaying them. Pass a suite name (e.g. PlannerGoldenTests) to rewrite only
-# its files.
+# meshes crate's); ride-engine/tests/golden/island/ (the retired Swift zephyr-island's transcript, `cargo test -p island`); and the
+# rest of ride-engine/tests/golden/sim/ (physics, drafting, the group, events' schedule, layouts and loads, the trainer, sensors,
+# fan, feel, power match, workout players and recorders, ride sessions, FIT), the ride's Swift having moved to the ride engine in
+# step 2: `cargo test -p sim` keeps replaying them. Pass a suite name (e.g. PlannerGoldenTests) to rewrite only its files.
 set -e
 cd "$(dirname "$0")/.."
 TZ=Europe/Amsterdam ZEPHYR_WRITE_GOLDENS=1 swift test --filter "${1:-GoldenTests}"

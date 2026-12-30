@@ -1,6 +1,6 @@
 # Island life
 
-What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows, sheep and horses grazing or lying in the grass, yachts offshore, the moored boats bobbing, the windmills' sails turning and birds overhead. Zephyr World animates it.
+What makes Aeolia feel lived in on a ride: fans at the climb tops and sprint lines and on the Alpe's hairpins, people in the town streets, flags and bunting in the wind, cows, sheep and horses grazing or lying in the grass, the windmills' sails turning, and an island's sea life: working harbours with boats moored along their quays, boats sailing out and home along lanes offshore, sails far out on the sea, and birds, gulls over the harbours, seabirds on the cliffs, flocks over the fields and ducks on the meres. The ride engine animates it.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -16,7 +16,10 @@ Status: observed
 - **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under (a horse's forelegs tucked under its chest and hind legs folded forward under its belly), for Zephyr World; smooth-shaded, split only along sharp creases, and in Zephyr World lit by the normals of the pose they're in, with a hide of soft hair drifts, lighter along the back.
 - **Boats:** `world/tools/make_boats.py` lofts the hulls from stations (curved sections from keel to sheer, a raked stem, a transom, antifouling under a white boot stripe): a 9 m fishing boat with its wheelhouse, mast, derrick, stern gantry, fish boxes, net and tyre fenders, and a 10 m yacht with coachroof, sprayhood, fin keel, mast, spreaders, shrouds, stays and guard wires, moored with its main under a cover and its jib rolled, or under main and jib offshore.
 - **Spectators:** MakeHuman bodies (CC0) in eight builds, men and women, a child, young and old, slight and heavy, dressed by `world/tools/make_people.py`: garments as shells over the body ending in straight, turned hems (T-shirts and vests, jackets with long sleeves, a cycling jersey with bib shorts; shorts, trousers and jeans), MakeHuman's hair made solid (crops, bobs, a ponytail; grey on the old), eyes with irises and brows, a cap, a sun hat and a beanie of which each fan wears one or none, a daypack on some, and shoes. Skin from fair to deep (mostly fair to olive), clothes from everyday palettes, jerseys in team colours with a chest band and side panels. Each adult also comes with arms crossed, filming on a phone and shouting through cupped hands; a parent carries a child on its shoulders; a runner in kit.
-- **Zephyr World:** the spectators, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture in `people.gdshader`), near and far models by distance.
+- **Harbours, boats and birds** (confirmed by @DouweBos (owner), 2026-12-30): Aeolia's harbours, Havenmouth with its quay, North Bay and West Hook on the Cove, are working harbours: boats moored along their quays, buoys, nets, crates and pots, and a light at each side of the harbour's mouth lit at dusk. Boats sail out of each harbour and home again along lanes offshore, fishing boats, yachts and a small ferry from North Bay out to Tern Isle; moored boats rock on the water and yachts' sails swing to the wind; sails stand far out on the sea. Gulls wheel over the harbours and coasts, seabirds circle Gull Head's cliffs and the Gannets and dive now and then, flocks of small birds rise from the fields and woods and settle again, ducks and swans paddle on Isle Mere and the Stillmere, and now and then a skein of geese passes over in a V. Birds leave at night and in heavy rain.
+- **Where the sea life goes (`ride-engine/crates/meshes/src/place/harbours.rs`, `sea.rs`):** each harbour town's quays carry its moored boats and props, its berths and mouth found from the design's water; the lanes are found on the sea from each harbour's berths, through water deep and wide enough, as part of the world, the same every ride; the tiles carry each lane's stretch through them and the birds' haunts in them. Nothing is added to `aeolia.json`. (observed)
+- **Boat and bird models:** `world/tools/make_boats.py` adds a 16 m ferry with an open car deck, a wheelhouse and a funnel, and each boat's far level (hull, cabin and sails as a few dozen triangles); `world/tools/make_birds.py` writes a bird in flight (wings that flap and glide in the shader, a gull's, gannet's, goose's, crow's or swift's colours by kind) and a duck and a swan sitting on the water; `world/tools/scenery_props.py` writes the harbour props (stacked fish crates, a heap of nets with floats, lobster pots, a mooring buoy, red and green channel buoys) and the harbour light, a white iron tower with a lantern. (observed)
+- **The ride engine** (Zephyr World's Godot project until 2026-12-30, which it ports): the spectators, animals, flags and bunting instanced and animated in their shader (`ride-engine/crates/render/src/shaders/life.wgsl`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture), the flags' and bunting's cloth built in `ride-engine/crates/render/src/life/meshes.rs`, near and far models by distance; the boats and birds in `life_sea.wgsl`, the lane boats placed each frame from `life/sea.rs`.
 
 ## States
 
@@ -32,8 +35,16 @@ Status: observed
 | Windy | Flags stream downwind and snap, bunting swings out, sails turn faster |
 | Over the polder or low ground | A flock of small birds wheels low over the ground near the rider |
 | Above 220 m | A buzzard pair circles over the slope ahead |
-| Near a harbour or quay | Gulls wheel over it, banked into their turns |
-| Moored boats | Fishing boats and yachts (sails stowed) in a handful of hull colours, bobbing |
+| Near a harbour or quay | Gulls wheel over it, banked into their turns, now and then one gliding low along the quay |
+| Moored boats | Fishing boats and yachts (sails stowed) in a handful of hull colours, rocking on the swell, each in its own time, more in a wind |
+| A harbour by day | Now and then a boat leaves along its lane, out past the harbour light, and others come home; each lies a while at its berth and a while out at sea (fishing boats drifting over their grounds, yachts sailing a circle, the ferry at Tern Isle) |
+| Out to sea | Yachts sailing their circles near the coast, heeled over; far out, sails as small white triangles, out to about 6 km |
+| Gull Head and the Gannets | Gannets wheel along the cliffs, white with black wing tips, and now and then one folds and dives into the sea |
+| Over fields and woods | A flock of small birds rises, wheels about and settles again, over and over |
+| Isle Mere and the Stillmere | Ducks and a pair of swans paddle slowly about on the water |
+| Now and then | A skein of geese crosses high overhead in a V, wings beating slowly |
+| Dusk and night | The harbour lights come on with the street lamps; the birds have gone to roost (the ducks and swans stay on the water); boats lie moored |
+| Heavy rain | The birds in the air have gone; boats still come and go |
 
 ## Rules
 
@@ -50,6 +61,13 @@ Status: observed
 - [Mac] Given a herd or flock, when its animals are placed, then some lie down in the grass (a quarter of cows, a fifth of sheep, one horse in twelve) and the rest stand grazing. test `LifeTests.swift#someOfTheAnimalsLieDown`
 - [Mac] Given a square of ground, when its life is asked for, then it is the same every time and whatever square asks (a herd is drawn whole before bounds are checked). test `LifeTests.swift#aSquareOfGroundHasTheSameLifeEveryTime`, test `LifeTests.swift#animalsAreTheSameWhicheverSquareAsksForThem`
 - [Mac] Given each harbour, when yachts are placed, then up to three sail offshore, each from its spot along its heading round a 160 m circle that stays on water at least 4 m deep. test `LifeTests.swift#sailboatsAreOnOpenWater`
+- [Mac] Given a harbour town (Havenmouth with its quay, North Bay, West Hook), when its quays are placed, then boats moor along them, alongside the wall on the water side, at least 12 m apart and clear of the design's own moored boats, with crates, nets and pots on the quay behind and buoys in the basin, and a harbour light stands on the shore at each side of its mouth. test `harbours.rs#every_harbour_has_moored_boats_props_and_lights`, test `harbours.rs#moored_boats_float_clear_of_each_other` (observed)
+- [Mac] Given each harbour, when its lanes are found, then each runs from a berth in the basin out to sea through water at least 2.5 m deep, staying 30 m clear of land, and the ferry's from North Bay to its landing off Tern Isle; each lane keeps its own side of the trunk they share out of the harbour. test `harbours.rs#lanes_stay_on_open_water`, test `harbours.rs#lanes_are_the_same_every_time` (observed)
+- [Mac] Given a lane's boat, when the ride engine draws it at time t, then where it is follows from t and the lane alone: out along the lane on its starboard side, a while at sea, home along the other side, a while at its berth; the same t gives the same place every run, and no two boats come within 12 m of each other or onto land. test `sea.rs#boats_at_time_t_are_the_same_every_run`, test `sea_lanes.rs#boats_keep_apart_and_off_the_land` (observed)
+- [Mac] Given a 1 km square of open sea within 6 km, when its tile is built, then now and then a yacht sails a circle in it that stays on water at least 2.5 m deep, drawn as its far model beyond 400 m. test `harbours.rs#distant_sails_are_on_open_water` (observed)
+- [Mac] Given the birds' haunts (gulls over each harbour and along beaches and harbour fronts, seabirds along cliffs over 40 m and round the islets, small birds over polder, meadow, downs and woods near roads, ducks and swans on the lakes, geese over open country), when a tile is built, then it carries the haunts in it, the same every time, and ducks and swans sit inside their lake's shore. test `harbours.rs#birds_haunt_harbours_cliffs_fields_and_lakes` (observed)
+- [Mac] Given the atmosphere, when it's night (daylight under about a third) or raining hard, then the birds in the air thin out and go, by each bird's own threshold so they leave a few at a time; ducks and swans stay. test `birds.rs#birds_leave_at_night_and_in_heavy_rain` (observed)
+- [Mac] Given the boats and birds, when the ride engine draws them, then they are instanced models moved in the life shader (moored boats rocking, yachts circling, birds flapping, gliding, circling, diving and settling as functions of time), lane boats placed each frame on the CPU with their velocity for the temporal resolve, near and far models by distance, culled to the view, birds beyond 900 m and boats beyond 6 km left out, and the harbour and coast views stay inside the 14.5 ms budget at 1080p. no coverage: motion and time; measured with `ride-engine/tools/perf-budget.sh` and checked in stills and frame sequences (observed)
 - [Mac] Given a sprint or climb arch, when it stands, then two flags fly each side of it (green at sprints, red dots on white at climbs); towns that aren't hamlets have bunting across their streets every 30 m in the core and harbour and market corners carry flags. test `LifeTests.swift#flagsFlankEveryArchAndBuntingCrossesTownStreets`
 - [Mac] Given a tile, when Zephyr builds it, then it carries the life WorldLife places in it, and each windmill's sails apart from the mill at its hub. test `life.rs#tiles_carry_the_life_world_life_places`, test `life.rs#mills_carry_their_sails_apart`
 - [Mac] Given Zephyr World, when it draws the life, then fans clap, wave, cheer or hold a flag up by their gesture, harder as the rider nears, turning to watch and the nearest jumping, or stand modelled with arms crossed, filming or shouting; a summit's runner runs beside the rider with a stride and arm swing, leaning in; animals graze with their heads down, chewing and looking up now and then, swishing their tails, the lying ones now and then turning their heads to look round; cows come Holstein (most), brown or red and white, sheep woolly white (now and then black) with dark faces, horses bay, chestnut, grey or black; flags turn downwind and ripple with the wind's strength; moored fishing boats and yachts bob; yachts sail their circles heeled over, their sails fluttering at the leech with the wind; gulls (grey wings, black tips, 1.6 m) circle low over each harbour, banked, and a flock of lapwing-sized birds sweeps the open ground ahead; sails turn with the wind. no coverage: motion; checked by hand with `LifeRecordingTests.swift#recordings` replays (`--life-look` frames a still) (observed)
@@ -63,6 +81,8 @@ Status: observed
 - Fans only where the crowd sounds: the segment lines and the Alpe's hairpins (`WorldLife.hairpinCrowd`).
 - People's clothes are shells over the body with hems, not simulated cloth; they don't move in the wind.
 - Gestures that need hands in a place (crossed, filming, shouting, carrying) are baked into models of their own; the far models stand them in a rough shape in the shader.
+- The sea life is found from the design's water and towns, not drawn into `aeolia.json`: harbours, berths and lanes follow when the coast or a town moves. (observed)
+- Birds fly paths that are functions of time in the shader, not simulated flocking, so the GPU moves them and every run sees the same sky. (observed)
 
 ## Interactions
 
@@ -82,7 +102,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Zephyr World animates it all and town squares murmur |
+| Mac | Leads | The ride engine animates the fans, animals, flags and bunting, and draws the harbours, boats and birds |
 | iPhone   | Not applicable | The ride companion |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
@@ -95,15 +115,16 @@ Status: observed
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Life.swift`
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
 - Mac: `ride-engine/crates/meshes/src/place/life.rs`
+- Mac: `ride-engine/crates/meshes/src/place/harbours.rs`
+- Mac: `ride-engine/crates/meshes/src/place/sea.rs`
+- Mac: `ride-engine/crates/render/src/life/sea.rs`
+- Mac: `ride-engine/crates/render/src/life/birds.rs`
+- Mac: `world/tools/make_birds.py`
+- Mac: `world/tools/scenery_props.py`
 - Mac: `world/tools/make_scenery.py`
-- Mac: `world/scripts/life/life.gd`
-- Mac: `world/scripts/life/life_birds.gd`
-- Mac: `world/scripts/life/life_meshes.gd`
-- Mac: `world/shaders/life/people.gdshader`
-- Mac: `world/shaders/life/animal.gdshader`
-- Mac: `world/shaders/life/cloth.gdshader`
-- Mac: `world/shaders/life/bird.gdshader`
-- Mac: `world/shaders/life/boat.gdshader`
+- Mac: `ride-engine/crates/render/src/life.rs`
+- Mac: `ride-engine/crates/render/src/life/meshes.rs`
+- Mac: `ride-engine/crates/render/src/shaders/life.wgsl`
 - Mac: `world/tools/make_boats.py`
 - Mac: `world/tools/make_people.py`
 - Mac: `world/tools/people_dress.py`

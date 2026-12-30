@@ -18,12 +18,15 @@ fn fs_foliage(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     return shade(in, front, albedo, in.normal, 0.9, 0.15, 2u);
 }
 
+const LAMP_GLOW: f32 = 6.0;
+
 // Window glass and lamp globes (night_glass.gdshader), by day: a painted sky reflection over a dim warm room, brighter
-// toward the sky and at grazing angles. Alpha 1 is a lamp's globe. No night yet: the frame has no lamps' level.
+// toward the sky and at grazing angles. Alpha 1 is a lamp's globe, glowing warm once the lamps are lit.
 @fragment
 fn fs_glass(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (in.color.a > 0.5) {
-        return shade(in, front, vec3<f32>(0.9, 0.88, 0.82), in.normal, 0.4, 0.5, 0u);
+        let glow = vec3<f32>(1.0, 0.74, 0.4) * LAMP_GLOW * clamp(g.weather.x, 0.0, 1.0);
+        return finish(in, lit(in, front, vec3<f32>(0.9, 0.88, 0.82), in.normal, 0.4, 0.5, 0u) + glow);
     }
     var n = normalize(in.normal);
     if (!front) {

@@ -150,7 +150,7 @@ export const HealthDay = z.object({
 export type HealthDay = z.infer<typeof HealthDay>;
 export const HealthDays = z.object({ days: z.array(HealthDay).max(400) }).strict();
 
-export const ChangeKind = z.enum(["profile", "plan", "checkin", "health", "activity", "workout", "progress"]);
+export const ChangeKind = z.enum(["profile", "plan", "checkin", "health", "activity", "workout", "progress", "delivery"]);
 export const Change = z.object({ seq: z.number().int(), kind: ChangeKind, id: z.string(), at: z.number() });
 export type Change = z.infer<typeof Change>;
 export const Changes = z.object({ changes: z.array(Change), cursor: z.number().int() });
@@ -218,7 +218,10 @@ export const Onboarding = z.object({
     .partial()
     .catchall(z.unknown()),
   timeZone: z.string().min(1).max(64),
-  trainingArea: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).optional(),
+  /** Where the rider rides, asked in onboarding on every client; kept only to about 11 km. */
+  trainingArea: z
+    .object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), name: z.string().max(200).optional() })
+    .optional(),
 });
 export type Onboarding = z.infer<typeof Onboarding>;
 
@@ -288,6 +291,8 @@ export type ProviderLink = z.infer<typeof ProviderLink>;
 export const PlanSend = z.object({
   provider: z.string().min(1).max(32).optional(),
   sessionIds: z.array(z.string().min(1).max(128)).min(1).max(50).optional(),
+  /** A workout of the library or the rider's own, sent on its own for today, indoors, instead of the plan's rides. */
+  workoutId: z.string().min(1).max(128).optional(),
 });
 export type PlanSend = z.infer<typeof PlanSend>;
 export const WorkoutDelivery = z.object({
@@ -305,6 +310,37 @@ export type PlanSendAnswer = z.infer<typeof PlanSendAnswer>;
 export const PlanCalendar = z.object({ on: z.boolean() });
 export const PlanCalendarAnswer = z.object({ sent: z.number().int(), removed: z.number().int() });
 export type PlanCalendarAnswer = z.infer<typeof PlanCalendarAnswer>;
+
+/** A workout destination's state for the account: its calendar toggle and when it last received workouts. */
+export const DeliveryDestination = z.object({
+  provider: z.string(),
+  calendar: z.boolean(),
+  lastSentAt: z.number().nullable(),
+  lastCalendarAt: z.number().nullable(),
+});
+/**
+ * `GET /api/delivery`: the account's sending settings, the same on every client. `autoSend` sends each connected
+ * destination the coming rides a replan changed; `pastRidesOffered` names providers already offered past rides.
+ */
+export const DeliveryState = z.object({
+  autoSend: z.boolean(),
+  pastRidesOffered: z.array(z.string()),
+  destinations: z.array(DeliveryDestination),
+});
+export type DeliveryState = z.infer<typeof DeliveryState>;
+/** `PATCH /api/delivery`. */
+export const DeliveryPatch = z.object({
+  autoSend: z.boolean().optional(),
+  pastRidesOffered: z.array(z.string().min(1).max(32)).max(8).optional(),
+});
+export type DeliveryPatch = z.infer<typeof DeliveryPatch>;
+
+/** A Zwift workout file the backend built, for the Mac's Zwift folder or for sharing; `sessionId` when it's a planned ride. */
+export const ZwoFile = z.object({ name: z.string(), sessionId: z.string().nullable(), xml: z.string() });
+export type ZwoFile = z.infer<typeof ZwoFile>;
+/** `GET /api/plan/zwo`: the coming week's indoor rides (or `?sessionId=` one planned ride) as .zwo files. */
+export const ZwoFiles = z.object({ files: z.array(ZwoFile) });
+export type ZwoFiles = z.infer<typeof ZwoFiles>;
 
 /** `POST /api/providers/:id/backfill`'s body and answer: the rider's stored Zephyr rides from the last `days` uploaded once. */
 export const RideBackfill = z.object({ days: z.number().int().min(1).max(90) });
@@ -337,7 +373,11 @@ export const TrainingArea = z.object({
 export type TrainingArea = z.infer<typeof TrainingArea>;
 
 /** `POST /api/activities/import?fileName=`: a ride file (.fit, .gpx or .tcx) read here into the history, and the replan. */
-export const RideImportAnswer = ReplanAnswer.extend({ format: z.enum(["fit", "gpx", "tcx"]) });
+export const RideImportAnswer = ReplanAnswer.extend({
+  format: z.enum(["fit", "gpx", "tcx"]),
+  /** Each connected provider that takes rides, and how it took this one: "sent", "rejected" or "failed". */
+  uploads: z.record(z.string(), z.string()),
+});
 export type RideImportAnswer = z.infer<typeof RideImportAnswer>;
 
 export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);

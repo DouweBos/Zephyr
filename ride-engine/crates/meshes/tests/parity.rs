@@ -208,6 +208,33 @@ fn by_kind(instances: &[zwl::Instance]) -> BTreeMap<u8, Vec<&zwl::Instance>> {
     out
 }
 
+/// The placements without the sea's life, which came after the Swift builders went (spec `world-life.md`): the
+/// harbours' props, lights, lanes and birds, the boats moored along the quays, the sails at sea, and the yachts kept
+/// off the boats' lanes.
+fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
+    let w = world();
+    let moored = meshes::place::harbours::moored(w);
+    let lanes = &meshes::place::sea::sea(w).lanes;
+    instances
+        .iter()
+        .filter(|i| {
+            let (x, y) = (i.transform.origin[0] as f64, -i.transform.origin[2] as f64);
+            match i.kind {
+                51..=54 => false,
+                26 => !moored.iter().any(|m| (m.x - x).abs() < 0.01 && (m.y - y).abs() < 0.01),
+                40 => {
+                    let f = i.transform.basis[2];
+                    let heading = (f[2] as f64).atan2(-(f[0] as f64));
+                    let (cx, cy) = world::life::sailing_centre(x, y, heading);
+                    i.variant < 3 && meshes::place::harbours::off_lanes(lanes, cx, cy, world::life::SAILING_RADIUS_M + 60.0)
+                }
+                _ => true,
+            }
+        })
+        .cloned()
+        .collect()
+}
+
 fn transform_floats(t: &zwl::Transform) -> Vec<f32> {
     t.basis.iter().flatten().copied().chain(t.origin).collect()
 }
@@ -234,7 +261,8 @@ fn tiles_match_swift() {
             let outcome = mesh(ma, mb, &mut f).map(|_| f);
             report.result(format!("tile {name} {part}"), same, outcome);
         }
-        let (ka, kb) = (by_kind(&a.instances), by_kind(&b.instances));
+        let (ours, theirs) = (without_sea_life(&a.instances), without_sea_life(&b.instances));
+        let (ka, kb) = (by_kind(&ours), by_kind(&theirs));
         let kinds: std::collections::BTreeSet<u8> = ka.keys().chain(kb.keys()).copied().collect();
         for kind in kinds {
             let (ia, ib) = (ka.get(&kind).cloned().unwrap_or_default(), kb.get(&kind).cloned().unwrap_or_default());
@@ -251,7 +279,7 @@ fn tiles_match_swift() {
             };
             report.result(format!("tile {name} kind {kind}"), same, outcome);
         }
-        if a.instances.len() == b.instances.len() && a.instances.iter().zip(&b.instances).any(|(x, y)| x.kind != y.kind) {
+        if ours.len() == theirs.len() && ours.iter().zip(&theirs).any(|(x, y)| x.kind != y.kind) {
             report.result(format!("tile {name} placement order"), false, Err("kinds interleave differently".into()));
         }
         eprintln!("tile {name} built in {elapsed:.2?}");

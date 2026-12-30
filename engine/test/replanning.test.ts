@@ -5,6 +5,8 @@ import {
   type Activity,
   activeBreak,
   applyCustomSwap,
+  dropCustomSwaps,
+  rescoreCustomSwaps,
   breakDays,
   catalog,
   customSwapPreview,
@@ -37,6 +39,7 @@ import {
   startBreak,
   strengthKind,
   type TrainingPhase,
+  type TrainingPlan,
   type TrainingWeek,
   tss,
   verdict,
@@ -410,6 +413,20 @@ describe("custom swaps", () => {
     expect(reverted.plannedTSS).toBe(40);
     expect(reverted.isKey).toBe(false);
     expect(reverted.swap).toBeUndefined();
+  });
+
+  it("anEditedOrDeletedCustomWorkoutReachesItsSwaps", () => {
+    const { template: vo2, c } = custom("wu10 5x(3@115, 3@50) cd8");
+    const swapped = applyCustomSwap(c, vo2, "easy", week([ride("easy", 1, false, 40)]), sam);
+    const plan = { weeks: [swapped] } as unknown as TrainingPlan;
+    const longer = customTemplate({ id: vo2.id, name: "Mine", notation: "wu10 6x(4@115, 3@50) cd8", notes: "", updatedAt: monday })!;
+    const rescored = rescoreCustomSwaps(plan, longer).weeks[0]!.sessions[0]!;
+    expect(rescored.plannedTSS).toBe(indoorTSS(longer));
+    expect(rescored.durationMinutes).toBeGreaterThan(swapped.sessions[0]!.durationMinutes);
+    expect(rescored.swap?.originalTSS).toBe(40);
+    const dropped = dropCustomSwaps(c, plan, vo2.id).weeks[0]!.sessions[0]!;
+    expect(dropped.plannedTSS).toBe(40);
+    expect(dropped.swap).toBeUndefined();
   });
 
   it("aSwapShowsTheLoadAndZoneDifference", () => {

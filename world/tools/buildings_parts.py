@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector
 
 from buildings_kit import Model
 
-# One course of clay tiles down a roof's slope (clay.gdshader draws 3.2 rows a metre).
+# One course of clay tiles down a roof's slope (paint.wgsl's clay draws 3.2 rows a metre).
 COURSE = 1 / 3.2
 
 

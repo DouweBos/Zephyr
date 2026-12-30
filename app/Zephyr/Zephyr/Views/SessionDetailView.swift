@@ -151,9 +151,14 @@ struct SessionDetailView: View {
         ToolbarItem(placement: .primaryAction) {
             AskClaudeButton(link: .session(id: session.id))
         }
-        if session.kind.isRide, let file = app.connections.zwoFile(for: session) {
+        if session.kind.isRide, let name = session.rideTemplate?.name {
+            let connections = app.connections
+            let session = session
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: file) { Label("Share as .zwo", systemImage: "square.and.arrow.up") }
+                ShareLink(item: ZwoExport(name: name) { try await connections.zwoFile(for: session) },
+                          preview: SharePreview("\(name).zwo")) {
+                    Label("Share as .zwo", systemImage: "square.and.arrow.up")
+                }
             }
         }
     }

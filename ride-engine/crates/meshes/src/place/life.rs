@@ -26,7 +26,15 @@ pub fn life(key: TileKey, w: &World, ground: Option<&DrawnGround>, out: &mut Til
         return;
     }
     let spots = world::life::spots(&fixed(w), key.min_x(), key.min_y(), key.size(), &w.map, key.level == 0);
+    let lanes = &crate::place::sea::sea(w).lanes;
     for spot in &spots {
+        // A yacht's circle keeps off the boats' lanes.
+        if spot.kind == LifeKind::Sailboat {
+            let (cx, cy) = world::life::sailing_centre(spot.x, spot.y, spot.heading);
+            if !crate::place::harbours::off_lanes(lanes, cx, cy, world::life::SAILING_RADIUS_M + 60.0) {
+                continue;
+            }
+        }
         let h = if spot.kind == LifeKind::Sailboat {
             world::land::SEA_LEVEL
         } else {

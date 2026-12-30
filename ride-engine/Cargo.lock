@@ -604,7 +604,9 @@ dependencies = [
  "image",
  "meshes",
  "rayon",
+ "render",
  "serde_json",
+ "viewer",
  "world",
  "zwl",
 ]
@@ -1204,8 +1206,10 @@ dependencies = [
  "bytemuck",
  "glam",
  "log",
+ "meshes",
  "meshopt-pure",
  "wgpu",
+ "world",
  "zwl",
 ]
 

@@ -1,7 +1,7 @@
-# Builds Zephyr World's boats to assets/generated/life/: a fishing boat and a yacht moored in the harbours, and the
-# yacht under sail offshore. Hulls are lofted from stations (curved sections from keel to sheer, a raked stem and a
+# Builds the island's boats to assets/generated/life/: a fishing boat and a yacht moored in the harbours, the yacht
+# under sail offshore, the North Bay ferry, and each one's far level (`_far`, a few dozen triangles). Hulls are lofted from stations (curved sections from keel to sheer, a raked stem and a
 # transom), with wheelhouse or coachroof, mast, booms and rigging. Each corner's uvs carry its colour code (u) and how
-# much it flutters in the wind (v, as glTF stores it, flipped), for shaders/life/boat.gdshader.
+# much it flutters in the wind (v, as glTF stores it, flipped), for the boats' flutter in the wind.
 # Run: blender -b --disable-autoexec -P world/tools/make_boats.py
 import math
 import os
@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "generated", "life")
-# Colour codes, as boat.gdshader paints them.
+# Colour codes the boats' materials carry.
 HULL, WHITE, ANTIFOUL, WOOD, METAL, DARK, ROPE, SAIL = range(8)
 
 
@@ -85,10 +85,11 @@ def dedupe(points):
     return out
 
 
-def hull(b, length, beam, freeboard, sheer, draft, fullness, stern_width, rake):
+def hull(b, length, beam, freeboard, sheer, draft, fullness, stern_width, rake, stations=24, sides=8, strake=True):
     """A hull along +y (bow) from stations: each section curves from keel to sheer, `fullness` under 1 for a boxy
     bilge; the stem rakes forward `rake` metres from waterline to deck. Returns the sheer line, stern to bow."""
-    stations = [k / 24 for k in range(25)]
+    count = stations
+    stations = [k / count for k in range(count + 1)]
     rings, sheer_line = [], []
     for s in stations:
         half = beam / 2 * (stern_width + (1 - stern_width) * math.sin(min(1, s / 0.45) * math.pi / 2))
@@ -98,8 +99,8 @@ def hull(b, length, beam, freeboard, sheer, draft, fullness, stern_width, rake):
         bottom = -draft * (1 - s ** 3) * (0.6 + 0.4 * math.sin(math.pi * min(1, s + 0.15)))
         y = -length / 2 + s * length + (rake * (1 - (0 - bottom) / (top - bottom + 1e-6)) if s > 0.98 else 0)
         ring = []
-        for k in range(9):
-            t = k / 8 * math.pi / 2
+        for k in range(sides + 1):
+            t = k / sides * math.pi / 2
             x = half * math.sin(t) ** fullness
             z = top - (top - bottom) * math.cos(t) ** fullness
             # The stem leans forward toward the deck.
@@ -116,7 +117,7 @@ def hull(b, length, beam, freeboard, sheer, draft, fullness, stern_width, rake):
     for (r1, l1), (r2, l2) in zip(sheer_line, sheer_line[1:]):
         b.face(dedupe([l1, r1, r2, l2]), WOOD)
     # A rubbing strake along the sheer.
-    for (r1, l1), (r2, l2) in zip(sheer_line, sheer_line[1:]):
+    for (r1, l1), (r2, l2) in zip(sheer_line, sheer_line[1:]) if strake else []:
         b.tube(r1 + Vector((0.02, 0, 0.03)), r2 + Vector((0.02, 0, 0.03)), 0.05, WHITE, 4)
         b.tube(l1 + Vector((-0.02, 0, 0.03)), l2 + Vector((-0.02, 0, 0.03)), 0.05, WHITE, 4)
     return sheer_line
@@ -213,6 +214,72 @@ def yacht(sails):
     return b.finish("yacht_sailing" if sails else "yacht_moored")
 
 
+def ferry():
+    """A 16 m island ferry: a beamy hull, an open car deck aft behind a bow ramp, the wheelhouse and saloon on a
+    raised deck forward of the funnel, rails round the upper deck."""
+    b = Builder()
+    line = hull(b, length=16.0, beam=5.2, freeboard=1.2, sheer=0.35, draft=1.1, fullness=0.45, stern_width=0.92, rake=0.6)
+    z, half = deck_at(line, 0.0)
+    # Saloon with a window band, the wheelhouse on top, a funnel aft of it.
+    b.box((0, 2.6, z + 1.1), (4.2, 5.6, 2.2), WHITE, taper=0.05)
+    for x in (-2.11, 2.11):
+        b.box((x, 2.6, z + 1.35), (0.04, 4.6, 0.7), DARK)
+    b.box((0, 3.6, z + 2.9), (2.8, 2.4, 1.4), WHITE, taper=0.1, lean=-0.1)
+    b.box((0, 4.81, z + 3.05), (2.4, 0.04, 0.6), DARK)
+    b.box((0, 3.6, z + 3.66), (3.2, 2.8, 0.12), HULL)
+    b.box((0, 0.9, z + 3.0), (0.9, 1.1, 1.8), HULL, taper=0.08, lean=-0.2)
+    b.box((0, 0.9, z + 3.95), (0.95, 1.15, 0.12), DARK)
+    b.tube(Vector((0, 3.6, z + 3.7)), Vector((0, 3.6, z + 6.0)), 0.06, METAL)
+    # Car deck aft: two cars' worth of open deck, bulwarks, and a ramp folded up at the stern.
+    b.box((0, -3.6, z + 0.05), (4.6, 7.6, 0.1), DARK)
+    for x in (-2.35, 2.35):
+        b.box((x, -3.6, z + 0.5), (0.12, 7.6, 1.0), HULL)
+    b.box((0, -7.55, z + 1.0), (3.6, 0.15, 2.0), METAL, lean=0.25)
+    for k, (x, y, code) in enumerate([(-1.0, -2.2, HULL), (1.0, -5.0, WHITE)]):
+        b.box((x, y, z + 0.6), (1.6, 3.6, 0.8), code, taper=0.1)
+        b.box((x, y - 0.2, z + 1.25), (1.4, 1.9, 0.5), DARK, taper=0.15)
+    for side in (-1, 1):
+        prev = None
+        for y in (0.2, 1.6, 3.0, 4.4):
+            post = Vector((side * 2.0, y, z + 3.2))
+            b.tube(Vector((side * 2.0, y, z + 2.2)), post, 0.03, METAL, 4)
+            if prev:
+                b.tube(prev, post, 0.02, METAL, 4)
+            prev = post
+    return b.finish("ferry")
+
+
+def far_boat(kind):
+    """A boat's far level: the hull from a few stations, its cabin and, under sail, its two sails."""
+    b = Builder()
+    if kind == "ferry":
+        line = hull(b, length=16.0, beam=5.2, freeboard=1.2, sheer=0.35, draft=1.1, fullness=0.45, stern_width=0.92,
+                    rake=0.6, stations=5, sides=2, strake=False)
+        z, _ = deck_at(line, 0.0)
+        b.box((0, 2.6, z + 1.1), (4.2, 5.6, 2.2), WHITE)
+        b.box((0, 3.6, z + 2.9), (2.8, 2.4, 1.4), WHITE)
+        b.box((0, 0.9, z + 3.0), (0.9, 1.1, 1.8), HULL)
+        return b.finish("ferry_far")
+    if kind == "fishing_boat":
+        line = hull(b, length=9.0, beam=3.0, freeboard=0.85, sheer=0.55, draft=0.9, fullness=0.55, stern_width=0.82,
+                    rake=0.5, stations=5, sides=2, strake=False)
+        z, _ = deck_at(line, 0.5)
+        b.box((0, 0.6, z + 1.05), (1.9, 2.0, 2.1), WHITE)
+        b.box((0, 2.3, z + 2.7), (0.14, 0.14, 5.4), METAL)
+        return b.finish("fishing_boat_far")
+    line = hull(b, length=10.0, beam=3.3, freeboard=0.75, sheer=0.3, draft=0.55, fullness=0.85, stern_width=0.85,
+                rake=0.9, stations=5, sides=2, strake=False)
+    z, _ = deck_at(line, 0.0)
+    b.box((0, 0.6, z + 0.28), (2.0, 3.4, 0.56), WHITE)
+    foot = Vector((0, 1.2, z + 0.56))
+    b.box((0, 1.2, z + 7.0), (0.16, 0.16, 13.0), METAL)
+    if kind == "yacht_sailing":
+        head, clew, tack = foot + Vector((0, 0, 12.6)), Vector((-0.4, -3.3, z + 1.6)), Vector((0, 4.9, z + 0.4))
+        b.face([foot + Vector((0, 0, 1.0)), head, clew], SAIL, flutter=lambda p: 1.0 if p == clew else 0.0)
+        b.face([tack, head - Vector((0, 0, 1.2)), Vector((-0.5, -0.4, z + 0.9))], SAIL)
+    return b.finish(kind + "_far")
+
+
 def mainsail(b, tack, head, clew):
     """A triangular sail from tack up the luff to the head and out to the clew, bellied 7% of its chord to port and
     fluttering most at its free edge; one-sided, the shader draws both sides."""
@@ -258,6 +325,9 @@ def main():
     export(fishing_boat(), "fishing_boat")
     export(yacht(False), "yacht_moored")
     export(yacht(True), "yacht_sailing")
+    export(ferry(), "ferry")
+    for kind in ("fishing_boat", "yacht_moored", "yacht_sailing", "ferry"):
+        export(far_boat(kind), kind + "_far")
 
 
 main()

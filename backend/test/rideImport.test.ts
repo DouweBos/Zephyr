@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { putTokens } from "../src/providers/tokens";
 import { readRideFile } from "../src/rideFiles";
 import { jsonReply, mockFetch } from "./fetch";
 import { makeService, type Service } from "./helpers";
@@ -107,6 +108,39 @@ describe("importing rides on the web", () => {
     const again = await svc.call("POST", "/api/activities/import?fileName=Dyke.gpx", { token, raw: bytes(gpx()) });
     expect(again.json.added).toBe(0);
     expect((await svc.call("GET", "/api/activities", { token })).json.activities).toHaveLength(3);
+  });
+
+  it("forwards an imported ride to each connected provider that takes rides, and keeps a FIT for later backfills", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    for (const provider of ["strava", "intervals"]) {
+      await putTokens(svc.env, provider, "user_1", {
+        accessToken: `${provider}-at`, refreshToken: null, expiresAt: Date.UTC(9999, 0, 1), athleteId: `${provider}-1`, athleteName: "Sam",
+      });
+    }
+    const { seen } = mockFetch({
+      "POST https://www.strava.com/api/v3/uploads": jsonReply({ id_str: "s1" }),
+      "POST https://intervals.icu/api/v1/athlete/0/activities": jsonReply({ id: "i1" }),
+    });
+    const fit = await svc.call("POST", "/api/activities/import?fileName=ride.fit", { token, raw: fitBytes });
+    expect(fit.json.uploads).toEqual({ strava: "sent", intervals: "sent" });
+    const id = fit.json.activity.id;
+    expect(svc.r2.objects.has(`users/user_1/fit/${id}.fit`)).toBe(true);
+    const strava = seen.find((s) => s.url.startsWith("https://www.strava.com"))!;
+    expect(strava.body).toContain('name="data_type"\r\n\r\nfit');
+    seen.length = 0;
+    const gpxRes = await svc.call("POST", "/api/activities/import?fileName=Dyke.gpx", { token, raw: bytes(gpx()) });
+    expect(gpxRes.json.uploads).toEqual({ strava: "sent", intervals: "sent" });
+    expect(seen.find((s) => s.url.startsWith("https://www.strava.com"))!.body).toContain('name="data_type"\r\n\r\ngpx');
+  });
+
+  it("keeps onboarding's training area only to about 11 km", async () => {
+    const svc = makeService();
+    const token = svc.token();
+    const body = { profile: { name: "Sam", focus: "allRound", weeklyHours: 8 }, timeZone: "Europe/Amsterdam", trainingArea: { latitude: 52.09083, longitude: 5.12222, name: "Utrecht" } };
+    await svc.call("POST", "/api/onboarding", { token, body });
+    const profile = (await svc.call("GET", "/api/profile", { token })).json;
+    expect(profile.fields.trainingArea.value).toEqual({ latitude: 52.1, longitude: 5.1, name: "Utrecht" });
   });
 
   it("says why a file can't be imported", async () => {

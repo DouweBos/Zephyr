@@ -1,7 +1,7 @@
 // The island's life, ports of Zephyr World's life shaders: animal.gdshader (cows, sheep and horses grazing and
 // looking round, tails swishing), people.gdshader (fans clapping, waving, cheering and turning to watch the rider) and
 // cloth.gdshader (flags and bunting in the wind). Each instance's `extra.x` picks the path: 0-2 an animal by species,
-// 10 people, 20 a flag, 22 bunting. Appended to common.wgsl.
+// 10 people, 20 a flag, 22 bunting, 30 and up the sea's boats and birds (life_sea.wgsl). Appended to common.wgsl.
 
 struct LifeUniform {
     rider: vec4<f32>,
@@ -278,6 +278,9 @@ fn pose_cloth(v: LifeIn, model: mat4x4<f32>, t: f32, bunting: bool) -> Posed {
 
 fn pose_life(v: LifeIn, model: mat4x4<f32>, t: f32) -> Posed {
     let path = v.extra.x;
+    if (path > 28.0) {
+        return pose_sea(v, model, t);
+    }
     if (path < 5.0) {
         return pose_animal(v, t);
     }
@@ -302,11 +305,15 @@ fn vs_life(v: LifeIn) -> LifeOut {
     out.uv = v.uv;
     out.color = v.color;
     out.now = g.clip_from_world * world;
-    out.before = g.prev_clip_from_world * (model * vec4<f32>(then.p, 1.0));
+    // A boat placed each frame carries its velocity; everything else moves only in here.
+    let moved = select(vec3<f32>(0.0), v.extra.yzw / 60.0, v.extra.x > 29.0 && v.extra.x < 31.0);
+    out.before = g.prev_clip_from_world * (model * vec4<f32>(then.p, 1.0) - vec4<f32>(moved, 0.0));
     out.local = now.p;
     var code = 0.0;
     out.pick = v.custom;
-    if (v.extra.x < 5.0) {
+    if (v.extra.x > 28.0) {
+        code = sea_code(v);
+    } else if (v.extra.x < 5.0) {
         code = floor(1.0 - v.uv1.y + 0.05);
     } else if (v.extra.x < 15.0) {
         code = f32(i32(floor(1.0 - v.uv.y + 0.001)) % 20);
@@ -426,6 +433,9 @@ fn fs_life(in: LifeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     base.before = in.before;
     let path = in.code.y;
     let c = i32(in.code.x + 0.5);
+    if (path > 28.0) {
+        return sea_surface(base, front, path, c, in.pick);
+    }
     if (path < 5.0) {
         let species = i32(path + 0.5);
         var colour = coat(species, i32(in.pick.r * 4.0 + 0.01) % 4, c) * (0.92 + 0.16 * in.pick.b);

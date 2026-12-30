@@ -45,6 +45,7 @@ And from `make_scenery.py`:
 | `buildings/beacon`, `fort`, `refuge`, `market_hall` | beacon-0, fort-0, refuge-0, marketHall-0 | the beacon tower and brazier, the fort's walls, towers, gatehouse and keep, the col refuge, the market hall's pillars and stalls |
 | `props/sprint_banner_road`, `_lane`, `climb_arch_road`, `_lane` | sprintBanner-0, -1, climbBanner-0, -1 | the arches over sprints and summits, for a road and a lane |
 | `props/fishing_boat`, `sailboat`, `windmill_sails` | boat-0, sailboat-0, sails-0 | the harbour's boat and the yacht (afloat), the smock mill's latticed sails (the world turns them about their hub) |
+| `props/harbour_crates`, `harbour_nets`, `harbour_pots`, `mooring_buoy`, `channel_buoy_red`, `_green`, `harbour_light` | harbourProp-0 to -5, harbourLight-0 | the harbours' props on the quays (stacked fish crates, a heap of nets with floats, lobster pots), their buoys afloat, and the light at a harbour's mouth, its lantern lit at dusk ([Island life](world-life.md)) (observed) |
 | `props/kilometre_stone`, `hairpin_plate`, `digit_0` to `digit_9`, `digit_percent`, `segment_board_1000`, `_500`, `_200`, `_100`, `start_line_road`, `_lane`, `_track`, `finish_line_road`, `_lane`, `_track`, `pass_sign`, `cafe_terrace` | kmMarker-0, hairpinSign-0, digit-0 to -10, segmentBoard-0 to -3, startLine-0 to -2, finishLine-0 to -2, climbFeature-2, climbFeature-1 | signs, their glyphs, segment boards and lines, the climbs' pass sign and café terrace |
 | `props/quay_plain`, `_bollard`, `_ladder`, `parapet_stone`, `barrier_timber`, `sea_wall`, `parapet_low_a`, `_b`, `snow_pole`, `boardwalk_railing`, `stone_wall`, `bridge_pier_concrete`, `_stone`, `bridge_deck_concrete`, `_stone`, `bridge_pylon`, `bridge_cable` | quay-0 to -2, parapet-0 to -4, snowPole-0, railing-0, stoneWall-0, pier-0, -1, deck-0, -1, pylon-0, cable-0 | road and harbour furniture, and the unit blocks placements stretch into the climbs' bridges |
 | `nature/rock_0` to `rock_2`, `vineyard`, `reeds`, `tussock`, `pool_small`, `_medium`, `_large`, `serac_0` to `serac_2`, `snow_wall` | rock-0 to -2, vineBlock-0, tussock-0, -1, pool-0 to -2, serac-0 to -2, snowBank-0 | boulders, vine rows, reeds and tussocks, marsh pools, seracs and the Stelvio's ploughed snow wall |
@@ -68,13 +69,14 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `WorldAssetTests.swift#theModelledFilesPassTheirChecks`
-- [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `WorldAssetTests.swift#checksFlagScaleAndPivot`, test `WorldAssetTests.swift#filesGatherTheirLevelsVariantsAndSidecar`
-- [Mac] Given a placed modelled model, when Zephyr World builds its tile, then each level is drawn in the same cells with neighbouring levels sharing their crossover, so one gives way to the next with no gap or double draw. no coverage: Godot scenes aren't run by the unit tests; checked with `world/tools/perf-budget.sh` and stills
-- [Mac] Given a modelled surface, when it's dressed, then its material name picks the world's shader (trim as the plaster's white, brick as the clay's courses), surfaces drawn alike merged into one, and houses take their limewash per placement. no coverage: Godot scenes aren't run by the unit tests; checked by `world/tools/gallery-snapshots.sh`
+- [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `assets.rs#the_modelled_files_pass_their_checks`
+- [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `assets.rs#checks_flag_scale_and_pivot`, test `assets.rs#files_gather_their_levels_variants_and_sidecar`
+- [Mac] Given a placed modelled model, when the engine draws its tile, then each placement takes one level by its distance (`Levels::pick`), so one gives way to the next with no gap or double draw. no coverage: checked with `ride-viewer --near-kind` stills and `ride-engine/tools/perf-budget.sh`
+- [Mac] Given a modelled surface, when it's dressed, then its material name picks the world's shader (trim as the plaster's white, brick as the clay's courses), surfaces drawn alike merged into one, and houses take their limewash per placement. no coverage: checked by `ride-engine/tools/gallery-snapshots.sh`
 - [Mac] Given a change to a model, when `make_buildings.py` or `make_scenery.py` reruns, then every file and sidecar is rewritten, and `zephyr-island assets check` vets them before the world uses them (a sidecar's `pivot` lets sails and glyphs stand off the ground). no coverage: Blender isn't run by the tests
 - [Mac] [Web] Given every model the app's code used to send (the meshes goldens), when the parity test runs, then each is stood in for by a modelled file's sidecar (the far houses by their house's far level) or is a generated tree or life model, and the `meshes` crate builds none. test `parity.rs#fn every_model_swift_sent_is_a_file` (observed)
 - [Mac] [Web] Given the modelled files in the repository, when the renderer's list of them (`assets::MODELLED`, what the browser fetches) is checked, then it names every sidecar. test `tests.rs#fn modelled_lists_every_sidecar` (observed)
+- [Mac] [Web] Given a model's glass, when the camera moves past it, then its panes hold steady: a pane's outside face never shares its plane with an opaque face (nothing is culled, so flush faces z-fight), a shopfront standing plinth, iron panel and glass 2 cm apart. test `tests.rs#fn glass_never_shares_a_plane_with_an_opaque_face` (observed)
 - [Mac] [Web] Given a windmill, when frames are drawn, then its sails turn about their hub. no coverage: checked by stills with `ride-viewer --near-kind 43` (observed)
 
 ### Decided
@@ -92,7 +94,7 @@ Status: observed
 
 Status: observed
 
-- **Mac:** the Ride engine's `render` (and Zephyr World until it's retired) loads the files from `world/assets`; the world builder places them and sends no mesh.
+- **Mac:** the Ride engine's `render` loads the files from `world/assets`; the world builder places them and sends no mesh.
 - **iPhone:** not applicable; the phone never renders the world.
 
 ## Conformance
@@ -125,7 +127,6 @@ Status: observed
 - Mac: `world/tools/scenery_nature.py`
 - Mac: `ride-engine/crates/render/src/dressing/modelled.rs`
 - Mac: `ride-engine/crates/assets/src/lib.rs`
-- Mac: `world/scripts/modelled.gd`
-- Mac: `world/scripts/world_view.gd`
+- Mac: `ride-engine/crates/viewer/src/stage.rs`
 - Mac: `world/assets/models/buildings/smock_mill.json`
-- Tests: `Packages/ZephyrKit/Tests/ZephyrKitTests/WorldAssetTests.swift`, `ride-engine/crates/meshes/tests/parity.rs`, `ride-engine/crates/assets/src/tests.rs`
+- Tests: `ride-engine/crates/island/tests/assets.rs`, `ride-engine/crates/meshes/tests/parity.rs`, `ride-engine/crates/assets/src/tests.rs`

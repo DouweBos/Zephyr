@@ -1,5 +1,6 @@
 //! `zephyr-island <command> [key=value …] [--args '<json>'] [--design <file>] [--dry-run] [--compact]`, or
-//! `zephyr-island mcp [--design <file>] [--no-autosave]` to serve the same commands as MCP tools over stdio.
+//! `zephyr-island mcp [--design <file>] [--no-autosave]` to serve the same commands as MCP tools over stdio, or
+//! `zephyr-island serve` for the editor app in a browser.
 use crate::assets::{AssetTool, repository};
 use crate::commands::{self, Kind};
 use crate::json::Json;
@@ -11,6 +12,7 @@ pub const USAGE: &str = "zephyr-island: edit Aeolia's design (aeolia.json) from 
 
   zephyr-island <command> [key=value …] [--args '<json>' | --args -] [--design <file>] [--dry-run] [--compact]
   zephyr-island mcp [--design <file>] [--no-autosave]
+  zephyr-island serve [--design <file>] [--port <n>] [--open] [--no-autosave]   the editor app in a browser
   zephyr-island assets list|show <id>|check [<id>]|snapshot <id> [--angle a] [--variant v] [--compare <id>] [--out png]
   zephyr-island help [<command>]      a command's arguments as a JSON schema
   zephyr-island tools                 every command as MCP would list it

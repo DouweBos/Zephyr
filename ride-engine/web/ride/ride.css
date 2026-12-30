@@ -63,3 +63,21 @@ kbd { font: inherit; font-size: 10px; padding: 1px 5px; border-radius: 4px; back
   .profile { display: none; }
   .hud-bottom { justify-content: space-between; }
 }
+
+.route-name.link { cursor: pointer; text-decoration: underline dotted rgba(244, 246, 248, 0.4); text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+
+.picker { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(5, 7, 10, 0.45); color: #f4f6f8; font: 500 13px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+.picker[hidden] { display: none; }
+.picker-card { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; padding: 20px 24px; border-radius: 18px; background: rgba(13, 16, 21, 0.82); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4); }
+.picker-head { display: flex; align-items: center; justify-content: space-between; }
+.picker h1 { font-size: 20px; margin: 0 0 6px; font-weight: 650; }
+.picker h2 { font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(244, 246, 248, 0.55); margin: 14px 0 8px; font-weight: 600; }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.picker-route { display: block; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); color: #f4f6f8; text-decoration: none; }
+.picker-route:hover { background: rgba(255, 255, 255, 0.13); }
+.picker-route.current { border-color: #5cc8ff; color: #5cc8ff; }
+
+.loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; padding: 14px 20px; border-radius: 14px; background: rgba(13, 16, 21, 0.75); color: #f4f6f8; font: 600 14px -apple-system, system-ui, sans-serif; min-width: 220px; text-align: center; }
+.loading[hidden] { display: none; }
+.loading .bar { margin-top: 10px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.loading .bar i { display: block; height: 100%; width: 0; background: #5cc8ff; transition: width 0.2s linear; }

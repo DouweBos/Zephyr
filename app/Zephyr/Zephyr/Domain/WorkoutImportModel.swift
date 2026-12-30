@@ -42,6 +42,11 @@ extension UTType {
     static let mrcWorkout = UTType(importedAs: "dev.houwert.zephyr.mrc", conformingTo: .plainText)
     static let fitFile = UTType(importedAs: "dev.houwert.zephyr.fit", conformingTo: .data)
 
+    static let gpxFile = UTType(filenameExtension: "gpx") ?? .xml
+    static let tcxFile = UTType(filenameExtension: "tcx") ?? .xml
+
     /// What the workout importer offers; Info.plist declares each by its extension.
     static let workoutFiles: [UTType] = [.zwiftWorkout, .ergWorkout, .mrcWorkout, .fitFile]
+    /// What Import a ride file offers.
+    static let rideFiles: [UTType] = [.fitFile, gpxFile, tcxFile]
 }

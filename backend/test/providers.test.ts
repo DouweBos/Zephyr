@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { garminWorkoutBody } from "../src/providers/garmin";
+import { garmin, garminWorkoutBody } from "../src/providers/garmin";
 import { getTokens, putTokens } from "../src/providers/tokens";
 import { jsonReply, mockFetch } from "./fetch";
 import { makeService, type Service } from "./helpers";
@@ -256,15 +256,13 @@ describe("Garmin", () => {
 
   it("pushes a workout with the Training API body shape, then schedules it", async () => {
     const svc = makeService();
-    await putTokens(svc.env, "garmin", "user_1", {
-      accessToken: "g-at", refreshToken: "g-rt", expiresAt: Date.now() + 3_600_000, athleteId: "g1", athleteName: null,
-    });
+    const token = { accessToken: "g-at", refreshToken: "g-rt", expiresAt: Date.now() + 3_600_000, athleteId: "g1", athleteName: null };
     const { seen } = mockFetch({
       "POST https://apis.garmin.com/workoutportal/workout/v2": jsonReply({ workoutId: 777 }),
       "POST https://apis.garmin.com/training-api/schedule/": jsonReply({ scheduleId: 1 }),
     });
-    const res = await svc.call("POST", "/api/providers/garmin/workouts", { token: svc.token(), body: { workouts: [workout] } });
-    expect(res.json).toEqual({ results: [{ id: "w-1", externalId: "777", status: "sent", message: null }] });
+    const results = await garmin.pushWorkouts!(svc.env, token, [workout as never]);
+    expect(results).toEqual([{ id: "w-1", externalId: "777", status: "sent", message: null }]);
     const body = JSON.parse(seen[0].body);
     expect(body).toEqual(garminWorkoutBody(workout as never));
     expect(body.sport).toBe("CYCLING");
@@ -281,14 +279,6 @@ describe("Garmin", () => {
     expect(body.segments[0].steps.map((s: { intensity: string }) => s.intensity)).toEqual(["WARMUP", "INTERVAL", "REST", "COOLDOWN"]);
     expect(seen[0].headers.get("authorization")).toBe("Bearer g-at");
     expect(JSON.parse(seen[1].body)).toEqual({ workoutId: 777, date: "2026-12-28" });
-  });
-
-  it("reports Strava workouts as unsupported and validates the body", async () => {
-    const svc = makeService();
-    const res = await svc.call("POST", "/api/providers/strava/workouts", { token: svc.token(), body: { workouts: [workout] } });
-    expect(res.json.results[0]).toMatchObject({ id: "w-1", externalId: null, status: "unsupported" });
-    const bad = await svc.call("POST", "/api/providers/garmin/workouts", { token: svc.token(), body: { workouts: [{ id: "x" }] } });
-    expect(bad.status).toBe(400);
   });
 
   it("stores pushed activity details and drops deregistered users", async () => {
