@@ -13,6 +13,8 @@ import type {
   TrainingBias,
   FormState,
   FTPPrediction,
+  HealthMarkerKind,
+  HealthReading,
   HourlyForecast,
   Level,
   PlannedSession,
@@ -101,6 +103,8 @@ export interface TodayView {
   breakDays: string[];
   /** What Start offers with nothing planned today: a ride and a strength session from the library, by template id. */
   unplanned: { rideTemplateId: string; strengthTemplateId: string | null };
+  /** Each Health marker against the rider's baseline, from the daily summaries the iPhone sent; null with none on record. */
+  health: Record<HealthMarkerKind, HealthReading> | null;
 }
 
 /** `GET /api/progress?range=`. */

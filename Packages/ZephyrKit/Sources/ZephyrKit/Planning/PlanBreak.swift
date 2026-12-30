@@ -67,21 +67,6 @@ extension AthleteProfile {
 
   /// The ongoing break, if the rider hasn't said they're back.
   public var ongoingBreak: PlanBreak? { breaks?.last(where: \.isOngoing) }
-
-  /// The days the rider marked off, as `YYYY-MM-DD`, up to `today`, for readiness to leave out of its baselines.
-  public func breakDays(through today: Date, calendar: Calendar = .training) -> Set<String> {
-    let last = calendar.startOfDay(for: today)
-    var days = Set<String>()
-    for spell in breaks ?? [] {
-      var day = spell.start
-      while day <= last, spell.contains(day, calendar: calendar) {
-        days.insert(ISO8601.day(day, calendar: calendar))
-        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-        day = next
-      }
-    }
-    return days
-  }
 }
 
 /// Get back into it: how long the rider was off. The longer, the lower the comeback starts.

@@ -194,7 +194,9 @@ struct ReadinessCard: View {
 }
 
 #Preview("Readiness with Health") {
-    let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
+    let markers = [HealthMarker(kind: .hrv, value: 48, normalLow: 52, normalHigh: 61, status: .low),
+                   HealthMarker(kind: .restingHeartRate, value: 50, normalLow: 47, normalHigh: 53, status: .normal),
+                   HealthMarker(kind: .sleep, value: 7.4, normalLow: 6.9, normalHigh: 8.2, status: .normal, deep: 1.2, rem: 1.6)]
     let factors = [Readiness.Factor(title: "Form", detail: "+4 TSB", points: 5), .init(title: "Feeling", detail: "Good", points: 5)]
         + markers.map { Readiness.Factor(title: $0.kind.title, detail: $0.detail, points: $0.isStrain ? -5 : 0) }
     VStack {

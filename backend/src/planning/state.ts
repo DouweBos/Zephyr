@@ -20,7 +20,10 @@ import {
   fromMs,
   type HealthMarker,
   type HealthReadings,
-  healthMarkers,
+  assessHealth,
+  HEALTH_MARKER_KINDS,
+  type HealthMarkerKind,
+  type HealthReading,
   Library,
   type Readiness,
   type Soreness,
@@ -52,6 +55,8 @@ export interface Rider {
   area?: TrainingArea;
   activities: Activity[];
   customWorkouts: CustomWorkout[];
+  /** Each Health marker against its baseline, when the iPhone sent any daily summaries. */
+  health?: Record<HealthMarkerKind, HealthReading>;
 }
 
 /** What the app derives from the rider's history before every planner call (TrainingStore.recompute). */
@@ -121,7 +126,7 @@ export async function loadRider(env: Env, userId: string, nowMs: number): Promis
     if (PROFILE_KEYS.has(k) && !DERIVED_FIELDS.has(k) && v !== null) (overrides as Record<string, unknown>)[k] = v;
   }
   const profile = defaultProfile(ctx, overrides);
-  await addCheckInsAndHealth(env, userId, ctx, profile);
+  const health = await addCheckInsAndHealth(env, userId, ctx, profile);
   const plan: TrainingPlan = planRow
     ? (JSON.parse(planRow.plan) as TrainingPlan)
     : { id: "plan", anchor: ctx.cal.startOfWeek(ctx.now), weeks: [], updatedAt: ctx.now };
@@ -135,11 +140,20 @@ export async function loadRider(env: Env, userId: string, nowMs: number): Promis
     ...(area && typeof area.latitude === "number" && typeof area.longitude === "number" ? { area } : {}),
     activities,
     customWorkouts,
+    ...(health ? { health } : {}),
   };
 }
 
-/** Check-ins from their table, and today's Health markers from the iPhone's daily summaries against their own baseline. */
-async function addCheckInsAndHealth(env: Env, userId: string, ctx: EngineContext, profile: AthleteProfile): Promise<void> {
+/**
+ * Check-ins from their table, and today's Health markers from the iPhone's daily summaries against their own baseline;
+ * answers each marker's reading, or nothing with no summaries on record.
+ */
+async function addCheckInsAndHealth(
+  env: Env,
+  userId: string,
+  ctx: EngineContext,
+  profile: AthleteProfile,
+): Promise<Record<HealthMarkerKind, HealthReading> | undefined> {
   const cal = ctx.cal;
   const today = cal.startOfDay(ctx.now);
   const since = (days: number) => cal.day(cal.addDays(today, -days));
@@ -159,14 +173,17 @@ async function addCheckInsAndHealth(env: Env, userId: string, ctx: EngineContext
   const readings: HealthReadings = { hrv: [], restingHeartRate: [], sleep: [] };
   for (const r of health.results) {
     const start = cal.dayStart(r.day);
-    if (r.hrv_ms !== null) readings.hrv.push({ date: cal.setTime(start, 7), value: r.hrv_ms, source: "Health" });
+    // The iPhone sends one source's HRV a day, so the summaries carry no source of their own.
+    if (r.hrv_ms !== null) readings.hrv.push({ date: cal.setTime(start, 7), value: r.hrv_ms });
     if (r.resting_hr !== null) readings.restingHeartRate.push({ date: cal.setTime(start, 7), value: r.resting_hr });
     if (r.sleep_s !== null) readings.sleep.push({ date: start, asleep: r.sleep_s });
   }
-  const markers = healthMarkers(ctx, readings, ctx.now, new Set(breakDays(ctx, profile, ctx.now)));
+  const assessed = assessHealth(ctx, readings, ctx.now, new Set(breakDays(ctx, profile, ctx.now)));
+  const markers = HEALTH_MARKER_KINDS.flatMap((k) => (assessed[k].state === "ready" ? [assessed[k].marker] : []));
   // Only from the days on record: none left (Health turned off) means none in the profile.
   if (markers.length > 0) profile.health = { [cal.day(today)]: markers };
   else delete profile.health;
+  return health.results.length > 0 ? assessed : undefined;
 }
 
 export function derive(rider: Rider): Derived {

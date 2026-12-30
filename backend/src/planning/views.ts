@@ -124,6 +124,7 @@ export function todayView(rider: Rider, forecast: HourlyForecast[]) {
     outlook,
     forecast: forecast.filter((h) => h.date >= fromHour && h.date <= untilTomorrow),
     areaName: rider.area?.name ?? null,
+    health: rider.health ?? null,
     block: nextMilestone(engine, state.plan, engine.now) ?? null,
     week: week
       ? { ...week, plannedTSS: weekPlannedTSS(week), plannedMinutes: weekPlannedMinutes(week) }

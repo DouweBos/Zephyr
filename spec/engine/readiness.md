@@ -21,7 +21,7 @@ Status: observed
   - Only the side that signals strain counts: HRV below normal takes 8, resting HR above normal 3, short sleep 5. Above-normal HRV can mean adaptation or overload [E19] [E20], so it counts (8, as low HRV does) only beside a raised resting HR or a poor check-in (Tired or Awful, or Sore or Very sore), which say it's overload; alone it shows at zero (convention: Zephyr; the guided-training studies eased on either side of the band [E14]). Six hours' sleep or less, or below the rider's normal, is short whatever the rider's normal [E26] and takes 5; under seven hours counts too, taking 2, since athletes' short sleep starts under 7 h [E27]. Each further night under seven hours in a row takes 1 more, up to 3: restricted sleep builds a debt night after night [E29] (the per-night weight is a Zephyr convention). Together the markers take at most 16, under feeling awful's 25: self-report tracks the training response better [E7].
   - Sleep stages are read when the source records them and shown, never scored: consumer staging agrees poorly with polysomnography [E24] [E25]; duration is valid [E24].
   - A marker in its normal range shows at zero, so the rider sees it counted. With no data, too little baseline or nothing recent, a marker is left out and readiness is the load and check-in alone.
-  - The iPhone keeps today's markers (each value and normal range, not the readings) in the profile, so they sync and the Mac scores the day the same way; kept 14 days, and dropped when Health is turned off.
+  - The iPhone sends a daily summary per day (that day's mean HRV from the preferred source, resting HR and time asleep; never the readings) and the backend builds the baselines from them, keeping today's markers in the profile so every device scores the day the same way; Today answers each marker's reading (`health`: no data, learning, not recent or ready with its range) for the apps to show. Turning Health off forgets every summary.
 - No acute:chronic load-ratio penalty: the ratio predicts no better than chance [E5] [E6].
 - A big day yesterday (more than 1.5 × fitness and more than 80 TSS) takes 8 (convention: Zephyr).
 - Five or more days in a row with 20 TSS or more takes 5 (convention; overload needs recovery [E12], but no study sets a day count).
@@ -67,16 +67,16 @@ Status: observed
 - [Engine] Given a week of below-normal HRV, when readiness is assessed with it, then it takes 8 as an HRV reason naming the value and normal range, and the source names Health. test `metrics-readiness.test.ts#aLowHRVWeekLowersReadiness` (observed)
 - [Engine] Given markers in their normal range, when readiness is assessed, then each shows as a reason at zero and the score doesn't move. test `metrics-readiness.test.ts#markersInTheirNormalRangeShowButAddNothing` (observed)
 - [Engine] Given low HRV, raised resting HR and short sleep, when readiness is assessed, then they take 8, 3 and 5, less than feeling awful; the opposite side of normal takes nothing. test `metrics-readiness.test.ts#onlyTheStrainSideOfNormalCounts` (observed)
-- [Engine] Given six hours' sleep or less, when it's compared, then it's short even inside the rider's normal range. test `HealthReadinessTests.swift#sixHoursOrLessIsShortWhateverTheRidersNormal`, test `metrics-readiness.test.ts#sixHoursOrLessIsShortWhateverTheRidersNormal` (observed)
-- [Engine] Given under 14 days of baseline, or fewer than 3 recent days (sleep: no night last night), when markers are assessed, then that marker is learning or not recent and doesn't count. test `HealthReadinessTests.swift#aMarkerWaitsForTwoWeeksOfBaselineAndRecentReadings`, test `metrics-readiness.test.ts#aMarkerWaitsForTwoWeeksOfBaselineAndRecentReadings` (observed)
+- [Engine] Given six hours' sleep or less, when it's compared, then it's short even inside the rider's normal range. test `metrics-readiness.test.ts#sixHoursOrLessIsShortWhateverTheRidersNormal` (observed)
+- [Engine] Given under 14 days of baseline, or fewer than 3 recent days (sleep: no night last night), when markers are assessed, then that marker is learning or not recent and doesn't count. test `metrics-readiness.test.ts#aMarkerWaitsForTwoWeeksOfBaselineAndRecentReadings` (observed)
 - [Engine] Given no health data, when readiness is assessed, then it's the load and check-in alone. test `metrics-readiness.test.ts#withoutHealthDataReadinessIsTheCheckInAlone` (observed)
-- [Engine] Given daytime HRV readings beside overnight ones, when a day is averaged, then the overnight and morning ones are used. test `HealthReadinessTests.swift#hrvPrefersTheNightAndMorningOverDaytimeReadings`, test `metrics-readiness.test.ts#hrvPrefersTheNightAndMorningOverDaytimeReadings` (observed)
-- [Engine] Given a source that records sleep stages, when last night is compared, then its deep and REM time carry through for display. test `HealthReadinessTests.swift#sleepStagesCarryThroughWhenRecorded`, test `metrics-readiness.test.ts#sleepStagesCarryThroughWhenRecorded` (observed)
+- [Engine] Given daytime HRV readings beside overnight ones, when a day is averaged, then the overnight and morning ones are used. test `metrics-readiness.test.ts#hrvPrefersTheNightAndMorningOverDaytimeReadings` (observed)
+- [Engine] Given a source that records sleep stages, when last night is compared, then its deep and REM time carry through for display. test `metrics-readiness.test.ts#sleepStagesCarryThroughWhenRecorded` (observed)
 - [Engine] Given today's markers, when they're recorded, then the profile keeps them by day for two weeks, they survive a sync round trip, and recording none clears the day. test `HealthReadinessTests.swift#healthSyncsInTheProfileAsADailySummaryAndExpires`, test `metrics-readiness.test.ts#healthSyncsInTheProfileAsADailySummaryAndExpires` (observed)
 - [Engine] Given HRV above the rider's normal band, when readiness is assessed, then it counts only with resting HR raised or a poor check-in [E14] [E20]. test `metrics-readiness.test.ts#aboveNormalHRVCountsOnlyWithRaisedRestingHROrAPoorCheckIn` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given HRV from several sources, when the baseline is built, then it uses the preferred source only: the one with the most recent readings unless the rider picks another [E22] [E23]. test `ReadinessSignalsTests.swift#theHRVBaselineUsesThePreferredSourceOnly`, test `metrics-readiness.test.ts#theHRVBaselineUsesThePreferredSourceOnly` (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- [Engine] Given HRV from several sources, when the baseline is built, then it uses the preferred source only: the one with the most recent readings unless the rider picks another [E22] [E23]. test `metrics-readiness.test.ts#theHRVBaselineUsesThePreferredSourceOnly` (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
 - [Engine] Given sleep of 6–7 h, when readiness is assessed, then it counts, and several short nights in a row weigh more than one [E27]. test `metrics-readiness.test.ts#sleepUnderSevenHoursCountsAndShortNightsInARowWeighMore` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given days the rider marked sick, when the baseline is built, then they're left out [E14]. test `PlanBreakTests.swift#readinessLeavesMarkedDaysOutOfItsBaseline`, test `metrics-readiness.test.ts#readinessLeavesMarkedDaysOutOfItsBaseline` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given days the rider marked sick, when the baseline is built, then they're left out [E14]. test `metrics-readiness.test.ts#readinessLeavesMarkedDaysOutOfItsBaseline` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a soreness answer beside the check-in, when readiness is assessed, then it counts too [E7]. test `metrics-readiness.test.ts#sorenessCountsBesideTheCheckInAndSyncs` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given every marker on its strain side and several short nights, when readiness is assessed, then Health together takes at most 16. test `metrics-readiness.test.ts#healthTogetherNeverOutweighsFeelingAwful` (observed)
 
@@ -141,13 +141,15 @@ Disagreements and gaps:
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; readiness and the Health baselines move to the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone), with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: in the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone); the apps show what Today answers and keep no baseline maths ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+
+Drift: the daily summary carries no sleep stages, so the iPhone's Health settings no longer show last night's deep and REM time (the engine still carries them through when a reading has them).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/Readiness.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthBaseline.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthBaseline.swift` (the backend's readings as the apps decode them)
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/HealthReadings.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/SyncedHealth.swift`
 - `engine/src/metrics/readiness.ts`
 - `engine/src/metrics/health.ts`
 - `engine/test/metrics-readiness.test.ts`
-- `engine/test/metrics-readiness.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/ReadinessGoldenTests.swift`)
+- `engine/test/metrics-readiness.golden.test.ts` (the Health baselines' goldens frozen; profile days in parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/ReadinessGoldenTests.swift`)

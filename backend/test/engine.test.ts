@@ -335,4 +335,25 @@ describe("engine routes", () => {
       condition: "Rain",
     });
   });
+
+  it("answers each Health marker against the baseline it computes from the iPhone's daily summaries", async () => {
+    const svc = makeService();
+    const { token } = await onboarded(svc);
+    expect((await svc.call("GET", "/api/today", { token })).json.health).toBeNull();
+    const days = Array.from({ length: 30 }, (_, i) => ({
+      date: new Date(Date.UTC(2027, 0, 8 - i)).toISOString().slice(0, 10),
+      hrvMs: i < 4 ? 40 : 62 + (i % 3),
+      restingHr: 48 + (i % 2),
+      sleepS: 27_000,
+    }));
+    await svc.call("PUT", "/api/health/days", { token, body: { days } });
+    const { health } = (await svc.call("GET", "/api/today", { token })).json;
+    expect(health.hrv.state).toBe("ready");
+    expect(health.hrv.marker.status).toBe("low");
+    expect(health.hrv.marker.normalLow).toBeGreaterThan(40);
+    expect(health.restingHeartRate.state).toBe("ready");
+    expect(health.sleep.state).toBe("ready");
+    await svc.call("DELETE", "/api/health/days", { token });
+    expect((await svc.call("GET", "/api/today", { token })).json.health).toBeNull();
+  }, 20_000);
 });

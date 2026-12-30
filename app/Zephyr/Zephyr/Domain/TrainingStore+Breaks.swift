@@ -41,7 +41,4 @@ extension TrainingStore {
 
     /// Back from a break: the rest of this week and the weeks after re-plan with the return ramp.
     func endBreak() async { await ask(.endBreak) }
-
-    /// Readiness leaves the days the rider marked off out of its health baselines.
-    var breakDays: Set<String> { profile.breakDays(through: now()) }
 }

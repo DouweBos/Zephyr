@@ -51,7 +51,7 @@ Status: observed
 | Syncing | Spinner beside Sync |
 | Health off (iPhone) | The switch only (observed) |
 | Health on, reading | A spinner on each marker row (observed) |
-| Health marker ready | Its value and "normal", "below normal" or "above normal", the strain side in warning; the normal range below, HRV's source, sleep's short nights in a row, and sleep's deep and REM time when recorded (observed) |
+| Health marker ready | Its value and "normal", "below normal" or "above normal", the strain side in warning; the normal range below and sleep's short nights in a row, as the backend compared the iPhone's daily summaries with the baseline it keeps (observed). Drift: HRV's source and sleep's deep and REM time no longer show, since the daily summary doesn't carry them |
 | Health marker learning | "Learning your normal, N of 21 days" (observed) |
 | Health marker with nothing this week | "Nothing this week" (observed) |
 | Health on, nothing readable | "No data" on every row and a hint to allow Zephyr in the Health app under Sharing, Apps: Health never says whether access was refused (observed) |

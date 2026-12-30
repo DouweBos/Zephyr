@@ -236,11 +236,13 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
   public var forecast: [HourlyForecast]?
   /// The training area's name, when one was searched.
   public var areaName: String?
+  /// Each Health marker against the baseline the backend keeps from the daily summaries, by kind; nil with none sent.
+  public var health: [String: HealthBaseline.Reading]?
 
   public init(date: String, readiness: Readiness? = nil, advice: Advice = Advice(), weather: [WeatherSwap] = [],
               block: BlockMilestone? = nil, ftp: Double? = nil, activeBias: TrainingBias? = nil, nudgeNotes: [String]? = nil,
               unplanned: Unplanned? = nil, outlook: [SessionOutlook]? = nil, forecast: [HourlyForecast]? = nil,
-              areaName: String? = nil) {
+              areaName: String? = nil, health: [String: HealthBaseline.Reading]? = nil) {
     self.date = date
     self.readiness = readiness
     self.advice = advice
@@ -253,6 +255,12 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
     self.outlook = outlook
     self.forecast = forecast
     self.areaName = areaName
+    self.health = health
+  }
+
+  /// `health` by marker kind.
+  public var healthReadings: [HealthMarker.Kind: HealthBaseline.Reading] {
+    Dictionary(uniqueKeysWithValues: (health ?? [:]).compactMap { key, reading in HealthMarker.Kind(rawValue: key).map { ($0, reading) } })
   }
 
   /// The backend's verdict on a planned outdoor ride's window; nil past the forecast or for other sessions.

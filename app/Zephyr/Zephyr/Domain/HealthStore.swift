@@ -1,8 +1,8 @@
 // Domain/HealthStore.swift
 // Zephyr
 //
-// HRV, resting HR and sleep from Health, opted into from Settings, compared with the rider's baseline and kept as
-// today's markers in the profile, so readiness on every device counts them.
+// HRV, resting HR and sleep from Health, opted into from Settings, sent up as daily summaries; the backend compares them
+// with the rider's baseline, so readiness on every device counts them, and this shows what it answered.
 
 import Foundation
 import Observation
@@ -11,8 +11,14 @@ import ZephyrKit
 @MainActor
 @Observable
 final class HealthStore {
-    /// What each marker can say today; empty until read.
-    private(set) var readings: [HealthMarker.Kind: HealthBaseline.Reading] = [:]
+    /// What the backend says of each marker today; no data when Health gave nothing to send, empty until read.
+    var readings: [HealthMarker.Kind: HealthBaseline.Reading] {
+        guard isEnabled else { return [:] }
+        if let answered = training.todayAnswer?.healthReadings, !answered.isEmpty { return answered }
+        return readNothing ? Dictionary(uniqueKeysWithValues: HealthMarker.Kind.allCases.map { ($0, .noData) }) : [:]
+    }
+    /// The last read found no days to send.
+    private var readNothing = false
     private(set) var isEnabled: Bool
     private(set) var isLoading = false
     private(set) var error: String?
@@ -50,7 +56,7 @@ final class HealthStore {
         hrvSource = source
         defaults?.set(source, forKey: Self.hrvSourceKey)
         guard let lastRead else { return }
-        let days = assess(lastRead)
+        let days = summarize(lastRead)
         upload = Task { await send(days) }
     }
 
@@ -60,8 +66,8 @@ final class HealthStore {
         defaults?.set(enabled, forKey: Self.enabledKey)
         error = nil
         guard enabled else {
-            readings = [:]
             sent = []
+            readNothing = false
             await training.clearHealth()
             return
         }
@@ -73,7 +79,7 @@ final class HealthStore {
         await refresh()
     }
 
-    /// Reads the recent week and the baseline before it, and records today's markers.
+    /// Reads the recent week and the baseline before it, and sends the days for the backend to compare.
     func refresh() async {
         guard isEnabled, isAvailable, let source else { return }
         isLoading = true
@@ -82,7 +88,7 @@ final class HealthStore {
         let days = HealthBaseline.recentDays + HealthBaseline.baselineDays
         let start = Calendar.training.date(byAdding: .day, value: -days, to: Calendar.training.startOfDay(for: now)) ?? now
         do {
-            await send(assess(try await source.readings(from: start, to: now)))
+            await send(summarize(try await source.readings(from: start, to: now)))
         } catch {
             self.error = "Couldn't read Health: \(error.localizedDescription)"
         }
@@ -94,12 +100,14 @@ final class HealthStore {
         await training.recordHealth(days)
     }
 
-    /// Today's readings here, and the days the backend scores readiness from.
-    private func assess(_ read: HealthReadings) -> [HealthDay] {
+    /// The days the backend scores readiness from, HRV from one source only (the pick, else the latest): devices disagree
+    /// by up to a third, so mixing them would move the baseline, not the rider.
+    private func summarize(_ read: HealthReadings) -> [HealthDay] {
         lastRead = read
         hrvSources = HealthBaseline.hrvSources(read)
-        readings = HealthBaseline.assess(read, on: training.now(), excluding: training.breakDays, hrvSource: hrvSource)
-        return HealthDay.days(from: read, hrvSource: hrvSource)
+        readNothing = read.hrv.isEmpty && read.restingHeartRate.isEmpty && read.sleep.isEmpty
+        let source = hrvSource.flatMap { hrvSources.contains($0) ? $0 : nil } ?? hrvSources.first
+        return HealthDay.days(from: read, hrvSource: source)
     }
 
     static func liveSource() -> (any HealthReadingsSource)? {

@@ -16,7 +16,7 @@ struct ReadinessBreakTests {
         let week = try #require(app.training.currentWeek)
         #expect(week.sessions.filter { $0.date >= today }.allSatisfy { $0.status != .planned })
         #expect(week.sessions.contains { $0.note == "Paused while you're sick" } || week.sessions.allSatisfy { $0.date < today })
-        #expect(app.training.breakDays.contains(ISO8601.day(today)))
+        #expect(app.training.profile.activeBreak(on: today)?.reason == .sick)
         #expect(app.toast != nil)
         // Back the same day: it was a slip, and the plan picks up as it was.
         await app.endBreak()

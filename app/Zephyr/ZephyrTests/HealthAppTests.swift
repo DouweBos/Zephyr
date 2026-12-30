@@ -53,11 +53,12 @@ struct HealthAppTests {
         #expect(!health.isAvailable)
         await health.refresh()
         #expect(health.readings.isEmpty && app.training.todaysHealth.isEmpty)
-        // Days the iPhone sent count in the Mac's readiness, as the backend scores them.
-        let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
+        // Days the iPhone sent count in the Mac's readiness, as the backend scores them against its baseline.
         await app.training.recordHealth(HealthDay.days(from: Fixtures.healthReadings()))
         let scored = try #require(app.training.readiness).health
-        #expect(scored.map(\.kind) == markers.map(\.kind) && scored.map(\.status) == markers.map(\.status))
+        let answered = HealthMarker.Kind.allCases.compactMap { app.training.todayAnswer?.healthReadings[$0]?.marker }
+        #expect(!scored.isEmpty && scored == answered)
+        #expect(scored.contains { $0.kind == .hrv && $0.status == .low })
     }
 
     @Test func theMacShowsEachSyncedMarkersWeekAndWhenItCame() throws {
@@ -116,7 +117,7 @@ struct HealthAppTests {
         health.pickHRVSource("Apple Watch")
         await health.upload?.value
         let hrv = try #require(health.readings[.hrv]?.marker)
-        #expect(hrv.status == .low && hrv.source == "Apple Watch")
+        #expect(hrv.status == .low)
         // The backend scores the watch's days alone too.
         #expect(app.training.todaysHealth.contains { $0.kind == .hrv && $0.status == .low })
     }
