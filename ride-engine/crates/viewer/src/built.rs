@@ -24,7 +24,8 @@ pub fn world(design: &Path) -> Result<World, String> {
 pub fn position(w: &World, id: &str, km: f64) -> Result<(f64, f64, f64, f64), String> {
     let routes = world::route_library::aeolia(&w.map).into_iter().chain(world::route_library::climbs(&w.map));
     let route = routes.into_iter().find(|r| r.id == id).ok_or_else(|| format!("no route {id}"))?;
-    Ok(route.position(km * 1000.0))
+    let p = route.position(km * 1000.0);
+    Ok((p.x, p.y, p.elevation_m, p.heading))
 }
 
 /// Hello, every model, the land cover and `keys`' tiles, built in parallel and sent nearest first as the app does.
