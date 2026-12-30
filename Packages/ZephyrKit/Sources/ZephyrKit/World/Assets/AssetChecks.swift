@@ -87,8 +87,8 @@ nonisolated public enum AssetChecks {
       let range = "\(format(budget.height.lowerBound))–\(format(budget.height.upperBound)) m"
       add(.error, "scale", "it stands \(format(size.y)) m tall; \(asset.category.rawValue) stand \(range) (modelled in metres?)")
     }
-    // Riders and bike parts are posed in the bike's own space, so they stand where the bike puts them.
-    guard asset.category != .riders, asset.category != .bikes else { return out }
+    // Riders and bike parts are posed in the bike's own space, and a model with its own pivot stands where it's placed.
+    guard asset.category != .riders, asset.category != .bikes, asset.pivot == nil else { return out }
     let tolerance = Swift.max(0.05, size.y * groundTolerance)
     if !asset.afloat, near.min[1] > tolerance || near.min[1] < -(tolerance + Swift.max(budget.sink, asset.foundation)) {
       add(.error, "pivot-off-ground", "its base is \(format(near.min[1])) m from its pivot; models stand on y = 0")

@@ -49,6 +49,8 @@ nonisolated public struct WorldAsset: Sendable, Equatable, Identifiable {
   public var afloat = false
   /// How far its foundations reach below ground by design (its sidecar's), metres.
   public var foundation = 0.0
+  /// Its sidecar's pivot when its origin isn't its foot (`hub`, `free`): it stands where its placement puts it.
+  public var pivot: String?
 
   public struct Variant: Sendable, Equatable, Codable {
     public var name: String

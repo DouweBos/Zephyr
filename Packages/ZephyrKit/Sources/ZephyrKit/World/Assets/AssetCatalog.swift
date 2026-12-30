@@ -16,6 +16,8 @@ nonisolated public struct AssetCatalog: Sendable {
     public var afloat: Bool?
     /// How far its foundations reach below ground by design, metres: a plinth over a slope, a terrace walled down one.
     public var foundation: Double?
+    /// Where its origin is when that isn't its foot: `hub` for sails turned about it, `free` for glyphs on a sign's face.
+    public var pivot: String?
     /// Level files by name (`mid`, `far`), relative to the sidecar, when not named by the convention.
     public var levels: [String: String]?
     /// Variant files by name, relative to the sidecar.
@@ -107,7 +109,7 @@ nonisolated public struct AssetCatalog: Sendable {
       assets.append(WorldAsset(id: "\(category.rawValue)/\(stem)", name: sidecar?.name ?? stem, category: category,
                                levels: levels, variants: variants, animations: animations, replaces: sidecar?.replaces,
                                afloat: sidecar?.afloat ?? ["boat", "yacht"].contains { stem.contains($0) },
-                               foundation: sidecar?.foundation ?? 0))
+                               foundation: sidecar?.foundation ?? 0, pivot: sidecar?.pivot))
     }
   }
 }
