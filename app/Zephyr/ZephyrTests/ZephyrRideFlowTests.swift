@@ -76,7 +76,9 @@ struct ZephyrRideFlowTests {
     @Test func aPlannedSessionCutShortIsNotCalledDoneOnTheSummary() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let session = try #require(app.plannedRideThisWeek)
+        // Only a key session can be cut short; which one today brings depends on the weekday.
+        let session = try #require((app.training.todaysSessions + (app.training.currentWeek?.sessions ?? []))
+            .first { $0.kind.isRide && $0.status == .planned && $0.rideTemplate != nil && $0.isKey })
         app.startZephyrRide(route: AppSession.freeRideStart.route)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
