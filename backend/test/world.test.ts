@@ -37,6 +37,8 @@ describe("zephyr ride's world", () => {
     const race = answer.events.find((e) => e.kind === "race")!;
     expect(race.closes).toBe(race.start);
     expect((await svc.call("GET", "/api/world/events?day=2027-01-08&tz=Europe/Amsterdam")).json).toEqual(res.json);
+    // Each event's field is people from the lobby's roster, as many as are signed up.
+    expect(answer.events.every((e) => e.field.length === e.fieldSize && new Set(e.field.map((r) => r.id)).size === e.fieldSize)).toBe(true);
     expect((await svc.call("GET", "/api/world/events?day=tomorrow")).status).toBe(400);
   });
 

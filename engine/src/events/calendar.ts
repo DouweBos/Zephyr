@@ -18,6 +18,7 @@ import {
 } from "./rideEvent";
 import { eventsOn, type PlannedRide } from "./schedule";
 import type { World } from "./world";
+import { eventField, type FieldRider, fieldSeed } from "../world/field";
 
 export interface CalendarEvent extends RideEvent {
   routeName: string;
@@ -27,6 +28,8 @@ export interface CalendarEvent extends RideEvent {
   /** When the pen opens, and when the event stops taking riders: a race at the gun, a ride or workout a while after. */
   penOpens: Instant;
   closes: Instant;
+  /** Who's signed up besides you, `fieldSize` of the lobby's roster: the same for everyone. */
+  field: FieldRider[];
 }
 
 export interface CalendarLoad extends EventLoad {
@@ -58,6 +61,7 @@ export function calendarEvent(world: World, e: RideEvent): CalendarEvent {
     isSummitFinish: isSummitFinish(e),
     penOpens: addSeconds(e.start, -PEN_OPENS_S),
     closes: e.kind === "race" ? e.start : addSeconds(e.start, LATE_JOIN_S),
+    field: eventField(e, fieldSeed(e.start)),
   };
   const leader = leaderWattsPerKg(e);
   if (leader !== undefined) shown.leaderWattsPerKg = leader;

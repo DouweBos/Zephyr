@@ -47,7 +47,7 @@ describe("events calendar parity", () => {
       expectParity(
         {
           ...answer,
-          events: answer.events.map(({ penOpens: _, closes: __, ...e }) => ({ ...e, start: referenceSeconds(e.start) })),
+          events: answer.events.map(({ penOpens: _, closes: __, field: ___, ...e }) => ({ ...e, start: referenceSeconds(e.start) })),
         },
         c,
       );

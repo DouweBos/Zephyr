@@ -24,6 +24,13 @@ export interface FieldEvent {
   band?: [number, number];
 }
 
+const REFERENCE_DATE_MS = Date.UTC(2001, 0, 1);
+
+/** The day an event's field is drawn from: days since 2001 at its start, as sign-ups answer it. */
+export function fieldSeed(start: string): number {
+  return Math.floor((Date.parse(start) - REFERENCE_DATE_MS) / 86_400_000);
+}
+
 /** FNV-1a over the event's id, so each event of a day draws its own field. */
 function hash(text: string): bigint {
   let h = 0xcbf29ce484222325n;

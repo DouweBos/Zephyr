@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type EngineContext,
   eventDay,
+  fieldSeed,
   isRideKind,
   kudosBack,
   lobbyAt,
@@ -19,7 +20,6 @@ import type { Ctx } from "./context";
 import { HttpError, json, readJson } from "./http";
 import { derive, engineContext, loadRider, validZone } from "./planning/state";
 
-const REFERENCE_DATE_MS = Date.UTC(2001, 0, 1);
 const routesBody = JSON.stringify({ routes: world.routes });
 let routesTag: Promise<string> | undefined;
 
@@ -102,8 +102,7 @@ export async function postEventSignup(ctx: Ctx): Promise<Response> {
     .bind(ctx.userId, id, ctx.now)
     .run();
   // The engine draws a field from the ride's day, so everyone signed up rides with the same riders.
-  const fieldSeed = Math.floor((Date.parse(event.start) - REFERENCE_DATE_MS) / 86_400_000);
-  return json({ event, fieldSeed });
+  return json({ event, fieldSeed: fieldSeed(event.start) });
 }
 
 /** `GET /api/world/lobby`: who rides on Aeolia now, public and the same for everyone; a client asks once a minute. */

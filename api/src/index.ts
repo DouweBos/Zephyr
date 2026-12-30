@@ -500,6 +500,17 @@ export const CalendarEvent = z.object({
   distanceM: z.number(),
   /** Riders signed up besides you. */
   fieldSize: z.number().int(),
+  /** Who they are: `fieldSize` riders of the lobby's roster, the same for everyone. */
+  field: z.array(z.object({
+    id: z.number().int(),
+    name: z.string(),
+    country: z.string(),
+    kg: z.number(),
+    wattsPerKg: z.number(),
+    build: z.number().int(),
+    kit: z.number().int(),
+    habit: z.enum(["steady", "sitsUp", "sprinter", "hanger", "hammer"]),
+  })),
   penOpens: z.string(),
   closes: z.string(),
 });
