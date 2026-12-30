@@ -1,11 +1,12 @@
 // Swapping a planned session for one of the rider's own workouts (CustomSwap.swift, spec/engine/custom-workouts.md):
 // what changes in load and zones, and which of the planner's own rules the swap would break.
 import type { EngineContext } from "../core/context";
-import type { AthleteProfile, PlannedSession, RideVariant, TrainingWeek, WorkoutTemplate } from "../core/models";
+import type { AthleteProfile, PlannedSession, RideVariant, TrainingPlan, TrainingWeek, WorkoutTemplate } from "../core/models";
 import { isKeyCategory } from "../core/models";
 import { templateZoneSeconds } from "../library/preview";
 import { durationMinutes, intensityFactor, tss } from "../library/workout";
 import { POWER_ZONES } from "../metrics/zones";
+import { revertSwap } from "../weather/swaps";
 import { clone, isRideKind, isStrengthKind, rideKind, templateIdOf, variantOf, WEEKDAY_TITLES, weekPlannedTSS } from "./plan";
 import { OVERDONE_SHARE, sessionName } from "./replanner";
 
@@ -174,4 +175,32 @@ export function applyCustomSwap(
   s.plannedTSS = tss(template, variant);
   s.isKey = isKeyCategory(template.category);
   return next;
+}
+
+const plannedFor = (s: PlannedSession, workoutID: string) => s.status === "planned" && isRideKind(s.kind) && s.kind.ride.templateID === workoutID;
+
+/** An edited custom workout: every planned session it's swapped into takes its new load, length and hard-day flag. */
+export function rescoreCustomSwaps(plan: TrainingPlan, template: WorkoutTemplate): TrainingPlan {
+  const weeks = plan.weeks.map((week) => {
+    if (!week.sessions.some((s) => plannedFor(s, template.id))) return week;
+    const next = clone(week);
+    for (const s of next.sessions.filter((x) => plannedFor(x, template.id))) {
+      const variant = variantOf(s.kind) ?? "indoor";
+      s.durationMinutes = durationMinutes(template, variant);
+      s.plannedTSS = tss(template, variant);
+      s.isKey = isKeyCategory(template.category);
+    }
+    return next;
+  });
+  return { ...plan, weeks };
+}
+
+/** A deleted custom workout: every planned session it was swapped into goes back to the plan's. */
+export function dropCustomSwaps(ctx: EngineContext, plan: TrainingPlan, workoutID: string): TrainingPlan {
+  const weeks = plan.weeks.map((week) => {
+    let next = week;
+    for (const s of week.sessions.filter((x) => plannedFor(x, workoutID))) next = revertSwap(ctx, s.id, next);
+    return next;
+  });
+  return { ...plan, weeks };
 }

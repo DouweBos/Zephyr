@@ -1,11 +1,12 @@
 import { OAuthAuthorize, ProviderImport, type ProviderInfo } from "@zephyr/api";
-import { type Activity, parsePlannedWorkouts } from "../activity";
+import type { Activity } from "../activity";
 import type { Ctx } from "../context";
 import { appScheme, type Env, originOf } from "../env";
 import { HttpError, isRecord, json, readJson, redirect } from "../http";
 import { enforce, LIMITS } from "../ratelimit";
 import { pkceChallenge, randomToken } from "./oauth";
-import { type Provider, PROVIDERS, providerById } from "./provider";
+import { type Provider, PROVIDERS, providerById, type RideFileFormat } from "./provider";
+import { forgetDestination } from "./delivery";
 import { ingestRides } from "./ingest";
 import { disconnect, getTokens, linkFor, putTokens, saveLink, storedActivities, validToken } from "./tokens";
 
@@ -143,6 +144,7 @@ export async function disconnectProvider(ctx: Ctx): Promise<Response> {
     }
   }
   await disconnect(ctx.env, p.id, ctx.userId);
+  await forgetDestination(ctx.env, ctx.userId, p.id, ctx.now);
   return json({ ok: true });
 }
 
@@ -204,36 +206,6 @@ export async function importProviderRides(ctx: Ctx): Promise<Response> {
   return res ?? json({ changed: [], messages: [], added: 0 });
 }
 
-export async function pushWorkouts(ctx: Ctx): Promise<Response> {
-  const p = provider(ctx);
-  const workouts = parsePlannedWorkouts(await readJson(ctx.request));
-  if (!p.pushWorkouts) {
-    return json({
-      results: workouts.map((w) => ({ id: w.id, externalId: null, status: "unsupported", message: `${p.name} does not accept planned workouts` })),
-    });
-  }
-  const token = await connectedToken(ctx, p);
-  return json({ results: await p.pushWorkouts(ctx.env, token, workouts) });
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** A calendar sync covers at most this many days, so one call can't sweep a whole season. */
-export const MAX_CALENDAR_DAYS = 31;
-
-export async function syncCalendar(ctx: Ctx): Promise<Response> {
-  const p = provider(ctx);
-  if (!p.syncCalendar) throw new HttpError("not_found");
-  const body = await readJson(ctx.request);
-  const workouts = parsePlannedWorkouts(body);
-  const { from, to } = body as { from?: unknown; to?: unknown };
-  if (typeof from !== "string" || typeof to !== "string" || !DAY.test(from) || !DAY.test(to)) throw new HttpError("bad_request");
-  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-  if (!(days >= 0 && days <= MAX_CALENDAR_DAYS)) throw new HttpError("bad_request");
-  if (workouts.some((w) => w.date < from || w.date > to)) throw new HttpError("bad_request");
-  const token = await connectedToken(ctx, p);
-  return json(await p.syncCalendar(ctx.env, token, { from, to }, workouts));
-}
-
 /** Marks a ride as taken by a provider, so a retry or a backfill never sends it there twice. */
 const UPLOADED_TTL_S = 120 * 86_400;
 function uploadedKey(provider: string, userId: string, activityId: string): string {
@@ -241,7 +213,7 @@ function uploadedKey(provider: string, userId: string, activityId: string): stri
 }
 
 /** One provider's try at one ride: "sent", "rejected" (refused for good), "already" or "failed" (worth a retry). */
-async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuffer): Promise<string | null> {
+async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuffer, format: RideFileFormat = "fit"): Promise<string | null> {
   if (!p.uploadRide) return null;
   if (await ctx.env.KV.get(uploadedKey(p.id, ctx.userId, activityId))) return "already";
   let token;
@@ -253,7 +225,7 @@ async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuf
   }
   if (!token) return null;
   try {
-    const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit);
+    const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit, format);
     if (permanent) console.warn(`${p.id} refused ride ${activityId}`);
     await ctx.env.KV.put(uploadedKey(p.id, ctx.userId, activityId), permanent ? "rejected" : "sent", { expirationTtl: UPLOADED_TTL_S });
     return permanent ? "rejected" : "sent";
@@ -274,6 +246,16 @@ export async function forwardRide(ctx: Ctx, activityId: string, fit: ArrayBuffer
     if (result) out[p.id] = result === "already" ? "sent" : result;
   }
   if (Object.values(out).includes("failed")) throw new HttpError("provider_error", "ride upload failed");
+  return out;
+}
+
+/** A ride imported from a file goes to every connected provider that takes rides, as a recorded one does; a failure is reported, not thrown. */
+export async function forwardRideFile(ctx: Ctx, activityId: string, file: ArrayBuffer, format: RideFileFormat): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const p of PROVIDERS) {
+    const result = await uploadTo(ctx, p, activityId, file, format);
+    if (result) out[p.id] = result === "already" ? "sent" : result;
+  }
   return out;
 }
 

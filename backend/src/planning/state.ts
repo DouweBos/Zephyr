@@ -213,6 +213,12 @@ export function profileWrites(env: Env, userId: string, before: AthleteProfile, 
   return out;
 }
 
+/** The training area kept only to about 11 km, whatever a client sends: an area, never the rider's door. */
+export function coarseArea<T extends { latitude: number; longitude: number }>(area: T): T {
+  const round = (x: number) => Math.round(x * 10) / 10;
+  return { ...area, latitude: round(area.latitude), longitude: round(area.longitude) };
+}
+
 export function fieldWrite(env: Env, userId: string, field: string, value: unknown, nowMs: number): D1PreparedStatement {
   return env.DB.prepare(
     `INSERT INTO profile_fields (user_id, field, value, updated_at) VALUES (?, ?, ?, ?)
