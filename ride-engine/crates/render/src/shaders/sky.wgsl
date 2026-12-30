@@ -30,8 +30,8 @@ const MIE_SCATTER: f32 = 3.996e-6;
 const MIE_EXTINCT: f32 = 4.44e-6;
 const MULTI: vec3<f32> = vec3<f32>(0.45, 0.75, 1.12);
 const OZONE: vec3<f32> = vec3<f32>(0.650e-6, 1.881e-6, 0.085e-6);
-const CLOUD_BASE: f32 = 1200.0;
-const CLOUD_TOP: f32 = 3200.0;
+const CLOUD_BASE: f32 = 1800.0;
+const CLOUD_TOP: f32 = 3800.0;
 const MOON: f32 = 0.0025;
 const SKY_SATURATION: f32 = 0.45;
 const BANK_SECTOR: f32 = 25.7142857;
@@ -124,7 +124,8 @@ fn density(p: vec3<f32>, c: f32, detail: bool) -> f32 {
     let uv = p.xz / 19000.0 + drift * 0.84;
     let weather = textureSampleLevel(cloud_noise, sky_sampler, uv, 2.6).r * 0.8
         + textureSampleLevel(cloud_noise, sky_sampler, uv * 2.3 + 0.37, 2.2).r * 0.2;
-    let edge = 0.665 - c * 0.34;
+    // Fair weather keeps to a few cumulus with clear sky between; cover closes the gaps.
+    let edge = 0.71 - c * 0.42;
     let cover = smoothstep(edge, edge + 0.17 - c * 0.04, weather);
     if (cover <= 0.0) {
         return 0.0;
@@ -135,13 +136,14 @@ fn density(p: vec3<f32>, c: f32, detail: bool) -> f32 {
     let r = vec3<f32>(0.8 * m.x + 0.6 * m.z, m.y, -0.6 * m.x + 0.8 * m.z);
     let shape = textureSampleLevel(cloud_detail, sky_sampler, m / vec3<f32>(2600.0, 1500.0, 2600.0), max(foot - 5.2, 0.0)).r * 0.6
         + textureSampleLevel(cloud_detail, sky_sampler, r / vec3<f32>(1200.0, 800.0, 1200.0) + 0.41, max(foot - 4.1, 0.0)).r * 0.4;
-    var d = clamp((cover * profile - (1.0 - shape) * 0.55) / 0.22, 0.0, 1.0);
+    var d = clamp((cover * profile - (1.0 - shape) * 0.55) / 0.35, 0.0, 1.0);
     if (detail && d > 0.0) {
-        let q = r.zyx / 520.0;
-        let billow = textureSampleLevel(cloud_detail, sky_sampler, q, max(foot - 3.0, 0.0)).r * 0.65
-            + textureSampleLevel(cloud_detail, sky_sampler, q.zxy * 2.7 + 0.37, max(foot - 1.6, 0.0)).r * 0.35;
+        // Broad, light billows: fine ones read as felt.
+        let q = r.zyx / 900.0;
+        let billow = textureSampleLevel(cloud_detail, sky_sampler, q, max(foot - 3.0, 0.0)).r * 0.8
+            + textureSampleLevel(cloud_detail, sky_sampler, q.zxy * 2.7 + 0.37, max(foot - 1.6, 0.0)).r * 0.2;
         let up = clamp(h / max(top, 0.05), 0.0, 1.0);
-        d = clamp((d - (1.0 - billow) * mix(0.5, 0.34, up)) / 0.4, 0.0, 1.0);
+        d = clamp((d - (1.0 - billow) * mix(0.3, 0.2, up)) / 0.5, 0.0, 1.0);
     }
     return d;
 }
@@ -181,10 +183,10 @@ fn march_clouds(v: vec3<f32>, key: vec3<f32>, key_light: vec3<f32>, ambient: vec
                 od += density(q, c, false) * reach;
                 reach *= select(6.0, 2.0, light_steps == 4);
             }
-            let beer = max(exp(-od * sigma_light), 0.25 * exp(-od * sigma_light * 0.25));
+            let beer = max(exp(-od * sigma_light), 0.35 * exp(-od * sigma_light * 0.25));
             let powder = 1.0 - exp(-d * 2.0);
             let hgt = clamp((p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE) / 0.45, 0.0, 1.0);
-            let lum = key_light * beer * phase * mix(0.5, 1.0, powder) + ambient * mix(0.3, 1.0, hgt);
+            let lum = key_light * beer * phase * mix(0.5, 1.0, powder) + ambient * mix(0.6, 1.0, hgt);
             let step_t = exp(-d * sigma * dt);
             light += trans * lum * (1.0 - step_t);
             trans *= step_t;
@@ -356,7 +358,13 @@ fn fs_sky(in: SkyOut) -> FragmentOut {
     let s = normalize(sky.sun.xyz);
     let m = normalize(sky.moon.xyz);
     let night = sky.sun.w;
-    let sc = textureSampleLevel(sky_low, low_sampler, in.ndc * vec2<f32>(0.5, -0.5) + 0.5, 0.0);
+    // Four bilinear taps a texel apart: a soft tent over the quarter-size march, so cloud edges stay soft.
+    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    let texel = 1.0 / vec2<f32>(textureDimensions(sky_low));
+    let sc = (textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(-0.5, -0.5), 0.0)
+        + textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(0.5, -0.5), 0.0)
+        + textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(-0.5, 0.5), 0.0)
+        + textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(0.5, 0.5), 0.0)) * 0.25;
     var col = sc.rgb;
     let open = select(0.0, sc.a * sc.a * sc.a * (1.0 - fog_amount(v) * 0.8), v.y > 0.0);
     // Stars where the sky is clear and dark, and the moon.
