@@ -16,7 +16,6 @@ fn checkout() -> PathBuf {
     for f in ["animals", "props"] {
         std::fs::create_dir_all(models.join(f)).unwrap();
     }
-    std::fs::write(root.join("world/project.godot"), b"").unwrap();
     std::fs::copy(golden().join("goat.glb"), models.join("animals/goat.glb")).unwrap();
     std::fs::copy(golden().join("crate.glb"), models.join("props/crate.glb")).unwrap();
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Tests/ZephyrIslandTests/Fixtures/aeolia.json");
