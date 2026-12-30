@@ -41,20 +41,20 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given the notation, when ramps with their own bounds, free rides, cadence and cues are parsed, then each comes out right, cues may hold commas and brackets, and an unclosed cue is rejected. test `CustomWorkoutTests.swift#notationCarriesRampsFreeRidesAndCues`
-- [Engine] Given builder blocks, when they're written as notation and read back, then the notation is the same and so is the length. test `CustomWorkoutTests.swift#blocksRoundTripThroughTheNotation`
-- [Engine] Given a catalog workout, when it opens in the builder, then the rebuilt notation keeps its length. test `CustomWorkoutTests.swift#aCatalogWorkoutOpensInTheBuilder`
-- [Engine] Given custom workouts, when they're named, then the hardest work ridden long enough names them and warm-ups, cool-downs, free riding, one short effort and over-efforts in threshold work don't. test `CustomWorkoutTests.swift#aCustomWorkoutIsNamedByItsHardestMeaningfulWork`
-- [Engine] Given a repeat of three or more steps, when it opens in the builder, then it's one set block that writes back the same notation, and every catalog workout keeps its length through the builder. test `WorkoutSetsAndRampsTests.swift#aRepeatOfThreeOrMoreStepsOpensAsOneSetBlock`
-- [Engine] Given 30/30, 30/15 and 40/20 sets, too few reps, long rests and all-out reps, when they're named, then a long enough short-rep set is VO2max with its pattern and the others keep their band. test `WorkoutSetsAndRampsTests.swift#shortRepsAreNamedByTheirWorkToRestPattern`
-- [Engine] Given a general ramp, when it's parsed, named, ridden and exported, then it counts where it passes, rides second by second, and goes to Zwift as a Ramp. test `WorkoutSetsAndRampsTests.swift#aRampMidWorkoutIsAGeneralRampCountedForTheCategory`
-- [Engine] Given a custom workout, when it's ridden indoors, then it isn't trimmed, it's found by id but never planned, and its watts follow FTP. test `CustomWorkoutTests.swift#aCustomWorkoutRidesAsWrittenAndFollowsFTP`
-- [Engine] Given a free ride with cues, when it's ridden or exported, then the trainer is released, each cue shows for 10 s from its offset, and the .zwo carries a FreeRide and text events. test `CustomWorkoutTests.swift#freeRidesReleaseTheTrainerAndShowCues`
+- [Engine] Given the notation, when ramps with their own bounds, free rides, cadence and cues are parsed, then each comes out right, cues may hold commas and brackets, and an unclosed cue is rejected. test `CustomWorkoutTests.swift#notationCarriesRampsFreeRidesAndCues`, test `workouts.test.ts#notationCarriesRampsFreeRidesAndCues`
+- [Engine] Given builder blocks, when they're written as notation and read back, then the notation is the same and so is the length. test `CustomWorkoutTests.swift#blocksRoundTripThroughTheNotation`, test `workouts.test.ts#blocksRoundTripThroughTheNotation`
+- [Engine] Given a catalog workout, when it opens in the builder, then the rebuilt notation keeps its length. test `CustomWorkoutTests.swift#aCatalogWorkoutOpensInTheBuilder`, test `workouts.test.ts#aCatalogWorkoutOpensInTheBuilder`
+- [Engine] Given custom workouts, when they're named, then the hardest work ridden long enough names them and warm-ups, cool-downs, free riding, one short effort and over-efforts in threshold work don't. test `CustomWorkoutTests.swift#aCustomWorkoutIsNamedByItsHardestMeaningfulWork`, test `workouts.test.ts#aCustomWorkoutIsNamedByItsHardestMeaningfulWork`
+- [Engine] Given a repeat of three or more steps, when it opens in the builder, then it's one set block that writes back the same notation, and every catalog workout keeps its length through the builder. test `WorkoutSetsAndRampsTests.swift#aRepeatOfThreeOrMoreStepsOpensAsOneSetBlock`, test `workouts.test.ts#aRepeatOfThreeOrMoreStepsOpensAsOneSetBlock`
+- [Engine] Given 30/30, 30/15 and 40/20 sets, too few reps, long rests and all-out reps, when they're named, then a long enough short-rep set is VO2max with its pattern and the others keep their band. test `WorkoutSetsAndRampsTests.swift#shortRepsAreNamedByTheirWorkToRestPattern`, test `workouts.test.ts#shortRepsAreNamedByTheirWorkToRestPattern`
+- [Engine] Given a general ramp, when it's parsed, named, ridden and exported, then it counts where it passes, rides second by second, and goes to Zwift as a Ramp. test `WorkoutSetsAndRampsTests.swift#aRampMidWorkoutIsAGeneralRampCountedForTheCategory`, test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory`
+- [Engine] Given a custom workout, when it's ridden indoors, then it isn't trimmed, it's found by id but never planned, and its watts follow FTP. test `CustomWorkoutTests.swift#aCustomWorkoutRidesAsWrittenAndFollowsFTP`, test `workouts.test.ts#aCustomWorkoutRidesAsWrittenAndFollowsFTP`
+- [Engine] Given a free ride with cues, when it's ridden or exported, then the trainer is released, each cue shows for 10 s from its offset, and the .zwo carries a FreeRide and text events. test `CustomWorkoutTests.swift#freeRidesReleaseTheTrainerAndShowCues`, test `workouts.test.ts#freeRidesReleaseTheTrainerAndShowCues`
 - [Engine] Given a free ride, when compliance is scored, then it doesn't count. test `CustomWorkoutTests.swift#freeRidingIsNotScoredForCompliance`
-- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `CustomWorkoutTests.swift#aSwapShowsTheLoadAndZoneDifference`
-- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `CustomWorkoutTests.swift#aSwapWarnsWhenItBreaksTheWeeksIntent`
-- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
-- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `CustomWorkoutTests.swift#aHarderSwapRiddenAsWrittenEasesTomorrow`
+- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `CustomWorkoutTests.swift#aSwapShowsTheLoadAndZoneDifference`, test `replanning.test.ts#aSwapShowsTheLoadAndZoneDifference`
+- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `CustomWorkoutTests.swift#aSwapWarnsWhenItBreaksTheWeeksIntent`, test `replanning.test.ts#aSwapWarnsWhenItBreaksTheWeeksIntent`
+- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`, test `replanning.test.ts#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
+- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `CustomWorkoutTests.swift#aHarderSwapRiddenAsWrittenEasesTomorrow`, test `replanning.test.ts#aHarderSwapRiddenAsWrittenEasesTomorrow`
 
 ## Evidence
 
@@ -91,3 +91,9 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/CustomSwap.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
 - `backend/src/sync.ts`
+- `engine/src/library/preview.ts`
+- `engine/src/delivery/plannedWorkout.ts`
+- `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/WorkoutFilesGoldenTests.swift`)
+- `engine/src/planning/customSwap.ts`
+- `engine/test/replanning.test.ts`
+- `engine/test/edits.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanEditsGoldenTests.swift`)

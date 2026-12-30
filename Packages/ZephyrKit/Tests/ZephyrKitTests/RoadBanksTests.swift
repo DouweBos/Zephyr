@@ -34,7 +34,41 @@ struct RoadBanksTests {
   }
 
   @Test func theRoadAndItsShoulderStayWhereTheyAre() {
-    for p in beside(4) { #expect(rise(p) == 0) }
+    // Out to 1.4 m past the tarmac (a main road's footpath included) the ground never rises.
+    let points = world.roads.flatMap { road -> [(x: Double, y: Double)] in
+      let s = road.samples
+      return stride(from: 1, to: s.count - 1, by: 25).compactMap { i -> (x: Double, y: Double)? in
+        let metres = Double(i) * Route.spacing
+        guard !road.isBridge(at: metres) else { return nil }
+        let surface = road.surface(at: metres), hw = road.halfWidth(at: metres)
+        let side = max(hw + 1.4, surface.vergeM(halfWidth: hw) - 0.3)
+        let dx = s[i + 1].x - s[i - 1].x, dy = s[i + 1].y - s[i - 1].y, l = max(1e-6, hypot(dx, dy))
+        return (s[i].x + dy / l * side, s[i].y - dx / l * side)
+      }
+    }
+    for p in points { #expect(rise(p) == 0) }
+  }
+
+  @Test func steepStretchesOfHillRoadRunBetweenCloseGrassyWalls() {
+    // The steep close face: its foot 1.2 m past the verge's start, 4 m to its crest, 45–60 degrees at its steepest.
+    let run = RoadBanks.steepCrest.to - RoadBanks.steepCrest.from
+    #expect(RoadBanks.steepCrest.from - RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth) <= 1.5)
+    let steepest = atan(RoadBanks.hillM * 1.5 / run) * 180 / .pi
+    #expect((45...62).contains(steepest), "\(steepest)")
+    // Some hill roadsides stand that steep: 2.5 m up within 3.3 m of the foot, either side of the road.
+    let walls = world.roads.flatMap { road -> [Double] in
+      let s = road.samples
+      return stride(from: 1, to: s.count - 1, by: 10).flatMap { i -> [Double] in
+        let metres = Double(i) * Route.spacing, hw = road.halfWidth(at: metres)
+        let out = road.surface(at: metres).vergeM(halfWidth: hw) + 4.5
+        let dx = s[i + 1].x - s[i - 1].x, dy = s[i + 1].y - s[i - 1].y, l = max(1e-6, hypot(dx, dy))
+        return [out, -out].compactMap { side in
+          let p = (x: s[i].x + dy / l * side, y: s[i].y - dx / l * side)
+          return IslandTerrain.polder(x: p.x, y: p.y) < 0.1 && world.nearestRoad(x: p.x, y: p.y)?.road == road.id ? rise(p) : nil
+        }
+      }
+    }.filter { $0 > 2.5 }
+    #expect(walls.count > 10, "\(walls.count)")
   }
 
   @Test func banksKeepOffJunctionsAndTowns() throws {
@@ -49,14 +83,14 @@ struct RoadBanksTests {
   }
 
   @Test func polderRoadsRunBesideDitchesInStretches() {
-    // The middle of a ditch, on every road, by each road's own verge.
-    let points = world.roads.filter { $0.roadClass != .dyke }.flatMap { road -> [(x: Double, y: Double)] in
+    // The middle of a ditch on the right of every road, dykes included, by each road's own verge and fietspad.
+    let points = world.roads.flatMap { road -> [(x: Double, y: Double)] in
       let s = road.samples
       return stride(from: 1, to: s.count - 1, by: 7).compactMap { i -> (x: Double, y: Double)? in
         let metres = Double(i) * Route.spacing
         guard !road.isBridge(at: metres) else { return nil }
         let side = RoadBanks.ditchMiddleM - RoadSurface.asphalt.vergeM(halfWidth: WorldMap.roadHalfWidth)
-          + road.surface(at: metres).vergeM(halfWidth: road.halfWidth(at: metres))
+          + road.surface(at: metres).vergeM(halfWidth: road.halfWidth(at: metres)) + road.pathVergeM(at: metres, side: 1)
         let dx = s[i + 1].x - s[i - 1].x, dy = s[i + 1].y - s[i - 1].y, l = max(1e-6, hypot(dx, dy))
         let p = (x: s[i].x + dy / l * side, y: s[i].y - dx / l * side)
         return IslandTerrain.polder(x: p.x, y: p.y) > 0.8 && world.nearestRoad(x: p.x, y: p.y)?.road == road.id ? p : nil

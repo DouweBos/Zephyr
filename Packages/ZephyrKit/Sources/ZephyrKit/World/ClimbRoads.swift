@@ -33,7 +33,7 @@ nonisolated extension ClimbIsland {
         continue
       }
       var up = Road(id: firstID + roads.count, name: "\(island.climb.name) \(island.climb.side)", from: island.footJunction,
-                    to: island.topJunction, samples: Self.even(climb))
+                    to: island.topJunction, samples: Self.even(island.climb.isImported ? climb : Road.withoutSpurs(climb)))
       let scale = up.lengthM / max(1, Self.length(climb))
       let laid = island.climb.surfaces.map { s in
         SurfaceStretch(startM: s.startM * scale, endM: s.endM * scale, surface: s.surface,
@@ -92,5 +92,24 @@ nonisolated extension Road {
       SurfaceStretch(startM: $0.startM, endM: $0.endM, surface: $0.surface, name: $0.name,
                      halfWidth: min(halfWidth, $0.surface.narrowHalfWidth ?? .infinity))
     }
+  }
+
+  /// A classic climb's survey without its spurs: a point the line runs out to and straight back from (turning past
+  /// 160°), which no road does and riders would have to spin round on the spot. Imported tracks clean up their own.
+  static func withoutSpurs(_ samples: [RoadSample]) -> [RoadSample] {
+    var out = samples
+    var i = 1
+    while i < out.count - 1 {
+      let a = out[i - 1], b = out[i], c = out[i + 1]
+      let ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y
+      let lengths = hypot(ux, uy) * hypot(vx, vy)
+      if lengths > 0, (ux * vx + uy * vy) / lengths < cos(160 * Double.pi / 180) {
+        out.remove(at: i)
+        i = max(1, i - 1)
+      } else {
+        i += 1
+      }
+    }
+    return out
   }
 }

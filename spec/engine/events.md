@@ -71,15 +71,15 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a day, when its calendar is read, then something starts every half hour from 06:00 to 23:30, each kind within 90 minutes, each on a real route, summit finishes at 11:00 and 20:00, and the same day gives the same calendar. test `EventPlanTests.swift#somethingStartsEveryHalfHourAllDay`
-- [Engine] Given a planned quality ride, when the day's calendar is read, then the group workouts of its category ride that session. test `EventPlanTests.swift#theGroupWorkoutsOfTodaysCategoryRideThePlannedSession`
-- [Engine] Given races of different lengths, when their load is estimated, then the IF follows the curve, a crit is high intensity and needs recovery, and a long race is longer, less intense and heavier. test `EventPlanTests.swift#raceIntensityFallsWithItsLength`
-- [Engine] Given a group ride, when its load is estimated, then its IF is the leader's W/kg at your weight over your FTP. test `EventPlanTests.swift#aGroupRideCostsTheLeadersPaceAtYourWeight`
-- [Engine] Given a race fitted to a quality session's load, when it's fitted to the plan, then it stands in for it; on an easy day it's off the plan with a warning that tomorrow eases; on a rest day it says so. test `EventPlanTests.swift#aRaceStandsInForAQualitySessionOfItsLoadButNotAnEasyRide`
-- [Engine] Given today's calendar and its session, when offers are read, then the group workout of the session comes first. test `EventPlanTests.swift#todaysGroupWorkoutIsOfferedFirst`
+- [Engine] Given a day, when its calendar is read, then something starts every half hour from 06:00 to 23:30, each kind within 90 minutes, each on a real route, summit finishes at 11:00 and 20:00, and the same day gives the same calendar. test `EventPlanTests.swift#somethingStartsEveryHalfHourAllDay`, test `events.test.ts#somethingStartsEveryHalfHourAllDay`
+- [Engine] Given a planned quality ride, when the day's calendar is read, then the group workouts of its category ride that session. test `EventPlanTests.swift#theGroupWorkoutsOfTodaysCategoryRideThePlannedSession`, test `events.test.ts#theGroupWorkoutsOfTodaysCategoryRideThePlannedSession`
+- [Engine] Given races of different lengths, when their load is estimated, then the IF follows the curve, a crit is high intensity and needs recovery, and a long race is longer, less intense and heavier. test `EventPlanTests.swift#raceIntensityFallsWithItsLength`, test `events.test.ts#raceIntensityFallsWithItsLength`
+- [Engine] Given a group ride, when its load is estimated, then its IF is the leader's W/kg at your weight over your FTP. test `EventPlanTests.swift#aGroupRideCostsTheLeadersPaceAtYourWeight`, test `events.test.ts#aGroupRideCostsTheLeadersPaceAtYourWeight`
+- [Engine] Given a race fitted to a quality session's load, when it's fitted to the plan, then it stands in for it; on an easy day it's off the plan with a warning that tomorrow eases; on a rest day it says so. test `EventPlanTests.swift#aRaceStandsInForAQualitySessionOfItsLoadButNotAnEasyRide`, test `events.test.ts#aRaceStandsInForAQualitySessionOfItsLoadButNotAnEasyRide`
+- [Engine] Given today's calendar and its session, when offers are read, then the group workout of the session comes first. test `EventPlanTests.swift#todaysGroupWorkoutIsOfferedFirst`, test `events.test.ts#todaysGroupWorkoutIsOfferedFirst`
 - [Engine] Given a race ridden for a planned session, when the week replans, then the session is completed, notes the event and nothing else changes. test `EventPlanTests.swift#aRaceStandingInCompletesTheSessionAndSaysSo`
 - [Engine] Given a race on an easy day, when the week replans, then it's overdone and tomorrow eases, even under the easy ride's load. test `EventPlanTests.swift#aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow`
-- [Engine] Given events finished, when XP is awarded, then each adds a quarter of its time XP unless it overrode the plan. test `EventPlanTests.swift#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan`
+- [Engine] Given events finished, when XP is awarded, then each adds a quarter of its time XP unless it overrode the plan. test `EventPlanTests.swift#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan`, test `progress.test.ts#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan`
 - [Engine] Given a summit-finish race on the Alpe, when it's set up, then its line is the top of the climb, its load follows the race curve to there, and it's paced easier than a crit. test `EventRaceTests.swift#aSummitFinishEndsAtTheTopOfTheClimb`
 - [Engine] Given a race's seed, when it's run twice, then the results and points are the same. test `EventRaceTests.swift#theSameSeedRunsTheSameRace`
 - [Engine] Given a race field, when it's drawn, then most riders are in your category and the rest one either side, the worlds draw fifteen, and the pen lines up round you in rows across the road, as many ahead as behind. test `EventRaceTests.swift#theFieldIsDrawnRoundYourCategory`
@@ -151,3 +151,6 @@ Runs: on the Mac and iPhone in ZephyrKit today; the event schedule and the plan'
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/GroupRide+Rivals.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RaceWatch.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
+- `engine/src/events/schedule.ts`, `engine/src/events/load.ts`, `engine/src/events/planner.ts`, `engine/src/events/rideEvent.ts`, `engine/src/events/physics.ts` (the plan side: schedule, load, offers; races and group rides as ridden stay Swift)
+- `engine/src/events/world.ts`, `engine/catalog/world.json` (Aeolia's routes, climbs and segments as the plan side reads them, written by `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/EventsGoldenTests.swift`)
+- `engine/test/events.test.ts`, `engine/test/events.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/EventsGoldenTests.swift`)

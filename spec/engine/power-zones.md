@@ -28,7 +28,7 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given the zones, when they're laid out, then they're contiguous from 0 with an open top. test `MetricsTests.swift#powerZonesAreContiguous`
+- [Engine] Given the zones, when they're laid out, then they're contiguous from 0 with an open top. test `MetricsTests.swift#powerZonesAreContiguous`, test `metrics-load.test.ts#powerZonesAreContiguous`
 - [Engine] Given a workout, when it's broken down for reading, then back-to-back repeats fold into one block and the blocks add up to the whole workout. test `WorkoutBreakdownTests.swift#repeatsFoldIntoOneBlock`
 - [Engine] Given a step, when it's described, then it carries its zone's RPE, its watts at the rider's FTP and its heart-rate band, with no watts or heart rate for all-out efforts. test `WorkoutBreakdownTests.swift#stepsCarryEffortWattsAndHeartRate`
 
@@ -70,3 +70,5 @@ Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine 
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Zones.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutBreakdown.swift`
+- `engine/src/metrics/zones.ts`
+- `engine/test/metrics-load.test.ts`

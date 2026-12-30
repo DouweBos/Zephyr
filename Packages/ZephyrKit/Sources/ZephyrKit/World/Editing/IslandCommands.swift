@@ -96,6 +96,7 @@ nonisolated public struct IslandCommand: Sendable {
 nonisolated extension IslandCommand {
   static let roadClasses = RoadClass.allCases.map(\.rawValue)
   static let biomes = Biome.allCases.map(\.rawValue)
+  static let coastKinds = AeoliaDesign.CoastKind.allCases.map(\.rawValue)
   static let roadSettings: [Param] = [
     Param("class", .oneOf(roadClasses), "Cross-section and edges: boulevard (polder main roads, town streets), country, lane, pass, coast, dyke."),
     Param("radius", .number, "Default bend radius at its corners, metres (200 if unset)."),
@@ -235,6 +236,35 @@ nonisolated extension IslandCommand {
       Param("name", .string, "The bridge's name."),
       Param("footElevation", .nullableNumber, "The foot's height, metres; null keeps the climb's real heights."),
     ]),
+    IslandCommand(name: "move-coast-point", kind: .edit, summary: "Drag a point of the coast; the land grows or shrinks with it.", params: [
+      Param("index", .integer, "The point's index round the coast, from 0 (see coast).", required: true),
+      Param("x", .number, "New km east.", required: true), Param("y", .number, "New km north.", required: true),
+    ]),
+    IslandCommand(name: "insert-coast-point", kind: .edit, summary: "Add a point to the coast before index (index = count appends).", params: [
+      Param("index", .integer, "Where round the coast, from 0.", required: true),
+      Param("x", .number, "km east.", required: true), Param("y", .number, "km north.", required: true),
+      Param("kind", .oneOf(coastKinds), "How the land meets the sea from here: beach, cliff, dyke, dune or flat (harbour fronts).",
+            required: true),
+      Param("height", .number, "A cliff's height above the sea, metres (cliffs only)."),
+    ]),
+    IslandCommand(name: "remove-coast-point", kind: .edit, summary: "Remove a point from the coast (it keeps eight).", params: [
+      Param("index", .integer, "The point's index.", required: true),
+    ]),
+    IslandCommand(name: "set-coast-point", kind: .edit, summary: "Change how the land meets the sea at a coast point: its kind or cliff height.",
+        params: [
+      Param("index", .integer, "The point's index.", required: true),
+      Param("kind", .oneOf(coastKinds), "beach, cliff, dyke, dune or flat."),
+      Param("height", .number, "A cliff's height above the sea, metres."),
+    ]),
+    IslandCommand(name: "add-ridge", kind: .edit,
+        summary: "Raise a ridge or knoll: the ground rises to its crest line and falls away on its flanks.", params: [
+      Param("name", .string, "Its name.", required: true),
+      Param("line", .path, "Its crest, [[x, y, crest m], …] km and metres; one point makes a knoll.", required: true),
+      Param("slope", .number, "How steeply its flanks fall, metres a km (Beacon Hill's knoll 150, the Vent ridge 500).", required: true),
+    ]),
+    IslandCommand(name: "remove-ridge", kind: .edit, summary: "Remove a ridge or knoll.", params: [
+      Param("ridge", .pick, "Its index or unique name.", required: true),
+    ]),
   ]
 
   public static let queries: [IslandCommand] = [
@@ -253,6 +283,8 @@ nonisolated extension IslandCommand {
       Param("road", .string, "A road's name."), Param("route", .string, "Or a route's id."),
       Param("step", .number, "Metres between points (100 if unset)."),
     ]),
+    IslandCommand(name: "coast", kind: .query, summary: "The coast's points in order round the island: index, [x, y] km, kind and cliff height.",
+        params: []),
     IslandCommand(name: "validate", kind: .query,
         summary: "Check the design: roads joined and rideable, routes resolving, climbs intact, landmarks clear.", params: []),
     IslandCommand(name: "diff", kind: .query,

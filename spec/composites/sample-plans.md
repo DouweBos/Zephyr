@@ -30,7 +30,7 @@ Status: observed
 
 Status: observed
 
-- [Mac] [iPhone] Given a focus and weekly hours, when the sample shows, then it's one base-to-recovery cycle with quality sessions and strength, planned on the device from the catalog. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`
+- [Mac] [iPhone] Given a focus and weekly hours, when the sample shows, then it's one base-to-recovery cycle with quality sessions and strength, planned on the device from the catalog. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`, test `planning.test.ts#samplePlanIsOneCycleForATemplateRider`
 - [Mac] [iPhone] Given signed out, when the sample plans show, then every focus is browsable. preview `Sample plans`
 - [Mac] [iPhone] Given signed in, when the shell shows, then Sample plans stays reachable. test `AccessTests.swift#signedInRidersKeepSamplePlans`
 
@@ -68,3 +68,4 @@ Status: observed
 
 - Mac: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`
 - iPhone: `app/Zephyr/Zephyr/Views/SamplePlansView.swift`
+- Engine: `engine/src/planning/generator.ts`, `engine/test/planning.test.ts`

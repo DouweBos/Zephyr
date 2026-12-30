@@ -201,7 +201,9 @@ void fragment() {
 	rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), keep(p, 1.8) * 0.8 + 0.2);
 	float patch = clamp((fbm(p * 0.07 + 3.7) - 0.5) * 2.8 + 0.5 + (fine - 0.5) * 0.12, 0.0, 1.0);
 	float stony = island_rock > 0.97 ? 1.0 : smoothstep(0.97 - island_rock, 1.03 - island_rock, patch);
-	float rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
+	// A roadside bank's close wall stays turf up to about 63 degrees; elsewhere ground that steep breaks into rock.
+	float bank_turf = island ? 0.0 : smoothstep(18.0, 14.0, mod(UV.x, 100.0)) * 0.19;
+	float rockiness = clamp(smoothstep(0.36 + bank_turf, 0.43 + bank_turf, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
 		+ alp * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
 	float sea_cliff = island ? 0.0 : texture(lakeshore, lc_uv).g;
 	rockiness = max(rockiness, sea_cliff * smoothstep(0.07, 0.15, slope + (mid - 0.5) * 0.08 + (fine - 0.5) * 0.06));

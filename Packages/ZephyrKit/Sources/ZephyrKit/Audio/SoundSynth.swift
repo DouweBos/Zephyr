@@ -90,6 +90,8 @@ nonisolated struct SynthState {
   var formants: [SVF], formantsRight: [SVF], babble = [Float](repeating: 0, count: 4)
   var claps = Pulses(), clapStrike: Strike, clapBand: SVF
   var bells: [Bell]
+  // A town square's chatter.
+  var chatter: [Chatter], murmurGain: Smoothed, hubbub: SVF
   var counter = 0
 
   init(sampleRate: Float) {
@@ -116,6 +118,8 @@ nonisolated struct SynthState {
     formantsRight = [filter(640, 3), filter(1_180, 3.5), filter(2_500, 4)]
     clapStrike = strike(0.008); clapBand = filter(1_500, 1.5)
     bells = (0..<6).map { _ in Bell(sampleRate: sampleRate) }
+    chatter = (0..<8).map { Chatter(sampleRate: sampleRate, pan: 0.15 + 0.1 * Float($0), pitch: $0 % 2 == 0 ? 120 : 210) }
+    murmurGain = ease(1.5); hubbub = filter(550, 0.8)
   }
 
   mutating func ring(_ cue: SoundCue) {
@@ -143,6 +147,9 @@ nonisolated struct SynthState {
     let stonePitch: Float = l.surface == .bricks ? 0.1 : 0.15
     let daylight = Float(l.daylight)
     let has = fillRecordings(frames: frames, levels: l)
+    if l.murmur > 0.001 || murmurGain.value > 0.001 {
+      for v in chatter.indices { chatter[v].step(frames: frames, sampleRate: rate, noise: &noise) }
+    }
     for i in 0..<frames {
       let fw = freewheelGain.toward(Float(l.freewheel)), dt = drivetrainGain.toward(Float(l.drivetrain))
       let ty = tyreGain.toward(Float(l.tyres)), wi = windGain.toward(Float(l.wind))
@@ -313,6 +320,19 @@ nonisolated struct SynthState {
         let clap = clapBand.run(clapStrike.next() * noise.next()).band * 2
         sideL += (voicesL * (0.4 + swell) + clap) * cr * 0.6
         sideR += (voicesR * (0.4 + swell) + clap * 0.7) * cr * 0.6
+      }
+      // A town square: people talking, a murmur of voices left and right over a soft hubbub.
+      let mu = murmurGain.toward(Float(l.murmur))
+      if mu > 0.001 {
+        var talkL = Float(0), talkR = Float(0)
+        for v in chatter.indices {
+          let s = chatter[v].next(&noise, sampleRate: rate)
+          talkL += s * (1 - chatter[v].pan)
+          talkR += s * chatter[v].pan
+        }
+        let hum = hubbub.run(brown * 3 + noise.next() * 0.2).band * 0.5
+        sideL += (talkL * 0.35 + hum) * mu
+        sideR += (talkR * 0.35 + hum) * mu
       }
       // Cues ring over everything.
       var bell = Float(0)

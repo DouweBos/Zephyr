@@ -2,11 +2,11 @@
 
 The Cloudflare Worker behind `https://zephyr.houwert.dev`. It owns planning: the API under `/api` verifies Clerk
 sessions, holds the rider's profile, plan, check-ins, Health summaries and activities in D1, serializes plan writes
-through one `RiderLock` Durable Object per rider, and will run the TypeScript engine (`../engine`) in-process. It also
+through one `RiderLock` Durable Object per rider, and runs the TypeScript engine (`../engine`) in-process. It also
 stores FIT files and route islands in R2, runs provider OAuth and holds provider tokens (KV), and receives webhooks.
 Everything outside `/api` is the site: `web/`'s build, a landing page at `/` and Zephyr for web at `/app`.
 
-The apps still sync records through `/api/sync` until the engine is ported; then that route goes.
+The apps still plan on-device and sync records through `/api/sync` until they switch to these routes; then that route goes.
 
 ## Develop
 
@@ -27,8 +27,8 @@ On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own sess
 
 - `src/index.ts`: `/api/*` to the router, everything else to the site (`src/site.ts`: static assets, the `/app` fallback, CSP and headers)
 - `src/router.ts`: route table, auth, per-user / per-IP rate limits
-- `src/planning/`: the planning model's routes (profile, plan, ops, check-ins, Health days, activities, changes); routes whose engine isn't ported answer 501
-- `src/riderLock.ts`: the `RiderLock` Durable Object, one per rider, serializing plan writes; the data stays in D1
+- `src/planning/`: the planning model on the engine. `routes.ts` (profile, plan, ops, check-ins, onboarding, strength, Health days, activities, changes), `views.ts` (Today, Progress, achievements, sample plans, computed per request), `workouts.ts` (custom workouts, import, preview), `ops.ts` and `actions.ts` (the writes that replan, run in the rider's lock), `state.ts` (a rider's engine inputs from D1 and the new revision back: `plan_state` keeps the whole plan, `plan_sessions` its days), `weather.ts` (Open-Meteo for the rider's coarse `trainingArea`, cached an hour per area in KV; none when it fails)
+- `src/riderLock.ts`: the `RiderLock` Durable Object, one per rider, serializing plan writes (`/ops`, and `/action` for onboarding, check-ins and strength logs); the data stays in D1
 - `src/sync.ts`, `src/fit.ts`: `/api/sync`, `/api/fit/:id`
 - `src/importedRoutes.ts`: `/api/routes` (the rider's imported routes, tombstones too), `PUT|GET|DELETE /api/routes/:id?updatedAt=` (an island file in R2 beside the FIT files, last write wins), so routes built on one Mac reach the rider's others
 - `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line

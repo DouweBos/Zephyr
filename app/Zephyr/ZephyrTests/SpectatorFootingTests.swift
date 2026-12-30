@@ -67,4 +67,29 @@ struct SpectatorFootingTests {
         #expect(checked > 500 && onRoad > 100, "\(checked) people checked, \(onRoad) on a pavement or verge")
         #expect(worst < 0.03, "feet \(worst) m off the surface under them")
     }
+
+    /// Level 0 keeps 2 m triangles only near the roads, so a tile in open country draws far fewer, and what stands on
+    /// the drawn ground (DrawnGround) stands on those triangles, coarse or fine.
+    @Test func openGroundIsDrawnAtFourMetresAndSceneryStandsOnIt() {
+        let map = WorldMap.aeolia
+        // A Downs tile with a road through it, and its neighbour in the hills.
+        for key in [TileKey(level: 0, x: -23, y: 16), TileKey(level: 0, x: -22, y: 16)] {
+            let mesh = TerrainTiles.terrain(key, map: map)
+            let full = TileKey.cells[0] * TileKey.cells[0] * 2
+            let ground = mesh.indices.count / 3 - 4 * TileKey.cells[0] * 2
+            #expect(ground < full * 3 / 4, "\(ground) of \(full) triangles at 2 m")
+            var surfaces = Surfaces()
+            surfaces.add(mesh)
+            let drawn = DrawnGround(map: map, minX: key.minX, minY: key.minY, size: key.size)
+            var worst = 0.0
+            for j in stride(from: 1.3, to: key.size, by: 3.7) {
+                for i in stride(from: 0.7, to: key.size, by: 3.1) {
+                    let x = key.minX + i, y = key.minY + j
+                    guard let top = surfaces.top(Float(x), Float(-y)) else { continue }
+                    worst = max(worst, abs(drawn.sample(x, y).height - Double(top)))
+                }
+            }
+            #expect(worst < 0.01, "drawn ground \(worst) m off the tile's triangles")
+        }
+    }
 }

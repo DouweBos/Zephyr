@@ -47,13 +47,13 @@ Every path sits under `/api` on zephyr.houwert.dev, with no version: there are n
 
 | Area | Endpoints |
 | ---- | -------------------- |
-| Public | `GET /api/config`, `GET /api/catalog` (with expanded steps), `GET /api/sample-plans` |
+| Public | `GET /api/config` (the Clerk key and each provider with whether its OAuth app is `configured`), `GET /api/catalog` (with expanded steps), `GET /api/sample-plans?hours=&focus=&tz=` |
 | Account | `GET /api/me`, `GET /api/profile`, `PATCH /api/profile` (field-level), `POST /api/onboarding` (builds the first plan) |
-| Plan | `GET /api/plan?from=&to=` (sessions, revision, engine version; ETag), `POST /api/plan/ops` (one intent with a client op id: move, swap, undo swap, another like this, ease, make longer, move for readiness, skip, break, shape, replan from rides, swap for a custom workout), answering the new plan, what changed, and any refusal with the planner's reason |
+| Plan | `GET /api/plan?from=&to=` (sessions, the weeks they fall in with phase, week in cycle and target load, revision, engine version; ETag), `POST /api/plan/ops` (one intent with a client op id: move, swap, undo swap, another like this, ease, make longer, move for readiness, skip, break and end break, shape, replan from rides, swap for a custom workout), answering the new plan, what changed, and any refusal with the planner's reason |
 | Day | `GET /api/today` (readiness, today's sessions, advice, weather swaps, block, week, form, level, coming up, recent), `POST /api/checkins` |
 | Progress | `GET /api/progress?range=` (fitness series, power curve, rider profile, eFTP and prediction, weekly load, totals, zones, bests), `GET /api/achievements` |
 | Activities | `GET /api/activities`, `GET /api/activities/:id`, `PUT /api/fit/:id` (a ride recorded on a device; the backend decodes it and computes its summary and compliance), `PUT /api/strength/:id`, `DELETE /api/activities/:id` |
-| Workouts | `GET/PUT/DELETE /api/workouts/:id` (custom), `POST /api/workouts/import` (a file, parsed server-side), `POST /api/workouts/preview` (load, IF and profile of a draft in the builder) |
+| Workouts | `GET /api/workouts`, `GET/PUT/DELETE /api/workouts/:id` (custom, `custom-…` ids), `POST /api/workouts/import` (a file, parsed server-side), `POST /api/workouts/preview` (load, IF and profile of a draft in the builder) |
 | Health | `PUT /api/health/days` (the iPhone's daily summaries only) |
 | Changes | `GET /api/changes?since=` (a cursor over what changed, so a device refreshes only its stale caches) |
 | Kept as they are | `/api/routes`, `/api/providers/…`, `/api/oauth/:provider/callback`, `/api/webhooks/:provider`, `/api/push/…`, `/api/fit/:id` |
@@ -118,6 +118,9 @@ Status: confirmed by @DouweBos (owner), 2026-12-29 backend decision
 - [Mac] [iPhone] Given the rider is offline, when they try a planner action, then it is disabled and says "Needs a connection", and the cached plan doesn't change. no coverage: not built yet (confirmed by @DouweBos (owner), 2026-12-29)
 - [Mac] [iPhone] Given queued rides and check-ins, when the connection returns, then they upload in the order they happened and the plan refreshes once after the replan. no coverage: not built yet
 - [Mac] [iPhone] [Web] Given two clients send an op against the same revision, when the backend applies them, then it applies them one after the other against the latest plan and answers each with the plan it produced or the planner's refusal. test `riderLock.test.ts#runs writes one after the other, even when one fails`
+- [Web] Given a rider who hasn't onboarded, when a client sends a plan op, then it is refused with the reason and nothing changes. test `engine.test.ts#refuses plan ops before onboarding with the reason, and remembers the answer`
+- [Web] Given an op the planner refuses, when the backend applies it, then the plan keeps its revision and the answer gives the planner's reason. test `engine.test.ts#refuses a move into a day that has gone, keeping the plan`
+- [Web] Given the rider's training area, when Today asks for weather swaps, then the backend reads Open-Meteo for the area rounded to about 11 km, caches it an hour, and shows no swaps when it can't be had. test `engine.test.ts#offers weather swaps for a wet weekend from Open-Meteo, and applies the indoor one`, test `engine.test.ts#answers Today without weather when Open-Meteo fails`
 - [iPhone] Given Health in readiness is on, when the iPhone syncs, then only the daily summaries go up, never raw samples. no coverage: the iPhone's upload isn't built yet; the backend refuses anything beyond a summary, test `planning.test.ts#takes only daily Health summaries, never raw samples`
 - [Mac] [iPhone] Given a finished ride's FIT, when the backend accepts it, then it computes the ride's numbers from the FIT and the device's own figures are discarded. no coverage: not built yet (confirmed by @DouweBos (owner), 2026-12-29)
 
@@ -155,8 +158,8 @@ Zephyr has never been live or used, so there is nothing to carry over or keep wo
 
 1. **Decide and document.** Confirm this spec and [Zephyr for web](web-app.md); update CLAUDE.md, the backend README and the engine specs' wording. Done.
 2. **Skeleton.** The workspace layout, `api/` types, the planning routes under `/api` (501 where the engine isn't ported), the rider Durable Object, the D1 schema, the landing page and `/app`, CI for the workspace. Done.
-3. **Port the engine with parity.** Library and notation first (smallest, and everything depends on it), then training load and metrics, zones and FTP, readiness, periodization and the week planner, replanning, nudges, progression, weather swaps. Each engine spec's proofs move as its rules pass parity.
-4. **Serve it.** Plan, Today, Progress, ops, uploads and webhook replans on the backend, behind the parity suite.
+3. **Port the engine with parity.** Library and notation first (smallest, and everything depends on it), then training load and metrics, zones and FTP, readiness, periodization and the week planner, replanning, nudges, progression, weather swaps. Each engine spec's proofs move as its rules pass parity. Done: `engine/` matches ZephyrKit on the goldens `scripts/write-goldens.sh` writes.
+4. **Serve it.** Plan, Today, Progress, ops, uploads and webhook replans on the backend, behind the parity suite. Plan, Today, Progress, achievements, onboarding, ops, check-ins, strength logs and custom workouts done; FIT decoding of uploads and webhook replans to come.
 5. **Switch the Apple apps.** The API client and caches in ZephyrKit, the offline queue, the "Needs a connection" states, and in the same change delete the Swift engine, `/api/sync` and the parity writer.
 6. **Zephyr for web.** Read-only screens first (sign-in, Today, Plan, Progress, Library), then editing, onboarding, connections and settings.
 
@@ -168,7 +171,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Missing | Plans on-device in ZephyrKit and syncs records through the Worker today |
 | iPhone | Missing | Plans on-device in ZephyrKit and syncs records through the Worker today |
-| Web | Missing | The API skeleton is up (profile, plan reads, ops through the rider lock, check-ins, Health days, activities, changes); the engine routes answer 501 until it's ported |
+| Web | Missing | The API serves the engine: onboarding, plan ops, Today, Progress, achievements, sample plans, check-ins, strength logs and custom workouts are live; FIT decoding of uploads, webhook replans, queues and the morning cron are still to come, and no screen uses them yet |
 
 ## Open questions
 
@@ -176,6 +179,6 @@ Status: observed
 
 ## Implementations
 
-- Backend: `backend/src/router.ts`, `backend/src/planning/routes.ts`, `backend/src/riderLock.ts`, `backend/src/site.ts`, `backend/migrations/0004_planning.sql`, `api/src/index.ts`, `engine/src/index.ts`
+- Backend: `backend/src/router.ts`, `backend/src/planning/routes.ts`, `backend/src/planning/views.ts`, `backend/src/planning/workouts.ts`, `backend/src/planning/ops.ts`, `backend/src/planning/actions.ts`, `backend/src/planning/state.ts`, `backend/src/planning/weather.ts`, `backend/src/riderLock.ts`, `backend/src/site.ts`, `backend/migrations/0004_planning.sql`, `backend/migrations/0005_plan_state.sql`, `api/src/index.ts`, `engine/src/index.ts`
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/SyncEngine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Sync.swift` (today's record sync, which the API client replaces)
 - iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/SyncEngine.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore+Sync.swift` (today's record sync, which the API client replaces)

@@ -59,6 +59,19 @@ public enum WorldLife {
   public static let nearM = 25.0
   public static let farM = 110.0
 
+  /// Town squares with people in them (every town's but a hamlet's), where their chatter plays: full within `squareNearM`
+  /// of the square, where its knots of people stand, fading out by `squareFarM`.
+  public static let squares: [(x: Double, y: Double)] = Town.aeolia.filter { $0.kind != .hamlet }
+    .compactMap { WorldMap.aeolia.junction($0.junction) }.map { (x: $0.x, y: $0.y) }
+  public static let squareNearM = 70.0
+  public static let squareFarM = 160.0
+
+  /// 0–1: how close (`x`, `y`) is to a town square with people.
+  public static func townSquare(x: Double, y: Double) -> Double {
+    let nearest = squares.map { hypot($0.x - x, $0.y - y) }.min() ?? .infinity
+    return min(1, max(0, (squareFarM - nearest) / (squareFarM - squareNearM)))
+  }
+
   /// 0–1: how loud the hairpin crowds sound at (`x`, `y`).
   public static func hairpinCrowd(x: Double, y: Double) -> Double {
     let nearest = hairpinCrowds.map { hypot($0.x - x, $0.y - y) }.min() ?? .infinity

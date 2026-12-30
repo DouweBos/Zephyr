@@ -47,6 +47,8 @@ nonisolated public struct SoundLevels: Hashable, Sendable {
   public var gusts = 0.0
   /// Crowds along the last few hundred metres of a climb or sprint, loudest at the line.
   public var crowd = 0.0
+  /// People talking in a town square as the rider passes through it.
+  public var murmur = 0.0
 
   public init() {}
 }
@@ -63,10 +65,12 @@ nonisolated public enum Soundscape {
     public var atmosphere: Atmosphere
     /// 0–1: how close the rider is to a crowd at a climb's top or a sprint's line (`crowd(on:at:)`).
     public var crowd: Double
+    /// 0–1: how close the rider is to a town square with people in it (`WorldLife.townSquare`).
+    public var townSquare: Double
     public var paused: Bool
 
     public init(speed: Double, cadence: Double, power: Double, surface: RoadSurface, ambience: Ambience,
-                atmosphere: Atmosphere, crowd: Double, paused: Bool) {
+                atmosphere: Atmosphere, crowd: Double, townSquare: Double = 0, paused: Bool) {
       self.speed = speed
       self.cadence = cadence
       self.power = power
@@ -74,6 +78,7 @@ nonisolated public enum Soundscape {
       self.ambience = ambience
       self.atmosphere = atmosphere
       self.crowd = crowd
+      self.townSquare = townSquare
       self.paused = paused
     }
   }
@@ -93,6 +98,8 @@ nonisolated public enum Soundscape {
     out.ambienceLevel = input.ambience == .pass ? 0.5 : 0.4
     out.rain = input.atmosphere.weather.rain
     out.gusts = min(1, input.atmosphere.weather.windSpeed / 12)
+    // The square's chatter sits a little under the country's bed, and goes on while the rider stops.
+    out.murmur = input.townSquare * 0.35
     guard !input.paused else { return out }
     let speed = max(0, input.speed)
     let rolling = min(1, speed / 2)

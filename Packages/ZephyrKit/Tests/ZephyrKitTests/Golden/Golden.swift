@@ -108,7 +108,11 @@ struct AnyEncodable: Encodable {
   private let encodeValue: (Encoder) throws -> Void
 
   init(_ value: any Encodable) {
-    encodeValue = { try value.encode(to: $0) }
+    // Through a container, so the encoder's date strategy applies to a bare Date too.
+    encodeValue = { encoder in
+      var container = encoder.singleValueContainer()
+      try container.encode(value)
+    }
   }
 
   func encode(to encoder: Encoder) throws { try encodeValue(encoder) }

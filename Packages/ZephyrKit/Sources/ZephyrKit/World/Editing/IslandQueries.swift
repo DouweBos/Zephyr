@@ -12,6 +12,7 @@ nonisolated public enum IslandQueries {
     case "routes": return try routes(editor)
     case "profile": return try profile(args, editor: editor)
     case "validate": return validate(editor)
+    case "coast": return try coast(editor)
     default: throw EditError("no query called \(command)")
     }
   }
@@ -94,6 +95,15 @@ nonisolated public enum IslandQueries {
     default:
       throw EditError("list junctions, roads, regions, landmarks, towns or bridges")
     }
+  }
+
+  static func coast(_ editor: IslandEditor) throws -> DesignJSON {
+    let d = try IslandEditor.decode(editor.document)
+    return .array(d.coast.enumerated().map { k, c in
+      var o = DesignJSON.object([("index", .number(Double(k))), ("point", .numbers([c.x, c.y])), ("kind", .string(c.kind.rawValue))])
+      if c.kind == .cliff { o["height"] = .number(c.height) }
+      return o
+    })
   }
 
   static func road(_ name: String, editor: IslandEditor) throws -> DesignJSON {

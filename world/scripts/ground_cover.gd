@@ -24,11 +24,13 @@ const HEDGE_BAND := Vector2(8.0, 10.8)
 const HEDGE_RADIUS := 200.0
 const TREE_LINE_BAND := Vector2(10.5, 13.5)
 const TREE_LINE_RADIUS := 360.0
-## Level 0 and level 1 tiles: their size and cells.
-const LEVELS := [[256.0, 64], [256.0, 16]]
+## Level 0 and level 1 tiles: their size and the cells Zephyr sends; each tile's own count is read from its mesh.
+const LEVELS := [[256.0, 128], [256.0, 16]]
 enum Row { MEADOW, TALL, FLOWERS, VERGE, REED }
 
 var ground := [{}, {}]
+## Each loaded tile's cells, by level.
+var ground_cells := [{}, {}]
 ## Where the road mesh lies, in 16 m chunks of 0.5 m cells: 1 its tarmac (with kerbs, paths and shoulders), 2 the
 ## grass verge it carries. The ground's road distance is sampled every 4 m, too coarse for a lane, so plants are kept
 ## off what the road actually covers; grass grows over its verge, up to and over the tarmac's edge.
@@ -88,8 +90,24 @@ func _ready() -> void:
 
 
 func add_ground(level: int, tile: Vector2i, arrays: Array) -> void:
-	if level < LEVELS.size():
-		ground[level][tile] = arrays
+	if level >= LEVELS.size():
+		return
+	var cells := tile_cells(arrays[Mesh.ARRAY_VERTEX].size())
+	if cells == 0:
+		push_error("level %d tile %s: %d vertices aren't a square lattice with skirts; its ground cover is skipped" % [level, tile, arrays[Mesh.ARRAY_VERTEX].size()])
+		return
+	if cells != LEVELS[level][1]:
+		push_warning("level %d tile %s has %d cells, not %d: Zephyr and Zephyr World are different builds" % [level, tile, cells, LEVELS[level][1]])
+	ground[level][tile] = arrays
+	ground_cells[level][tile] = cells
+
+
+## A tile's cells from its vertex count: an (n x n) lattice of n = cells + 1 plus a skirt of n down each edge, so
+## (n + 2)^2 - 4; 0 if the count fits no lattice. Read, not assumed, so a tile from another build of Zephyr is still
+## sampled where its vertices are; assuming it once read rows of a finer tile at the wrong places and floated grass.
+static func tile_cells(vertices: int) -> int:
+	var n := roundi(sqrt(vertices + 4.0)) - 2
+	return n - 1 if n > 1 and (n + 2) * (n + 2) - 4 == vertices else 0
 
 
 ## A tile has gone: its ground, and a level 0 tile's road cells, heights and edges, go with it, so a long ride doesn't keep every one.
@@ -97,6 +115,7 @@ func remove_ground(level: int, tile: Vector2i) -> void:
 	if level >= LEVELS.size():
 		return
 	ground[level].erase(tile)
+	ground_cells[level].erase(tile)
 	if level == 0:
 		var per := int(LEVELS[0][0] / (ROAD_CELL * ROAD_CHUNK))
 		for i in range(tile.x * per, (tile.x + 1) * per):
@@ -166,15 +185,20 @@ static func _tarmac(packing: float, u: float) -> bool:
 ## Metres from a road point to its hard surface's edge, negative on it (-1 for a road that's hard all across).
 static func _edge(packing: float, u: float) -> float:
 	var surface := floorf((packing + 10.0) / 20.0)
-	var across := absf(u - 20.0 * surface)
+	var x := u - 20.0 * surface
+	var across := absf(x)
 	var cls := int(floorf((surface + 0.5) / 8.0))
 	var kind := int(fposmod(surface, 8.0) + 0.5)
-	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][clampi(cls, 0, 5)]
-	if cls == 0 or kind == 5 or (cls == 1 and (kind == 2 or kind == 4)):
+	var hw: float = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0][clampi(cls, 0, 6)]
+	if cls == 0 or kind == 5 or ((cls == 1 or cls == 6) and (kind == 2 or kind == 4)):
 		return -1.0
 	if kind == 3:
 		return across - 2.4
-	return across - hw - (1.1 if cls == 3 or cls == 4 else 0.04)
+	var edge := across - hw - (1.1 if cls == 3 or cls == 4 else 0.04)
+	# A polder road's fietspad, 5.5 to 8 m to its right (RoadClass.polderPathM), is hard too.
+	if cls == 6 and x > 0.0:
+		edge = minf(edge, maxf(5.5 - x, x - 8.0))
+	return edge
 
 
 ## Metres from x, z to the road's hard surface edge (negative on it), interpolated between cells; 1 off the road.
@@ -288,6 +312,7 @@ func sample(x: float, z: float) -> Array:
 		if not ground[level].has(tile):
 			continue
 		var arrays: Array = ground[level][tile]
+		cells = ground_cells[level][tile]
 		var fx := (x - tile.x * size) / (size / cells)
 		var fy := (-z - tile.y * size) / (size / cells)
 		var i := mini(int(fx), cells - 1)
@@ -845,8 +870,9 @@ func _ground(x: float, z: float, rng: RandomNumberGenerator, edge := false, samp
 	var uv: Vector2 = s[2]
 	var normal: Vector3 = s[1]
 	var roadside := fmod(uv.x, 100.0)
-	# Beaches lie below 3 m, but polders are fields down to their ditches. A roadside bank is grassed up its steeper face.
-	var steepest := 0.66 if roadside < 26.0 and uv.y >= 0.0 else 0.8
+	# Beaches lie below 3 m, but polders are fields down to their ditches. A roadside bank is grassed up its steeper face,
+	# and up a sunken lane's close wall to about 63 degrees.
+	var steepest := (0.45 if roadside < 16.0 else 0.66) if roadside < 26.0 and uv.y >= 0.0 else 0.8
 	if (not edge and roadside < 7.35 + rng.randf() * 0.5) or normal.y < steepest or s[0] < (1.0 if uv.y > 0.5 else 3.0):
 		return []
 	# A sea cliff's face is bare rock (the terrain shader's sea_cliff), only its brink turfed.

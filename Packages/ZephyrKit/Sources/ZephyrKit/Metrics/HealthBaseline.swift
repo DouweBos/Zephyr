@@ -193,8 +193,9 @@ public enum HealthBaseline {
 
   private static func compare(_ days: [Int: Double], band: Double, floor: Double, kind: HealthMarker.Kind,
                               map: (Double) -> Double) -> Reading {
-    let recent = days.filter { (0..<recentDays).contains($0.key) }.map(\.value)
-    let base = days.filter { (recentDays..<recentDays + baselineDays).contains($0.key) }.map(\.value)
+    // In day order: a dictionary's own order changes per launch, and with it the sums' last bits.
+    let recent = days.filter { (0..<recentDays).contains($0.key) }.sorted { $0.key < $1.key }.map(\.value)
+    let base = days.filter { (recentDays..<recentDays + baselineDays).contains($0.key) }.sorted { $0.key < $1.key }.map(\.value)
     guard !days.isEmpty else { return .noData }
     guard base.count >= minimumBaselineDays else { return .learning(days: base.count + recent.count) }
     guard recent.count >= minimumRecentDays else { return .notRecent }
@@ -209,7 +210,7 @@ public enum HealthBaseline {
     let byDay = Dictionary(grouping: nights.filter { $0.asleep > 0 }) { index($0.date) }
     guard !byDay.isEmpty else { return .noData }
     let hours = byDay.mapValues { $0.map(\.asleep).reduce(0, +) / 3600 }
-    let base = hours.filter { (recentDays..<recentDays + baselineDays).contains($0.key) }.map(\.value)
+    let base = hours.filter { (recentDays..<recentDays + baselineDays).contains($0.key) }.sorted { $0.key < $1.key }.map(\.value)
     guard base.count >= minimumBaselineDays else { return .learning(days: hours.count) }
     guard let lastNight = hours[0], let night = byDay[0] else { return .notRecent }
     let (center, spread) = (mean(base), max(sd(base) * sleepBand, sleepFloor))

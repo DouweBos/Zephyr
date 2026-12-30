@@ -97,3 +97,10 @@ Run the **Release** workflow on `main` with a `beta` or `production` channel. Th
 - **Publish:** once both pass, `fastlane mac publish` tags the version, creates the GitHub release with the Mac assets and, for production, rolls the changesets into `CHANGELOG.md`.
 
 One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Store Connect app and its profile.
+
+### To do before the first iPhone build
+
+- [ ] Run `bundle exec fastlane ios testflight_setup` for `dev.houwert.zephyr` and `dev.houwert.zephyr.widgets`. Both App IDs and the App Store Connect record ("Zephyr Cycling Coach", since "Zephyr" is taken) already exist.
+- [ ] Add `aps-environment` to `app/Zephyr/Config/Zephyr-iOS.entitlements` so push reaches the iPhone. The Worker's APNs key is already set.
+- [ ] Keep a backup of the APNs and Sign in with Apple key (`AuthKey_WFBX9HR65M.p8`); Apple won't serve it again.
+- [ ] Rename the App Store record before the first release, if wanted.

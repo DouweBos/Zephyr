@@ -1,9 +1,9 @@
-import { Checkin, Day, HealthDays, PlanOpRequest, type Profile, ProfileField } from "@zephyr/api";
+import { Checkin, Day, HealthDays, Onboarding, PlanOpRequest, type Profile, ProfileField, StrengthUpload } from "@zephyr/api";
 import { z } from "zod";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
-import { changeStatement, latestRevision, sessionsBetween } from "./store";
+import { changeStatement, latestRevision, sessionsBetween, weeksBetween } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
 
@@ -11,11 +11,6 @@ async function body<T>(ctx: Ctx, schema: z.ZodType<T>): Promise<T> {
   const parsed = schema.safeParse(await readJson(ctx.request));
   if (!parsed.success) throw new HttpError("bad_request");
   return parsed.data;
-}
-
-/** 501 until the engine behind the route is ported (spec/composites/backend.md, Order of work). */
-export async function notImplemented(): Promise<Response> {
-  throw new HttpError("not_implemented");
 }
 
 export async function getProfile(ctx: Ctx): Promise<Response> {
@@ -49,7 +44,11 @@ export async function getPlan(ctx: Ctx): Promise<Response> {
   const latest = await latestRevision(ctx.env, ctx.userId);
   const tag = `"rev-${latest.revision}-${from.data}-${to.data}"`;
   if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
-  const res = json({ ...latest, sessions: await sessionsBetween(ctx.env, ctx.userId, from.data, to.data) });
+  const [weeks, sessions] = await Promise.all([
+    weeksBetween(ctx.env, ctx.userId, from.data, to.data),
+    sessionsBetween(ctx.env, ctx.userId, from.data, to.data),
+  ]);
+  const res = json({ ...latest, weeks, sessions });
   res.headers.set("etag", tag);
   return res;
 }
@@ -58,16 +57,21 @@ export async function postPlanOps(ctx: Ctx): Promise<Response> {
   return sendToRiderLock(ctx.env, ctx.userId, await body(ctx, PlanOpRequest));
 }
 
+/** Today's check-in may replan, so it goes through the rider's lock. */
 export async function postCheckin(ctx: Ctx): Promise<Response> {
-  const checkin = await body(ctx, Checkin);
-  await ctx.env.DB.batch([
-    ctx.env.DB.prepare(
-      `INSERT INTO checkins (user_id, day, answers, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT(user_id, day) DO UPDATE SET answers = excluded.answers, updated_at = excluded.updated_at`,
-    ).bind(ctx.userId, checkin.date, JSON.stringify(checkin.answers), ctx.now),
-    changeStatement(ctx.env, ctx.userId, "checkin", checkin.date, ctx.now),
-  ]);
-  return json({ ok: true });
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "checkin", body: await body(ctx, Checkin) }, "action");
+}
+
+/** Builds the first plan (or a fresh one) from the rider's answers. */
+export async function postOnboarding(ctx: Ctx): Promise<Response> {
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "onboarding", body: await body(ctx, Onboarding) }, "action");
+}
+
+/** A logged strength session, under the client's id for the log. */
+export async function putStrength(ctx: Ctx): Promise<Response> {
+  const id = ctx.params[0];
+  if (!/^[A-Za-z0-9-]{1,100}$/.test(id)) throw new HttpError("bad_request");
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "strength", id, body: await body(ctx, StrengthUpload) }, "action");
 }
 
 /** Daily summaries only: a body with anything beyond the summary fields is refused. */

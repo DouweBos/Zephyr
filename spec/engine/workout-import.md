@@ -47,17 +47,17 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a Zwift file with every block, case variants, text events and an unknown element, when it's imported, then each block maps as above, the name and description come across, and every message or block not kept is named. test `WorkoutImportTests.swift#aZwiftWorkoutKeepsEveryBlock`
-- [Engine] Given sets spelled out step by step in a Zwift or MRC file, when they're imported, then they fold into `Nx(…)`. test `WorkoutImportTests.swift#spelledOutSetsFoldIntoRepeats`
-- [Engine] Given a workout Zephyr exported as .zwo, when it's imported, then it comes back with the same notation, length and load. test `WorkoutImportTests.swift#zwoWrittenByZephyrReadsBackTheSame`
-- [Engine] Given ERG and MRC files in minutes, seconds and milliseconds, with and without an FTP, when they're imported, then ramps and steps come out at the right shares of FTP and course text becomes cues. test `WorkoutImportTests.swift#ergAndMrcFilesTurnPointsIntoSteps`
-- [Engine] Given a FIT workout with zone, % FTP and watt power targets, a secondary cadence, open, heart-rate and distance steps and a repeat, when it's imported, then each maps as above with a note where it's ridden differently. test `WorkoutImportTests.swift#fitWorkoutsMapEveryTarget`
-- [Engine] Given a FIT workout with nested repeats, repeat-until-time, a repeat pointing nowhere, big-endian definitions and developer fields, when it's imported, then the sets nest and the bad repeat is skipped with a note. test `WorkoutImportTests.swift#fitRepeatsNestAndBigEndianDefinitionsRead`
-- [Engine] Given any imported workout, when it's saved, then it opens in the builder at the same length and rides with a load like a built one. test `WorkoutImportTests.swift#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`
-- [Engine] Given broken, empty, damaged, cut-short, running, activity and unknown files, when they're imported, then each is refused with its own sentence. test `WorkoutImportTests.swift#badFilesSayWhatsWrong`
-- [Engine] Given a file without a telling extension, when it's imported, then its first bytes say what it is. test `WorkoutImportTests.swift#filesAreKnownByContentWhenTheExtensionSaysNothing`
-- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `WorkoutSetsAndRampsTests.swift#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given FIT steps until lap and files that are all timed, when they're imported, then only the former is marked adjusted. test `WorkoutSetsAndRampsTests.swift#onlyStepsGivenAnOpenLengthMarkTheImportAdjusted`
+- [Engine] Given a Zwift file with every block, case variants, text events and an unknown element, when it's imported, then each block maps as above, the name and description come across, and every message or block not kept is named. test `WorkoutImportTests.swift#aZwiftWorkoutKeepsEveryBlock`, test `workouts.test.ts#aZwiftWorkoutKeepsEveryBlock`
+- [Engine] Given sets spelled out step by step in a Zwift or MRC file, when they're imported, then they fold into `Nx(…)`. test `WorkoutImportTests.swift#spelledOutSetsFoldIntoRepeats`, test `workouts.test.ts#spelledOutSetsFoldIntoRepeats`
+- [Engine] Given a workout Zephyr exported as .zwo, when it's imported, then it comes back with the same notation, length and load. test `WorkoutImportTests.swift#zwoWrittenByZephyrReadsBackTheSame`, test `workouts.test.ts#zwoWrittenByZephyrReadsBackTheSame`
+- [Engine] Given ERG and MRC files in minutes, seconds and milliseconds, with and without an FTP, when they're imported, then ramps and steps come out at the right shares of FTP and course text becomes cues. test `WorkoutImportTests.swift#ergAndMrcFilesTurnPointsIntoSteps`, test `workouts.test.ts#ergAndMrcFilesTurnPointsIntoSteps`
+- [Engine] Given a FIT workout with zone, % FTP and watt power targets, a secondary cadence, open, heart-rate and distance steps and a repeat, when it's imported, then each maps as above with a note where it's ridden differently. test `WorkoutImportTests.swift#fitWorkoutsMapEveryTarget`, test `workouts.test.ts#fitWorkoutsMapEveryTarget`
+- [Engine] Given a FIT workout with nested repeats, repeat-until-time, a repeat pointing nowhere, big-endian definitions and developer fields, when it's imported, then the sets nest and the bad repeat is skipped with a note. test `WorkoutImportTests.swift#fitRepeatsNestAndBigEndianDefinitionsRead`, test `workouts.test.ts#fitRepeatsNestAndBigEndianDefinitionsRead`
+- [Engine] Given any imported workout, when it's saved, then it opens in the builder at the same length and rides with a load like a built one. test `WorkoutImportTests.swift#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`, test `workouts.test.ts#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`
+- [Engine] Given broken, empty, damaged, cut-short, running, activity and unknown files, when they're imported, then each is refused with its own sentence. test `WorkoutImportTests.swift#badFilesSayWhatsWrong`, test `workouts.test.ts#badFilesSayWhatsWrong`
+- [Engine] Given a file without a telling extension, when it's imported, then its first bytes say what it is. test `WorkoutImportTests.swift#filesAreKnownByContentWhenTheExtensionSaysNothing`, test `workouts.test.ts#filesAreKnownByContentWhenTheExtensionSaysNothing`
+- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `WorkoutSetsAndRampsTests.swift#aRampMidWorkoutIsAGeneralRampCountedForTheCategory`, test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given FIT steps until lap and files that are all timed, when they're imported, then only the former is marked adjusted. test `WorkoutSetsAndRampsTests.swift#onlyStepsGivenAnOpenLengthMarkTheImportAdjusted`, test `workouts.test.ts#onlyStepsGivenAnOpenLengthMarkTheImportAdjusted`
 
 ### Decided
 
@@ -90,3 +90,13 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/CourseFileReader.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/FITWorkoutReader.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Sync/FITDecoder.swift`
+- `engine/src/library/workoutImport.ts`
+- `engine/src/library/importPieces.ts`
+- `engine/src/library/zwoReader.ts`
+- `engine/src/library/xml.ts`
+- `engine/src/library/courseFileReader.ts`
+- `engine/src/library/fitWorkoutReader.ts`
+- `engine/src/library/fitDecoder.ts`
+- `engine/src/library/text.ts`
+- `engine/src/delivery/plannedWorkout.ts`
+- `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/WorkoutFilesGoldenTests.swift`)

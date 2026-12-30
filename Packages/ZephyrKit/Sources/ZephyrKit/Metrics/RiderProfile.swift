@@ -225,7 +225,8 @@ public struct RiderProfile: Hashable, Sendable {
                           sex: sex)
     }
     let raw = Dictionary(uniqueKeysWithValues: scores.map { ($0.dimension, $0.rawScore) })
-    let mean = raw.values.reduce(0, +) / Double(raw.count)
+    // Summed in dimension order: a dictionary's own order changes per launch, and with it the mean's last bits.
+    let mean = scores.map(\.rawScore).reduce(0, +) / Double(raw.count)
     let delta = raw.mapValues { $0 - mean }
     let ordered = PowerDimension.allCases.sorted { delta[$0, default: 0] > delta[$1, default: 0] }
     let spread = (raw.values.max() ?? 0) - (raw.values.min() ?? 0)

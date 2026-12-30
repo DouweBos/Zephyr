@@ -28,7 +28,7 @@ struct ClimbIslandTests {
     func land(_ height: (Double, Double) -> Double?, _ xs: StrideThrough<Double>, _ ys: StrideThrough<Double>) -> [(Double, Double)] {
       xs.flatMap { x in ys.compactMap { y in (height(x, y) ?? -1) > 0 ? (x, y) : nil } }
     }
-    let aeolia = land({ IslandTerrain.height(x: $0, y: $1) }, stride(from: -16_000, through: 16_000, by: 300),
+    let aeolia = land({ IslandTerrain.height(x: $0, y: $1) }, stride(from: -25_000, through: 16_000, by: 300),
                       stride(from: -14_000, through: 14_000, by: 300))
     let islands = world.islands.map { i in
       land({ i.height(x: $0, y: $1) }, stride(from: i.minX, through: i.maxX, by: 300), stride(from: i.minY, through: i.maxY, by: 300))

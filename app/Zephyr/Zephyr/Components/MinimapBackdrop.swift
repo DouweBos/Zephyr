@@ -17,7 +17,7 @@ enum MinimapBackdrop {
     }
 
     /// Aeolia and the classic climbs' islands off its coast, world metres.
-    nonisolated static let aeoliaExtent = Extent(minX: -16_000, maxX: 30_000, minY: -17_000, maxY: 33_000)
+    nonisolated static let aeoliaExtent = Extent(minX: -26_000, maxX: 30_000, minY: -17_000, maxY: 33_000)
     nonisolated static let metresPerPixel = 100.0
     /// Sea painted round each island beyond its survey.
     nonisolated static let seaMarginM = 2000.0

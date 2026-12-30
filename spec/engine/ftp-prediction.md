@@ -38,12 +38,12 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given fewer than 6 weekly estimates, under 42 days of fitness, under 14 days of plan or no FTP, when FTP is predicted, then there's no prediction. test `FTPPredictionTests.swift#tooLittleHistoryMeansNoPrediction` (observed)
-- [Engine] Given a plan of rest, when FTP is predicted, then the range falls, 28 days out: with a typical or stronger response, even its top is below today's FTP. test `FTPPredictionTests.swift#detrainingPlanGivesAFallingRange` (observed)
-- [Engine] Given a building plan, when FTP is predicted, then the range centres above today's FTP and is wider than the estimate's error alone. test `FTPPredictionTests.swift#buildingPlanGivesARisingRangeWiderThanTheEstimateError` (observed)
-- [Engine] Given eFTP that followed fitness, when the response is read, then it's the rider's own slope, held between 0.1% and 0.6% per point. test `FTPPredictionTests.swift#responseComesFromTheRidersTrendWithinBounds` (observed)
-- [Engine] Given fitness that barely moved, when the response is read, then it's the typical one. test `FTPPredictionTests.swift#flatFitnessFallsBackToATypicalResponse` (observed)
-- [Engine] Given a prediction, when it's made, then it's logged and checked against the eFTP 28 days later, the typical response and spread tuned once a season of data exists. test `FTPPredictionLogTests.swift#aWeeklyPredictionIsLoggedAndChecked28DaysLater`, test `FTPPredictionLogTests.swift#aSeasonOfChecksTunesTheResponseAndSpread` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given fewer than 6 weekly estimates, under 42 days of fitness, under 14 days of plan or no FTP, when FTP is predicted, then there's no prediction. test `FTPPredictionTests.swift#tooLittleHistoryMeansNoPrediction`, test `metrics-prediction.test.ts#tooLittleHistoryMeansNoPrediction` (observed)
+- [Engine] Given a plan of rest, when FTP is predicted, then the range falls, 28 days out: with a typical or stronger response, even its top is below today's FTP. test `FTPPredictionTests.swift#detrainingPlanGivesAFallingRange`, test `metrics-prediction.test.ts#detrainingPlanGivesAFallingRange` (observed)
+- [Engine] Given a building plan, when FTP is predicted, then the range centres above today's FTP and is wider than the estimate's error alone. test `FTPPredictionTests.swift#buildingPlanGivesARisingRangeWiderThanTheEstimateError`, test `metrics-prediction.test.ts#buildingPlanGivesARisingRangeWiderThanTheEstimateError` (observed)
+- [Engine] Given eFTP that followed fitness, when the response is read, then it's the rider's own slope, held between 0.1% and 0.6% per point. test `FTPPredictionTests.swift#responseComesFromTheRidersTrendWithinBounds`, test `metrics-prediction.test.ts#responseComesFromTheRidersTrendWithinBounds` (observed)
+- [Engine] Given fitness that barely moved, when the response is read, then it's the typical one. test `FTPPredictionTests.swift#flatFitnessFallsBackToATypicalResponse`, test `metrics-prediction.test.ts#flatFitnessFallsBackToATypicalResponse` (observed)
+- [Engine] Given a prediction, when it's made, then it's logged and checked against the eFTP 28 days later, the typical response and spread tuned once a season of data exists. test `FTPPredictionLogTests.swift#aWeeklyPredictionIsLoggedAndChecked28DaysLater`, test `metrics-prediction.test.ts#aWeeklyPredictionIsLoggedAndChecked28DaysLater`, test `FTPPredictionLogTests.swift#aSeasonOfChecksTunesTheResponseAndSpread`, test `metrics-prediction.test.ts#aSeasonOfChecksTunesTheResponseAndSpread` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
 
@@ -75,3 +75,6 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FTPPrediction.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FTPPredictionLog.swift`
+- `engine/src/metrics/ftpPrediction.ts`
+- `engine/test/metrics-prediction.test.ts`
+- `engine/test/metrics-prediction.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PredictionGoldenTests.swift`)

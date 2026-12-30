@@ -47,20 +47,20 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given any phase, when a week is laid out, then quality days are never adjacent, nothing exceeds a day's availability, strength is never the day before a quality session (and on a quality day only as the marked last resort), and a recovery week's quality session is 50 minutes at most. test `PlanningTests.swift#weekPlanKeepsHardDaysApartAndFitsAvailability`
-- [Engine] Given a plan, when a week's rotation memory is read, then it's the two weeks before it. test `PlanningTests.swift#rotationMemoryReadsTheWeeksBefore`
-- [Engine] Given 45-minute weekdays, when a build week is laid out, then both quality sessions still fit. test `PlanningVarietyTests.swift#shortDaysStillGetTheirQualitySession`
-- [Engine] Given 5 hours a week and any focus, when a sample cycle is laid out, then every week has its full count of quality sessions, a short day falling back to the next category in the rotation. test `PlanningTests.swift#shortDaysFallBackToTheNextCategoryInTheRotation`
-- [Engine] Given an on-ramp focus, when a cycle's strength is planned, then the Power session never appears. test `PlanningTests.swift#onRampsPlanFewerGentlerSessionsFromALowerLoad`
-- [Engine] Given recovery and late-build weeks, when the long ride is picked, then it's steady in recovery and carries efforts late in build. test `PlanningVarietyTests.swift#recoveryLongRideIsSteadyAndLateBuildLongRideCarriesEfforts`
-- [Engine] Given tests are on, when the plan reaches an odd cycle's first week, then it carries an FTP test; turned off, it carries none. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`
-- [Engine] Given every fourth cycle's third week, when the long day has room, then the durability test is the long ride. test `PlanningVarietyTests.swift#durabilityTestTakesTheLongRideEveryFourthCycle`
-- [Engine] Given consecutive weeks, when quality sessions are picked, then no workout repeats at any length. test `PlanningVarietyTests.swift#consecutiveWeeksDontRepeatAQualityWorkout`
-- [Engine] Given an on-ramp's first cycles, when strength is planned, then it's novice sessions (8–12 reps) before Foundation and Maintenance [E13]. test `OnRampTests.swift#onRampsLiftNoviceSessionsInTheirFirstCycles` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given low readiness on a quality day, when the week is read, then Zephyr suggests moving the session within the week and never moves it unasked. test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given the sprint focus, when endurance and long rides are planned, then they carry short sprints (3×3×30 s) [E11] [E12]. test `OnRampTests.swift#sprintFocusCarriesShortSprintsInItsLongAndEnduranceRides` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a less-trained rider, when the week is planned, then quality sessions sit further apart than a trained rider's [E1] [E2]. test `OnRampTests.swift#lessTrainedRidersGetQualitySessionsFurtherApart`, `OnRampTests.swift#lessTrainedSpacingNeverBreaksTheHardRules` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given low readiness on a quality day, when the suggestion is read, then it names the day the session would move to, the one the tired re-plan then uses. test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked`
+- [Engine] Given any phase, when a week is laid out, then quality days are never adjacent, nothing exceeds a day's availability, strength is never the day before a quality session (and on a quality day only as the marked last resort), and a recovery week's quality session is 50 minutes at most. test `PlanningTests.swift#weekPlanKeepsHardDaysApartAndFitsAvailability`, test `planning.test.ts#weekPlanKeepsHardDaysApartAndFitsAvailability`
+- [Engine] Given a plan, when a week's rotation memory is read, then it's the two weeks before it. test `PlanningTests.swift#rotationMemoryReadsTheWeeksBefore`, test `planning.test.ts#rotationMemoryReadsTheWeeksBefore`
+- [Engine] Given 45-minute weekdays, when a build week is laid out, then both quality sessions still fit. test `PlanningVarietyTests.swift#shortDaysStillGetTheirQualitySession`, test `planning.test.ts#shortDaysStillGetTheirQualitySession`
+- [Engine] Given 5 hours a week and any focus, when a sample cycle is laid out, then every week has its full count of quality sessions, a short day falling back to the next category in the rotation. test `PlanningTests.swift#shortDaysFallBackToTheNextCategoryInTheRotation`, test `planning.test.ts#shortDaysFallBackToTheNextCategoryInTheRotation`
+- [Engine] Given an on-ramp focus, when a cycle's strength is planned, then the Power session never appears. test `PlanningTests.swift#onRampsPlanFewerGentlerSessionsFromALowerLoad`, test `planning.test.ts#onRampsPlanFewerGentlerSessionsFromALowerLoad`
+- [Engine] Given recovery and late-build weeks, when the long ride is picked, then it's steady in recovery and carries efforts late in build. test `PlanningVarietyTests.swift#recoveryLongRideIsSteadyAndLateBuildLongRideCarriesEfforts`, test `planning.test.ts#recoveryLongRideIsSteadyAndLateBuildLongRideCarriesEfforts`
+- [Engine] Given tests are on, when the plan reaches an odd cycle's first week, then it carries an FTP test; turned off, it carries none. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`, test `planning.test.ts#testsAreScheduledAndCanBeTurnedOff`
+- [Engine] Given every fourth cycle's third week, when the long day has room, then the durability test is the long ride. test `PlanningVarietyTests.swift#durabilityTestTakesTheLongRideEveryFourthCycle`, test `planning.test.ts#durabilityTestTakesTheLongRideEveryFourthCycle`
+- [Engine] Given consecutive weeks, when quality sessions are picked, then no workout repeats at any length. test `PlanningVarietyTests.swift#consecutiveWeeksDontRepeatAQualityWorkout`, test `planning.test.ts#consecutiveWeeksDontRepeatAQualityWorkout`
+- [Engine] Given an on-ramp's first cycles, when strength is planned, then it's novice sessions (8–12 reps) before Foundation and Maintenance [E13]. test `OnRampTests.swift#onRampsLiftNoviceSessionsInTheirFirstCycles`, test `planning.test.ts#onRampsLiftNoviceSessionsInTheirFirstCycles` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given low readiness on a quality day, when the week is read, then Zephyr suggests moving the session within the week and never moves it unasked. test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked`, test `nudges.test.ts#lowReadinessSuggestsAMoveAndNeverMovesUnasked` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the sprint focus, when endurance and long rides are planned, then they carry short sprints (3×3×30 s) [E11] [E12]. test `OnRampTests.swift#sprintFocusCarriesShortSprintsInItsLongAndEnduranceRides`, test `planning.test.ts#sprintFocusCarriesShortSprintsInItsLongAndEnduranceRides` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a less-trained rider, when the week is planned, then quality sessions sit further apart than a trained rider's [E1] [E2]. test `OnRampTests.swift#lessTrainedRidersGetQualitySessionsFurtherApart`, test `planning.test.ts#lessTrainedRidersGetQualitySessionsFurtherApart`, `OnRampTests.swift#lessTrainedSpacingNeverBreaksTheHardRules` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given low readiness on a quality day, when the suggestion is read, then it names the day the session would move to, the one the tired re-plan then uses. test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked`, test `nudges.test.ts#lowReadinessSuggestsAMoveAndNeverMovesUnasked`
 
 ## Evidence
 
@@ -114,3 +114,10 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingStatus.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanBreak.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/ReadinessAdvice.swift`
+- `engine/src/planning/weekPlanner.ts`
+- `engine/src/planning/nudges.ts`
+- `engine/src/planning/breaks.ts`
+- `engine/src/planning/readinessAdvice.ts`
+- `engine/test/planning.test.ts`
+- `engine/test/nudges.test.ts`
+- `engine/test/planning.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanningGoldenTests.swift`)

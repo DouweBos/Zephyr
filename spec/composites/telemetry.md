@@ -75,7 +75,7 @@ Status: observed
 - **Mac and iPhone:** the same events, properties and consent; `client` and `platform` tell them apart. `is_testflight` is iPhone-only (the Mac ships through Sparkle).
 - **Shared Mac:** the consent and install id are the Mac's, not a rider's, like the appearance setting: a rider switch neither asks again nor sends anything.
 - **Key:** `ZEPHYR_POSTHOG_KEY` in the xcconfig is empty; the release lane passes the `POSTHOG_KEY` secret to both builds on the command line. PostHog's EU host.
-- **Web:** follows these rules and event names with `client` `web` once built ([Zephyr for web](web-app.md)). (proposed)
+- **Web:** follows these rules and event names with `client` `web` ([Zephyr for web](web-app.md)), sending nothing until the build has a PostHog key. (observed)
 
 ## Conformance
 
@@ -85,7 +85,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
-| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
+| Web | Matches | Built (`web/src/app/lib/telemetry.ts`), inert until `VITE_POSTHOG_KEY` is set; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 

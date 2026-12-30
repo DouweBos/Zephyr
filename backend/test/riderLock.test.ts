@@ -44,11 +44,10 @@ describe("rider lock", () => {
     expect(res.json).toEqual(stored);
   });
 
-  it("refuses an op from a revision the backend never made, and 501s new ops until the engine is ported", async () => {
+  it("refuses an op from a revision the backend never made, or one it can't parse", async () => {
     const svc = makeService();
     const token = svc.token();
     expect((await svc.call("POST", "/api/plan/ops", { token, body: op("x", 5) })).status).toBe(400);
-    expect((await svc.call("POST", "/api/plan/ops", { token, body: op("y") })).status).toBe(501);
     expect((await svc.call("POST", "/api/plan/ops", { token, body: { opId: "z", baseRevision: 0, op: { kind: "teleport" } } })).status).toBe(400);
   });
 });

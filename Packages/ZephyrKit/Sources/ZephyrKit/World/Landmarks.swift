@@ -164,7 +164,7 @@ enum LandmarkLayout {
     var mark = mark
     for _ in 0..<40 {
       guard let hit = map.nearestRoad(x: mark.x, y: mark.y),
-            hit.distanceM < mark.kind.footprintM + hit.surface.vergeM(halfWidth: hit.halfWidth) + clearanceM else { break }
+            hit.distanceM < mark.kind.footprintM + hit.surface.vergeM(halfWidth: hit.halfWidth) + hit.pathVergeM + clearanceM else { break }
       // Away from the road that's in the way when there's no road to stand by.
       let away = push ?? (x: sin(hit.heading) * hit.side, y: -cos(hit.heading) * hit.side)
       mark = Landmark(kind: mark.kind, name: mark.name, x: mark.x + away.x * 2, y: mark.y + away.y * 2, heading: mark.heading)

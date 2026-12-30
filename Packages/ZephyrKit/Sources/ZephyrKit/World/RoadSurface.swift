@@ -186,10 +186,26 @@ nonisolated extension Route {
 
   public func surface(at distanceM: Double) -> RoadSurface { stretch(at: distanceM)?.surface ?? .asphalt }
 
-  /// Half the road's width, eased over 40 m either side of a change so the road narrows rather than steps.
+  /// Half the road's width, averaged over 40 m either side so the road narrows rather than steps, and the riders'
+  /// lanes move across smoothly with it (five samples once stepped them half a metre at a time).
   public func halfWidth(at distanceM: Double) -> Double {
-    let sides = stride(from: -Self.widthEaseM, through: Self.widthEaseM, by: Self.widthEaseM / 2)
-    return sides.map { stretch(at: distanceM + $0)?.halfWidth ?? WorldMap.roadHalfWidth }.reduce(0, +) / 5
+    let from = distanceM - Self.widthEaseM, to = distanceM + Self.widthEaseM
+    var d = from, total = 0.0
+    while d < to - 1e-9 {
+      let here = stretch(at: d)
+      // To the end of this stretch, or the next metre where none is laid.
+      var end = here.map { d + (wrapEnd($0, from: d) - d) } ?? d + 1
+      end = min(to, max(end, d + 1e-3))
+      total += (here?.halfWidth ?? WorldMap.roadHalfWidth) * (end - d)
+      d = end
+    }
+    return total / (to - from)
+  }
+
+  /// Where `stretch` (holding `d`) ends, in the same lap's metres as `d`.
+  private func wrapEnd(_ stretch: SurfaceStretch, from d: Double) -> Double {
+    let local = wrap(d)
+    return d + max(1e-3, stretch.endM - local)
   }
 
   /// How far the riders' lanes move towards the centre line where the road is narrower than a main road, so the

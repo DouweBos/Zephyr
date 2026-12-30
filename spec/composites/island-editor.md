@@ -13,7 +13,7 @@ Status: observed
 
 ### One model, two front ends
 
-- **The edit model** (`IslandEditor`, ZephyrKit): the design as `aeolia.json` holds it, typed edits (`IslandEdit`), undo and redo, validation (`IslandValidation`) and what the design makes (`IslandPreview`): the ground, the junctions' heights, every road's line and profile, the 26 routes' lengths and climbing, the named segments. It reads and writes the file through `DesignJSON`, which keeps the key order and the original text of everything not edited, so a save changes only the lines an edit touched.
+- **The edit model** (`IslandEditor`, ZephyrKit): the design as `aeolia.json` holds it, typed edits (`IslandEdit`), undo and redo, validation (`IslandValidation`) and what the design makes (`IslandPreview`): the ground, the junctions' heights, every road's line and profile, the 31 routes' lengths and climbing, the named segments. It reads and writes the file through `DesignJSON`, which keeps the key order and the original text of everything not edited, so a save changes only the lines an edit touched.
 - **The CLI:** `swift run zephyr-island <command> key=value …` (or `--args '<json>'`, or `--args -` for stdin), JSON out. Edits save straight away unless `--dry-run`; undo and redo carry between runs in a journal under the temporary folder, kept only while the file is as the journal left it. Exit codes: 0 done, 1 the command failed, 2 bad usage, 3 `validate` found errors. Each design's ground grid is cached under `~/Library/Caches/zephyr-island/ground`, keyed to the tool's build.
 - **The MCP server:** `zephyr-island mcp`, stdio, newline-delimited JSON-RPC 2.0. Every command is a tool (snake case), with its arguments as a JSON schema written for agents: units, ranges and enums in each description. Edits save as they're made (`--no-autosave` to hold them for `save`); `render` returns the PNG as an image content block.
 - **No Mac window:** dropped with the Rust port in view; the CLI's `render` and the asset stills are how it's looked at.
@@ -30,7 +30,9 @@ The same table (`IslandCommand.all`) drives the CLI's `help` and MCP's `tools/li
 | Towns | set-town, remove-town, set-centre (the paved centre) |
 | Landmarks | add-landmark, move-landmark, remove-landmark: at a point, moored, or beside a road a share of the way along it |
 | Bridges | set-bridge: a climb island's bridgehead junction, foot, heading, build and name |
-| Queries | summary, list, show-road, routes, profile, validate, diff, render |
+| Coast | move-coast-point, insert-coast-point, remove-coast-point (it keeps eight), set-coast-point (beach, cliff with its height, dyke, dune or flat): the land grows or shrinks with it (observed) |
+| Ridges | add-ridge (a crest line or a knoll, with how steeply its flanks fall), remove-ridge (observed) |
+| Queries | summary, list, show-road, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
 | Session | batch (several edits, all or none), undo, redo, history, save, reload |
 | Assets | assets-list, assets-show, assets-check, assets-snapshot (CLI: `assets list\|show <id>\|check [<id>]\|snapshot <id>`) |
 
@@ -73,6 +75,8 @@ Status: observed
 - [Mac] Given land cover painted, when it's laid, then unset ground settings come from the region under it, and its corners can be moved, added and removed down to three. test `IslandEditorTests.swift#landCoverIsPaintedAndReshaped`
 - [Mac] Given land cover painted over a region, when the ground is built, then the paint's biome rules there. test `IslandEditorTests.swift#aPaintedRegionChangesTheGround`
 - [Mac] Given towns, landmarks and bridges, when they're placed, moved and removed, then the design holds them and a landmark name shared by several must be picked by index. test `IslandEditorTests.swift#townsAndCentresArePlacedAtJunctions`, test `IslandEditorTests.swift#landmarksArePlacedMovedAndRemoved`, test `IslandEditorTests.swift#aBridgeIsReAnchored`, test `IslandEditorTests.swift#theShippedBridgesAreTheOnesTheWorldBuilds`
+- [Mac] Given the coast, when a point is moved out to sea, added, retyped and removed, then the land grows where it moved, only cliffs keep a height, unknown kinds and points are refused and `coast` lists the points (observed). test `IslandEditorTests.swift#theCoastIsMovedReshapedAndRetyped`
+- [Mac] Given a knoll added, when the ground is built, then it rises there, a crest without heights or a flat slope is refused, and removing it leaves the file as it was (observed). test `IslandEditorTests.swift#aRidgeRaisesTheGround`
 - [Mac] Given any edit, when it's spelled as a command and arguments, then it reads back as the same edit, and unknown or missing arguments are named. test `IslandEditorTests.swift#everyEditReadsBackFromItsCommandAndArguments`
 - [Mac] Given the shipped island, when it's validated, then it has no errors, and the preview's roads, route lengths and profiles are the world's. test `IslandValidationTests.swift#theShippedIslandHasNoProblems`, test `IslandValidationTests.swift#thePreviewBuildsTheSameRoadsAsTheWorld`, test `IslandValidationTests.swift#routeLengthsAndClimbingMatchTheRouteLibrary`, test `IslandValidationTests.swift#aProfileFollowsTheRoadFromItsStart`
 - [Mac] Given an edit that breaks the island, when it's validated, then it names the routes and segments it broke, a split network, a road out to sea, roads meeting away from a junction, a road over its grade, a flattened climb, a landmark on the road and a bridge onto land. test `IslandValidationTests.swift#removingARoadBreaksTheRoutesThatRideIt`, test `IslandValidationTests.swift#aRoadToNowhereSplitsTheNetwork`, test `IslandValidationTests.swift#aRoadOutToSeaIsCaught`, test `IslandValidationTests.swift#roadsMeetingAwayFromAJunctionAreCaught`, test `IslandValidationTests.swift#aSteepRoadIsCaught`, test `IslandValidationTests.swift#aFlattenedClimbIsCaught`, test `IslandValidationTests.swift#aLandmarkOnTheRoadIsCaught`, test `IslandValidationTests.swift#aBridgeFromNowhereOrOntoLandIsCaught`
@@ -114,7 +118,7 @@ Status: observed
 ## Open questions
 
 - The asset budgets are conventions from today's models; should they come from a frame-time budget once 112's files land? Owner: Douwe.
-- Should the CLI and MCP server grow a `move-coast-point` and ridge, river and flat edits, for decision 108's bigger island? Owner: Douwe.
+- The coast and ridge commands came with decision 108's bigger island; should river, canal and flat edits follow? Owner: Douwe.
 
 ## Implementations
 

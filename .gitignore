@@ -39,6 +39,7 @@ vendor/bundle/
 node_modules/
 backend/.wrangler/
 backend/.dev.vars
+backend/.dev-signing-key.pem
 
 # Connect IQ
 garmin/bin/

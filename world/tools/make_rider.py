@@ -52,8 +52,11 @@ BUILDS = [dict(MEN, **{"measure-thigh-circ-decr": 0.1, "x-upperarm-muscle-decr":
            "measure-hips-circ-decr": 0.3},
           dict(MEN, **{"torso-vshape-decr": 0.3})]
 
-# Each body's hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
+# Each body's own hair (MakeHuman's): a crew cut, a longer swept crop, a low ponytail and a tousled crop.
 HAIR = ["short02", "short04", "ponytail01", "short01"]
+# Every style each body carries, for the Garage's choice (the app's RiderLook.HairStyle, in order): crew cut, swept crop,
+# tousled crop, bob and ponytail. Zephyr World draws the chosen one and leaves the rest out.
+HAIR_STYLES = ["short02", "short04", "short01", "bob01", "ponytail01"]
 # Each body's frame size (the app's RiderAvatar.Build.frameScale, in step): its inseam over the climber's.
 SIZES = [1.0, 1.05, 0.96, 0.965]
 # Frames scale about the axles' height over the wheelbase's middle, so the wheels stay the same.
@@ -360,14 +363,19 @@ def place(body, rig, offset):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def measure_head(body, rig):
+def measure_head(body, rig, own_hair):
     """The skull's centre and size in the app's space, along the head bone (up) and square to it (toward the face)."""
     head = body.vertex_groups["head"].index
     b = rig.data.bones["head"]
     up = (b.tail_local - b.head_local).normalized()
     fwd = (Vector((0, 1, 0)) - up * up.y).normalized()
     side = fwd.cross(up)
-    pts = [v.co for v in body.data.vertices if any(g.group == head and g.weight > 0.6 for g in v.groups)]
+    # The skull and the body's own hair, as it was measured before it carried every style: the other styles left out.
+    hair = {i for i, m in enumerate(body.data.materials)
+            if m and m.name.startswith("kit_hair_") and m.name != "kit_hair_" + own_hair}
+    cards = {v for poly in body.data.polygons if poly.material_index in hair for v in poly.vertices}
+    pts = [v.co for v in body.data.vertices
+           if v.index not in cards and any(g.group == head and g.weight > 0.6 for g in v.groups)]
     rel = [Vector(((p - b.head_local).dot(side), (p - b.head_local).dot(up), (p - b.head_local).dot(fwd))) for p in pts]
     lo = Vector([min(r[i] for r in rel) for i in range(3)])
     hi = Vector([max(r[i] for r in rel) for i in range(3)])
@@ -390,7 +398,7 @@ def build(i, variant):
     bpy.context.view_layer.objects.active = body
     shape_face(body, i)
     bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-    cards = fit_hair(body, HAIR[i])
+    cards = {style: fit_hair(body, style) for style in HAIR_STYLES}
     cut(body, rig)
     paint(body, rig)
     cavity(body)
@@ -398,7 +406,8 @@ def build(i, variant):
     fit = head_fit(body)
     masks(body, rig, fit, os.path.join(OUT, "face_%d.png" % i))
     headgear(body, fit)
-    hair(body, cards, fit, HAIR[i])
+    for style, obj in cards.items():
+        hair(body, obj, fit, style)
     glutes_to_pelvis(body, rig)
     offset = pose(rig)
     bake(body, rig)
@@ -412,9 +421,10 @@ def build(i, variant):
     # A rider's back runs straight or rounds from the saddle to the shoulders; a dip is a swayback.
     if dip < 0:
         raise ValueError("body %d's back sags %.1f mm below its sacrum-to-C7 line" % (i, -dip * 1000))
-    info = measure_head(body, rig)
+    info = measure_head(body, rig, HAIR[i])
     info["female"] = variant["gender"] < 0.5
     info["size"] = SIZES[i]
+    info["hair"] = HAIR[i]
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     rig.select_set(True)

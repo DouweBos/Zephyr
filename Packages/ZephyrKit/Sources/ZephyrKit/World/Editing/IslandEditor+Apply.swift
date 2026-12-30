@@ -197,6 +197,45 @@ nonisolated extension IslandEditor {
         if let v = settings.heading { b["heading"] = .number(v) }
         if let v = settings.footElevation { b["footElevation"] = v.map { .number($0) } }
       }
+
+    case let .moveCoastPoint(index, x, y):
+      try checkPoint(x, y)
+      try coastPoint(index, doc: doc, inserting: false)
+      try doc.modify([.key("coast"), .index(index)]) { p in
+        var v = p.array ?? []
+        v[0] = .number(x)
+        v[1] = .number(y)
+        p = .array(v)
+      }
+    case let .insertCoastPoint(index, x, y, kind, height):
+      try checkPoint(x, y)
+      try coastPoint(index, doc: doc, inserting: true)
+      let point = try coastRow(x: x, y: y, kind: kind, height: height)
+      try doc.modify([.key("coast")]) { c in
+        var a = c.array ?? []
+        a.insert(point, at: index)
+        c = .array(a)
+      }
+    case let .removeCoastPoint(index):
+      try coastPoint(index, doc: doc, inserting: false)
+      guard (doc["coast"]?.array?.count ?? 0) > minimumCoast else { throw EditError("the coast keeps at least \(minimumCoast) points") }
+      try remove(at: index, from: "coast", in: &doc)
+    case let .setCoastPoint(index, kind, height):
+      try coastPoint(index, doc: doc, inserting: false)
+      let v = doc["coast"]!.array![index].array ?? []
+      let row = try coastRow(x: v[0].number ?? 0, y: v[1].number ?? 0, kind: kind ?? v[2].string ?? "",
+                             height: height ?? (v.count > 3 ? v[3].number : nil))
+      try doc.modify([.key("coast"), .index(index)]) { $0 = row }
+
+    case let .addRidge(name, line, slope):
+      guard !name.isEmpty else { throw EditError("a ridge needs a name") }
+      guard !line.isEmpty, line.allSatisfy({ $0.count == 3 }) else { throw EditError("a ridge's line is [[x, y, crest m], …]") }
+      for p in line { try checkPoint(p[0], p[1]) }
+      guard slope.isFinite, slope > 0 else { throw EditError("slope is metres of fall a km, more than 0") }
+      try append(.object([("name", .string(name)), ("slope", .number(slope)), ("line", .array(line.map { .numbers($0) }))]),
+                 to: "ridges", in: &doc)
+    case let .removeRidge(pick):
+      try remove(at: try find(pick, in: doc["ridges"]?.array ?? [], what: "ridge"), from: "ridges", in: &doc)
     }
   }
 }

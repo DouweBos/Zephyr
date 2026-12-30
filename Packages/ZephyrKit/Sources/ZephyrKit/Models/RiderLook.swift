@@ -15,6 +15,16 @@ public struct RiderLook: Codable, Hashable, Sendable {
       case .sprinter: "Sprinter"
       }
     }
+
+    /// The hair each body wears until the rider picks a style (make_rider.py's HAIR).
+    public var hairStyle: HairStyle {
+      switch self {
+      case .climber: .crewCut
+      case .rouleur: .swept
+      case .woman: .ponytail
+      case .sprinter: .tousled
+      }
+    }
   }
 
   /// The jersey's printed designs (world/shaders/kit.gdshader's `design`, in order).
@@ -98,6 +108,21 @@ public struct RiderLook: Codable, Hashable, Sendable {
     }
   }
 
+  /// Hair styles, each fitted to every body under the helmet (world/tools/make_rider.py's HAIR_STYLES, in order).
+  public enum HairStyle: Int, Codable, CaseIterable, Sendable {
+    case crewCut, swept, tousled, bob, ponytail
+
+    public var title: String {
+      switch self {
+      case .crewCut: "Crew cut"
+      case .swept: "Swept crop"
+      case .tousled: "Tousled crop"
+      case .bob: "Bob"
+      case .ponytail: "Ponytail"
+      }
+    }
+  }
+
   /// Mirrored lens tints.
   public enum Lens: Int, Codable, CaseIterable, Sendable {
     case smoke, blue, fire, gold, violet
@@ -124,6 +149,8 @@ public struct RiderLook: Codable, Hashable, Sendable {
   public var build: Build
   public var skin: Skin
   public var hair: Hair
+  /// The hair style chosen in the Garage; until one is, each body wears its own (`Build.hairStyle`).
+  public var hairStyle: HairStyle?
   public var jersey: Paint
   public var accent: Paint
   public var design: KitDesign
@@ -160,6 +187,9 @@ public struct RiderLook: Codable, Hashable, Sendable {
     self.socks = socks
     self.shoes = shoes
   }
+
+  /// The style the rider's hair is drawn in: the one chosen, or the body's own.
+  public var wornHairStyle: HairStyle { hairStyle ?? build.hairStyle }
 
   /// The look a rider starts with before visiting the Garage.
   public static let standard = RiderLook()

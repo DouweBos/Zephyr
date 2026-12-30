@@ -1,0 +1,68 @@
+import type { TodayView } from "@zephyr/api";
+import { dayString } from "../src/app/lib/dates";
+import { Library } from "../src/app/lib/engine";
+import { useCatalog } from "../src/app/stores/catalog";
+
+export const CATALOG = {
+  version: "1",
+  workouts: [
+    { id: "end-60", name: "Endurance 60", category: "endurance", family: "end", summary: "Steady Zone 2.", notation: "wu10 40@65 cd10" },
+    { id: "vo2-5x4", name: "VO2max 5×4", category: "vo2max", family: "vo2", summary: "Five hard fours.", notation: "wu15 5x(4@115, 4@50) cd10" },
+  ],
+  exercises: [],
+  strengthSessions: [{ id: "str-a", name: "Foundation A", phase: "foundation", summary: "Squats and hinges.", exercises: [] }],
+};
+
+export function useFixtureCatalog() {
+  useCatalog.setState({ library: new Library(CATALOG as never), error: null, loading: false });
+}
+
+const TODAY = dayString(new Date());
+export const at = (h: number) => new Date(`${TODAY}T${String(h).padStart(2, "0")}:00:00`).toISOString();
+
+export const session = (id: string, templateID: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  date: at(12),
+  kind: { ride: { templateID, variant: "indoor" as const } },
+  plannedTSS: 60,
+  durationMinutes: 60,
+  status: "planned" as const,
+  isKey: false,
+  ...extra,
+});
+
+export function todayView(patch: Partial<TodayView> = {}): TodayView {
+  return {
+    date: TODAY,
+    onboarded: true,
+    readiness: {
+      score: 72,
+      level: "ready",
+      factors: [{ title: "Form", detail: "Fresh", points: 4 }],
+      health: [],
+      headline: "You're ready to train",
+      advice: "A good day for the hard session.",
+    },
+    sessions: [session("s1", "vo2-5x4", { isKey: true })],
+    advice: { move: null, addedLoad: null },
+    weather: [],
+    block: null,
+    week: {
+      start: at(0),
+      phase: "build",
+      cycle: 1,
+      weekInCycle: 2,
+      targetTSS: 400,
+      sessions: [session("s1", "vo2-5x4")],
+      plannedTSS: 400,
+      plannedMinutes: 420,
+    },
+    form: { date: at(0), tss: 0, fitness: 50, fatigue: 55, form: -5, state: "neutral", title: "Neutral", advice: "Train as planned." },
+    ftp: 250,
+    level: { number: 3, xp: 2600, startXP: 2500, nextXP: 4500 },
+    streak: 4,
+    comingUp: [],
+    recent: [],
+    ...patch,
+  } as TodayView;
+}

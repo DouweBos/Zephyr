@@ -26,7 +26,7 @@ struct WorldSnapshotTests {
     // MARK: Drawing
 
     /// Aeolia and the classic climbs' islands off its coast.
-    static let extent = (minX: -16_000.0, maxX: 30_000.0, minY: -17_000.0, maxY: 33_000.0)
+    static let extent = (minX: -26_000.0, maxX: 30_000.0, minY: -22_000.0, maxY: 33_000.0)
 
     static func rgb(_ color: Color) -> SIMD3<Double> {
         let c = color.resolve(in: EnvironmentValues())

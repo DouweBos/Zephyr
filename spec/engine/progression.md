@@ -60,32 +60,32 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a ride with no planned session, when XP is awarded, then it earns 10 XP a minute and no bonus. test `ProgressionTests.swift#timeTrainedEarnsTenXPAMinute`
-- [Engine] Given a planned session ridden within its load, when XP is awarded, then it earns half again on top. test `ProgressionTests.swift#aPlannedSessionWithinItsLoadEarnsHalfAgain`
-- [Engine] Given a planned workout at 95%+ compliance, when XP is awarded, then it earns double; below 85% no bonus. test `ProgressionTests.swift#intervalsOnTargetDoubleTheXP`
-- [Engine] Given a recovery session ridden at three times its load, when XP is awarded, then it earns the time only and loses nothing. test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
-- [Engine] Given six hours ridden in a day, when XP is awarded, then only five count. test `ProgressionTests.swift#xpStopsCountingPastFiveHoursADay`
-- [Engine] Given events finished, when XP is awarded, then each adds a quarter of its time XP unless it overrode the plan. test `EventPlanTests.swift#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan` (observed)
-- [Engine] Given an XP total, when the level is read, then it follows the 1,000 + 500-a-level curve to 50. test `ProgressionTests.swift#levelsCostFiveHundredMoreXPEachToFifty`
-- [Engine] Given the standard look, when unlocks are read, then all of it is open at level 1 and each later item opens at its level, one a level. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree`
-- [Engine] Given a test ride's best powers, when its FTP is read, then it's the same as from its power stream. test `ProgressionTests.swift#theTestFTPFromACurveMatchesTheStream`
-- [Engine] Given the same history in any order, when progression is computed twice, then it's the same. test `ProgressionTests.swift#progressionIsTheSameRecomputed`
-- [Engine] Given rest days rested or spun easy, when the streak is read, then they're kept; a hard ride on one breaks it. test `AchievementTests.swift#aRestDayRestedKeepsTheStreakAndAHardRideBreaksIt`
-- [Engine] Given a missed session or hard rides every day, when the streak is read, then it breaks; riding every day builds none. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`
-- [Engine] Given 14 kept days, when Days on plan is read, then its 7 and 14 day tiers are earned on the days they were reached and the next is 30. test `AchievementTests.swift#aStreakMilestoneIsEarnedOnTheDayItsReached`
-- [Engine] Given a week, when it's over with every session done and none overdone, then it's a perfect week. test `AchievementTests.swift#aPerfectWeekNeedsEverySessionDoneAndNoneOverdone`
-- [Engine] Given a four-week block, when it's over with 80% done, then it's complete. test `AchievementTests.swift#aBlockCountsOnceItsOverWithEightyPercentDone`
-- [Engine] Given a test above the prior eFTP by more than noise, when achievements are read, then FTP up is earned; within noise it isn't. test `AchievementTests.swift#aTestAboveTheEstimateRaisesFTP`
-- [Engine] Given a test ridden from the Library, when the ride recorded a test template, then a rise counts for FTP up. test `AchievementTests.swift#aTestRiddenFromTheLibraryRaisesFTPToo`
+- [Engine] Given a ride with no planned session, when XP is awarded, then it earns 10 XP a minute and no bonus. test `ProgressionTests.swift#timeTrainedEarnsTenXPAMinute`, test `progress.test.ts#timeTrainedEarnsTenXPAMinute`
+- [Engine] Given a planned session ridden within its load, when XP is awarded, then it earns half again on top. test `ProgressionTests.swift#aPlannedSessionWithinItsLoadEarnsHalfAgain`, test `progress.test.ts#aPlannedSessionWithinItsLoadEarnsHalfAgain`
+- [Engine] Given a planned workout at 95%+ compliance, when XP is awarded, then it earns double; below 85% no bonus. test `ProgressionTests.swift#intervalsOnTargetDoubleTheXP`, test `progress.test.ts#intervalsOnTargetDoubleTheXP`
+- [Engine] Given a recovery session ridden at three times its load, when XP is awarded, then it earns the time only and loses nothing. test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`, test `progress.test.ts#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
+- [Engine] Given six hours ridden in a day, when XP is awarded, then only five count. test `ProgressionTests.swift#xpStopsCountingPastFiveHoursADay`, test `progress.test.ts#xpStopsCountingPastFiveHoursADay`
+- [Engine] Given events finished, when XP is awarded, then each adds a quarter of its time XP unless it overrode the plan. test `EventPlanTests.swift#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan`, test `progress.test.ts#anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan` (observed)
+- [Engine] Given an XP total, when the level is read, then it follows the 1,000 + 500-a-level curve to 50. test `ProgressionTests.swift#levelsCostFiveHundredMoreXPEachToFifty`, test `progress.test.ts#levelsCostFiveHundredMoreXPEachToFifty`
+- [Engine] Given the standard look, when unlocks are read, then all of it is open at level 1 and each later item opens at its level, one a level. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree`, test `progress.test.ts#levelsUnlockGarageItemsAndTheStandardLookIsFree`
+- [Engine] Given a test ride's best powers, when its FTP is read, then it's the same as from its power stream. test `ProgressionTests.swift#theTestFTPFromACurveMatchesTheStream`, test `progress.test.ts#theTestFTPFromACurveMatchesTheStream`
+- [Engine] Given the same history in any order, when progression is computed twice, then it's the same. test `ProgressionTests.swift#progressionIsTheSameRecomputed`, test `progress.test.ts#progressionIsTheSameRecomputed`
+- [Engine] Given rest days rested or spun easy, when the streak is read, then they're kept; a hard ride on one breaks it. test `AchievementTests.swift#aRestDayRestedKeepsTheStreakAndAHardRideBreaksIt`, test `progress.test.ts#aRestDayRestedKeepsTheStreakAndAHardRideBreaksIt`
+- [Engine] Given a missed session or hard rides every day, when the streak is read, then it breaks; riding every day builds none. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`, test `progress.test.ts#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`
+- [Engine] Given 14 kept days, when Days on plan is read, then its 7 and 14 day tiers are earned on the days they were reached and the next is 30. test `AchievementTests.swift#aStreakMilestoneIsEarnedOnTheDayItsReached`, test `progress.test.ts#aStreakMilestoneIsEarnedOnTheDayItsReached`
+- [Engine] Given a week, when it's over with every session done and none overdone, then it's a perfect week. test `AchievementTests.swift#aPerfectWeekNeedsEverySessionDoneAndNoneOverdone`, test `progress.test.ts#aPerfectWeekNeedsEverySessionDoneAndNoneOverdone`
+- [Engine] Given a four-week block, when it's over with 80% done, then it's complete. test `AchievementTests.swift#aBlockCountsOnceItsOverWithEightyPercentDone`, test `progress.test.ts#aBlockCountsOnceItsOverWithEightyPercentDone`
+- [Engine] Given a test above the prior eFTP by more than noise, when achievements are read, then FTP up is earned; within noise it isn't. test `AchievementTests.swift#aTestAboveTheEstimateRaisesFTP`, test `progress.test.ts#aTestAboveTheEstimateRaisesFTP`
+- [Engine] Given a test ridden from the Library, when the ride recorded a test template, then a rise counts for FTP up. test `AchievementTests.swift#aTestRiddenFromTheLibraryRaisesFTPToo`, test `progress.test.ts#aTestRiddenFromTheLibraryRaisesFTPToo`
 - [Engine] Given a ride under way, when the time ridden reaches the next level, then it's said once, with what it unlocks, and the day's cap holds. test `RideProgressWatchTests.swift#aLevelIsSaidOnceTheTimeRiddenReachesIt`, test `RideProgressWatchTests.swift#theDailyCapHoldsDuringTheRide`
 - [Engine] Given a ride under way, when a lap, a classic climb's summit or an Everest is done for the first time, then each is said once. test `RideProgressWatchTests.swift#aRouteBadgeSummitAndEverestAreSaidWhenEarned`
-- [Engine] Given a VO2max session, when its compliance is 95%+, then VO2max, nailed is earned. test `AchievementTests.swift#theFirstVO2SessionAtNinetyFivePercentEarnsItsBadge`
-- [Engine] Given recovery rides, when one is ridden over its load, then it doesn't count toward Easy means easy. test `AchievementTests.swift#recoveryRidesCountTowardEasyMeansEasyOnlyWhenEasy`
-- [Engine] Given rides' climbing, when it passes 8,848 m, then Everest is earned on that ride, with progress toward the next. test `AchievementTests.swift#everestCountsEveryRidesClimbing`
-- [Engine] Given a ride on a route, when it covers a lap, then the route's badge is earned; part of a lap isn't. test `AchievementTests.swift#aRouteBadgeNeedsAFullLapOfItsRoute`
-- [Engine] Given segment efforts, when achievements are read, then a climb's summit and segment hunter's count follow. test `AchievementTests.swift#summitsAndSegmentsComeFromSegmentEfforts`
-- [Engine] Given races finished, placed and with a jersey, and group rides, when achievements are read, then a race not finished isn't First race, a category podium counts, a win counts as a podium, the jersey counts, and ten events of any kind make a Regular on the tenth. test `AchievementTests.swift#racesFinishedPlacedAndInAJerseyEarnTheirEventBadges` (observed)
-- [Engine] Given a ride that levels up and completes a route, when its moment is read, then it has its XP, the new level, the unlock and the badges. test `AchievementTests.swift#aRideMomentShowsItsXPLevelUpUnlocksAndBadges`
+- [Engine] Given a VO2max session, when its compliance is 95%+, then VO2max, nailed is earned. test `AchievementTests.swift#theFirstVO2SessionAtNinetyFivePercentEarnsItsBadge`, test `progress.test.ts#theFirstVO2SessionAtNinetyFivePercentEarnsItsBadge`
+- [Engine] Given recovery rides, when one is ridden over its load, then it doesn't count toward Easy means easy. test `AchievementTests.swift#recoveryRidesCountTowardEasyMeansEasyOnlyWhenEasy`, test `progress.test.ts#recoveryRidesCountTowardEasyMeansEasyOnlyWhenEasy`
+- [Engine] Given rides' climbing, when it passes 8,848 m, then Everest is earned on that ride, with progress toward the next. test `AchievementTests.swift#everestCountsEveryRidesClimbing`, test `progress.test.ts#everestCountsEveryRidesClimbing`
+- [Engine] Given a ride on a route, when it covers a lap, then the route's badge is earned; part of a lap isn't. test `AchievementTests.swift#aRouteBadgeNeedsAFullLapOfItsRoute`, test `progress.test.ts#aRouteBadgeNeedsAFullLapOfItsRoute`
+- [Engine] Given segment efforts, when achievements are read, then a climb's summit and segment hunter's count follow. test `AchievementTests.swift#summitsAndSegmentsComeFromSegmentEfforts`, test `progress.test.ts#summitsAndSegmentsComeFromSegmentEfforts`
+- [Engine] Given races finished, placed and with a jersey, and group rides, when achievements are read, then a race not finished isn't First race, a category podium counts, a win counts as a podium, the jersey counts, and ten events of any kind make a Regular on the tenth. test `AchievementTests.swift#racesFinishedPlacedAndInAJerseyEarnTheirEventBadges`, test `progress.test.ts#racesFinishedPlacedAndInAJerseyEarnTheirEventBadges` (observed)
+- [Engine] Given a ride that levels up and completes a route, when its moment is read, then it has its XP, the new level, the unlock and the badges. test `AchievementTests.swift#aRideMomentShowsItsXPLevelUpUnlocksAndBadges`, test `progress.test.ts#aRideMomentShowsItsXPLevelUpUnlocksAndBadges`
 
 ## Evidence
 
@@ -130,3 +130,4 @@ Runs: on the Mac and iPhone in ZephyrKit today; XP, levels, achievements, streak
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/AchievementRules.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/Progression.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/RideProgressWatch.swift`
+- `engine/src/progress/xp.ts`, `engine/src/progress/level.ts`, `engine/src/progress/garage.ts`, `engine/src/progress/streak.ts`, `engine/src/progress/achievements.ts`, `engine/src/progress/progression.ts` (all but RideProgressWatch, which stays with the ride; parity through `engine/test/golden/progress/`)

@@ -148,27 +148,38 @@ static func hedges(count: int, tints: Array[Color]) -> Array[Mesh]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var reach := half.x + 0.2
-		# The two faces, then the top's outer rows leaning out over them, and a few lying flat along the middle.
+		# The two faces, their cards turned every way along the run as well as out, so some face the eye however
+		# obliquely it looks down the road; then the top's outer rows leaning out over them at uneven heights.
 		for side in [-1.0, 1.0]:
 			for i in 6:
 				for j in 3:
 					var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 6.0)
 					var y := lerpf(0.1, HEDGE.y - 0.45, (j + rng.randf_range(0.3, 0.7)) / 3.0)
-					var depth := rng.randf_range(0.82, 1.0)
-					var facing := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.05, 0.2), side).normalized()
-					var size := rng.randf_range(0.5, 0.65)
+					var depth := rng.randf_range(0.85, 1.08)
+					var facing := Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.05, 0.25), side).normalized()
+					var size := rng.randf_range(0.55, 0.75)
 					_card(st, Vector3(x, y - size * 0.3, side * half.z * depth), facing, Vector3.UP, size, size,
-						rng.randi() % 2, Color(depth, rng.randf(), depth * depth))
-			for i in 6:
-				var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 6.0)
-				var facing := Vector3(rng.randf_range(-0.2, 0.2), 0.7, side * 0.7).normalized()
-				var size := rng.randf_range(0.5, 0.6)
-				_card(st, Vector3(x, HEDGE.y - size * 0.75, side * half.z * 0.9), facing, Vector3.UP, size, size,
-					rng.randi() % 2, Color(1.0, rng.randf(), 1.0))
+						rng.randi() % 2, Color(minf(depth, 1.0), rng.randf(), minf(depth, 1.0) ** 2))
+			for i in 7:
+				var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 7.0)
+				var facing := Vector3(rng.randf_range(-0.5, 0.5), 0.7, side * 0.7).normalized()
+				var size := rng.randf_range(0.5, 0.75)
+				var lift := rng.randf_range(-0.05, 0.22)
+				_card(st, Vector3(x, HEDGE.y - size * 0.75 + lift, side * half.z * rng.randf_range(0.8, 1.0)), facing, Vector3.UP,
+					size, size, rng.randi() % 2, Color(1.0, rng.randf(), 1.0))
+		# Sprays across the run, facing along it, poking out of the faces and over the top: the irregular outline a
+		# trimmed hedge keeps, seen face on from the road.
+		for i in 10:
+			var x := lerpf(-reach, reach, (i + rng.randf_range(0.1, 0.9)) / 10.0)
+			var z := rng.randf_range(-1.1, 1.1) * half.z
+			var y := rng.randf_range(0.3, HEDGE.y - 0.35)
+			var facing := Vector3(1.0 if rng.randf() < 0.5 else -1.0, rng.randf_range(0.0, 0.3), rng.randf_range(-0.4, 0.4)).normalized()
+			var size := rng.randf_range(0.55, 0.8)
+			_card(st, Vector3(x, y, z), facing, Vector3.UP, size, size, rng.randi() % 2, Color(0.95, rng.randf(), 0.9))
 		for i in 5:
 			var x := lerpf(-reach, reach, (i + rng.randf_range(0.2, 0.8)) / 5.0)
-			_card(st, Vector3(x, HEDGE.y - 0.08, -0.3), Vector3.UP, Vector3.BACK, 0.6, 0.6, rng.randi() % 2,
-				Color(1.0, rng.randf(), 1.0))
+			_card(st, Vector3(x, HEDGE.y - 0.08 + rng.randf_range(0.0, 0.12), rng.randf_range(-0.35, 0.35)), Vector3.UP, Vector3.BACK,
+				0.6, 0.6, rng.randi() % 2, Color(1.0, rng.randf(), 1.0))
 		st.generate_tangents()
 		var mesh := st.commit()
 		mesh.surface_set_material(0, material)
@@ -177,36 +188,36 @@ static func hedges(count: int, tints: Array[Color]) -> Array[Mesh]:
 	return out
 
 
-## The hedge's dense middle, a box with chamfered top edges just inside the cards, so no light shows through a run.
+## The hedge's dense middle, a box with chamfered, uneven top edges well inside the cards, so no light shows through a
+## run while the cards make its outline. No end caps: a run's ends are left to its cards.
 static func _hedge_core(mesh: ArrayMesh, material: Material, half: Vector3) -> void:
-	var w := half.z * 0.78
-	var h := HEDGE.y * 0.93
-	var b := 0.18
+	var w := half.z * 0.62
+	var h := HEDGE.y * 0.82
+	var b := 0.2
 	var profile := [Vector2(-w, 0.0), Vector2(-w, h - b), Vector2(-w + b, h), Vector2(w - b, h), Vector2(w, h - b), Vector2(w, 0.0)]
 	var normals := [Vector2(-1, 0), Vector2(-1, 1).normalized(), Vector2(-0.4, 1).normalized(), Vector2(0.4, 1).normalized(),
 		Vector2(1, 1).normalized(), Vector2(1, 0)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := -half.x - 0.1
-	var x1 := half.x + 0.1
-	for i in profile.size() - 1:
-		var quad := [[x0, i], [x1, i], [x1, i + 1], [x0, i + 1]]
-		for c in [0, 2, 1, 0, 3, 2]:
-			var q: Array = quad[c]
-			var p: Vector2 = profile[q[1]]
-			var n: Vector2 = normals[q[1]]
-			st.set_color(Color(0.8, 0.5, 0.64))
-			st.set_normal(Vector3(0, n.y, n.x))
-			st.set_uv(Vector2(q[0], p.y))
-			st.add_vertex(Vector3(q[0], p.y, p.x))
-	# End caps, for where a run stops at a gate.
-	for x in [x0, x1]:
-		for i in range(1, profile.size() - 1):
-			for p in [profile[0], profile[i], profile[i + 1]]:
+	var steps := 6
+	var x0 := -half.x
+	var x1 := half.x
+	# The top rises and dips a little along the run, the same at both ends so segments meet.
+	var bump := func(t: float) -> float: return 0.07 * sin(t * TAU * 2.0) + 0.04 * sin(t * TAU * 3.0 + 1.3)
+	for k in steps:
+		for i in profile.size() - 1:
+			var quad := [[k, i], [k + 1, i], [k + 1, i + 1], [k, i + 1]]
+			for c in [0, 2, 1, 0, 3, 2]:
+				var q: Array = quad[c]
+				var t := float(q[0]) / steps
+				var p: Vector2 = profile[q[1]]
+				var n: Vector2 = normals[q[1]]
+				var y: float = p.y + (float(bump.call(t)) if p.y > 0.0 else 0.0)
+				var x := lerpf(x0, x1, t)
 				st.set_color(Color(0.8, 0.5, 0.64))
-				st.set_normal(Vector3(signf(x), 0, 0))
-				st.set_uv(Vector2(p.x, p.y))
-				st.add_vertex(Vector3(x, p.y, p.x))
+				st.set_normal(Vector3(0, n.y, n.x))
+				st.set_uv(Vector2(x, y))
+				st.add_vertex(Vector3(x, y, p.x))
 	st.generate_tangents()
 	st.commit(mesh)
 	mesh.surface_set_material(1, material)
