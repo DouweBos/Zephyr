@@ -24,6 +24,7 @@ pub fn handle(state: &State, req: &Request) -> Response {
             world::route(&w, id).map(|r| Response::json(r.to_string())).ok_or_else(|| format!("no route {id}"))
         }),
         ("GET", "/api/world/rider") => Ok(Response::bytes("application/octet-stream", world::rider())),
+        ("GET", "/api/instances/models") => Ok(Response::json(models::placeable(&state.world_folder()).to_string())),
         ("GET", "/api/models") => Ok(Response::json(models::list(&state.world_folder()).to_string())),
         ("GET", "/api/models/info") => models::info(&state.world_folder(), req.param("id").unwrap_or("")).map(|v| Response::json(v.to_string())),
         ("GET", "/api/models/stream") => {

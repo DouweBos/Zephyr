@@ -120,3 +120,23 @@ table.levels th { color: var(--dim); font-weight: 500; }
 #banner { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); background: var(--error); color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 10; }
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; z-index: 10; max-width: 60vw; }
 .empty { color: var(--dim); padding: 20px 6px; }
+
+/* World: editing placed models */
+.panel-float { background: rgba(30,33,37,.94); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+#instance-props { right: 10px; top: 56px; width: 260px; max-height: calc(100% - 120px); overflow: auto; }
+#instance-props .section-title { font-weight: 600; margin-bottom: 6px; }
+#instance-props .kv { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }
+#instance-props .kv .k { color: var(--dim); }
+#instance-props .kv .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+#instance-props .kv input { width: 90px; }
+#instance-props .buttons { display: flex; gap: 6px; margin: 8px 0 6px; }
+#instance-props .hint { color: var(--dim); font-size: 11px; }
+#palette { left: 10px; top: 56px; width: 240px; padding: 6px; }
+#palette-body { display: none; margin-top: 6px; }
+#palette.open #palette-body { display: block; }
+#palette-list { max-height: 46vh; overflow: auto; margin-top: 6px; }
+#palette-list .row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: 5px; cursor: grab; }
+#palette-list .row:hover { background: var(--raised); }
+#palette-list .row.selected { background: var(--accent); color: #fff; }
+#palette-list .group { padding: 6px 6px 2px; color: var(--dim); font-size: 11px; }
+#palette-list .meta { color: var(--dim); }

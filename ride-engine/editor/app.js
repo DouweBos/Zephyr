@@ -61,6 +61,7 @@ async function boot() {
   on("status", status);
   on("show-in-world", ([x, y]) => showInWorld(x, y));
   on("ride", async id => { await show("world"); views.world.ride(id); });
+  on("place", async model => { await show("world"); views.world.placing(model); });
   on("answer", ({ command, answer }) => { if (!["undo", "redo"].includes(command)) toast(describe(command, answer)); });
   $("undo").onclick = () => undoRedo("undo");
   $("redo").onclick = () => undoRedo("redo");
