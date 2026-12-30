@@ -1,4 +1,4 @@
-import type { CustomWorkout } from "@zephyr/api";
+import type { CustomWorkoutView as CustomWorkout } from "@zephyr/api";
 import { create } from "zustand";
 import { api, failureText } from "../lib/api";
 import { useCatalog } from "./catalog";

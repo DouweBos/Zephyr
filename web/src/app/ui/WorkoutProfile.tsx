@@ -1,10 +1,11 @@
-import { isRamp, powerZone, target, type WorkoutStep } from "../lib/engine";
+import type { ServedStep as WorkoutStep } from "../lib/library";
 import { clock } from "../lib/format";
 import { zoneColor } from "./icons";
 
 const H = 120;
+const runsBetween = (s: WorkoutStep) => s.kind === "warmup" || s.kind === "cooldown" || s.kind === "ramp";
 
-/** The workout's power over time, each block coloured by its zone, as the apps draw it. */
+/** The workout's power over time, each block coloured by the zone the backend gave it, as the apps draw it. */
 export function WorkoutProfile({ steps, ftp, height = H }: { steps: WorkoutStep[]; ftp?: number; height?: number }) {
   const total = steps.reduce((t, s) => t + s.durationSec, 0);
   if (total === 0) return null;
@@ -15,8 +16,8 @@ export function WorkoutProfile({ steps, ftp, height = H }: { steps: WorkoutStep[
   const shapes = steps.map((s, i) => {
     const w = (s.durationSec / total) * W;
     const low = s.allOut ? 1.6 : s.powerLow;
-    const high = s.allOut ? 1.6 : isRamp(s) ? s.powerHigh : s.powerLow;
-    const fill = zoneColor(powerZone(s.allOut ? 2 : target(s)).index);
+    const high = s.allOut ? 1.6 : runsBetween(s) ? s.powerHigh : s.powerLow;
+    const fill = zoneColor(s.zone);
     const points = `${x},${height} ${x},${y(low)} ${x + w},${y(high)} ${x + w},${height}`;
     x += w;
     return <polygon key={i} points={points} fill={fill} opacity={s.freeRide ? 0.35 : 0.9} />;
@@ -45,7 +46,7 @@ export function StepList({ steps, ftp }: { steps: WorkoutStep[]; ftp?: number })
     <ol className="steps" aria-label="Steps">
       {steps.map((s, i) => (
         <li key={i}>
-          <span className="dot" style={{ background: zoneColor(powerZone(s.allOut ? 2 : target(s)).index) }} aria-hidden="true" />
+          <span className="dot" style={{ background: zoneColor(s.zone) }} aria-hidden="true" />
           <span>{STEP_TITLES[s.kind] ?? s.kind}</span>
           <span className="mono secondary">{clock(s.durationSec)}</span>
           <span className="mono">{targetText(s)}</span>

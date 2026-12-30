@@ -142,8 +142,8 @@ function Builder({ id, initial, importNotes, isNew }: { id: string; initial?: { 
             <Metric value={String(Math.round(preview.tss))} label="TSS" />
             <Metric value={preview.intensityFactor.toFixed(2)} label="Intensity factor" />
           </div>
-          <WorkoutProfile steps={preview.steps} ftp={ftp} />
-          <StepList steps={preview.steps} ftp={ftp} />
+          <WorkoutProfile steps={preview.workout.indoor.steps} ftp={ftp} />
+          <StepList steps={preview.workout.indoor.steps} ftp={ftp} />
           <ZoneBars seconds={preview.zoneSeconds} />
         </section>
       ) : null}

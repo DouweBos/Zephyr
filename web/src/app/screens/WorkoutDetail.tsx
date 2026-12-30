@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bike, Laptop } from "lucide-react";
 import { Link } from "../lib/Link";
 import { useSession } from "../auth/session";
-import { CATEGORY_TITLES, durationSec, intensityFactor, stepsFor, templateZoneSeconds, tss } from "../lib/engine";
+import { CATEGORY_TITLES } from "../lib/engine";
 import { minutes } from "../lib/format";
 import { useRoute } from "../lib/router";
 import { Empty, Failure, Page, Skeleton } from "../shell/states";
@@ -33,18 +33,19 @@ export function WorkoutDetail() {
     );
   }
   const lengths = library.lengths(template.family);
-  const steps = stepsFor(template, "indoor");
+  const { indoor } = template;
+  const steps = indoor.steps;
   return (
     <Page title={template.name} subtitle={CATEGORY_TITLES[template.category]}>
       <p className="secondary">{template.summary}</p>
       {lengths.length > 1 ? (
-        <Segmented label="Length" value={template.id} options={lengths.map((t) => ({ value: t.id, title: minutes(durationSec(t, "indoor") / 60) }))} onChange={setId} />
+        <Segmented label="Length" value={template.id} options={lengths.map((t) => ({ value: t.id, title: minutes(t.indoor.durationSec / 60) }))} onChange={setId} />
       ) : null}
       <section className="card">
         <div className="metrics">
-          <Metric value={minutes(durationSec(template, "indoor") / 60)} label="Duration" />
-          <Metric value={String(Math.round(tss(template, "indoor")))} label="TSS" />
-          <Metric value={intensityFactor(template, "indoor").toFixed(2)} label="Intensity factor" />
+          <Metric value={minutes(indoor.durationSec / 60)} label="Duration" />
+          <Metric value={String(Math.round(indoor.tss))} label="TSS" />
+          <Metric value={indoor.intensityFactor.toFixed(2)} label="Intensity factor" />
         </div>
       </section>
       <section className="card stack">
@@ -54,7 +55,7 @@ export function WorkoutDetail() {
       </section>
       <section className="card stack">
         <h2>Time in zones</h2>
-        <ZoneBars seconds={templateZoneSeconds(template, "indoor")} />
+        <ZoneBars seconds={indoor.zoneSeconds} />
       </section>
       {signedIn ? (
         <div>

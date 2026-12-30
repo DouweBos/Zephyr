@@ -107,7 +107,7 @@ describe("Session detail", () => {
 
   it("shows a ride's profile and steps in watts, Share as .zwo, and Ride it", async () => {
     window.history.replaceState(null, "", "/app/sessions/s1");
-    mockApi({ "GET /api/plan": plan(4) });
+    const calls = mockApi({ "GET /api/plan": plan(4), "GET /api/workouts/end-60/zwo": { name: "Custom-Endurance-60.zwo", sessionId: null, xml: "<workout_file/>" } });
     render(<SessionDetail />);
     expect(await screen.findByRole("heading", { name: "Endurance 60" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Workout profile/ })).toBeTruthy();
@@ -121,7 +121,9 @@ describe("Session detail", () => {
       saved.push(this.download);
     });
     fireEvent.click(screen.getByRole("button", { name: /Share as .zwo/ }));
-    expect(saved).toEqual(["Endurance-60.zwo"]);
+    // The backend writes the file at the rider's FTP.
+    await waitFor(() => expect(saved).toEqual(["Endurance-60.zwo"]));
+    expect(calls.some((c) => c.path === "/api/workouts/end-60/zwo")).toBe(true);
     click.mockRestore();
   });
 

@@ -1,14 +1,15 @@
 // Who rides and what: the rider's FTP, weight and threshold heart rate, and the workout a link carries
 // (`?session=<planned session>` or `?workout=<library template>`).
 import { useEffect } from "react";
-import type { PlannedSession, WorkoutTemplate } from "../lib/engine";
+import type { PlannedSession } from "../lib/engine";
+import type { ServedWorkout } from "../lib/library";
 import { sessionInfo, useCatalog } from "../stores/catalog";
 import { findSession, usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { useToday } from "../stores/views";
 
 export interface RideWorkout {
-  template: WorkoutTemplate;
+  template: ServedWorkout;
   session?: PlannedSession;
   sessionId?: string;
 }

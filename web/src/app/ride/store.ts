@@ -5,7 +5,8 @@ import type { FitUploadAnswer, ReplanAnswer } from "@zephyr/api";
 import { fromMs } from "@zephyr/engine/src/core/calendar";
 import { create } from "zustand";
 import { api, failureText } from "../lib/api";
-import { stepsFor, tss, type PlannedSession, type WorkoutTemplate } from "../lib/engine";
+import type { PlannedSession } from "../lib/engine";
+import type { ServedWorkout } from "../lib/library";
 import { afterReplan } from "../stores/plan";
 import type { HostEvent, HostStatus, HudNumbers, RideDriver, RideSummary } from "./driver";
 
@@ -15,7 +16,7 @@ export interface RideContext {
   ftp: number;
   kg: number;
   thresholdHR: number;
-  workout?: { template: WorkoutTemplate; session?: PlannedSession & { id?: string } };
+  workout?: { template: ServedWorkout; session?: PlannedSession & { id?: string } };
   sessionId?: string;
 }
 
@@ -100,9 +101,9 @@ export function rideSetup(context: RideContext, route: unknown, now = Date.now()
     const workout: Record<string, unknown> = {
       id: w.template.id,
       name: w.template.name,
-      steps: stepsFor(w.template, "indoor"),
+      steps: w.template.indoor.steps,
       endsOnFailure: w.template.test === "ramp",
-      plannedTSS: w.session?.plannedTSS ?? tss(w.template, "indoor"),
+      plannedTSS: w.session?.plannedTSS ?? w.template.indoor.tss,
     };
     if (context.sessionId) workout.sessionID = context.sessionId;
     setup.workout = workout;

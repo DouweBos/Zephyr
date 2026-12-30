@@ -1,18 +1,19 @@
-import type { CustomWorkout } from "@zephyr/api";
+import type { CustomWorkoutView, ServedCatalog } from "@zephyr/api";
 import { create } from "zustand";
 import { api, failureText } from "../lib/api";
-import { type Catalog, customTemplate, Library, type PlannedSession, type WorkoutTemplate } from "../lib/engine";
+import type { PlannedSession } from "../lib/engine";
+import { ServedLibrary, type ServedWorkout } from "../lib/library";
 
 interface CatalogState {
-  library: Library | null;
+  library: ServedLibrary | null;
   error: string | null;
   loading: boolean;
   load: () => Promise<void>;
   /** The rider's own workouts, found by id like any other. */
-  register: (workouts: readonly CustomWorkout[]) => void;
+  register: (workouts: readonly CustomWorkoutView[]) => void;
 }
 
-/** The public workout catalog read into the engine's Library, so names and steps match the apps. */
+/** The public workout catalog, every workout expanded by the backend, so names, steps and load match the apps. */
 export const useCatalog = create<CatalogState>((set, get) => ({
   library: null,
   error: null,
@@ -21,8 +22,8 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     if (get().loading || get().library) return;
     set({ loading: true, error: null });
     try {
-      const catalog = await api<Catalog>("/catalog", { auth: false });
-      set({ library: new Library(catalog), loading: false });
+      const catalog = await api<ServedCatalog>("/catalog", { auth: false });
+      set({ library: new ServedLibrary(catalog), loading: false });
     } catch (err) {
       set({ error: failureText(err), loading: false });
     }
@@ -30,7 +31,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   register: (workouts) => {
     const lib = get().library;
     if (!lib) return;
-    lib.register(workouts.flatMap((w) => customTemplate(w) ?? []));
+    lib.register(workouts);
     set({ library: lib });
   },
 }));
@@ -40,12 +41,12 @@ export interface SessionInfo {
   isRide: boolean;
   templateId: string;
   category?: string;
-  template?: WorkoutTemplate;
+  template?: ServedWorkout;
   variant?: "indoor" | "outdoor";
 }
 
 /** What a planned session is, from the library: its name, kind and template. */
-export function sessionInfo(lib: Library | null, session: PlannedSession): SessionInfo {
+export function sessionInfo(lib: ServedLibrary | null, session: PlannedSession): SessionInfo {
   if ("ride" in session.kind) {
     const { templateID, variant } = session.kind.ride;
     const template = lib?.template(templateID);

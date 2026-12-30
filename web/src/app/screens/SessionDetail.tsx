@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { ActivityDetail } from "@zephyr/api";
+import type { ActivityDetail, ZwoFile } from "@zephyr/api";
 import { Bike, CheckCircle2, ChevronRight, Download, Laptop, Repeat, Send, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { dayOfInstant, longDate, weekday } from "../lib/dates";
 import { download, safeFileName } from "../lib/download";
-import { CATEGORY_TITLES, intensityFactor, stepsFor, tss, zwoXML, type PlannedSession } from "../lib/engine";
+import { CATEGORY_TITLES, type PlannedSession } from "../lib/engine";
 import { clock, minutes } from "../lib/format";
 import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
@@ -14,6 +14,7 @@ import { selectProviders, useSession } from "../auth/session";
 import { useConnections } from "../stores/connections";
 import { findSession, usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
+import { toast } from "../stores/toast";
 import { useToday } from "../stores/views";
 import { Menu } from "../ui/Menu";
 import { Segmented } from "../ui/fields";
@@ -48,6 +49,16 @@ export function SessionDetail() {
   return <Detail id={found.id} day={found.date} session={found.session} ftp={ftp} />;
 }
 
+/** The backend writes the .zwo at the rider's FTP. */
+async function shareZwo(workoutId: string, name: string) {
+  try {
+    const file = await api<ZwoFile>(`/workouts/${encodeURIComponent(workoutId)}/zwo`);
+    download(`${safeFileName(name)}.zwo`, file.xml, "application/xml");
+  } catch {
+    toast("The .zwo needs a connection.", "danger");
+  }
+}
+
 function Detail({ id, day, session, ftp }: { id: string; day: string; session: PlannedSession; ftp?: number }) {
   const library = useCatalog((s) => s.library);
   const { run, busy } = usePlan();
@@ -57,7 +68,10 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
   const [swapping, setSwapping] = useState(false);
   const planned = session.status === "planned";
   const template = info.template;
-  const steps = template ? stepsFor(template, variant) : [];
+  const served = template?.[variant];
+  const steps = served?.steps ?? [];
+  // The plan's own numbers for the variant it planned; the other variant as the catalog scores it.
+  const asPlanned = !served || variant === info.variant;
   const category = info.category ? CATEGORY_TITLES[info.category as keyof typeof CATEGORY_TITLES] : info.isRide ? "Ride" : "Strength";
   const groups = sessionMenu({ id, day, planned, shuffle: info.isRide && template?.test === undefined, run: (op) => void run(op) });
 
@@ -67,7 +81,7 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
         <button
           type="button"
           className="button button-secondary button-small"
-          onClick={() => download(`${safeFileName(template.name)}.zwo`, zwoXML(template, ftp ?? 200, variant), "application/xml")}
+          onClick={() => void shareZwo(template.id, template.name)}
         >
           <Download size={16} aria-hidden="true" /> Share as .zwo
         </button>
@@ -87,9 +101,9 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
       {template?.summary ? <p className="secondary">{template.summary}</p> : null}
       <section className="card">
         <div className="metrics">
-          <Metric value={minutes(template ? Math.round(steps.reduce((t, s) => t + s.durationSec, 0) / 60) : session.durationMinutes)} label="Duration" />
-          <Metric value={String(Math.round(template ? tss(template, variant) : session.plannedTSS))} label="TSS" />
-          {template ? <Metric value={intensityFactor(template, variant).toFixed(2)} label="Intensity factor" /> : null}
+          <Metric value={minutes(asPlanned ? session.durationMinutes : Math.round(served.durationSec / 60))} label="Duration" />
+          <Metric value={String(Math.round(asPlanned ? session.plannedTSS : served.tss))} label="TSS" />
+          {served ? <Metric value={served.intensityFactor.toFixed(2)} label="Intensity factor" /> : null}
         </div>
       </section>
       {session.swap ? <SwapBanner session={session} busy={busy === id} onUndo={() => void run({ kind: "undoSwap", sessionId: id })} /> : null}

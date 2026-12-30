@@ -3,7 +3,8 @@ import type { WorkoutImportView } from "@zephyr/api";
 import { FileUp, Plus, Search, TriangleAlert, User } from "lucide-react";
 import { useSession } from "../auth/session";
 import { api, failureText } from "../lib/api";
-import { CATEGORY_TITLES, durationSec, tss, WORKOUT_CATEGORIES, type WorkoutTemplate } from "../lib/engine";
+import { CATEGORY_TITLES, WORKOUT_CATEGORIES } from "../lib/engine";
+import type { ServedWorkout } from "../lib/library";
 import { minutes } from "../lib/format";
 import { Link } from "../lib/Link";
 import { navigate } from "../lib/router";
@@ -70,7 +71,7 @@ export function Library() {
     );
   }
   const q = query.trim().toLowerCase();
-  const matches = (t: WorkoutTemplate) => (chip === "all" || t.category === chip) && (!q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q));
+  const matches = (t: ServedWorkout) => (chip === "all" || t.category === chip) && (!q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q));
   const yours = (workouts ?? []).filter((w) => !q || w.name.toLowerCase().includes(q));
   const families = library.families.filter(matches);
   const chips = ["all", ...(signedIn ? ["yours"] : []), ...WORKOUT_CATEGORIES.filter((c) => library.families.some((t) => t.category === c))];
@@ -113,7 +114,7 @@ export function Library() {
                     <User size={18} className="secondary" aria-hidden="true" />
                     <span className="grow">
                       <strong>{w.name}</strong>
-                      {t ? <div className="secondary small mono">{minutes(durationSec(t, "indoor") / 60)} · {Math.round(tss(t, "indoor"))} TSS</div> : null}
+                      {t ? <div className="secondary small mono">{minutes(t.indoor.durationSec / 60)} · {Math.round(t.indoor.tss)} TSS</div> : null}
                     </span>
                   </Link>
                 );
@@ -137,7 +138,7 @@ export function Library() {
                       <div className="secondary small">{t.summary}</div>
                     </span>
                     <span className="secondary small mono" style={{ flex: "none" }}>
-                      {minutes(durationSec(t, "indoor") / 60)}
+                      {minutes(t.indoor.durationSec / 60)}
                     </span>
                   </Link>
                 );

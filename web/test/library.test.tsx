@@ -74,6 +74,7 @@ describe("Workout builder", () => {
         peakTarget: 1,
         zoneSeconds: [600, 0, 0, 2400, 0, 0, 0],
         steps: [{ kind: "steady", durationSec: 3000, powerLow: 1, powerHigh: 1, allOut: false, freeRide: false, maxSustainable: false, cues: [] }],
+        workout: { indoor: { steps: [{ kind: "steady", durationSec: 3000, powerLow: 1, powerHigh: 1, zone: 4 }] } },
       },
     });
     render(<WorkoutBuilder />);

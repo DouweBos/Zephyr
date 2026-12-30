@@ -1,7 +1,6 @@
 // Zephyr Ride's route list (`/ride`): the workout a link carried, the styles, and a card per route.
 import { useEffect, useState } from "react";
 import { Bluetooth, BluetoothOff, Mountain, Play } from "lucide-react";
-import { durationSec, stepsFor } from "../lib/engine";
 import { km, minutes } from "../lib/format";
 import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
@@ -33,7 +32,7 @@ export function RideRoutes() {
             <div>
               <h2>Ride a workout</h2>
               <p className="secondary small mono">
-                {workout.template.name} · {minutes(Math.round(durationSec(workout.template, "indoor") / 60))}
+                {workout.template.name} · {minutes(Math.round(workout.template.indoor.durationSec / 60))}
               </p>
             </div>
             {suggested ? (
@@ -42,7 +41,7 @@ export function RideRoutes() {
               </Link>
             ) : null}
           </div>
-          <WorkoutProfile steps={stepsFor(workout.template, "indoor")} />
+          <WorkoutProfile steps={workout.template.indoor.steps} />
           <p className="secondary small">Flat roads keep the effort in the intervals. Or pick any route below and the workout rides along it.</p>
         </section>
       ) : null}
