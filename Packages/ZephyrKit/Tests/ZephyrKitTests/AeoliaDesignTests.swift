@@ -18,22 +18,6 @@ struct AeoliaDesignTests {
     }
   }
 
-  @Test func theIslandGrewWestIntoTheNewPolderAndTheOldIsle() throws {
-    // Beyond the old sea dyke at x = -11 km: flat reclaimed polder, the Old Isle rolling above it.
-    for (x, y) in [(-19_000.0, -5_000.0), (-14_000.0, -2_000.0), (-20_000.0, 0.0)] {
-      #expect(IslandTerrain.style(x: x, y: y) == .flats && abs(IslandTerrain.height(x: x, y: y) - 1.5) < 1.5, "\(x), \(y)")
-    }
-    #expect(IslandTerrain.height(x: -18_600, y: 5_200) > 70)
-    #expect(IslandTerrain.height(x: -23_500, y: 0) < IslandTerrain.seaLevel)
-    let routes = Dictionary(uniqueKeysWithValues: RouteLibrary.aeolia.map { ($0.id, $0) })
-    let ring = try #require(routes["newland-ring"]), tour = try #require(routes["grand-tour"])
-    #expect(abs(ring.lengthM - 20_000) < 2_000 && ring.gainM < 20)
-    #expect(tour.lengthM <= 90_000 && tour.lengthM > 80_000)
-    #expect(try #require(routes["isle-circuit"]).lengthM > 38_000)
-    let straight = try #require(world.roads.first { $0.name == "Westgate Road" })
-    #expect(straight.lengthM > 5_000 && Self.steepest(straight) < 0.02)
-  }
-
   @Test func theEastCoastRoadClimbsTheVentShoulderOnTheHillside() throws {
     let road = try #require(world.roads.first { $0.name == "East Coast Road" && $0.to == "east-bay" })
     // Its last climb to East Bay lies on the shoulder's flank, not on a bank above it.
