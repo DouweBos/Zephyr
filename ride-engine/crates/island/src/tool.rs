@@ -43,6 +43,19 @@ pub struct Tool {
     /// The world built from the design, for the instance commands, by the design's revision.
     world: Option<(u64, Arc<meshes::World>)>,
     climbs: Option<Vec<Vec<u8>>>,
+    /// The baked level the world draws its ground and placements from, when there is one (`level_dir`).
+    pub level: Option<PathBuf>,
+}
+
+/// The baked level beside a design: `ZEPHYR_ISLAND_LEVEL`, or the repository's `world/level/aeolia` for the shipped
+/// design, when it holds a `level.json`.
+pub fn level_dir(design: &Path, repository: Option<&Path>) -> Option<PathBuf> {
+    let dir = std::env::var("ZEPHYR_ISLAND_LEVEL").map(PathBuf::from).ok().or_else(|| {
+        let repo = repository?;
+        let shipped = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json");
+        (standardized(&shipped) == standardized(design)).then(|| repo.join("world/level/aeolia"))
+    })?;
+    dir.join("level.json").exists().then_some(dir)
 }
 
 /// An absolute path with `.` and `..` folded away, as Foundation's `standardizedFileURL` makes it.
@@ -89,7 +102,8 @@ impl Tool {
         let instances = Instances::new(Box::new(crate::instances::store::Overlay::open(&dir)));
         let order = vec![Which::Design; editor.undo_stack.len()];
         let redo_order = vec![Which::Design; editor.redo_stack.len()];
-        let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None };
+        let level = level_dir(&design, repo.as_deref());
+        let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None, level };
         tool.restore_instance_journal();
         Ok(tool)
     }
@@ -137,7 +151,11 @@ impl Tool {
             return Ok(w.clone());
         }
         let climbs = self.climbs.get_or_insert_with(|| crate::serve::world::climbs(&self.design));
-        let w = Arc::new(meshes::World::from_design(&self.editor.text(), climbs)?);
+        let mut w = meshes::World::from_design(&self.editor.text(), climbs)?;
+        if let Some(dir) = &self.level {
+            w = w.with_level(meshes::baked::Baked::open(dir)?);
+        }
+        let w = Arc::new(w);
         self.world = Some((revision, w.clone()));
         Ok(w)
     }

@@ -182,12 +182,10 @@ pub fn ground(w: &World, x: f64, y: f64) -> f64 {
     w.map.height(x, y)
 }
 
-/// What the generator places in a near tile, before any record.
+/// What a near tile places before any record: the baked level's placements where it has them, else the generator's.
 pub fn generator(w: &World, tile: (i64, i64)) -> TileScenery {
     let key = TileKey::new(1, tile.0, tile.1);
-    let mut s = meshes::place::scenery::scatter(key, w);
-    meshes::place::harbours::sea_life(key, w, &mut s);
-    s
+    w.level.as_ref().and_then(|l| l.scenery(key)).unwrap_or_else(|| meshes::tiles::scenery(key, w))
 }
 
 /// A near tile's models with the records applied: generated ones as edited (or gone), and those moved or added here.
