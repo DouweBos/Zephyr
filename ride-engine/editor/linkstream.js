@@ -31,3 +31,38 @@ export class TileKeys {
   list() { return [...this.keys.values()]; }
   get size() { return this.keys.size; }
 }
+
+// Splits a WorldLink stream at its messages' ends, so only whole messages reach the engine: a response cut short
+// leaves its partial message here, not in the engine's reader where it would garble the next stream.
+export class MessageFramer {
+  constructor() { this.pending = []; this.head = 0; this.length = 0; this.skip = 0; }
+
+  // The pieces of `chunk` (and those held back before it) that end on a message's end, in order.
+  push(chunk) {
+    let i = 0, cut = -1;
+    while (i < chunk.length) {
+      if (this.skip > 0) {
+        const n = Math.min(this.skip, chunk.length - i);
+        this.skip -= n;
+        i += n;
+        if (this.skip === 0) cut = i;
+        continue;
+      }
+      // Header: a type byte, then the payload's length as a little-endian u32.
+      if (this.head > 0) this.length |= chunk[i] << (8 * (this.head - 1));
+      i++;
+      if (++this.head === 5) {
+        this.skip = this.length >>> 0;
+        this.head = 0;
+        this.length = 0;
+        if (this.skip === 0) cut = i;
+      }
+    }
+    if (cut < 0) { this.pending.push(chunk); return []; }
+    const out = [...this.pending, chunk.subarray(0, cut)];
+    this.pending = cut < chunk.length ? [chunk.subarray(cut)] : [];
+    return out;
+  }
+
+  get partial() { return this.pending.length > 0 || this.head > 0 || this.skip > 0; }
+}

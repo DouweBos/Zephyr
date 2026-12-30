@@ -103,6 +103,7 @@ form label.check input { width: auto; }
 #minimap { right: 12px; bottom: 12px; width: 220px; border-radius: 8px; border: 1px solid var(--line); cursor: crosshair; opacity: .92; }
 #minimap-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--select); border: 2px solid #000; pointer-events: none; transform: translate(-50%, -50%); }
 #world-status { left: 12px; bottom: 12px; background: rgba(22,24,27,.8); padding: 3px 8px; border-radius: 6px; }
+#world-retry { left: 12px; bottom: 44px; }
 #world-help { right: 12px; top: 12px; color: var(--dim); background: rgba(22,24,27,.7); padding: 3px 10px; border-radius: 6px; }
 
 /* Models */

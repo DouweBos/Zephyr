@@ -251,6 +251,11 @@ export function initPlace(world) {
   };
 
   async function refreshSelected() {
+    // A junction's panel follows undo and redo of its piece too.
+    if (state.junction) {
+      const answer = await run("junction-piece", { junction: state.junction.junction.id });
+      if (state.junction) { state.junction = answer.junction ? answer : null; props(); }
+    }
     if (!state.selected) return;
     const id = state.selected.id;
     const answer = await run("show-instance", { id });
@@ -363,6 +368,8 @@ export function initPlace(world) {
     // After any command that touched instances (here, the top bar's undo, an agent): re-read the selection.
     changed: refreshSelected,
     select: setSelected,
+    // Drops the selection and the junction's panel (a ride starting).
+    clear() { state.junction = null; setPlacing(null); setSelected(null); },
     get selected() { return state.selected; },
     place,
     setPlacing,

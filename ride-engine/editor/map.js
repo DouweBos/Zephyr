@@ -1,7 +1,7 @@
 // The Map view: the server's render of the design (sharpened for the view once it settles) with the design's
 // junctions, roads, regions and landmarks over it to pick and drag. Every change is a command of the table.
 import { store, on, emit, run, select, toast } from "./store.js";
-import { junctionsById, roadLine, landmarkSpot, insertIndex, km } from "./geometry.js";
+import { junctionsById, roadLine, landmarkSpot, insertIndex, km, wheelPixels } from "./geometry.js";
 import { openCommand } from "./props.js";
 
 // Synthetic events (tests) have no pointer to capture.
@@ -10,14 +10,18 @@ const $ = id => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 const view = { cx: 0, cy: 0, s: 40 };
 const pictures = { base: null, detail: null };
-let tool = "select", drag = null, draft = [], hoverRoad = null, detailTimer = null, island = null;
+let tool = "select", drag = null, draft = [], hoverRoad = null, detailTimer = null, island = null, moved = false;
 
 const W = () => $("map").clientWidth, H = () => $("map").clientHeight;
 const sx = x => W() / 2 + (x - view.cx) * view.s;
 const sy = y => H() / 2 - (y - view.cy) * view.s;
 const toKm = (px, py) => [view.cx + (px - W() / 2) / view.s, view.cy - (py - H() / 2) / view.s];
 
+// A hidden map has no size: it fits once it shows.
+let fitPending = false;
 function fit() {
+  if (!W() || !H()) { fitPending = true; return; }
+  fitPending = false;
   const v = island ?? [-14, -12.5, 13.5, 12.5];
   view.cx = (v[0] + v[2]) / 2;
   view.cy = (v[1] + v[3]) / 2;
@@ -43,7 +47,10 @@ function highlight() {
 // The whole island at a fixed size, redrawn per revision and highlight.
 async function loadBase() {
   const p = await picture({ size: 2400, highlight: highlight(), r: store.revision });
+  // The first fit guessed the island's box; fit its real one (with the isles off the west) unless the view moved.
+  const first = !island;
   island ??= p.view;
+  if (first && !moved) fit();
   place("base", p);
   scheduleDetail(0);
 }
@@ -199,6 +206,7 @@ function move(e) {
   const [dx, dy] = [p[0] - drag.start[0], p[1] - drag.start[1]];
   if (Math.hypot(dx, dy) > 3) drag.moved = true;
   if (drag.pan) {
+    moved = true;
     view.cx = drag.view.cx - dx / view.s;
     view.cy = drag.view.cy + dy / view.s;
     return changed();
@@ -223,9 +231,10 @@ async function up(e) {
 
 function wheel(e) {
   e.preventDefault();
+  moved = true;
   const p = local(e);
   const before = toKm(...p);
-  view.s = Math.max(8, Math.min(20000, view.s * Math.exp(-e.deltaY * 0.0015)));
+  view.s = Math.max(8, Math.min(20000, view.s * Math.exp(-wheelPixels(e) * 0.0015)));
   const after = toKm(...p);
   view.cx += before[0] - after[0];
   view.cy += before[1] - after[1];
@@ -284,7 +293,7 @@ export function initMap() {
   $("zoom-out").onclick = () => { view.s /= 1.5; changed(); };
   $("zoom-fit").onclick = fit;
   addEventListener("keydown", e => { if (e.key === "Escape") setTool("select"); });
-  new ResizeObserver(() => changed()).observe(map);
+  new ResizeObserver(() => (fitPending ? fit() : changed())).observe(map);
   let lastHighlight = "";
   on("design", () => { loadBase(); draw(); });
   on("select", () => {

@@ -1,15 +1,15 @@
-//! A model standing alone for the Models view: its levels (or variants) side by side on a plain ground, as WorldLink the
-//! Ride engine draws: the files as riders' surfaces, which carry a colour each, so a file shows in its own materials'
-//! colours.
+//! A model standing alone for the Models view: its levels (or variants) side by side against the sky, with no ground or
+//! sea to hide a model centred on its origin, as WorldLink the Ride engine draws: the files as riders' surfaces, which
+//! carry a colour each, so a file shows in its own materials' colours.
 use crate::assets::catalog::Catalog;
 use meshes::link::{self, Message, Writer};
 use meshes::mesh::WorldMesh;
 use meshes::simd::{M4, v2, v3};
-use meshes::tiles::{TileGeometry, TileKey};
+use meshes::tiles::TileKey;
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// How high the stage stands: clear of the sea (at 0) and its beaches, on plain meadow.
+/// How high the models stand, in clear air.
 const STAGE: f32 = 40.0;
 
 /// One thing stood in the row: its label, counts, box and where it stands.
@@ -49,31 +49,6 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
     points.fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| {
         ([lo[0].min(p[0]), lo[1].min(p[1]), lo[2].min(p[2])], [hi[0].max(p[0]), hi[1].max(p[1]), hi[2].max(p[2])])
     })
-}
-
-/// A flat square of ground under the row, a little wider than it.
-fn ground(pieces: &[Piece], scenery: meshes::scenery::TileScenery) -> Vec<u8> {
-    let reach = |p: &Piece| [p.x + p.max[0], p.x + p.min[0], p.z + p.max[2], p.z + p.min[2]].map(f32::abs).into_iter().fold(0.0, f32::max);
-    let half = pieces.iter().map(reach).fold(4.0, f32::max) * 1.6;
-    let corners = [(-half, -half), (half, -half), (half, half), (-half, half)];
-    let terrain = WorldMesh {
-        positions: corners.iter().map(|&(x, z)| v3(x, STAGE, z)).collect(),
-        normals: vec![v3(0.0, 1.0, 0.0); 4],
-        // Terrain uvs pack the forest share and metres to a road: open meadow, away from roads.
-        uvs: vec![v2(60.0, 0.0); 4],
-        indices: vec![0, 2, 1, 0, 3, 2],
-    };
-    link::tile(&TileGeometry { key: Some(TileKey::new(0, 0, 0)), terrain, scenery, ..Default::default() })
-}
-
-/// Land cover of no region at all: before any arrives the renderer's default paints every region at once.
-fn meadow() -> Vec<u8> {
-    let mut out = Writer::default();
-    out.floats(&[-4000.0, -4000.0, 8000.0]);
-    out.u32(1);
-    out.u32(1);
-    out.data.extend_from_slice(&[0; 8]);
-    out.message(Message::LandCover)
 }
 
 fn layout_json(pieces: &[Piece]) -> Value {
@@ -154,11 +129,11 @@ fn file_stream(files: &[(String, String)]) -> Result<(Vec<u8>, Value), String> {
         .collect();
     lay_out(&mut pieces);
     let mut out = link::hello();
-    out.extend(meadow());
+    // The hello brings the open sea, whose mirror would show the models upside down beneath them.
+    out.extend(link::tile_remove(TileKey::new(u8::MAX as usize, 0, 0)));
     for (index, (_, prims)) in models.iter().enumerate() {
         out.extend(rider(index as u8, prims));
     }
-    out.extend(ground(&pieces, Default::default()));
     out.extend(frame(&pieces));
     let layout = layout_json(&pieces);
     Ok((out, layout))

@@ -60,3 +60,6 @@ function segmentDistance(p, a, b) {
 
 // Rounded to 10 m, as the design writes positions.
 export const km = v => Math.round(v * 1000) / 1000;
+
+// A wheel's lines or a trackpad pinch (ctrlKey, small deltas) as pixels of scroll.
+export const wheelPixels = e => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1) * (e.ctrlKey ? 8 : 1);
