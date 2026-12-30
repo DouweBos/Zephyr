@@ -99,7 +99,7 @@ impl Renderer {
             self.life = Some(life::Life::new(device, &self.layout, &self.shadows.layout, common, &targets, &d.library));
         }
         if let Some(life) = &mut self.life {
-            life.update(device, queue, scene);
+            life.update(device, queue, scene, self.frame as f32 / 60.0);
         }
         if let (None, Some(d)) = (&self.impostors, &scene.dressing) {
             let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));

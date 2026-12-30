@@ -13,3 +13,7 @@ bytemuck.workspace = true
 log.workspace = true
 assets.workspace = true
 meshopt-pure.workspace = true
+
+[dev-dependencies]
+meshes = { path = "../meshes" }
+world = { path = "../world" }

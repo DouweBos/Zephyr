@@ -1204,8 +1204,10 @@ dependencies = [
  "bytemuck",
  "glam",
  "log",
+ "meshes",
  "meshopt-pure",
  "wgpu",
+ "world",
  "zwl",
 ]
 

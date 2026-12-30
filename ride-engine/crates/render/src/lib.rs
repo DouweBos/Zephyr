@@ -14,7 +14,7 @@ mod ground;
 mod horizon;
 mod impostor;
 mod lights;
-mod life;
+pub mod life;
 mod lod;
 pub mod mesh;
 mod post;
@@ -204,6 +204,11 @@ pub struct Renderer {
 
 impl Renderer {
     /// Times each pass on the GPU from now on, if the device has timestamp queries.
+    /// Sets the frame count the animations' clock runs from (60 a second), to show the world at a given time.
+    pub fn set_frame(&mut self, frame: u64) {
+        self.frame = frame;
+    }
+
     pub fn enable_gpu_timer(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
         self.timer = timer::GpuTimer::new(device, queue);
         self.timer.is_some()
