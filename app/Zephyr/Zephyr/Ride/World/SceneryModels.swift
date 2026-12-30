@@ -1,8 +1,9 @@
 // Ride/World/SceneryModels.swift
 // Zephyr
 //
-// The scenery's models, built once from smooth shapes: lumpy canopies, tiered conifers, poplars, rocks, houses
-// and a lighthouse. Each comes near (detailed) and, for the trees, far (a few dozen triangles).
+// The scenery's models, built once from smooth shapes: lumpy canopies, tiered conifers, poplars, rocks and street
+// furniture. Each comes near (detailed) and, for the trees, far (a few dozen triangles). The houses' sizes are here;
+// their models are modelled files (world/assets/models).
 
 import Foundation
 import simd
@@ -42,13 +43,12 @@ nonisolated extension Scenery {
         // A harbour warehouse: long, tall, a low roof.
         .init(width: 12, length: 16, height: 9.2, pitch: 0.3)
     ]
-    /// The detached styles, then the narrow terraced town houses (TownHouseModel).
-    static let houses: [SceneryMeshes] = houseStyles.map(house) + townHouseModels
+    /// The detached styles, modelled (world/assets/models/buildings: their sizes above still place them), then the
+    /// narrow terraced town houses (TownHouseModel).
+    static let houses: [SceneryMeshes] = houseStyles.map { _ in modelled } + townHouseModels
     static let cottages = [2, 4]
     static let warehouse = 5
     static let townHouses = Array(houseStyles.count..<(houseStyles.count + townHouseStyles.count))
-    static let windmill = makeWindmill()
-    static let lighthouse = makeLighthouse()
 
     /// Lumps on a canopy or rock: a few crossing waves over the unit sphere.
     static func lumps(seed: Float, amount: Float) -> (SIMD3<Float>) -> Float {
@@ -192,17 +192,6 @@ nonisolated extension Scenery {
         return out
     }
 
-    /// A slim iron post with an arm reaching over the kerb and a lantern; built facing +x, toward the road.
-    static let lampPost: SceneryMeshes = {
-        var out = SceneryMeshes()
-        out.iron.append(.loft([[0, -0.3, 0], [0, 0.5, 0], [0, 4.6, 0]], radii: [[0.11, 0.11], [0.07, 0.07], [0.05, 0.05]], sides: 8))
-        out.iron.append(.loft([[0, 4.5, 0], [0.5, 4.8, 0], [1.5, 4.85, 0]], radii: [[0.035, 0.035], [0.035, 0.035], [0.03, 0.03]],
-                              sides: 6))
-        out.iron.append(.loft([[1.5, 4.9, 0], [1.5, 4.6, 0]], radii: [[0.06, 0.06], [0.17, 0.17]], sides: 8))
-        out.wall.append(.ellipsoid([1.5, 4.6, 0], radii: [0.15, 0.06, 0.15], rings: 4, segments: 8))
-        return out
-    }()
-
     /// One 5 m bay of the boardwalk's rail: a post standing in the marsh at each end, a top rail and a mid rail; along +x.
     static let railing: SceneryMeshes = {
         var out = SceneryMeshes()
@@ -234,17 +223,6 @@ nonisolated extension Scenery {
         }
         return out
     }()
-
-    static func makeLighthouse() -> SceneryMeshes {
-        var out = SceneryMeshes()
-        out.wall.append(.loft([[0, -0.5, 0], [0, 7, 0]], radii: [[2.6, 2.6], [2.3, 2.3]], sides: 16))
-        out.roof.append(.loft([[0, 7, 0], [0, 12, 0]], radii: [[2.3, 2.3], [2.05, 2.05]], sides: 16))
-        out.wall.append(.loft([[0, 12, 0], [0, 19, 0]], radii: [[2.05, 2.05], [1.7, 1.7]], sides: 16))
-        out.wall.append(.loft([[0, 19, 0], [0, 19.4, 0]], radii: [[2.4, 2.4], [2.4, 2.4]], sides: 16))
-        out.rock.append(.loft([[0, 19.4, 0], [0, 21.6, 0]], radii: [[1.3, 1.3], [1.3, 1.3]], sides: 12))
-        out.roof.append(.loft([[0, 21.6, 0], [0, 22, 0], [0, 23.6, 0]], radii: [[1.6, 1.6], [1.5, 1.5], [0.1, 0.1]], sides: 12))
-        return out
-    }
 }
 
 nonisolated extension WorldMesh {

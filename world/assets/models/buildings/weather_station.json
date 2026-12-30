@@ -1,0 +1,5 @@
+{
+  "name": "Summit weather station",
+  "replaces": "summitTower-0",
+  "foundation": 1.6
+}

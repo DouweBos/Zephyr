@@ -124,6 +124,20 @@ import Testing
     #expect(AssetChecks.check(house).isEmpty)
   }
 
+  /// Decision 112's files as they ship: each names the code model it replaced, has its levels and passes its checks.
+  @Test func theModelledFilesPassTheirChecks() throws {
+    let world = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../world").standardizedFileURL
+    let catalog = AssetCatalog(world: world)
+    let modelled = catalog.assets.filter { $0.levels.first?.file?.contains("/assets/models/") == true }
+    #expect(modelled.count >= 14)
+    #expect(catalog.unreadable.filter { $0.key.hasPrefix("buildings/") || $0.key.hasPrefix("props/") }.isEmpty)
+    for asset in modelled {
+      #expect(asset.replaces?.contains("-") == true, "\(asset.id) names no code model")
+      #expect(asset.levels.map(\.name).contains("mid"), "\(asset.id) has no mid level")
+      #expect(AssetChecks.check(asset).filter { $0.severity == .error }.isEmpty, "\(asset.id): \(AssetChecks.check(asset))")
+    }
+  }
+
   @Test func theViewerSpecNamesEachLevelAndVariant() throws {
     let person = WorldAsset(id: "spectators/person_0", name: "person_0", category: .spectators,
                             levels: [level(), level("far")].map { var l = $0; l.file = "/w/\($0.name).glb"; return l },

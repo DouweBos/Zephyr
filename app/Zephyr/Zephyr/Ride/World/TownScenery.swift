@@ -48,13 +48,8 @@ nonisolated extension Scenery {
         return mix[pick % mix.count]
     }
 
-    /// Each house type as a plain block under its roof, for towns seen from afar.
-    static let farHouses: [SceneryMeshes] = houseStyles.map { style in
-        var out = SceneryMeshes()
-        out.wall.append(.box([0, style.height / 2 - 0.5, 0], size: [style.width, style.height + 1, style.length]))
-        out.roof.append(WorldMesh.roof([0, style.height, 0], width: style.width, length: style.length, rise: style.width * style.pitch))
-        return out
-    } + farTownHouses
+    /// Each house type for towns seen from afar: the detached ones' far levels are modelled, the town houses blocks.
+    static let farHouses: [SceneryMeshes] = houseStyles.map { _ in modelled } + farTownHouses
 
     /// Past the level 1 tiles: the landmarks, and the towns' houses as blocks, so towns and the fort read from the hills.
     static func farScatter(_ key: TileKey, map: WorldMap) -> SceneryMeshes {

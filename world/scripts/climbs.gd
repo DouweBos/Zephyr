@@ -9,10 +9,8 @@ const CLIMB_HOUSE := 46
 const FAR_CLIMB_HOUSE := 47
 const CLIMB_FEATURE := 48
 const SNOW_BANK := 49
-const LAMP_POST := 8
 const PARAPET := 32
 const SERAC := 50
-const LIGHTHOUSE := 7
 const QUAY := 31
 
 static var _materials := {}
@@ -155,16 +153,11 @@ static func material(model: String, part: String) -> Material:
 	elif kind == QUAY and part == "rock":
 		# The harbour's quays: cut granite in courses, flagged on top, not the dry-stone walls' split rock.
 		key = "ashlar"
-	elif kind == LIGHTHOUSE and part == "rock":
-		# The lantern: glazed, lit at night.
-		return Atmos.glass(true)
-	elif kind == LIGHTHOUSE and part == "roof":
-		key = "lighthouse_red"
 	elif kind == PARAPET and (part == "rock" or (part == "wall" and variant == 0)):
 		# Hand-laid stone: limestone at the Ventoux's top (4), grey granite on the Stelvio (3), weathered elsewhere.
 		key = "stone:%d" % variant
 	if key == "":
-		return Look.part_material(part, kind == LAMP_POST)
+		return Look.part_material(part)
 	if not _materials.has(key):
 		_materials[key] = _make(key)
 	return _materials[key]
@@ -201,9 +194,6 @@ static func _make(key: String) -> Material:
 			stone.set_shader_parameter("coursed", true)
 			stone.set_shader_parameter("scale", 1.6)
 			return stone
-		"lighthouse_red":
-			# The tower's red band and cap: paint over the masonry.
-			return Stylized.plaster(Color(0.8, 0.17, 0.13))
 		"rock":
 			var stone := _stone(STONE[island])
 			stone.set_shader_parameter("rubble", true)
