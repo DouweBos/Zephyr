@@ -1,12 +1,12 @@
 // The road (road.gdshader): surfaces, classes, lines and verges as clean colour with soft low-frequency wear; setts,
 // bricks and planks drawn, joints fading before they could shimmer. UV.x metres across (signed) + 20 per surface (0
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
-// 4 coast, 5 dyke); UV.y metres along.
+// 4 coast, 5 dyke, 6 polder); UV.y metres along.
 
 const ASPHALT = vec3<f32>(0.0890, 0.0835, 0.0732);
 const ASPHALT_PATCH = vec3<f32>(0.0509, 0.0489, 0.0451);
 const LINE_COLOR = vec3<f32>(0.7874, 0.7678, 0.6921);
-const LANE_RED = vec3<f32>(0.4770, 0.0593, 0.0272);
+const LANE_RED = vec3<f32>(0.1789, 0.0529, 0.0509);
 const BRICK = vec3<f32>(0.2140, 0.1065, 0.0684);
 const SETT = vec3<f32>(0.2633, 0.2530, 0.2330);
 const GRAVEL = vec3<f32>(0.2140, 0.1706, 0.1128);
@@ -17,6 +17,15 @@ const MARSH_WATER = vec3<f32>(0.0100, 0.0331, 0.0272);
 
 // Laid units of `size` metres in running bond, `irregular` 1 for hand-laid courses: x the unit's shade, y how far into
 // a joint (faded with distance), zw the bump's tilt across and along.
+// Brick-red asphalt with the grey's grain (a little stronger), polished in the tyre track and grimy at its edges.
+fn red_asphalt(grey: vec3<f32>, rp: vec2<f32>, tyre: f32, edge: f32) -> vec3<f32> {
+    let hue = mix(vec3<f32>(1.0), vec3<f32>(0.93, 1.06, 1.1), noise(rp * vec2<f32>(0.12, 0.05) + 3.0));
+    var c = max(1.0 + (grey / ASPHALT - 1.0) * 1.4, vec3<f32>(0.2)) * LANE_RED * hue * mix(0.94, 1.05, noise(rp * 0.3));
+    c *= 1.0 - 0.18 * smoothstep(0.3, 0.06, tyre) * (0.6 + 0.4 * noise(vec2<f32>(rp.y * 0.2, rp.x * 3.0)));
+    let grime = (1.0 - smoothstep(0.04, 0.4, edge)) * (0.55 + 0.45 * noise(vec2<f32>(rp.y * 0.3, rp.x * 2.0)));
+    return mix(c, c * vec3<f32>(0.86, 0.84, 0.76), grime);
+}
+
 fn units(p: vec2<f32>, size_in: vec2<f32>, joint_width: f32, irregular: f32, px: f32) -> vec4<f32> {
     var size = size_in;
     let row = floor(p.y / size.y);
@@ -60,14 +69,25 @@ fn crack_net(rp: vec2<f32>) -> vec3<f32> {
 @fragment
 fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let surface = floor((in.uv.x + 10.0) / 20.0);
-    let x = in.uv.x - 20.0 * surface;
-    let cls = i32(floor((surface + 0.5) / 8.0));
+    let raw_kind = i32(gmod(surface, 8.0) + 0.5);
+    // A junction piece's patch (6) carries its paving in the class slot and is laid out in island metres, no lines or
+    // kerbs; paint on it (7) is plain line colour.
+    let junction_patch = raw_kind == 6;
+    let painted = raw_kind == 7;
+    var x = in.uv.x - 20.0 * surface;
+    var cls = i32(floor((surface + 0.5) / 8.0));
+    var kind = raw_kind;
+    var along = in.uv.y;
+    if (junction_patch) {
+        kind = cls;
+        cls = 1;
+        x = in.world.x;
+        along = -in.world.z;
+    }
     let lane_road = cls != 0;
-    let kind = i32(gmod(surface, 8.0) + 0.5);
-    let hw = select(select(select(select(select(1.9, 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0);
-    let kerbed = select(cls == 1 && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
-    let across = abs(x);
-    let along = in.uv.y;
+    let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0);
+    let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
+    let across = select(abs(x), 0.0, junction_patch);
     let rp = vec2<f32>(x, along);
     let dist = length(in.world - g.camera.xyz);
     let close = 1.0 - smoothstep(8.0, 30.0, dist);
@@ -100,7 +120,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var nmap = flat_n;
     var rough = 0.82 - 0.12 * tracks;
     let wear = noise(rp * 0.6);
-    let paved = kind == 0 || kind == 1 || kind == 4;
+    let paved = (kind == 0 || kind == 1 || kind == 4) && !junction_patch;
     if (kind <= 1 && across < hw) {
         // Repairs: patches of newer, darker tar with wandering, feathered edges.
         let half_lane = lane_w * 0.5;
@@ -161,8 +181,19 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let lined = select(0.0, 1.0, cls == 3 || cls == 4);
         let centre = smoothstep(0.07, 0.055, across) * step(fract(along / select(9.0, 6.0, cls == 1)), select(0.45, 0.3, cls == 1))
             * select(lined * (0.85 + 0.15 * wear), 0.5 + 0.3 * wear, cls == 1);
-        // A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge.
-        let edge_line = smoothstep(hw - 0.29, hw - 0.27, across) * smoothstep(hw - 0.16, hw - 0.18, across) * (0.9 + 0.1 * wear);
+        // A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge; a polder road's dashed
+        // (3 m on, 3 m off) as Dutch 60 km/h roads are marked; none beside a dyke's red strips.
+        var edge_line = smoothstep(hw - 0.29, hw - 0.27, across) * smoothstep(hw - 0.16, hw - 0.18, across) * (0.9 + 0.1 * wear);
+        edge_line *= select(select(1.0, step(fract(along / 6.0), 0.5), cls == 6), 0.0, cls == 5);
+        if (cls == 5) {
+            // A dyke's red cycle strips (fietsstroken) from 1.45 m out to the edge, split from the grey middle by a
+            // short dashed line, 1 m on and 1 m off.
+            let strip = smoothstep(1.44, 1.48, across);
+            albedo = mix(albedo, red_asphalt(albedo, rp, abs(across - 2.2), min(across - 1.46, hw - across)), strip);
+            rough = mix(rough, rough + 0.04, strip);
+            let dash = smoothstep(1.34, 1.36, across) * smoothstep(1.46, 1.44, across) * step(fract(along / 2.0), 0.5);
+            edge_line = max(edge_line, dash * (0.85 + 0.15 * wear));
+        }
         albedo = mix(albedo, LINE_COLOR, max(centre, edge_line));
         rough = mix(rough, 0.6, max(centre, edge_line));
         // The tarmac's last few centimetres darker, loose grit just inside it.
@@ -190,10 +221,23 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         albedo = mix(albedo, verge, grass);
         nmap = mix(nmap, normalize(vec3<f32>(turf.tilt * 0.6, 1.0)) * 0.5 + 0.5, grass);
         rough = mix(rough, 0.95, grass);
+        if (cls == 6 && x > 5.2) {
+            // A polder road's two-way fietspad on its right, 5.5 to 8 m out: red asphalt, a darker worn edge and the
+            // verge's grass creeping over it in runs.
+            let into = min(x - 5.5, 8.0 - x);
+            let prun = noise(vec2<f32>(along / 3.5, select(5.0, 7.0, x > 6.75)));
+            let creep = 0.18 * smoothstep(0.5, 0.9, prun) + 0.05 * blade - 0.02;
+            let on_path = smoothstep(-creep - aa, -creep + aa, into);
+            let grey = ASPHALT * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck);
+            let red = red_asphalt(grey, rp, min(abs(x - 6.15), abs(x - 7.35)), into) * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.1, into)));
+            albedo = mix(albedo, red, on_path);
+            nmap = mix(nmap, flat_n, on_path);
+            rough = mix(rough, 0.86, on_path);
+        }
     } else if (paved) {
         // Red cycle lanes, brick-red asphalt flat through; crisp edge lines and a dashed centre.
         let lane = smoothstep(3.02, 3.06, across) * smoothstep(4.53, 4.5, across);
-        albedo = mix(albedo, LANE_RED * mix(0.94, 1.04, noise(rp * 0.3)), lane);
+        albedo = mix(albedo, red_asphalt(albedo, rp, abs(across - 3.77), min(across - 3.04, 4.5 - across)), lane);
         let e = smoothstep(2.84, 2.86, across) * smoothstep(3.0, 2.98, across);
         let centre = smoothstep(0.075, 0.06, across) * step(fract(along / 9.0), 0.4);
         let paint = max(e, centre) * (0.88 + 0.12 * wear) * select(1.0, 0.7, kind == 1);
@@ -218,7 +262,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         // Gravel: pale packed track, two darker wheel tracks, loose stones in drifts, fraying into grass.
         albedo = paint_strokes(GRAVEL * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * fade(px, 4.0));
         let wobble = (noise(vec2<f32>(along * 0.15, 2.0)) - 0.5) * 0.25;
-        let ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
+        let ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8)) * select(1.0, 0.0, junction_patch);
         albedo = mix(albedo, albedo * 0.72, ruts * 0.9);
         nmap = flat_n;
         rough = 0.92 - 0.1 * ruts;
@@ -228,7 +272,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         albedo = mix(albedo, GRAVEL * 1.08, loose * 0.6);
         let tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
         let verge = mix(GRAVEL * 0.82, VERGE_GREEN, 0.4 + tufts * 0.5);
-        let shoulder = smoothstep(2.15, 2.7, e);
+        let shoulder = smoothstep(2.15, 2.7, e) * select(1.0, 0.0, junction_patch);
         albedo = mix(albedo, verge, shoulder);
         rough = mix(rough, 0.97, shoulder);
     }
@@ -249,7 +293,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         rough = mix(rough, mix(0.1, 0.9, mud), water);
     }
 
-    if (lane_road && !kerbed && (kind == 2 || kind == 4)) {
+    if (lane_road && !kerbed && !junction_patch && (kind == 2 || kind == 4)) {
         let fray = smoothstep(hw - 0.1, hw + 0.2, across + (noise(vec2<f32>(along * 0.7, x * 2.0)) - 0.5) * 0.3);
         albedo = mix(albedo, VERGE_GREEN * (0.85 + 0.2 * wear), fray);
         nmap = mix(nmap, flat_n, fray);
@@ -276,6 +320,12 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let verge = step(path_end, across);
         albedo = mix(albedo, DIRT * (0.85 + 0.2 * wear), verge);
         rough = mix(rough, 0.95, verge);
+    }
+
+    if (painted) {
+        albedo = LINE_COLOR * (0.88 + 0.12 * wear);
+        nmap = flat_n;
+        rough = 0.6;
     }
 
     wet_ground(rp, select(0.0, 0.55, kind == 3), &albedo, &rough, &nmap);

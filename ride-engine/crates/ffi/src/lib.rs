@@ -3,6 +3,7 @@
 //! call but the design's is on the thread that created the engine.
 
 mod ride;
+mod session;
 mod world;
 #[cfg(test)]
 mod tests;

@@ -247,8 +247,9 @@ def town_gable(m, f, h, kind, front):
 
 def shopfront(m, face, f, awning):
     glass = f - 2
-    m.add("glass", face.cuboid(-0.6, 1.55, glass, 2.3, 0.06, 0.02))
-    m.add("iron", face.cuboid(-0.6, 1.55, glass + 0.24, 2.5, 0.1, 0))
+    # Faces 2 cm apart, plinth (5 cm out), iron panel, glass: flush faces z-fight as the camera moves.
+    m.add("glass", face.cuboid(-0.6, 1.55, glass, 2.3, 0.06, 0.06))
+    m.add("iron", face.cuboid(-0.6, 1.55, glass + 0.24, 2.5, 0.1, 0.02))
     m.add("roof", face.cuboid(f / 2 - 0.85, 1.15, 0.95, 2.2, 0.08, 0.03))
     m.add("iron", face.cuboid(0, 3.05, f - 0.2, 0.5, 0.14, 0.04))
     if awning <= 0:
@@ -331,7 +332,8 @@ def flats(size, storeys, stone_base, bands=False):
     for side in (-1, 1):
         face = Facade((side * w / 2, 0, 0), (side, 0, 0), (0, 0, -side))
         for floor in range(storeys if bands else 0):
-            m.add("glass", face.cuboid(0, floor * storey + storey * 0.48, l - 2, 1.5, 0.06, 0.02))
+            # Clear of the stone base's face, 5 cm out, so the ground floor's band doesn't z-fight with it.
+            m.add("glass", face.cuboid(0, floor * storey + storey * 0.48, l - 2, 1.5, 0.06, 0.04))
         for bay in range(0 if bands else bays):
             along = (bay + 0.5) / bays * l - l / 2
             for floor in range(storeys):

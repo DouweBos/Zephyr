@@ -602,6 +602,7 @@ dependencies = [
  "base64",
  "glam",
  "image",
+ "level",
  "meshes",
  "rayon",
  "render",
@@ -796,6 +797,7 @@ dependencies = [
  "flate2",
  "level",
  "rayon",
+ "serde",
  "serde_json",
  "world",
  "zwl",
@@ -1237,9 +1239,11 @@ dependencies = [
  "assets",
  "glam",
  "image",
+ "level",
  "log",
  "meshes",
  "render",
+ "serde",
  "serde_json",
  "sim",
  "wgpu",
@@ -1251,9 +1255,12 @@ dependencies = [
 name = "ride_ffi"
 version = "0.1.0"
 dependencies = [
+ "level",
  "log",
  "pollster",
  "ride_core",
+ "serde_json",
+ "sim",
  "wgpu",
 ]
 
@@ -1265,6 +1272,7 @@ dependencies = [
  "console_log",
  "glam",
  "js-sys",
+ "level",
  "log",
  "ride_core",
  "wasm-bindgen",

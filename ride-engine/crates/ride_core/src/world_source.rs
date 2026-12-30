@@ -1,5 +1,6 @@
 //! Where a ride's world comes from: Aeolia's design, the classic climbs' files and the rider's imported islands,
-//! built once per process into the `meshes::World` every engine's stream builds its tiles from.
+//! built once per process into the `meshes::World` every engine's stream builds its tiles from. With a baked level,
+//! its tiles' ground and placements come from the level's files (spec/composites/island-level.md).
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -14,6 +15,8 @@ pub struct WorldSource {
     pub design: PathBuf,
     pub climbs: PathBuf,
     pub islands: Vec<Vec<u8>>,
+    /// The baked level's folder (`world/level/aeolia`), when there is one; the design still builds what it doesn't hold.
+    pub level: Option<PathBuf>,
 }
 
 /// The last world built, by its inputs' hash: a new ride on the same island starts without building it again.
@@ -30,7 +33,9 @@ impl WorldSource {
     pub fn world(&self) -> Result<Arc<World>, String> {
         let (design, climbs) = self.read()?;
         let mut hasher = DefaultHasher::new();
-        (&design, &climbs, &self.islands).hash(&mut hasher);
+        let level = self.level.as_ref().filter(|l| level::LevelDir::exists(l));
+        let manifest = level.and_then(|l| std::fs::read(l.join("level.json")).ok());
+        (&design, &climbs, &self.islands, level, manifest).hash(&mut hasher);
         let key = hasher.finish();
         // Held while building, so two engines starting together build it once.
         let mut built = BUILT.lock().unwrap_or_else(|e| e.into_inner());
@@ -39,7 +44,11 @@ impl WorldSource {
         {
             return Ok(w.clone());
         }
-        let world = Arc::new(World::with_islands(&design, &climbs, &self.islands)?);
+        let mut world = World::with_islands(&design, &climbs, &self.islands)?;
+        if let Some(l) = level {
+            world = world.with_level(meshes::baked::Baked::open(l)?);
+        }
+        let world = Arc::new(world);
         *built = Some((key, world.clone()));
         Ok(world)
     }

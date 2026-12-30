@@ -22,14 +22,14 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 ### The level's files
 
-Under `world/level/aeolia/`, text where people and agents diff it, compact binary where it's bulk, all in 1 km tiles on the island's grid so an edit touches only the tiles it changes:
+Under `world/level/aeolia/`, text where people and agents diff it, compact binary where it's bulk, all in 1 km tiles on the island's grid so an edit touches only the tiles it changes. As built in step 1 (observed, `ride-engine/crates/level`): tiles are 1024 m (four of the engine's 256 m tiles, one of its 1 km ones), named `<x>_<y>` by their index from the island's origin; writing an unchanged file writes nothing.
 
-- **`level.json`:** the manifest: format version, tile size, bounds, sea level, the islands (Aeolia and the climb islands) and their tiles, the light and weather defaults, and the files below.
-- **`roads.json`:** the road graph. Nodes are junctions and road ends; each road is a spline of points (position, height, bank) with its width, class and surface stretches, its cuttings and banks, and its named sectors. Each junction names its piece and the piece's parameters; each road change names its piece too.
-- **`routes.json`:** the route library: each route's stops through the road graph, name, style, segments and start. Routes come from the road splines, so riders ride exactly what's drawn.
-- **`terrain/<x>_<y>.bin`:** the ground's height on a 4 m grid for each land or shore tile, compressed. Sea tiles hold none.
-- **`cover/<x>_<y>.bin`:** the ground cover class on the same grid (grass, crops by kind, heath, sand, rock, mud, paved yard…), painted.
-- **`instances/<x>_<y>.jsonl`:** every placed model in the tile, one per line: a stable id, the model (an asset id from `world/assets/`), position, yaw, scale, variant, its source (`hand`, `bake` or `brush:<name>`) and whether it's locked.
+- **`level.json`:** the manifest: format version, tile size, bounds, sea level, the islands (Aeolia and the climb islands) and their tiles, the light and weather defaults, and the files below. As built: the tiles are a map of rows, one character a tile (`#` the level's terrain, `.` open sea at the seabed's depth with no terrain file, `g` generated for now); the light is the sun's direction, and no weather defaults yet.
+- **`roads.json`:** the road graph. Nodes are junctions and road ends; each road is a spline of points (position, height, bank) with its width, class and surface stretches, its cuttings and banks, and its named sectors. Each junction names its piece and the piece's parameters; each road change names its piece too. As built in step 1: the junctions, and each road's samples every 10 m (x, y, height), class, width, reach, surface stretches, bridges and deck, as the world holds them; banks, sectors and pieces come with step 3.
+- **`routes.json`:** the route library: each route's stops through the road graph, name, style, segments and start. Routes come from the road splines, so riders ride exactly what's drawn. As built: id, name, style and stops (a classic climb's names its island); segments and starts are still worked out from the roads.
+- **`terrain/<x>_<y>.bin`:** the ground's height on a 4 m grid for each land or shore tile, compressed. Sea tiles hold none. As built: whole 1/1024 m (the engine draws heights rounded so, both from the level and from the design), less the plane through each point's west, south and south-west neighbours, as varints, deflated; plus the 2 m points of the cells near roads where level 0 draws 2 m ground.
+- **`cover/<x>_<y>.bin`:** the ground cover class on the same grid (grass, crops by kind, heath, sand, rock, mud, paved yard…), painted. As built in step 1: what the terrain's shader reads today, the polder share in 255ths and the far ground's woodland in ninths, with the 2 m points refined where they differ from the grid's; the classes come with painting (step 4).
+- **`instances/<x>_<y>.jsonl`:** every placed model in the tile, one per line: a stable id, the model (an asset id from `world/assets/`), position, yaw, scale, variant, its source (`hand`, `bake` or `brush:<name>`) and whether it's locked. As built: the model is its kind as the assets' sidecars name it (`broadleaf`, `house`); the engine levels that draw it (0 and 1 near, left out, 2 and 3 far) and its height in level 1 where that differs; the full basis where yaw and scale can't rebuild it exactly; and for baked ones the engine tile that placed them and their place in its list, which orders them as the generator did. Lines are ordered by that, then by id.
 - **Scatter stays scatter:** grass, flowers, crop rows, stones and other ground clutter nobody looks at one by one are still scattered at runtime from the painted cover, with a fixed seed per tile, so the files stay small. Anything a rider notices on its own (trees, hedges, houses, walls, fences, lamps, signs, props, landmarks, boats at their berths) is an instance.
 
 ### Pieces
@@ -39,6 +39,9 @@ Road ribbons are still built in code, but from the authored splines, and they st
 - **Junction pieces:** T-junction, crossroads, Y-fork, shallow merge, mini roundabout and town square, picked from the number of arms, their angles and surfaces, or named by the author. Each has rounded kerbs at its corners, no edge lines across its mouths, give-way teeth and a stop line on the minor arms (the main road's lines run through), and blends arms of different width or surface. The riders' room is measured against the piece, so no line cuts its corners.
 - **Road-change pieces**, 8 to 15 m long, wherever a road's surface or class changes: polder into town (the road narrows, a band of setts, the kerb begins, the lines end, optionally a raised table and a name sign), asphalt to brick (a kerbed threshold band, the widths tapering into each other), asphalt to gravel, cobbles or concrete (a ragged feathered edge), and bridge approaches.
 - Their fixed parts (kerb stones, sign posts, gateway posts, bollards) are model files from the Blender tools; their shape follows the roads they join.
+- Until the level is the source, the pieces are picked from the design's roads as the world is built (`meshes::pieces`), described as plain types `roads.json` can embed: `JunctionPiece` (type, main arms, corner radius, paving) and `ChangePiece` (type, where it starts, changes and ends, raised table, name sign). (observed)
+- The pick: two arms in line need nothing, a kink between two gets a piece; three arms make a T when two run on in line (within 40°) and the third leaves at 35° or more, a shallow merge when it leaves closer, else a Y-fork; four arms a crossroads unless two leave within 45°; five or more, or a crowded four, a mini roundabout; a town's own junction paved for half its arms or more a town square. Kerb corners are 8 m on boulevards, 6 m on country, polder, coast and pass roads, 4 m on lanes, dykes and paving, 2.5 m in a square. (observed)
+- A junction's patch is drawn from the island's ground plan, not its arms' rows, so no arm's lines or kerbs cross it; its paint (the main road's centre and far edge lines, teeth and a stop line across each minor arm's inbound half, a roundabout's island) is laid a centimetre over it on the nearest tiles only. (observed)
 
 ### The engine
 
@@ -60,7 +63,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 | State | What shows |
 | ----- | ---------- |
-| Baking (step 1) | The generator writes the level; the engine can load either the level or the design, and both build identical tiles |
+| Baking (step 1) | The generator writes the level (`zephyr-island bake`, `scripts/bake-level.sh`); the engine can load either the level or the design, and both build identical tiles. Built 2026-12-30: terrain, cover and placements come from the level; roads, water, routes and the climb islands still from the design |
 | Editing in 3D (step 2) | The editor's World view picks, moves, adds and deletes instances, and saves them to the level (observed: built; the edits are kept as records over the baked or generated placements, see Anatomy > The editor) |
 | Pieces (step 3) | Junctions and road changes are pieces; road points and pieces are edited in the 3D view |
 | Painting (step 4) | Terrain and ground cover are painted in the editor |
@@ -71,14 +74,18 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 Status: confirmed by @DouweBos (owner), 2026-12-30
 
-- [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. no coverage: not built yet (step 1)
+- [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. test `level_parity.rs#tiles_from_the_level_match_the_generators_byte_for_byte`
+- [Mac] [Web] Given a tile the level doesn't hold (a climb island's, still generated, or past its bounds), when the engine builds it, then the generator builds it from the design as before. test `level_parity.rs#tiles_from_the_level_match_the_generators_byte_for_byte` (observed)
+- [Mac] [Web] Given a level present (`world/level/aeolia`, served as `design/level/` on the web), when a ride's world is built, then its tiles are drawn from it; `-ZephyrDesignWorld YES` on the Mac and `?world=design` on the web keep to the design alone. no coverage: checked in the app and the browser (observed)
 - [Mac] [iPhone] [Web] Given a ride, when the engine loads Aeolia, then everything it places comes from the level's files and the scatter seeded from its cover, and nothing is generated from the design. no coverage: not built yet (step 6)
 - [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. test `instances.rs#a_generated_model_moves_turns_and_undoes_exactly`, test `instances.rs#only_the_touched_tile_is_built_differently`, test `serve.rs#an_instance_edit_rebuilds_only_its_tile`
 - [Mac] Given a placed model added, moved, duplicated or scaled, when the command checks it, then it must stand on land (boats afloat), off the roads' tarmac and clear of other models' footprints, an unknown model or a scale outside 0.25 to 4 is refused, a locked model can't be moved or removed, and a failed edit saves nothing (observed). test `instances.rs#placements_are_checked_against_land_roads_and_footprints`, test `instances.rs#models_are_added_duplicated_locked_and_removed_by_hand`
 - [Mac] Given design edits and instance edits made in turn, when undo and redo are used, then they step back and forth through both in one line, and a new edit of either clears redo (observed). test `instances.rs#design_and_instance_edits_undo_in_one_line`
 - [Mac] Given a brush run on an area, when it saves, then no locked or hand-placed instance is moved, removed or covered, and its own earlier unlocked output there is replaced. no coverage: not built yet (step 5)
-- [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths, and riders through it stay inside its tarmac. no coverage: not built yet (step 3)
-- [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. no coverage: not built yet (step 3)
+- [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths. test `pieces.rs#fn no_ribbon_or_edge_line_inside_a_junction`, test `pieces.rs#fn kerb_corners_are_continuous`
+- [Mac] [iPhone] [Web] Given a junction's piece, when its arms' ribbons are drawn, then each ribbon ends on the piece's own vertices, within a centimetre, at every tile level. test `pieces.rs#fn ribbon_ends_meet_the_piece`
+- [Mac] [iPhone] [Web] Given a junction, when riders ride through it, then they stay inside its piece's drivable outline. no coverage: the outline is built (`pieces::drivable_outline`), the riders' room isn't measured against it yet
+- [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. test `pieces.rs#fn road_changes_taper_without_a_step`
 - [Mac] Given a road edited in the level, when its routes are rebuilt, then each route still rides its stops and the riders ride on the drawn road. no coverage: not built yet (step 3)
 
 ## Interactions
@@ -102,13 +109,14 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac      | Leads  | Step 2 built in the editor: models are picked, moved, turned, scaled, added, duplicated, locked and deleted in the World view, kept as records over the placements; rides don't read the records yet (2026-12-30) |
+| Mac      | Leads  | Step 1 (2026-12-30): the engine draws Aeolia's terrain, cover and placements from the baked level when one is there (`ride_engine_load_level`), the rest from `aeolia.json`; the level isn't in git yet, so a checkout bakes it with `scripts/bake-level.sh`. Junction and road-change pieces are built (step 3's meshing), picked from the design's roads rather than read from `roads.json`, and not yet pickable in the editor. Step 2: models are picked, moved, turned, scaled, added, duplicated, locked and deleted in the editor's World view |
 | iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
-| Web      | Drift  | Not built; the browser builds the world from `aeolia.json` in Web Workers |
+| Web      | Drift  | Step 1: the workers fetch the level's tiles from `design/level/` when served, the rest from `aeolia.json`, with the same pieces through the `meshes` crate |
 
 ## Open questions
 
 - Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: Douwe.
+  - Measured 2026-12-30: 647 land tiles, 1064 open sea, 993 generated. Terrain 36 MB, cover 3.6 MB, roads.json 2.6 MB, instances 331 MB (2.22 million: tussocks 0.99 M, shrubs 0.71 M, broadleaves 0.20 M, vine rows 0.17 M, rocks 40 k), about 373 MB in all, 99 MB as a tar.gz. Terrain and cover would sit in git as they are; the instances can't, so `world/level/` is ignored and baked by `scripts/bake-level.sh` for now. Proposal: tussocks, vine rows, shrubs and stones are the ground clutter the Anatomy keeps as scatter; once cover carries classes (step 4) they scatter from it again, leaving about 300 k instances (about 45 MB), and the level goes into git, with Git LFS only for terrain and cover's binaries if their churn grows.
 - The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: Douwe.
 - Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: Douwe.
 - Should rides (the Mac and the web) read the editor's records now, or only once edits are written into the level's own instance files? Owner: Douwe.
@@ -117,7 +125,9 @@ Status: observed
 
 ## Implementations
 
-- Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Format and edits: `ride-engine/crates/level/`
+- Bake and load: `ride-engine/crates/meshes/src/baked/`, `ride-engine/crates/island/src/bake.rs`
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/ride_core/src/world_source.rs`, `ride-engine/crates/ffi/src/world.rs`, `ride-engine/crates/meshes/src/pieces/`, `ride-engine/crates/meshes/src/road_mesh.rs`, `world/tools/scenery_road.py`
 - Editing placed models: `ride-engine/crates/island/src/instances/` (records, commands, store), `ride-engine/crates/render/src/pick.rs` and `ride-engine/crates/render/src/overlay.rs` (picking, the editor's lines), `ride-engine/crates/web/src/picking.rs`, `ride-engine/editor/place.js`
 - Tests: `ride-engine/crates/island/tests/instances.rs`
 - Web: `ride-engine/web/world/worker.js`

@@ -81,7 +81,7 @@ impl RideEngine {
             ("distance", s.distance_m), ("routeM", s.route_m), ("routeLength", s.route_length_m), ("grade", s.grade),
             ("elevation", s.elevation_m), ("climbed", s.climbed_m), ("elapsed", s.elapsed_s), ("lap", s.lap as f64),
             ("draft", s.draft), ("ergTarget", s.erg_target_w), ("devices", s.devices as f64), ("riders", s.riders as f64),
-            ("manual", s.manual as f64), ("ftp", r.session.ftp), ("camera", r.rig.mode as u8 as f64),
+            ("manual", s.manual as f64), ("ftp", r.session.ftp), ("camera", r.poser.rig.mode as u8 as f64),
         ] {
             set(&o, k, v);
         }

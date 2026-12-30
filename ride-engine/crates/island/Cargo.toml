@@ -18,6 +18,7 @@ rayon = "1"
 ab_glyph = "0.2"
 # The editor app's server (src/serve): the world built and models read for the page.
 meshes = { path = "../meshes" }
+level = { path = "../level" }
 assets.workspace = true
 glam.workspace = true
 # assets-snapshot: stills through the ride engine's renderer.

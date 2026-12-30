@@ -26,8 +26,8 @@ fn a_ride_through_the_c_calls_moves_on_power_and_talks_to_a_trainer() {
         assert!(state.riders >= 1 && state.manual == 1);
 
         let mut uuids = [0u16; 4];
-        assert_eq!(ride_engine_ble_notifications(0, uuids.as_mut_ptr(), 4), 3);
-        assert_eq!(&uuids[..3], &[0x2AD2, 0x2AD9, 0x2A63]);
+        assert_eq!(ride_engine_ble_notifications(0, uuids.as_mut_ptr(), 4), 4);
+        assert_eq!(&uuids, &[0x2AD2, 0x2AD9, 0x2A63, 0x2A37]);
         ride_engine_clear_power(engine);
         ride_engine_ble_connected(engine, 0, c"Trainer".as_ptr(), [0x2AD2u16, 0x2AD9].as_ptr(), 2);
         let mut write = RideEngineWrite { role: 9, characteristic: 0, length: 0, bytes: [0; 20] };
@@ -59,7 +59,11 @@ fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
     unsafe {
         let engine = ride_engine_create(std::ptr::null_mut(), 64, 64);
         assert_eq!(crate::world::ride_engine_build_world(engine), -1, "no design yet");
+        let nowhere = std::ffi::CString::new("/nowhere/level").unwrap();
+        assert_eq!(crate::world::ride_engine_load_level(nowhere.as_ptr()), -1, "no design yet");
         assert_eq!(crate::world::ride_engine_load_design(design.as_ptr(), climbs.as_ptr()), 0);
+        assert_eq!(crate::world::ride_engine_load_level(nowhere.as_ptr()), -1, "no level there");
+        assert_eq!(crate::world::ride_engine_load_level(std::ptr::null()), 0, "the design alone");
         assert_eq!(crate::world::ride_engine_build_world(engine), 0);
         let json = route();
         let options = RideEngineOptions { start_m: 3000.0, ftp: 250.0, kg: 72.0, threshold_hr: 170.0, day: 9130, unix: 1.8e9 };
@@ -80,5 +84,54 @@ fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
         assert!(scene.tiles.contains_key(&ride_core::zwl::TileKey { level: 0, x: i, y: j }), "{} tiles", scene.tiles.len());
         assert!(scene.ground.sample(scene.focus.x, scene.focus.z).is_some());
         ride_engine_destroy(engine);
+    }
+}
+
+#[test]
+fn a_hosted_ride_runs_on_trainer_bytes_through_its_own_handles() {
+    use crate::session::*;
+    use std::ffi::{CStr, CString};
+    unsafe {
+        let route: serde_json::Value = serde_json::from_slice(&route()).unwrap();
+        let setup = serde_json::json!({ "route": route, "startM": 3000.0, "ftp": 250.0, "kg": 72.0, "thresholdHR": 170.0, "day": 9130 });
+        let setup = CString::new(setup.to_string()).unwrap();
+        let session = ride_session_create(setup.as_ptr());
+        assert!(!session.is_null(), "{:?}", CStr::from_ptr(ride_session_error()));
+        assert!(ride_session_create(c"{}".as_ptr()).is_null());
+        let trainer = ride_trainer_create(0);
+        let services = CStr::from_ptr(ride_trainer_scan_services(trainer)).to_str().unwrap().to_string();
+        assert!(services.contains("1826"), "{services}");
+        assert_eq!(ride_trainer_role(c"[\"1826\"]".as_ptr()), 0);
+        ride_trainer_connected(trainer, 0, c"KICKR".as_ptr(), c"[\"2AD2\", \"2AD9\"]".as_ptr());
+        let mut write = RideTrainerWrite { role: 9, without_response: 9, length: 0, bytes: [0; 20], characteristic: [0; 40] };
+        assert_eq!(ride_trainer_next_write(trainer, &mut write), 1);
+        assert_eq!(CStr::from_ptr(write.characteristic.as_ptr()).to_str().unwrap(), "2AD9");
+        ride_trainer_notify(trainer, 0, c"2AD9".as_ptr(), [0x80u8, 0x00, 0x01].as_ptr(), 3, 0.0);
+        while ride_trainer_next_write(trainer, &mut write) == 1 {}
+        let mut numbers = RideSessionNumbers::default();
+        for k in 0..200 {
+            let t = k as f64 * 0.05;
+            ride_trainer_reading(trainer, 0, 220.0, 90.0, f64::NAN, t);
+            ride_session_advance(session, trainer, 0.05, t, 1.8e9 + t);
+        }
+        ride_session_numbers(session, &mut numbers);
+        assert_eq!((numbers.phase, numbers.seconds), (1, 9));
+        assert!(numbers.distance > 3040.0, "{numbers:?}");
+        assert_eq!(ride_trainer_next_write(trainer, &mut write), 1, "SIM sends the road");
+        assert_eq!(write.bytes[0], 0x11);
+        let changes = CStr::from_ptr(ride_trainer_take_changes(trainer)).to_str().unwrap().to_string();
+        assert!(changes.contains("\"sim\""), "{changes}");
+        assert_eq!(ride_session_command(session, c"{\"do\": \"lap\"}".as_ptr(), 1.8e9), 0);
+        assert_eq!(ride_session_command(session, c"{\"do\": \"jump\"}".as_ptr(), 1.8e9), -1);
+        let status: serde_json::Value = serde_json::from_str(CStr::from_ptr(ride_session_status(session)).to_str().unwrap()).unwrap();
+        assert_eq!(status["lapCount"], 2);
+        let events = CStr::from_ptr(ride_session_take_events(session)).to_str().unwrap().to_string();
+        assert!(events.contains("started"), "{events}");
+        let trainer_status = CStr::from_ptr(ride_trainer_status(trainer, 10.0)).to_str().unwrap().to_string();
+        assert!(trainer_status.contains("\"hasControl\":true"), "{trainer_status}");
+        let mut bytes = std::ptr::null();
+        assert_eq!(ride_session_fit(session, 3600, &mut bytes), 0, "nothing saved yet");
+        ride_trainer_destroy(trainer);
+        ride_session_destroy(session);
     }
 }

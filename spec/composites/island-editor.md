@@ -41,6 +41,7 @@ The same table (`island::commands::all()`) drives the CLI's `help` and MCP's `to
 | Queries | summary, list, show-road, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
 | Session | batch (several edits, all or none), undo, redo, history, save, reload |
 | Assets | assets-list, assets-show, assets-check, assets-snapshot (CLI: `assets list\|show <id>\|check [<id>]\|snapshot <id>`) |
+| Level | `bake [--out <dir>] [tiles=[[x,y],…]]` (CLI only): runs the generator over the design and writes the [Island level](island-level.md) (default `world/level/aeolia`), keeping hand-placed, brushed and locked instances; `scripts/bake-level.sh` builds the tool and runs it (observed) |
 
 Positions are kilometres (x east, y north from the island's centre), heights, widths and radii metres, as in `aeolia.json`. Landmarks and regions are picked by index or by a unique name.
 

@@ -38,8 +38,9 @@ struct FocusPicker: View {
 struct AvailabilityEditor: View {
     @Binding var profile: AthleteProfile
 
+    /// Each day and the switch are rows of their own, so a Form gives each its full row height; a card wraps it in a stack.
     var body: some View {
-        VStack(spacing: Theme.Spacing.xs) {
+        Group {
             ForEach(Weekday.allCases) { day in
                 HStack(spacing: Theme.Spacing.sm) {
                     Stepper(value: Binding(

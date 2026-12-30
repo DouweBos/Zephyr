@@ -1,9 +1,19 @@
 //! The world's builder, run in the page's Web Workers: Aeolia from its design and the climbs' files, the route
 //! library's routes, the land cover and tiles as WorldLink bytes for the main thread's `WebStream` to apply.
 
-use ride_core::meshes::{link, TileKey, World};
+use ride_core::meshes::{baked::Baked, link, TileKey, World};
 use ride_core::world::route_library;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+
+/// The level's files as the worker fetched them, shared with the world's loader.
+struct Fetched(Arc<level::MemoryStore>);
+
+impl level::LevelStore for Fetched {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        level::LevelStore::read(&*self.0, path)
+    }
+}
 
 fn bytes_of(array: &js_sys::Array) -> Vec<Vec<u8>> {
     array.iter().map(|v| js_sys::Uint8Array::new(&v).to_vec()).collect()
@@ -12,6 +22,7 @@ fn bytes_of(array: &js_sys::Array) -> Vec<Vec<u8>> {
 #[wasm_bindgen]
 pub struct WorldBuilder {
     world: World,
+    files: Arc<level::MemoryStore>,
 }
 
 #[wasm_bindgen]
@@ -21,7 +32,27 @@ impl WorldBuilder {
     #[wasm_bindgen(constructor)]
     pub fn new(design: &str, climbs: js_sys::Array, islands: js_sys::Array) -> Result<WorldBuilder, JsValue> {
         let world = World::with_islands(design, &bytes_of(&climbs), &bytes_of(&islands)).map_err(|e| JsValue::from_str(&e))?;
-        Ok(WorldBuilder { world })
+        Ok(WorldBuilder { world, files: Arc::default() })
+    }
+
+    /// Draws tiles from Aeolia's baked level (`manifest`: its level.json's text) where it holds them; each tile then
+    /// needs the files `level_files` names handed in with `add_level_file` first.
+    pub fn use_level(&mut self, manifest: &str) -> Result<(), JsValue> {
+        let manifest = level::Manifest::parse(manifest).map_err(|e| JsValue::from_str(&e))?;
+        self.world.level = Some(Arc::new(Baked::with_manifest(manifest, Box::new(Fetched(self.files.clone())))));
+        Ok(())
+    }
+
+    /// The level files tile (level, x, y) reads that haven't been handed in, as paths within the level.
+    pub fn level_files(&self, level: u32, x: i32, y: i32) -> Vec<String> {
+        let Some(baked) = self.world.level.as_ref() else { return vec![] };
+        let key = TileKey::new(level as usize, x as i64, y as i64);
+        baked.files_for(key).into_iter().filter(|p| !self.files.has(p)).collect()
+    }
+
+    /// One of the level's files, fetched; an empty one for a file the server doesn't have (no placements there).
+    pub fn add_level_file(&self, path: &str, bytes: &[u8]) {
+        self.files.insert(path, bytes.to_vec());
     }
 
     /// The world's far tiles as level, x, y triples: all the main thread's stream needs of the world.
@@ -81,5 +112,61 @@ mod tests {
             let sent = ride_core::route_json::route_from_json(&ride_core::route_json::route_to_json(&built)).unwrap();
             assert_eq!(sent, built, "{id}");
         }
+    }
+
+    #[test]
+    fn drawn_riders_stay_inside_the_edge_line_and_spread_over_the_road() {
+        use ride_core::live::lanes::drawn_across;
+        let w = world();
+        let route = route_library::by_id(&w.map, "polder-loop").unwrap();
+        let mut ride = ride_core::live::LiveRide::new(route, Default::default(), &[1.0; 16]);
+        ride.manual = Some((200.0, 88.0));
+        let (mut left, mut right) = (0, 0);
+        for t in 0..(60 * 600) {
+            ride.tick(1.0 / 60.0);
+            if t % 30 != 0 {
+                continue;
+            }
+            let s = &ride.session;
+            for r in std::iter::once(s.group.you()).chain(s.group.drawn().into_iter().filter(|b| b.is_on_road)) {
+                let across = drawn_across(&s.route, r.distance, r.lane).0;
+                let paved = s.route.paved_half_width(r.distance);
+                // Half the bars and elbows inside the edge line, 0.29 m in from the tarmac's edge.
+                assert!(across.abs() + 0.25 <= paved - 0.29 + 1e-9, "{across} on {paved} at {}", r.distance);
+                if paved < 3.1 {
+                    if across < 0.0 { left += 1 } else { right += 1 }
+                }
+            }
+        }
+        // On the narrow polder and dyke roads the bunch uses both halves, not one edge.
+        assert!(left * 5 > left + right && right * 5 > left + right, "{left} left, {right} right");
+    }
+
+    #[test]
+    fn drawn_riders_never_go_back_down_the_road_at_steady_power() {
+        let w = world();
+        let route = route_library::by_id(&w.map, "polder-loop").unwrap();
+        let mut ride = ride_core::live::LiveRide::new(route, Default::default(), &[1.0; 16]);
+        ride.manual = Some((200.0, 88.0));
+        let flat = |_: f32, _: f32| f32::NEG_INFINITY;
+        let mut last: Vec<Option<glam::Vec3>> = vec![None; 16];
+        let mut checked = 0;
+        for t in 0..(144 * 180) {
+            // A browser's frames: mostly 144 Hz with the odd long one.
+            let dt = if t % 97 == 0 { 1.0 / 40.0 } else { 1.0 / 144.0 };
+            ride.tick(dt);
+            let f = ride.frame(dt as f32, &flat);
+            for (k, r) in f.riders.iter().enumerate() {
+                let at = glam::Vec3::from(r.pieces[0].origin);
+                let forward = -glam::Vec3::from(r.pieces[0].basis[2]);
+                if let (Some(was), true) = (last[k], at.y > -1000.0 && t > 144 * 10) {
+                    // Back down the road by more than a millimetre, from one frame to the next.
+                    assert!((at - was).dot(forward) > -1e-3, "rider {k} at {:.2} s went back {}", t as f64 / 144.0, (at - was).dot(forward));
+                    checked += 1;
+                }
+                last[k] = (at.y > -1000.0).then_some(at);
+            }
+        }
+        assert!(checked > 144 * 100 * 5, "{checked}");
     }
 }

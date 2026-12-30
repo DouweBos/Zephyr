@@ -46,7 +46,8 @@ impl RidePhysics {
     pub fn resistance(&self, speed: f64, grade: f64, draft: f64) -> f64 {
         let angle = grade.atan();
         let rolling = self.mass_kg() * Self::GRAVITY * self.crr * angle.cos();
-        let climbing = self.mass_kg() * Self::GRAVITY * angle.sin();
+        // Kept apart from the cos: optimised, LLVM fuses sin and cos into __sincos_stret, which differs in the last bit.
+        let climbing = self.mass_kg() * Self::GRAVITY * std::hint::black_box(angle).sin();
         let drag = 0.5 * self.air_density * self.cda * (1.0 - draft) * speed * speed.abs();
         let shaking = self.mass_kg() * Self::GRAVITY * self.vibration * speed / Self::VIBRATION_REFERENCE_SPEED;
         rolling + climbing + drag + shaking

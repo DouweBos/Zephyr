@@ -104,7 +104,18 @@ pub fn surface(x: f64, y: f64, w: &World, ground: Option<&DrawnGround>, lift: f6
     let road = &w.map.roads[hit.road];
     let last = road.samples.len() - 1;
     let i = (hit.along_m / SPACING) as usize;
+    let (cut_from, cut_to) = crate::pieces::trims(w)[road.id];
+    let (from, to) = ((i.saturating_sub(2) as f64 * SPACING).max(cut_from), (last.min(i + 3) as f64 * SPACING).min(road.length_m() - cut_to));
     let mut ribbon = WorldMesh::default();
-    crate::tiles::ribbon(road, i.saturating_sub(2), last.min(i + 3), lift, &mut ribbon);
-    world::swift::smax(below, ribbon.top(x as f32, -y as f32).map_or(below, |t| t as f64))
+    crate::road_mesh::span(road, from, to, lift, &crate::pieces::change::by_road(w)[road.id], &mut ribbon);
+    let mut top = ribbon.top(x as f32, -y as f32);
+    // Through a junction the piece is what's drawn.
+    for (centre, mesh) in crate::pieces::junction_mesh::meshes(w, lift).iter() {
+        if (centre.0 - x).hypot(centre.1 - y) < 80.0 {
+            if let Some(t) = mesh.top(x as f32, -y as f32) {
+                top = Some(top.map_or(t, |r| r.max(t)));
+            }
+        }
+    }
+    world::swift::smax(below, top.map_or(below, |t| t as f64))
 }

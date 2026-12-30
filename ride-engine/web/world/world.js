@@ -5,20 +5,25 @@
 // Jobs each worker holds at once, so it never waits on a round trip between tiles.
 const DEPTH = 2;
 
-async function fetchDesign(base) {
+async function fetchDesign(base, useLevel) {
   const ok = r => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r; };
-  const [design, climbNames] = await Promise.all([
+  // The baked level (design/level/, laid out by build.sh once baked) when served; the design builds the rest.
+  const levelBase = new URL(base + "level/", location.href).href;
+  const [design, climbNames, manifest] = await Promise.all([
     fetch(base + "aeolia.json").then(ok).then(r => r.text()),
     fetch(base + "climbs.json").then(ok).then(r => r.json()),
+    useLevel ? fetch(levelBase + "level.json").then(r => (r.ok ? r.text() : null), () => null) : null,
   ]);
+  const level = manifest ? { manifest, base: levelBase } : null;
   // Sorted by name, as the Mac reads its Climbs folder: the islands moor in that order.
   const climbs = await Promise.all(climbNames.sort().map(n => fetch(base + "climbs/" + n).then(ok).then(r => r.arrayBuffer()).then(b => new Uint8Array(b))));
-  return { design, climbs };
+  return { design, climbs, level };
 }
 
 export class World {
-  // `base`: where aeolia.json, climbs.json (the climb files' names) and climbs/ are served; `workers`: how many builders.
-  constructor({ base = "design/", workers } = {}) {
+  // `base`: where aeolia.json, climbs.json (the climb files' names), climbs/ and level/ are served; `workers`: how many
+  // builders; `useLevel: false` builds everything from the design, even with a level served.
+  constructor({ base = "design/", workers, useLevel = true } = {}) {
     this.count = workers ?? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
     this.workers = [];
     this.engine = null;
@@ -26,7 +31,8 @@ export class World {
     this.timings = {};
     this.pendingRoutes = new Map();
     const t0 = performance.now();
-    this.ready = fetchDesign(base).then(({ design, climbs }) => {
+    this.ready = fetchDesign(base, useLevel).then(({ design, climbs, level }) => {
+      this.level = level !== null;
       this.timings.fetched = performance.now() - t0;
       return new Promise((resolve, reject) => {
         for (let k = 0; k < this.count; k++) {
@@ -34,7 +40,7 @@ export class World {
           const entry = { worker, ready: false, inflight: 0 };
           worker.onmessage = ({ data }) => this.#answer(entry, data, resolve, reject);
           worker.onerror = e => { this.error = e.message; reject(new Error(e.message)); };
-          worker.postMessage({ type: "init", design, climbs, lead: k === 0 });
+          worker.postMessage({ type: "init", design, climbs, level, lead: k === 0 });
           this.workers.push(entry);
         }
       });
