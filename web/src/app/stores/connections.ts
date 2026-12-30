@@ -1,14 +1,12 @@
-import type { PlanCalendarAnswer, PlanSendAnswer, ProviderLink, ReplanAnswer, RideBackfillAnswer, RideImportAnswer } from "@zephyr/api";
+import type { DeliveryState, PlanCalendarAnswer, PlanSendAnswer, ProviderLink, ReplanAnswer, RideBackfillAnswer, RideImportAnswer } from "@zephyr/api";
 import { create } from "zustand";
 import { useSession } from "../auth/session";
 import { api, failureText } from "../lib/api";
-import { afterReplan, onPlanChange } from "./plan";
+import { afterReplan } from "./plan";
 import { toast } from "./toast";
 
 /** intervals.icu gets the last 90 days of Zephyr rides once, offered on first connecting, as the apps offer it. */
 export const PAST_RIDES_DAYS = 90;
-const CALENDAR_KEY = "zephyr.calendarProviders";
-const OFFERED_KEY = "zephyr.pastRidesOffered";
 /** Rides from this far back come in on Import rides, as the apps' import reaches. */
 const IMPORT_DAYS = 90;
 
@@ -17,7 +15,9 @@ interface ConnectionsState {
   error: string | null;
   loading: boolean;
   busy: string | null;
-  /** Calendars this browser keeps in step with the plan (device-only, as on the Mac and iPhone). */
+  /** The account's sending settings, the same on every client: calendar toggles, auto-send, past rides offered. */
+  delivery: DeliveryState | null;
+  /** Calendars the backend keeps in step with the plan after every replan, from any client. */
   calendars: string[];
   /** The provider offered the last 90 days of rides, until the rider answers. */
   pastRidesOffer: string | null;
@@ -30,6 +30,7 @@ interface ConnectionsState {
   importRides: () => Promise<void>;
   importFile: (file: File) => Promise<boolean>;
   setCalendar: (id: string, on: boolean) => Promise<void>;
+  setAutoSend: (on: boolean) => Promise<void>;
   uploadPastRides: () => Promise<void>;
   declinePastRides: () => void;
 }
@@ -43,15 +44,8 @@ const providerName = (id: string) => useSession.getState().config?.providers.fin
 const capable = (id: string, capability: string) =>
   useSession.getState().config?.providers.find((p) => p.id === id)?.capabilities.includes(capability) ?? false;
 
-function stored(key: string): string[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
-const store = (key: string, values: string[]) => localStorage.setItem(key, JSON.stringify(values));
+const calendarsOf = (d: DeliveryState | null) => (d?.destinations ?? []).filter((x) => x.calendar).map((x) => x.provider);
+const takeDelivery = (delivery: DeliveryState) => useConnections.setState({ delivery, calendars: calendarsOf(delivery) });
 
 /** The callback's `?status=&provider=&reason=` as a toast, then off the URL so a reload doesn't repeat it. */
 export function takeOAuthResult(name: (id: string) => string = providerName): void {
@@ -61,17 +55,22 @@ export function takeOAuthResult(name: (id: string) => string = providerName): vo
   if (!status || !id) return;
   if (status === "connected") {
     toast(`Connected to ${name(id)}.`, "success");
-    offerPastRides(id);
+    void offerPastRides(id);
   } else toast(REASONS[q.get("reason") ?? ""] ?? `Couldn't connect to ${name(id)}. Try again.`, "danger");
   window.history.replaceState(null, "", window.location.pathname);
 }
 
-function offerPastRides(id: string): void {
+/** Offered once per account, whichever client connected it. */
+async function offerPastRides(id: string): Promise<void> {
   if (id !== "intervals") return;
-  const offered = stored(OFFERED_KEY);
-  if (offered.includes(id)) return;
-  store(OFFERED_KEY, [...offered, id]);
-  useConnections.setState({ pastRidesOffer: id });
+  try {
+    const delivery = await api<DeliveryState>("/delivery");
+    if (delivery.pastRidesOffered.includes(id)) return;
+    takeDelivery(await api<DeliveryState>("/delivery", { method: "PATCH", body: { pastRidesOffered: [...delivery.pastRidesOffered, id] } }));
+    useConnections.setState({ pastRidesOffer: id });
+  } catch {
+    // Without the backend there's nothing to offer; the next connect asks again.
+  }
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -81,13 +80,16 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   error: null,
   loading: false,
   busy: null,
-  calendars: stored(CALENDAR_KEY),
+  delivery: null,
+  calendars: [],
   pastRidesOffer: null,
   lastImport: null,
   load: async () => {
     set({ loading: true, error: null });
     try {
-      set({ links: await api<ProviderLink[]>("/providers"), loading: false });
+      // The settings fill in when they come; the links are what the screen needs.
+      const [links, delivery] = await Promise.all([api<ProviderLink[]>("/providers"), api<DeliveryState>("/delivery").catch(() => get().delivery)]);
+      set({ links, delivery, calendars: calendarsOf(delivery), loading: false });
     } catch (err) {
       set({ error: failureText(err), loading: false });
     }
@@ -107,9 +109,6 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     set({ busy: id });
     try {
       await api(`/providers/${id}`, { method: "DELETE" });
-      const calendars = get().calendars.filter((c) => c !== id);
-      store(CALENDAR_KEY, calendars);
-      set({ calendars });
       await get().load();
       toast("Disconnected.", "success");
     } catch (err) {
@@ -118,7 +117,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       set({ busy: null });
     }
   },
-  /** Garmin gets every ride of the next 7 days and Zwift the indoor ones; a calendar the rider opted into is synced too. */
+  /** Garmin gets every ride of the next 7 days and Zwift the indoor ones; a calendar the rider turned on is synced too. */
   sendWeek: async () => {
     set({ busy: "send" });
     try {
@@ -181,7 +180,9 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         raw: { data: await file.arrayBuffer(), type: "application/octet-stream" },
       });
       const name = (answer.activity as { name?: string } | undefined)?.name ?? "the ride";
-      toast(answer.added ? `Imported ${name}.` : `${name} was already in your rides; updated it.`, "success");
+      const sentTo = Object.entries(answer.uploads).filter(([, r]) => r === "sent").map(([id]) => providerName(id));
+      const imported = answer.added ? `Imported ${name}.` : `${name} was already in your rides; updated it.`;
+      toast(sentTo.length ? `${imported} Sent it to ${sentTo.join(" and ")}.` : imported, "success");
       set({ lastImport: Date.now() });
       await afterReplan(answer.messages);
       return true;
@@ -192,17 +193,30 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       set({ busy: null });
     }
   },
-  /** On puts the coming week on the calendar; off takes Zephyr's entries back off. */
+  /** On puts the coming week on the calendar and keeps it there after every replan; off takes Zephyr's entries back off. */
   setCalendar: async (id, on) => {
     set({ busy: `calendar-${id}` });
     const answer = await syncCalendar(id, on);
     if (answer) {
-      const calendars = on ? [...new Set([...get().calendars, id])] : get().calendars.filter((c) => c !== id);
-      store(CALENDAR_KEY, calendars);
-      set({ calendars });
       toast(on ? `Put ${plural(answer.sent, "workout")} on ${providerName(id)}.` : `Took Zephyr's workouts off ${providerName(id)}.`, "success");
+      try {
+        takeDelivery(await api<DeliveryState>("/delivery"));
+      } catch {
+        set({ calendars: on ? [...new Set([...get().calendars, id])] : get().calendars.filter((c) => c !== id) });
+      }
     }
     set({ busy: null });
+  },
+  /** Whether a replan, from any client, sends the connected destinations the rides it changed. */
+  setAutoSend: async (on) => {
+    set({ busy: "autoSend" });
+    try {
+      takeDelivery(await api<DeliveryState>("/delivery", { method: "PATCH", body: { autoSend: on } }));
+    } catch (err) {
+      toast(failureText(err), "danger");
+    } finally {
+      set({ busy: null });
+    }
   },
   uploadPastRides: async () => {
     const id = get().pastRidesOffer;
@@ -235,10 +249,3 @@ async function syncCalendar(id: string, on: boolean): Promise<PlanCalendarAnswer
     return null;
   }
 }
-
-// A plan change from this browser keeps the calendars it opted into in step, quietly, as the apps do after a replan.
-onPlanChange(() => {
-  for (const id of useConnections.getState().calendars) {
-    void api(`/plan/calendar/${id}`, { method: "PUT", body: { on: true } }).catch(() => undefined);
-  }
-});

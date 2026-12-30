@@ -28,6 +28,8 @@ struct StaleParts: OptionSet {
         case .activity: self = [.activities, .progress]
         case .workout: self = [.workouts]
         case .progress: self = [.progress]
+        // The delivery settings are the Connections store's, refreshed with the providers' statuses.
+        case .delivery: self = []
         }
     }
 

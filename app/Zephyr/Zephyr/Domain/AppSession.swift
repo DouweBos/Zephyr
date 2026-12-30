@@ -262,15 +262,14 @@ final class AppSession {
             await settle(autoSyncDelay)
             guard !Task.isCancelled, let self else { return }
             await account.sync(training)
-            await connections.syncCalendars()
-            await connections.sendChangedWorkouts()
+            await connections.syncZwiftFolder()
         }
     }
 
     func handleOpenURL(_ url: URL) async {
         // zephyr://session/…, /workout/…, /route/… from the assistant's answers; everything else is an OAuth callback.
         if let link = ZephyrLink(url: url) { return open(link) }
-        if url.isFileURL { return openWorkoutFile(url) }
+        if url.isFileURL { return await openWorkoutFile(url) }
         await connections.handleCallback(url)
     }
 
@@ -287,13 +286,11 @@ final class AppSession {
         await keepDestinationsInStep()
     }
 
-    /// The Zwift folder, opted-in calendars and connected workout destinations follow the plan after anything that may
-    /// have changed it.
+    /// The Zwift folder follows the plan after anything that may have changed it; the backend sends connected
+    /// destinations and calendars what changed itself.
     private func keepDestinationsInStep() async {
         guard isSignedIn else { return }
-        connections.syncZwiftFolder()
-        await connections.syncCalendars()
-        await connections.sendChangedWorkouts()
+        await connections.syncZwiftFolder()
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -449,9 +446,10 @@ final class AppSession {
         show("Strength logged. \(Int(activity.tss ?? 0)) TSS.")
     }
 
-    func completeOnboarding(_ profile: AthleteProfile) async {
-        let place = weather.place
-        guard await training.completeOnboarding(profile, latitude: place?.latitude, longitude: place?.longitude) else { return }
+    /// Builds the first plan; without a chosen area the forecast's place stands in, when there is one.
+    func completeOnboarding(_ profile: AthleteProfile, area: TrainingArea? = nil) async {
+        let fallback = weather.place.map { TrainingArea(latitude: $0.latitude, longitude: $0.longitude, name: $0.name) }
+        guard await training.completeOnboarding(profile, area: area ?? fallback) else { return }
         telemetry.capture(.onboardingCompleted(fromSample: pendingSample != nil))
         pendingSample = nil
         showsOnboarding = false

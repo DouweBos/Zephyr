@@ -109,7 +109,7 @@ extension AppSession {
         let storage = rider.map { RiderStorage.mock($0) }
         let session = AppSession(
             catalog: device.catalog, training: training,
-            connections: ConnectionsStore(providers: mockProviders(), training: training, zwiftDirectory: mockZwiftDirectory),
+            connections: ConnectionsStore(providers: mockProviders(api), training: training, zwiftDirectory: mockZwiftDirectory),
             weather: device.weather,
             account: AccountStore(auth: device.auth, api: api, fitDirectory: fitDirectory, riderID: rider?.id,
                                   followsActiveAccount: false),
@@ -135,7 +135,7 @@ extension AppSession {
         let session = AppSession(
             catalog: catalog,
             training: training,
-            connections: ConnectionsStore(providers: mockProviders(), training: training, zwiftDirectory: mockZwiftDirectory),
+            connections: ConnectionsStore(providers: mockProviders(api), training: training, zwiftDirectory: mockZwiftDirectory),
             weather: WeatherStore(provider: MockWeatherProvider(), location: MockLocation()),
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
@@ -167,13 +167,10 @@ extension AppSession {
         return CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
     }
 
-    private static func mockProviders() -> [ProviderConnection] {
-        [
-            MockConnection(.strava, connected: true, activities: [mockStravaRide()]),
-            MockConnection(.garmin, connected: true),
-            MockConnection(.zwift, connected: false),
-            MockConnection(.intervals, connected: false)
-        ]
+    /// The real connections over the mock backend, whose providers answer without a network: Strava and Garmin start
+    /// connected (MockRiders seeds them), Zwift and intervals.icu connect at once.
+    private static func mockProviders(_ api: ZephyrAPI) -> [ProviderConnection] {
+        ProviderID.allCases.map { WorkerConnection($0, api: api) }
     }
 
     private static func liveZwiftDirectory() -> URL? {
@@ -187,14 +184,5 @@ extension AppSession {
     /// The mock never touches the real Zwift folder: `-ZephyrZwiftFolder` or a scratch folder.
     private static func mockZwiftDirectory() -> URL? {
         LaunchOptions.zwiftFolder ?? FileManager.default.temporaryDirectory.appendingPathComponent("ZephyrMockZwift", isDirectory: true)
-    }
-
-    /// Today's ride, waiting on the mock Strava for the first import.
-    private static func mockStravaRide() -> Activity {
-        var ride = Fixtures.recordedRide(on: .now)
-        ride.id = "strava-mock-today"
-        ride.source = .strava
-        ride.name = "Lunch Ride"
-        return ride
     }
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Onboarding as OnboardingBody } from "@zephyr/api";
+import type { Onboarding as OnboardingBody, TrainingArea } from "@zephyr/api";
 import { ChartNoAxesColumn, CircleCheck, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { selectProviders, useSession } from "../auth/session";
 import { api, failureText } from "../lib/api";
@@ -10,8 +10,9 @@ import { navigate, useRoute } from "../lib/router";
 import { capture, setTelemetryMode } from "../lib/telemetry";
 import { toast } from "../stores/toast";
 import { AvailabilityEditor, COMEBACK, EQUIPMENT, FocusPicker, NumberRow, Segmented, ToggleRow } from "../ui/fields";
+import { TrainingAreaPicker } from "../ui/TrainingArea";
 
-const STEPS = ["Welcome", "Focus", "Time", "Equipment", "You", "Your fitness"] as const;
+const STEPS = ["Welcome", "Focus", "Time", "Equipment", "Where you ride", "You", "Your fitness"] as const;
 const DEFAULT_AVAILABILITY: Record<string, number> = { "1": 0, "2": 75, "3": 60, "4": 75, "5": 45, "6": 180, "7": 150 };
 
 type Draft = Required<Pick<NonNullable<OnboardingBody["profile"]>, "focus" | "weeklyHours" | "availability" | "equipment" | "hasSmartTrainer" | "strengthPerWeek">> &
@@ -41,6 +42,7 @@ export function Onboarding() {
     comebackBreak: field<string | undefined>(profile, "comebackBreak", undefined),
   }));
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const [area, setArea] = useState<TrainingArea | null>(() => field<TrainingArea | null>(profile, "trainingArea", null));
   const last = step === STEPS.length - 1;
   const again = field(profile, "onboarded", false);
 
@@ -49,6 +51,7 @@ export function Onboarding() {
     const body: OnboardingBody = {
       profile: Object.fromEntries(Object.entries({ ...draft, name: account?.name }).filter(([, v]) => v !== undefined)) as OnboardingBody["profile"],
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...(area ? { trainingArea: area } : {}),
     };
     try {
       await api("/onboarding", { method: "POST", body });
@@ -110,6 +113,13 @@ export function Onboarding() {
         ) : null}
         {step === 4 ? (
           <>
+            <h1>Where do you ride?</h1>
+            <p className="secondary">Zephyr checks the forecast there and offers indoor swaps when the weather turns. Skip it and set it in Settings later.</p>
+            <TrainingAreaPicker area={area} onChoose={(next) => (setArea(next), true)} emptyLine="Not set yet." />
+          </>
+        ) : null}
+        {step === 5 ? (
+          <>
             <h1>About you</h1>
             <div className="panel">
               <NumberRow label="Weight" value={draft.weightKg} unit="kg" min={30} max={200} placeholder="72" onChange={(v) => set({ weightKg: v })} />
@@ -132,7 +142,7 @@ export function Onboarding() {
             </div>
           </>
         ) : null}
-        {step === 5 ? <Fitness /> : null}
+        {step === 6 ? <Fitness /> : null}
         {step > 0 ? (
           <div className="row spread">
             <button type="button" className="button button-plain" onClick={() => setStep(step - 1)} disabled={building}>

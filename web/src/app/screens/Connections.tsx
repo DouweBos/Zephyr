@@ -65,7 +65,7 @@ export function Connections() {
               {calendar ? (
                 <ToggleRow
                   label={`Keep my plan on the ${p.name} calendar`}
-                  detail="Today and the next six days, in your watts, updated when the plan changes here. Your own entries stay."
+                  detail="Today and the next six days, in your watts, updated whenever the plan changes, on any device. Your own entries stay."
                   checked={calendars.includes(p.id)}
                   onChange={(on) => void setCalendar(p.id, on)}
                 />
@@ -81,11 +81,12 @@ export function Connections() {
 /** Import rides from connected services or a file, and Send the next 7 days, with when rides last came in. */
 function RidesAndWorkouts() {
   const providers = useSession(selectProviders);
-  const { links, busy, lastImport, importRides, importFile, sendWeek, calendars } = useConnections();
+  const { links, busy, lastImport, importRides, importFile, sendWeek, calendars, delivery, setAutoSend } = useConnections();
   const file = useRef<HTMLInputElement>(null);
   const connected = (capability: string) => providers.filter((p) => p.capabilities.includes(capability) && links?.some((l) => l.id === p.id && l.connected));
   const canImport = connected("activities").length > 0;
-  const canSend = connected("workouts").some((p) => !p.capabilities.includes("calendar")) || calendars.length > 0;
+  const destinations = connected("workouts").filter((p) => !p.capabilities.includes("calendar"));
+  const canSend = destinations.length > 0 || calendars.length > 0;
   return (
     <section className="card stack" aria-label="Rides and workouts">
       <div className="row wrap">
@@ -116,8 +117,17 @@ function RidesAndWorkouts() {
       </div>
       <p className="secondary small">
         {lastImport ? `Last imported at ${new Date(lastImport).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. ` : ""}
-        Drop a .fit, .gpx or .tcx file here to add a ride. Garmin gets every ride of the next 7 days, Zwift the indoor ones.
+        Drop a .fit, .gpx or .tcx file here to add a ride; it goes on to the services that take rides. Garmin gets every ride of
+        the next 7 days, Zwift the indoor ones.
       </p>
+      {destinations.length > 0 && delivery ? (
+        <ToggleRow
+          label="Send changed workouts after a replan"
+          detail={`When your plan changes, on any device, ${destinations.map((p) => p.name).join(" and ")} get the rides that changed.`}
+          checked={delivery.autoSend}
+          onChange={(on) => void setAutoSend(on)}
+        />
+      ) : null}
     </section>
   );
 }

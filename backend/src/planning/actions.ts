@@ -5,6 +5,7 @@ import {
   type Activity,
   type AthleteProfile,
   completeOnboarding,
+  dropCustomSwaps,
   computeProgression,
   defaultProfile,
   type Feeling,
@@ -15,6 +16,7 @@ import {
   progressMoment,
   recordCheckIn,
   refreshPlan,
+  rescoreCustomSwaps,
   scoreActivity,
   toMs,
   type TrainingState,
@@ -25,7 +27,7 @@ import { HttpError } from "../http";
 import { notifyRider } from "../push";
 import { withStoredFIT } from "./fitRide";
 import { commit, limiterFocus, planAt } from "./ops";
-import { derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, replanInputs, type Rider, validZone } from "./state";
+import { coarseArea, derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, replanInputs, type Rider, validZone } from "./state";
 import { changeStatement } from "./store";
 
 export type LockAction =
@@ -36,7 +38,8 @@ export type LockAction =
   | { kind: "rate"; id: string; sessionRPE: number }
   | { kind: "deleteActivity"; id: string }
   | { kind: "import"; activities: Activity[] }
-  | { kind: "fit"; id: string };
+  | { kind: "fit"; id: string }
+  | { kind: "customWorkout"; id: string; deleted: boolean };
 
 /** What every write that replans answers: the sessions it changed, what the replan said about them, and the plan after it. */
 export interface ReplanAnswer {
@@ -61,7 +64,7 @@ async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number
   const fields = [
     fieldWrite(env, userId, "onboarded", true, nowMs),
     fieldWrite(env, userId, "timeZone", timeZone, nowMs),
-    ...(body.trainingArea ? [fieldWrite(env, userId, "trainingArea", body.trainingArea, nowMs)] : []),
+    ...(body.trainingArea ? [fieldWrite(env, userId, "trainingArea", coarseArea(body.trainingArea), nowMs)] : []),
     ...Object.entries(next.profile)
       .filter(([k]) => PROFILE_KEYS.has(k) && k !== "checkIns" && k !== "soreness" && k !== "health")
       .map(([k, v]) => fieldWrite(env, userId, k, v, nowMs)),
@@ -327,6 +330,15 @@ async function refit(env: Env, userId: string, id: string, nowMs: number): Promi
   return addRides(env, userId, [await withStoredFIT(env, userId, existing)], "ride", nowMs);
 }
 
+/** A saved custom workout's swaps take its new load; a deleted one's go back to the plan's. */
+async function customWorkoutChanged(env: Env, userId: string, id: string, deleted: boolean, nowMs: number): Promise<ReplanAnswer> {
+  const rider = await loadRider(env, userId, nowMs);
+  const template = rider.ctx.lib.template(id);
+  const plan = deleted ? dropCustomSwaps(rider.ctx, rider.state.plan, id) : template ? rescoreCustomSwaps(rider.state.plan, template) : rider.state.plan;
+  const { changed } = await commit(env, rider, { ...rider.state, plan }, deleted ? "custom workout deleted" : "custom workout", nowMs);
+  return { changed, messages: [], plan: await planAt(env, userId) };
+}
+
 export async function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {
   switch (action.kind) {
     case "onboarding":
@@ -345,5 +357,7 @@ export async function runAction(env: Env, userId: string, action: LockAction, no
       return addRides(env, userId, action.activities, "import", nowMs);
     case "fit":
       return refit(env, userId, action.id, nowMs);
+    case "customWorkout":
+      return customWorkoutChanged(env, userId, action.id, action.deleted, nowMs);
   }
 }
