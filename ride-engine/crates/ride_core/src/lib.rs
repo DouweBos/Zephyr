@@ -1,13 +1,17 @@
 //! The engine every front end drives the same way: feed it WorldLink bytes, tell it the view's size, render.
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
+pub mod live;
 mod resolution;
+pub mod route_json;
 
+pub use live::{LiveRide, RideOptions, RideState};
 pub use resolution::DynamicResolution;
 use render::{Renderer, Scene};
 
 pub use assets;
 pub use render;
+pub use sim;
 pub use zwl;
 
 /// Picks the colour format to draw in: an sRGB one, or a plain format with an sRGB view of it (WebGPU canvases).
@@ -33,6 +37,10 @@ pub struct Engine {
     pub errors: Vec<String>,
     /// Zephyr World's asset files handed in so far, until `dress` gives them to the scene.
     assets: assets::Library,
+    /// The ride being ridden, which poses the riders and the camera each `advance` in place of the stream's frames.
+    pub ride: Option<LiveRide>,
+    /// Each rider's frame size as their Rider message gave it, you first.
+    pub frame_scales: Vec<f32>,
 }
 
 impl Engine {
@@ -83,7 +91,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new() })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![] })
     }
 
 
@@ -103,10 +111,35 @@ impl Engine {
         self.reader.feed(bytes);
         while let Some(message) = self.reader.next() {
             match message {
-                Ok(m) => self.scene.apply(&self.device, &self.queue, m),
+                Ok(m) => {
+                    if let zwl::Message::Rider(r) = &m {
+                        let k = r.index as usize;
+                        if self.frame_scales.len() <= k {
+                            self.frame_scales.resize(k + 1, 1.0);
+                        }
+                        self.frame_scales[k] = r.frame_scale;
+                    }
+                    self.scene.apply(&self.device, &self.queue, m)
+                }
                 Err(e) => self.errors.push(e.to_string()),
             }
         }
+    }
+
+    /// Starts a ride on `route` with the riders the stream has sent (or you alone).
+    pub fn start_ride(&mut self, route: sim::route::Route, options: RideOptions) {
+        let scales = if self.frame_scales.is_empty() { vec![1.0] } else { self.frame_scales.clone() };
+        self.ride = Some(LiveRide::new(route, options, &scales));
+    }
+
+    /// Runs the ride `dt` seconds on and writes its riders and camera into the scene, as a WorldLink frame would.
+    pub fn advance(&mut self, dt: f32) {
+        let Some(ride) = &mut self.ride else { return };
+        ride.tick(dt as f64);
+        let ground = &self.scene.ground;
+        let height = |x: f32, z: f32| ground.sample(x, z).map_or(f32::NEG_INFINITY, |s| s.height);
+        let frame = ride.frame(dt, &height);
+        self.scene.apply(&self.device, &self.queue, zwl::Message::Frame(frame));
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

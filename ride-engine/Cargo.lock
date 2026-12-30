@@ -1202,7 +1202,10 @@ dependencies = [
  "glam",
  "log",
  "render",
+ "serde_json",
+ "sim",
  "wgpu",
+ "world",
  "zwl",
 ]
 

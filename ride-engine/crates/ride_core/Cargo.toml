@@ -12,3 +12,8 @@ wgpu.workspace = true
 glam.workspace = true
 log.workspace = true
 assets.workspace = true
+sim.workspace = true
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+world = { path = "../world" }
