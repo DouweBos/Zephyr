@@ -95,8 +95,7 @@ Status: observed
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Life.swift`
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
 - Mac: `ride-engine/crates/meshes/src/place/life.rs`
-- Mac: `ride-engine/crates/meshes/src/models/farm_animals.rs`
-- Mac: `ride-engine/crates/meshes/src/models/windmill.rs`
+- Mac: `world/tools/make_scenery.py`
 - Mac: `world/scripts/life/life.gd`
 - Mac: `world/scripts/life/life_birds.gd`
 - Mac: `world/scripts/life/life_meshes.gd`

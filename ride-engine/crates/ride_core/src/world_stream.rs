@@ -1,5 +1,5 @@
 //! The world built as the camera goes, off the render thread: the island once (from its `WorldSource`), then its
-//! models and land cover, then the tiles round the camera and along the way it's going, nearest first, and removals
+//! land cover, then the tiles round the camera and along the way it's going, nearest first, and removals
 //! for those left behind once whatever replaces their ground is in. A port of the app's `WorldLinkStreamer`.
 
 use std::collections::{BTreeSet, HashSet, VecDeque};
@@ -48,7 +48,7 @@ pub struct WorldStream {
     done: Receiver<Done>,
     max_builds: usize,
     world: Option<Arc<World>>,
-    /// The models and land cover, then tiles, waiting for the frame budget to apply them.
+    /// The land cover, then tiles, waiting for the frame budget to apply them.
     arrived: VecDeque<zwl::Message>,
     /// Tiles the scene has, and those building or arrived but not yet applied.
     sent: HashSet<TileKey>,
@@ -67,8 +67,7 @@ fn decode(bytes: &[u8]) -> Result<zwl::Message, String> {
 fn run(job: Job) -> Done {
     match job {
         Job::World(source) => Done::World(source.world().and_then(|w| {
-            let mut intro: Vec<zwl::Message> = link::models().iter().map(|m| decode(m)).collect::<Result<_, _>>()?;
-            intro.push(decode(&link::land_cover(&meshes::land_cover::aeolia(&w)))?);
+            let intro = vec![decode(&link::land_cover(&meshes::land_cover::aeolia(&w)))?];
             Ok((w, intro))
         })),
         Job::Tile(w, key) => Done::Tile(key, decode(&link::tile(&meshes::tiles::build(key, &w)))),
@@ -146,7 +145,7 @@ impl WorldStream {
         self.collect();
         let started = Instant::now();
         while let Some(message) = self.arrived.front() {
-            if started.elapsed() > budget && !matches!(message, zwl::Message::Model(_) | zwl::Message::LandCover(_)) {
+            if started.elapsed() > budget && !matches!(message, zwl::Message::LandCover(_)) {
                 break;
             }
             let message = self.arrived.pop_front().expect("a message");

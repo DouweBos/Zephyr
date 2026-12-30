@@ -73,7 +73,7 @@ fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         let scene = &(*engine).engine.scene;
-        assert!(!scene.models.is_empty() && scene.land_cover.is_some(), "the models and land cover came with it");
+        assert!(scene.land_cover.is_some(), "the land cover came with it");
         // The camera's own level 0 tile is in, and the ground under the rider is known.
         let t = scene.camera.transform.w_axis;
         let (i, j) = ((t.x / 256.0).floor() as i32, (-t.z / 256.0).floor() as i32);

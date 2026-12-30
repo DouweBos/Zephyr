@@ -1,11 +1,9 @@
 //! A model standing alone for the Models view: its levels (or variants) side by side on a plain ground, as WorldLink the
-//! Ride engine draws. Code models go as the world sends them (models and a tile placing them); model files as riders'
-//! surfaces, which carry a colour each, so a file shows in its own materials' colours.
-use super::models::{code_model, counts, far_partner, kebab};
+//! Ride engine draws: the files as riders' surfaces, which carry a colour each, so a file shows in its own materials'
+//! colours.
 use crate::assets::catalog::Catalog;
 use meshes::link::{self, Message, Writer};
 use meshes::mesh::WorldMesh;
-use meshes::models::model_sets;
 use meshes::simd::{M4, v2, v3};
 use meshes::tiles::{TileGeometry, TileKey};
 use serde_json::{Value, json};
@@ -89,9 +87,6 @@ fn layout_json(pieces: &[Piece]) -> Value {
 
 /// The stream for model `id`, with the layout the page labels it by. `level`: one level's name, or all of them.
 pub fn stream(world: &Path, id: &str, level: Option<&str>, variant: Option<&str>) -> Result<(Vec<u8>, Value), String> {
-    if let Some((kind, variants)) = code_model(id) {
-        return Ok(code(kind, variants, level));
-    }
     let catalog = Catalog::new(world);
     let asset = catalog.asset(id).ok_or_else(|| format!("no model {id}"))?;
     let mut files: Vec<(String, String)> = asset
@@ -107,41 +102,6 @@ pub fn stream(world: &Path, id: &str, level: Option<&str>, variant: Option<&str>
         return Err(format!("{id} has no file for that level or variant"));
     }
     file_stream(&files)
-}
-
-fn code(kind: meshes::scenery::SceneryKind, variants: Vec<&'static meshes::scenery::SceneryMeshes>, level: Option<&str>) -> (Vec<u8>, Value) {
-    let mut shown: Vec<(meshes::scenery::SceneryKind, usize, &meshes::scenery::SceneryMeshes)> = vec![];
-    let near = level.is_none_or(|l| l == "all" || l == "near");
-    if near {
-        shown.extend(variants.iter().enumerate().map(|(k, m)| (kind, k, *m)));
-    }
-    if level.is_none_or(|l| l == "all" || l == "far")
-        && let Some((far, fars)) = far_partner(kind).and_then(|f| model_sets().into_iter().find(|(k, _)| *k == f))
-    {
-        shown.extend(fars.into_iter().enumerate().map(|(k, m)| (far, k, m)));
-    }
-    if shown.is_empty() {
-        shown.extend(variants.iter().enumerate().map(|(k, m)| (kind, k, *m)));
-    }
-    let mut pieces: Vec<Piece> = shown
-        .iter()
-        .map(|(k, v, m)| {
-            let (min, max) = bounds(m.parts().flat_map(|(_, mesh)| mesh.positions.iter().map(|p| p.to_array())));
-            let (triangles, vertices) = counts(m);
-            Piece { label: format!("{}-{v}", kebab(*k)), triangles, vertices, min, max, x: 0.0, z: 0.0 }
-        })
-        .collect();
-    lay_out(&mut pieces);
-    let mut out = link::hello();
-    out.extend(meadow());
-    let mut scenery = meshes::scenery::TileScenery::default();
-    for ((k, v, m), p) in shown.iter().zip(&pieces) {
-        out.extend(link::model(*k, *v, m));
-        scenery.place(*k, *v, M4::translation(v3(p.x, STAGE, p.z)));
-    }
-    out.extend(ground(&pieces, scenery));
-    let layout = layout_json(&pieces);
-    (out, layout)
 }
 
 /// sRGB from glTF's linear base colour, the way the renderer's surfaces take it.

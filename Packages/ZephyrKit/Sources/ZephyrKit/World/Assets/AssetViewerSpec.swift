@@ -50,7 +50,7 @@ nonisolated public struct AssetViewerSpec: Sendable, Equatable {
 
 /// Where the asset commands find things in a checkout.
 nonisolated public enum AssetLocations {
-  /// The models message `cargo run -p meshes --example models` writes, which Zephyr World's gallery renders the code models from.
+  /// A models recording kept from before every model was a file, which Zephyr World's gallery renders the code models from.
   public static let modelsPath = "app/Zephyr/build/snapshots/models/models.zwl.gz"
 
   /// The checkout holding `start`, found upward by its `world/project.godot`.

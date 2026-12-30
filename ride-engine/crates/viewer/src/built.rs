@@ -1,5 +1,5 @@
-//! A WorldLink stream built from a design by the meshes crate instead of read from a recording: the models, land
-//! cover and the tiles wanted round a route's position, with a chase camera there or a recording's camera and riders.
+//! A WorldLink stream built from a design by the meshes crate instead of read from a recording: the land cover and
+//! the tiles wanted round a route's position, with a chase camera there or a recording's camera and riders.
 
 use meshes::simd::{M4, V3, V4, cross, normalize, v3};
 use meshes::{TileKey, World, link, tiles};
@@ -28,20 +28,18 @@ pub fn position(w: &World, id: &str, km: f64) -> Result<(f64, f64, f64, f64), St
     Ok((p.x, p.y, p.elevation_m, p.heading))
 }
 
-/// Hello, every model, the land cover and `keys`' tiles, built in parallel and sent nearest first as the app does.
+/// Hello, the land cover and `keys`' tiles, built in parallel and sent nearest first as the app does (the models are
+/// Zephyr World's asset files, `--assets`).
 pub fn stream(w: &World, keys: &[TileKey]) -> Vec<u8> {
     let started = Instant::now();
     let mut out = link::hello();
-    for m in link::models() {
-        out.extend(m);
-    }
     out.extend(link::land_cover(&meshes::land_cover::aeolia(w)));
     let models = started.elapsed();
     let built: Vec<Vec<u8>> = keys.par_iter().map(|&k| link::tile(&tiles::build(k, w))).collect();
     for t in built {
         out.extend(t);
     }
-    eprintln!("built {} tiles in {:.2?} (models and land cover {models:.2?})", keys.len(), started.elapsed());
+    eprintln!("built {} tiles in {:.2?} (land cover {models:.2?})", keys.len(), started.elapsed());
     out
 }
 

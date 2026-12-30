@@ -1,6 +1,6 @@
 # Model gallery
 
-Developer tooling, not shipped: the scenery models the ride engine builds (once Zephyr's Swift, now the `meshes` crate) (houses, landmarks, the climbs' villages and features, signs, banners, animals, trees and rocks), seen one by one outside a ride, in Zephyr World's own gallery scene or as files for Quick Look and Blender.
+Developer tooling, not shipped: the scenery models Zephyr once built in code (houses, landmarks, the climbs' villages and features, signs, banners, animals, trees and rocks), seen one by one outside a ride, in Zephyr World's own gallery scene or as files for Quick Look and Blender.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -11,7 +11,7 @@ Developer tooling, not shipped: the scenery models the ride engine builds (once 
 
 Status: observed
 
-1. **The models recording:** the models message alone (every code-built model the ride engine's `meshes` crate builds, by kind and variant, part by part) with the hello, written by `cd ride-engine && cargo run -p meshes --example models` to `app/Zephyr/build/snapshots/models/models.zwl.gz` (the app's tests wrote it until its Swift builders went, 2026-12-30).
+1. **The models recording:** gone (2026-12-30): every scenery model is now an asset file under `world/assets/models/` and the `meshes` crate builds none, so there is no models message to write. `zephyr-island assets snapshot <id>` and the [island editor app](island-editor-app.md)'s Models tab show the files; the gallery scene renders only a recording kept from before, and goes with Godot.
 2. **The gallery scene** (`world/scenes/gallery.tscn`): every model of a recording, and the [modelled files](modelled-scenery.md) in place of the code models they replaced (labelled with their file, near, mid and far side by side), standing on a plain grey ground in shelves left to right, rows going back, in the world's own materials and light (sky, sun, global illumination, the climbs' stone, timber and clay, house fronts in a limewash). Each model's other levels stand beside it: a house's and a climb house's far model, the renderer's own ice beside the app's serac. Over each level a label: its name (`kind-variant`, then `far` or `drawn`), triangles and vertices.
 3. **The report:** printed as the gallery opens, a row per model and level with triangles, vertices and size in metres, then the total and the eight heaviest.
 4. **Exported files:** gone with the Swift builders (2026-12-30): the `.usdz` and `.glb` exports were written by the app's tests; the [island editor app](island-editor-app.md)'s Models tab shows each model and level instead.
@@ -33,9 +33,6 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given `cargo run -p meshes --example models`, when it finishes, then `models.zwl.gz` holds every model the engine builds, so the gallery shows the same meshes as a ride. test `models.rs#every_model_has_geometry`
-- [Mac] Given a new kind of scenery in the app, when the tests run, then the kind names the gallery and the modelled files' sidecars go by (`modelled.gd`) must name it in the app's order, or the test fails. test `models.rs#the_gallery_names_every_kind`
-- [Mac] Given every model and level, when exported, then each part's triangles index its own vertices. test `models.rs#every_model_has_geometry`
 - [Mac] Given the gallery opens, when its models are laid out, then each label and the report give the triangles and vertices the world draws for that level. no coverage: Godot scenes aren't run by the unit tests
 - [Mac] Given a change to a snapshotted model, when `gallery-snapshots.sh` runs, then its mean pixel difference from the reference passes 0.5% and the script fails naming it; `--update` takes the new pictures as references. no coverage: rendering needs a window, so it runs by hand
 
@@ -77,4 +74,3 @@ None.
 - Mac: `world/scripts/modelled.gd`
 - Mac: `world/scenes/gallery.tscn`
 - Mac: `world/tools/gallery-snapshots.sh`
-- Mac: `ride-engine/crates/meshes/examples/models.rs`, `ride-engine/crates/meshes/tests/models.rs`

@@ -27,6 +27,8 @@ pub struct Tile {
     pub trees: Vec<TreeGroup>,
     /// The fans, animals, flags and bunting life.rs draws, when Zephyr World's life models are there.
     pub life: std::sync::Arc<Vec<zwl::Instance>>,
+    /// Where the windmills' sails stand, in their group's order, for the frame to turn them.
+    pub turning: Vec<Mat4>,
 }
 
 pub struct RiderPiece {
@@ -207,7 +209,7 @@ impl Scene {
         };
         let key = zwl::TileKey { level: u8::MAX, x: 0, y: 0 };
         let surfaces = GpuMesh::new(device, &plane, [255, 255, 255], Material::Water).into_iter().collect();
-        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new(), life: Default::default() });
+        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new(), life: Default::default(), turning: Vec::new() });
     }
 
     fn add_tile(&mut self, device: &wgpu::Device, mut t: zwl::Tile) {
@@ -215,16 +217,9 @@ impl Scene {
         surfaces.extend(GpuMesh::new(device, &t.terrain, [255, 255, 255], Material::Terrain));
         surfaces.extend(GpuMesh::new(device, &t.road, [92, 92, 96], Material::Road));
         surfaces.extend(GpuMesh::new(device, &t.water, [255, 255, 255], Material::Water));
-        let models = &self.models;
-        let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| {
-            d.take_trees(device, &mut t.instances, |key| {
-                let parts = &models.get(&key)?.parts;
-                let lo = parts.iter().fold(Vec3::MAX, |a, p| a.min(Vec3::from(p.min)));
-                let hi = parts.iter().fold(Vec3::MIN, |a, p| a.max(Vec3::from(p.max)));
-                (!parts.is_empty()).then_some((lo, hi))
-            })
-        });
+        let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| d.take_trees(device, &mut t.instances));
         let life = self.dressing.as_ref().map_or_else(Default::default, |d| crate::life::take(&d.library, &mut t.instances));
+        let turning = t.instances.iter().filter(|i| (i.kind, i.variant) == crate::dressing::modelled::SAILS).map(|i| Mat4::from_cols_array_2d(&i.transform.to_cols())).collect();
         let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();
         for i in &t.instances {
             by_model.entry((i.kind, i.variant)).or_default().push(Instance { model: i.transform.to_cols() });
@@ -234,7 +229,7 @@ impl Scene {
             .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
             .collect();
         groups.sort_by_key(|g| g.model);
-        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life });
+        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life, turning });
     }
 
     fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {

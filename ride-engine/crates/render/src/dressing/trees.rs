@@ -22,6 +22,17 @@ pub const KINDS: [u8; 4] = [0, 1, 2, 3];
 const SHRUB_KIND: u8 = 1;
 const POPLAR: u8 = 3;
 
+/// How tall the world places each species' variants, foot to crown (the app's tree models' heights).
+pub fn placed_height(kind: u8, variant: u8) -> f32 {
+    let heights: &[f32] = match kind {
+        0 => &[10.55, 11.02, 11.22],
+        1 => &[2.45, 2.72, 2.77],
+        2 => &[14.4, 17.4],
+        _ => &[17.12],
+    };
+    heights[variant as usize % heights.len()]
+}
+
 struct Spec {
     kind: u8,
     file: &'static str,
@@ -50,7 +61,7 @@ pub struct Tree {
     pub near: Vec<Part>,
     /// Empty when the species has no mid model: the full one then carries on.
     pub mid: Vec<Part>,
-    /// The full model's height, which the app's model's height scales it to.
+    /// The full model's height, which `placed_height` scales it to.
     pub height: f32,
     /// The full model's bounds, which its impostor's cards span.
     pub bounds: (Vec3, Vec3),

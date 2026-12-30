@@ -28,11 +28,6 @@ fn the_snow_wall_is_one_continuous_ploughed_wall() {
         .count();
     assert!(walls.len() > 150, "{} runs", walls.len());
     assert!(joined as f64 > at.len() as f64 * 0.95, "{joined} of {} joined", at.len());
-    // A sheer cut face toward the road, from below the verge to most of its height.
-    let bank = &meshes::models::climb_features::snow_banks()[0];
-    let face: Vec<f32> = bank.paint.positions.iter().filter(|p| p.z == 0.0).map(|p| p.y).collect();
-    let (lo, hi) = (face.iter().copied().fold(f32::INFINITY, f32::min), face.iter().copied().fold(f32::NEG_INFINITY, f32::max));
-    assert!(!face.is_empty() && lo < -0.3 && hi > 0.75, "face from {lo} to {hi}");
     // Heights from 1.3 m, rising toward the top.
     let heights: Vec<f64> = walls.iter().map(|i| i.transform.cols[1].y as f64).collect();
     let (lo, hi) = (heights.iter().copied().fold(f64::INFINITY, f64::min), heights.iter().copied().fold(f64::NEG_INFINITY, f64::max));

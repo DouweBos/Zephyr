@@ -261,7 +261,7 @@ fn assets() -> Vec<Command> {
                 vec![p("id", String, "One asset (every asset if unset).")]),
         command("assets-snapshot", A,
                 "Render an asset alone in Zephyr World (its shaders and light) as a PNG; MCP returns the image. Needs Godot.", vec![
-            req("id", String, "A model file's id, or a code model's <kind>-<variant> (house-2, from the models message `cargo run -p meshes --example models` writes)."),
+            req("id", String, "A model file's id, or a code model's <kind>-<variant> (house-2, from a models recording kept from before every model was a file)."),
             p("compare", String, "Another model file to stand beside it."),
             p("variant", String, "A variant by name: a spectator's gesture, an animal's pose, a rider's kit-<colour>."),
             p("angle", one_of(&ANGLES), "Where the camera looks from (three-quarter if unset)."),

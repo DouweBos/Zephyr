@@ -59,7 +59,7 @@ nonisolated extension AssetTool {
   func galleryShot(_ id: String, args: DesignJSON, world: URL) throws -> IslandTool.Output {
     guard let models = repository?.appendingPathComponent(AssetLocations.modelsPath), FileManager.default.fileExists(atPath: models.path) else {
       throw IslandEditor.EditError(
-        "no model file \(id), and no code models to look in: run `cargo run -p meshes --example models` for \(AssetLocations.modelsPath)")
+        "no model file \(id), and no code models to look in: keep a models recording at \(AssetLocations.modelsPath)")
     }
     let size = try Self.size(args)
     let angle = args["angle"]?.string ?? "three-quarter"

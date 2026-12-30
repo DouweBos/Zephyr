@@ -365,7 +365,7 @@ nonisolated extension IslandCommand {
     ]),
     IslandCommand(name: "assets-snapshot", kind: .asset,
         summary: "Render an asset alone in Zephyr World (its shaders and light) as a PNG; MCP returns the image. Needs Godot.", params: [
-      Param("id", .string, "A model file's id, or a code model's <kind>-<variant> (house-2, from the models message `cargo run -p meshes --example models` writes).",
+      Param("id", .string, "A model file's id, or a code model's <kind>-<variant> (house-2, from a models recording kept from before every model was a file).",
             required: true),
       Param("compare", .string, "Another model file to stand beside it."),
       Param("variant", .string, "A variant by name: a spectator's gesture, an animal's pose, a rider's kit-<colour>."),

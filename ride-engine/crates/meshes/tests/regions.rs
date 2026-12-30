@@ -8,7 +8,7 @@ use meshes::land_cover;
 use meshes::link::{self, Message};
 use meshes::scenery::{SceneryInstance, SceneryKind as K};
 use meshes::TileKey;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use world::design::Biome;
 use world::landmarks::LandmarkKind;
 use world::route::SPACING;
@@ -65,20 +65,6 @@ fn the_downs_are_hedged_in_fields() {
     }
     let lined: usize = rows.values().filter(|&&n| n >= 8).sum();
     assert!(lined as f64 > hedges.len() as f64 * 0.3, "{lined} of {} in rows", hedges.len());
-}
-
-#[test]
-fn vines_stand_in_rows_on_posts_and_wires() {
-    let block = meshes::models::region::vine_block();
-    // Two posts and two wires a row, a stem and an arm per vine, and a head of leaf cards on each of the 32 vines.
-    assert_eq!(block.iron.triangle_count(), 4 * 2 * 12);
-    assert!(block.leaves.triangle_count() >= 32 * 4 * 6, "{} leaf triangles", block.leaves.triangle_count());
-    let lowest = block.leaves.positions.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
-    assert!(lowest > 0.4, "the stems stand bare under the leaves");
-    // The rows fall on the world's 1.25 m lines, so the terrain's alleys run between them.
-    let rows: BTreeSet<i64> =
-        block.trunk.positions.iter().filter(|p| p.y > 1.5).map(|p| ((p.z + 1.25) / 2.5).round() as i64).collect();
-    assert_eq!(rows.len(), 4);
 }
 
 #[test]

@@ -97,10 +97,7 @@ None.
 
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/ClimbSigns.swift`
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`
-- Mac: `ride-engine/crates/meshes/src/models/climb_signs.rs`
-- Mac: `ride-engine/crates/meshes/src/models/climb_arch.rs`
-- Mac: `ride-engine/crates/meshes/src/models/climb_houses.rs`
-- Mac: `ride-engine/crates/meshes/src/models/climb_features.rs`
+- Mac: `world/tools/make_scenery.py`
 - Mac: `ride-engine/crates/meshes/src/place/climb_villages.rs`
 - Mac: `ride-engine/crates/meshes/src/place/climb.rs`
 - Mac: `ride-engine/crates/meshes/src/tiles.rs`

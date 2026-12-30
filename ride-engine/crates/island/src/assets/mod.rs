@@ -17,7 +17,7 @@ pub const ANGLES: [&str; 5] = ["front", "three-quarter", "side", "back", "top"];
 pub const TIMES: [&str; 4] = ["morning", "midday", "evening", "night"];
 pub const WEATHERS: [&str; 4] = ["clear", "overcast", "rain", "fog"];
 pub const LEVEL_VIEWS: [&str; 4] = ["all", "near", "mid", "far"];
-/// The models message `cargo run -p meshes --example models` writes, which Zephyr World's gallery renders the code models from.
+/// A models recording kept from before every model was a file, which Zephyr World's gallery renders the code models from.
 pub const MODELS_PATH: &str = "app/Zephyr/build/snapshots/models/models.zwl.gz";
 
 /// The checkout holding `start`, found upward by its `world/project.godot`.

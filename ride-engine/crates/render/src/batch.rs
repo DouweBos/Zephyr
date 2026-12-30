@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use crate::dressing::modelled::{sails_turn, SAILS};
 use crate::mesh::{GpuMesh, Instance, Material, Vertex};
 use crate::scene::Scene;
 
@@ -44,6 +45,8 @@ pub struct Batches {
     pub base_vertex: bool,
     pub ground: Vec<Ground>,
     pub placed: Vec<Placed>,
+    /// The windmills' sails: their run in `placed` and where each stands, turned each frame (`turn`).
+    turning: Option<(usize, Vec<glam::Mat4>)>,
 }
 
 const VERTEX: u64 = size_of::<Vertex>() as u64;
@@ -109,7 +112,17 @@ impl Batches {
             })
             .collect();
         placed.sort_by_key(|p| p.model);
+        // The sails' instances went in tile by tile, as the tiles list theirs.
+        self.turning = placed.iter().position(|p| p.model == SAILS).map(|i| (i, tiles.iter().flat_map(|t| t.turning.iter().copied()).collect()));
         self.placed = placed;
+    }
+
+    /// Turns the windmills' sails about their hubs to where they are `seconds` in.
+    pub fn turn(&self, queue: &wgpu::Queue, seconds: f32) {
+        let Some((at, stands)) = &self.turning else { return };
+        let spin = sails_turn(seconds);
+        let turned: Vec<Instance> = stands.iter().map(|m| Instance { model: (*m * spin).to_cols_array_2d() }).collect();
+        queue.write_buffer(&self.placed[*at].instances, 0, bytemuck::cast_slice(&turned));
     }
 }
 

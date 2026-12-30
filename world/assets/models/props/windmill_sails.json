@@ -1,0 +1,5 @@
+{
+  "name": "Windmill sails",
+  "replaces": "sails-0",
+  "pivot": "hub"
+}

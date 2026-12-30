@@ -8,7 +8,6 @@ pub mod ground;
 pub mod land_cover;
 pub mod link;
 pub mod mesh;
-pub mod models;
 pub mod num;
 pub mod place;
 pub mod random;

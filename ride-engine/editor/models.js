@@ -1,4 +1,4 @@
-// The Models view: every model the world uses (code-built, generated and modelled files), one at a time in the Ride
+// The Models view: every model the world uses (generated and modelled files), one at a time in the Ride
 // engine with its levels side by side, labelled with their counts, beside its sizes, budget and the asset check.
 import { getJSON, toast } from "./store.js";
 import { createEngine, backendName } from "./engine.js";
@@ -13,7 +13,7 @@ const h = (tag, props = {}, ...children) => {
 };
 const orbit = { yaw: 0.7, pitch: 0.3, distance: 10, target: [0, 1, 0], fov: 40 };
 let engine = null, visible = false, models = [], current = null, layout = [], loading = null, level = "all", variant = "";
-const SOURCES = [["code", "Code-built (meshes crate)"], ["generated", "Generated files"], ["modelled", "Modelled files"]];
+const SOURCES = [["generated", "Generated files"], ["modelled", "Modelled files"]];
 
 function eye() {
   const { yaw, pitch, distance: d, target: t } = orbit;
@@ -83,9 +83,9 @@ async function pick(id) {
 
 // Level and variant switches over the stage.
 function bar(info) {
-  const names = info.source === "code" ? ["all", "near", ...(info.levels.some(l => !l.name.startsWith("variant")) ? ["far"] : [])] : ["all", ...info.levels.map(l => l.name)];
+  const names = ["all", ...info.levels.map(l => l.name)];
   const buttons = names.length > 2 ? names.map(n => h("button", { className: n === level && !variant ? "active" : "", textContent: n === "all" ? "All levels" : n, onclick: () => { level = n; variant = ""; pick(current); } })) : [];
-  const variants = info.source !== "code" && info.variants?.length ? h("select", { "aria-label": "Variant", onchange: e => { variant = e.target.value; pick(current); } }, new Option("Variant", ""), ...info.variants.map(v => new Option(v, v))) : null;
+  const variants = info.variants?.length ? h("select", { "aria-label": "Variant", onchange: e => { variant = e.target.value; pick(current); } }, new Option("Variant", ""), ...info.variants.map(v => new Option(v, v))) : null;
   if (variants) variants.value = variant;
   $("model-bar").replaceChildren(...buttons, ...(variants ? [variants] : []));
   $("model-bar").hidden = !buttons.length && !variants;
@@ -118,7 +118,7 @@ function list() {
     let category = null;
     for (const m of shown.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))) {
       if (m.category !== category) { category = m.category; out.push(h("div", { className: "meta", style: "padding: 6px 6px 2px; color: var(--dim); font-size: 11px" }, category)); }
-      const badge = m.verdict === "code" ? `${m.variants} var` : m.verdict;
+      const badge = m.verdict;
       out.push(h("div", { className: `row${m.id === current ? " selected" : ""}`, onclick: () => { level = "all"; variant = ""; pick(m.id); } },
         h("span", {}, m.name), h("span", { className: "meta" }, `${m.triangles.toLocaleString()} t · `, h("span", { className: m.verdict }, badge))));
       out[out.length - 1].dataset.id = m.id;
@@ -167,7 +167,7 @@ export function initModels() {
   getJSON("/api/models").then(d => {
     models = d.models;
     list();
-    const first = new URLSearchParams(location.search).get("model") ?? models.find(m => m.source !== "code")?.id ?? models[0]?.id;
+    const first = new URLSearchParams(location.search).get("model") ?? models[0]?.id;
     if (first) pick(first);
   });
   return {

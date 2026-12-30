@@ -1,10 +1,9 @@
-//! What a placed piece of scenery is, its models' meshes by material, and a tile's placements (app
-//! `Ride/World/Scenery.swift`). Tiles send only where each model stands, so placement records instances alone.
+//! What a placed piece of scenery is and a tile's placements (app `Ride/World/Scenery.swift`). Tiles send only where
+//! each model stands; the models are Zephyr World's asset files, each naming the kind and variant it stands for.
 
-use crate::mesh::WorldMesh;
 use crate::simd::{v3, M4, Quat, V4};
 
-/// The renderer draws its own model for each kind; the order is WorldLink's byte.
+/// The renderer draws the asset file whose sidecar names each kind and variant; the order is WorldLink's byte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum SceneryKind {
@@ -18,6 +17,15 @@ pub enum SceneryKind {
     ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank,
     Serac,
 }
+
+/// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
+pub const KIND_NAMES: [&str; 51] = [
+    "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
+    "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
+    "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
+    "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
+    "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneryInstance {
@@ -35,108 +43,6 @@ pub struct TileScenery {
 impl TileScenery {
     pub fn place(&mut self, kind: SceneryKind, variant: usize, transform: M4) {
         self.instances.push(SceneryInstance { kind, variant: variant as u8, transform });
-    }
-}
-
-/// A model, one mesh per material.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SceneryMeshes {
-    pub foliage: WorldMesh,
-    pub leaves: WorldMesh,
-    pub needles: WorldMesh,
-    pub conifer: WorldMesh,
-    pub trunk: WorldMesh,
-    pub rock: WorldMesh,
-    pub wall: WorldMesh,
-    pub iron: WorldMesh,
-    pub roof: WorldMesh,
-    pub glass: WorldMesh,
-    /// Painted signs and road markings: white, sprint green and climb red.
-    pub paint: WorldMesh,
-    pub sprint_paint: WorldMesh,
-    pub climb_paint: WorldMesh,
-}
-
-/// A material of `SceneryMeshes`, Swift's key paths into it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part {
-    Foliage, Leaves, Needles, Conifer, Trunk, Rock, Wall, Iron, Roof, Glass, Paint, SprintPaint, ClimbPaint,
-}
-
-impl Part {
-    pub const ALL: [Part; 13] = [
-        Part::Foliage, Part::Leaves, Part::Needles, Part::Conifer, Part::Trunk, Part::Rock, Part::Wall, Part::Iron,
-        Part::Roof, Part::Glass, Part::Paint, Part::SprintPaint, Part::ClimbPaint,
-    ];
-
-    pub fn name(self) -> &'static str {
-        ["foliage", "leaves", "needles", "conifer", "trunk", "rock", "wall", "iron", "roof", "glass", "paint", "sprintPaint", "climbPaint"]
-            [self as usize]
-    }
-}
-
-impl SceneryMeshes {
-    pub fn part(&self, p: Part) -> &WorldMesh {
-        match p {
-            Part::Foliage => &self.foliage,
-            Part::Leaves => &self.leaves,
-            Part::Needles => &self.needles,
-            Part::Conifer => &self.conifer,
-            Part::Trunk => &self.trunk,
-            Part::Rock => &self.rock,
-            Part::Wall => &self.wall,
-            Part::Iron => &self.iron,
-            Part::Roof => &self.roof,
-            Part::Glass => &self.glass,
-            Part::Paint => &self.paint,
-            Part::SprintPaint => &self.sprint_paint,
-            Part::ClimbPaint => &self.climb_paint,
-        }
-    }
-
-    pub fn part_mut(&mut self, p: Part) -> &mut WorldMesh {
-        match p {
-            Part::Foliage => &mut self.foliage,
-            Part::Leaves => &mut self.leaves,
-            Part::Needles => &mut self.needles,
-            Part::Conifer => &mut self.conifer,
-            Part::Trunk => &mut self.trunk,
-            Part::Rock => &mut self.rock,
-            Part::Wall => &mut self.wall,
-            Part::Iron => &mut self.iron,
-            Part::Roof => &mut self.roof,
-            Part::Glass => &mut self.glass,
-            Part::Paint => &mut self.paint,
-            Part::SprintPaint => &mut self.sprint_paint,
-            Part::ClimbPaint => &mut self.climb_paint,
-        }
-    }
-
-    pub fn triangle_count(&self) -> usize {
-        Part::ALL.iter().map(|&p| self.part(p).triangle_count()).sum()
-    }
-
-    pub fn append(&mut self, other: &SceneryMeshes, transform: &M4) {
-        for p in Part::ALL {
-            self.part_mut(p).append(other.part(p), transform);
-        }
-    }
-
-    /// A model merged into another, as `SceneryMeshes.place` does for a model built from models (no instance).
-    pub fn place(&mut self, kind: SceneryKind, model: &SceneryMeshes, transform: &M4) {
-        let walls = self.wall.positions.len();
-        self.append(model, transform);
-        if kind == SceneryKind::House || kind == SceneryKind::FarHouse {
-            let wash = crate::simd::v2(facade(transform) as f32, 1.0);
-            for uv in &mut self.wall.uvs[walls..] {
-                *uv = wash;
-            }
-        }
-    }
-
-    /// The parts by name, as WorldLink's `model` lists them.
-    pub fn parts(&self) -> impl Iterator<Item = (&'static str, &WorldMesh)> {
-        Part::ALL.into_iter().map(|p| (p.name(), self.part(p)))
     }
 }
 

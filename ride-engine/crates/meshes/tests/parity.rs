@@ -1,7 +1,8 @@
 //! The Rust builder against the WorldLink bytes the Swift app streamed, frozen in `ride-engine/tests/golden/meshes/`
-//! when its builders were deleted (written by the app's former `WorldBuildGoldenTests.swift`). Each message is compared byte for byte; where it differs, structure (counts,
-//! indices, kinds, variants) must still match exactly and floats within `TOLERANCE`, and the report says how many
-//! floats are bit-identical. `cargo test -p meshes --test parity -- --nocapture` prints the per-kind report.
+//! when its builders were deleted (written by the app's former `WorldBuildGoldenTests.swift`): tiles and placements are
+//! compared byte for byte, and the models Swift sent must each have the asset file that replaced it. Where a tile differs,
+//! structure (counts, indices, kinds, variants) must still match exactly and floats within `TOLERANCE`, and the report says
+//! how many floats are bit-identical. `cargo test -p meshes --test parity -- --nocapture` prints the per-kind report.
 
 use meshes::{link, tiles, World};
 use std::collections::BTreeMap;
@@ -159,38 +160,43 @@ fn hello_and_land_cover_match_swift() {
     report.finish("hello and land cover");
 }
 
+/// The kinds Zephyr World draws from its generated files rather than modelled ones: trees and the life.
+const GENERATED: [&str; 10] = ["broadleaf", "shrub", "conifer", "poplar", "fan", "cow", "sheep", "horse", "flag", "bunting"];
+
+const FAR: [(&str, &str); 2] = [("farHouse", "house"), ("farClimbHouse", "climbHouse")];
+
+/// Every "kind-variant" a modelled file's sidecar replaces (world/assets/models/<category>/<id>.json).
+fn modelled() -> std::collections::BTreeSet<String> {
+    let root = repo().join("world/assets/models");
+    let mut out = std::collections::BTreeSet::new();
+    for category in std::fs::read_dir(&root).unwrap().flatten() {
+        for file in std::fs::read_dir(category.path()).unwrap().flatten() {
+            let text = std::fs::read_to_string(file.path()).unwrap_or_default();
+            if let Some(at) = file.path().extension().filter(|e| *e == "json").and(text.find("\"replaces\"")) {
+                let value = text[at..].split('"').nth(3).unwrap_or_default();
+                out.insert(value.to_string());
+            }
+        }
+    }
+    out
+}
+
+/// The models now come from files: every model Swift sent is stood in for by a modelled file or a generated one.
 #[test]
-fn models_match_swift() {
+fn every_model_swift_sent_is_a_file() {
     let theirs: Vec<_> = raw(&golden("models")).into_iter().filter(|(k, _)| *k == 2).collect();
-    let ours: Vec<_> = link::models().into_iter().map(|m| (m[0], m[5..].to_vec())).collect();
-    let mut report = Report::new();
-    let key = |p: &[u8]| (p[0], p[1]);
-    let ours_by: BTreeMap<_, _> = ours.iter().map(|(_, p)| (key(p), p)).collect();
-    for (_, payload) in &theirs {
-        let (kind, variant) = key(payload);
-        let what = format!("model {kind}:{variant}");
-        let Some(mine) = ours_by.get(&(kind, variant)) else {
-            report.result(what, false, Err("not built".into()));
-            continue;
-        };
-        let (Message::Model(a), Message::Model(b)) = (decode(2, mine), decode(2, payload)) else { unreachable!() };
-        let outcome = (|| {
-            let names = |m: &zwl::Model| m.parts.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
-            if names(&a) != names(&b) {
-                return Err(format!("parts {:?}, swift {:?}", names(&a), names(&b)));
-            }
-            let mut f = Floats::default();
-            for (pa, pb) in a.parts.iter().zip(&b.parts) {
-                mesh(&pa.mesh, &pb.mesh, &mut f).map_err(|e| format!("{}: {e}", pa.name))?;
-            }
-            Ok(f)
-        })();
-        report.result(what, mine.as_slice() == payload.as_slice(), outcome);
-    }
-    if ours.len() != theirs.len() {
-        report.failures.push(format!("{} models built, swift sends {}", ours.len(), theirs.len()));
-    }
-    report.finish("models");
+    let files = modelled();
+    let kinds = meshes::scenery::KIND_NAMES;
+    let missing: Vec<String> = theirs
+        .iter()
+        .map(|(_, p)| (kinds[p[0] as usize], p[1]))
+        // The far tiles' houses are their houses' far levels.
+        .map(|(kind, variant)| (FAR.iter().find(|f| f.0 == kind).map_or(kind, |f| f.1), variant))
+        .filter(|(kind, variant)| !GENERATED.contains(kind) && !files.contains(&format!("{kind}-{variant}")))
+        .map(|(kind, variant)| format!("{kind}-{variant}"))
+        .collect();
+    assert!(!theirs.is_empty());
+    assert!(missing.is_empty(), "models with no file: {missing:?}");
 }
 
 /// Instances grouped by kind, each kind's placements in order.

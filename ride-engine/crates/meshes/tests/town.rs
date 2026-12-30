@@ -4,8 +4,6 @@
 mod common;
 
 use common::*;
-use meshes::models::scenery_models::{house_styles, WAREHOUSE};
-use meshes::models::town_house::TOWN_HOUSE_STYLES;
 use meshes::place::scenery::on_the_shore;
 use meshes::scenery::{SceneryInstance, SceneryKind as K};
 use meshes::TileKey;
@@ -14,8 +12,11 @@ use std::ops::Range;
 use world::landmarks::LandmarkKind;
 
 /// `Scenery.townHouses`: the terraced styles' variants, after the detached ones.
+// Mirrors place/town.rs: six house styles (the warehouse last), then the ten town house fronts.
+const WAREHOUSE: usize = 5;
+
 fn town_houses() -> Range<usize> {
-    house_styles().len()..house_styles().len() + TOWN_HOUSE_STYLES.len()
+    6..16
 }
 
 /// The near tiles' scenery in a square `reach` metres round a point.
