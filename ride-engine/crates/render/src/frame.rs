@@ -1,0 +1,252 @@
+//! One frame: shadows, the sky march, the scene, AO, then the temporal resolve and post.
+
+use super::*;
+
+impl Renderer {
+    /// Draws the scene into `view`, a texture of `size` in this renderer's format.
+    pub fn render(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &wgpu::TextureView, size: (u32, u32)) {
+        let scale = self.render_scale.clamp(0.5, 1.0);
+        let render = (((size.0 as f32 * scale).round() as u32).max(1), ((size.1 as f32 * scale).round() as u32).max(1));
+        if self.targets.as_ref().map(|t| (t.render, t.output)) != Some((render, size)) {
+            self.targets = Some(Targets::new(device, render, size));
+            self.previous = None;
+            self.bind_group = None;
+        }
+        self.update_land(device, queue, scene);
+        let bind_group = self.bind_group(device);
+
+        let aspect = size.0 as f32 / size.1.max(1) as f32;
+        let fov = scene.camera.field_of_view.to_radians();
+        let projection = glam::camera::rh::proj::directx::perspective_infinite_reverse(fov, aspect, NEAR);
+        let eye = scene.camera.transform.w_axis.xyz();
+        let clip_from_world = projection * scene.camera.transform.inverse();
+        let jitter = halton(self.frame % 8 + 1);
+        let offset = Vec3::new(jitter.0 * 2.0 / render.0 as f32, -jitter.1 * 2.0 / render.1 as f32, 0.0);
+        let jittered = Mat4::from_translation(offset) * clip_from_world;
+        let cut = self.previous.is_none_or(|(_, e)| e.distance(eye) > CUT_METRES);
+        let previous = match self.previous {
+            Some((m, _)) if !cut => m,
+            _ => clip_from_world,
+        };
+        self.previous = Some((clip_from_world, eye));
+
+        // The hour and weather from the link, or the afternoon Zephyr World starts on.
+        self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
+        let look = self.look;
+        let sun = look.sun_direction.unwrap_or(scene.sun);
+        let cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
+        let globals = Globals {
+            view_proj: jittered.to_cols_array_2d(),
+            clip_from_world: clip_from_world.to_cols_array_2d(),
+            prev_clip_from_world: previous.to_cols_array_2d(),
+            world_from_clip: clip_from_world.inverse().to_cols_array_2d(),
+            shadow_from_world: cascades.map(|m| m.to_cols_array_2d()),
+            camera: eye.extend(scene.sea_level).to_array(),
+            sun: sun.extend(look.sun_energy).to_array(),
+            sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
+            ambient: look.ambient.extend(look.exposure).to_array(),
+            sky_zenith: look.sky_zenith.extend(1.0).to_array(),
+            sky_horizon: look.sky_horizon.extend(1.0).to_array(),
+            haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
+            shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
+            wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
+            view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
+            sky_sunward: look.sky_sunward.extend(0.0).to_array(),
+            fog: look.fog_color.extend(look.aerial).to_array(),
+            fog_params: [look.sun_scatter, look.air_density, look.air_length, look.air_anisotropy],
+            air: look.air_color.extend(0.0).to_array(),
+            weather: look.weather.to_array(),
+        };
+        let mut sky = look.sky;
+        let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);
+        sky.drift[0] = dx;
+        sky.drift[1] = dy;
+        sky.drift[2] = fov / render.1 as f32;
+        sky.moon_light[3] = (self.frame % 64) as f32;
+        queue.write_buffer(&self.sky.uniform, 0, bytemuck::bytes_of(&sky));
+        queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+        for (buffer, m) in self.shadows.uniforms.iter().zip(&cascades) {
+            queue.write_buffer(buffer, 0, bytemuck::bytes_of(&m.to_cols_array_2d()));
+        }
+
+        let mut encoder = device.create_command_encoder(&Default::default());
+        if let Some(t) = self.targets.as_mut().filter(|t| t.fresh) {
+            ao::Ao::clear(&mut encoder, &t.ao.view);
+            t.fresh = false;
+        }
+        if let (None, Some(d)) = (&self.dressing, &scene.dressing) {
+            let common = include_str!("shaders/common.wgsl");
+            self.dressing = Some(dressing::Pass::new(device, &self.layout, &self.shadows.layout, &d.layouts, common));
+        }
+        if let (None, Some(d)) = (&self.life, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.life = Some(life::Life::new(device, &self.layout, &self.shadows.layout, common, &targets, &d.library));
+        }
+        if let Some(life) = &mut self.life {
+            life.update(device, queue, scene);
+        }
+        if let (None, Some(d)) = (&self.impostors, &scene.dressing) {
+            let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
+            let common = include_str!("shaders/common.wgsl");
+            self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, common, &targets));
+        }
+        if let Some(impostors) = &mut self.impostors {
+            impostors.update(device, &scene.ground);
+        }
+        self.batches.update(device, &mut encoder, scene);
+        if let Some(t) = &self.timer {
+            t.reset();
+        }
+        let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
+        if self.ground_cover {
+            self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye);
+            self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
+            self.ground.extend_draws(scene, eye, false, &mut ground_draws);
+        }
+        ground_draws.sort_by_key(|d| d.mesh.material);
+        for (i, light) in cascades.iter().enumerate() {
+            let frustum = Frustum::new(*light);
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("shadow"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.shadows.layers[i],
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i + 1 == shadow::CASCADES)),
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
+            if self.skips("shadows") {
+                continue;
+            }
+            let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), casts);
+            if !self.skips("riders") {
+                draw::riders(&mut pass, scene, casts);
+            }
+            if !self.skips("cover") {
+                for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
+                    d.issue(&mut pass);
+                }
+            }
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
+                dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+            }
+            if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+                life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
+            }
+        }
+
+        self.sky.march(device, &mut encoder, &bind_group, render, self.timer.as_ref());
+        let targets = self.targets.as_ref().unwrap();
+        {
+            let frustum = Frustum::new(clip_from_world);
+            let attachment = |view| {
+                Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })
+            };
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[attachment(&targets.color.view), attachment(&targets.motion.view)],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &targets.depth.view,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Store }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.pass("scene")),
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_bind_group(0, &bind_group, &[]);
+            let surfaces = &self.surfaces;
+            let select = |pass: &mut wgpu::RenderPass<'_>, m: Material| {
+                let (_, pipeline) = surfaces.iter().find(|(s, _)| *s == m).unwrap();
+                pass.set_pipeline(pipeline);
+                true
+            };
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), select);
+            if !self.skips("riders") {
+                draw::riders(&mut pass, scene, select);
+            }
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
+                dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
+            }
+            if self.ground_cover && !self.skips("cover") {
+                let mut bound = None;
+                for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
+                    if bound != Some(d.mesh.material) {
+                        bound = Some(d.mesh.material);
+                        select(&mut pass, d.mesh.material);
+                    }
+                    d.issue(&mut pass);
+                }
+                self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors")) {
+                let woods = self.ground.trees(eye, false);
+                let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
+                impostors.draw(&mut pass, groups, eye, &|min, max| frustum.sees(min, max));
+            }
+            if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+                pass.set_bind_group(0, &bind_group, &[]);
+                life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
+            }
+            // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
+            if !self.skips("sky") {
+                self.sky.draw(&mut pass);
+            }
+        }
+
+        let view_projection = Mat4::from_translation(offset) * projection;
+        if !self.skips("ao") {
+            self.ao.run(
+            device,
+            queue,
+            &mut encoder,
+            view_projection,
+            &targets.depth.view,
+            targets.render,
+            &targets.ao.view,
+            targets.ao_size,
+            [look.ao_radius, look.ao_intensity, look.ao_power, (self.frame % 64) as f32],
+            self.timer.as_ref(),
+            );
+        }
+        let uniform = post::PostUniform {
+            sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
+            params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
+            jitter: [jitter.0, jitter.1, 0.0, 0.0],
+            weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
+        };
+        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view, self.timer.as_ref());
+        if let Some(t) = &self.timer {
+            t.resolve(&mut encoder);
+        }
+        queue.submit([encoder.finish()]);
+        self.current = 1 - self.current;
+        self.frame += 1;
+    }
+}
+
+/// The Halton (2, 3) sequence, centred on the pixel: the jitter the temporal resolve accumulates over.
+fn halton(i: u64) -> (f32, f32) {
+    let radical = |mut i: u64, base: u64| {
+        let (mut f, mut r) = (1.0f32, 0.0f32);
+        while i > 0 {
+            f /= base as f32;
+            r += f * (i % base) as f32;
+            i /= base;
+        }
+        r
+    };
+    (radical(i, 2) - 0.5, radical(i, 3) - 0.5)
+}
