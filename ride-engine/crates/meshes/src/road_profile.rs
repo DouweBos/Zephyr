@@ -19,7 +19,12 @@ const NARROW_LANE: [Column; 8] = [(1.0, 0.0), (2.05, 0.0), (2.15, 0.03), (2.5, 0
 const NARROW_SETTS: [Column; 8] = [(1.0, 0.03), (2.05, 0.0), (2.15, 0.03), (2.5, 0.08), (3.0, 0.16), (3.6, 0.24), (4.2, 0.3), (4.8, 0.34)];
 const PASS: [Column; 8] = [(1.4, 0.0), (2.85, 0.0), (2.92, 0.02), (3.3, 0.06), (3.7, 0.12), (4.2, 0.2), (4.7, 0.26), (5.2, 0.3)];
 const COAST: [Column; 8] = [(1.6, 0.0), (3.25, 0.0), (3.32, 0.02), (3.7, 0.05), (4.1, 0.1), (4.6, 0.18), (5.1, 0.25), (5.6, 0.3)];
-const DYKE: [Column; 8] = [(0.9, 0.0), (1.85, 0.0), (1.95, 0.03), (2.3, 0.1), (2.8, 0.2), (3.4, 0.32), (4.0, 0.45), (4.8, 0.6)];
+/// A road on a dyke's crest, 5.8 m with a red strip along each edge, grass falling away either side.
+const DYKE: [Column; 8] = [(1.4, 0.0), (2.85, 0.0), (2.95, 0.03), (3.3, 0.1), (3.8, 0.2), (4.4, 0.32), (5.0, 0.45), (5.8, 0.6)];
+/// A polder road's fietspad side: the carriageway, a sunk grass verge, then the two-way path a few cm proud of the grass.
+const PATH: (f64, f64) = RoadClass::POLDER_PATH_M;
+const POLDER_PATH: [Column; 8] =
+    [(1.5, 0.0), (2.93, 0.0), (3.0, 0.02), (3.5, 0.3), (PATH.0 - 0.3, 0.3), (PATH.0, 0.07), (PATH.1, 0.07), (PATH.1 + 0.4, 0.3)];
 const GRAVEL: [Column; 8] = [(0.7, 0.0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3), (4.6, 0.34)];
 const BOARDWALK: [Column; 8] = [(1.0, 0.0), (2.15, 0.0), (2.3, 0.0), (2.34, 0.12), (2.42, 0.6), (4.6, 0.6), (5.6, 0.62), (6.6, 0.85)];
 
@@ -27,6 +32,14 @@ const BOARDWALK: [Column; 8] = [(1.0, 0.0), (2.15, 0.0), (2.3, 0.0), (2.34, 0.12
 pub const BOARDWALK_EDGE: f64 = 2.3;
 
 pub fn right(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
+    if class == RoadClass::Polder && matches!(surface, RoadSurface::Asphalt | RoadSurface::Worn) {
+        return &POLDER_PATH;
+    }
+    left(surface, class)
+}
+
+/// The left half, mirrored: as the right but for a polder road's fietspad, which runs on its right only.
+pub fn left(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
     use RoadSurface::*;
     match surface {
         Gravel => &GRAVEL,
@@ -34,12 +47,12 @@ pub fn right(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
         Asphalt | Worn => tarmac(class),
         Bricks => match class {
             RoadClass::Boulevard => &PAVED,
-            RoadClass::Country => &LANE_KERBED,
+            RoadClass::Country | RoadClass::Polder => &LANE_KERBED,
             _ => &NARROW_SETTS,
         },
         Cobbles => match class {
             RoadClass::Boulevard => &COBBLED,
-            RoadClass::Country => &LANE_KERBED,
+            RoadClass::Country | RoadClass::Polder => &LANE_KERBED,
             _ => &NARROW_SETTS,
         },
     }
@@ -48,7 +61,7 @@ pub fn right(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
 fn tarmac(class: RoadClass) -> &'static [Column; 8] {
     match class {
         RoadClass::Boulevard => &PAVED,
-        RoadClass::Country => &LANE_PAVED,
+        RoadClass::Country | RoadClass::Polder => &LANE_PAVED,
         RoadClass::Lane => &NARROW_LANE,
         RoadClass::Pass => &PASS,
         RoadClass::Coast => &COAST,
@@ -58,8 +71,8 @@ fn tarmac(class: RoadClass) -> &'static [Column; 8] {
 
 /// The whole cross-section, left edge to right edge through the centre.
 pub fn across(surface: RoadSurface, class: RoadClass) -> Vec<Column> {
-    let r = right(surface, class);
-    r.iter().rev().map(|c| (-c.0, c.1)).chain([(0.0, 0.0)]).chain(r.iter().copied()).collect()
+    let l = left(surface, class);
+    l.iter().rev().map(|c| (-c.0, c.1)).chain([(0.0, 0.0)]).chain(right(surface, class).iter().copied()).collect()
 }
 
 /// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street.
@@ -85,5 +98,5 @@ pub fn blended(road: &Road, along: f64) -> Vec<Column> {
 /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface and 160 per class.
 pub fn packed_u(offset: f64, surface: RoadSurface, class: RoadClass) -> f32 {
     use world::swift::{smax, smin};
-    (smax(-7.2, smin(7.2, offset)) + 20.0 * (surface as u8 as i64 + 8 * class.index() as i64) as f64) as f32
+    (smax(-9.5, smin(9.5, offset)) + 20.0 * (surface as u8 as i64 + 8 * class.index() as i64) as f64) as f32
 }

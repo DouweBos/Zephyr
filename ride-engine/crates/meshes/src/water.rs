@@ -8,7 +8,7 @@ use crate::tiles::{world, TileKey, CELLS};
 use crate::World;
 use world::design::Biome;
 use world::land::SEA_LEVEL;
-use world::road::{RoadClass, ROAD_HALF_WIDTH};
+use world::road::ROAD_HALF_WIDTH;
 use world::route::SPACING;
 use world::surface::RoadSurface;
 
@@ -120,7 +120,7 @@ pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
     let map = &w.map;
     let half = 0.75;
     let (min_x, min_y, size) = (key.min_x(), key.min_y(), key.size());
-    for road in map.roads.iter().filter(|r| r.road_class != RoadClass::Dyke) {
+    for road in &map.roads {
         let s = &road.samples;
         if !(s.len() > 2
             && s.iter().any(|p| p.x > min_x - 20.0 && p.x < min_x + size + 20.0 && p.y > min_y - 20.0 && p.y < min_y + size + 20.0))
@@ -136,7 +136,8 @@ pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
                 // The right-hand normal, then out to the ditch's middle on this side.
                 let (nx, ny) = (dy / l * side, -dx / l * side);
                 let out = DITCH_MIDDLE_M - RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)
-                    + road.surface_at(metres).verge_m(road.half_width_at(metres));
+                    + road.surface_at(metres).verge_m(road.half_width_at(metres))
+                    + road.path_verge_m(metres, side);
                 let (x, y) = (s[i].x + nx * out, s[i].y + ny * out);
                 let inside = key.contains(x, y);
                 if !((inside || last.is_some())

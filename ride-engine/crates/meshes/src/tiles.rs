@@ -9,7 +9,7 @@ use crate::scenery::TileScenery;
 use crate::simd::{normalize, v2, v3, V2, V3};
 use crate::World;
 use std::collections::BTreeSet;
-use world::road::{Road, RoadSample};
+use world::road::Road;
 use world::route::SPACING;
 use world::world_map::RoadHit;
 
@@ -20,9 +20,12 @@ pub struct TileKey {
     pub y: i64,
 }
 
-/// Level 0 and 1 share 256 m tiles at 4 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m.
+/// Level 0 and 1 share 256 m tiles at 2 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m. Level 0's
+/// 2 m holds a roadside bank's steep face; away from the roads it is drawn at 4 m (`FINE_REACH_M`).
 pub const SIZES: [f64; 4] = [256.0, 256.0, 1024.0, 4096.0];
-pub const CELLS: [usize; 4] = [64, 16, 16, 16];
+pub const CELLS: [usize; 4] = [128, 16, 16, 16];
+/// How near a road level 0's ground keeps its 2 m triangles; past it, 4 m ones.
+pub const FINE_REACH_M: f64 = 18.0;
 
 impl TileKey {
     pub fn new(level: usize, x: i64, y: i64) -> Self {
@@ -90,9 +93,10 @@ impl TileKey {
 pub fn far_tiles(w: &World) -> std::sync::Arc<Vec<TileKey>> {
     w.memo("far_tiles", |w| {
         let map = &w.map;
-        let mut spans = vec![(-4i64, -3i64, 3i64, 2i64)];
+        let f = |v: f64| (v / 4096.0).floor() as i64;
+        let e = world::land::EXTENT;
+        let mut spans = vec![(f(e.min_x), f(e.min_y), f(e.max_x), f(e.max_y))];
         for island in &map.islands {
-            let f = |v: f64| (v / 4096.0).floor() as i64;
             spans.push((f(island.min_x), f(island.min_y), f(island.max_x), f(island.max_y)));
         }
         let mut out = BTreeSet::new();
@@ -163,12 +167,42 @@ pub fn ground_height(x: f64, y: f64, level: usize, w: &World) -> (f64, Option<Ro
     (h, road)
 }
 
+/// Which 4 m blocks of a level 0 tile are far enough from every road to draw as two triangles; their middle and edge
+/// vertices move onto those triangles, so a finer neighbour meets them without a crack.
+pub fn coarse_blocks(cells: usize, near: &[bool], heights: &mut [f64]) -> Vec<bool> {
+    let (n, blocks) = (cells + 1, cells / 2);
+    let mut coarse = vec![false; blocks * blocks];
+    for bj in 0..blocks {
+        for bi in 0..blocks {
+            let a = 2 * bj * n + 2 * bi;
+            coarse[bj * blocks + bi] = !(0..=2).any(|dj| (0..=2).any(|di| near[a + dj * n + di]));
+        }
+    }
+    for bj in 0..blocks {
+        for bi in 0..blocks {
+            if !coarse[bj * blocks + bi] {
+                continue;
+            }
+            let (a, b) = (2 * bj * n + 2 * bi, 2 * bj * n + 2 * bi + 2);
+            let (c, d) = (a + 2 * n + 2, a + 2 * n);
+            // Triangles a-b-c and a-c-d: edge midpoints halve their edge, the middle halves the diagonal.
+            heights[a + 1] = (heights[a] + heights[b]) / 2.0;
+            heights[d + 1] = (heights[d] + heights[c]) / 2.0;
+            heights[a + n] = (heights[a] + heights[d]) / 2.0;
+            heights[b + n] = (heights[b] + heights[c]) / 2.0;
+            heights[a + n + 1] = (heights[a] + heights[c]) / 2.0;
+        }
+    }
+    coarse
+}
+
 pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     let mut mesh = WorldMesh::default();
     let (cells, step) = (CELLS[key.level], key.step());
     let n = cells + 1;
     let mut heights = vec![0.0f64; n * n];
     let mut uvs = vec![V2::ZERO; n * n];
+    let mut near = vec![false; n * n];
     for j in 0..n {
         for i in 0..n {
             let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
@@ -182,8 +216,10 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                 roadside = world::swift::smin(roadside, 13.5);
             }
             uvs[j * n + i] = v2(((cover.0 * 9.0).round() * 100.0 + roadside) as f32, cover.1);
+            near[j * n + i] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M;
         }
     }
+    let coarse = if key.level == 0 { coarse_blocks(cells, &near, &mut heights) } else { vec![] };
     let normal = |i: usize, j: usize| {
         let (l, r) = (heights[j * n + i.saturating_sub(1)], heights[j * n + (i + 1).min(n - 1)]);
         let (d, u) = (heights[j.saturating_sub(1) * n + i], heights[(j + 1).min(n - 1) * n + i]);
@@ -200,6 +236,16 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     }
     for j in 0..cells {
         for i in 0..cells {
+            if !coarse.is_empty() && coarse[(j / 2) * (cells / 2) + i / 2] {
+                if i % 2 != 0 || j % 2 != 0 {
+                    continue;
+                }
+                let a = (j * n + i) as u32;
+                let (b, c, d) = (a + 2, a + 2 * n as u32 + 2, a + 2 * n as u32);
+                mesh.triangle(a, b, c);
+                mesh.triangle(a, c, d);
+                continue;
+            }
             let a = (j * n + i) as u32;
             let (b, c, d) = (a + 1, a + n as u32 + 1, a + n as u32);
             mesh.triangle(a, b, c);
@@ -285,20 +331,8 @@ pub fn layer(road: &Road) -> f64 {
 pub fn ribbon(road: &Road, start: usize, end: usize, lift: f64, mesh: &mut WorldMesh) {
     let s = &road.samples;
     let layer = lift + layer(road);
-    let sample = |i: i64| s[(i.max(0) as usize).min(s.len() - 1)];
-    // Catmull-Rom between samples i and i + 1.
-    let point = |i: usize, t: f64| {
-        let i = i as i64;
-        let (p0, p1, p2, p3) = (sample(i - 1), sample(i), sample(i + 1), sample(i + 2));
-        let cr = |a: f64, b: f64, c: f64, d: f64| {
-            0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
-        };
-        RoadSample {
-            x: cr(p0.x, p1.x, p2.x, p3.x),
-            y: cr(p0.y, p1.y, p2.y, p3.y),
-            elevation_m: p1.elevation_m + (p2.elevation_m - p1.elevation_m) * t,
-        }
-    };
+    // The same curve the riders' route follows (`RoadCurve`), so they ride on what's drawn.
+    let point = |i: usize, t: f64| world::road_curve::point(s, i, t);
     let mut previous_row: Vec<u32> = vec![];
     let mut previous_look = None;
     let steps: Vec<(usize, f64)> = (start..=end)
