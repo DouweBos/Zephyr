@@ -30,7 +30,7 @@ macro_rules! vector {
         impl Div<f32> for $name { type Output = Self; fn div(self, k: f32) -> Self { Self { $($f: self.$f / k),+ } } }
         impl Add<f32> for $name { type Output = Self; fn add(self, k: f32) -> Self { Self { $($f: self.$f + k),+ } } }
         impl Sub<f32> for $name { type Output = Self; fn sub(self, k: f32) -> Self { Self { $($f: self.$f - k),+ } } }
-        impl Neg for $name { type Output = Self; fn neg(self) -> Self { Self { $($f: -self.$f),+ } } }
+        impl Neg for $name { type Output = Self; fn neg(self) -> Self { Self { $($f: 0.0 - self.$f),+ } } }
         impl AddAssign for $name { fn add_assign(&mut self, o: Self) { *self = *self + o; } }
         impl SubAssign for $name { fn sub_assign(&mut self, o: Self) { *self = *self - o; } }
         impl MulAssign for $name { fn mul_assign(&mut self, o: Self) { *self = *self * o; } }
