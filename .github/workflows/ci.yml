@@ -1,13 +1,14 @@
 name: CI
 
-# The TypeScript workspace: api/, engine/, backend/ and web/. The Swift side is checked locally and by Release.
+# The TypeScript workspace (api/, engine/, backend/, web/) and the Rust ride engine. The Swift side is checked locally
+# and by Release.
 
 on:
   push:
     branches: [main]
-    paths: ["api/**", "engine/**", "backend/**", "web/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
+    paths: ["api/**", "engine/**", "backend/**", "web/**", "ride-engine/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
   pull_request:
-    paths: ["api/**", "engine/**", "backend/**", "web/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
+    paths: ["api/**", "engine/**", "backend/**", "web/**", "ride-engine/**", "package.json", "package-lock.json", ".github/workflows/ci.yml"]
 
 jobs:
   workspace:
@@ -23,3 +24,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:web
+
+  ride-engine:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ride-engine
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ride-engine/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('ride-engine/Cargo.lock') }}
+      - run: cargo test --workspace --locked
