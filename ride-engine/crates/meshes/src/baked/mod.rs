@@ -237,7 +237,7 @@ impl Baked {
             .map(|t| (t, self.load_placed(t.0, t.1)))
             .collect();
         let placement = |file: (i64, i64), i: &level::Instance| {
-            encode::scenery(i, key.level).map(|scenery| Placement { id: i.id.clone(), file, scenery })
+            encode::scenery(i, key.level).map(|scenery| Placement { id: i.id.clone(), file, scenery, source: i.source.clone(), locked: i.locked })
         };
         for (file, p) in &files {
             if let Some(list) = p.baked.get(&(key.level as u8, key.x, key.y)) {
@@ -255,11 +255,26 @@ impl Baked {
         Some(baked.into_iter().map(|(_, p)| p).chain(hand).collect())
     }
 
+    /// The junctions whose piece type the author named, from `roads.json`'s `pieces.junctions`.
+    pub fn junction_kinds(&self) -> HashMap<String, crate::pieces::JunctionKind> {
+        let Some(bytes) = self.store.read("roads.json") else { return HashMap::new() };
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return HashMap::new() };
+        named_kinds(&v["pieces"])
+    }
+
     /// Drops what's cached of level tile `(x, y)`'s files, so the next tiles read them as written since.
     pub fn forget(&self, x: i64, y: i64) {
         self.ground.lock().unwrap().forget((x, y));
         self.placed.lock().unwrap().forget((x, y));
     }
+}
+
+/// `pieces.junctions`' named types by junction id; entries that don't parse are skipped.
+pub fn named_kinds(pieces: &serde_json::Value) -> HashMap<String, crate::pieces::JunctionKind> {
+    let list = pieces["junctions"].as_array().map(Vec::as_slice).unwrap_or_default();
+    list.iter()
+        .filter_map(|j| Some((j["junction"].as_str()?.to_string(), serde_json::from_value(j["kind"].clone()).ok()?)))
+        .collect()
 }
 
 /// A placement drawn from the level, with the instance it comes from.
@@ -269,6 +284,8 @@ pub struct Placement {
     /// The level tile whose instances file holds it.
     pub file: (i64, i64),
     pub scenery: SceneryInstance,
+    pub source: String,
+    pub locked: bool,
 }
 
 /// The roads as the world holds them, for roads.json.

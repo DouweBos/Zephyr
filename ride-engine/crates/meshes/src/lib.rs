@@ -73,6 +73,11 @@ impl World {
         self.memo.lock().unwrap().entry(key).or_insert(built).clone().downcast().expect("memo type")
     }
 
+    /// Drops every memo, so what reads the level's files (the junctions' named pieces) is worked out again.
+    pub fn forget_memos(&self) {
+        self.memo.lock().unwrap().clear();
+    }
+
     /// `Landmark.aeolia`.
     pub fn landmarks(&self) -> Arc<Vec<Landmark>> {
         self.memo("landmarks", |w| world::landmarks::place(&w.map))

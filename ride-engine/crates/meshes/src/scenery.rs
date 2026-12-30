@@ -38,12 +38,12 @@ impl SceneryKind {
     /// The kind for its WorldLink byte.
     pub fn from_raw(raw: u8) -> Option<SceneryKind> {
         use SceneryKind::*;
-        const ALL: [SceneryKind; 55] = [
+        const ALL: [SceneryKind; 59] = [
             Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
             HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
             ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
             Fan, Cow, Sheep, Sailboat, Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank,
-            Serac, HarbourProp, HarbourLight, SeaLane, Birds,
+            Serac, HarbourProp, HarbourLight, SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign,
         ];
         ALL.get(raw as usize).copied()
     }
