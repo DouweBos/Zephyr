@@ -1,4 +1,5 @@
 import Observation
+import RideEngineC
 import simd
 import SwiftUI
 import Testing
@@ -49,15 +50,15 @@ struct MinimapGroundTests {
         app.closeZephyrRide()
     }
 
-    /// The Mur de Huy built from ZephyrKit's recorded tiles, moored in a world of its own.
+    /// The Mur de Huy built by the ride engine from the recorded tiles, moored in a world of its own.
     private func importedWorld() async throws -> (WorldMap, ClimbIsland) {
-        let track = try GPXTrack(Data(contentsOf: ImportedRouteStoreTests.fixtures.appendingPathComponent("out-and-back.gpx")))
-        // The recorded tiles are zoom 14 only, so the cover comes from them too, over a narrower margin.
-        var builder = IslandBuilder(source: MapTileSource(transport: RecordedTiles()))
-        builder.options.coverZoom = 14
-        builder.options.marginM = 600
-        let built = try await builder.build(track, name: "Mur")
-        let world = WorldMap(imported: [built.climb])
+        let gpx = try Data(contentsOf: ImportedRouteStoreTests.fixtures.appendingPathComponent("out-and-back.gpx"))
+        let imports = EngineImports(tileCache: nil, transport: RecordedTiles())
+        let built = try await imports.object { handle in
+            gpx.withUnsafeBytes { ride_imports_build_gpx(handle, $0.bindMemory(to: UInt8.self).baseAddress, gpx.count, "Mur") }
+        }
+        let file = try #require((built["file"] as? String).map { Data($0.utf8) })
+        let world = WorldMap(imported: [try #require(ClimbData.read(file))])
         return (world, try #require(world.islands.first { $0.climb.isImported }))
     }
 

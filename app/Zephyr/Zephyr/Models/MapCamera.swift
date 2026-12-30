@@ -6,7 +6,6 @@
 
 import CoreGraphics
 import Foundation
-import ZephyrKit
 
 struct MapCamera: Equatable {
     /// The centre in Web Mercator's 0...1 square, y down from the north.
@@ -37,11 +36,11 @@ struct MapCamera: Equatable {
         return CGPoint(x: size.width / 2 + (p.x - x) * worldPoints, y: size.height / 2 + (p.y - y) * worldPoints)
     }
 
-    func point(_ p: RoadRouter.Point, in size: CGSize) -> CGPoint { point(lat: p.lat, lon: p.lon, in: size) }
+    func point(_ p: GeoPoint, in size: CGSize) -> CGPoint { point(lat: p.lat, lon: p.lon, in: size) }
 
-    func location(at point: CGPoint, in size: CGSize) -> RoadRouter.Point {
+    func location(at point: CGPoint, in size: CGSize) -> GeoPoint {
         let ll = MapTile.latLon(unitX: x + (point.x - size.width / 2) / worldPoints, unitY: y + (point.y - size.height / 2) / worldPoints)
-        return RoadRouter.Point(lat: ll.lat, lon: ll.lon)
+        return GeoPoint(lat: ll.lat, lon: ll.lon)
     }
 
     /// Where a tile lands in the view.
@@ -79,7 +78,7 @@ struct MapCamera: Equatable {
     }
 
     /// Frames these points with a margin, no nearer than zoom 15.
-    static func fitting(_ points: [RoadRouter.Point], in size: CGSize) -> MapCamera? {
+    static func fitting(_ points: [GeoPoint], in size: CGSize) -> MapCamera? {
         guard let first = points.first else { return nil }
         let units = points.map { MapTile.unit(lat: $0.lat, lon: $0.lon) }
         let minX = units.map(\.x).min()!, maxX = units.map(\.x).max()!, minY = units.map(\.y).min()!, maxY = units.map(\.y).max()!

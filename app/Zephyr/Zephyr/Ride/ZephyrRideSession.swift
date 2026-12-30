@@ -27,7 +27,7 @@ final class ZephyrRideSession {
     let id = UUID()
     private(set) var route: Route
     /// Riding free: the road ahead grows at each junction, the way the rider chose to turn.
-    private(set) var freeRide: FreeRide?
+    private(set) var freeRide: EngineFreeRide?
     /// The workout riding now, laid along the route when there is one; nil riding free.
     var workout: RouteWorkout?
     var template: WorkoutTemplate?
@@ -137,7 +137,7 @@ final class ZephyrRideSession {
     @ObservationIgnored var timeScale = 1
     private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrRide")
 
-    init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
+    init(route: Route, freeRide: EngineFreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
          world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
@@ -181,7 +181,7 @@ final class ZephyrRideSession {
     var ridden: Double { distance - startDistance }
     var lap: Int { route.isLoop ? Int(distance / route.lengthM) - Int(startDistance / route.lengthM) + 1 : 1 }
     var junctionAhead: (name: String, metres: Double)? {
-        guard let freeRide, let junction = freeRide.nextJunction() else { return nil }
+        guard let freeRide, let junction = freeRide.nextJunction else { return nil }
         return (junction.name, freeRide.metresToJunction(from: distance))
     }
     var grade: Double { route.smoothedGrade(at: distance) }
@@ -291,16 +291,17 @@ final class ZephyrRideSession {
     }
 
     private func growRoad() {
-        guard var ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
+        guard let ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
         freeRide = ride
         route = ride.route
-        command(["do": "route", "route": ride.route.engineJSON])
+        command(["do": "route", "route": ride.routeJSON])
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
     func setTurn(_ turn: Turn) {
-        guard freeRide != nil else { return }
-        freeRide?.turn = turn
+        guard let ride = freeRide else { return }
+        ride.turn = turn
+        freeRide = ride
     }
 
     var nextTurn: Turn? { freeRide?.turn }

@@ -97,7 +97,7 @@ struct FlatRideView: View {
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom,
                             pack: ride.packDistances, rivals: ride.rivalDistances,
                             placements: ride.workout?.placements ?? [],
-                            junction: ride.freeRide?.nextJunction(), turnRoad: RideMinimapCard.turnRoad(ride.freeRide),
+                            junction: ride.freeRide?.nextJunction, turnRoad: RideMinimapCard.turnRoad(ride.freeRide),
                             course: ride.course,
                             style: .flat)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))

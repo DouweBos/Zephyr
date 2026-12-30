@@ -10,8 +10,7 @@ struct RouteSyncAppTests {
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("zephyr-route-sync-\(UUID().uuidString)")
 
     private func mac(_ name: String) -> ImportedRouteStore {
-        ImportedRouteStore(directory: folder.appendingPathComponent(name), tileCache: nil, transport: RecordedTiles(), moor: { _ in },
-                           routes: { ImportedRoutes.all(in: WorldMap(imported: $0)) })
+        ImportedRouteStore(directory: folder.appendingPathComponent(name), tileCache: nil, transport: RecordedTiles(), moor: { _ in })
     }
 
     @Test func routesImportedOnOneMacSyncToTheOther() async throws {

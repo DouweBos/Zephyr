@@ -185,7 +185,7 @@ Status: observed
 - [Engine] Given a road, when the ground beside it is read, then it's level with the road. test `WorldTests.swift#theGroundIsLevelWithTheRoad`
 - [Engine] Given every named route, when it's built, then it's a loop whose end meets its start in place and height. test `WorldTests.swift#everyRouteIsAClosedLoopThroughTheNetwork`
 - [Engine] Given the styles, when routes are compared, then flats climb least and alpine most, with a climb of 5 km or more on every alpine route. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
-- [Engine] Given a free ride, when the rider nears a junction having picked a turn, then the road ahead grows that way, only near its end, and the road behind stays put. test `WorldTests.swift#freeRidingTurnsTheWayYouAsk`
+- [Engine] Given a free ride, when the rider nears a junction having picked a turn, then the road ahead grows that way, only near its end, and the road behind stays put. test `free_ride.rs#free_riding_turns_the_way_you_ask`
 - [Engine] Given every junction, when its roads are counted, then there are at least two, so free rides never dead-end. test `WorldTests.swift#everyJunctionHasAWayOn`
 - [Engine] Given a route, when the trainer's grade is read, then it changes smoothly along a road and by less than 2.5% per 10 m over a crest at a junction. test `RideTests.swift#gradeIsSmoothedOverTheRoadAhead`
 - [Engine] Given a threshold workout and hilly routes, when it's matched, then most of the hard time falls on climbs. test `RideTests.swift#hardIntervalsLandOnClimbs`

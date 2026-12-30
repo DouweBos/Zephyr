@@ -68,7 +68,7 @@ struct ImportedRoutesSection: View {
         .sheet(item: $builder) { model in
             NavigationStack {
                 RouteBuilderView(model: model) { built in
-                    Task { await app.buildRoute(built.track, plan: built.plan, replacing: built.editing) }
+                    Task { await app.buildRoute(built, replacing: built.editing) }
                 }
                 .task { await model.reopen(in: CGSize(width: 780, height: 700)) }
             }
@@ -80,7 +80,7 @@ struct ImportedRoutesSection: View {
     private func openBuilder() { builder = RouteBuilderModel(store: store, search: app.placeSearch) }
 
     /// Reopens a drawn route's points in the builder; building it replaces the route.
-    private func openEditor(_ route: Route, plan: DrawnRoute.Plan) {
+    private func openEditor(_ route: Route, plan: RoutePlan) {
         builder = RouteBuilderModel(store: store, search: app.placeSearch, editing: route, plan: plan)
     }
 
@@ -95,7 +95,7 @@ struct ImportedRoutesSection: View {
         model.frame(in: CGSize(width: 780, height: 700))
         guard launch.build, model.canBuild else { return }
         builder = nil
-        await app.buildRoute(model.track, plan: model.plan, rideWhenBuilt: true)
+        await app.buildRoute(model, rideWhenBuilt: true)
     }
 }
 
@@ -175,7 +175,7 @@ struct ImportedRouteCard: View {
 /// Required by OpenMapTiles' and OpenStreetMap's licences, and credited to the terrain tiles' sources.
 struct ImportedRouteAttribution: View {
     var body: some View {
-        Text(MapTileSource.attribution.joined(separator: ". "))
+        Text(EngineImports.attribution.joined(separator: ". "))
             .font(.caption2)
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -202,7 +202,7 @@ struct ImportedRouteAttribution: View {
 
 #Preview("Your routes, importing") {
     VStack {
-        ImportProgressCard(importing: .init(name: "Col du Tourmalet", progress: .init(phase: .terrain, fraction: 0.62))) {}
+        ImportProgressCard(importing: .init(name: "Col du Tourmalet", progress: .init(title: "Downloading the terrain", fraction: 0.62))) {}
         ImportProgressCard(importing: .init(name: "Mur de Huy")) {}
     }
     .padding()
@@ -210,7 +210,8 @@ struct ImportedRouteAttribution: View {
 }
 
 #Preview("Your routes, import failed") {
-    Banner(symbol: "exclamationmark.triangle", message: IslandBuildError.offline.errorDescription ?? "", tone: .negative, onDismiss: {})
+    Banner(symbol: "exclamationmark.triangle", message: "Couldn't download the map for this route. Check your connection and try again.",
+           tone: .negative, onDismiss: {})
         .padding()
         .frame(width: 520)
 }

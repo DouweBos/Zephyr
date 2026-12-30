@@ -3,7 +3,7 @@ import Testing
 @testable import Zephyr
 import ZephyrKit
 
-/// The store over ZephyrKit's recorded Mur de Huy tiles, in a world of its own so other tests keep Aeolia's.
+/// The store over the recorded Mur de Huy tiles, built by the ride engine; moored only in a log, so other tests keep Aeolia's world.
 @MainActor
 struct ImportedRouteStoreTests {
     static let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -14,8 +14,7 @@ struct ImportedRouteStoreTests {
     private func store(moored: MooredLog? = nil) -> ImportedRouteStore {
         let moored = moored ?? MooredLog()
         return ImportedRouteStore(directory: folder.appendingPathComponent("Routes"), tileCache: nil, transport: RecordedTiles(),
-                                  moor: { moored.ids = $0.map(\.id) },
-                                  routes: { ImportedRoutes.all(in: WorldMap(imported: $0)) })
+                                  moor: { moored.ids = $0.map(\.id) })
     }
 
     @Test func anImportedRouteIsRideableAndKeptBetweenLaunches() async throws {
@@ -36,6 +35,18 @@ struct ImportedRouteStoreTests {
         #expect(second.routes.map(\.id) == [route.id])
     }
 
+    @Test func todaysWorkoutCanBeMatchedToAnImportedRoute() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let imported = try #require(await store().importGPX(from: Self.fixtures.appendingPathComponent("out-and-back.gpx")))
+        let flat = try #require(EngineRoutes.route(id: "polder-ring"))
+        let physics = RidePhysics(riderKg: 75)
+        let hard = try #require(WorkoutLibrary.templates(in: .threshold).first)
+        let easy = try #require(WorkoutLibrary.templates(in: .recovery).first)
+        // Hard intervals go up the Mur rather than round the polders; an easy spin stays on the flat.
+        #expect(RouteWorkout.best(for: hard, ftp: 250, physics: physics, routes: [flat, imported])?.route.id == imported.id)
+        #expect(RouteWorkout.best(for: easy, ftp: 250, physics: physics, routes: [flat, imported])?.route.id == flat.id)
+    }
+
     @Test func aFileThatCantBeImportedSaysWhyAndAddsNothing() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -43,7 +54,7 @@ struct ImportedRouteStoreTests {
         try Data("not a route".utf8).write(to: file)
         let store = store()
         #expect(await store.importGPX(from: file) == nil)
-        #expect(store.errorMessage == GPXError.unreadable.errorDescription)
+        #expect(store.errorMessage == "That file isn't a GPX track or route Zephyr can read.")
         #expect(store.routes.isEmpty && store.importing == nil)
     }
 

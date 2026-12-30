@@ -1,8 +1,8 @@
 // Ride/RouteBuilderTiles.swift
 // Zephyr
 //
-// The route builder map's painted tiles: fetched through the router only as the map shows them, the tiles the
-// view currently wants first, painted off the main actor and the last few dozen kept.
+// The route builder map's painted tiles: asked of the engine's builder only as the map shows them, the tiles the view
+// currently wants first, painted off the main actor and the last few dozen kept.
 
 import CoreGraphics
 import Foundation
@@ -23,20 +23,22 @@ final class RouteBuilderTiles {
     private(set) var isOverBudget = false
     /// Set when a tile couldn't download, for the builder to say the map needs a connection.
     private(set) var isOffline = false
+    /// The engine's sentence for the budget or the failed download.
+    private(set) var message: String?
     @ObservationIgnored private(set) var painted: [MapTile: Painted] = [:]
     @ObservationIgnored private var wanted: [MapTile] = []
     @ObservationIgnored private var inFlight: Set<MapTile> = []
     @ObservationIgnored private var failed: Set<MapTile> = []
     @ObservationIgnored private var used: [MapTile] = []
-    @ObservationIgnored private let router: RoadRouter
+    @ObservationIgnored private let builder: EngineRouteBuilder
 
     /// About 80 MB of 512-pixel tiles.
     static let kept = 80
-    /// Tiles painting at once; the router holds the network to four.
+    /// Tiles asked for at once.
     static let parallel = 4
 
-    init(router: RoadRouter) {
-        self.router = router
+    init(builder: EngineRouteBuilder) {
+        self.builder = builder
     }
 
     /// The tile if it's painted; otherwise it's wanted next, replacing what an earlier view wanted.
@@ -63,20 +65,24 @@ final class RouteBuilderTiles {
         while inFlight.count < Self.parallel, let next = wanted.first(where: { !inFlight.contains($0) }) {
             wanted.removeAll { $0 == next }
             inFlight.insert(next)
-            let router = router, palette = RouteBuilderMapPainter.Palette()
+            let builder = builder, palette = RouteBuilderMapPainter.Palette()
             Task {
                 do {
-                    let tile = try await router.mapTile(next)
+                    let tile = try await builder.mapTile(next)
                     let result = await Task.detached(priority: .userInitiated) {
-                        RouteBuilderMapPainter.paint(tile, zoom: next.z, palette: palette)
+                        RouteBuilderMapPainter.paint(tile, palette: palette)
                     }.value
                     self.isOffline = false
                     self.store(next, result.image.map { Painted(image: $0, places: result.places) })
-                } catch RouteBuildError.tooManyTiles {
+                } catch let error as EngineImportError where error.kind == "tooManyTiles" {
                     self.isOverBudget = true
+                    self.message = error.message
                     self.store(next, nil)
                 } catch {
-                    if !(error is CancellationError) { self.isOffline = true }
+                    if !(error is CancellationError) && (error as? EngineImportError)?.isCancelled != true {
+                        self.isOffline = true
+                        self.message = error.localizedDescription
+                    }
                     self.store(next, nil)
                 }
             }

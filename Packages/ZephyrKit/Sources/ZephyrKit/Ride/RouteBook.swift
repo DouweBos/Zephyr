@@ -5,6 +5,7 @@ import Synchronization
 /// climbs. The app installs the engine's list once; events, achievements and the companion read it from here.
 nonisolated public enum RouteBook {
   private static let state = Mutex<(load: (@Sendable () -> [Route])?, routes: [Route]?)>((nil, nil))
+  private static let imported = Mutex<[Route]>([])
 
   /// Where the library comes from; read the first time it's asked for, again after the next install.
   public static func install(_ load: @escaping @Sendable () -> [Route]) {
@@ -28,8 +29,11 @@ nonisolated public enum RouteBook {
   public static var aeolia: [Route] { all.filter { $0.style != .classic } }
   public static var classics: [Route] { all.filter { $0.style == .classic } }
 
-  /// Every route there is to ride: the library's and the imported routes.
-  public static var rideable: [Route] { all + ImportedRoutes.all() }
+  /// The rider's imported routes as the engine built them, each time their islands change.
+  public static func installImported(_ routes: [Route]) { imported.withLock { $0 = routes } }
 
-  public static func route(id: String) -> Route? { all.first { $0.id == id } ?? ImportedRoutes.all().first { $0.id == id } }
+  /// Every route there is to ride: the library's and the imported routes.
+  public static var rideable: [Route] { all + imported.withLock { $0 } }
+
+  public static func route(id: String) -> Route? { all.first { $0.id == id } ?? imported.withLock { $0 }.first { $0.id == id } }
 }

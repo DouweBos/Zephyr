@@ -53,45 +53,45 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a GPX loop of route points without heights, when it's read, then its name, points and loop are kept and it has no heights. test `GPXImportTests.swift#aLoopReadsItsRoutePointsAndName`
-- [Engine] Given a GPX track with heights, when it's respaced, then a point lies every 10 m along the way and the heights are smoothed. test `GPXImportTests.swift#aTrackReadsItsHeightsAndSmoothsThemEveryTenMetres`
-- [Engine] Given a file that isn't a route, or a route under 500 m, when it's imported, then it's refused with a sentence saying why. test `GPXImportTests.swift#filesThatArentRoutesAreRefused`
-- [Engine] Given an OpenFreeMap tile, when it's decoded, then its roads, buildings, places and land cover come out with their classes and geometry. test `GPXImportTests.swift#vectorTilesDecodeTheirRoadsBuildingsAndCover`
-- [Engine] Given a Terrarium tile, when it's decoded, then it reads the real heights of the ground. test `GPXImportTests.swift#terrainTilesDecodeToHeights`
-- [Engine] Given an imported route, when its island is built, then the road lies inside valid ground at its own height. test `IslandBuilderTests.swift#theIslandHasValidGroundRoundItsRoad`
-- [Engine] Given a jittery GPS track, when it's snapped, then the road lies on the map's roads and carries their class. test `IslandBuilderTests.swift#theRoadSnapsToTheMappedRoadsAndCarriesTheirClass`
-- [Engine] Given an out-and-back and a loop, when they're built, then the out-and-back keeps its way out only and the loop stays a loop. test `IslandBuilderTests.swift#anOutAndBackKeepsItsWayOutAndALoopStaysALoop`
-- [Engine] Given heights off by a constant with a spike, when they're corrected, then the road follows the terrain within 15 m. test `IslandBuilderTests.swift#theFilesHeightsAreLevelledOntoTheTerrain`
-- [Engine] Given an imported road, when its climbs are found, then the Mur de Huy is one climb of 700 m or more at 8–13%, and a gentle road has none. test `IslandBuilderTests.swift#climbsAreFoundByGradient`
-- [Engine] Given tiles already downloaded, when a route is built again, then only the tile index is fetched and the island is the same. test `IslandBuilderTests.swift#tilesAreDownloadedOnceAndKept`
-- [Engine] Given a built island, when its file is read back, then it's the same climb. test `IslandBuilderTests.swift#theIslandFileReadsBackAsTheSameClimb`
-- [Engine] Given a build, when it runs, then its progress goes from the map to the terrain to a finished island. test `IslandBuilderTests.swift#progressRunsFromTheMapToAFinishedIsland`
-- [Engine] Given two tiles' roads, when they're joined, then each road cut at their edge meets its other half (within half a metre once cut exactly), and roads ending against another's side join it. test `RoadRouterTests.swift#roadsJoinAcrossTileEdgesWithinTwoMetres`
-- [Engine] Given two points in different tiles, when they're routed, then the way lies on the mapped roads, crosses the tiles' edges and is less than twice the straight line. test `RoadRouterTests.swift#theRouteFollowsTheMappedRoadsAcrossTiles`
-- [Engine] Given a main road and a slightly longer lane, or a motorway shortcut, when routed, then the lane is ridden and the motorway, footpaths and roads closed to bikes never are. test `RoadRouterTests.swift#quietRoadsArePreferredAndMotorwaysAndFootpathsAreNotRidden`
-- [Engine] Given a clicked point, when it's placed, then it moves onto the nearest road within 500 m, and with no road near it's refused with a sentence saying why. test `RoadRouterTests.swift#aClickedPointMovesOntoTheNearestRoad`
-- [Engine] Given two points too far apart, when routed, then the rider is asked for a point in between and nothing is downloaded. test `RoadRouterTests.swift#pointsTooFarApartAskForOneInBetween`
-- [Engine] Given the builder's routing and map, when they download, then no more than four requests are in flight, with the generic client name, and the session stops at 3,000 distinct tiles. test `RoadRouterTests.swift#downloadsStayWithinFourAtATimeAndTheSessionsTileLimit`
-- [Engine] Given the route search's open set, when it's drawn from, then the cheapest comes first. test `RoadRouterTests.swift#theOpenSetPopsCheapestFirst`
-- [Engine] Given a drawn route, when points are added, undone or cleared and the loop closed, then its line, lap distance and climbing follow. test `RoadRouterTests.swift#undoClearAndTheLoopShapeTheDrawnLine`
-- [Engine] Given a drawn loop whose second and fourth points snapped up side roads, when its legs are joined, then the line turns at those junctions instead of riding up and back, never runs over itself and still closes. test `BuiltLoopTests.swift#aPointUpASideRoadIsPassedAtItsJunctionRatherThanRiddenThereAndBack`
-- [Engine] Given an 18 km loop drawn in the builder round Huy, when its island is built and ridden, then it's one closed road, as long as the builder said within 3%, with no gap, no turn back on itself and no grade over 20% in any 100 m. test `BuiltLoopTests.swift#aLoopFromTheBuilderStaysOneClosedFullLengthRideableRoad`
-- [Engine] Given a loop drawn round Huy and left unnamed, when it's built, then it's named "Huy loop" from Huy and its climbs after the places at their tops ("Côte de Ronheuville", "Côte de Barse"), kept in its file. test `BuiltLoopTests.swift#theRouteAndItsClimbsAreNamedFromTheMap`
-- [Engine] Given a climb's top, when it's named, then a peak or pass within 600 m names it, else the nearest place within 2.5 km as a côte, a name already taken is numbered and nothing far off names it. test `ClimbNamesTests.swift#aClimbIsNamedAfterThePeakAtItsTopElseThePlaceItClimbsTo`
-- [Engine] Given a place with a French article, when it names a côte, then the article folds in ("Côte du Tilleul", "Côte de la Sarte", "Côte des Forges", "Côte d'Ahin"). test `ClimbNamesTests.swift#theFrenchArticleFoldsIntoThePlacesName`
-- [Engine] Given a route with no name, when it's named, then it's the start town, "loop" after it for a loop, or "Drawn route" with no town near. test `ClimbNamesTests.swift#aRouteIsNamedAfterTheTownItStartsFrom`
-- [Engine] Given a drawn route, when a point moves, then the legs either side move with it, and a loop's way back is worked out again when its first point moves. test `DrawnRouteEditingTests.swift#movingAPointTakesTheLegsEitherSideWithIt`
-- [Engine] Given a drawn route, when a point is inserted on a leg or a loop's way back, then the leg splits there and the line runs through it. test `DrawnRouteEditingTests.swift#aPointInsertedOnALegSplitsIt`
-- [Engine] Given a drawn route, when a point is taken out, then its neighbours are joined, and a loop's first point going works its way back out again. test `DrawnRouteEditingTests.swift#removingAPointJoinsItsNeighbours`
-- [Engine] Given a drawn route built into its island, when its file is read back, then its points, shape and typed name are there, and a GPX file's island has none. test `DrawnRouteEditingTests.swift#aDrawnRoutesPointsAreKeptWithItsIsland`
-- [Engine] Given a drawn route, when it's built, then its profile comes from the terrain and its island from the same build as a GPX file: out and back by default, a loop when closed. test `RoadRouterTests.swift#aDrawnRouteBuildsItsIslandThroughTheImportPath`
-- [Engine] Given imported routes, when the world is built, then each island lies in its own sea south of everything else, no bridge reaching it, its road out of the water on its own ground. test `ImportedRouteTests.swift#importedIslandsAreMooredClearOfEverythingElse`
-- [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `ImportedRouteTests.swift#aLoopRidesRoundAndAnOutAndBackRidesThereAndBack`
-- [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
-- [Engine] Given an imported climb, when the world's landmarks are placed, then its arches stand on its island. test `ImportedRouteTests.swift#theImportedClimbGetsItsLandmarks`
-- [Engine] Given a route whose country is known, when its climbs are named, then they're named in the local language (a Dutch "…berg", an Italian "Salita di …"). test `ClimbNamesTests.swift#climbsAreNamedInTheLocalLanguage` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a GPX loop of route points without heights, when it's read, then its name, points and loop are kept and it has no heights. test `gpx_import.rs#a_loop_reads_its_route_points_and_name`
+- [Engine] Given a GPX track with heights, when it's respaced, then a point lies every 10 m along the way and the heights are smoothed. test `gpx_import.rs#a_track_reads_its_heights_and_smooths_them_every_ten_metres`
+- [Engine] Given a file that isn't a route, or a route under 500 m, when it's imported, then it's refused with a sentence saying why. test `gpx_import.rs#files_that_arent_routes_are_refused`
+- [Engine] Given an OpenFreeMap tile, when it's decoded, then its roads, buildings, places and land cover come out with their classes and geometry. test `gpx_import.rs#vector_tiles_decode_their_roads_buildings_and_cover`
+- [Engine] Given a Terrarium tile, when it's decoded, then it reads the real heights of the ground. test `gpx_import.rs#terrain_tiles_decode_to_heights`
+- [Engine] Given an imported route, when its island is built, then the road lies inside valid ground at its own height. test `island_builder.rs#the_island_has_valid_ground_round_its_road`
+- [Engine] Given a jittery GPS track, when it's snapped, then the road lies on the map's roads and carries their class. test `island_builder.rs#the_road_snaps_to_the_mapped_roads_and_carries_their_class`
+- [Engine] Given an out-and-back and a loop, when they're built, then the out-and-back keeps its way out only and the loop stays a loop. test `island_builder.rs#an_out_and_back_keeps_its_way_out_and_a_loop_stays_a_loop`
+- [Engine] Given heights off by a constant with a spike, when they're corrected, then the road follows the terrain within 15 m. test `island_builder.rs#the_files_heights_are_levelled_onto_the_terrain`
+- [Engine] Given an imported road, when its climbs are found, then the Mur de Huy is one climb of 700 m or more at 8–13%, and a gentle road has none. test `island_builder.rs#climbs_are_found_by_gradient`
+- [Engine] Given tiles already downloaded, when a route is built again, then only the tile index is fetched and the island is the same. test `island_builder.rs#tiles_are_downloaded_once_and_kept`
+- [Engine] Given a built island, when its file is read back, then it's the same climb. test `island_builder.rs#the_island_file_reads_back_as_the_same_climb`
+- [Engine] Given a build, when it runs, then its progress goes from the map to the terrain to a finished island. test `island_builder.rs#progress_runs_from_the_map_to_a_finished_island`
+- [Engine] Given two tiles' roads, when they're joined, then each road cut at their edge meets its other half (within half a metre once cut exactly), and roads ending against another's side join it. test `road_router.rs#roads_join_across_tile_edges_within_two_metres`
+- [Engine] Given two points in different tiles, when they're routed, then the way lies on the mapped roads, crosses the tiles' edges and is less than twice the straight line. test `road_router.rs#the_route_follows_the_mapped_roads_across_tiles`
+- [Engine] Given a main road and a slightly longer lane, or a motorway shortcut, when routed, then the lane is ridden and the motorway, footpaths and roads closed to bikes never are. test `road_router.rs#quiet_roads_are_preferred_and_motorways_and_footpaths_are_not_ridden`
+- [Engine] Given a clicked point, when it's placed, then it moves onto the nearest road within 500 m, and with no road near it's refused with a sentence saying why. test `road_router.rs#a_clicked_point_moves_onto_the_nearest_road`
+- [Engine] Given two points too far apart, when routed, then the rider is asked for a point in between and nothing is downloaded. test `road_router.rs#points_too_far_apart_ask_for_one_in_between`
+- [Engine] Given the builder's routing and map, when they download, then no more than four requests are in flight, with the generic client name, and the session stops at 3,000 distinct tiles. test `road_router.rs#downloads_stay_within_four_at_a_time_and_the_sessions_tile_limit`
+- [Engine] Given the route search's open set, when it's drawn from, then the cheapest comes first. test `road_router.rs#the_open_set_pops_cheapest_first`
+- [Engine] Given a drawn route, when points are added, undone or cleared and the loop closed, then its line, lap distance and climbing follow. test `road_router.rs#undo_clear_and_the_loop_shape_the_drawn_line`
+- [Engine] Given a drawn loop whose second and fourth points snapped up side roads, when its legs are joined, then the line turns at those junctions instead of riding up and back, never runs over itself and still closes. test `built_loop.rs#a_point_up_a_side_road_is_passed_at_its_junction_rather_than_ridden_there_and_back`
+- [Engine] Given an 18 km loop drawn in the builder round Huy, when its island is built and ridden, then it's one closed road, as long as the builder said within 3%, with no gap, no turn back on itself and no grade over 20% in any 100 m. test `built_loop.rs#a_loop_from_the_builder_stays_one_closed_full_length_rideable_road`
+- [Engine] Given a loop drawn round Huy and left unnamed, when it's built, then it's named "Huy loop" from Huy and its climbs after the places at their tops ("Côte de Ronheuville", "Côte de Barse"), kept in its file. test `built_loop.rs#the_route_and_its_climbs_are_named_from_the_map`
+- [Engine] Given a climb's top, when it's named, then a peak or pass within 600 m names it, else the nearest place within 2.5 km as a côte, a name already taken is numbered and nothing far off names it. test `climb_names.rs#a_climb_is_named_after_the_peak_at_its_top_else_the_place_it_climbs_to`
+- [Engine] Given a place with a French article, when it names a côte, then the article folds in ("Côte du Tilleul", "Côte de la Sarte", "Côte des Forges", "Côte d'Ahin"). test `climb_names.rs#the_french_article_folds_into_the_places_name`
+- [Engine] Given a route with no name, when it's named, then it's the start town, "loop" after it for a loop, or "Drawn route" with no town near. test `climb_names.rs#a_route_is_named_after_the_town_it_starts_from`
+- [Engine] Given a drawn route, when a point moves, then the legs either side move with it, and a loop's way back is worked out again when its first point moves. test `drawn_route_editing.rs#moving_a_point_takes_the_legs_either_side_with_it`
+- [Engine] Given a drawn route, when a point is inserted on a leg or a loop's way back, then the leg splits there and the line runs through it. test `drawn_route_editing.rs#a_point_inserted_on_a_leg_splits_it`
+- [Engine] Given a drawn route, when a point is taken out, then its neighbours are joined, and a loop's first point going works its way back out again. test `drawn_route_editing.rs#removing_a_point_joins_its_neighbours`
+- [Engine] Given a drawn route built into its island, when its file is read back, then its points, shape and typed name are there, and a GPX file's island has none. test `drawn_route_editing.rs#a_drawn_routes_points_are_kept_with_its_island`
+- [Engine] Given a drawn route, when it's built, then its profile comes from the terrain and its island from the same build as a GPX file: out and back by default, a loop when closed. test `road_router.rs#a_drawn_route_builds_its_island_through_the_import_path`
+- [Engine] Given imported routes, when the world is built, then each island lies in its own sea south of everything else, no bridge reaching it, its road out of the water on its own ground. test `imported_routes.rs#imported_islands_are_moored_clear_of_everything_else`
+- [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `imported_routes.rs#a_loop_rides_round_and_an_out_and_back_rides_there_and_back`
+- [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteStoreTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
+- [Engine] Given an imported climb, when the world's landmarks are placed, then its arches stand on its island. test `imported_routes.rs#the_imported_climb_gets_its_landmarks`
+- [Engine] Given a route whose country is known, when its climbs are named, then they're named in the local language (a Dutch "…berg", an Italian "Salita di …"). test `climb_names.rs#climbs_are_named_in_the_local_language` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given an imported route, when the rider signs in on another Mac, then it syncs there through the Worker. test `RouteSyncTests.swift#routesImportedOnOneMacSyncToAnother` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given tight hairpins, when terrain is fetched, then it's fetched at zoom 13 along the road for a finer profile. test `HairpinTerrainTests.swift#hairpinsTakeTheFinerTerrainAlongTheRoad` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given tight hairpins, when terrain is fetched, then it's fetched at zoom 13 along the road for a finer profile. test `hairpin_terrain.rs#hairpins_take_the_finer_terrain_along_the_road` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -120,24 +120,12 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone, in the ride engine (Rust) on the device since step 3 of the [ride engine](../composites/ride-engine.md) (2026-12-30), and stays on the device: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The app's `HTTPTransport` only carries the downloads the engine asks for.
 
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/GPXTrack.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/GeoFrame.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/VectorTile.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/TerrainTile.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/MapTileSource.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/MapFeatures.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/IslandBuilder+File.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/RoadGraph.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/RoadRouter.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/DrawnRoute.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/DrawnRoute+Spurs.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/ClimbNames.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/ClimbNames+Language.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/ClimbNames+Regions.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/Import/BinaryHeap.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/World/ImportedIslands.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/ImportedRoutes.swift`
+- `ride-engine/crates/world/src/import/` (GPX, geo frames, vector and terrain tiles, the tile source and its cache, map features, the island builder and its file, the road graph and router, drawn routes and their spurs, climb names)
+- `ride-engine/crates/world/src/route_library.rs` (imported routes)
+- `ride-engine/crates/world/src/segments.rs` (imported climbs)
+- `ride-engine/crates/ffi/src/imports.rs`, `ride-engine/crates/ffi/src/route_builder.rs`, `ride-engine/apple/include/ride_engine_imports.h`
+- `app/Zephyr/Zephyr/Ride/Engine/EngineImports.swift`, `app/Zephyr/Zephyr/Ride/Engine/EngineRouteBuilder.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/World/ImportedIslands.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/ImportedClimbs.swift` (the Swift world the minimap still paints from)
 - `Packages/ZephyrKit/Sources/ZephyrKit/Sync/RouteSync.swift`

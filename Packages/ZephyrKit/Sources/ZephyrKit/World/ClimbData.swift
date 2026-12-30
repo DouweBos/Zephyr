@@ -30,7 +30,7 @@ nonisolated public struct ClimbData: Sendable {
   public let road: [RoadSample]
   let ground: Grid<Float>
   let cover: Grid<UInt8>
-  /// Built on the device from a GPX file (`IslandBuilder`) rather than bundled.
+  /// Built on the device from a GPX file (the ride engine's import) rather than bundled.
   public let isImported: Bool
   /// An imported route that ends where it starts.
   public let isLoop: Bool
@@ -40,8 +40,6 @@ nonisolated public struct ClimbData: Sendable {
   public let origin: (lat: Double, lon: Double)?
   /// An imported route's climbs the map named, by their tops in metres along the road.
   public let climbNames: [(topM: Double, name: String)]
-  /// A route drawn in the route builder: its points and shape, to reopen it there.
-  public let plan: DrawnRoute.Plan?
 
   /// The bundled climb, or nil if it isn't bundled.
   public static func load(_ id: String) -> ClimbData? {
@@ -53,7 +51,7 @@ nonisolated public struct ClimbData: Sendable {
     return ClimbData(file)
   }
 
-  /// A climb file written by `IslandBuilder`, or nil if it can't be read.
+  /// A climb file written by the ride engine's import, or nil if it can't be read.
   public static func read(_ data: Data) -> ClimbData? {
     (try? JSONDecoder().decode(ClimbFile.self, from: data)).flatMap(ClimbData.init)
   }
@@ -72,10 +70,6 @@ nonisolated public struct ClimbData: Sendable {
     roadClass = file.roadClass.flatMap(RoadClass.init(rawValue:))
     origin = file.origin.map { ($0.lat, $0.lon) }
     climbNames = (file.climbs ?? []).map { ($0.top, $0.name) }
-    plan = file.drawn.map { d in
-      DrawnRoute.Plan(points: d.points.filter { $0.count == 2 }.map { RoadRouter.Point(lat: $0[0], lon: $0[1]) },
-                      shape: DrawnRoute.Shape(rawValue: d.shape) ?? .outAndBack, name: d.name)
-    }
     surfaces = file.surfaces.compactMap { s in
       RoadSurface.named(s.surface).map { SurfaceStretch(startM: s.start, endM: s.end, surface: $0) }
     }
@@ -159,7 +153,7 @@ extension RoadSurface {
   }
 }
 
-/// The JSON `make_climbs.py` writes, and `IslandBuilder` too for an imported route.
+/// The JSON `make_climbs.py` writes, and the ride engine's import too for an imported route.
 nonisolated struct ClimbFile: Codable, Sendable {
   struct Line: Codable, Sendable { let x: [Double], y: [Double], h: [Double] }
   struct HeightGrid: Codable, Sendable {

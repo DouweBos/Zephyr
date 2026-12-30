@@ -22,7 +22,7 @@ extension ZephyrRideSession {
     /// A ride rebuilt from its checkpoint, on its road with its workout and event, ready to resume or to save as ridden.
     static func resuming(_ checkpoint: RideCheckpoint, profile: AthleteProfile, trainer: any TrainerControlling,
                          history: SegmentHistory, world: WorldLoad, conditions: RideConditions? = nil) -> ZephyrRideSession? {
-        let freeRide = checkpoint.freeRide.map { FreeRide(traversals: $0) }
+        let freeRide = checkpoint.freeRide.flatMap { EngineFreeRide(traversals: $0) }
         let eventRoute = checkpoint.event.flatMap { EngineRoutes.route(id: $0.routeID) }
         guard let route = freeRide?.route ?? EngineRoutes.route(id: checkpoint.routeID) ?? eventRoute else { return nil }
         // Only a workout still under way is laid along the road again; one already dropped rides on free.

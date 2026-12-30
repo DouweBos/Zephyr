@@ -61,9 +61,9 @@ struct RouteBuilderView: View {
             if let message = model.errorMessage {
                 GlassToast(symbol: "exclamationmark.triangle", message: message, tone: .negative) { model.dismissError() }
             } else if model.tiles.isOverBudget {
-                GlassToast(symbol: "exclamationmark.triangle", message: RouteBuildError.tooManyTiles.errorDescription ?? "", tone: .caution)
+                GlassToast(symbol: "exclamationmark.triangle", message: model.tiles.message ?? "", tone: .caution)
             } else if model.tiles.isOffline {
-                GlassToast(symbol: "wifi.exclamationmark", message: IslandBuildError.offline.errorDescription ?? "", tone: .caution) {
+                GlassToast(symbol: "wifi.exclamationmark", message: model.tiles.message ?? "", tone: .caution) {
                     model.tiles.retry()
                 }
             } else if let message = model.searchMessage {
@@ -80,8 +80,8 @@ struct RouteBuilderView: View {
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Route name")
                 Picker("Shape", selection: Binding(get: { model.drawn.shape }, set: { model.setShape($0) })) {
-                    Text("Out and back").tag(DrawnRoute.Shape.outAndBack)
-                    Text("Loop").tag(DrawnRoute.Shape.loop)
+                    Text("Out and back").tag(RouteShape.outAndBack)
+                    Text("Loop").tag(RouteShape.loop)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()

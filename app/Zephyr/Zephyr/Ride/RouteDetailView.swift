@@ -44,7 +44,7 @@ struct RouteDetailView: View {
                         }
                     }
                     if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
-                    if ImportedRoutes.island(for: route) != nil { ImportedRouteAttribution() }
+                    if app.importedRoutes.isImported(route) { ImportedRouteAttribution() }
                     climbs(route)
                     if !route.segments.isEmpty {
                         RouteSegmentsCard(segments: route.segments, history: SegmentHistory(activities: app.training.activities))

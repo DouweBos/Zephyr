@@ -16,9 +16,9 @@ extension ImportedRouteStore: RouteSyncStore {
     }
 
     func takeRoute(_ json: Data, stamp: Double) async {
-        guard let built = ImportedClimb(json: json) else { return }
-        stamps.routes[built.climb.id] = stamp
-        stamps.tombstones[built.climb.id] = nil
+        guard let built = Island(file: json) else { return }
+        stamps.routes[built.id] = stamp
+        stamps.tombstones[built.id] = nil
         saveStamps()
         await take(built)
     }
@@ -54,7 +54,7 @@ extension ImportedRouteStore: RouteSyncStore {
     static let stampsFile = "routes.sync"
 
     /// The saved stamps; an island saved before sync kept any takes its file's date, so it goes up once.
-    static func savedStamps(in directory: URL?, climbs: [ClimbData]) -> Stamps {
+    static func savedStamps(in directory: URL?, climbs: [Island]) -> Stamps {
         guard let directory else { return Stamps() }
         var stamps = (try? Data(contentsOf: directory.appendingPathComponent(stampsFile)))
             .flatMap { try? JSONDecoder().decode(Stamps.self, from: $0) } ?? Stamps()

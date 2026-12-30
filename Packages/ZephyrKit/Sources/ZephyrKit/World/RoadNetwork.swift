@@ -7,6 +7,14 @@ nonisolated public struct Junction: Hashable, Sendable, Identifiable {
   public let x: Double
   public let y: Double
   public let elevationM: Double
+
+  public init(id: String, name: String, x: Double, y: Double, elevationM: Double) {
+    self.id = id
+    self.name = name
+    self.x = x
+    self.y = y
+    self.elevationM = elevationM
+  }
 }
 
 /// A point along a road's centre line.

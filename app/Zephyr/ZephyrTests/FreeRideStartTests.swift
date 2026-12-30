@@ -35,6 +35,7 @@ struct FreeRideStartTests {
         // Market Square, asked for, starts at the foot of Market Lane.
         app.startZephyrRide(route: AppSession.freeRideStart.route, fromMarketSquare: true)
         let market = try #require(app.zephyrRide)
-        #expect(market.distance == 0 && market.freeRide?.traversals == [FreeRideSpot.marketSquare().traversal])
+        let square = try #require(EngineFreeRide.marketSquare)
+        #expect(market.distance == 0 && market.freeRide?.traversals == [Traversal(road: square.road, forward: square.forward)])
     }
 }

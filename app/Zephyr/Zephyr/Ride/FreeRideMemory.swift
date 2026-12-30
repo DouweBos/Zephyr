@@ -5,7 +5,6 @@
 
 import Foundation
 import Observation
-import ZephyrKit
 
 @Observable
 @MainActor
@@ -25,8 +24,8 @@ final class FreeRideMemory {
         if let data = try? JSONEncoder().encode(spot) { defaults?.set(data, forKey: Self.key) }
     }
 
-    /// Where the next free ride starts: where the last ended, or Market Square when asked or when there's none yet.
-    func start(fromMarketSquare: Bool) -> FreeRideSpot {
-        fromMarketSquare ? .marketSquare() : last ?? .marketSquare()
+    /// Where the next free ride starts: where the last ended; nil is Market Square, when asked or when there's none yet.
+    func start(fromMarketSquare: Bool) -> FreeRideSpot? {
+        fromMarketSquare ? nil : last
     }
 }

@@ -228,15 +228,15 @@ enum AppConfig {
 
 /// The route builder's points and options from `-ZephyrBuildRoute`.
 struct RouteBuilderLaunch: Equatable {
-    let points: [RoadRouter.Point]
-    let shape: DrawnRoute.Shape
+    let points: [GeoPoint]
+    let shape: RouteShape
     let build: Bool
 
     init?(_ text: String) {
         let parts = text.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
         points = parts.compactMap { part in
             let ll = part.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
-            return ll.count == 2 ? RoadRouter.Point(lat: ll[0], lon: ll[1]) : nil
+            return ll.count == 2 ? GeoPoint(lat: ll[0], lon: ll[1]) : nil
         }
         shape = parts.contains("loop") ? .loop : .outAndBack
         build = parts.contains("build")

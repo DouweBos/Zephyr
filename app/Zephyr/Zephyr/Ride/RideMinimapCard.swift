@@ -18,7 +18,7 @@ struct RideMinimapCard: View {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom, pack: ride.packDistances,
                             rivals: ride.rivalDistances,
-                            placements: ride.workout?.placements ?? [], junction: ride.freeRide?.nextJunction(),
+                            placements: ride.workout?.placements ?? [], junction: ride.freeRide?.nextJunction,
                             turnRoad: Self.turnRoad(ride.freeRide))
             }
         }
@@ -26,10 +26,8 @@ struct RideMinimapCard: View {
     }
 
     /// The first 600 m of the road the chosen turn takes past the next junction.
-    static func turnRoad(_ freeRide: FreeRide?) -> [RoadSample] {
-        guard let freeRide, let last = freeRide.traversals.last else { return [] }
-        let world = WorldMap.aeolia
-        return Array(world.samples(world.next(after: last, turn: freeRide.turn)).prefix(60))
+    static func turnRoad(_ freeRide: EngineFreeRide?) -> [RoadSample] {
+        freeRide?.turnRoad ?? []
     }
 }
 

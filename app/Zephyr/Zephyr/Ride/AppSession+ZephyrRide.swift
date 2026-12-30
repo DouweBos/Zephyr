@@ -93,9 +93,9 @@ extension AppSession {
         // A workout target partner only rides a workout, a zone partner only a ride without one.
         let partner = zephyrRidePartner.flatMap { $0.isWorkoutTarget == (workout != nil) ? $0 : nil }
         // A free ride carries on where the last ended; a start given in metres (`-ZephyrRouteKm`) counts from Market Square.
-        let free = route.id == FreeRide.routeID
-            ? freeRideMemory.start(fromMarketSquare: fromMarketSquare || startM != nil).freeRide() : nil
-        let ride = ZephyrRideSession(route: route, freeRide: free?.ride,
+        let free = route.id == EngineFreeRide.routeID
+            ? EngineFreeRide(from: freeRideMemory.start(fromMarketSquare: fromMarketSquare || startM != nil)) : nil
+        let ride = ZephyrRideSession(route: route, freeRide: free,
                                      workout: workout, template: workout == nil ? nil : pending?.template,
                                      session: workout == nil ? nil : pending?.session, startM: startM ?? free?.startM,
                                      ftp: training.ftp,
@@ -124,7 +124,7 @@ extension AppSession {
             if let ride { self?.rideStarted(kind: ride.telemetryKind, planned: ride.isPlanned) }
         }
         ride.onFinish = { [weak self, weak ride] activity, fit in
-            if let ride, let free = ride.freeRide { self?.freeRideMemory.remember(free.spot(at: ride.distance)) }
+            if let ride, let spot = ride.freeRide?.spot(at: ride.distance) { self?.freeRideMemory.remember(spot) }
             self?.finishRide(activity, fit: fit)
         }
         ride.onCheckpoint = { [weak self] checkpoint in
@@ -210,7 +210,10 @@ extension AppSession {
     }
 
     /// Market Square's free ride; its route's id is what starts a free ride, wherever the last one ended.
-    static var freeRideStart: FreeRide { FreeRideSpot.marketSquare().freeRide().ride }
+    static var freeRideStart: EngineFreeRide {
+        guard let ride = EngineFreeRide() else { fatalError("The ride engine has no world for a free ride") }
+        return ride
+    }
 
     /// A route's badge, only when signed in: signed out, whatever history is on the Mac isn't the rider's to show.
     func routeBadge(for routeID: String) -> RouteBadge? {

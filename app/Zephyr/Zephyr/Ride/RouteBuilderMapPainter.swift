@@ -1,13 +1,12 @@
 // Ride/RouteBuilderMapPainter.swift
 // Zephyr
 //
-// Paints one of OpenFreeMap's vector tiles for the route builder's map in the world's paints: land, fields and
-// woods, towns, water, then the roads by class (cycleways in the cycle lane's red, motorways, which aren't ridden,
-// in asphalt grey), off the main actor. Place names are drawn over the tiles by the map, so they stay upright and sharp.
+// Paints one of the route builder's map tiles in the world's paints, off the main actor: the engine says what each
+// shape is (land, fields and woods, towns, water, the roads by class) and this only colours it. Place names are drawn
+// over the tiles by the map, so they stay upright and sharp.
 
 import CoreGraphics
 import SwiftUI
-import ZephyrKit
 
 /// A town or village's name on the builder's map, where it falls in its tile.
 struct MapPlace: Sendable, Equatable {
@@ -45,114 +44,74 @@ enum RouteBuilderMapPainter {
         }
     }
 
-    /// The tile's picture and its places.
-    nonisolated static func paint(_ tile: VectorTile?, zoom: Int, palette: Palette) -> (image: CGImage?, places: [MapPlace]) {
+    /// The tile's picture and its places, from the engine's tile ready to paint (ride_builder_map_tile).
+    nonisolated static func paint(_ json: Data, palette: Palette) -> (image: CGImage?, places: [MapPlace]) {
         let size = pixels
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+        guard let tile = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any],
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: space,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (nil, []) }
         // The tile's grid runs y down.
         ctx.translateBy(x: 0, y: CGFloat(size))
         ctx.scaleBy(x: 1, y: -1)
         // A tile the server doesn't have is open sea.
-        ctx.setFillColor(tile == nil ? palette.water : palette.land)
+        let sea = tile["sea"] as? Bool ?? true
+        ctx.setFillColor(sea ? palette.water : palette.land)
         ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
-        guard let tile else { return (ctx.makeImage(), []) }
-        fill(tile["landcover"], ctx) { landcover($0, palette) }
-        fill(tile["park"], ctx) { _ in palette.park }
-        fill(tile["landuse"], ctx) { cls in
-            ["residential", "commercial", "industrial", "retail", "suburb", "quarter", "neighbourhood", "village"].contains(cls)
-                ? palette.town : nil
-        }
-        fill(tile["water"], ctx) { _ in palette.water }
-        stroke(tile["waterway"], ctx, zoom: zoom) { LineStyle(color: palette.water, width: $0 == "river" ? 2.5 : 1) }
-        if zoom >= 14 { fill(tile["building"], ctx) { _ in palette.building } }
-        stroke(tile["transportation"], ctx, zoom: zoom) { road($0, palette) }
-        return (ctx.makeImage(), places(tile["place"], zoom: zoom))
-    }
-
-    nonisolated struct LineStyle {
-        let color: CGColor
-        /// Points at zoom 14.
-        let width: Double
-        var dashed = false
-    }
-
-    nonisolated private static func landcover(_ cls: String, _ palette: Palette) -> CGColor? {
-        switch cls {
-        case "wood", "forest": palette.wood
-        case "farmland": palette.field
-        case "grass", "meadow": palette.land
-        case "wetland": palette.wetland
-        case "rock": palette.rock
-        case "sand", "beach": palette.sand
-        case "ice", "glacier": palette.snow
-        default: nil
-        }
-    }
-
-    nonisolated private static func road(_ cls: String, _ palette: Palette) -> LineStyle? {
-        switch cls {
-        case "motorway": LineStyle(color: palette.motorway, width: 3.5)
-        case "trunk", "primary": LineStyle(color: palette.road, width: 3)
-        case "secondary": LineStyle(color: palette.road, width: 2.6)
-        case "tertiary": LineStyle(color: palette.road, width: 2.2)
-        case "minor": LineStyle(color: palette.road, width: 1.6)
-        case "service", "track": LineStyle(color: palette.road, width: 1, dashed: cls == "track")
-        case "path": LineStyle(color: palette.cycleway, width: 1, dashed: true)
-        default: nil
-        }
-    }
-
-    nonisolated private static func scale(_ layer: VectorTile.Layer) -> Double { Double(pixels) / layer.extent }
-
-    nonisolated private static func fill(_ layer: VectorTile.Layer?, _ ctx: CGContext, color: (String) -> CGColor?) {
-        guard let layer else { return }
-        let s = scale(layer)
-        for f in layer.features where f.kind == .polygon {
-            guard let c = color(f.string("class") ?? "") else { continue }
-            let path = CGMutablePath()
-            for ring in f.geometry where ring.count > 2 {
-                path.addLines(between: ring.map { CGPoint(x: $0.x * s, y: $0.y * s) })
-                path.closeSubpath()
-            }
-            ctx.addPath(path)
-            ctx.setFillColor(c)
-            ctx.fillPath(using: .evenOdd)
-        }
-    }
-
-    /// Lines, `width` in points at zoom 14 and thinner further out.
-    nonisolated private static func stroke(_ layer: VectorTile.Layer?, _ ctx: CGContext, zoom: Int,
-                                           style: (String) -> LineStyle?) {
-        guard let layer else { return }
-        let s = scale(layer), thin = min(1, max(0.4, pow(1.4, Double(zoom - 14))))
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
-        for f in layer.features where f.kind == .line {
-            let cls = f.string("class") ?? ""
-            guard let line = style(cls) else { continue }
-            // Paths only where bikes ride them, as the router does.
-            if cls == "path", f.string("subclass") != "cycleway", !["yes", "designated"].contains(f.string("bicycle") ?? "") { continue }
+        let s = Double(size), zoom = tile["zoom"] as? Int ?? 14
+        let thin = min(1, max(0.4, pow(1.4, Double(zoom - 14))))
+        func path(_ runs: [[Double]], closed: Bool) -> CGMutablePath {
             let path = CGMutablePath()
-            for run in f.geometry where run.count > 1 { path.addLines(between: run.map { CGPoint(x: $0.x * s, y: $0.y * s) }) }
-            ctx.addPath(path)
-            ctx.setStrokeColor(line.color)
-            ctx.setLineWidth(line.width * thin * 2)
-            ctx.setLineDash(phase: 0, lengths: line.dashed ? [4, 4] : [])
-            ctx.strokePath()
+            for flat in runs {
+                let points = stride(from: 0, to: flat.count - 1, by: 2).map { CGPoint(x: flat[$0] * s, y: flat[$0 + 1] * s) }
+                path.addLines(between: points)
+                if closed { path.closeSubpath() }
+            }
+            return path
         }
+        for shape in tile["shapes"] as? [[String: Any]] ?? [] {
+            if let paint = shape["fill"] as? String, let color = palette.color(paint) {
+                ctx.addPath(path(shape["rings"] as? [[Double]] ?? [], closed: true))
+                ctx.setFillColor(color)
+                ctx.fillPath(using: .evenOdd)
+            } else if let paint = shape["line"] as? String, let color = palette.color(paint) {
+                ctx.addPath(path(shape["runs"] as? [[Double]] ?? [], closed: false))
+                ctx.setStrokeColor(color)
+                ctx.setLineWidth((shape["width"] as? Double ?? 1) * thin * 2)
+                ctx.setLineDash(phase: 0, lengths: shape["dashed"] as? Bool == true ? [4, 4] : [])
+                ctx.strokePath()
+            }
+        }
+        let places = (tile["places"] as? [[String: Any]] ?? []).compactMap { p -> MapPlace? in
+            guard let name = p["name"] as? String, let rank = p["rank"] as? Int, let u = p["u"] as? Double, let v = p["v"] as? Double
+            else { return nil }
+            return MapPlace(name: name, rank: rank, u: u, v: v)
+        }
+        return (ctx.makeImage(), places)
     }
+}
 
-    nonisolated private static func places(_ layer: VectorTile.Layer?, zoom: Int) -> [MapPlace] {
-        guard let layer else { return [] }
-        let ranks = ["city": 0, "town": 1, "village": 2, "suburb": 3, "hamlet": 3]
-        // Villages from zoom 11, hamlets and suburbs from 13, so the map isn't buried in names.
-        let deepest = zoom >= 13 ? 3 : zoom >= 11 ? 2 : zoom >= 8 ? 1 : 0
-        return layer.features.compactMap { f in
-            guard f.kind == .point, let name = f.string("name"), let rank = ranks[f.string("class") ?? ""], rank <= deepest,
-                  let p = f.geometry.first?.first, (0...layer.extent).contains(p.x), (0...layer.extent).contains(p.y) else { return nil }
-            return MapPlace(name: name, rank: rank, u: p.x / layer.extent, v: p.y / layer.extent)
+extension RouteBuilderMapPainter.Palette {
+    /// The engine's paint names in the world's colours.
+    nonisolated func color(_ paint: String) -> CGColor? {
+        switch paint {
+        case "land": land
+        case "field": field
+        case "wood": wood
+        case "park": park
+        case "rock": rock
+        case "sand": sand
+        case "snow": snow
+        case "water": water
+        case "wetland": wetland
+        case "town": town
+        case "building": building
+        case "road": road
+        case "motorway": motorway
+        case "cycleway": cycleway
+        default: nil
         }
     }
 }

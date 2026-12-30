@@ -3,7 +3,8 @@
 //
 // The route builder: the rider's points routed along the roads one after another, moved, inserted and taken out, the
 // loop closed or left out and back, the name, the live distance, climbing and profile, and where the map looks.
-// Build island hands the track and its points to the imported routes' build; Edit route reopens them here.
+// The drawing, its routing and heights are the engine's (EngineRouteBuilder); Build island hands it to the imported
+// routes' build, and Edit route reopens its points here.
 
 import CoreGraphics
 import Foundation
@@ -13,11 +14,13 @@ import ZephyrKit
 @MainActor
 @Observable
 final class RouteBuilderModel {
-    private(set) var drawn = DrawnRoute()
+    private(set) var drawn = DrawnState()
     private(set) var name = ""
     private(set) var camera: MapCamera
-    /// The drawn line's heights every 10 m, and it as a route for the profile; empty until the terrain is in.
+    /// The drawn line's heights every 10 m, its climbing over a lap, and it as a route for the profile; empty until the
+    /// terrain is in.
     private(set) var heights: [Double] = []
+    private(set) var lapGainM: Double?
     private(set) var profile: Route?
     /// Legs still being routed, so clicks made meanwhile queue rather than vanish.
     private(set) var pendingLegs = 0
@@ -29,39 +32,35 @@ final class RouteBuilderModel {
     let editing: String?
 
     let tiles: RouteBuilderTiles
-    @ObservationIgnored private let router: RoadRouter
+    /// The engine's drawing, which Build island builds.
+    @ObservationIgnored let engine: EngineRouteBuilder
     @ObservationIgnored private let search: any PlaceSearching
     @ObservationIgnored private var queue: Task<Void, Never>?
     @ObservationIgnored private var heightsJob: Task<Void, Never>?
 
-    init(router: RoadRouter, search: any PlaceSearching, center: RoadRouter.Point?, editing: String? = nil) {
-        self.router = router
+    init(engine: EngineRouteBuilder, search: any PlaceSearching, center: GeoPoint?, editing: String? = nil) {
+        self.engine = engine
         self.search = search
         self.editing = editing
-        tiles = RouteBuilderTiles(router: router)
+        tiles = RouteBuilderTiles(builder: engine)
         camera = center.map { MapCamera(lat: $0.lat, lon: $0.lon, zoom: 12) } ?? .start
     }
 
     convenience init(store: ImportedRouteStore, search: any PlaceSearching) {
-        self.init(router: RoadRouter(source: store.tiles), search: search, center: store.lastOrigin)
+        self.init(engine: EngineRouteBuilder(imports: store.imports), search: search, center: store.lastOrigin)
     }
 
     /// The builder on a built route's points, to edit it; `reopen` routes them again.
-    convenience init(store: ImportedRouteStore, search: any PlaceSearching, editing route: Route, plan: DrawnRoute.Plan) {
-        self.init(router: RoadRouter(source: store.tiles), search: search, center: plan.points.first, editing: route.id)
+    convenience init(store: ImportedRouteStore, search: any PlaceSearching, editing route: Route, plan: RoutePlan) {
+        self.init(engine: EngineRouteBuilder(imports: store.imports), search: search, center: plan.points.first, editing: route.id)
         name = plan.name ?? ""
         reopening = plan
     }
 
     var isRouting: Bool { pendingLegs > 0 }
     var lapM: Double { drawn.lapM }
-    var lapGainM: Double? { heights.isEmpty ? nil : drawn.lapGainM(heights: heights) }
     var canBuild: Bool { drawn.canBuild && !isRouting }
-
-    /// The track Build island builds, named as typed, and its points to reopen it by.
-    var track: GPXTrack { drawn.track(name: name) }
-    var plan: DrawnRoute.Plan { drawn.plan(name: name) }
-    @ObservationIgnored private var reopening: DrawnRoute.Plan?
+    @ObservationIgnored private var reopening: RoutePlan?
 
     /// Routes an edited route's points again and frames them.
     func reopen(in size: CGSize) async {
@@ -81,8 +80,8 @@ final class RouteBuilderModel {
     // MARK: - Drawing
 
     /// Adds a point: the first onto its nearest road, each next one along the roads from the last.
-    func add(_ point: RoadRouter.Point) {
-        enqueue { await self.route(to: point) }
+    func add(_ point: GeoPoint) {
+        enqueue { await self.edit(["op": "add", "point": point.pair]) }
     }
 
     /// Routing runs one edit after another, so clicks and drags made meanwhile queue rather than vanish.
@@ -97,84 +96,51 @@ final class RouteBuilderModel {
     }
 
     /// Adds each point in turn and waits for them all, as `-ZephyrBuildRoute` draws.
-    func plot(_ points: [RoadRouter.Point], shape: DrawnRoute.Shape) async {
+    func plot(_ points: [GeoPoint], shape: RouteShape) async {
         setShape(shape)
         for p in points { add(p) }
         await queue?.value
-        await closeIfNeeded()
         await heightsJob?.value
-    }
-
-    private func route(to point: RoadRouter.Point) async {
-        errorMessage = nil
-        do {
-            if let last = drawn.waypoints.last {
-                drawn.add(try await router.route(from: last, to: point))
-            } else {
-                drawn.start(at: try await router.snap(point))
-            }
-            await closeIfNeeded()
-            refreshHeights()
-        } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? IslandBuildError.offline.errorDescription
-        }
     }
 
     func undo() {
         guard !isRouting else { return }
         selected = nil
-        drawn.undo()
-        Task {
-            await closeIfNeeded()
-            refreshHeights()
-        }
+        enqueue { await self.edit(["op": "undo"]) }
     }
 
     func clear() {
         guard !isRouting else { return }
         selected = nil
-        drawn.clear()
         errorMessage = nil
-        refreshHeights()
+        enqueue { await self.edit(["op": "clear"]) }
     }
 
-    func setShape(_ shape: DrawnRoute.Shape) {
+    func setShape(_ shape: RouteShape) {
         guard drawn.shape != shape else { return }
         drawn.shape = shape
-        Task {
-            await closeIfNeeded()
-            refreshHeights()
-        }
+        enqueue { await self.edit(["op": "shape", "shape": shape.rawValue]) }
     }
 
     func setName(_ name: String) { self.name = name }
 
     func dismissError() { errorMessage = nil }
 
-    /// A loop routes its last point back to its first.
-    private func closeIfNeeded() async {
-        guard drawn.needsClosing, let last = drawn.waypoints.last, let first = drawn.waypoints.first else { return }
-        do {
-            let leg = try await router.route(from: last, to: first)
-            if drawn.waypoints.last == last { drawn.close(with: leg) }
-        } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? IslandBuildError.offline.errorDescription
-        }
-    }
-
+    /// Heights follow each edit; an older edit's never land over a newer one's.
     private func refreshHeights() {
         heightsJob?.cancel()
-        let drawn = drawn, router = router
         guard drawn.legs.count >= 1 else {
             heights = []
+            lapGainM = nil
             profile = nil
             return
         }
+        let engine = engine
         heightsJob = Task {
-            let points = drawn.resampled
-            guard let found = try? await router.heights(points), !Task.isCancelled else { return }
-            heights = found
-            profile = drawn.profile(heights: found)
+            guard let found = try? await engine.heights(), !Task.isCancelled else { return }
+            heights = found.heights
+            lapGainM = found.heights.isEmpty ? nil : found.lapGainM
+            profile = found.profile
         }
     }
 
@@ -186,29 +152,14 @@ final class RouteBuilderModel {
     func select(_ index: Int?) { selected = index }
 
     /// Drags point `index` to `point`: it moves onto the nearest road there, the legs either side routed to it.
-    func move(_ index: Int, to point: RoadRouter.Point) {
+    func move(_ index: Int, to point: GeoPoint) {
         selected = index
-        enqueue { await self.edit { drawn, router in
-            let w = drawn.waypoints
-            guard w.indices.contains(index) else { return }
-            let arriving = index > 0 ? try await router.route(from: w[index - 1], to: point) : nil
-            var start = arriving?.points.last ?? point
-            if arriving == nil { start = try await router.snap(point) }
-            let leaving = index < w.count - 1 ? try await router.route(from: start, to: w[index + 1]) : nil
-            drawn.move(index, to: start, arriving: arriving, leaving: leaving)
-        } }
+        enqueue { await self.edit(["op": "move", "index": index, "point": point.pair]) }
     }
 
     /// A click on the line: a new point there, between the leg's two (on a loop's way back, after the last).
-    func insert(_ point: RoadRouter.Point, onLeg leg: Int) {
-        enqueue { await self.edit { drawn, router in
-            let w = drawn.waypoints
-            guard leg < w.count, leg < drawn.legs.count || drawn.closing != nil else { return }
-            let next = leg + 1 < w.count ? w[leg + 1] : w[0]
-            let arriving = try await router.route(from: w[leg], to: point)
-            let leaving = try await router.route(from: arriving.points.last ?? point, to: next)
-            drawn.insert(at: leg + 1, arriving: arriving, leaving: leaving)
-        } }
+    func insert(_ point: GeoPoint, onLeg leg: Int) {
+        enqueue { await self.edit(["op": "insert", "leg": leg, "point": point.pair]) }
         selected = leg + 1
     }
 
@@ -223,12 +174,12 @@ final class RouteBuilderModel {
     }
 
     /// The line dragged from leg `leg` and let go at `point`: a new point pulls out of it there, as Komoot does.
-    func pullLine(_ leg: Int, to point: RoadRouter.Point) {
+    func pullLine(_ leg: Int, to point: GeoPoint) {
         insert(point, onLeg: leg)
     }
 
     /// The two points either side of leg `leg` (the last and first for a loop's way back), to draw the line pulled.
-    func ends(ofLeg leg: Int) -> (RoadRouter.Point, RoadRouter.Point)? {
+    func ends(ofLeg leg: Int) -> (GeoPoint, GeoPoint)? {
         let w = drawn.waypoints
         guard w.indices.contains(leg) else { return nil }
         return (w[leg], leg + 1 < w.count ? w[leg + 1] : w[0])
@@ -237,29 +188,25 @@ final class RouteBuilderModel {
     /// Takes a point out, its neighbours joined along the roads.
     func remove(_ index: Int) {
         selected = nil
-        enqueue { await self.edit { drawn, router in
-            let w = drawn.waypoints
-            guard w.indices.contains(index) else { return }
-            let interior = index > 0 && index < w.count - 1
-            drawn.remove(index, joining: interior ? try await router.route(from: w[index - 1], to: w[index + 1]) : nil)
-        } }
+        enqueue { await self.edit(["op": "remove", "index": index]) }
     }
 
     func removeSelected() {
         if let selected { remove(selected) }
     }
 
-    /// Runs an edit on a copy, kept only if every leg routes; then the loop closes again and the heights follow.
-    private func edit(_ change: (inout DrawnRoute, RoadRouter) async throws -> Void) async {
+    /// An edit in the engine, kept only if every leg routes; then the loop closes again and the heights follow.
+    private func edit(_ op: [String: Any]) async {
         errorMessage = nil
-        var copy = drawn
         do {
-            try await change(&copy, router)
-            drawn = copy
-            await closeIfNeeded()
+            let (state, error) = try await engine.edit(op)
+            drawn = state
+            errorMessage = error
             refreshHeights()
+        } catch let error as EngineImportError where error.isCancelled {
+            return
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? IslandBuildError.offline.errorDescription
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -273,7 +220,7 @@ final class RouteBuilderModel {
     func leg(at location: CGPoint, in size: CGSize) -> Int? {
         let ridden = drawn.legs + [drawn.closing].compactMap { $0 }
         return ridden.indices.map { k -> (Int, Double) in
-            let pts = ridden[k].points.map { camera.point($0, in: size) }
+            let pts = ridden[k].map { camera.point($0, in: size) }
             return (k, zip(pts, pts.dropFirst()).map { Self.distance(location, from: $0.0, to: $0.1) }.min() ?? .infinity)
         }.filter { $0.1 <= Self.lineHit }.min { $0.1 < $1.1 }?.0
     }
@@ -295,7 +242,7 @@ final class RouteBuilderModel {
     }
 
     /// Frames the drawn route, or the given points.
-    func frame(_ points: [RoadRouter.Point]? = nil, in size: CGSize) {
+    func frame(_ points: [GeoPoint]? = nil, in size: CGSize) {
         if let fitted = MapCamera.fitting(points ?? drawn.line, in: size) { camera = fitted }
     }
 

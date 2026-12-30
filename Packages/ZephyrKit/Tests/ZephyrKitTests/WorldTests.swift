@@ -91,25 +91,6 @@ struct WorldTests {
     #expect(alpine.allSatisfy { route in route.climbs.contains { $0.lengthM >= 5000 } })
   }
 
-  @Test func freeRidingTurnsTheWayYouAsk() throws {
-    let canal = try #require(world.roads.first { $0.name == "Canal Road" })
-    // Riding Canal Road to Polder Cross: left heads north up Polder Lane, right goes south down Sluice Road.
-    var ride = FreeRide(start: Traversal(road: canal.id, forward: true))
-    ride.turn = .right
-    let grew = ride.extendIfNeeded(at: ride.route.lengthM - 100)
-    #expect(grew)
-    let next = try #require(ride.traversals.last)
-    #expect(world.roads[next.road].name == "Sluice Road")
-    #expect(ride.turn == .straight)
-    // The road only grows near its end, and what was ridden stays put.
-    let before = ride.route.points.prefix(50)
-    let grewAtStart = ride.extendIfNeeded(at: 0)
-    #expect(!grewAtStart)
-    ride.extendIfNeeded(at: ride.route.lengthM - 10)
-    #expect(Array(ride.route.points.prefix(50)) == Array(before))
-    #expect(!ride.route.isLoop)
-  }
-
   @Test func everyJunctionHasAWayOn() {
     // A classic climb's top is the one dead end: free rides turn round there.
     let tops = Set(world.islands.map(\.topJunction))
@@ -121,26 +102,4 @@ struct WorldTests {
 
 extension Array {
   func striding(by step: Int) -> [Element] { stride(from: 0, to: count, by: step).map { self[$0] } }
-}
-
-struct FreeRideSpotTests {
-  @Test func aFreeRideCarriesOnWhereTheLastOneEnded() throws {
-    // Ride two roads out of Market Square and stop part-way along the second.
-    var ride = FreeRideSpot.marketSquare().freeRide().ride
-    ride.extendIfNeeded(at: ride.route.lengthM - 100)
-    let stop = try #require(ride.route.junctionsM.first) + 300
-    let spot = ride.spot(at: stop)
-    #expect(spot.traversal == ride.traversals[1] && abs(spot.metres - 300) < 0.001)
-    // The next one starts on that road, that way, that far along: the same point on the island.
-    let next = spot.freeRide()
-    #expect(next.ride.traversals == [ride.traversals[1]] && abs(next.startM - 300) < 0.001)
-    let was = ride.route.point(at: stop), now = next.ride.route.point(at: next.startM)
-    #expect(hypot(was.x - now.x, was.y - now.y) < 15)
-    // Market Square stays where it was: the start of Market Lane.
-    let market = FreeRideSpot.marketSquare()
-    #expect(market.metres == 0 && market.roadName() == "Market Lane")
-    // A spot right at a junction starts short of it, so the turn can still be picked.
-    let late = FreeRideSpot(traversal: spot.traversal, metres: 1e6).freeRide()
-    #expect(late.startM < late.ride.route.lengthM - FreeRide.lookaheadM)
-  }
 }

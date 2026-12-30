@@ -82,7 +82,8 @@ public final class MockAccountAuth: AccountAuthenticating {
       throw AccountAuthError.usernameTaken
     }
     guard password.count >= 8 else { throw AccountAuthError.weakPassword(nil) }
-    let email = email?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+    let trimmed = email?.trimmingCharacters(in: .whitespaces) ?? ""
+    let email = trimmed.isEmpty ? nil : trimmed
     let account = SignedInAccount(id: "mock-user-" + key, profile: AccountProfile(email: email, username: key))
     if email != nil {
       pendingEmail = nil

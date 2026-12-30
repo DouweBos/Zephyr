@@ -230,7 +230,7 @@ final class AppSession {
         if let id = LaunchOptions.route {
             if id == "workout" {
                 await launchRide(on: nil)
-            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : EngineRoutes.route(id: id) {
+            } else if let route = id == EngineFreeRide.routeID ? Self.freeRideStart.route : EngineRoutes.route(id: id) {
                 await launchRide(on: route)
             }
         }
@@ -245,8 +245,8 @@ final class AppSession {
     }
 
     /// Builds a route drawn in the route builder into its island, riding it once built for `-ZephyrBuildRoute … build`.
-    func buildRoute(_ track: GPXTrack, plan: DrawnRoute.Plan? = nil, replacing: String? = nil, rideWhenBuilt: Bool = false) async {
-        let route = await importedRoutes.build(track, name: nil, plan: plan, replacing: replacing)
+    func buildRoute(_ drawing: RouteBuilderModel, replacing: String? = nil, rideWhenBuilt: Bool = false) async {
+        let route = await importedRoutes.build(drawing, replacing: replacing)
         if rideWhenBuilt, let route { await launchRide(on: route) }
     }
 

@@ -129,14 +129,14 @@ struct RouteBuilderMap: View {
     }
 
     private var attribution: some View {
-        Text(MapTileSource.attribution[0])
+        Text(EngineImports.attribution.first ?? "")
             .font(.caption2)
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, 2)
             .background(Theme.surface.opacity(0.8), in: Capsule())
             .padding(Theme.Spacing.sm)
-            .accessibilityLabel("Map data: \(MapTileSource.attribution[0])")
+            .accessibilityLabel("Map data: \(EngineImports.attribution.first ?? "")")
     }
 
     private func drawTiles(in context: inout GraphicsContext, size: CGSize) {

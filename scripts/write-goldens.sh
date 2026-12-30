@@ -4,7 +4,9 @@
 # (spec/composites/backend.md, spec/composites/ride-engine.md). Frozen, their Swift gone: the planning, metrics, readiness and
 # progression goldens; engine/test/golden/fit/activities.json; engine/test/golden/events/ (the Swift
 # calendar, now the backend's, `npm test -w engine`); ride-engine/tests/golden/meshes/ (the app's world builders, now the
-# meshes crate's); ride-engine/tests/golden/island/ (the retired Swift zephyr-island's transcript, `cargo test -p island`); and the
+# meshes crate's); ride-engine/tests/golden/island/ (the retired Swift zephyr-island's transcript, `cargo test -p island`);
+# ride-engine/tests/golden/world/'s import-*.json and free-rides.json (GPX import, tile fetches, the route builder and free rides,
+# moved to the world crate in step 3); and the
 # rest of ride-engine/tests/golden/sim/ (physics, drafting, the group, events' schedule, layouts and loads, the trainer, sensors,
 # fan, feel, power match, workout players and recorders, ride sessions, FIT), the ride's Swift having moved to the ride engine in
 # step 2: `cargo test -p sim` keeps replaying them. Pass a suite name (e.g. PlannerGoldenTests) to rewrite only its files.
