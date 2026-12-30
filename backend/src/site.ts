@@ -16,7 +16,8 @@ export function siteCsp(env: Env): string {
   const extra = (list: string[]) => list.filter(Boolean).join(" ");
   return [
     "default-src 'self'",
-    `script-src 'self' ${extra([clerk, TURNSTILE])}`,
+    // Zephyr Ride's engine is WebAssembly, compiled in the page and its world workers.
+    `script-src 'self' 'wasm-unsafe-eval' ${extra([clerk, TURNSTILE])}`,
     // Clerk injects its component styles at runtime.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${CLERK_IMAGES}`,
@@ -30,6 +31,11 @@ export function siteCsp(env: Env): string {
     "frame-ancestors 'none'",
     "upgrade-insecure-requests",
   ].join("; ");
+}
+
+/** `/assets/<hashed name>`, or Zephyr Ride's `/ride/<content hash>/…` (its `/ride/manifest.json` names the current one). */
+function isImmutable(pathname: string): boolean {
+  return pathname.startsWith("/assets/") || /^\/ride\/[0-9a-f]{12}\//.test(pathname);
 }
 
 const HEADERS: Readonly<Record<string, string>> = {
@@ -55,7 +61,8 @@ export async function serveSite(request: Request, env: Env): Promise<Response> {
   for (const [name, value] of Object.entries(HEADERS)) out.headers.set(name, value);
   // Only the landing page belongs in search results.
   if (url.pathname === "/app" || url.pathname.startsWith(APP_BASE)) out.headers.set("x-robots-tag", "noindex");
-  // Hashed asset names never change; the pages naming them always revalidate.
-  out.headers.set("cache-control", url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+  // Hashed asset names (and Zephyr Ride's files under their content hash) never change; the rest, and any miss,
+  // always revalidates.
+  out.headers.set("cache-control", out.ok && isImmutable(url.pathname) ? "public, max-age=31536000, immutable" : "no-cache");
   return out;
 }
