@@ -94,6 +94,9 @@ nonisolated struct SceneryMeshes: Sendable {
 }
 
 nonisolated enum Scenery {
+    /// A model Zephyr World draws from its modelled files (world/assets/models, decision 112): placed, never sent.
+    static let modelled = SceneryMeshes()
+
     // MARK: Placement
 
     static func scatter(_ key: TileKey, map: WorldMap) -> SceneryMeshes {
@@ -309,7 +312,7 @@ nonisolated enum Scenery {
                 let turn = heading + side * .pi / 2
                 var post = place(0, 0, 0, turn: turn, scale: 1)
                 post.columns.3 = SIMD4(base + right * (hw + (lane ? 1.1 : 2.55)), 1)
-                out.place(.lampPost, lampPost, transform: post)
+                out.place(.lampPost, modelled, transform: post)
                 // Walls line the lanes out of town; in the core the houses front the street.
                 guard !inTownCore(x: a.x, y: a.y) else { continue }
                 var wall = place(0, 0, 0, turn: heading, scale: 1)
@@ -375,8 +378,8 @@ nonisolated enum Scenery {
     }
 
     static let landmarkModels: [Landmark.Kind: (kind: SceneryKind, variants: [SceneryMeshes])] = [
-        .windmill: (.windmill, [windmill]), .lighthouse: (.lighthouse, [lighthouse]), .belfry: (.belfry, [belfry]),
-        .chapel: (.chapel, [chapel]), .beacon: (.beacon, [beacon]), .fort: (.fort, [fort]), .refuge: (.refuge, [refuge]),
+        .windmill: (.windmill, [modelled]), .lighthouse: (.lighthouse, [modelled]), .belfry: (.belfry, [modelled]),
+        .chapel: (.chapel, [modelled]), .beacon: (.beacon, [beacon]), .fort: (.fort, [fort]), .refuge: (.refuge, [refuge]),
         .marketHall: (.marketHall, [marketHall]), .sprintBanner: (.sprintBanner, sprintBanners),
         .climbBanner: (.climbBanner, climbBanners), .boat: (.boat, [boat]),
         .segmentBoard: (.segmentBoard, segmentBoards), .startLine: (.startLine, startLines), .finishLine: (.finishLine, finishLines),

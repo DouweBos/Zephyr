@@ -42,6 +42,8 @@ var road_material := Look.road_material()
 var app_models := {}
 ## Zephyr World's models by kind, each scaled to the app model's height when placed.
 var own_models := {}
+## The modelled buildings and props (assets/models) by "kind:variant", with their levels.
+var modelled := {}
 ## Each own tree model's impostor, drawn in its place far off.
 var far_models := {}
 var impostors: Impostor
@@ -144,6 +146,7 @@ func _ready() -> void:
 	add_child(stills)
 	stills.done.connect(_snapped)
 	_own_models()
+	modelled = Modelled.all()
 	if OS.get_environment("ZEPHYR_WORLD_DEBUG") == "terrain":
 		terrain_material.set_shader_parameter("debug_view", 1)
 	if replay != "":
@@ -402,10 +405,14 @@ func _add_tile(p: LinkReaderScript.Payload) -> void:
 	add_child(tile)
 
 
-## One kind and variant's placements in a tile, as a MultiMesh of Zephyr World's model or the app's.
+## One kind and variant's placements in a tile, as a MultiMesh of a modelled model, Zephyr World's own or the app's.
 func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var kind := int(group.get_slice(":", 0))
 	var variant := int(group.get_slice(":", 1))
+	var painted := kind in [Kind.HOUSE, Kind.FAR_HOUSE, Climbs.CLIMB_HOUSE, Climbs.FAR_CLIMB_HOUSE]
+	if modelled.has(group):
+		Modelled.place(tile, modelled[group], placements, painted)
+		return
 	var app_model: Mesh = app_models.get(group)
 	var mesh: Mesh = app_model
 	var fit := Basis.IDENTITY
@@ -423,7 +430,7 @@ func _instances(tile: Node3D, group: String, placements: Array) -> void:
 	var placed := []
 	for t: Transform3D in placements:
 		placed.append(Transform3D(t.basis * fit, t.origin))
-	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, kind in [Kind.HOUSE, Kind.FAR_HOUSE, Climbs.CLIMB_HOUSE, Climbs.FAR_CLIMB_HOUSE],
+	Look.lod_instances(tile, mesh, far_models.get(mesh), placed, true, painted,
 		{Kind.VINE_BLOCK: Look.VINE_RANGE, Kind.TUSSOCK: Look.TUSSOCK_RANGE}.get(kind, 0.0))
 
 

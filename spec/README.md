@@ -119,6 +119,7 @@ Close gaps continuously:
 - [Imported routes](composites/imported-routes.md)
 - [Zephyr World](composites/zephyr-world.md)
 - [Model gallery](composites/model-gallery.md)
+- [Modelled scenery](composites/modelled-scenery.md)
 - [Ride gallery](composites/ride-gallery.md)
 - [Flat ride view](composites/flat-ride-view.md)
 - [Ride companion](composites/ride-companion.md)

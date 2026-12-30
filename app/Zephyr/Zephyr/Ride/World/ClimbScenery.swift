@@ -106,7 +106,7 @@ nonisolated extension Scenery {
             let heading = atan2(top.y - before.y, top.x - before.x)
             let x = top.x + cos(heading) * 45, y = top.y + sin(heading) * 45
             guard x >= key.minX, x < key.minX + key.size, y >= key.minY, y < key.minY + key.size else { continue }
-            out.place(.summitTower, summitTower,
+            out.place(.summitTower, modelled,
                       transform: place(x, y, map.height(x: x, y: y) - 0.5, turn: Float(heading), scale: 1))
         }
     }

@@ -379,10 +379,10 @@ static func _multimesh(mesh: Mesh, placed: Array, shadows: bool, painted := fals
 	return mmi
 
 
-## The material for a part of one of Zephyr's own models, by its name; a lamp's globe and windows glow at night.
-static func part_material(part: String, lamp: bool) -> Material:
-	if part == "glass" or (part == "wall" and lamp):
-		return Atmos.glass(lamp)
+## The material for a part of one of Zephyr's own models, by its name; windows glow at night.
+static func part_material(part: String) -> Material:
+	if part == "glass":
+		return Atmos.glass(false)
 	match part:
 		"trunk":
 			return Look.pbr("pine_bark", "2k", 1.5, true)

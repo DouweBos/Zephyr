@@ -1,5 +1,6 @@
 # Dresses one model file as the world draws it, for the asset viewer: generated trees in the foliage and bark shaders, spectators and animals in their life shaders (animated, in a gesture or pose),
-# riders as RiderBody in a kit, and any other model file in its own glTF materials.
+# riders as RiderBody in a kit, modelled buildings and props (assets/models) as Modelled dresses them, and any other
+# model file in its own glTF materials.
 extends RefCounted
 
 ## The world's tree species (world_view.gd's _own_models): bark, tint and foliage.
@@ -39,6 +40,9 @@ static func instance(item: Dictionary, level: Dictionary) -> Node3D:
 		"riders":
 			if stem.begins_with("rider_") and RiderBody.available():
 				return _rider(int(stem.trim_prefix("rider_")), variant)
+	var modelled := Modelled.key_for(res)
+	if modelled != "":
+		return _modelled(res, modelled)
 	if res != "" and (stem.contains("boat") or stem.contains("yacht")):
 		return _shaded(res, "res://shaders/life/boat.gdshader", {})
 	return _file(path)
@@ -82,6 +86,26 @@ static func _file(path: String) -> Node3D:
 			player.get_animation(names[0]).loop_mode = Animation.LOOP_LINEAR
 			player.play.call_deferred(names[0])
 	return scene
+
+
+## A modelled building or prop in the world's materials, a house in a limewash as the world paints it.
+static func _modelled(res: String, key: String) -> Node3D:
+	var mesh := Modelled.dress(res, key)
+	var kind: String = Modelled.KINDS[int(key.get_slice(":", 0))]
+	if not kind in Modelled.PAINTED:
+		return _mesh_node(mesh)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	mm.set_instance_color(0, Look.FACADES[1])
+	var node := Node3D.new()
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	node.add_child(mmi)
+	return node
 
 
 static func _mesh_node(mesh: Mesh) -> Node3D:
