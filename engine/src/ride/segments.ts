@@ -56,7 +56,7 @@ export function judgeSegments(ride: RouteRide, streams: ActivityStreams, ergSegm
   const { route, startM, riddenM } = ride;
   const laps = isLoopRoute(route) ? Math.ceil((startM + riddenM) / route.lengthM) + 1 : 1;
   const efforts: JudgedEffort[] = [];
-  for (const segment of route.segments ?? []) {
+  for (const segment of route.segments) {
     if (!(segment.endM > segment.startM)) continue;
     for (let lap = 0; lap < laps; lap++) {
       const from = segment.startM + lap * route.lengthM - startM;

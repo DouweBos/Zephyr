@@ -32,6 +32,9 @@ const noPlan = { weeks: [] } as unknown as TrainingPlan;
 const hills: JudgedRoute = {
   id: "test-hills",
   name: "Test Hills",
+  style: "hills",
+  gainM: 60,
+  profile: [],
   lengthM: 6000,
   isClassicClimb: false,
   isLoop: true,

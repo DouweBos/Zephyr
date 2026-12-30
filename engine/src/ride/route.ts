@@ -1,18 +1,11 @@
 // Which of Aeolia's routes a Zephyr ride rode, and from where, judged from its distance and altitude streams: the ride
 // engine records the route's own height at each metre, so the profile pins the route and the start on it.
 import type { ActivityStreams } from "../core/models";
-import type { World, WorldRoute } from "../events/world";
+import type { World, WorldRoute, WorldRouteSegment } from "../events/world";
 
 /** A route's segment in route metres from its start, as world.json carries it. */
-export interface RouteSegment {
-  id: string;
-  name: string;
-  kind: string;
-  startM: number;
-  endM: number;
-}
+export type RouteSegment = WorldRouteSegment;
 
-/** What judging reads of a route beyond what the plan side reads (written into world.json from the level). */
 export type JudgedRoute = WorldRoute & { isLoop?: boolean; segments?: RouteSegment[] };
 
 /** Where the ride was on its route: the route, the metre it started at and how far it went. */
@@ -34,7 +27,7 @@ export const MATCH_TOLERANCE_M = 2.5;
 export const MINIMUM_RIDDEN_M = 300;
 
 // Every route world.json carries is a loop, so one without the flag is taken as one.
-export const isLoopRoute = (r: JudgedRoute): boolean => r.isLoop ?? true;
+export const isLoopRoute = (r: JudgedRoute): boolean => r.isLoop;
 
 const heights = new WeakMap<JudgedRoute, { at: number[]; height: number[] }>();
 
