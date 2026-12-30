@@ -149,3 +149,34 @@ fn road_changes_taper_without_a_step() {
 }
 
 
+
+/// Riders through a junction keep to its piece: wherever a route's line runs over a piece, the room either side of it
+/// ends on the tarmac as drawn (the piece's carriageway or an arm's ribbon), on every one of Aeolia's routes.
+#[test]
+fn riders_through_a_junction_stay_on_its_piece() {
+    let w = world();
+    let outlines: Vec<Vec<(f64, f64)>> = meshes::pieces::built(w).iter().map(|b| b.outline.clone()).collect();
+    let (mut checked, mut off) = (0, vec![]);
+    for e in w.route_entries().iter().filter(|e| e.style != world::route::RouteStyle::Classic) {
+        let route = w.route(&e.id).unwrap_or_else(|| panic!("{} doesn't build", e.id));
+        let paved = w.paved(&route);
+        let mut d = 0.0;
+        while d < route.length_m() {
+            let here = route.position(d);
+            let on_piece = outlines.iter().any(|o| meshes::pieces::junction::inside(o, here.x, here.y));
+            if let (true, Some((left, right))) = (on_piece, route.room(d)) {
+                let (nx, ny) = (here.heading.sin(), -here.heading.cos());
+                for (side, s) in [(1.0, right), (-1.0, left)] {
+                    let (x, y) = (here.x + nx * s * side, here.y + ny * s * side);
+                    checked += 1;
+                    if paved.beyond(x, y) > 0.01 {
+                        off.push(format!("{} at {d:.0} m: {x:.1}, {y:.1} is {:.2} m off the tarmac", e.id, paved.beyond(x, y)));
+                    }
+                }
+            }
+            d += world::route::Route::ROOM_SPACING;
+        }
+    }
+    assert!(checked > 200, "only {checked} points through junctions");
+    assert!(off.is_empty(), "{} of {checked} off the tarmac: {:?}", off.len(), &off[..off.len().min(10)]);
+}

@@ -52,6 +52,8 @@ struct Segment {
 /// nearest stretch of tarmac is quick to find.
 pub struct PavedRoads {
     cells: HashMap<i64, Vec<Segment>>,
+    /// Junction pieces' outlines with their bounds (min x, min y, max x, max y): tarmac too.
+    outlines: Vec<([f64; 4], Vec<(f64, f64)>)>,
 }
 
 const CELL: f64 = 20.0;
@@ -70,18 +72,40 @@ fn keys(min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> Vec<i64> {
 
 impl PavedRoads {
     pub fn new(roads: &[&Road]) -> Self {
+        Self::drawn(&roads.iter().map(|r| (*r, 0.0, f64::INFINITY)).collect::<Vec<_>>(), vec![])
+    }
+
+    /// The tarmac as drawn with junction pieces: each road's ribbon from `from` to `to` metres along it (stopping
+    /// short of the pieces), and each piece's carriageway outline.
+    pub fn drawn(roads: &[(&Road, f64, f64)], outlines: Vec<Vec<(f64, f64)>>) -> Self {
         let mut cells: HashMap<i64, Vec<Segment>> = HashMap::new();
-        for road in roads {
+        let step = SPACING / DRAWN_STEPS as f64;
+        for &(road, from, to) in roads {
             let line = dense(&road.samples, DRAWN_STEPS);
             for i in 0..line.len().saturating_sub(1) {
-                let (a, b) = (line[i], line[i + 1]);
-                let s = Segment { ax: a.x, ay: a.y, bx: b.x, by: b.y, half_width: road.half_width_at(i as f64 / DRAWN_STEPS as f64 * SPACING) };
+                let (la, lb) = (i as f64 * step, (i + 1) as f64 * step);
+                if lb <= from || la >= to {
+                    continue;
+                }
+                let (mut a, mut b) = (line[i], line[i + 1]);
+                let lerp = |p: RoadSample, q: RoadSample, t: f64| RoadSample { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, ..p };
+                let (ta, tb) = (smax(0.0, (from - la) / step), smin(1.0, (to - la) / step));
+                (a, b) = (lerp(a, b, ta), lerp(a, b, tb));
+                let s = Segment { ax: a.x, ay: a.y, bx: b.x, by: b.y, half_width: road.half_width_at(la) };
                 for key in keys(smin(a.x, b.x), smax(a.x, b.x), smin(a.y, b.y), smax(a.y, b.y)) {
                     cells.entry(key).or_default().push(s);
                 }
             }
         }
-        Self { cells }
+        let outlines = outlines
+            .into_iter()
+            .filter(|o| o.len() >= 3)
+            .map(|o| {
+                let b = o.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+                (b, o)
+            })
+            .collect();
+        Self { cells, outlines }
     }
 
     /// How far past the paved edge a point lies; negative inside it.
@@ -95,6 +119,26 @@ impl PavedRoads {
                 best = smin(best, (x - (s.ax + dx * t)).hypot(y - (s.ay + dy * t)) - s.half_width);
             }
         }
+        for (b, o) in &self.outlines {
+            if x > b[0] - 6.0 && x < b[2] + 6.0 && y > b[1] - 6.0 && y < b[3] + 6.0 {
+                best = smin(best, signed_distance(o, x, y));
+            }
+        }
         best
     }
+}
+
+/// How far a point lies outside a polygon's edge; negative inside it.
+pub fn signed_distance(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
+    let (mut inside, mut nearest) = (false, f64::INFINITY);
+    for k in 0..polygon.len() {
+        let (a, b) = (polygon[k], polygon[(k + 1) % polygon.len()]);
+        if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+            inside = !inside;
+        }
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = smin(1.0, smax(0.0, ((x - a.0) * dx + (y - a.1) * dy) / smax(1e-9, dx * dx + dy * dy)));
+        nearest = smin(nearest, (x - (a.0 + dx * t)).hypot(y - (a.1 + dy * t)));
+    }
+    if inside { -nearest } else { nearest }
 }

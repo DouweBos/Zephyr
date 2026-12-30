@@ -79,9 +79,23 @@ impl World {
         self.level.as_ref().and_then(|l| l.routes()).unwrap_or_else(|| world::route_library::entries(&self.map))
     }
 
-    /// A library route by id, built from `route_entries`.
+    /// A library route by id, built from `route_entries`, its riders' room measured against the tarmac as drawn.
     pub fn route(&self, id: &str) -> Option<world::route::Route> {
-        self.route_entries().iter().find(|e| e.id == id).and_then(|e| world::route_library::from_entry(&self.map, e))
+        let mut route = self.route_entries().iter().find(|e| e.id == id).and_then(|e| world::route_library::from_entry(&self.map, e))?;
+        route.measure_room(&self.paved(&route));
+        Some(route)
+    }
+
+    /// The tarmac a route rides as drawn: its roads' ribbons stopping short of the junction pieces, and the pieces'
+    /// carriageways, so riders through a junction keep to its piece and nobody cuts its corners.
+    pub fn paved(&self, route: &world::route::Route) -> world::road_curve::PavedRoads {
+        let trims = pieces::trims(self);
+        let mut ridden: Vec<usize> = route.traversals.iter().map(|t| t.road).collect();
+        ridden.sort_unstable();
+        ridden.dedup();
+        let roads: Vec<_> = ridden.iter().map(|&r| (&self.map.roads[r], trims[r].0, self.map.roads[r].length_m() - trims[r].1)).collect();
+        let outlines = pieces::built(self).iter().map(|b| b.outline.clone()).collect();
+        world::road_curve::PavedRoads::drawn(&roads, outlines)
     }
 
     /// Drops every memo, so what reads the level's files (the junctions' named pieces) is worked out again.
