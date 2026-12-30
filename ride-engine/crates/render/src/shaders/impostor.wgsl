@@ -23,9 +23,10 @@ struct ImpostorOut {
     @location(10) @interpolate(flat) m2: vec3<f32>,
 };
 
+// dressing.wgsl's tree_variety, so a tree keeps its colour as it crosses over.
 fn impostor_variety(origin: vec3<f32>) -> vec3<f32> {
     let h = fract(sin(vec2<f32>(dot(origin.xz, vec2<f32>(12.9898, 78.233)), dot(origin.xz, vec2<f32>(39.3468, 11.135)))) * 43758.5453);
-    return mix(vec3<f32>(0.9, 1.0, 0.86), vec3<f32>(1.1, 1.03, 0.82), h.x) * (0.86 + 0.24 * h.y);
+    return mix(vec3<f32>(0.86, 1.0, 0.86), vec3<f32>(1.14, 1.04, 0.78), h.x) * (0.82 + 0.3 * h.y);
 }
 
 // tree_lod.gdshaderinc's dither: the same for every form so the bands never overlap, shifting each frame for TAA.

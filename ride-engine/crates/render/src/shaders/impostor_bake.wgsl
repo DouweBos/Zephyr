@@ -24,7 +24,8 @@ fn fs_bake_leaves(in: TreeOut) -> BakeOut {
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
     let facing = abs(dot(normalize(cross(dpdx(in.world), dpdy(in.world))), g.sun.xyz));
     let depth = select(1.0, in.color.r, crown);
-    let shade = select(vec3<f32>(1.0), in.variety * (0.86 + 0.28 * in.color.g) * mix(select(0.62, 0.8, shrub), 1.0, depth), crown);
+    // No per-tree variety here: the impostor applies each tree's own as it draws.
+    let shade = select(vec3<f32>(1.0), vec3<f32>((0.86 + 0.28 * in.color.g) * mix(select(0.62, 0.8, shrub), 1.0, depth)), crown);
     let l = clamp(luma(c.rgb) * 3.0, 0.0, 1.5);
     let tint = mat.base.rgb;
     var base = mix(art_green(tint * mat.accent.rgb), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * select(0.8, 0.0, shrub));
