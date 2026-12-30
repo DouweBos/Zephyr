@@ -3,6 +3,8 @@
 
 const DEEP = vec3<f32>(0.0039, 0.0470, 0.0593);
 const SHALLOW = vec3<f32>(0.0100, 0.1065, 0.1065);
+// Ditches, canals and lakes: dark peaty water that reads by the sky it mirrors, not a teal of its own.
+const INLAND = vec3<f32>(0.0060, 0.0150, 0.0135);
 
 // Sum of travelling waves' slopes: `count` waves from `length0` metres down, fanned about the wind.
 fn wave_slope(p: vec2<f32>, t: f32, down: vec2<f32>, length0: f32, count: i32, steep: f32, fade_px: f32) -> vec2<f32> {
@@ -54,7 +56,8 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let dist = length(to_eye);
     let view = to_eye / max(dist, 1e-3);
     let facing = clamp(dot(n, view), 0.0, 1.0);
-    let albedo = mix(DEEP, SHALLOW, (1.0 - facing) * 0.25);
+    let inland = in.color.r < 0.9;
+    let albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), INLAND * (0.85 + 0.3 * noise(p * 0.15)), inland);
     let rough = mix(0.04, 0.16, clamp(dist / 1500.0, 0.0, 1.0));
     // Seen from either side it's lit from above, by Godot's standard BRDF: GGX sun glint, the sky by its env BRDF.
     let color = lit(in, true, albedo, n, rough, 0.0, 0u);
@@ -69,6 +72,8 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         * (f0 + (f90 - f0) * schlick(clamp(dot(l, h), 0.0, 1.0)));
     let glint = g.sun_color.rgb * g.sun.w * spec * 0.6 * sun_shadow(in.world, n);
     let r = reflect(-view, n);
-    let sky = sky_color(vec3<f32>(r.x, max(r.y, 0.02), r.z)) * env_brdf(rough, ndv, f0);
+    // Inland water takes still water's Fresnel (2% looking down, a mirror at grazing angles), so a ditch shows the sky.
+    let mirror = select(env_brdf(rough, ndv, f0), 0.02 + 0.98 * schlick(ndv), inland);
+    let sky = sky_color(vec3<f32>(r.x, max(r.y, 0.02), r.z)) * mirror;
     return finish(in, color + glint + sky);
 }
