@@ -110,7 +110,7 @@ export function rideSetup(context: RideContext, route: unknown, now = Date.now()
   return setup;
 }
 
-/** The engine's summary as the backend's Activity, as the apps save it (`EngineSummary.activity`). */
+/** The engine's summary as the backend's Activity, as the apps upload it: raw data and what it rode. */
 export function activityFrom(summary: RideSummary, context: RideContext, id: string): Record<string, unknown> {
   const a = summary.activity;
   const meanMax: Record<string, number> = {};
@@ -137,13 +137,14 @@ export function activityFrom(summary: RideSummary, context: RideContext, id: str
     meanMax: a.meanMax ? meanMax : undefined,
     plannedSessionID: context.sessionId,
     routeID: context.routeId,
+    routeStartM: context.routeId ? 0 : undefined,
     workoutID: context.workout?.template.id,
     gearChanges: a.gearChanges,
     powerSource: a.powerSource,
     devices: a.devices,
   };
-  if (context.workout) out.sessionTSS = summary.sessionTSS;
-  if (context.workout && context.sessionId) out.compliance = summary.compliance;
+  // The engine's compliance, session load and segment times are provisional: the backend judges the ride itself, and
+  // reads the efforts only for their ERG marks.
   if (summary.segmentEfforts?.length) out.segmentEfforts = summary.segmentEfforts;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && v !== null));
 }

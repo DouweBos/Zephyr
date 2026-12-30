@@ -221,9 +221,12 @@ describe("Zephyr Ride's ride", () => {
       plannedSessionID: "s1",
       workoutID: "vo2-5x4",
       routeID: "polder-loop",
-      sessionTSS: 3.5,
+      routeStartM: 0,
       meanMax: { "1": 400, "60": 230 },
     });
+    // The engine's verdicts stay provisional on the device: the backend judges the ride.
+    expect(activity.sessionTSS).toBeUndefined();
+    expect(activity.compliance).toBeUndefined();
     expect(activity.avgHeartRate).toBeUndefined();
     expect(String(activity.id)).toMatch(/^zephyr-/);
     expect(calls[1]!.path).toBe(`/api/fit/${activity.id}`);
