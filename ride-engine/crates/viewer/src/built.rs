@@ -7,8 +7,17 @@ use rayon::prelude::*;
 use std::path::Path;
 use std::time::Instant;
 
-/// Aeolia from its design file, with the climbs from the `Climbs` folder beside its own.
+/// Aeolia from its design file, with the climbs from the `Climbs` folder beside its own, drawn from the baked level
+/// in `ZEPHYR_ISLAND_LEVEL` where it holds a tile, as a ride on the Mac draws it.
 pub fn world(design: &Path) -> Result<World, String> {
+    let w = design_world(design)?;
+    match std::env::var("ZEPHYR_ISLAND_LEVEL") {
+        Ok(dir) => Ok(w.with_level(meshes::baked::Baked::open(Path::new(&dir))?)),
+        Err(_) => Ok(w),
+    }
+}
+
+fn design_world(design: &Path) -> Result<World, String> {
     let text = std::fs::read_to_string(design).map_err(|e| format!("{}: {e}", design.display()))?;
     let climbs_dir = design.parent().and_then(Path::parent).map(|p| p.join("Climbs")).ok_or("no Climbs folder")?;
     let mut names: Vec<_> = std::fs::read_dir(&climbs_dir)

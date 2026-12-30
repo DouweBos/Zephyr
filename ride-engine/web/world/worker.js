@@ -30,6 +30,9 @@ onmessage = async ({ data }) => {
       if (data.level) {
         builder.use_level(data.level.manifest);
         levelBase = data.level.base;
+        // roads.json names the junctions' pieces the author picked.
+        const roads = await fetch(levelBase + "roads.json").then(r => (r.ok ? r.arrayBuffer() : null), () => null);
+        if (roads) builder.add_level_file("roads.json", new Uint8Array(roads));
       }
       postMessage({ type: "ready", far: builder.far_tiles(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });
     } else if (data.type === "route") {
