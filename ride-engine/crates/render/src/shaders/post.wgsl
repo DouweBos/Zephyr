@@ -17,6 +17,7 @@ struct Post {
 @group(0) @binding(2) var motion_tex: texture_2d<f32>;
 @group(0) @binding(3) var history: texture_2d<f32>;
 @group(0) @binding(4) var clamp_sampler: sampler;
+@group(0) @binding(6) var reflection: texture_2d<f32>; // the wet road's, at half size (reflections.wgsl)
 
 struct Screen {
     @builtin(position) clip: vec4<f32>,
@@ -94,7 +95,8 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = clamp(base + vec2<i32>(x, y), vec2<i32>(0), limit);
-            let c = to_ycocg(soft(finite(textureLoad(scene, at, 0).rgb)));
+            let mirrored = textureSampleLevel(reflection, clamp_sampler, (vec2<f32>(at) + 0.5) / render, 0.0).rgb;
+            let c = to_ycocg(soft(finite(textureLoad(scene, at, 0).rgb + mirrored)));
             m1 += c;
             m2 += c * c;
             let d = length(vec2<f32>(at) - src);
@@ -198,7 +200,7 @@ fn rain_hash(p: vec2<f32>) -> f32 {
     return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
-// Falling rain (atmosphere.gd's streaks): faint thin streaks in three depths, leaning with the wind, drawn after the
+// Falling rain (atmosphere.gd's streaks): sparse faint streaks in three depths, leaning with the wind, drawn after the
 // temporal resolve so they don't smear. How much of the pixel a streak covers.
 fn rain_streaks(uv: vec2<f32>) -> f32 {
     let aspect = post.sizes.z / post.sizes.w;
@@ -216,7 +218,7 @@ fn rain_streaks(uv: vec2<f32>) -> f32 {
         let x = 0.15 + 0.7 * fract(h * 13.7);
         let width = (0.9 + depth * 0.2) * cells.x / post.sizes.w;
         let along = smoothstep(0.0, 0.2, f.y) * smoothstep(0.75, 0.45, f.y + fract(h * 7.3) * 0.25);
-        cover += step(0.6, h) * (1.0 - smoothstep(0.0, width, abs(f.x - x))) * along * (0.9 - depth * 0.25);
+        cover += step(0.88, h) * (1.0 - smoothstep(0.0, width, abs(f.x - x))) * along * (0.9 - depth * 0.25);
     }
     return clamp(cover, 0.0, 1.0);
 }
@@ -228,7 +230,7 @@ fn fs_output(in: Screen) -> @location(0) vec4<f32> {
     if (post.weather.x > 0.03) {
         // Unshaded pale streaks, darkened toward night; Godot's are a centimetre wide, so most cover a pixel thinly.
         let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
-        c = mix(c, streak, rain_streaks(in.uv) * 0.07 * clamp(post.weather.x, 0.0, 1.0));
+        c = mix(c, streak, rain_streaks(in.uv) * 0.035 * clamp(post.weather.x, 0.0, 1.0));
     }
     c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y))));
     // A soft vignette, darkest in the corners, as a broadcast lens has.

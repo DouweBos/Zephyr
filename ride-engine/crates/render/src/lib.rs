@@ -13,10 +13,12 @@ pub mod atmosphere;
 mod ground;
 mod horizon;
 mod impostor;
+mod lights;
 mod life;
 mod lod;
 pub mod mesh;
 mod post;
+mod reflections;
 pub mod scene;
 mod shadow;
 mod sky;
@@ -60,6 +62,10 @@ struct Globals {
     fog_params: [f32; 4],
     air: [f32; 4],
     weather: [f32; 4],
+    rider_light: [f32; 4],
+    lights: [[f32; 4]; lights::RIDERS * 3],
+    sky_ring: [[f32; 4]; 8],
+    sky_blur: [[f32; 4]; 8],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -82,6 +88,9 @@ pub struct Look {
     /// Toward the key light (sun or moon) when the atmosphere moves it; otherwise the scene's sun stands.
     pub sun_direction: Option<Vec3>,
     pub sky_sunward: Vec3,
+    /// The horizon every 45° from the sun's bearing (`sun_bearing`, radians from +x toward +z).
+    pub sky_ring: [Vec3; 8],
+    pub sun_bearing: f32,
     pub fog_color: Vec3,
     pub aerial: f32,
     pub sun_scatter: f32,
@@ -92,6 +101,8 @@ pub struct Look {
     /// x street lamps lit, y daylight, z cloud cover, w fog.
     pub weather: Vec4,
     pub wetness: f32,
+    /// Godot's ambient energy, which scales the sky every surface reflects.
+    pub reflection: f32,
     pub rain: f32,
     /// xy downwind, z plants' sway strength, w wind speed in m/s.
     pub wind: Vec4,
@@ -119,6 +130,8 @@ impl Default for Look {
             ao_power: 1.8,
             sun_direction: None,
             sky_sunward: Vec3::new(1.3, 1.3, 1.3),
+            sky_ring: [Vec3::new(1.15, 1.30, 1.45); 8],
+            sun_bearing: 0.0,
             fog_color: Vec3::new(1.0, 1.15, 1.3),
             aerial: 0.35,
             sun_scatter: 0.22,
@@ -128,6 +141,7 @@ impl Default for Look {
             air_anisotropy: 0.45,
             weather: Vec4::new(0.0, 1.0, 0.12, 0.0),
             wetness: 0.0,
+            reflection: 0.8 * 0.88,
             rain: 0.0,
             wind: Vec4::new(1.0, 0.0, 0.85, 2.5),
             sky: Default::default(),
@@ -178,6 +192,8 @@ pub struct Renderer {
     ground: ground::GroundCover,
     life: Option<life::Life>,
     impostors: Option<impostor::Impostors>,
+    tail_lights: lights::TailLights,
+    reflections: reflections::Reflections,
     targets: Option<Targets>,
     frame: u64,
     current: usize,

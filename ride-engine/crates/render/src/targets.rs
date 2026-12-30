@@ -32,6 +32,8 @@ pub struct Targets {
     pub render: (u32, u32),
     pub output: (u32, u32),
     pub color: Target,
+    /// The wet road's reflections at half the render size, added by the resolve.
+    pub reflection: Target,
     pub motion: Target,
     pub depth: Target,
     /// Ping-ponged each frame: one is read, the other written.
@@ -56,6 +58,7 @@ impl Targets {
             render,
             output,
             color: target(device, "scene", render, HDR),
+            reflection: target(device, "reflection", ao_size, HDR),
             motion: target(device, "motion", render, MOTION),
             depth: target(device, "depth", render, DEPTH),
             history: [target(device, "history a", output, HDR), target(device, "history b", output, HDR)],

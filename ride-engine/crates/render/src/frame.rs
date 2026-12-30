@@ -42,6 +42,7 @@ impl Renderer {
             Some(m) if !refresh_far => cascades[1] = m,
             _ => self.far_cascade = Some(cascades[1]),
         }
+        let rider_lights = lights::gather(scene, eye, look.weather.x);
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),
             clip_from_world: clip_from_world.to_cols_array_2d(),
@@ -53,16 +54,23 @@ impl Renderer {
             sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
             ambient: look.ambient.extend(look.exposure).to_array(),
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
-            sky_horizon: look.sky_horizon.extend(1.0).to_array(),
+            sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
-            sky_sunward: look.sky_sunward.extend(0.0).to_array(),
+            sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
             fog: look.fog_color.extend(look.aerial).to_array(),
             fog_params: [look.sun_scatter, look.air_density, look.air_length, look.air_anisotropy],
             air: look.air_color.extend(0.0).to_array(),
             weather: look.weather.to_array(),
+            rider_light: rider_lights.header,
+            lights: rider_lights.lights,
+            sky_ring: look.sky_ring.map(|c| c.extend(0.0).to_array()),
+            sky_blur: std::array::from_fn(|i| {
+                let weight = |k: usize| ((i as f32 - k as f32) * std::f32::consts::FRAC_PI_4).cos() * 0.5 + 0.5;
+                ((0..8).map(|k| look.sky_ring[k] * weight(k)).sum::<Vec3>() / 4.0).extend(0.0).to_array()
+            }),
         };
         let mut sky = look.sky;
         let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);
@@ -212,6 +220,10 @@ impl Renderer {
                 pass.set_bind_group(0, &bind_group, &[]);
                 life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
             }
+            if !self.skips("riders") {
+                pass.set_bind_group(0, &bind_group, &[]);
+                self.tail_lights.draw(&mut pass, rider_lights.header[0] as u32);
+            }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             if !self.skips("sky") {
                 self.sky.draw(&mut pass);
@@ -233,13 +245,19 @@ impl Renderer {
             self.timer.as_ref(),
             );
         }
+        let wet = look.wetness > reflections::WET && !self.skips("ssr");
+        if wet {
+            let (color, depth, motion) = (&targets.color.view, &targets.depth.view, &targets.motion.view);
+            self.reflections.run(device, &mut encoder, &bind_group, color, depth, motion, &targets.reflection.view, self.timer.as_ref());
+        }
+        let reflection = if wet { Some(&targets.reflection.view) } else { None };
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
             jitter: [jitter.0, jitter.1, 0.0, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
-        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view, self.timer.as_ref());
+        self.post.run(device, queue, &mut encoder, targets, reflection, self.current, uniform, view, self.timer.as_ref());
         if let Some(t) = &self.timer {
             t.resolve(&mut encoder);
         }

@@ -11,7 +11,8 @@ fn shade_ao(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, ro
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
     let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before) * ao;
     var out: FragmentOut;
-    out.color = vec4<f32>(haze(albedo * (light.diffuse + fill) + light.specular, in.world), 1.0);
+    let mirror = sky_reflection(n, view, roughness, specular).rgb;
+    out.color = vec4<f32>(haze(albedo * (light.diffuse + fill) + light.specular + mirror, in.world), 1.0);
     out.motion = motion(in);
     return out;
 }

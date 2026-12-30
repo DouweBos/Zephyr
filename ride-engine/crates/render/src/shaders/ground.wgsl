@@ -196,7 +196,7 @@ fn fs_tuft(in: BladeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // Light through the thin blades when looking toward the sun, yellower.
     let toward = max(dot(-view, l), 0.0);
     let through = mix(0.35 * toward * toward, 0.9 * clamp(-nl, 0.0, 1.0) * toward, near) * mix(0.3, 1.0, tip);
-    diffuse += sun * attenuation * anchor * through * vec3<f32>(1.2, 1.12, 0.45) / PI;
+    diffuse += sun * attenuation * anchor * through * vec3<f32>(1.2, 1.12, 0.45) / PI + headlights(in.world, up);
     let h = normalize(l + view);
     let specular = sun * attenuation * 0.35 * pow(max(dot(n, h), 0.0), 14.0) * near * tip * anchor / PI;
     // Flower heads take only part of the sky's fill, so in shade they sit in the grass instead of glowing.
