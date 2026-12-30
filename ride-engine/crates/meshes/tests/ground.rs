@@ -151,3 +151,42 @@ fn the_ditches_hold_water() {
     }
     assert_eq!(meshes::water::ditches(key0(-3500.0, 500.0), w).triangle_count(), 0, "none off the polder");
 }
+
+/// The roadside ditches' water over the ground as the tiles draw it along Polder Loop: its middle stands clear of the
+/// 2 m triangles (they once poked through it in ragged patches), and its edges tuck under the drawn banks.
+#[test]
+fn roadside_ditch_water_clears_the_drawn_ground_and_hides_its_edges() {
+    let w = world();
+    let route = world::route_library::aeolia(&w.map).into_iter().find(|r| r.id == "polder-loop").expect("polder-loop");
+    let keys: BTreeSet<TileKey> =
+        (0..(route.length_m() / 100.0) as usize).map(|k| route.position(k as f64 * 100.0)).map(|p| key0(p.x, p.y)).collect();
+    let (mut middles, mut pokes, mut edges, mut hidden) = (0, 0, 0, 0);
+    for key in keys {
+        let mut water = WorldMesh::default();
+        meshes::water::roadside_ditches(key, w, &mut water);
+        let mut ground = Surfaces::default();
+        ground.add(&tiles::terrain(key, w));
+        // Each piece is four vertices, its ends straight across the strip: 0 to 3 and 1 to 2.
+        for q in water.positions.chunks_exact(4) {
+            for (a, b) in [(q[0], q[3]), (q[1], q[2])] {
+                // Across the strip the ground may stand above the water only at its ends, under the banks.
+                let above: Vec<bool> =
+                    (0..=40).filter_map(|k| { let p = a + (b - a) * (k as f32 / 40.0); ground.top(p.x, p.z).map(|t| t > p.y - 0.005) }).collect();
+                let (first, last) = (above.iter().position(|&x| !x), above.iter().rposition(|&x| !x));
+                if let (Some(f), Some(l)) = (first, last) {
+                    middles += 1;
+                    pokes += usize::from(above[f..=l].iter().any(|&x| x));
+                }
+                for p in [a, b] {
+                    if let Some(top) = ground.top(p.x, p.z) {
+                        edges += 1;
+                        hidden += usize::from(top > p.y);
+                    }
+                }
+            }
+        }
+    }
+    assert!(middles > 2000, "{middles} sections checked");
+    assert!(pokes * 200 < middles, "the ground pokes through {pokes} of {middles} sections");
+    assert!(hidden as f64 > 0.9 * edges as f64, "{hidden} of {edges} water edges under the banks");
+}

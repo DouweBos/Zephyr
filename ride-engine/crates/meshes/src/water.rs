@@ -1,6 +1,7 @@
 //! Aeolia's rivers, canals and lake as flat water over the tile's grid, and the polder's ditches (app
 //! `Ride/World/InlandWater.swift`). Quads run out past the banks, where the higher ground hides them.
 
+use crate::drawn_ground::DrawnGround;
 use crate::mesh::WorldMesh;
 use crate::num::stride_to;
 use crate::simd::v3;
@@ -107,19 +108,26 @@ pub fn ditches(key: TileKey, w: &World) -> WorldMesh {
 /// Swift's `WorldMap.ditchMiddleM` and `ditchWaterM`.
 const DITCH_MIDDLE_M: f64 = world::banks::DITCH_MIDDLE_M;
 const DITCH_WATER_M: f64 = world::banks::DITCH_WATER;
+/// The most the water reaches either side of the ditch's middle: past its bank tops, which the 2 m ground smears.
+pub const DITCH_HALF_M: f64 = 2.4;
+/// How far the water stands clear of the drawn ground under its middle, so the two never fight for a pixel.
+pub const DITCH_CLEAR_M: f64 = 0.04;
+/// Pieces along each 10 m road sample, so the water follows the 2 m ground rather than chords over it.
+const DITCH_PIECES: usize = 5;
 
-/// The water in the ditches along polder roads: a strip over each ditch's bed, either side, a sample at a time.
+/// The water in the ditches along polder roads: a strip over each ditch's bed, either side, in 2 m pieces. The 2 m
+/// ground lattice can't hold the 1.2 m bed, so the water stands over the ground as drawn, not the design's bed.
 pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
+    #[derive(Clone, Copy)]
     struct Bed {
         x: f64,
         y: f64,
-        h: f64,
         nx: f64,
         ny: f64,
     }
     let map = &w.map;
-    let half = 0.75;
     let (min_x, min_y, size) = (key.min_x(), key.min_y(), key.size());
+    let mut ground: Option<DrawnGround> = None;
     for road in &map.roads {
         let s = &road.samples;
         if !(s.len() > 2
@@ -147,28 +155,69 @@ pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
                     last = None;
                     continue;
                 }
-                let here = Bed { x, y, h: map.height(x, y) + DITCH_WATER_M, nx, ny };
-                if let Some(a) = &last {
-                    let ids: Vec<u32> = [
-                        world(a.x - a.nx * half, a.y - a.ny * half, a.h),
-                        world(here.x - here.nx * half, here.y - here.ny * half, here.h),
-                        world(here.x + here.nx * half, here.y + here.ny * half, here.h),
-                        world(a.x + a.nx * half, a.y + a.ny * half, a.h),
-                    ]
-                    .iter()
-                    .map(|&p| mesh.vertex0(p, UP))
-                    .collect();
-                    // Facing up whichever way round the strip runs.
-                    if (here.x - a.x) * a.ny - (here.y - a.y) * a.nx < 0.0 {
-                        mesh.triangle(ids[0], ids[2], ids[1]);
-                        mesh.triangle(ids[0], ids[3], ids[2]);
-                    } else {
-                        mesh.triangle(ids[0], ids[1], ids[2]);
-                        mesh.triangle(ids[0], ids[2], ids[3]);
+                let here = Bed { x, y, nx, ny };
+                if let Some(a) = last {
+                    let g = ground.get_or_insert_with(|| DrawnGround::new(w, min_x - 16.0, min_y - 16.0, size + 32.0));
+                    let at = |t: f64| {
+                        let lerp = |u: f64, v: f64| u + (v - u) * t;
+                        let (nx, ny) = (lerp(a.nx, here.nx), lerp(a.ny, here.ny));
+                        let n = nx.hypot(ny).max(1e-6);
+                        let (x, y) = (lerp(a.x, here.x), lerp(a.y, here.y));
+                        let (nx, ny) = (nx / n, ny / n);
+                        ditch_level(map, g, x, y, nx, ny).map(|(h, near, far)| (x, y, nx, ny, h, near, far))
+                    };
+                    let mut prev = at(0.0);
+                    for k in 1..=DITCH_PIECES {
+                        let next = at(k as f64 / DITCH_PIECES as f64);
+                        let (Some(prev), Some(next)) = (std::mem::replace(&mut prev, next), next) else {
+                            continue;
+                        };
+                        let ids: Vec<u32> = [
+                            world(prev.0 - prev.2 * prev.5, prev.1 - prev.3 * prev.5, prev.4),
+                            world(next.0 - next.2 * next.5, next.1 - next.3 * next.5, next.4),
+                            world(next.0 + next.2 * next.6, next.1 + next.3 * next.6, next.4),
+                            world(prev.0 + prev.2 * prev.6, prev.1 + prev.3 * prev.6, prev.4),
+                        ]
+                        .iter()
+                        .map(|&p| mesh.vertex0(p, UP))
+                        .collect();
+                        // Facing up whichever way round the strip runs.
+                        if (next.0 - prev.0) * prev.3 - (next.1 - prev.1) * prev.2 < 0.0 {
+                            mesh.triangle(ids[0], ids[2], ids[1]);
+                            mesh.triangle(ids[0], ids[3], ids[2]);
+                        } else {
+                            mesh.triangle(ids[0], ids[1], ids[2]);
+                            mesh.triangle(ids[0], ids[2], ids[3]);
+                        }
                     }
                 }
                 last = if inside { Some(here) } else { None };
             }
         }
     }
+}
+
+/// The water's height over a ditch's middle and how far it reaches toward the road and away, or None where the ground
+/// as the tiles draw it holds no water: the design's bed plus its depth of water, raised clear of the drawn ground
+/// across the bed, kept under both drawn bank tops (a dyke's foot falls away to the fields), and out to just under
+/// where the banks rise through it, so its edge is the banks' own line.
+fn ditch_level(map: &world::world_map::WorldMap, ground: &DrawnGround, x: f64, y: f64, nx: f64, ny: f64) -> Option<(f64, f64, f64)> {
+    let drawn = |o: f64| ground.sample(x + nx * o, y + ny * o).0;
+    let highest = |from: f64, to: f64| (0..=6).map(|k| drawn(from + (to - from) * k as f64 / 6.0)).fold(f64::MIN, f64::max);
+    let middle = highest(-0.6, 0.6);
+    let banks = highest(-0.6, -DITCH_HALF_M).min(highest(0.6, DITCH_HALF_M));
+    let design = map.height(x, y) + DITCH_WATER_M;
+    // Where the drawn ground falls away below the design's water (down a dyke's side) there's no ditch to fill.
+    if design > banks + 0.05 {
+        return None;
+    }
+    let level = design.max(middle + DITCH_CLEAR_M).min(banks - 0.03);
+    let reach = |dir: f64| {
+        let mut o = 0.6;
+        while o < DITCH_HALF_M && drawn(o * dir) < level + 0.02 {
+            o += 0.05;
+        }
+        o + 0.1
+    };
+    Some((level, reach(-1.0), reach(1.0)))
 }
