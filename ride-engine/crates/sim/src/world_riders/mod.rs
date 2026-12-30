@@ -1,10 +1,12 @@
 //! The world's riders, as if Aeolia were an online lobby: six pacers on a fixed W/kg ladder with their groups and
 //! 60–80 others riding the island's routes, each on their own plan. Nothing adapts to you. Riders on your road near
 //! you ride in the ride's `GroupRide` at its full step (drafting, steering, formation round their leader); the rest
-//! ride their own routes, at the full step near you and once a second further off. They log on and off out of sight.
+//! ride their own routes, at the full step near you and once a second further off. Who rides comes from the lobby
+//! (`Lobby`: the backend's, or the same worked out here offline); they log on and off out of sight.
 
 mod drawn;
 mod local;
+mod lobby;
 mod pacers;
 mod people;
 mod project;
@@ -16,6 +18,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+pub use lobby::{Lobby, LobbyRider, SLOT_S, candidates, hour_at};
 pub use drawn::{DRAWN, DRAWN_KEEP_M, DRAWN_M, PACER_SLOTS};
 pub use pacers::{FOLLOWERS, Lap, PACER_IDS, PACERS, Pacer, PacerCard, ladder, pacer, suggested, zone, zone_for};
 pub use people::{Habit, PEOPLE, PERSON_IDS, Person, people};
@@ -38,20 +41,14 @@ pub const ROUTES: [&str; 20] = [
 pub const HIDE_M: f64 = 800.0;
 /// Within this far of you riders ride at the ride's full step; further off once a second.
 pub const NEAR_M: f64 = 900.0;
-/// How many others ride besides the pacers' groups: fewest before dawn, most in the evening.
-pub const OTHERS: (usize, usize) = (60, 80);
+pub use lobby::{OTHERS, others_at};
 /// Within this many seconds of a pacer or anyone in their group, you're in it.
 pub const IN_GROUP_S: f64 = 2.5;
 /// A pacer on your road this close shows on the group card though you're not in their group.
 pub const PACER_SHOWN_S: f64 = 30.0;
-const SPAWN_CLEAR_M: f64 = 150.0;
-/// Most riders log on within this far of you (crow's flight), the rest anywhere on their route.
-pub const NEAR_SPAWN_M: f64 = 4000.0;
-pub(crate) const NEAR_SHARE: f64 = 0.7;
-/// Of those, this share log on where their route rides your road, behind and ahead of you.
-pub(crate) const ON_YOUR_ROAD_SHARE: f64 = 0.4;
-pub(crate) const YOUR_ROAD_M: (f64, f64) = (3000.0, 6000.0);
-pub(crate) const ROAD_CELL_M: f64 = 40.0;
+/// Offline the lobby is worked out afresh this often; a backend's lobby holds for the second.
+pub const LOBBY_EVERY_S: f64 = 60.0;
+pub const SERVED_FOR_S: f64 = 180.0;
 
 /// One of the world's riders on their own route.
 #[derive(Debug, Clone, PartialEq)]
@@ -124,17 +121,21 @@ pub struct PacerGroupStatus {
 pub struct WorldRiders {
     pub routes: Arc<Vec<Route>>,
     pub riders: Vec<WorldRider>,
-    /// Seconds since the ride began, and the time of day it began at.
+    /// Seconds since the ride began, and the unix second it began at.
     pub clock: f64,
-    start_second: f64,
+    pub start_unix: i64,
     random: SeededRandom,
     since_coarse: f64,
     you_xy: (f64, f64),
-    /// Your road a few kilometres either way, as 40 m cells, where many riders log on.
-    your_road: std::collections::HashSet<(i64, i64)>,
-    road_at: f64,
-    /// The routes that ride some of it.
-    road_routes: Vec<String>,
+    /// Laps ridden at a W/kg on a route, by route and tenths of a W/kg, to place the lobby's riders.
+    laps: std::collections::HashMap<(usize, i64), Lap>,
+    /// Everyone riding but you, as the lobby counts them.
+    riding_count: usize,
+    /// The pacer whose group the ride starts in.
+    starts_with: Option<i64>,
+    /// When the lobby was last worked out here, and when a backend's last came.
+    lobby_at: f64,
+    served_at: f64,
     /// In a workout: in no group, and nobody gives a thumbs-up.
     pub quiet: bool,
     pub group: Option<PacerGroupStatus>,
@@ -153,29 +154,25 @@ fn hour(second: f64) -> f64 {
     second.rem_euclid(86_400.0) / 3600.0
 }
 
-/// How many others ride at `hour`: fewest round 6:30, most round 18:30.
-pub fn others_at(hour: f64) -> usize {
-    let busy = 0.5 + 0.5 * (2.0 * std::f64::consts::PI * (hour - 18.5) / 24.0).cos();
-    (OTHERS.0 as f64 + (OTHERS.1 - OTHERS.0) as f64 * busy).round() as usize
-}
-
 impl WorldRiders {
-    /// The world as it is `second_of_day` into day `day`, round you at `your_d` on `route`: the pacers where their
-    /// day has taken them, their groups behind them and the others spread over their routes, none beside you.
-    pub fn new(routes: Arc<Vec<Route>>, day: i64, second_of_day: f64, route: &Route, your_d: f64) -> Self {
-        let seed = crate::ride::seed("world", day) ^ (second_of_day as u64 / 60);
+    /// The world as it is at unix second `start_unix`, round you at `your_d` on `route`: the pacers where their day
+    /// has taken them and the lobby's riders where their rides have, none beside you but the pacer's group you start
+    /// in (`starts_with`).
+    pub fn new(routes: Arc<Vec<Route>>, start_unix: i64, route: &Route, your_d: f64, starts_with: Option<i64>) -> Self {
         let here = route.position(your_d);
         let mut world = Self {
             routes,
             riders: vec![],
             clock: 0.0,
-            start_second: second_of_day,
-            random: SeededRandom::new(seed),
+            start_unix,
+            random: SeededRandom::new(0x7a0b_b1e5 ^ (start_unix as u64 / 60)),
             since_coarse: 0.0,
             you_xy: (here.x, here.y),
-            your_road: Default::default(),
-            road_at: f64::NEG_INFINITY,
-            road_routes: vec![],
+            laps: Default::default(),
+            riding_count: 0,
+            starts_with,
+            lobby_at: 0.0,
+            served_at: f64::NEG_INFINITY,
             quiet: false,
             group: None,
             group_seconds: BTreeMap::new(),
@@ -186,16 +183,12 @@ impl WorldRiders {
             members: vec![],
             sprinted: BTreeMap::new(),
         };
-        world.map_your_road(route, your_d);
+        let second_of_day = (start_unix as f64).rem_euclid(86_400.0);
         for k in 0..PACERS.len() {
             world.place_pacer(k, second_of_day);
         }
-        let others = others_at(hour(second_of_day));
-        while world.others() < others {
-            if !world.log_on(SPAWN_CLEAR_M, true) {
-                break;
-            }
-        }
+        world.measure();
+        world.apply(&Lobby::at(start_unix), true);
         world.measure();
         world.redraw();
         world
@@ -206,20 +199,31 @@ impl WorldRiders {
     }
 
     pub fn hour(&self) -> f64 {
-        hour(self.start_second + self.clock)
+        hour(self.now())
+    }
+
+    /// The unix second it is now in the world.
+    pub fn now(&self) -> f64 {
+        self.start_unix as f64 + self.clock
+    }
+
+    /// The backend's lobby: applied now, and nothing worked out here while it's fresh.
+    pub fn serve(&mut self, lobby: &Lobby) {
+        self.served_at = self.clock;
+        self.apply(lobby, false);
     }
 
     pub fn find(&self, id: i64) -> Option<&WorldRider> {
         self.riders.iter().find(|r| r.id == id)
     }
 
-    fn index(&self, id: i64) -> Option<usize> {
+    pub(crate) fn index(&self, id: i64) -> Option<usize> {
         self.riders.iter().position(|r| r.id == id)
     }
 
-    /// Everyone riding on Aeolia, you included.
+    /// Everyone riding on Aeolia, you included, as the lobby counts them.
     pub fn riding(&self) -> usize {
-        self.riders.len() + 1
+        self.riding_count + 1
     }
 
     /// The riders outside the pacers' groups.
@@ -337,13 +341,16 @@ impl WorldRiders {
     pub fn second(&mut self, group: &mut GroupRide, route: &Route, your_d: f64, your_speed: f64) {
         let here = route.position(your_d);
         self.you_xy = (here.x, here.y);
-        if (your_d - self.road_at).abs() > 500.0 {
-            self.map_your_road(route, your_d);
-        }
         self.measure();
         self.sprints();
         self.come_and_go(group);
-        self.log_off_and_on();
+        // Offline, or between a backend's lobbies, the same lobby worked out here.
+        if self.clock - self.lobby_at >= LOBBY_EVERY_S && self.clock - self.served_at >= SERVED_FOR_S {
+            self.lobby_at = self.clock;
+            let lobby = Lobby::at(self.now().floor() as i64);
+            self.apply(&lobby, false);
+        }
+        self.log_off();
         self.local(group, route, your_d);
         self.hold(group);
         self.watch_your_group(group, your_speed);

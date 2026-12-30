@@ -220,13 +220,18 @@ impl RideSession {
         }
     }
 
+    /// The unix second the ride began at: day `day` (from 2001-01-01 UTC) at `second_of_day`.
+    pub fn world_unix(&self) -> i64 {
+        978_307_200 + self.day * 86_400 + self.second_of_day.floor() as i64
+    }
+
     /// The world's riders round you on `routes` (the world's, `world_riders::ROUTES`), before the ride starts: a ride
     /// with a pacer starts at the back of their group where they are right then, at their speed.
     pub fn populate(&mut self, routes: Arc<Vec<Route>>) {
         if self.event.is_some() || self.world.is_some() || routes.is_empty() {
             return;
         }
-        let mut world = WorldRiders::new(routes, self.day, self.second_of_day, &self.route, self.distance);
+        let mut world = WorldRiders::new(routes, self.world_unix(), &self.route, self.distance, self.pacer);
         world.quiet = self.workout_part.is_some() && self.pacer.is_none();
         if let Some((d, speed)) = self.pacer.and_then(|p| world.start_with(p, &self.route)) {
             self.distance = d;

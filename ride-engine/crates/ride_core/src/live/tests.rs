@@ -209,7 +209,7 @@ fn world_routes() -> std::sync::Arc<Vec<Route>> {
 #[test]
 fn world_riders_come_into_view_far_off() {
     let routes = world_routes();
-    let route = routes.iter().find(|r| r.id == "polder-loop").unwrap().clone();
+    let route = routes.iter().find(|r| r.id == "col-du-vent").unwrap().clone();
     let slots = sim::world_riders::DRAWN;
     let options = RideOptions { start_m: 400.0, day: 9500, ..Default::default() };
     let mut ride = LiveRide::new(route, options, &vec![1.0; slots + 1]);

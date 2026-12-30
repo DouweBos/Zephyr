@@ -23,6 +23,11 @@ fn routes() -> Arc<Vec<Route>> {
     .clone()
 }
 
+/// The world at `second` into `day` (from 2001-01-01 UTC), round you at the start of `route`.
+fn world_at(day: i64, second: f64, route: &Route) -> WorldRiders {
+    WorldRiders::new(routes(), 978_307_200 + day * 86_400 + second as i64, route, 0.0, None)
+}
+
 fn route(id: &str) -> Route {
     routes().iter().find(|r| r.id == id).unwrap().clone()
 }
@@ -79,7 +84,7 @@ fn pacers_ride_a_fixed_ladder_each_on_its_own_route() {
     let mut routes_ridden: Vec<&str> = PACERS.iter().map(|p| p.route_id).collect();
     routes_ridden.dedup();
     assert_eq!(routes_ridden.len(), 6);
-    let w = WorldRiders::new(routes(), DAY, EVENING, &route("polder-loop"), 0.0);
+    let w = world_at(DAY, EVENING, &route("polder-loop"));
     for p in PACERS {
         let rider = w.find(p.id).unwrap_or_else(|| panic!("{} rides", p.name));
         assert_eq!(w.routes[rider.route].id, p.route_id);
@@ -96,8 +101,8 @@ fn pacers_ride_a_fixed_ladder_each_on_its_own_route() {
 #[test]
 fn a_pacer_is_where_its_day_has_taken_it() {
     let r = route("polder-loop");
-    let early = WorldRiders::new(routes(), DAY, EVENING, &r, 0.0);
-    let later = WorldRiders::new(routes(), DAY, EVENING + 600.0, &r, 0.0);
+    let early = world_at(DAY, EVENING, &r);
+    let later = world_at(DAY, EVENING + 600.0, &r);
     let (a, b) = (early.find(ansel().id).unwrap(), later.find(ansel().id).unwrap());
     let length = early.routes[a.route].length_m();
     let moved = (b.distance - a.distance).rem_euclid(length);
@@ -108,7 +113,7 @@ fn a_pacer_is_where_its_day_has_taken_it() {
 #[test]
 fn the_island_is_already_riding_when_you_start() {
     let r = route("polder-loop");
-    let w = WorldRiders::new(routes(), DAY, EVENING, &r, 0.0);
+    let w = world_at(DAY, EVENING, &r);
     assert!((OTHERS.0..=OTHERS.1 + 3).contains(&w.others()), "{}", w.others());
     let start = r.position(0.0);
     for x in w.riders.iter().filter(|x| !x.is_pacer() && !w.follows_a_pacer(x)) {
@@ -127,8 +132,8 @@ fn the_count_follows_the_hour() {
     assert_eq!(others_at(18.5), OTHERS.1);
     assert_eq!(others_at(6.5), OTHERS.0);
     assert!(others_at(12.0) > OTHERS.0 && others_at(12.0) < OTHERS.1);
-    let night = WorldRiders::new(routes(), DAY, 6.5 * 3600.0, &route("polder-loop"), 0.0);
-    let evening = WorldRiders::new(routes(), DAY, EVENING, &route("polder-loop"), 0.0);
+    let night = world_at(DAY, 6.5 * 3600.0, &route("polder-loop"));
+    let evening = world_at(DAY, EVENING, &route("polder-loop"));
     assert!(night.others() < evening.others(), "{} {}", night.others(), evening.others());
 }
 
@@ -137,7 +142,7 @@ fn the_same_people_ride_every_day() {
     let names: Vec<String> = world_riders::people().iter().map(|p| p.name.clone()).collect();
     assert_eq!(names.len(), world_riders::PEOPLE);
     assert_eq!(names, world_riders::people().iter().map(|p| p.name.clone()).collect::<Vec<_>>());
-    let ids = |day| WorldRiders::new(routes(), day, EVENING, &route("polder-loop"), 0.0).riders.iter().map(|r| r.id).collect::<std::collections::BTreeSet<_>>();
+    let ids = |day| world_at(day, EVENING, &route("polder-loop")).riders.iter().map(|r| r.id).collect::<std::collections::BTreeSet<_>>();
     let (monday, tuesday) = (ids(DAY), ids(DAY + 1));
     // Different rides, many of the same riders: those who like the evening.
     assert_ne!(monday, tuesday);
@@ -161,7 +166,7 @@ fn starting_with_a_pacer_puts_you_in_its_group_where_it_is() {
 #[test]
 fn riding_up_to_a_pacer_puts_you_in_its_group_and_dropping_off_leaves_it() {
     let p = ansel();
-    let (at, _) = WorldRiders::new(routes(), DAY, EVENING, &route(p.route_id), 0.0).start_with(p.id, &route(p.route_id)).unwrap();
+    let (at, _) = world_at(DAY, EVENING, &route(p.route_id)).start_with(p.id, &route(p.route_id)).unwrap();
     let mut s = session(p.route_id, at - 120.0, None, None, EVENING);
     assert!(!s.pacer_group.as_ref().is_some_and(|g| g.is_in));
     let mut joined = None;
@@ -205,7 +210,7 @@ fn a_workout_is_in_no_group() {
     ]))
     .unwrap();
     let workout = RideWorkout { id: "e".into(), name: "Endurance".into(), steps, ends_on_failure: false, planned_tss: None, session_id: None };
-    let (at, _) = WorldRiders::new(routes(), DAY, EVENING, &route(p.route_id), 0.0).start_with(p.id, &route(p.route_id)).unwrap();
+    let (at, _) = world_at(DAY, EVENING, &route(p.route_id)).start_with(p.id, &route(p.route_id)).unwrap();
     let mut s = session(p.route_id, at + 2.0, None, Some(workout), EVENING);
     let mut drafted = 0.0f64;
     ride(&mut s, 60.0, hold_on(p.id), |s| {
@@ -324,4 +329,32 @@ fn time_in_a_pacers_group_is_counted() {
     let times = s.world.as_ref().unwrap().time_in_groups();
     assert_eq!(times.first().map(|t| t.0.as_str()), Some(p.name));
     assert!(times[0].1 > 150.0, "{times:?}");
+}
+
+#[test]
+fn everyone_sees_the_same_riders_on_the_same_roads() {
+    // Two riders logging on at the same moment in different places, as two players would.
+    let (here, there) = (world_at(DAY, EVENING, &route("polder-loop")), world_at(DAY, EVENING, &route("col-du-vent")));
+    let far = |w: &WorldRiders, id: i64| w.find(id).is_some_and(|r| r.away_m > HIDE_M);
+    let mut shared = 0;
+    for r in here.riders.iter().filter(|r| r.leader.is_none() && far(&here, r.id) && far(&there, r.id)) {
+        let o = there.find(r.id).unwrap();
+        assert_eq!(r.route, o.route);
+        assert!((r.distance - o.distance).abs() < 1.0, "{} {} {}", r.name, r.distance, o.distance);
+        shared += 1;
+    }
+    assert!(shared > 30, "{shared}");
+    assert_eq!(here.riding(), there.riding());
+}
+
+#[test]
+fn a_backend_lobby_puts_far_riders_back_where_it_has_them() {
+    let mut w = world_at(DAY, EVENING, &route("polder-loop"));
+    let k = w.riders.iter().position(|r| !r.is_pacer() && r.leader.is_none() && r.away_m > 2.0 * HIDE_M).unwrap();
+    let (id, at) = (w.riders[k].id, w.riders[k].distance);
+    w.riders[k].distance += 500.0;
+    let lobby = world_riders::Lobby::at(w.now() as i64);
+    w.serve(&lobby);
+    assert!((w.find(id).unwrap().distance - at).abs() < 1.0);
+    assert_eq!(w.riding(), lobby.riding + 1);
 }

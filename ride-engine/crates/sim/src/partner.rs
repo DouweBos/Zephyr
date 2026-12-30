@@ -1,5 +1,5 @@
 //! Riders who hold one W/kg on any road: the world's pacers (`world_riders`) and an event's group ride leader, with
-//! the target a steady session's pacer is picked for (ZephyrKit `Ride/PacePartner.swift`).
+//! the target a steady session's pacer is picked for (ZephyrKit `Ride/Pacer.swift`).
 
 use crate::workout::WorkoutStep;
 use serde::{Deserialize, Serialize};

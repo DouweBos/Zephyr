@@ -1,13 +1,16 @@
-//! Who rides: the pacers placed where their day has taken them with their groups, people logging on (most near
-//! you, some on your road, the rest anywhere on their route, never in sight) and off, and sprinters' lines.
+//! Who rides: the pacers placed where their day has taken them, and the lobby's riders (`Lobby`) where their rides
+//! have taken them since they logged on; never anyone new in sight, nobody gone while in sight, and the far ones
+//! put back where the lobby has them as each fresh one arrives. Sprinters' lines too.
 
-use super::people::{self, Habit, Person, people};
-use super::{FOLLOWERS, HIDE_M, Lap, NEAR_SHARE, NEAR_SPAWN_M, ON_YOUR_ROAD_SHARE, PACERS, ROAD_CELL_M, WorldRider, WorldRiders, YOUR_ROAD_M, others_at};
+use super::people::Habit;
+use super::{HIDE_M, Lap, Lobby, LobbyRider, PACERS, WorldRider, WorldRiders};
 use crate::group::{band, lanes, place};
-use crate::partner::{KG, shape};
-use crate::physics::RidePhysics;
+use crate::partner::KG;
 use crate::route::Route;
 use crate::surface::SegmentKind;
+
+/// At the start nobody rides closer than this to you but the pacer's group you start in.
+const START_CLEAR_M: f64 = 150.0;
 
 impl WorldRiders {
     pub(super) fn place_pacer(&mut self, k: usize, second_of_day: f64) {
@@ -45,87 +48,6 @@ impl WorldRiders {
             phase: 1.3 + k as f64,
             sprint_until: 0.0,
         });
-        let count = self.random.int_closed(FOLLOWERS.0 as i64, FOLLOWERS.1 as i64) as usize;
-        for _ in 0..count {
-            let Some(person) = self.pick_person(Some(p.watts_per_kg)) else { break };
-            let rank = self.free_rank(p.id);
-            let mut f = self.rider_for(&person, r, distance, 0.0);
-            f.leader = Some(p.id);
-            f.rank = rank;
-            f.speed = speed;
-            f.stays_until = self.random.double_closed(600.0, 7200.0);
-            f.logs_off_at = f.stays_until + self.random.double_closed(300.0, 1800.0);
-            f.distance = self.place_of(&f, distance, speed).0;
-            f.lane = self.place_of(&f, distance, speed).1;
-            self.riders.push(f);
-        }
-    }
-
-    /// Someone not riding yet, likely to ride at this hour, near `around` W/kg when given.
-    pub(super) fn pick_person(&mut self, around: Option<f64>) -> Option<Person> {
-        self.pick_person_where(around, false)
-    }
-
-    /// As `pick_person`, of those whose route rides your road when `on_your_road`.
-    pub(super) fn pick_person_where(&mut self, around: Option<f64>, on_your_road: bool) -> Option<Person> {
-        let now = self.hour();
-        let weights: Vec<f64> = people()
-            .iter()
-            .map(|p| {
-                if self.riders.iter().any(|r| r.id == p.id) || (on_your_road && !self.road_routes.iter().any(|r| r == p.route)) {
-                    return 0.0;
-                }
-                let level = match around {
-                    // A group's riders hold its pace easily: a little under it up to well over.
-                    Some(w) if p.watts_per_kg < w * 0.9 || p.watts_per_kg > w * 1.6 || p.habit == Habit::Hammer => 0.0,
-                    _ => 1.0,
-                };
-                people::likes(p, now) * level
-            })
-            .collect();
-        let total: f64 = weights.iter().sum();
-        if total <= 0.0 {
-            return None;
-        }
-        let mut pick = self.random.double_half_open(0.0, total);
-        for (k, w) in weights.iter().enumerate() {
-            if pick < *w {
-                return Some(people()[k].clone());
-            }
-            pick -= w;
-        }
-        None
-    }
-
-    pub(super) fn rider_for(&mut self, p: &Person, route: usize, distance: f64, speed: f64) -> WorldRider {
-        let minutes = p.minutes * self.random.double_closed(0.7, 1.2);
-        WorldRider {
-            id: p.id,
-            name: p.name.clone(),
-            country: p.country,
-            kg: p.kg,
-            watts_per_kg: p.watts_per_kg,
-            habit: p.habit,
-            pacer: None,
-            kit: p.kit,
-            build: p.build,
-            route,
-            distance,
-            speed,
-            power: p.watts_per_kg * p.kg,
-            lane: 3.0,
-            lane_speed: 0.0,
-            leader: None,
-            rank: 0,
-            stays_until: f64::INFINITY,
-            logs_off_at: self.clock + minutes * 60.0,
-            local: false,
-            local_d: 0.0,
-            near: false,
-            away_m: f64::INFINITY,
-            phase: self.random.double_closed(0.0, 2.0 * std::f64::consts::PI),
-            sprint_until: 0.0,
-        }
     }
 
     /// The next place behind `leader` nobody holds: beside them first, then the rows behind.
@@ -157,122 +79,6 @@ impl WorldRiders {
         (open.0 + 0.1).max(b.left - 1.0)
     }
 
-    /// Someone (and maybe a friend or two) logs on: somewhere on their route at least `clear` metres from you, most
-    /// within a few kilometres of you, as a lobby's riders are spread over the roads its riders are on.
-    pub(super) fn log_on(&mut self, clear: f64, under_way: bool) -> bool {
-        let roll = self.random.double_closed(0.0, 1.0);
-        let (on_road, near) = (roll < ON_YOUR_ROAD_SHARE, roll < NEAR_SHARE);
-        let mut chosen = None;
-        for attempt in 0..if near { 8 } else { 1 } {
-            let Some(person) = self.pick_person_where(None, on_road).or_else(|| self.pick_person(None)) else { return false };
-            let route = self.route_index(person.route).or_else(|| (!self.routes.is_empty()).then(|| self.random.int_half_open(0, self.routes.len() as i64) as usize));
-            let Some(r) = route else { return false };
-            let spot = if on_road { self.spot_on_your_road(r, clear) } else if near { self.spot_near(r, clear) } else { None };
-            // Nobody whose route comes near: the last one asked logs on anywhere on theirs.
-            let spot = spot.or_else(|| (!near || attempt == 7).then(|| self.spot_anywhere(r, clear)).flatten());
-            if let Some(d) = spot {
-                chosen = Some((person, r, d));
-                break;
-            }
-        }
-        let Some((person, r, d)) = chosen else { return false };
-        let grade = self.routes[r].smoothed_grade(d, 30.0);
-        let speed = RidePhysics::new(person.kg).steady_speed(person.watts_per_kg * person.kg * shape(grade), grade, 0.0);
-        let mut lead = self.rider_for(&person, r, d, speed);
-        // Out already, they've ridden some of their ride.
-        if under_way {
-            lead.logs_off_at = self.clock + (lead.logs_off_at - self.clock) * self.random.double_closed(0.2, 1.0);
-        }
-        lead.lane = Self::own_line(&self.routes[r], &lead);
-        let friends = match self.random.int_half_open(0, 20) {
-            0..=16 => 0,
-            17 | 18 => 1,
-            _ => 2,
-        };
-        let id = lead.id;
-        let logs_off = lead.logs_off_at;
-        self.riders.push(lead);
-        for _ in 0..friends {
-            let Some(friend) = self.pick_person(Some(person.watts_per_kg * 0.95)) else { break };
-            let mut f = self.rider_for(&friend, r, d, speed);
-            f.leader = Some(id);
-            f.rank = self.free_rank(id);
-            f.logs_off_at = logs_off;
-            let (fd, lane) = self.place_of(&f, d, speed);
-            f.distance = fd;
-            f.lane = lane;
-            self.riders.push(f);
-        }
-        true
-    }
-
-    /// Anywhere on route `r` at least `clear` metres from you.
-    pub(super) fn spot_anywhere(&mut self, r: usize, clear: f64) -> Option<f64> {
-        let length = self.routes[r].length_m();
-        for _ in 0..24 {
-            let d = self.random.double_half_open(0.0, length);
-            let p = self.routes[r].position(d);
-            if (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1) > clear {
-                return Some(d);
-            }
-        }
-        None
-    }
-
-    pub(super) fn map_your_road(&mut self, route: &Route, your_d: f64) {
-        self.road_at = your_d;
-        self.your_road.clear();
-        let (lo, hi) = (your_d - YOUR_ROAD_M.0, your_d + YOUR_ROAD_M.1);
-        let mut d = if route.is_loop { lo } else { lo.max(0.0) };
-        let end = if route.is_loop { hi } else { hi.min(route.length_m()) };
-        while d <= end {
-            let p = route.position(d);
-            self.your_road.insert(((p.x / ROAD_CELL_M).floor() as i64, (p.y / ROAD_CELL_M).floor() as i64));
-            d += 20.0;
-        }
-        let rides = |w: &Self, r: &Route| (0..(r.length_m() / 40.0) as usize).any(|k| w.on_your_road(r.position(k as f64 * 40.0)));
-        self.road_routes = self.routes.iter().filter(|r| rides(self, r)).map(|r| r.id.clone()).collect();
-    }
-
-    pub(super) fn on_your_road(&self, p: crate::route::RoutePosition) -> bool {
-        self.your_road.contains(&((p.x / ROAD_CELL_M).floor() as i64, (p.y / ROAD_CELL_M).floor() as i64))
-    }
-
-    /// Somewhere route `r` rides your road (either way) a few kilometres off, at least `clear` metres from you.
-    pub(super) fn spot_on_your_road(&mut self, r: usize, clear: f64) -> Option<f64> {
-        let route = &self.routes[r];
-        let steps = (route.length_m() / 40.0).ceil() as usize;
-        let spots: Vec<f64> = (0..steps)
-            .map(|k| k as f64 * 40.0)
-            .filter(|&d| {
-                let p = route.position(d);
-                self.on_your_road(p)
-                    && (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1) > clear
-            })
-            .collect();
-        if spots.is_empty() {
-            return None;
-        }
-        let k = self.random.int_half_open(0, spots.len() as i64) as usize;
-        Some(spots[k])
-    }
-
-    /// Somewhere on route `r` between `clear` and `NEAR_SPAWN_M` from you, if it comes that close.
-    pub(super) fn spot_near(&mut self, r: usize, clear: f64) -> Option<f64> {
-        let route = &self.routes[r];
-        let away = |d: f64| {
-            let p = route.position(d);
-            (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1)
-        };
-        let steps = (route.length_m() / 100.0).ceil() as usize;
-        let spots: Vec<f64> = (0..steps).map(|k| k as f64 * 100.0).filter(|&d| (clear..NEAR_SPAWN_M).contains(&away(d))).collect();
-        if spots.is_empty() {
-            return None;
-        }
-        let k = self.random.int_half_open(0, spots.len() as i64) as usize;
-        Some(spots[k])
-    }
-
     /// Sprinters go for a sprint segment's line once a lap when it's 250 m off.
     pub(super) fn sprints(&mut self) {
         for k in 0..self.riders.len() {
@@ -293,7 +99,136 @@ impl WorldRiders {
         }
     }
 
-    pub(super) fn log_off_and_on(&mut self) {
+    /// Where lobby rider `l` is now on route `r`, riding their own pace since logging on: the same for every client.
+    fn lobby_place(&mut self, l: &LobbyRider, r: usize) -> (f64, f64) {
+        let key = (r, (l.watts_per_kg * 10.0).round() as i64);
+        let now = self.now();
+        let route = &self.routes[r];
+        let lap = self.laps.entry(key).or_insert_with(|| Lap::ride(route, l.watts_per_kg));
+        let t0 = lap.second_at(l.start_fraction * lap.length_m);
+        let t = t0 + (now - l.on_at as f64);
+        let d = lap.distance(t);
+        let speed = (lap.distance(t + 1.0) - d).rem_euclid(lap.length_m.max(1.0)).min(20.0);
+        (d, speed)
+    }
+
+    fn rider_for(&mut self, l: &LobbyRider, route: usize, distance: f64, speed: f64) -> WorldRider {
+        WorldRider {
+            id: l.id,
+            name: l.name.clone(),
+            country: crate::world_riders::people::country(&l.country),
+            kg: l.kg,
+            watts_per_kg: l.watts_per_kg,
+            habit: l.habit,
+            pacer: None,
+            kit: l.kit,
+            build: l.build,
+            route,
+            distance,
+            speed,
+            power: l.watts_per_kg * l.kg,
+            lane: 3.0,
+            lane_speed: 0.0,
+            leader: None,
+            rank: 0,
+            stays_until: f64::INFINITY,
+            logs_off_at: (l.off_at as f64 - self.start_unix as f64).max(self.clock),
+            local: false,
+            local_d: 0.0,
+            near: false,
+            away_m: f64::INFINITY,
+            phase: (l.id as f64 * 2.399_963).rem_euclid(2.0 * std::f64::consts::PI),
+            sprint_until: 0.0,
+        }
+    }
+
+    /// A fresh lobby: the riders it has that aren't here come in where they are, if that's out of sight (at the start,
+    /// anywhere but beside you); those it no longer has log off once out of sight; pacers' groups take on and lose
+    /// riders as it says; and riders far off go back to where it has them, as the client of a real lobby catches up.
+    pub fn apply(&mut self, lobby: &Lobby, start: bool) {
+        self.riding_count = lobby.riding;
+        let clock = self.clock;
+        let ids: std::collections::HashMap<i64, Option<i64>> = lobby.riders.iter().map(|l| (l.id, l.leader)).collect();
+        for r in self.riders.iter_mut().filter(|r| !r.is_pacer()) {
+            match ids.get(&r.id) {
+                None => {
+                    r.logs_off_at = r.logs_off_at.min(clock);
+                    if r.leader.is_some_and(|l| (super::PACER_IDS..super::PACER_IDS + 6).contains(&l)) {
+                        r.stays_until = r.stays_until.min(clock);
+                    }
+                }
+                Some(leader) => {
+                    let in_a_pacers_group = r.leader.is_some_and(|l| (super::PACER_IDS..super::PACER_IDS + 6).contains(&l));
+                    if in_a_pacers_group && *leader != r.leader {
+                        r.stays_until = r.stays_until.min(clock);
+                    }
+                }
+            }
+        }
+        for l in &lobby.riders {
+            let Some(route) = self.route_index(&l.route_id) else { continue };
+            if let Some(k) = self.index(l.id) {
+                self.riders[k].logs_off_at = (l.off_at as f64 - self.start_unix as f64).max(clock);
+                let far = !self.riders[k].local && self.riders[k].away_m > HIDE_M;
+                // Only out of view at both ends: nobody jumps into sight to match the server.
+                if far && self.riders[k].route == route {
+                    match l.leader {
+                        Some(lead) if self.riders[k].leader.is_none() && self.find(lead).is_some_and(|h| !h.local && h.away_m > HIDE_M) => {
+                            let rank = self.free_rank(lead);
+                            let w = &mut self.riders[k];
+                            w.leader = Some(lead);
+                            w.rank = rank;
+                            w.stays_until = f64::INFINITY;
+                        }
+                        None if self.riders[k].leader.is_none() => {
+                            let (d, speed) = self.lobby_place(l, route);
+                            let p = self.routes[route].position(d);
+                            if (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1) <= HIDE_M {
+                                continue;
+                            }
+                            let w = &mut self.riders[k];
+                            w.distance = d;
+                            w.speed = speed;
+                        }
+                        _ => {}
+                    }
+                }
+                continue;
+            }
+            let mut r = match l.leader {
+                Some(lead) => {
+                    let Some(h) = self.find(lead).cloned() else { continue };
+                    if h.route != route {
+                        continue;
+                    }
+                    let mut f = self.rider_for(l, route, h.distance, h.speed);
+                    f.leader = Some(lead);
+                    f.rank = self.free_rank(lead);
+                    let (d, lane) = self.place_of(&f, h.distance, h.speed);
+                    f.distance = d;
+                    f.lane = lane;
+                    f
+                }
+                None => {
+                    let (d, speed) = self.lobby_place(l, route);
+                    let mut f = self.rider_for(l, route, d, speed);
+                    f.lane = Self::own_line(&self.routes[route], &f);
+                    f
+                }
+            };
+            let p = self.routes[route].position(r.distance);
+            r.away_m = (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1);
+            // A pacer's group you start in is there from the start; anyone else only where they can't be seen arriving.
+            let starts_with_you = start && l.leader.is_some_and(|lead| Some(lead) == self.starts_with);
+            let clear = if start { START_CLEAR_M } else { HIDE_M };
+            if starts_with_you || r.away_m > clear {
+                self.riders.push(r);
+            }
+        }
+    }
+
+    /// Riders whose ride is over log off once nobody can see them go.
+    pub(super) fn log_off(&mut self) {
         let clock = self.clock;
         let gone: Vec<i64> =
             self.riders.iter().filter(|r| r.logs_off_at <= clock && !r.local && r.away_m > HIDE_M && !r.is_pacer()).map(|r| r.id).collect();
@@ -302,18 +237,10 @@ impl WorldRiders {
             if self.riders.iter().any(|r| r.leader == Some(id) && (r.local || r.away_m <= HIDE_M)) {
                 continue;
             }
-            self.riders.retain(|r| r.id != id && r.leader != Some(id));
-        }
-        let target = others_at(self.hour());
-        let others = self.others();
-        if others < target {
-            self.log_on(HIDE_M, false);
-        } else if others > target + 3 {
-            let k = self.random.int_half_open(0, self.riders.len().max(1) as i64) as usize;
-            if let Some(r) = self.riders.get_mut(k).filter(|r| !r.is_pacer() && r.leader.is_none()) {
-                r.logs_off_at = r.logs_off_at.min(clock);
+            self.riders.retain(|r| r.id != id);
+            for r in self.riders.iter_mut().filter(|r| r.leader == Some(id)) {
+                r.leader = None;
             }
         }
     }
-
 }

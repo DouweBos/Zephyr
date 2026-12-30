@@ -1,5 +1,6 @@
 //! The people who ride Aeolia: a seeded roster that's the same every day, so names come round again. Each has a
 //! country, a kit and build, a level and habits: the route they like, how long and at what hour they usually ride.
+//! The backend draws the same roster (engine/src/world/people.ts); `tests/lobby_golden.rs` keeps them equal.
 
 use std::sync::OnceLock;
 
@@ -13,7 +14,8 @@ const SEED: u64 = 0xAE01_1A00_2026;
 pub const WKG_RANGE: (f64, f64) = (1.5, 4.5);
 
 /// How a rider rides beyond their W/kg.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Habit {
     /// The same effort everywhere, as the grade shapes it.
     Steady,
@@ -99,7 +101,7 @@ pub fn people() -> &'static [Person] {
                 let kg = random.double_closed(52.0, 92.0);
                 // Most ride round 2.5 W/kg, fewer up towards 4.5.
                 let u = (random.double_closed(0.0, 1.0) + random.double_closed(0.0, 1.0)) / 2.0;
-                let watts_per_kg = WKG_RANGE.0 + (WKG_RANGE.1 - WKG_RANGE.0) * u.powf(1.3);
+                let watts_per_kg = WKG_RANGE.0 + (WKG_RANGE.1 - WKG_RANGE.0) * u * u.sqrt();
                 let habit = match random.int_half_open(0, 20) {
                     0..=10 => Habit::Steady,
                     11..=13 => Habit::SitsUp,
@@ -123,16 +125,22 @@ pub fn people() -> &'static [Person] {
                     kit: random.next_below(KITS as u64) as u8,
                     habit,
                     route: random.pick(&super::ROUTES).copied().unwrap(),
-                    minutes: random.double_closed(30.0, 150.0),
-                    hour,
+                    minutes: random.double_closed(30.0, 150.0).round(),
+                    hour: (hour * 4.0).round() / 4.0,
                 }
             })
             .collect()
     })
 }
 
-/// How likely someone who likes `hour` rides at `now` (hours), by how far apart they are round the clock.
+/// How likely someone who likes `hour` rides at `now` (hours), by how far apart they are round the clock: plain
+/// arithmetic, so the backend's TypeScript lobby works it out to the bit.
 pub fn likes(person: &Person, now: f64) -> f64 {
     let gap = ((person.hour - now).rem_euclid(24.0)).min((now - person.hour).rem_euclid(24.0));
-    (-gap * gap / 8.0).exp() + 0.05
+    1.0 / (1.0 + gap * gap / 4.0) + 0.05
+}
+
+/// A country code as the roster's own string, for riders the backend's lobby names.
+pub fn country(code: &str) -> &'static str {
+    COUNTRIES.iter().map(|c| c.0).find(|c| *c == code).unwrap_or("")
 }

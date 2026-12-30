@@ -106,6 +106,19 @@ impl Lap {
         Self { at, length_m }
     }
 
+    /// The second into the lap it reaches `d` metres.
+    pub fn second_at(&self, d: f64) -> f64 {
+        let k = self.at.partition_point(|&x| x < d);
+        if k == 0 {
+            return 0.0;
+        }
+        if k >= self.at.len() {
+            return self.seconds();
+        }
+        let (a, b) = (self.at[k - 1], self.at[k]);
+        (k - 1) as f64 + if b > a { (d - a) / (b - a) } else { 0.0 }
+    }
+
     pub fn seconds(&self) -> f64 {
         (self.at.len() - 1) as f64
     }

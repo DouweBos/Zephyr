@@ -105,4 +105,12 @@ impl WorldRiders {
         out.sort_by(|a, b| b.1.total_cmp(&a.1));
         out
     }
+
+    /// A thumbs-up rider `id` gave you back through the backend, said as any other.
+    pub fn kudos_from(&mut self, id: i64) {
+        if let Some(r) = self.find(id) {
+            let name = r.name.clone();
+            self.events.push(WorldEvent::ThumbsUp { id, name });
+        }
+    }
 }

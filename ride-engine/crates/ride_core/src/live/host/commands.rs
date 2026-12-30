@@ -34,6 +34,10 @@ pub enum Command {
     Feel { feel: TrainerFeel },
     /// A thumbs-up back to the world's rider `id`.
     ThumbsUp { id: i64 },
+    /// The backend's lobby: who rides on Aeolia now.
+    Lobby { lobby: sim::world_riders::Lobby },
+    /// A thumbs-up the backend says rider `id` gave you back.
+    KudosFrom { id: i64 },
     Bottle,
     Rival { id: i64 },
     Watch { target: WatchTarget },
@@ -75,6 +79,16 @@ impl RideHost {
             }
             Command::Feel { feel } => s.set_feel(feel),
             Command::ThumbsUp { id } => self.thumbs_up(id),
+            Command::Lobby { lobby } => {
+                if let Some(world) = self.session.world.as_mut() {
+                    world.serve(&lobby);
+                }
+            }
+            Command::KudosFrom { id } => {
+                if let Some(world) = self.session.world.as_mut() {
+                    world.kudos_from(id);
+                }
+            }
             Command::Bottle => {
                 s.take_bottle();
                 self.catch_up = self.session.group.catch_up_status();
