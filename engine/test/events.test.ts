@@ -77,8 +77,8 @@ describe("events and the plan", () => {
     expect(events.every((e) => eventRoute(aeolia, e) !== undefined && e.laps >= 1 && e.fieldSize >= 12)).toBe(true);
     expect(events.filter((e) => e.kind === "groupRide").every((e) => e.band !== undefined)).toBe(true);
     expect(events.filter((e) => e.kind === "groupWorkout").every((e) => lib.template(e.workoutID ?? "") !== undefined)).toBe(true);
+    expect(events.filter((e) => e.name === "Summit Showdown").map((e) => hourOfDay(ctx, e.start))).toEqual([11, 20]);
     const summits = events.filter(isSummitFinish);
-    expect(summits.map((e) => hourOfDay(ctx, e.start))).toEqual([11, 20]);
     expect(summits.every((e) => eventRoute(aeolia, e)?.summitM !== undefined && e.laps === 1)).toBe(true);
     expect(eventsOn(ctx, aeolia, addSeconds(monday, 3600))).toEqual(events);
     const tomorrow = eventsOn(ctx, aeolia, cal.addDays(monday, 1));

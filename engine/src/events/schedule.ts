@@ -30,6 +30,8 @@ const RACES: Series[] = [
   { name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45 },
   { name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60 },
   { name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75 },
+  { name: "Westgate Points Race", routes: ["outer-dyke", "old-isle"], minutes: 75 },
+  { name: "Isle Hill Classic", routes: ["isle-circuit"], minutes: 0, finish: "summit" },
 ];
 const SUMMIT_RACE: Series = {
   name: "Summit Showdown",
@@ -38,12 +40,12 @@ const SUMMIT_RACE: Series = {
   finish: "summit",
 };
 const SUMMIT_HOURS = [11, 20];
-const LONG_RACE: Series = { name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia"], minutes: 120 };
+const LONG_RACE: Series = { name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia", "grand-tour"], minutes: 120 };
 const GROUP_RIDES: Series[] = [
-  { name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop"], minutes: 45, band: [1.5, 2.0] },
-  { name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit"], minutes: 75, band: [2.0, 2.5] },
+  { name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], minutes: 45, band: [1.5, 2.0] },
+  { name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], minutes: 75, band: [2.0, 2.5] },
   { name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast"], minutes: 60, band: [1.8, 2.3] },
-  { name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices"], minutes: 50, band: [2.8, 3.3] },
+  { name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], minutes: 50, band: [2.8, 3.3] },
   {
     name: "Climbers' Club",
     routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"],
@@ -51,7 +53,18 @@ const GROUP_RIDES: Series[] = [
     band: [2.3, 2.8],
   },
 ];
-const WORKOUT_ROUTES = ["polder-ring", "polder-loop", "windmill-run", "mills-and-marsh", "dyke-and-saltpans"];
+/** The weekend's long ride, at 09:00 on Saturday and Sunday: once round the Grand Tour at endurance pace. */
+const WEEKEND_RIDE: Series = { name: "Grand Tour Weekender", routes: ["grand-tour"], minutes: 180, band: [2.0, 2.5] };
+const WEEKEND_RIDE_HOUR = 9;
+const WORKOUT_ROUTES = [
+  "polder-ring",
+  "polder-loop",
+  "windmill-run",
+  "mills-and-marsh",
+  "dyke-and-saltpans",
+  "newland-ring",
+  "outer-dyke",
+];
 const WORKOUT_CATEGORIES: WorkoutCategory[] = ["endurance", "sweetSpot", "threshold", "vo2max", "tempo", "recovery"];
 const FIELD_SIZES: Record<RideEventKind, [number, number]> = { groupRide: [15, 40], race: [18, 40], groupWorkout: [12, 35] };
 /** Laps are fitted at a reference rider's pace: 75 kg at 3 W/kg, the middle of category C. */
@@ -119,6 +132,7 @@ function layOut(ctx: EngineContext, world: World, day: string): RideEvent[] {
   const events: RideEvent[] = [];
   let workoutTurn = days % WORKOUT_CATEGORIES.length;
   const dayString = ctx.cal.day(midnight);
+  const weekend = ctx.cal.weekday(midnight) >= 6;
   for (let slot = 0; slot < SLOTS; slot++) {
     const minute = FIRST_HOUR * 60 + slot * SLOT_MINUTES;
     // `date(byAdding: .minute)` is absolute time, so a DST day's starts shift by its hour.
@@ -136,7 +150,8 @@ function layOut(ctx: EngineContext, world: World, day: string): RideEvent[] {
       if (series.finish !== undefined) event.finish = series.finish;
       events.push(event);
     } else if (kind === "groupRide") {
-      const series = GROUP_RIDES[random.below(GROUP_RIDES.length)]!;
+      const series =
+        weekend && minute === WEEKEND_RIDE_HOUR * 60 ? WEEKEND_RIDE : GROUP_RIDES[random.below(GROUP_RIDES.length)]!;
       const route = series.routes[random.below(series.routes.length)]!;
       const mid = series.band ? (series.band[0] + series.band[1]) / 2 : 2;
       events.push({
