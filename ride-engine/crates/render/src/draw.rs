@@ -19,16 +19,25 @@ pub fn batches(
     batches: &Batches,
     identity: &wgpu::Buffer,
     frustum: &Frustum,
+    eye: Vec3,
     parts: Parts,
     mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool,
 ) {
-    // Each model's visible placements, worked out once and shared by its parts.
-    let ranges: Vec<Vec<(u32, u32)>> = batches
+    // Each model's visible placements by level of detail (modelled models only have more than one), worked out once
+    // and shared by its parts: a run's level goes by its nearest point to the eye.
+    let ranges: Vec<[Vec<(u32, u32)>; 3]> = batches
         .placed
         .iter()
         .map(|p| {
-            let mut out = Vec::new();
-            visible_runs(&p.runs, |r| frustum.sees(r.min, r.max), |a, b| out.push((a, b)));
+            let mut out: [Vec<(u32, u32)>; 3] = Default::default();
+            let levels = scene.levels.get(&p.model);
+            for (k, level) in out.iter_mut().enumerate() {
+                let wanted = |r: &crate::batch::Run| {
+                    let near = Vec3::from(r.min).max(eye.min(Vec3::from(r.max)));
+                    levels.map_or(0, |l| l.pick((near - eye).length())) == k
+                };
+                visible_runs(&p.runs, |r| wanted(r) && frustum.sees(r.min, r.max), |a, b| level.push((a, b)));
+            }
             out
         })
         .collect();
@@ -55,20 +64,28 @@ pub fn batches(
                 }
             }
         }
-        for (placed, ranges) in batches.placed.iter().zip(&ranges) {
-            if ranges.is_empty() || !parts.scenery {
+        for (placed, by_level) in batches.placed.iter().zip(&ranges) {
+            if !parts.scenery {
                 continue;
             }
-            let Some(model) = scene.models.get(&placed.model) else { continue };
-            for part in model.parts.iter().filter(|p| p.material == material) {
-                if !bind(pass) {
-                    break;
-                }
-                pass.set_vertex_buffer(0, part.vertices.slice(..));
-                pass.set_vertex_buffer(1, placed.instances.slice(..));
-                pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
-                for &(a, b) in ranges {
-                    pass.draw_indexed(0..part.count, 0, a..b);
+            for (k, ranges) in by_level.iter().enumerate().filter(|(_, r)| !r.is_empty()) {
+                let levels = scene.levels.get(&placed.model);
+                let model = match k {
+                    1 => levels.and_then(|l| l.mid.as_ref()),
+                    2 => levels.and_then(|l| l.far.as_ref()),
+                    _ => scene.models.get(&placed.model),
+                };
+                let Some(model) = model else { continue };
+                for part in model.parts.iter().filter(|p| p.material == material) {
+                    if !bind(pass) {
+                        break;
+                    }
+                    pass.set_vertex_buffer(0, part.vertices.slice(..));
+                    pass.set_vertex_buffer(1, placed.instances.slice(..));
+                    pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    for &(a, b) in ranges {
+                        pass.draw_indexed(0..part.count, 0, a..b);
+                    }
                 }
             }
         }

@@ -128,6 +128,30 @@ pub const FILES: &[&str] = &[
     "generated/life/person_runner.glb",
 ];
 
+/// Zephyr World's modelled scenery (decision 112), each `models/<category>/<id>` with its `.json` sidecar naming the
+/// app model it replaces and its `.glb`, `_mid.glb` and `_far.glb` levels where they exist.
+pub const MODELLED: &[&str] = &[
+    "models/buildings/alpine_chapel",
+    "models/buildings/chalet",
+    "models/buildings/chapel",
+    "models/buildings/church",
+    "models/buildings/cottage",
+    "models/buildings/lighthouse",
+    "models/buildings/long_cottage",
+    "models/buildings/shuttered_house",
+    "models/buildings/smock_mill",
+    "models/buildings/square_house",
+    "models/buildings/village_house",
+    "models/buildings/warehouse",
+    "models/buildings/weather_station",
+    "models/props/lamp_post",
+];
+
+/// `MODELLED`'s files: each sidecar and every level, for the browser to fetch.
+pub fn modelled_files() -> Vec<String> {
+    MODELLED.iter().flat_map(|s| ["json", "glb"].map(|e| format!("{s}.{e}")).into_iter().chain(["_mid", "_far"].map(|l| format!("{s}{l}.glb")))).collect()
+}
+
 /// Asset files by their path under `world/assets`: handed in as bytes, or read from a directory on demand.
 #[derive(Default)]
 pub struct Library {

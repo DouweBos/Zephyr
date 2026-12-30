@@ -4,6 +4,7 @@
 
 mod bike;
 pub mod material;
+pub mod modelled;
 mod pass;
 mod pose;
 pub mod rider;

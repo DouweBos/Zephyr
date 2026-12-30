@@ -58,6 +58,8 @@ impl Default for Camera {
 
 pub struct Scene {
     pub models: HashMap<(u8, u8), Model>,
+    /// The modelled models' lighter levels (`dressing::modelled`); the app's own copies of these are ignored.
+    pub levels: HashMap<(u8, u8), crate::dressing::modelled::Levels>,
     pub tiles: HashMap<zwl::TileKey, Tile>,
     pub riders: Vec<Option<Rider>>,
     pub camera: Camera,
@@ -85,6 +87,7 @@ impl Default for Scene {
     fn default() -> Self {
         Self {
             models: HashMap::new(),
+            levels: HashMap::new(),
             tiles: HashMap::new(),
             riders: Vec::new(),
             camera: Camera::default(),
@@ -119,6 +122,10 @@ fn srgb8(c: [f32; 3]) -> [u8; 3] {
 impl Scene {
     /// Dresses what streams in from now on with Zephyr World's models (its `world/assets`).
     pub fn set_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, library: assets::Library) {
+        let (models, levels) = crate::dressing::modelled::load(device, &library);
+        self.models.extend(models);
+        self.levels = levels;
+        self.revision += 1;
         self.dressing = Some(Dressing::new(device, queue, library));
     }
 
@@ -130,6 +137,8 @@ impl Scene {
                 self.sun = Vec3::from(h.sun).normalize_or(self.sun);
                 self.add_sea(device);
             }
+            // Zephyr World's modelled files stand in for these (older recordings still send the app's).
+            zwl::Message::Model(m) if self.levels.contains_key(&(m.kind, m.variant)) || self.modelled_far(m.kind, m.variant) => {}
             zwl::Message::Model(m) => {
                 let parts = m
                     .parts
@@ -178,6 +187,12 @@ impl Scene {
             }
             _ => {}
         }
+    }
+
+    /// Whether a far kind's model comes from a modelled file's far level.
+    fn modelled_far(&self, kind: u8, variant: u8) -> bool {
+        // farHouse and farClimbHouse, filled from house and climbHouse's far levels.
+        matches!(kind, 27 | 47) && self.levels.contains_key(&(if kind == 27 { 5 } else { 46 }, variant))
     }
 
     /// The open sea round the island, as Zephyr World's 80 km plane at sea level; tiles' own water covers lakes and rivers.

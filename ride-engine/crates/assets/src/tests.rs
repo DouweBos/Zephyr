@@ -39,3 +39,17 @@ fn tree_textures_shrink_and_mip() {
     assert_eq!(mips.len(), 11);
     assert_eq!(mips.last().unwrap().pixels.len(), 4);
 }
+
+#[test]
+fn modelled_lists_every_sidecar() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../world/assets/models");
+    let Ok(categories) = std::fs::read_dir(&root) else { return };
+    let mut found: Vec<String> = categories
+        .flatten()
+        .flat_map(|c| std::fs::read_dir(c.path()).into_iter().flatten().flatten())
+        .filter(|f| f.path().extension().is_some_and(|e| e == "json"))
+        .map(|f| f.path().strip_prefix(root.parent().unwrap()).unwrap().with_extension("").to_string_lossy().into_owned())
+        .collect();
+    found.sort();
+    assert_eq!(found, MODELLED, "assets::MODELLED is out of step with world/assets/models");
+}

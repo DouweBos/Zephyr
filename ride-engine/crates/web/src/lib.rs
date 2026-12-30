@@ -38,7 +38,8 @@ impl RideEngine {
 
     /// The asset files under Zephyr World's `world/assets` the engine dresses the world with, to fetch.
     pub fn asset_files() -> js_sys::Array {
-        ride_core::assets::FILES.iter().map(|f| JsValue::from_str(f)).collect()
+        let modelled = ride_core::assets::modelled_files();
+        ride_core::assets::FILES.iter().copied().chain(modelled.iter().map(String::as_str)).map(JsValue::from_str).collect()
     }
 
     /// One asset file's bytes, by its path from `asset_files`.

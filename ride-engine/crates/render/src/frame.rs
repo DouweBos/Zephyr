@@ -134,7 +134,7 @@ impl Renderer {
                 continue;
             }
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), casts);
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), casts);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), casts);
             }
@@ -183,7 +183,7 @@ impl Renderer {
                 pass.set_pipeline(pipeline);
                 true
             };
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), select);
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), select);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), select);
             }
