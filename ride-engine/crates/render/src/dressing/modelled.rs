@@ -18,6 +18,11 @@ const KINDS: [&str; 51] = [
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac",
 ];
+/// The app's `SceneryKind` raw value for its name (`house`), as a sidecar's `replaces` names it.
+pub fn kind(name: &str) -> Option<u8> {
+    KINDS.iter().position(|k| *k == name).map(|k| k as u8)
+}
+
 /// The far tiles' kinds, drawn as the near kind's far level.
 const FAR_KINDS: [(&str, &str); 2] = [("house", "farHouse"), ("climbHouse", "farClimbHouse")];
 
@@ -85,7 +90,7 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
 }
 
 /// One level's file as the scene draws it for (`kind`, `variant`): its surfaces merged by paint and material.
-fn dress(device: &wgpu::Device, library: &assets::Library, path: &str, kind: u8, variant: u8) -> Option<(Model, (Vec3, Vec3))> {
+pub fn dress(device: &wgpu::Device, library: &assets::Library, path: &str, kind: u8, variant: u8) -> Option<(Model, (Vec3, Vec3))> {
     let model = library.model(path)?;
     let bounds = model.bounds();
     let mut groups: Vec<(([u8; 4], Material), zwl::Mesh)> = Vec::new();

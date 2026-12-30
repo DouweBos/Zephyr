@@ -28,6 +28,7 @@ pub fn batches(
     let ranges: Vec<[Vec<(u32, u32)>; 3]> = batches
         .placed
         .iter()
+        .filter(|_| parts.scenery)
         .map(|p| {
             let mut out: [Vec<(u32, u32)>; 3] = Default::default();
             let levels = scene.levels.get(&p.model);

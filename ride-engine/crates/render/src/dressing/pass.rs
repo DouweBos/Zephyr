@@ -5,7 +5,7 @@ use glam::Vec3;
 
 use super::material::Layouts;
 use super::rider::SkinnedVertex;
-use super::trees::{Part, TreeGroup, LOD_DISTANCE, LOD_MARGIN, LOD_NEAR};
+use super::trees::{Part, TreeGroup, LOD_DISTANCE, LOD_MARGIN, LOD_NEAR, SHADOW_IMPOSTOR_FROM};
 use crate::mesh::{Instance, Vertex};
 use crate::scene::Scene;
 use crate::targets::{DEPTH, HDR, MOTION};
@@ -83,9 +83,9 @@ impl Pass {
         }
     }
 
-    /// The trees' draws for an eye at `eye` (None: the sun's, which casts from the mid models alone); `extra` are
-    /// groups placed by the renderer itself (the ground cover's woods).
-    fn tree_draws<'a>(scene: &'a Scene, extra: &[&'a TreeGroup], sees: Sees, eye: Option<Vec3>) -> Vec<TreeDraw<'a>> {
+    /// The trees' draws for an eye at `eye`, or the sun's when `shadow`, which casts from the mid models alone out to
+    /// where the impostors' shadows take over; `extra` are groups placed by the renderer itself (the ground cover's woods).
+    fn tree_draws<'a>(scene: &'a Scene, extra: &[&'a TreeGroup], sees: Sees, eye: Vec3, shadow: bool) -> Vec<TreeDraw<'a>> {
         let Some(dressing) = &scene.dressing else { return Vec::new() };
         let mut out = Vec::new();
         for tile in scene.tiles.values().map(|t| t.trees.iter().collect::<Vec<_>>()).chain([extra.to_vec()]) {
@@ -104,14 +104,12 @@ impl Pass {
                 };
                 for cell in &g.cells {
                     let visible = sees(cell.min.into(), cell.max.into());
-                    let (near, far) = match eye {
+                    let d = eye.distance(cell.centre);
+                    let (near, far) = match () {
                         _ if !visible => (false, false),
-                        None => (false, true),
-                        Some(e) if tree.mid.is_empty() => (e.distance(cell.centre) - cell.reach < LOD_DISTANCE + LOD_MARGIN, false),
-                        Some(e) => {
-                            let d = e.distance(cell.centre);
-                            (d - cell.reach < LOD_NEAR + LOD_MARGIN, d + cell.reach > LOD_NEAR && d - cell.reach < LOD_DISTANCE + LOD_MARGIN)
-                        }
+                        _ if shadow => (false, d - cell.reach < SHADOW_IMPOSTOR_FROM),
+                        _ if tree.mid.is_empty() => (d - cell.reach < LOD_DISTANCE + LOD_MARGIN, false),
+                        _ => (d - cell.reach < LOD_NEAR + LOD_MARGIN, d + cell.reach > LOD_NEAR && d - cell.reach < LOD_DISTANCE + LOD_MARGIN),
                     };
                     for (wanted, run, parts) in [(near, &mut near_run, &tree.near), (far, &mut mid_run, mid)] {
                         match run {
@@ -145,7 +143,7 @@ impl Pass {
     /// Draws the dressing into the scene pass, whose group 0 (the world) is already bound.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees) {
         let eye = scene.camera.transform.w_axis.truncate();
-        let draws = Self::tree_draws(scene, extra, sees, Some(eye));
+        let draws = Self::tree_draws(scene, extra, sees, eye, false);
         for (pipeline, bark) in [(&self.leaves, false), (&self.bark, true)] {
             pass.set_pipeline(pipeline);
             for d in draws.iter().filter(|d| d.part.bark == bark) {
@@ -159,7 +157,8 @@ impl Pass {
     pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], light: &wgpu::BindGroup, sees: Sees) {
         pass.set_pipeline(&self.tree_shadow);
         pass.set_bind_group(0, light, &[]);
-        for d in Self::tree_draws(scene, extra, sees, None) {
+        let eye = scene.camera.transform.w_axis.truncate();
+        for d in Self::tree_draws(scene, extra, sees, eye, true) {
             Self::issue(pass, &d);
         }
         self.bodies(pass, scene, &self.body_shadow, sees);

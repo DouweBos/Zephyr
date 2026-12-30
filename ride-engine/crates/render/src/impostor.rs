@@ -33,17 +33,18 @@ struct Shot {
     pixels: u32,
 }
 
-struct Card {
-    vertices: wgpu::Buffer,
+pub(crate) struct Card {
+    pub vertices: wgpu::Buffer,
 }
 
 pub struct Impostors {
     pipeline: wgpu::RenderPipeline,
     horizon_pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
-    indices: wgpu::Buffer,
-    cards: HashMap<(u8, usize), Card>,
+    pub(crate) indices: wgpu::Buffer,
+    pub(crate) cards: HashMap<(u8, usize), Card>,
     pub horizon: Horizon,
+    pub shadow: crate::impostor_shadow::ImpostorShadow,
 }
 
 impl Impostors {
@@ -52,6 +53,7 @@ impl Impostors {
         queue: &wgpu::Queue,
         dressing: &Dressing,
         world: &wgpu::BindGroupLayout,
+        shadow: &wgpu::BindGroupLayout,
         common: &str,
         targets: &[Option<wgpu::ColorTargetState>],
     ) -> Impostors {
@@ -88,11 +90,12 @@ impl Impostors {
                 count: None,
             }),
         });
+        let colour_view = colour.create_view(&Default::default());
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("impostor"),
             layout: &layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&colour.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&colour_view) },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&normal.create_view(&Default::default())) },
             ],
         });
@@ -158,6 +161,7 @@ impl Impostors {
                 .map(|(key, v)| (key, Card { vertices: buffer(bytemuck::cast_slice(&v), wgpu::BufferUsages::VERTEX) }))
                 .collect(),
             horizon: Horizon::default(),
+            shadow: crate::impostor_shadow::ImpostorShadow::new(device, shadow, &colour_view),
         }
     }
 

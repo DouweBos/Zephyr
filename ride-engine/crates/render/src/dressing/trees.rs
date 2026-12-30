@@ -15,6 +15,8 @@ pub const LOD_NEAR: f32 = 24.0;
 pub const LOD_MARGIN: f32 = 12.0;
 /// Past this each tree crosses over to its impostor (impostor.rs).
 pub const LOD_DISTANCE: f32 = 60.0;
+/// Cells wholly past this from the eye cast their trees' impostors rather than their mid models.
+pub const SHADOW_IMPOSTOR_FROM: f32 = LOD_DISTANCE;
 const NEAR_CELL: f32 = 24.0;
 
 /// SceneryKind raw values Zephyr World draws with its own trees.
