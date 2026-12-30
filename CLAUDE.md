@@ -68,18 +68,21 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 
 Aeolia's design (`Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`) is edited through `zephyr-island` ([spec](spec/composites/island-editor.md)): every edit is a CLI command and an MCP tool, validated (roads joined and on land, grades, routes resolving, climbs intact, landmarks clear) and saved with only its own lines changed. Prefer it to hand-editing the JSON.
 
+The tool is the Rust `island` crate (`ride-engine/crates/island`). `scripts/zephyr-island` rebuilds it when its sources changed and runs it (`cargo build --release -p island` in `ride-engine/` gives `ride-engine/target/release/zephyr-island`, about half a second a call).
+
 ```sh
-swift build -c release --product zephyr-island          # once; then .build/release/zephyr-island, about half a second a call
-.build/release/zephyr-island help [<command>]            # the commands, or one's arguments as a JSON schema
-.build/release/zephyr-island summary                     # counts, routes and problems: start here
-.build/release/zephyr-island move-road-point road=Ridgeway index=0 x=-3.25 y=1.35
-.build/release/zephyr-island render out=/tmp/map.png 'center=[-3,0.6]' span=3   # a PNG to look at
-.build/release/zephyr-island validate                    # exit 3 when it finds errors
+scripts/zephyr-island help [<command>]                   # the commands, or one's arguments as a JSON schema
+scripts/zephyr-island summary                            # counts, routes and problems: start here
+scripts/zephyr-island move-road-point road=Ridgeway index=0 x=-3.25 y=1.35
+scripts/zephyr-island render out=/tmp/map.png 'center=[-3,0.6]' span=3   # a PNG to look at
+scripts/zephyr-island validate                           # exit 3 when it finds errors
+scripts/zephyr-island serve --open                       # the editor app in a browser (needs ride-engine/web/build.sh once)
 ```
 
-- Arguments are `key=value` (values parsed as JSON where they can be) or `--args '<json>'`. Edits save at once; `--dry-run` saves nothing, `undo` and `redo` work between runs, `--design <file>` edits another copy (default: the repository's file).
-- MCP (stdio): register with `claude mcp add zephyr-island -- <repo>/.build/release/zephyr-island mcp --design <repo>/Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`. Its `render` tool returns the map as an image.
-- `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design (`TEST_RUNNER_ZEPHYR_AEOLIA_DESIGN` for xcodebuild's tests), to render an edited copy without touching the shipped file.
+- Arguments are `key=value` (values parsed as JSON where they can be) or `--args '<json>'`. Edits save at once; `--dry-run` saves nothing, `undo` and `redo` work between runs, `--design <file>` (or `ZEPHYR_ISLAND_DESIGN`) edits another copy (default: the repository's file, found from the current folder).
+- MCP (stdio): build once, then register with `claude mcp add zephyr-island -- <repo>/ride-engine/target/release/zephyr-island mcp --design <repo>/Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`. Its `render` tool returns the map as an image.
+- Its model is tested by `cargo test -p island` in `ride-engine/`, which also replays the frozen transcript of the retired Swift tool (`ride-engine/tests/golden/island/`).
+- `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design (the app, ZephyrKit and the island tool's previews; `TEST_RUNNER_ZEPHYR_AEOLIA_DESIGN` for xcodebuild's tests), to render an edited copy without touching the shipped file.
 - Experiment on a copy under `/tmp` and keep edits to the real design to deliberate ones.
 - Assets: `zephyr-island assets list|show <id>|check [<id>]|snapshot <id> [--variant v] [--angle a] [--compare <id>] [--out png]` (MCP `assets_*`) lists the world's model files (`world/assets/generated/`, modelled ones in `world/assets/models/<category>/<id>.glb` with `_mid`/`_far` levels and a `<id>.json` sidecar), vets them against the budgets (`assets check` exits 3 on errors: run it on a new model file before the world uses it) and renders stills in Zephyr World (`world/scenes/asset_viewer.tscn`). Stills need Godot and an imported `world/` (the first run imports it).
 
