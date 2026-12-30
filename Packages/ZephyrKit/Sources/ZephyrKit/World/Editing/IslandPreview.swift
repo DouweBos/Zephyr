@@ -164,7 +164,7 @@ nonisolated extension IslandPreview {
   /// The parts of a design its ground is shaped from: everything but roads, landmarks, streets and bridges, and only
   /// the harbour towns' junctions.
   static func landKey(_ doc: DesignJSON) -> String {
-    let keys = ["coast", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"]
+    let keys = ["coast", "islets", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"]
     let harbours = Set((doc["towns"]?.array ?? []).filter { $0.array?.last?.string == "harbour" }.compactMap { $0.array?.first?.string })
     let junctions = (doc["junctions"]?.array ?? []).filter { harbours.contains($0["id"]?.string ?? "") }
     return keys.map { doc[$0]?.compact ?? "" }.joined(separator: "|") + "|" + DesignJSON.array(junctions).compact

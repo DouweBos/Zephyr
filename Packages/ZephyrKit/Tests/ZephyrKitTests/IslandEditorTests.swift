@@ -248,6 +248,8 @@ struct IslandEditorTests {
       .moveCoastPoint(index: 3, x: -12, y: 1), .insertCoastPoint(index: 4, x: -12, y: 2, kind: "cliff", height: 40),
       .removeCoastPoint(index: 4), .setCoastPoint(index: 2, kind: "dune", height: nil),
       .addRidge(name: "K", line: [[1, 2, 80]], slope: 120), .removeRidge(.name("K")),
+      .addIslet(name: "I", coast: [.init(x: 1, y: 2, kind: "cliff", height: 30), .init(x: 2, y: 2, kind: "beach"), .init(x: 1.5, y: 3, kind: "dune")]),
+      .removeIslet(.name("I")),
     ]
     #expect(Set(edits.map(\.command)) == Set(IslandCommand.edits.map(\.name)))
     for edit in edits { #expect(try IslandEdit(command: edit.command, args: edit.args) == edit, "\(edit.command)") }

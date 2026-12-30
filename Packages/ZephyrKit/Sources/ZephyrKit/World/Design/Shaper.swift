@@ -4,6 +4,7 @@ import Foundation
 /// and flats, then the coast.
 nonisolated struct Shaper: Sendable {
   let coast: AeoliaLand.Coast
+  let islets: [AeoliaLand.Coast]
   let regions: [AeoliaLand.Region]
   let fallback: AeoliaDesign.Region
   let ridges: [AeoliaLand.Ridge]
@@ -113,9 +114,10 @@ nonisolated struct Shaper: Sendable {
     return h
   }
 
-  /// The land meeting the sea by the nearest stretch of coast's kind, and how far inland the point is, metres.
+  /// The land meeting the sea by the nearest stretch of coast's kind (the island's or an islet's), and how far inland
+  /// the point is, metres.
   func shore(_ x: Double, _ y: Double, _ ground: Double) -> (Double, Double) {
-    let (raw, edge, t) = coast.shape.signedDistance(x, y)
+    let (coast, raw, edge, t) = AeoliaLand.shoreline(x, y, coast: coast, islets: islets)
     let n = coast.kinds.count
     let next = (edge + 1) % n
     let dyke = coast.kinds[edge] == .dyke && coast.kinds[next] == .dyke

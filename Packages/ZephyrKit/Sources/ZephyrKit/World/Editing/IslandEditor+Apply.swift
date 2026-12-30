@@ -227,6 +227,17 @@ nonisolated extension IslandEditor {
                              height: height ?? (v.count > 3 ? v[3].number : nil))
       try doc.modify([.key("coast"), .index(index)]) { $0 = row }
 
+    case let .addIslet(name, coast):
+      guard !name.isEmpty else { throw EditError("an islet needs a name") }
+      guard !(doc["islets"]?.array ?? []).contains(where: { $0["name"]?.string == name }) else { throw EditError("there's already an islet \(name)") }
+      guard coast.count >= 3 else { throw EditError("an islet's coast needs at least three points") }
+      for c in coast { try checkPoint(c.x, c.y) }
+      let rows = try coast.map { try coastRow(x: $0.x, y: $0.y, kind: $0.kind, height: $0.height) }
+      try append(.object([("name", .string(name)), ("coast", .array(rows))]), to: "islets", in: &doc)
+    case let .removeIslet(pick):
+      try remove(at: try find(pick, in: doc["islets"]?.array ?? [], what: "islet"), from: "islets", in: &doc)
+      if doc["islets"]?.array?.isEmpty == true { doc["islets"] = nil }
+
     case let .addRidge(name, line, slope):
       guard !name.isEmpty else { throw EditError("a ridge needs a name") }
       guard !line.isEmpty, line.allSatisfy({ $0.count == 3 }) else { throw EditError("a ridge's line is [[x, y, crest m], …]") }

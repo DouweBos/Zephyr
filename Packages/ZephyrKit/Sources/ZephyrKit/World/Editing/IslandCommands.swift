@@ -21,6 +21,8 @@ nonisolated public struct IslandCommand: Sendable {
       case pick
       /// A list of `{"command": …, "args": {…}}`.
       case edits
+      /// A coast ring: `[[x, y, kind], [x, y, "cliff", height], …]`, at least three.
+      case coast
     }
 
     public let name: String
@@ -72,6 +74,9 @@ nonisolated public struct IslandCommand: Sendable {
       return .object([("type", .string("array")), ("items", point)])
     case .polygon:
       let point = DesignJSON.object([("type", .string("array")), ("items", number), ("minItems", .number(2)), ("maxItems", .number(2))])
+      return .object([("type", .string("array")), ("items", point), ("minItems", .number(3))])
+    case .coast:
+      let point = DesignJSON.object([("type", .string("array")), ("minItems", .number(3)), ("maxItems", .number(4))])
       return .object([("type", .string("array")), ("items", point), ("minItems", .number(3))])
     case .nullableNumber: return .object([("type", .array([.string("number"), .string("null")]))])
     case .pick: return .object([("type", .array([.string("integer"), .string("string")]))])
@@ -256,6 +261,16 @@ nonisolated extension IslandCommand {
       Param("kind", .oneOf(coastKinds), "beach, cliff, dyke, dune or flat."),
       Param("height", .number, "A cliff's height above the sea, metres."),
     ]),
+    IslandCommand(name: "add-islet", kind: .edit,
+        summary: "Raise an islet off the coast, a ring of coast points of its own; laid over the coast it joins the island (a causeway).",
+        params: [
+      Param("name", .string, "Its name.", required: true),
+      Param("coast", .coast, "Its shore round it, [[x, y, kind], [x, y, \"cliff\", height m], …] km: beach, cliff, dyke, dune or flat.",
+            required: true),
+    ]),
+    IslandCommand(name: "remove-islet", kind: .edit, summary: "Remove an islet.", params: [
+      Param("islet", .pick, "Its index or unique name.", required: true),
+    ]),
     IslandCommand(name: "add-ridge", kind: .edit,
         summary: "Raise a ridge or knoll: the ground rises to its crest line and falls away on its flanks.", params: [
       Param("name", .string, "Its name.", required: true),
@@ -269,8 +284,8 @@ nonisolated extension IslandCommand {
 
   public static let queries: [IslandCommand] = [
     IslandCommand(name: "summary", kind: .query, summary: "Counts, total road, the routes and any problems: start here.", params: []),
-    IslandCommand(name: "list", kind: .query, summary: "List junctions, roads, regions, landmarks, towns or bridges with their indexes.", params: [
-      Param("what", .oneOf(["junctions", "roads", "regions", "landmarks", "towns", "bridges"]), "Which.", required: true),
+    IslandCommand(name: "list", kind: .query, summary: "List junctions, roads, regions, landmarks, towns, bridges or islets with their indexes.", params: [
+      Param("what", .oneOf(["junctions", "roads", "regions", "landmarks", "towns", "bridges", "islets"]), "Which.", required: true),
     ]),
     IslandCommand(name: "show-road", kind: .query,
         summary: "A road's design, length, climbing, steepest grade and the routes and segments on it.", params: [
