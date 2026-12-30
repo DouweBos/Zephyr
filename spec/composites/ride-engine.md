@@ -18,6 +18,12 @@ Settled the same day (confirmed by @DouweBos (owner), 2026-12-29):
 - **iPhone rides too:** the iPhone gets its own Zephyr Ride through the engine, not only the companion.
 - **Started now** in its own worktree (`ride-engine` branch), beside the implementation agent's queue.
 
+Decided on 2026-12-30 (confirmed by @DouweBos (owner), 2026-12-30):
+
+- **Swift is only the apps.** Everything about the world and the ride is an asset file or Rust: the world's design and building, routes, GPX import and the route builder, the riders, cameras and life, the island editor, and the ride's physics and trainer logic. The Swift copies are deleted as each Rust layer takes over, not kept beside it.
+- **Models are asset files.** Every model the world draws (buildings, landmarks, climb props, bridges, quays, arches, signs, animals, the rider and bike, the windmill with its sails as an animation) is a glTF file written by the Blender and Python tools, as assets-112 started. Code builds only what follows from the design: the terrain, ground, roads, water and glaciers.
+- **Godot goes** with the Swift world: the engine is the only renderer.
+
 Planning stays in the TypeScript [backend](backend.md); this engine covers only what happens during a ride. The two meet at the catalog's expanded workout steps and the FIT file the ride records.
 
 ## Anatomy
@@ -30,7 +36,7 @@ Status: proposed
 | ----- | ---------- | ------------ |
 | World design: Aeolia's roads fitted to the ground, the road network, towns, life, climb islands, GPX import, the route builder's routing | ZephyrKit `World/` | about 6k lines |
 | Island editor model: typed edits, undo, validation, preview, `DesignJSON` | ZephyrKit `World/Editing/`, `ZephyrIsland` | about 2.5k |
-| Mesh building: terrain tiles, road profile and edges, Sculpt SDF and surface nets, houses, landmarks, scenery, rider body, sky | app `Ride/World/` | about 7k |
+| Mesh building: terrain tiles, road profile and edges, Sculpt SDF and surface nets, scenery placement, sky (houses, landmarks, scenery models and the rider body become asset files instead) | app `Ride/World/` | about 7k |
 | Renderer: terrain, roads, sky and atmosphere, shadows, TAA, impostors, horizon, instanced life and crowds, skinned riders, the stylized look | Godot `world/` | replaces it |
 | Ride simulation: physics, drafting, partners, group rides, races and race watch, segments | ZephyrKit `Ride/`, `Events/` | about 4.5k |
 | Trainer logic: FTMS parsing, ERG and SIM, trainer feel, virtual shifting, power match | ZephyrKit `Trainer/` | about 1.8k |
@@ -38,7 +44,7 @@ Status: proposed
 
 ### What stays where it is
 
-- **Swift (Mac, iPhone):** the app shell, the ride HUD and screens, the Garage and route builder UI, the Bluetooth connections (CoreBluetooth), HealthKit, EventKit, the Edge remote, the companion link, audio. They call the engine through a C interface.
+- **Swift (Mac, iPhone):** the app shell, the ride HUD and screens, the Garage and route builder UI, the Bluetooth connections (CoreBluetooth, carrying the engine's bytes), HealthKit, EventKit, the Edge remote, the companion link, audio, saving and uploading the ride's FIT. They call the engine through a C interface and hold no world, model, physics or trainer logic of their own.
 - **Web:** a HUD of its own in the web app's stack, and Web Bluetooth for the trainer (Chrome and Edge; Safari has no Web Bluetooth).
 - **TypeScript backend:** planning, metrics, the catalog and its expanded steps, as [Zephyr backend](backend.md) has it.
 - **Python asset tools** (`make_rider.py`, `make_bike.py`, `make_people.py`): they keep writing glbs, which the engine imports.
@@ -47,19 +53,21 @@ Status: proposed
 
 1. **`aeolia.json`** and the climb islands' data: the world's design, read by the engine.
 2. **The island editor's command table**: the same command names and JSON schemas through the CLI (`zephyr-island`) and MCP, so agents and scripts keep working when the model moves to Rust.
-3. **`WorldLink`**: what the world builder streams to the renderer. While both exist, the Swift builder and its Rust port must stream the same bytes for the same island.
+3. **The C interface** (`ride-engine/apple/include/ride_engine.h`): the app opens the engine on a layer, loads the design and assets, starts a ride on a route id (or an imported island, or a drawn route), and each frame hands in sensor and trainer bytes, its controls and the time; it gets back the HUD's numbers, the trainer's commands as bytes, events (laps, segments, results) and the finished FIT. `WorldLink` is the engine's own business between its world builder and renderer.
 4. **The expanded workout steps and the FIT file**, shared with the backend.
 
 ### Order
 
-1. **Renderer spike:** a Rust/wgpu crate that plays a `WorldLink` recording (terrain, roads, sky, a rider) embedded in a SwiftUI view on the Mac and as WebAssembly in a browser page on WebGPU. It shows the model gallery's `models.zwl.gz` beside Godot's render of it, and measures frame time against the perf budget.
-2. **Mesh building**, ported until its `WorldLink` stream matches the Swift builder's byte for byte.
-3. **World design and the island editor's model**, behind the same CLI and MCP commands; the editor then previews in 3D through the engine.
-4. **Ride simulation, trainer logic and the workout player**, checked against ride scripts and recorded rides.
-5. **The web ride:** the web HUD, Web Bluetooth, and Zephyr Ride at `/app`.
-6. **Godot retired** once the engine matches it in the gallery comparisons and the perf budget on the Mac.
+Done by 2026-12-30: the renderer (the Mac draws rides, the Garage and stills in it), and Rust ports of mesh building, the world design and GPX import, the island editor's model, and the ride simulation, trainer logic and workout player, each matching ZephyrKit and the app byte for byte.
 
-Swift and Godot stay the shipping code until each layer matches; nothing breaks halfway.
+1. **The Mac builds its world in Rust:** the engine loads `aeolia.json` and builds tiles and scenery itself; `WorldLinkStreamer` and the app's world builders go.
+2. **The Mac rides in Rust:** the engine runs the ride (physics, group, events, trainer commands, the workout, the recorder and FIT) and poses the riders and cameras; Swift's `ZephyrRideSession` becomes a view model over the engine's state, and `WorldScene`, `RiderAvatar`, `RideCameraRig`, ZephyrKit's `Ride/`, `Events/` and `Trainer/` go.
+3. **Routes, imports and the editor in Rust:** route ids, GPX import, the route builder and Sculpt through the engine; ZephyrKit's `World/` and the Swift `zephyr-island` go, the Rust `island` crate taking the CLI and MCP.
+4. **Models as asset files:** the code-built models become glTF files from the Blender tools (town houses and farms first), and the code builders in `meshes` go.
+5. **Godot retired:** `world/`'s Godot project, its export and `-ZephyrRenderer godot` go.
+6. **The iPhone and web ride** through the same calls.
+
+Each step lands whole: the Rust layer switched on and the Swift copy deleted in the same change, its goldens frozen as fixtures the Rust tests keep replaying.
 
 ## States
 
@@ -67,14 +75,17 @@ Status: proposed
 
 | State | What's true |
 | ----- | ----------- |
-| Planned (today) | Godot renders on the Mac; world, ride and trainer code is Swift; the web plans only |
-| Porting | Each layer runs in both; the Rust one is checked against the Swift one and switched on when it matches |
-| Done | One engine on the Mac, the iPhone and the web; Godot and the ported Swift are deleted |
+| Porting (2026-12-30) | The Mac renders in the engine; the world and the ride still run in Swift and stream to it; Rust ports of both match and wait |
+| Switching | Each step switches the Mac to its Rust layer and deletes the Swift copy in the same change |
+| Done | One engine on the Mac, the iPhone and the web; Godot and the world, ride and trainer Swift are deleted; models are asset files |
 
 ## Rules
 
 Status: proposed
 
+- [Mac] [iPhone] [Web] Given the apps, when they're built, then no Swift builds world geometry, poses riders, moves cameras, simulates the ride or speaks a trainer's protocol: those come from the engine through its C interface, and every model it draws is an asset file. no coverage: a script check is to come with the last step (confirmed by @DouweBos (owner), 2026-12-30)
+- [Mac] Given a ride on Aeolia, when the engine starts it, then it builds the world from `aeolia.json` and the climb data itself, with nothing streamed from Swift. no coverage: not built yet (confirmed by @DouweBos (owner), 2026-12-30)
+- [Mac] Given a ride, when power and trainer bytes come in, then the engine moves the rider, the group and the race, decides the trainer's commands and records the FIT; the app shows its numbers and carries its bytes. no coverage: not built yet (confirmed by @DouweBos (owner), 2026-12-30)
 - [Mac] [Web] Given the same recording, when the engine and Godot both render it, then the comparison is written side by side until Godot is retired. no coverage: not built yet
 - [Mac] [Web] Given Aeolia and its climbs, when the Rust `meshes` crate builds the scenery models, the land cover and a tile at each level (Aeolia's towns, coast, polder, bridges and every classic climb's island), then their `WorldLink` messages equal the app's byte for byte before the Rust builder is switched on. test `WorldBuildGoldenTests.swift`, test `parity.rs#fn models_match_swift`, test `parity.rs#fn tiles_match_swift`
 - Meshes parity: `TEST_RUNNER_ZEPHYR_WRITE_GOLDENS=1` on `-only-testing:ZephyrTests/WorldBuildGoldenTests` rewrites `ride-engine/tests/golden/meshes/` (`models.zwl.gz`, `tiles.zwl.gz`); `cargo test -p meshes --test parity -- --nocapture` replays them and prints byte-identical counts (`PARITY_TILES=level:x:y,…` picks tiles). Bytes match because the crate copies Apple's simd on Arm as Swift compiles it: plain dot products, fused cross and matrix products, `rsqrt` as FRSQRTE plus two Newton steps, `__invert_f3`, Swift's `Float.pi`, FMA-stepped strides, `0 - x` negation and Swift's random draws. Merged scenery meshes aren't compared because the tile message carries only placements.
@@ -125,7 +136,7 @@ Status: proposed
 
 ## Open questions
 
-- Until the world crate builds routes in every front end, routes reach the engine as JSON (`ride-engine/web/routes/`); does the Mac hand its `Route` over the same way, or build it in Rust from the start? Owner: the engine.
+- Settled 2026-12-30: the Mac hands over a route id, and the engine builds the route itself (confirmed by @DouweBos (owner), 2026-12-30).
 
 - Which renderer features need a second path for WebGL2 (no compute shaders, fewer storage buffers), and which simply turn off there? The spike lists them. Owner: the spike.
 

@@ -2,6 +2,8 @@
 
 The renderer behind [Zephyr Ride](zephyr-ride.md) on the Mac: Aeolia drawn by the Godot engine into Zephyr's own window, under the ride's HUD. Zephyr launches it when a ride starts and drives it over the local machine; the island, the routes and the ride itself stay in Zephyr.
 
+Being retired (decided 2026-12-30): the [Ride engine](ride-engine.md) draws the Mac's rides today, with Zephyr World only behind `-ZephyrRenderer godot`, and the Godot project, its export and the Swift world it draws go as the engine takes the world and the ride over. This spec records Zephyr World's look, which the engine matches, until then (confirmed by @DouweBos (owner), 2026-12-30).
+
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Zephyr Ride](zephyr-ride.md), [Island life](world-life.md)<br>
