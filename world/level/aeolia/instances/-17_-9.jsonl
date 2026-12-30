@@ -189,3 +189,8 @@
 {"model":"farHouse","variant":2,"at":[-17289.0,-8995.0,4.8581347],"yaw":-1.1920929e-7,"levels":[2],"n":4}
 {"model":"farHouse","at":[-17289.0,-8927.0,4.883246],"yaw":-1.1920929e-7,"levels":[2],"n":5}
 {"model":"windmill","at":[-17050.0,-8820.0,0.8372134],"yaw":0.0,"levels":[2],"n":6}
+{"model":"farHouse","variant":2,"at":[-17335.0,-9041.0,4.5762987],"yaw":4.051346,"levels":[3],"n":0}
+{"model":"farHouse","variant":2,"at":[-17165.0,-9041.0,4.8714404],"yaw":1.555646,"levels":[3],"n":1}
+{"model":"farHouse","variant":4,"at":[-17131.0,-9041.0,4.810209],"yaw":1.555646,"levels":[3],"n":2}
+{"model":"farHouse","variant":2,"at":[-17335.0,-9007.0,4.742647],"yaw":4.051346,"levels":[3],"n":3}
+{"model":"windmill","at":[-17050.0,-8820.0,0.8372134],"yaw":0.0,"levels":[3],"n":5}
