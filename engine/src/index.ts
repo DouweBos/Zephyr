@@ -59,6 +59,7 @@ export * from "./events/rideEvent";
 export * from "./events/schedule";
 export * from "./events/load";
 export * from "./events/planner";
+export * from "./events/calendar";
 export * from "./progress/level";
 export * from "./progress/xp";
 export * from "./progress/garage";

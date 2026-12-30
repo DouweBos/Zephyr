@@ -380,6 +380,82 @@ export const RideImportAnswer = ReplanAnswer.extend({
 });
 export type RideImportAnswer = z.infer<typeof RideImportAnswer>;
 
+// Zephyr Ride's world as its server answers it: the routes everyone rides and the day's events (spec/composites/ride-events.md).
+
+/** A segment along a route, in route metres from its start. */
+export const WorldRouteSegment = z.object({ id: z.string(), name: z.string(), kind: z.string(), startM: z.number(), endM: z.number() });
+/** A route of Aeolia's library, as the baked level holds it. */
+export const WorldRoute = z.object({
+  id: z.string(),
+  name: z.string(),
+  style: z.enum(["flats", "coast", "hills", "alpine", "classic"]),
+  isLoop: z.boolean(),
+  lengthM: z.number(),
+  gainM: z.number(),
+  isClassicClimb: z.boolean(),
+  /** Route metres at the top of its last KOM, where a summit finish puts the line. */
+  summitM: z.number().optional(),
+  /** Heights at 49 even steps round a lap. */
+  profile: z.array(z.number()),
+  segments: z.array(WorldRouteSegment),
+});
+export type WorldRoute = z.infer<typeof WorldRoute>;
+/** `GET /api/world/routes`: public, cached by content. */
+export const WorldRoutes = z.object({ routes: z.array(WorldRoute) });
+export type WorldRoutes = z.infer<typeof WorldRoutes>;
+
+/** `?day=YYYY-MM-DD&tz=<IANA zone>`: the calendar of that local day; today in the rider's zone by default. */
+export const EventsQuery = z.object({ day: Day.optional(), tz: z.string().min(1).max(64).optional() });
+export const RaceCategory = z.enum(["A", "B", "C", "D"]);
+export const CalendarEvent = z.object({
+  id: z.string(),
+  kind: z.enum(["groupRide", "groupWorkout", "race"]),
+  name: z.string(),
+  start: z.string(),
+  routeID: z.string(),
+  routeName: z.string(),
+  laps: z.number().int(),
+  /** The group ride leader's W/kg band, `[low, high]`. */
+  band: z.tuple([z.number(), z.number()]).optional(),
+  leaderWattsPerKg: z.number().optional(),
+  workoutID: z.string().optional(),
+  /** A group workout riding the rider's own planned session. */
+  sessionID: z.string().optional(),
+  finish: z.enum(["line", "summit"]).optional(),
+  isSummitFinish: z.boolean(),
+  distanceM: z.number(),
+  /** Riders signed up besides you. */
+  fieldSize: z.number().int(),
+  penOpens: z.string(),
+  closes: z.string(),
+});
+export type CalendarEvent = z.infer<typeof CalendarEvent>;
+export const CalendarFit = z.object({
+  eventID: z.string(),
+  load: z
+    .object({ minutes: z.number(), intensityFactor: z.number(), tss: z.number(), needsRecovery: z.boolean(), isHighIntensity: z.boolean() })
+    .optional(),
+  verdict: z.object({ kind: z.enum(["ridesSession", "standsIn", "offPlan"]), sessionID: z.string().optional() }),
+  warnings: z.array(
+    z.object({ kind: z.enum(["hardOnEasyDay", "restDay", "loadOff", "tomorrowEases"]), session: z.string().optional(), share: z.number().optional(), message: z.string() }),
+  ),
+});
+export type CalendarFit = z.infer<typeof CalendarFit>;
+/** `GET /api/world/events`: the day's events, the same for every rider and public. */
+export const WorldEvents = z.object({ day: Day, events: z.array(CalendarEvent) });
+export type WorldEvents = z.infer<typeof WorldEvents>;
+/** `GET /api/events`: the day's events for the rider, how each fits their plan, the offers (event ids, best first), their category and sign-ups. */
+export const EventDayAnswer = WorldEvents.extend({
+  fits: z.array(CalendarFit),
+  offers: z.array(z.string()),
+  category: RaceCategory.optional(),
+  signedUp: z.array(z.string()),
+});
+export type EventDayAnswer = z.infer<typeof EventDayAnswer>;
+/** `POST /api/events/:id/signup`: the event the ride engine runs, with the seed its field is drawn from. */
+export const EventSignupAnswer = z.object({ event: CalendarEvent, fieldSeed: z.number().int() });
+export type EventSignupAnswer = z.infer<typeof EventSignupAnswer>;
+
 export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);
 export type ProgressRange = z.infer<typeof ProgressRange>;
 export type * from "./views";

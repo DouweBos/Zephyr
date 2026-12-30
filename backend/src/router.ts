@@ -21,6 +21,7 @@ import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
+import { getEvents, getWorldEvents, getWorldRoutes, postEventSignup } from "./world";
 import {
   deleteActivity,
   getActivity,
@@ -59,6 +60,11 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/config$/, handler: config, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/catalog$/, handler: getCatalog, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
+  // Zephyr Ride's world as its server answers it: routes and the day's events for everyone, sign-ups per rider.
+  { method: "GET", pattern: /^\/api\/world\/routes$/, handler: getWorldRoutes, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/api\/world\/events$/, handler: getWorldEvents, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/api\/events$/, handler: getEvents, auth: true },
+  { method: "POST", pattern: /^\/api\/events\/([^/]+)\/signup$/, handler: postEventSignup, auth: true },
   // The planning model on the engine (spec/composites/backend.md).
   { method: "GET", pattern: /^\/api\/sample-plans$/, handler: getSamplePlans, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/profile$/, handler: getProfile, auth: true },

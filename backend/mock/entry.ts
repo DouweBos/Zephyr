@@ -16,6 +16,7 @@ import m4 from "../migrations/0004_planning.sql";
 import m5 from "../migrations/0005_plan_state.sql";
 import m6 from "../migrations/0006_retire_sync.sql";
 import m7 from "../migrations/0007_delivery.sql";
+import m8 from "../migrations/0008_event_signups.sql";
 import type { Ctx } from "../src/context";
 import type { Env } from "../src/env";
 import { errorResponse, HttpError } from "../src/http";
@@ -27,7 +28,7 @@ import { connectMock, installMockProviders, MOCK_TOKEN_KEY, providerLog, waiting
 
 installMockProviders();
 
-const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7];
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8];
 
 const MOCK_PLACES = [
   { name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 },
