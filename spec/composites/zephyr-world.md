@@ -46,6 +46,8 @@ Status: observed
 
 Status: observed
 
+- [Mac] Given a ride on the Mac, when its world view opens, then the Rust ride engine (`ride_ffi`, linked into Zephyr) draws it in Zephyr's own window from the same WorldLink stream, dressed with `world/assets` (bundled as `Resources/WorldAssets` in Release); `-ZephyrRenderer godot` rides in Zephyr World instead, until it's retired. no coverage: a renderer inside a UI test takes over the screen; checked by launching `-ZephyrMock YES -ZephyrRoute workout`
+- [Mac] Given a gallery still asked for while the Rust ride engine draws, when it's taken, then the engine renders the still camera offscreen at the gallery's size and writes the JPEG into the ride's gallery folder, making the folder. no coverage: checked with `-ZephyrRideScript "20 snap; 30 camera drone; 40 snap" -ZephyrGalleryFolder <dir>`
 - [Mac] Given a ride moving into new tiles, when a tile is left behind, then it stays until every wanted tile over its ground has been sent, so the ground never opens onto the sea. test `WorldLinkTests.swift#aTileLeftBehindStaysUntilItsGroundIsCovered` (observed)
 - [Mac] Given a rider going fast, when they ride into new ground, then the near tiles along their way are built 2.5 s of travel ahead (900 m at most) in place of the level 1 tiles there, take build slots ahead of the coarser rings, and are sent only if still wanted once built, so the rider arrives on built road; a jump (a new lap, a restart) isn't taken for speed. test `WorldLinkStreamerTests.swift#aFastRiderArrivesOnBuiltRoad`, test `WorldLinkStreamerTests.swift#tilesAheadStayInsideTheNearRing`, test `WorldLinkStreamerTests.swift#aJumpIsNotSpeed`; the renderer's frame budget for tiles and its memory over a 40x ride checked by hand with `-ZephyrRideSpeed 40` (observed)
 - [Mac] Given a tile, when Zephyr streams it, then it carries the island's terrain, road, inland water and scenery placements, each placement with its kind and variant. test `WorldLinkTests.swift#sceneryRecordsWhatItPlaces`, test `WorldLinkTests.swift#riversAndTheLakeComeWithTheirTiles`, test `WorldLinkTests.swift#messagesCarryTheirTypeAndLength`, test `WorldLinkTests.swift#meshesPackTight`
@@ -193,7 +195,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Rides draw in Zephyr's window under the HUD, from the helper bundled in Release builds or the project (`-ZephyrWorldProject`, after `world/tools/build-host.sh`). Warm, the world shows 2.5 to 5 s after the ride opens. A new helper (an install or update) starts cold, about 80 s to the road while macOS compiles its GPU pipelines, so Zephyr warms it in the background first (Rules); a ride opened before that finishes loads cold, with the loading card's stage and bar showing throughout. The renderer draws at the scale of the screen its hidden window is on, so a window on a second screen of another scale is scaled. Brick footpaths where a town meets the cycle lanes are the towns' existing kerbed paver footpaths; none are added out in the polder |
+| Mac | Leads | Rides draw in the Rust ride engine in Zephyr's window under the HUD (Rules); with `-ZephyrRenderer godot`, from the helper bundled in Release builds or the project (`-ZephyrWorldProject`, after `world/tools/build-host.sh`). Warm, the world shows 2.5 to 5 s after the ride opens. A new helper (an install or update) starts cold, about 80 s to the road while macOS compiles its GPU pipelines, so Zephyr warms it in the background first (Rules); a ride opened before that finishes loads cold, with the loading card's stage and bar showing throughout. The renderer draws at the scale of the screen its hidden window is on, so a window on a second screen of another scale is scaled. Brick footpaths where a town meets the cycle lanes are the towns' existing kerbed paver footpaths; none are added out in the polder |
 | iPhone   | Not applicable | The ride companion |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
@@ -203,6 +205,7 @@ None.
 
 ## Implementations
 
+- Mac: `app/Zephyr/Zephyr/Ride/RustWorld/` (the Rust ride engine's host, `ride-engine/apple/xcode-build.sh` builds it)
 - Mac: `world/`
 - Mac: `app/Zephyr/Zephyr/Ride/ZephyrWorld/ZephyrWorld.swift`
 - Mac: `app/Zephyr/Zephyr/Ride/World/WorldLink.swift`

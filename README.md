@@ -20,6 +20,7 @@ Train like a pro, whatever the weather. Zephyr is a Mac-first cycling coach, wit
 - macOS 15+, or iOS 18+ on iPhone
 - Xcode 26+ to build (Swift tools 6.2)
 - Node 20+ for the Worker and the spec check
+- Rust (rustup, stable) for the ride engine the Mac renders rides with; Xcode's "Build Ride Engine" phase runs cargo
 
 ## Building from source
 

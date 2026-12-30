@@ -24,7 +24,14 @@ struct GarageView: View {
             }
             #else
             HStack(spacing: 0) {
-                GaragePreview(look: look).frame(minWidth: 320, maxWidth: .infinity)
+                Group {
+                    if LaunchOptions.rendersWithGodot || !RustWorld.isAvailable {
+                        GaragePreview(look: look)
+                    } else {
+                        RustGaragePreview(look: look)
+                    }
+                }
+                .frame(minWidth: 320, maxWidth: .infinity)
                 GarageOptions(look: look, level: level, change: change).frame(width: 380)
             }
             #endif
@@ -114,8 +121,12 @@ struct GarageOptions: View {
             } header: {
                 Text("Bike")
             } footer: {
+                #if os(macOS)
+                Text("Looks only: bodies, bikes and wheels never change your speed or the trainer, in a workout or on the road.")
+                #else
                 Text("Looks only: bodies, bikes and wheels never change your speed or the trainer, in a workout or on the road. "
-                    + "Zephyr World shows the kit's design, sponsor, rims and fade; this stage the colours.")
+                    + "Rides on the Mac show the kit's design, sponsor, rims and fade; this stage the colours.")
+                #endif
             }
         }
         .formStyle(.grouped)

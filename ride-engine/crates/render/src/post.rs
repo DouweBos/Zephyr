@@ -70,6 +70,7 @@ impl Post {
                     count: None,
                 },
                 texture_entry(5),
+                texture_entry(6),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -150,6 +151,7 @@ impl Post {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn group(
         &self,
         device: &wgpu::Device,
@@ -158,6 +160,7 @@ impl Post {
         motion: &wgpu::TextureView,
         history: &wgpu::TextureView,
         bloom: &wgpu::TextureView,
+        reflection: &wgpu::TextureView,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
@@ -169,11 +172,12 @@ impl Post {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(history) },
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.sampler) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(bloom) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(reflection) },
             ],
         })
     }
 
-    /// Resolves the scene into `targets.history[current]`, blooms it, and writes the graded frame to `view`.
+    /// Resolves the scene, with the wet road's `reflection` added, into `targets.history[current]`, blooms it, and writes the graded frame to `view`.
     #[allow(clippy::too_many_arguments)]
     pub fn run(
         &self,
@@ -181,6 +185,7 @@ impl Post {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         targets: &Targets,
+        reflection: Option<&wgpu::TextureView>,
         current: usize,
         uniform: PostUniform,
         view: &wgpu::TextureView,
@@ -194,21 +199,21 @@ impl Post {
         let history = &targets.history[current].view;
         let previous = &targets.history[1 - current].view;
 
-        let resolve = self.group(device, &self.uniform, &targets.color.view, &targets.motion.view, previous, black);
+        let resolve = self.group(device, &self.uniform, &targets.color.view, &targets.motion.view, previous, black, reflection.unwrap_or(black));
         pass(encoder, "resolve", history, &self.resolve, &resolve, true, timer.and_then(|t| t.span("post", true, false)));
 
         let levels = &targets.bloom;
         for (i, level) in levels.iter().enumerate() {
             let (source, uniform) = if i == 0 { (history, &self.uniform) } else { (&levels[i - 1].view, &self.plain) };
-            let group = self.group(device, uniform, source, black, black, black);
+            let group = self.group(device, uniform, source, black, black, black, black);
             pass(encoder, "bloom down", &level.view, &self.down, &group, true, None);
         }
         for i in (1..levels.len()).rev() {
-            let group = self.group(device, &self.plain, &levels[i].view, black, black, black);
+            let group = self.group(device, &self.plain, &levels[i].view, black, black, black, black);
             pass(encoder, "bloom up", &levels[i - 1].view, &self.up, &group, false, None);
         }
 
-        let output = self.group(device, &self.uniform, history, black, black, &levels[0].view);
+        let output = self.group(device, &self.uniform, history, black, black, &levels[0].view, black);
         pass(encoder, "output", view, &self.output, &output, true, timer.and_then(|t| t.span("post", false, true)));
     }
 }

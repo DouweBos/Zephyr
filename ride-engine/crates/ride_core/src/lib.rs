@@ -3,6 +3,8 @@
 
 pub mod live;
 mod resolution;
+#[cfg(not(target_arch = "wasm32"))]
+mod still;
 pub mod route_json;
 
 pub use live::{LiveRide, RideOptions, RideState};

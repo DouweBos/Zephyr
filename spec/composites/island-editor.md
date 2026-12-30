@@ -5,7 +5,7 @@ The tool Aeolia is grown with: one edit model in ZephyrKit that changes the isla
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Aeolia world design](aeolia-world-design.md), [Ride simulation](../engine/ride-simulation.md)<br>
-**Used by:** [Aeolia world design](aeolia-world-design.md)
+**Used by:** [Aeolia world design](aeolia-world-design.md), [Island editor app](island-editor-app.md)
 
 ## Anatomy
 
@@ -16,7 +16,7 @@ Status: observed
 - **The edit model** (`IslandEditor`, ZephyrKit): the design as `aeolia.json` holds it, typed edits (`IslandEdit`), undo and redo, validation (`IslandValidation`) and what the design makes (`IslandPreview`): the ground, the junctions' heights, every road's line and profile, the 31 routes' lengths and climbing, the named segments. It reads and writes the file through `DesignJSON`, which keeps the key order and the original text of everything not edited, so a save changes only the lines an edit touched.
 - **The CLI:** `swift run zephyr-island <command> key=value …` (or `--args '<json>'`, or `--args -` for stdin), JSON out. Edits save straight away unless `--dry-run`; undo and redo carry between runs in a journal under the temporary folder, kept only while the file is as the journal left it. Exit codes: 0 done, 1 the command failed, 2 bad usage, 3 `validate` found errors. Each design's ground grid is cached under `~/Library/Caches/zephyr-island/ground`, keyed to the tool's build.
 - **The MCP server:** `zephyr-island mcp`, stdio, newline-delimited JSON-RPC 2.0. Every command is a tool (snake case), with its arguments as a JSON schema written for agents: units, ranges and enums in each description. Edits save as they're made (`--no-autosave` to hold them for `save`); `render` returns the PNG as an image content block.
-- **No Mac window:** dropped with the Rust port in view; the CLI's `render` and the asset stills are how it's looked at.
+- **No Mac window:** dropped with the Rust port in view. The Rust tool's `zephyr-island serve` is its window instead: the [Island editor app](island-editor-app.md), a local web page driving the same commands, with the world and the models drawn by the Ride engine (observed).
 
 ### Commands
 
@@ -100,14 +100,14 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given an agent or person, when they drive the island, then it's through the CLI or MCP commands; there's no window. test `IslandMCPTests.swift#anAgentEditsTheIslandOverMCP`
+- [Mac] Given an agent or person, when they drive the island, then it's through the CLI or MCP commands, or the [Island editor app](island-editor-app.md)'s page posting the same commands (observed). test `IslandMCPTests.swift#anAgentEditsTheIslandOverMCP`, test `serve.rs#commands_answer_as_the_cli_does`
 
 ## Platform notes
 
 Status: observed
 
 - **iPhone:** no editor; the iPhone reads the island the editor saves.
-- **Web:** no editor; a developer tool on the Mac.
+- **Web:** a developer tool on the Mac; the Rust tool serves the [Island editor app](island-editor-app.md) to a browser on the same Mac, not from Zephyr for web.
 
 ## Conformance
 
@@ -115,7 +115,7 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | model, CLI, MCP and asset commands built; no window (the Rust port replaces the model) |
+| Mac | Leads | model, CLI, MCP and asset commands built; no window in Swift (the Rust port replaces the model and serves the [Island editor app](island-editor-app.md)) |
 | iPhone | Not applicable | a Mac developer tool |
 | Web | Not applicable | a Mac developer tool; the web is planning only ([Zephyr for web](web-app.md)) |
 

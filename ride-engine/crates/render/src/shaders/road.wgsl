@@ -285,5 +285,5 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let t = p2 * duv1.x + p1 * duv2.x;
     let b = p2 * duv1.y + p1 * duv2.y;
     let n = normal_mapped(n0, normalize(t + vec3<f32>(1e-6, 0.0, 0.0)), normalize(b + vec3<f32>(0.0, 0.0, 1e-6)), nmap);
-    return shade(in, front, albedo, n, rough, 0.4, 0u);
+    return shade_mirror(in, front, albedo, n, rough, 0.4);
 }

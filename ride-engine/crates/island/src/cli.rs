@@ -36,6 +36,7 @@ pub fn main(arguments: &[String]) -> i32 {
     }
     let (mut command, mut extra): (Option<&str>, Vec<&str>) = (None, vec![]);
     let (mut design, mut json, mut dry_run, mut compact, mut autosave) = (None::<&str>, None::<&str>, false, false, true);
+    let (mut port, mut open) = (crate::serve::DEFAULT_PORT, false);
     let mut pairs: Vec<(String, Json)> = vec![];
     let mut i = 0;
     while i < args.len() {
@@ -51,6 +52,12 @@ pub fn main(arguments: &[String]) -> i32 {
                 pairs.push((a[2..].to_string(), value(v)));
                 i += 1;
             }
+            "--port" => {
+                let Some(v) = args.get(i + 1).and_then(|v| v.parse().ok()) else { return fail("--port needs a number", 2) };
+                port = v;
+                i += 1;
+            }
+            "--open" => open = true,
             "--wireframe" => pairs.push(("wireframe".into(), Json::bool(true))),
             "--dry-run" => dry_run = true,
             "--compact" => compact = true,
@@ -93,6 +100,9 @@ pub fn main(arguments: &[String]) -> i32 {
         return fail("no design: pass --design <file> or run inside the Zephyr repository", 2);
     };
     cache_ground();
+    if command == "serve" {
+        return crate::serve::main(&url, port, autosave, open);
+    }
     let mut tool = match Tool::new(&url, command != "mcp", autosave) {
         Ok(t) => t,
         Err(e) => return fail(&format!("couldn't open {}: {e}", crate::tool::standardized(&url).display()), 1),

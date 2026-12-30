@@ -23,6 +23,10 @@ const char *ride_engine_last_error(const RideEngine *engine);
 /// Dresses the world with Zephyr World's assets under `directory` (world/assets or the app's bundled copy).
 /// 1 when riders can be dressed, 0 when not. Call before feeding the stream.
 int32_t ride_engine_load_assets(RideEngine *engine, const char *directory);
+/// A gallery still from `transform` (16 floats, column-major camera-to-world) with `field_of_view`, written to
+/// `path` as a JPEG. 0 when written, -1 when not (see ride_engine_last_error).
+int32_t ride_engine_still(RideEngine *engine, const float *transform, float field_of_view, uint32_t width,
+                          uint32_t height, uint8_t quality, const char *path);
 
 // MARK: The ride
 

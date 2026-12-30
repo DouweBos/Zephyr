@@ -13,16 +13,20 @@ struct Globals {
     sun_color: vec4<f32>,          // rgb, w time in seconds
     ambient: vec4<f32>,            // rgb sky fill, w exposure
     sky_zenith: vec4<f32>,
-    sky_horizon: vec4<f32>,
+    sky_horizon: vec4<f32>,        // rgb, w the sky's reflection energy (Godot's ambient energy)
     haze: vec4<f32>,               // x density per metre, y height falloff, z wetness, w rain
     shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
     wind: vec4<f32>,               // xy downwind, z sway strength, w time in seconds
     view: vec4<f32>,               // xy render size, zw jitter in pixels
-    sky_sunward: vec4<f32>,        // rgb the horizon toward the sun
+    sky_sunward: vec4<f32>,        // rgb the horizon toward the sun, w the sun's bearing (atan2 of its z, x)
     fog: vec4<f32>,                // rgb Godot's fog light colour, w aerial perspective
     fog_params: vec4<f32>,         // x sun scatter, y thin air's density, z its depth in metres, w its anisotropy
     air: vec4<f32>,                // rgb the thin air's albedo
     weather: vec4<f32>,            // x street lamps lit (0-1), y daylight, z cloud cover, w fog
+    rider_light: vec4<f32>,        // x riders lit, y front light's energy, zw the rear lens' green and blue
+    lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
+    sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
+    sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -193,7 +197,7 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     } else if (kind == 3u) {
         ramp = mix(88.0 / 255.0, 1.0, (ramp - 44.0 / 255.0) / (211.0 / 255.0));
     }
-    out.diffuse += sun * shadow * ramp / PI;
+    out.diffuse += sun * shadow * ramp / PI + headlights(world, n);
     out.diffuse -= sun * (1.0 - attenuation) * smoothstep(0.0, 0.3, ndl) * vec3<f32>(0.02, 0.026, 0.034) / PI;
     if (kind == 3u) {
         let graze = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
@@ -208,15 +212,66 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     return out;
 }
 
-// The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and along
-// the horizon toward and away from the sun.
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl (light_process_spot)
+// Riders' front lights (atmosphere.gd's SpotLight3D: 32 m, 24°, decay 0.8), Lambert as Godot lights all but the sun.
+fn headlights(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let count = u32(g.rider_light.x);
+    let cone = 0.913545; // cos 24°
+    var sum = 0.0;
+    for (var i = 0u; i < count; i++) {
+        let rel = g.lights[i * 3u].xyz - world;
+        let d = max(length(rel), 1e-4);
+        let l = rel / d;
+        var nd = d / 32.0;
+        nd *= nd;
+        nd *= nd;
+        nd = max(1.0 - nd, 0.0);
+        let scos = max(dot(-l, g.lights[i * 3u + 1u].xyz), cone);
+        let rim = max(1e-4, (1.0 - scos) / (1.0 - cone));
+        sum += nd * nd * pow(d, -0.8) * (1.0 - rim) * max(dot(n, l), 0.0);
+    }
+    return vec3<f32>(0.89, 0.93, 1.0) * g.rider_light.y * sum;
+}
+
+// The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and a ring
+// round the horizon from the sun's bearing, so a dusk glow stays as narrow as it is.
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
-    let up = clamp(dir.y, 0.0, 1.0);
-    let flat_sun = normalize(vec3<f32>(g.sun.x, 0.0, g.sun.z) + vec3<f32>(0.0, 0.0, 1e-4));
-    let flat_dir = normalize(vec3<f32>(dir.x, 0.0, dir.z) + vec3<f32>(1e-4, 0.0, 0.0));
-    let toward = 0.5 + 0.5 * dot(flat_dir, flat_sun);
-    let horizon = mix(g.sky_horizon.rgb, g.sky_sunward.rgb, toward * toward);
-    return mix(horizon, g.sky_zenith.rgb, pow(up, 0.5));
+    return sky_reflected(dir, 0.0);
+}
+
+// The sky a rough surface reflects along `dir`, as Godot reads a blurrier level of its radiance map: toward the
+// blurred ring, so a narrow dusk glow spreads thin.
+fn sky_reflected(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let turn = (atan2(dir.z, dir.x + 1e-6) - g.sky_sunward.w) / (PI * 0.25);
+    let k = turn - floor(turn / 8.0) * 8.0;
+    let i = u32(k) % 8u;
+    let j = (i + 1u) % 8u;
+    let blur = sqrt(roughness);
+    let horizon = mix(mix(g.sky_ring[i].rgb, g.sky_blur[i].rgb, blur), mix(g.sky_ring[j].rgb, g.sky_blur[j].rgb, blur), fract(k));
+    return mix(horizon, g.sky_zenith.rgb, pow(clamp(dir.y, 0.0, 1.0), 0.5));
+}
+
+// Brian Karis's analytic fit of the split-sum BRDF, in place of Godot's DFG table, with Godot's f90.
+fn env_brdf(roughness: f32, ndv: f32, f0: f32) -> f32 {
+    let r = roughness * vec4<f32>(-1.0, -0.0275, -0.572, 0.022) + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
+    let env = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return env.x * f0 + env.y * clamp(50.0 * f0, 0.0, 1.0);
+}
+
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+// The sky every surface reflects (Godot's indirect specular from its radiance map, the sky mirrored below the horizon),
+// dimmed where the fill is dark as Godot's specular occlusion does. Returns the reflection's weight in w.
+fn sky_reflection(n: vec3<f32>, view: vec3<f32>, roughness: f32, specular: f32) -> vec4<f32> {
+    let r = normalize(mix(reflect(-view, n), n, roughness * roughness));
+    let horizon = min(1.0 + dot(r, n), 1.0);
+    let f0 = 0.16 * specular * specular;
+    let occluded = min(luma(g.ambient.rgb) * 8.0, 1.0);
+    // Godot's SDFGI traces its reflections through the world, so rays low or down meet land and trees, not the sky.
+    let open = smoothstep(-0.05, 0.3, r.y);
+    let seen = mix(g.ambient.rgb * 0.5, sky_reflected(vec3<f32>(r.x, abs(r.y), r.z), roughness), open);
+    let weight = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * horizon * horizon * occluded * g.sky_horizon.w;
+    return vec4<f32>(seen * weight, weight);
 }
 
 fn henyey_greenstein(c: f32, k: f32) -> f32 {
@@ -243,6 +298,13 @@ fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return c * through + scatter * (1.0 - through);
 }
 
+// How much of a surface's own colour the haze leaves at `world`: what a reflection added after it is scaled by.
+fn haze_keep(world: vec3<f32>) -> f32 {
+    let distance = length(world - g.camera.xyz);
+    let mid = max(0.5 * (world.y + g.camera.y) - g.camera.w, 0.0);
+    return exp(-distance * g.haze.x * exp(-mid * g.haze.y)) * exp(-g.fog_params.y * min(distance, g.fog_params.z));
+}
+
 // Last frame's ambient occlusion where this point was then on screen.
 fn occlusion(before: vec4<f32>) -> f32 {
     let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
@@ -258,7 +320,7 @@ fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughne
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
     let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
-    return albedo * (light.diffuse + fill) + light.specular;
+    return albedo * (light.diffuse + fill) + light.specular + sky_reflection(n, view, roughness, specular).rgb;
 }
 
 // A lit colour hazed once, with its motion.
@@ -266,6 +328,26 @@ fn finish(in: VertexOut, color: vec3<f32>) -> FragmentOut {
     var out: FragmentOut;
     out.color = vec4<f32>(haze(color, in.world), 1.0);
     out.motion = motion(in);
+    return out;
+}
+
+// A glossy surface once the road is wet (Godot's SSR on past 15% wetness): lit without the sky's reflection, its weight
+// left in the motion's z (its roughness in w) for reflections.wgsl to fill with what the screen shows along the ray, or the sky.
+fn shade_mirror(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32) -> FragmentOut {
+    if (g.haze.z <= 0.15 || roughness > 0.5) {
+        return shade(in, front, albedo, normal, roughness, specular, 0u);
+    }
+    var n = normalize(normal);
+    if (!front) {
+        n = -n;
+    }
+    let view = normalize(g.camera.xyz - in.world);
+    let light = sunlight(albedo, n, view, in.world, roughness, specular, 0u);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
+    var out = finish(in, albedo * (light.diffuse + fill) + light.specular);
+    let f0 = 0.16 * specular * specular;
+    out.motion.z = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * haze_keep(in.world);
+    out.motion.w = roughness;
     return out;
 }
 

@@ -40,13 +40,6 @@ fn schlick(u: f32) -> f32 {
     return m2 * m2 * m;
 }
 
-fn env_brdf(roughness: f32, ndv: f32, f0: f32) -> f32 {
-    let r = roughness * vec4<f32>(-1.0, -0.0275, -0.572, 0.022) + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
-    let a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
-    let env = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
-    return env.x * f0 + env.y * clamp(50.0 * f0, 0.0, 1.0);
-}
-
 @fragment
 fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let down = select(vec2<f32>(1.0, 0.0), normalize(g.wind.xy), length(g.wind.xy) > 0.01);

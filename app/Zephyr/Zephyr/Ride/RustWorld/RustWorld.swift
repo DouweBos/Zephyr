@@ -10,6 +10,7 @@ import Metal
 import os
 import QuartzCore
 import RideEngineC
+import simd
 
 @MainActor
 final class RustWorld: WorldRenderer {
@@ -37,7 +38,7 @@ final class RustWorld: WorldRenderer {
             LaunchOptions.worldAssets,
             Bundle.main.resourceURL?.appendingPathComponent("WorldAssets"),
             LaunchOptions.worldProject?.appendingPathComponent("assets"),
-            URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../../world/assets").standardizedFileURL,
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../../world/assets").standardizedFileURL
         ]
         return candidates.compactMap { $0 }.first { fm.fileExists(atPath: $0.appendingPathComponent("generated").path) }
     }
@@ -75,8 +76,16 @@ final class RustWorld: WorldRenderer {
             guard let self, let engine = self.engine else { return }
             ride_engine_resize(engine, width, height)
         }
+        // The view may have settled before the engine existed: size the surface to it now.
+        let (w, h) = surface.pixelSize
+        ride_engine_resize(created, w, h)
         phase = .engine
         log.info("The ride engine started at \(width)×\(height), dressed: \(dressed)")
+    }
+
+    /// The scene's riders go again (a new look), without rebuilding the world round them.
+    func redress() {
+        streamer?.redress()
     }
 
     func stop() {
@@ -99,7 +108,7 @@ final class RustWorld: WorldRenderer {
             failures += 1
             // A skipped frame (the layer resizing, the window hidden) is normal; a run of them is not.
             if failures == 600, let message = ride_engine_last_error(engine) {
-                log.error("The ride engine isn't drawing: \(String(cString: message))")
+                log.error("The ride engine isn't drawing: \(String(cString: message), privacy: .public)")
             }
         }
         if !isReady, let wanted = streamer?.wantedCount, (wanted > 0 && tiles >= wanted) || started.duration(to: .now) > Self.readyAfter {
@@ -108,9 +117,20 @@ final class RustWorld: WorldRenderer {
         }
     }
 
-    /// Gallery stills need an offscreen render through the engine, not built yet: the gallery hears it couldn't.
+    /// A gallery still, drawn offscreen through the engine and written as Zephyr World writes them.
     func snap(_ id: UInt32, camera: WorldLink.StillCamera, to file: URL) {
-        onSnapped(id, false)
+        guard let engine else { return onSnapped(id, false) }
+        let m = camera.transform
+        let columns = [m.columns.0, m.columns.1, m.columns.2, m.columns.3]
+        let floats = columns.flatMap { [$0.x, $0.y, $0.z, $0.w] }
+        let written = floats.withUnsafeBufferPointer { transform in
+            ride_engine_still(engine, transform.baseAddress, camera.fieldOfView, UInt32(RideGallery.size.width),
+                              UInt32(RideGallery.size.height), UInt8(RideGallery.quality), file.path) == 0
+        }
+        if !written, let message = ride_engine_last_error(engine) {
+            log.error("A gallery still wasn't written to \(file.path, privacy: .public): \(String(cString: message), privacy: .public)")
+        }
+        onSnapped(id, written)
     }
 
     /// The surface reports its own size in pixels; the points and scale are for Zephyr World's link.

@@ -38,6 +38,12 @@ final class RustWorldLayerView: NSView {
     // The world takes no clicks: the HUD's controls and the ride screen's keys stay Zephyr's.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        metalLayer.contentsScale = window?.backingScaleFactor ?? 2
+        report()
+    }
+
     override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
         report()
