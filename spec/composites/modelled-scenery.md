@@ -68,8 +68,8 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `WorldAssetTests.swift#theModelledFilesPassTheirChecks`
-- [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `WorldAssetTests.swift#checksFlagScaleAndPivot`, test `WorldAssetTests.swift#filesGatherTheirLevelsVariantsAndSidecar`
+- [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `assets.rs#the_modelled_files_pass_their_checks`
+- [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `assets.rs#checks_flag_scale_and_pivot`, test `assets.rs#files_gather_their_levels_variants_and_sidecar`
 - [Mac] Given a placed modelled model, when Zephyr World builds its tile, then each level is drawn in the same cells with neighbouring levels sharing their crossover, so one gives way to the next with no gap or double draw. no coverage: Godot scenes aren't run by the unit tests; checked with `world/tools/perf-budget.sh` and stills
 - [Mac] Given a modelled surface, when it's dressed, then its material name picks the world's shader (trim as the plaster's white, brick as the clay's courses), surfaces drawn alike merged into one, and houses take their limewash per placement. no coverage: Godot scenes aren't run by the unit tests; checked by `world/tools/gallery-snapshots.sh`
 - [Mac] Given a change to a model, when `make_buildings.py` or `make_scenery.py` reruns, then every file and sidecar is rewritten, and `zephyr-island assets check` vets them before the world uses them (a sidecar's `pivot` lets sails and glyphs stand off the ground). no coverage: Blender isn't run by the tests
@@ -128,4 +128,4 @@ Status: observed
 - Mac: `world/scripts/modelled.gd`
 - Mac: `world/scripts/world_view.gd`
 - Mac: `world/assets/models/buildings/smock_mill.json`
-- Tests: `Packages/ZephyrKit/Tests/ZephyrKitTests/WorldAssetTests.swift`, `ride-engine/crates/meshes/tests/parity.rs`, `ride-engine/crates/assets/src/tests.rs`
+- Tests: `ride-engine/crates/island/tests/assets.rs`, `ride-engine/crates/meshes/tests/parity.rs`, `ride-engine/crates/assets/src/tests.rs`
