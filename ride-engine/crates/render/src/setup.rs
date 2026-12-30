@@ -165,6 +165,7 @@ impl Renderer {
             format,
             look: Look::default(),
             render_scale: 1.0,
+            air_scale: 1.0,
             ground_cover: true,
             surfaces,
             sky,

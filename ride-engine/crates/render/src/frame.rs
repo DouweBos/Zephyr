@@ -32,6 +32,8 @@ impl Renderer {
 
         // The hour and weather from the link, or the afternoon Zephyr World starts on.
         self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
+        self.look.haze_density *= self.air_scale;
+        self.look.air_density *= self.air_scale;
         let look = self.look;
         let sun = look.sun_direction.unwrap_or(scene.sun);
         let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);

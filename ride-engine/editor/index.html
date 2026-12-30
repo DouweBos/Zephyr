@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island editor</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">Island editor</div>
+  <div id="file" class="file" title=""></div>
+  <div id="saved" class="pill"></div>
+  <div class="spacer"></div>
+  <button id="undo" class="tool" aria-label="Undo" disabled>Undo</button>
+  <button id="redo" class="tool" aria-label="Redo" disabled>Redo</button>
+  <button id="issues-badge" class="pill issues" aria-label="Issues">No issues</button>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-view="map" aria-selected="true">Map</button>
+    <button role="tab" data-view="world">World</button>
+    <button role="tab" data-view="models">Models</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-map" class="view active">
+    <aside id="sidebar" class="panel">
+      <input id="filter" type="search" placeholder="Filter" aria-label="Filter the lists">
+      <div id="lists"></div>
+    </aside>
+    <div id="map" tabindex="0" aria-label="Map of the island">
+      <div id="map-stage"></div>
+      <svg id="map-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="map-tools" class="float">
+        <button data-tool="select" class="active" aria-label="Select and drag">Select</button>
+        <button data-tool="junction" aria-label="Add a junction">Add junction</button>
+        <button data-tool="landmark" aria-label="Add a landmark">Add landmark</button>
+        <button data-tool="region" aria-label="Paint a region">Paint region</button>
+        <button id="region-finish" hidden aria-label="Finish the region">Finish</button>
+      </div>
+      <div id="map-zoom" class="float">
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" aria-label="Zoom out">−</button>
+        <button id="zoom-fit" aria-label="Show the whole island">Fit</button>
+      </div>
+      <div id="map-readout" class="float mono"></div>
+      <div id="map-hint" class="float"></div>
+    </div>
+    <aside id="props" class="panel"></aside>
+  </section>
+
+  <section id="view-world" class="view">
+    <canvas id="world-canvas" tabindex="0" aria-label="The island in 3D"></canvas>
+    <div id="world-bar" class="float">
+      <select id="route-pick" aria-label="Route to ride"></select>
+      <button id="ride" aria-label="Ride the route">Ride</button>
+      <label class="slider" id="power-box" hidden>Power <input id="power" type="range" min="0" max="600" step="10" value="220" aria-label="Rider power"> <span id="power-value" class="mono">220 W</span></label>
+      <button id="camera" hidden aria-label="Next camera">Camera</button>
+      <button id="world-home" aria-label="Show the whole island">Whole island</button>
+    </div>
+    <img id="minimap" class="float" alt="Where the view is; click to jump there">
+    <div id="minimap-dot" class="float"></div>
+    <div id="world-status" class="float mono">Loading</div>
+    <div id="world-help" class="float">Drag to turn · Shift-drag to pan · Scroll to fly in and out · WASD to move</div>
+  </section>
+
+  <section id="view-models" class="view">
+    <aside id="model-list" class="panel">
+      <input id="model-filter" type="search" placeholder="Search models" aria-label="Search models">
+      <div id="model-groups"></div>
+    </aside>
+    <div id="model-stage">
+      <canvas id="model-canvas" tabindex="0" aria-label="The model in 3D"></canvas>
+      <div id="model-labels"></div>
+      <div id="model-bar" class="float"></div>
+      <div id="model-status" class="float mono"></div>
+    </div>
+    <aside id="model-info" class="panel"></aside>
+  </section>
+</main>
+
+<div id="banner" hidden></div>
+<div id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -147,6 +147,8 @@ pub struct Renderer {
     pub look: Look,
     /// The share of the output's size the scene renders at, 0.5–1; the temporal resolve upsamples the rest.
     pub render_scale: f32,
+    /// Scales the haze and aerial perspective; the island editor thins them to see the whole island from high up.
+    pub air_scale: f32,
     /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
     pub ground_cover: bool,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,

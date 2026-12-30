@@ -598,11 +598,15 @@ name = "island"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "assets",
  "base64",
+ "glam",
  "image",
+ "meshes",
  "rayon",
  "serde_json",
  "world",
+ "zwl",
 ]
 
 [[package]]
@@ -773,6 +777,16 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "meshes"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "world",
+ "zwl",
+]
 
 [[package]]
 name = "meshopt-pure"
@@ -1232,6 +1246,7 @@ version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
  "console_log",
+ "glam",
  "js-sys",
  "log",
  "ride_core",
@@ -1463,9 +1478,12 @@ dependencies = [
  "env_logger",
  "glam",
  "image",
+ "meshes",
  "pollster",
+ "rayon",
  "render",
  "wgpu",
+ "world",
  "zwl",
 ]
 
