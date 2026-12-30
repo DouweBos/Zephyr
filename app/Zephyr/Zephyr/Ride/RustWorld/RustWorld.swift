@@ -29,7 +29,8 @@ final class RustWorld: WorldRenderer {
     /// Ready once the tiles round the rider are in, or after this long whatever has come.
     static let readyAfter: Duration = .seconds(20)
 
-    static var isAvailable: Bool { MTLCreateSystemDefaultDevice() != nil }
+    /// Unit tests ride without a renderer, as a Mac without Metal would.
+    static var isAvailable: Bool { !LaunchOptions.hostsTests && MTLCreateSystemDefaultDevice() != nil }
 
     /// The bundled models, `-ZephyrWorldAssets`, or the repository's when the build sits in it.
     static var assetsDirectory: URL? {
