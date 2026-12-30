@@ -1,23 +1,9 @@
-// The pacer ladder, as the engine has it (ride-engine/crates/sim/src/world_riders/pacers.rs): kept here so the route
-// list shows it before the engine loads.
+// The pacer ladder, from the engine the backend serves the lobby from (engine/src/world/lobby.ts), so the route list
+// shows it before the ride engine loads.
+import { type Pacer, PACERS } from "@zephyr/engine";
 import { type RideRoute, routeById } from "./catalog";
 
-export interface Pacer {
-  id: number;
-  name: string;
-  country: string;
-  wattsPerKg: number;
-  routeID: string;
-}
-
-export const PACERS: Pacer[] = [
-  { id: 900, name: "Wren Calloway", country: "NL", wattsPerKg: 1.5, routeID: "polder-ring" },
-  { id: 901, name: "Ansel Hart", country: "GB", wattsPerKg: 2.2, routeID: "harbour-loop" },
-  { id: 902, name: "Marit Dahl", country: "NO", wattsPerKg: 2.8, routeID: "windmill-run" },
-  { id: 903, name: "Oren Vale", country: "US", wattsPerKg: 3.3, routeID: "ridgeway" },
-  { id: 904, name: "Juno Pell", country: "BE", wattsPerKg: 3.8, routeID: "lighthouse-loop" },
-  { id: 905, name: "Tavi Rook", country: "IT", wattsPerKg: 4.3, routeID: "col-du-vent" },
-];
+export { type Pacer, PACERS };
 
 /** A power as a share of FTP named by Coggan's zone it falls in. */
 export function zoneName(share: number): string {

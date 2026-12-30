@@ -132,6 +132,14 @@ export async function openEngineRide(canvas: HTMLCanvasElement, opts: OpenOption
   if (opts.mockDevices) mock = ((await load(`${base}ride/mock-ble.js`)) as { installMockBluetooth(): unknown }).installMockBluetooth();
   const bt = new btModule.RideBluetooth(engine, mock ?? (navigator as Navigator & { bluetooth?: unknown }).bluetooth);
   const unix = () => Date.now() / 1000;
+  // The backend's lobby once a minute, as an online game's client hears from its server; offline the engine works
+  // out the same lobby itself.
+  const askLobby = async () => {
+    const lobby = await fetch("/api/world/lobby").then((r) => (r.ok ? r.json() : null), () => null);
+    if (lobby) engine.host_command(JSON.stringify({ do: "lobby", lobby }), unix());
+  };
+  const firstLobby = setTimeout(askLobby, 5000);
+  const lobbyTimer = setInterval(askLobby, 60_000);
 
   let running = true, previous = 0, shown = 0, frame = 0;
   const resize = new ResizeObserver(() => {
@@ -166,6 +174,8 @@ export async function openEngineRide(canvas: HTMLCanvasElement, opts: OpenOption
     onTick: () => {},
     close: () => {
       running = false;
+      clearTimeout(firstLobby);
+      clearInterval(lobbyTimer);
       cancelAnimationFrame(frame);
       resize.disconnect();
       for (const role of [0, 1, 2, 3]) if (bt.connected(role)) bt.disconnect(role);
