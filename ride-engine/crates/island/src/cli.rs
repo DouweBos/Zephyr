@@ -233,8 +233,9 @@ fn command_list() -> String {
             .join("\n")
     };
     format!(
-        "Edits:\n{}\n\nQueries:\n{}\n\nSession:\n{}\n\nAssets:\n{}\n",
+        "Edits:\n{}\n\nPlaced models:\n{}\n\nQueries:\n{}\n\nSession:\n{}\n\nAssets:\n{}\n",
         lines(Kind::Edit),
+        lines(Kind::Instance),
         lines(Kind::Query),
         lines(Kind::Session),
         lines(Kind::Asset)

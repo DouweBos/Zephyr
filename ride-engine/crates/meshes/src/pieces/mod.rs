@@ -103,11 +103,17 @@ pub fn pieces(w: &World) -> RoadPieces {
     RoadPieces { junctions: junctions(w).to_vec(), changes: changes(w).to_vec() }
 }
 
-/// Each junction's piece, picked once per world.
+/// Each junction's piece, picked once per world: the type the level's `roads.json` names for it, else the pick's.
 pub fn junctions(w: &World) -> Arc<Vec<JunctionPiece>> {
     w.memo("junction_pieces", |w| {
+        let named = w.level.as_ref().map(|l| l.junction_kinds()).unwrap_or_default();
         let mut seen = std::collections::HashSet::new();
-        w.map.junctions.iter().filter(|j| seen.insert(j.id.clone())).filter_map(|j| junction::pick(w, &j.id, None)).collect()
+        w.map
+            .junctions
+            .iter()
+            .filter(|j| seen.insert(j.id.clone()))
+            .filter_map(|j| junction::pick(w, &j.id, named.get(&j.id).copied()))
+            .collect()
     })
 }
 

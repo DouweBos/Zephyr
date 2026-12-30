@@ -65,3 +65,29 @@ pub fn info(world: &Path, id: &str) -> Result<Value, String> {
         "verdict": verdict(&findings), "findings": findings_json(&findings),
     }))
 }
+
+/// The models the World view can place: each model file standing in for a kind and variant (`house-2`), and the
+/// world's own trees, plants and animals the dressing draws.
+pub fn placeable(world: &Path) -> Value {
+    let mut out: Vec<Value> = Catalog::new(world)
+        .assets
+        .iter()
+        .filter_map(|a| {
+            let model = a.replaces.as_ref()?;
+            crate::instances::model(model).ok()?;
+            Some(json!({ "model": model, "name": a.name, "category": a.category, "asset": a.id }))
+        })
+        .collect();
+    for (model, name, category) in [
+        ("broadleaf-0", "Broadleaf", "trees"), ("broadleaf-1", "Broadleaf 2", "trees"), ("broadleaf-2", "Broadleaf 3", "trees"),
+        ("conifer-0", "Conifer", "trees"), ("poplar-0", "Poplar", "trees"), ("shrub-0", "Shrub", "nature"), ("shrub-1", "Shrub 2", "nature"),
+        ("shrub-2", "Shrub 3", "nature"), ("rock-0", "Rock", "nature"), ("rock-1", "Rock 2", "nature"), ("rock-2", "Rock 3", "nature"),
+        ("cow-0", "Cow", "animals"), ("sheep-0", "Sheep", "animals"), ("horse-0", "Horse", "animals"),
+    ] {
+        if !out.iter().any(|m| m["model"] == model) {
+            out.push(json!({ "model": model, "name": name, "category": category }));
+        }
+    }
+    out.sort_by(|a, b| (a["category"].as_str(), a["name"].as_str()).cmp(&(b["category"].as_str(), b["name"].as_str())));
+    Value::Array(out)
+}

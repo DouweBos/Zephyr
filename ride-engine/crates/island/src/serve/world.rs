@@ -5,36 +5,14 @@ use meshes::{TileKey, World, tiles};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
-
-pub struct Worlds {
-    climbs: Vec<Vec<u8>>,
-    built: Mutex<Option<(u64, Arc<World>)>>,
-}
+use std::sync::Arc;
 
 /// The climbs' files from the `Climbs` folder beside the design's own, as the viewer reads them.
-fn climbs(design: &Path) -> Vec<Vec<u8>> {
+pub fn climbs(design: &Path) -> Vec<Vec<u8>> {
     let Some(dir) = design.parent().and_then(Path::parent).map(|p| p.join("Climbs")) else { return vec![] };
     let mut names: Vec<_> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect()).unwrap_or_default();
     names.sort();
     names.iter().filter_map(|p| std::fs::read(p).ok()).collect()
-}
-
-impl Worlds {
-    pub fn new(design: &Path) -> Worlds {
-        Worlds { climbs: climbs(design), built: Mutex::new(None) }
-    }
-
-    /// The world at `revision`, built from `text` when it isn't already.
-    pub fn at(&self, revision: u64, text: impl FnOnce() -> String) -> Result<Arc<World>, String> {
-        let mut built = self.built.lock().unwrap();
-        if let Some((_, w)) = built.as_ref().filter(|(r, _)| *r == revision) {
-            return Ok(w.clone());
-        }
-        let world = Arc::new(World::from_design(&text(), &self.climbs)?);
-        *built = Some((revision, world.clone()));
-        Ok(world)
-    }
 }
 
 /// Hello and the land cover: what the page feeds before any tile (the models are the page's asset files).
@@ -50,7 +28,14 @@ fn land_cover(w: &World) -> Vec<u8> {
 
 /// The tiles wanted at map point `x`, `y` (metres): the page's `have` that aren't wanted are removed first, then the
 /// rest built level by level, nearest first, and written as each level is done. `rebuild` resends what it has too.
-pub fn tiles(w: Arc<World>, x: f64, y: f64, have: Vec<TileKey>, rebuild: bool) -> impl FnOnce(&mut dyn Write) -> std::io::Result<()> + Send {
+pub fn tiles(
+    w: Arc<World>,
+    records: Arc<crate::instances::Records>,
+    x: f64,
+    y: f64,
+    have: Vec<TileKey>,
+    rebuild: bool,
+) -> impl FnOnce(&mut dyn Write) -> std::io::Result<()> + Send {
     move |out: &mut dyn Write| {
         let wanted = TileKey::wanted(&w, x, y);
         if rebuild {
@@ -67,7 +52,7 @@ pub fn tiles(w: Arc<World>, x: f64, y: f64, have: Vec<TileKey>, rebuild: bool) -
         keys.sort_by(|a, b| a.level.cmp(&b.level).then(distance(a).total_cmp(&distance(b))));
         for level in 0..tiles::SIZES.len() {
             let these: Vec<TileKey> = keys.iter().copied().filter(|k| k.level == level).collect();
-            let built: Vec<Vec<u8>> = these.par_iter().map(|&k| link::tile(&tiles::build(k, &w))).collect();
+            let built: Vec<Vec<u8>> = these.par_iter().map(|&k| link::tile(&build(k, &w, &records))).collect();
             for t in built {
                 out.write_all(&t)?;
             }
@@ -75,6 +60,13 @@ pub fn tiles(w: Arc<World>, x: f64, y: f64, have: Vec<TileKey>, rebuild: bool) -
         }
         Ok(())
     }
+}
+
+/// A tile as the generator builds it, with the placed models' records applied.
+pub fn build(key: TileKey, w: &World, records: &crate::instances::Records) -> tiles::TileGeometry {
+    let mut t = tiles::build(key, w);
+    crate::instances::apply(w, records, key, &mut t.scenery);
+    t
 }
 
 /// The ground's height at a map point (metres), for the camera to land on before its tiles arrive.

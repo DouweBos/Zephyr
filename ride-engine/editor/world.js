@@ -1,8 +1,9 @@
 // The World view: the modelled world the server builds from the open design, drawn by the Ride engine, round a point
 // on the ground to fly over, or followed on a ride along a route. Tiles stream in as the view moves.
-import { store, on, getJSON, toWorld, toMap, toast } from "./store.js";
+import { store, on, getJSON, toWorld, toMap, toast, run } from "./store.js";
 import { createEngine, backendName, feed } from "./engine.js";
 import { TileKeys } from "./linkstream.js";
+import { initPlace } from "./place.js";
 
 // Synthetic events (tests) have no pointer to capture.
 const capture = (node, e) => { try { node.setPointerCapture(e.pointerId); } catch {} };
@@ -11,7 +12,8 @@ const cam = { x: 0, z: 0, ground: 30, yaw: 0.6, pitch: 0.55, distance: 3500 };
 const keys = new Set();
 const tiles = new TileKeys();
 let engine = null, visible = false, loading = null, minimapView = null;
-let request = { busy: false, at: null, queued: null, rebuild: false };
+let request = { busy: false, at: null, queued: null, rebuild: false, force: false };
+let place = null, instancesRevision = null, editing = false;
 let riding = null, frames = 0, fps = 0, lastFps = performance.now(), previous = 0;
 
 function eye() {
@@ -37,7 +39,8 @@ function wantTiles(at, rebuild = false) {
   request.rebuild ||= rebuild;
   if (request.busy) { request.queued = at; return; }
   const [mx, my] = [at[0], -at[1]];
-  if (!request.rebuild && request.at && Math.hypot(request.at[0] - mx, request.at[1] - my) < 100) return;
+  if (!request.rebuild && !request.force && request.at && Math.hypot(request.at[0] - mx, request.at[1] - my) < 100) return;
+  request.force = false;
   request.busy = true;
   request.at = [mx, my];
   const body = JSON.stringify({ x: mx, y: my, have: request.rebuild ? [] : tiles.list(), rebuild: request.rebuild });
@@ -45,7 +48,7 @@ function wantTiles(at, rebuild = false) {
   request.rebuild = false;
   fetch("/api/world/tiles", { method: "POST", body })
     .then(r => feed(engine, r, chunk => tiles.push(chunk)))
-    .then(() => { request.took = performance.now() - started; })
+    .then(() => { request.took = performance.now() - started; place?.tilesArrived(); })
     .catch(e => toast(`Tiles: ${e.message}`))
     .finally(() => {
       request.busy = false;
@@ -91,9 +94,20 @@ function controls() {
   const canvas = $("world-canvas");
   let drag = null;
   canvas.addEventListener("contextmenu", e => e.preventDefault());
-  canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; capture(canvas, e); canvas.focus(); });
-  canvas.addEventListener("pointerup", () => (drag = null));
+  canvas.addEventListener("pointerdown", e => {
+    capture(canvas, e);
+    canvas.focus();
+    if (!riding && place?.pointer.down(e)) { drag = { gizmo: true }; return; }
+    drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, pan: e.shiftKey || e.button === 2 };
+  });
+  canvas.addEventListener("pointerup", e => {
+    const was = drag;
+    drag = null;
+    if (was?.gizmo) { place.pointer.up(e); return; }
+    if (was && !riding && e.button === 0 && Math.hypot(e.clientX - was.x0, e.clientY - was.y0) < 4) place?.pointer.click(e);
+  });
   canvas.addEventListener("pointermove", e => {
+    if (!riding && (drag?.gizmo || !drag) && place?.pointer.move(e)) return;
     if (!drag || riding) return;
     const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
     drag.x = e.clientX; drag.y = e.clientY;
@@ -107,7 +121,7 @@ function controls() {
     }
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); if (!riding) cam.distance = Math.max(12, Math.min(40000, cam.distance * Math.exp(e.deltaY * 0.0015))); }, { passive: false });
-  canvas.addEventListener("keydown", e => keys.add(e.key.toLowerCase()));
+  canvas.addEventListener("keydown", e => { if (!place?.key(e)) keys.add(e.key.toLowerCase()); });
   canvas.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
   canvas.addEventListener("blur", () => keys.clear());
   $("minimap").addEventListener("click", e => {
@@ -135,6 +149,24 @@ async function minimap() {
   const r = await fetch(`/api/map.png?size=440&r=${store.revision}`);
   minimapView = JSON.parse(r.headers.get("X-View"));
   $("minimap").src = URL.createObjectURL(await r.blob());
+}
+
+// Drops the tiles an instance edit touched ([[x, y], …] in 256 m tiles), with the 1 and 4 km tiles over them that
+// draw their far twins, and asks for them again.
+function refetch(list) {
+  for (const [x, y] of list) {
+    for (const level of [0, 1]) tiles.keys.delete(`${level},${x},${y}`);
+    tiles.keys.delete(`2,${Math.floor(x / 4)},${Math.floor(y / 4)}`);
+    tiles.keys.delete(`3,${Math.floor(x / 16)},${Math.floor(y / 16)}`);
+  }
+  request.force = true;
+  wantTiles([cam.x, cam.z]);
+}
+
+// One instance command; its touched tiles come back through the "answer" event.
+async function edit(command, args) {
+  editing = true;
+  try { return await run(command, args); } finally { editing = false; }
 }
 
 // Looks at map point `x`, `y` (km), landing on the ground there.
@@ -190,6 +222,10 @@ async function start() {
     throw e;
   }
   window.worldEngine = engine;
+  engine.enable_picking();
+  place = initPlace({ engine: () => engine, distance: () => cam.distance, edit });
+  window.worldPlace = place;
+  window.worldView = { cam, jump };
   $("world-status").textContent = "Building the world";
   await feed(engine, await fetch("/api/world/base"));
   const routes = await getJSON("/api/world/routes");
@@ -197,6 +233,14 @@ async function start() {
   controls();
   minimap();
   on("design", () => { minimap(); wantTiles([cam.x, cam.z], true); });
+  // Instance edits rebuild only the tiles they touched; one from elsewhere (the CLI, an agent) rebuilds round the view.
+  on("answer", ({ answer }) => { if (answer?.tiles) { refetch(answer.tiles); place.changed(); } });
+  on("status", d => {
+    if (d.instancesRevision === instancesRevision) return;
+    const first = instancesRevision === null;
+    instancesRevision = d.instancesRevision;
+    if (!first && !editing) { wantTiles([cam.x, cam.z], true); place.changed(); }
+  });
 }
 
 export function initWorld() {
@@ -212,5 +256,6 @@ export function initWorld() {
     hide() { visible = false; keys.clear(); },
     async jump(x, y) { await loading; jump(x, y); },
     async ride(id) { await loading; ride(id); },
+    async placing(model) { await loading; place.setPlacing(model); },
   };
 }

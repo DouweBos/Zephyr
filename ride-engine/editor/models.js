@@ -1,6 +1,6 @@
 // The Models view: every model the world uses (generated and modelled files), one at a time in the Ride
 // engine with its levels side by side, labelled with their counts, beside its sizes, budget and the asset check.
-import { getJSON, toast } from "./store.js";
+import { getJSON, toast, emit } from "./store.js";
 import { createEngine, backendName } from "./engine.js";
 
 // Synthetic events (tests) have no pointer to capture.
@@ -103,7 +103,8 @@ function showInfo(info) {
   }
   if (info.variants?.length) out.push(h("div", { className: "section-title" }, "Variants"), h("div", {}, info.variants.join(", ")));
   if (info.animations?.length) out.push(h("div", { className: "section-title" }, "Animations"), h("div", {}, info.animations.join(", ")));
-  if (info.replaces) out.push(h("div", { className: "section-title" }, "Replaces"), h("div", { className: "mono" }, info.replaces));
+  if (info.replaces) out.push(h("div", { className: "section-title" }, "Replaces"), h("div", { className: "mono" }, info.replaces),
+    h("button", { onclick: () => emit("place", info.replaces), ariaLabel: `Place ${info.replaces} in the world` }, "Place in the world"));
   if (info.note) out.push(h("div", { className: "kind" }, info.note));
   $("model-info").replaceChildren(...out);
 }

@@ -83,6 +83,8 @@ pub struct Scene {
     pub pose_override: Option<(f32, f32)>,
     /// The ground the cover grows on, kept from the tiles' terrain and road.
     pub ground: crate::ground::Ground,
+    /// What the island editor picks and the lines it draws over the frame.
+    pub editor: crate::pick::EditorLayer,
 }
 
 impl Default for Scene {
@@ -104,6 +106,7 @@ impl Default for Scene {
             dressing: None,
             pose_override: None,
             ground: Default::default(),
+            editor: Default::default(),
         }
     }
 }
@@ -159,11 +162,13 @@ impl Scene {
             }
             zwl::Message::Tile(t) => {
                 self.ground.add_tile(&t);
+                self.editor.add_tile(&t);
                 self.add_tile(device, t);
                 self.revision += 1;
             }
             zwl::Message::TileRemove(key) => {
                 self.ground.remove_tile(key);
+                self.editor.remove_tile(key);
                 self.tiles.remove(&key);
                 self.revision += 1;
             }

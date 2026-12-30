@@ -218,7 +218,16 @@ fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> 
 }
 
 /// The placements every engine tile the level covers makes, keyed by the file each stands in.
-fn placements(w: &World, classes: &HashMap<(i64, i64), TileClass>, baked: &HashSet<(i64, i64)>, report: &mut Report) -> BTreeMap<(i64, i64), Vec<Placement>> {
+/// The engine tile a baked instance came from (level 0 standing for the near pair).
+fn origin(i: &Instance) -> TileKey {
+    let [x, y, _] = i.tile.unwrap_or_default();
+    let lowest = i.levels.iter().copied().min().unwrap_or(0) as usize;
+    TileKey::new(if lowest <= 1 { 0 } else { lowest }, x, y)
+}
+
+type Placed = (BTreeMap<(i64, i64), Vec<Placement>>, HashSet<TileKey>);
+
+fn placements(w: &World, classes: &HashMap<(i64, i64), TileClass>, baked: &HashSet<(i64, i64)>, report: &mut Report) -> Placed {
     let held = |x: i64, y: i64| classes.get(&(x, y)).is_some_and(|c| *c != TileClass::Generated);
     let per_near = (TILE_M / 256.0) as i64;
     let per_far = (4096.0 / TILE_M) as i64;
@@ -258,7 +267,7 @@ fn placements(w: &World, classes: &HashMap<(i64, i64), TileClass>, baked: &HashS
             out.entry(p.file()).or_default().push(p);
         }
     }
-    out
+    (out, keys.into_iter().collect())
 }
 
 /// Bakes `w` into the level at `dir`: every tile of its bounds, or only `only` (the rest then stay generated).
@@ -286,8 +295,11 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
         classes.insert(t, class);
     }
     let mut manifest = Manifest::new(name, bounds, world::land::SEABED, crate::link::sun_direction().to_array());
+    // A partial bake keeps the earlier bake's classes for the tiles it leaves alone.
+    let earlier = only.and_then(|_| dir.manifest().ok());
     for &(x, y) in &all {
-        let class = classes.get(&(x, y)).copied().unwrap_or(TileClass::Generated);
+        let kept = earlier.as_ref().and_then(|m| m.class(x, y));
+        let class = classes.get(&(x, y)).copied().or(kept).unwrap_or(TileClass::Generated);
         manifest.set_class(x, y, class);
         match class {
             TileClass::Level => report.level_tiles += 1,
@@ -301,18 +313,23 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
         manifest.islands.push(level::IslandEntry { id: i.id.clone(), source: "generated".into(), bounds: [i.min_x, i.min_y, i.max_x, i.max_y] });
     }
 
-    let placed = placements(w, &classes, &wanted, &mut report);
+    let (placed, origins) = placements(w, &classes, &wanted, &mut report);
     // Every file a placement lands in, and every earlier bake's file among the tiles baked now.
     let mut files: Vec<(i64, i64)> = placed.keys().copied().collect();
     files.extend(todo.iter().copied().filter(|&(x, y)| dir.root.join(instances_path(x, y)).exists() && !placed.contains_key(&(x, y))));
     let written = par_map(&files, |&(x, y)| -> Result<(usize, usize), String> {
         let mut tile = dir.instances(x, y)?;
-        tile.instances.retain(|i| i.locked || i.source != level::Source::Bake.name());
+        // Only the bakes of the engine tiles baked now are replaced; a partial bake leaves its neighbours' be.
+        tile.instances.retain(|i| i.locked || i.source != level::Source::Bake.name() || !origins.contains(&origin(i)));
         let kept: HashSet<String> = tile.instances.iter().map(|i| i.id.clone()).collect();
+        // Removed and edited bakes leave a locked line where the generator put them; it places nothing there again.
+        let standing: Vec<(String, f32, f32)> =
+            tile.instances.iter().filter(|i| i.locked || i.levels.is_empty()).map(|i| (i.model.clone(), i.at[0], i.at[1])).collect();
         let (mut count, mut with_basis) = (0, 0);
         for p in placed.get(&(x, y)).into_iter().flatten() {
             let (i, basis) = p.instance();
-            if kept.contains(&i.id) {
+            let covered = standing.iter().any(|(m, sx, sy)| *m == i.model && (sx - i.at[0]).abs() < 0.25 && (sy - i.at[1]).abs() < 0.25);
+            if kept.contains(&i.id) || covered {
                 continue;
             }
             count += 1;
@@ -327,7 +344,10 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
         report.instances += count;
         report.with_basis += basis;
     }
-    dir.write_roads(&super::roads_file(&w.map))?;
+    let mut roads = super::roads_file(&w.map);
+    // The pieces the author named outlive a bake.
+    roads.pieces = dir.roads().ok().and_then(|r| r.pieces);
+    dir.write_roads(&roads)?;
     dir.write_routes(&routes_file(w))?;
     dir.write_manifest(&manifest)?;
     Ok(report)

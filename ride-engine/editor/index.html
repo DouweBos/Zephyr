@@ -62,6 +62,14 @@
     <div id="minimap-dot" class="float"></div>
     <div id="world-status" class="float mono">Loading</div>
     <div id="world-help" class="float">Drag to turn · Shift-drag to pan · Scroll to fly in and out · WASD to move</div>
+    <aside id="instance-props" class="float panel-float" hidden aria-label="The selected model"></aside>
+    <div id="palette" class="float panel-float">
+      <button id="palette-toggle" aria-label="Show the models to place">Place models</button>
+      <div id="palette-body">
+        <input id="palette-filter" type="search" placeholder="Search models" aria-label="Search the models to place">
+        <div id="palette-list" class="list"></div>
+      </div>
+    </div>
   </section>
 
   <section id="view-models" class="view">

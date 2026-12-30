@@ -18,6 +18,8 @@ mod lights;
 pub mod life;
 mod lod;
 pub mod mesh;
+mod overlay;
+pub mod pick;
 mod post;
 mod reflections;
 pub mod scene;
@@ -201,6 +203,8 @@ pub struct Renderer {
     previous: Option<(Mat4, Vec3)>,
     /// The far cascade as last drawn: it's redrawn every other frame, as it moves a texel at most between.
     far_cascade: Option<Mat4>,
+    /// The island editor's lines, made once a scene has any.
+    overlay: Option<overlay::Overlay>,
 }
 
 impl Renderer {

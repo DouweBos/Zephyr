@@ -1,6 +1,7 @@
 //! Zephyr's ride engine in the browser: WebGPU where the browser has it, WebGL2 otherwise.
 
 mod editor;
+mod picking;
 mod ride;
 mod stream;
 mod world;
