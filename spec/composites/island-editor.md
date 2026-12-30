@@ -7,6 +7,9 @@ The tool Aeolia is grown with: one edit model, the Rust `island` crate in the [R
 **Uses:** [Aeolia world design](aeolia-world-design.md), [Ride simulation](../engine/ride-simulation.md)<br>
 **Used by:** [Aeolia world design](aeolia-world-design.md), [Island editor app](island-editor-app.md)
 
+
+Since 2026-12-30 the island is moving to an authored level ([Island level](island-level.md)): the editor's commands come to edit the level's files (instances, road splines and pieces, terrain and cover) rather than `aeolia.json`, which stays as the draft generator's input.
+
 ## Anatomy
 
 Status: observed

@@ -7,6 +7,9 @@ The island editor with a window: a local web app that `zephyr-island serve` open
 **Uses:** [Island editor](island-editor.md), [Ride engine](ride-engine.md), [Aeolia world design](aeolia-world-design.md), [Model gallery](model-gallery.md)<br>
 **Used by:** none
 
+
+The World view becomes where the island is edited (picking, moving, adding and deleting models, road points, junction pieces, painting): see [Island level](island-level.md).
+
 ## Anatomy
 
 Status: observed
