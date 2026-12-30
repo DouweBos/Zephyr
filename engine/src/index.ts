@@ -45,6 +45,7 @@ export * from "./library/compliance";
 export * from "./library/importedCompliance";
 export * from "./library/courseFileReader";
 export * from "./library/fitDecoder";
+export * from "./library/fitActivityReader";
 export * from "./library/fitWorkoutReader";
 export * from "./library/importPieces";
 export * from "./library/preview";
