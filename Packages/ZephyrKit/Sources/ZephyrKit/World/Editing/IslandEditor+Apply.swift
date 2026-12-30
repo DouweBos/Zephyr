@@ -227,6 +227,23 @@ nonisolated extension IslandEditor {
                              height: height ?? (v.count > 3 ? v[3].number : nil))
       try doc.modify([.key("coast"), .index(index)]) { $0 = row }
 
+    case let .addFlat(name, x, y, inner, outer, level):
+      guard !name.isEmpty else { throw EditError("a flat needs a name") }
+      try checkPoint(x, y)
+      guard inner >= 0, outer > inner, level.isFinite else { throw EditError("a flat's outer reach is past its inner, km, and its level a height") }
+      try append(.object([("name", .string(name)), ("x", .number(x)), ("y", .number(y)), ("inner", .number(inner)), ("outer", .number(outer)),
+                          ("level", .number(level))]), to: "flats", in: &doc)
+    case let .removeFlat(pick):
+      try remove(at: try find(pick, in: doc["flats"]?.array ?? [], what: "flat"), from: "flats", in: &doc)
+    case let .addLake(name, level, polygon):
+      guard !name.isEmpty else { throw EditError("a lake needs a name") }
+      guard polygon.count >= 3 else { throw EditError("a lake needs at least three corners") }
+      for p in polygon { try checkPoint(p[0], p[1]) }
+      guard level.isFinite else { throw EditError("a lake's level is its water's height, metres") }
+      try append(.object([("name", .string(name)), ("level", .number(level)), ("polygon", .array(polygon.map { .numbers(Array($0.prefix(2))) }))]),
+                 to: "lakes", in: &doc)
+    case let .removeLake(pick):
+      try remove(at: try find(pick, in: doc["lakes"]?.array ?? [], what: "lake"), from: "lakes", in: &doc)
     case let .addIslet(name, coast):
       guard !name.isEmpty else { throw EditError("an islet needs a name") }
       guard !(doc["islets"]?.array ?? []).contains(where: { $0["name"]?.string == name }) else { throw EditError("there's already an islet \(name)") }

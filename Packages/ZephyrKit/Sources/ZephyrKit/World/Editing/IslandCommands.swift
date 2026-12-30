@@ -261,6 +261,24 @@ nonisolated extension IslandCommand {
       Param("kind", .oneOf(coastKinds), "beach, cliff, dyke, dune or flat."),
       Param("height", .number, "A cliff's height above the sea, metres."),
     ]),
+    IslandCommand(name: "add-flat", kind: .edit, summary: "Level the ground round a point, for a town or harbour.", params: [
+      Param("name", .string, "Its name.", required: true),
+      Param("x", .number, "km east.", required: true), Param("y", .number, "km north.", required: true),
+      Param("inner", .number, "Flat out to here, km.", required: true),
+      Param("outer", .number, "Back to the land by here, km.", required: true),
+      Param("level", .number, "The flat's height, metres.", required: true),
+    ]),
+    IslandCommand(name: "remove-flat", kind: .edit, summary: "Remove a flat.", params: [
+      Param("flat", .pick, "Its index or unique name.", required: true),
+    ]),
+    IslandCommand(name: "add-lake", kind: .edit, summary: "Fill a hollow with still water; its shore rises gently from it.", params: [
+      Param("name", .string, "Its name.", required: true),
+      Param("level", .number, "The water's height, metres.", required: true),
+      Param("polygon", .polygon, "Its shore, [[x, y], …] km.", required: true),
+    ]),
+    IslandCommand(name: "remove-lake", kind: .edit, summary: "Remove a lake.", params: [
+      Param("lake", .pick, "Its index or unique name.", required: true),
+    ]),
     IslandCommand(name: "add-islet", kind: .edit,
         summary: "Raise an islet off the coast, a ring of coast points of its own; laid over the coast it joins the island (a causeway).",
         params: [
