@@ -20,11 +20,11 @@ fn plain_world(design: &Path) -> World {
     World::from_design(&std::fs::read_to_string(design).unwrap(), &[]).unwrap()
 }
 
-/// One level tile east of Market Square, baked once and copied for each test.
+/// One level tile east of Market Square, baked once a run (in one folder for every run) and copied for each test.
 fn baked() -> &'static Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("island-level-edits-{}", std::process::id()));
+        let dir = std::env::temp_dir().join("island-level-edits-baked");
         let _ = std::fs::remove_dir_all(&dir);
         meshes::baked::bake::bake(&plain_world(&shipped()), &LevelDir::new(&dir), "aeolia", Some(&[TILE])).unwrap();
         dir
