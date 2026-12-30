@@ -11,6 +11,7 @@ mod leaves;
 pub(crate) mod noise;
 mod place;
 mod props;
+mod schedule;
 pub mod terrain;
 
 use std::collections::HashMap;
@@ -26,7 +27,7 @@ use crate::mesh::{GpuMesh, Instance};
 
 
 pub const CHUNK: f32 = 16.0;
-const CARD_RADIUS: f32 = 72.0;
+pub(crate) const CARD_RADIUS: f32 = 72.0;
 /// Past this the tufts' thinning keeps a third at most: chunks beyond draw only that third.
 const CARD_NEAR: f32 = 36.0;
 /// Chunks whose middle is further than this draw the lite meshes (half the blades, as single triangles).
@@ -65,34 +66,7 @@ pub struct PropChunk {
     pub max: [f32; 3],
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum Layer {
-    Cards,
-    Big,
-    Far,
-    Farm,
-}
-
-impl Layer {
-    const ALL: [Layer; 4] = [Layer::Cards, Layer::Big, Layer::Far, Layer::Farm];
-
-    fn size(self) -> f32 {
-        match self {
-            Layer::Cards => CHUNK,
-            Layer::Big => big::BIG_CHUNK,
-            Layer::Far | Layer::Farm => far::FAR_CHUNK,
-        }
-    }
-
-    fn radius(self) -> f32 {
-        match self {
-            Layer::Cards => CARD_RADIUS,
-            Layer::Big => big::BIG_RADIUS,
-            Layer::Far => far::FAR_RADIUS,
-            Layer::Farm => props::FARM_RADIUS,
-        }
-    }
-}
+use schedule::{chunk_distance, Layer, Schedule};
 
 pub struct GroundCover {
     cover: Cover,
@@ -103,11 +77,7 @@ pub struct GroundCover {
     pub props: props::Props,
     tufts: HashMap<(i32, i32), TuftChunk>,
     chunks: HashMap<(Layer, i32, i32), PropChunk>,
-    /// Chunks built before all their level 0 ground came in: built again once it has.
-    coarse: Vec<(Layer, i32, i32)>,
-    queue: Vec<(Layer, i32, i32)>,
-    centre: Vec2,
-    revision: u64,
+    schedule: Schedule,
 }
 
 impl GroundCover {
@@ -178,60 +148,22 @@ impl GroundCover {
             props: props::Props::new(device),
             tufts: HashMap::new(),
             chunks: HashMap::new(),
-            coarse: Vec::new(),
-            queue: Vec::new(),
-            centre: Vec2::splat(f32::INFINITY),
-            revision: 0,
+            schedule: Schedule::default(),
         }
     }
 
-    /// Follows the camera: chunks out of reach go, those coming into it are queued nearest first and built a few a
-    /// frame, all at once for the first view.
+    /// Follows the camera: chunks out of reach go, those coming into it, on finer ground or due their near detail are
+    /// built a few a frame nearest first (all at once for the first view), each drawn as it was until rebuilt.
     pub fn update(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, eye: Vec3) {
-        let at = Vec2::new(eye.x, eye.z);
-        if ground.revision != self.revision {
-            self.revision = ground.revision;
-            for id in std::mem::take(&mut self.coarse) {
-                self.drop_chunk(id);
-            }
-            self.centre = Vec2::splat(f32::INFINITY);
+        let first = self.schedule.is_empty();
+        for id in self.schedule.update(Vec2::new(eye.x, eye.z), ground.revision) {
+            self.drop_chunk(id);
         }
-        if at.distance(self.centre) >= CHUNK {
-            self.follow(at);
-        }
-        let first = self.tufts.is_empty() && self.chunks.is_empty();
         let budget = if first { usize::MAX } else { BUILDS_PER_FRAME };
-        for _ in 0..budget.min(self.queue.len()) {
-            let id = self.queue.remove(0);
+        for _ in 0..budget {
+            let Some(id) = self.schedule.next() else { break };
             self.build(device, ground, models, id);
         }
-    }
-
-    fn follow(&mut self, at: Vec2) {
-        self.centre = at;
-        self.queue.clear();
-        for layer in Layer::ALL {
-            let size = layer.size();
-            let (hx, hz) = ((at.x / size).floor() as i32, (at.y / size).floor() as i32);
-            let reach = (layer.radius() / size).ceil() as i32;
-            let wanted = |x: i32, z: i32| chunk_distance(at, x, z, size) <= layer.radius() + size;
-            if layer == Layer::Cards {
-                self.tufts.retain(|&(x, z), _| wanted(x, z));
-            } else {
-                self.chunks.retain(|&(l, x, z), _| l != layer || wanted(x, z));
-            }
-            for dz in -reach..=reach {
-                for dx in -reach..=reach {
-                    let (x, z) = (hx + dx, hz + dz);
-                    let built = if layer == Layer::Cards { self.tufts.contains_key(&(x, z)) } else { self.chunks.contains_key(&(layer, x, z)) };
-                    if wanted(x, z) && !built {
-                        self.queue.push((layer, x, z));
-                    }
-                }
-            }
-        }
-        self.coarse.retain(|&(l, x, z)| chunk_distance(at, x, z, l.size()) <= l.radius() + l.size());
-        self.queue.sort_by(|a, b| chunk_distance(at, a.1, a.2, a.0.size()).total_cmp(&chunk_distance(at, b.1, b.2, b.0.size())));
     }
 
     fn drop_chunk(&mut self, (layer, x, z): (Layer, i32, i32)) {
@@ -242,22 +174,21 @@ impl GroundCover {
         }
     }
 
-    fn build(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, (layer, x, z): (Layer, i32, i32)) {
+    fn build(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, id: (Layer, i32, i32)) {
+        let (layer, x, z) = id;
         let size = layer.size();
         let origin = Vec2::new(x as f32 * size, z as f32 * size);
         let mut rng = noise::Rng::new(noise::Rng::seed(&[layer as i64, x as i64, z as i64]));
-        if !ground.fine(origin, size) {
-            self.coarse.push((layer, x, z));
-        }
-        let near = chunk_distance(self.centre, x, z, size);
+        let detailed = self.schedule.detailed(id);
+        self.schedule.built(id, !ground.fine(origin, size), detailed);
         let placed = match layer {
             Layer::Cards => {
                 let tufts = self.cover.cards(ground, origin, &mut rng);
                 self.tufts.insert((x, z), tuft_chunk(device, origin, tufts));
                 return;
             }
-            Layer::Big => self.cover.big(ground, origin, &mut rng, near, models),
-            Layer::Far => self.cover.far(ground, origin, &mut rng, near, models),
+            Layer::Big => self.cover.big(ground, origin, &mut rng, detailed, models),
+            Layer::Far => self.cover.far(ground, origin, &mut rng, detailed, models),
             Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK),
         };
         self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && layer == Layer::Far));
@@ -378,9 +309,6 @@ impl Draw<'_> {
 const BIG_SHADOW_RADIUS: f32 = 80.0;
 const TREE_SHADOW_RADIUS: f32 = 150.0;
 
-fn chunk_distance(at: Vec2, x: i32, z: i32, size: f32) -> f32 {
-    Vec2::new((x as f32 + 0.5) * size, (z as f32 + 0.5) * size).distance(at)
-}
 
 fn tuft_chunk(device: &wgpu::Device, origin: Vec2, kinds: [Vec<cards::Tuft>; blades::KINDS]) -> TuftChunk {
     let stride = size_of::<cards::Tuft>() as u64;

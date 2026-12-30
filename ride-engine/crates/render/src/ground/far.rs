@@ -10,7 +10,7 @@ use super::Cover;
 
 pub const FAR_CHUNK: f32 = 64.0;
 pub const FAR_RADIUS: f32 = 720.0;
-const TREE_LINE_RADIUS: f32 = 360.0;
+pub const TREE_LINE_RADIUS: f32 = 360.0;
 const TREE_LINE_BAND: (f32, f32) = (10.5, 13.5);
 /// Metres from the centre line the bank trees stand between: on the bank's upper slope and crest.
 const BANK_TREES: (f32, f32) = (13.0, 24.0);
@@ -29,7 +29,7 @@ fn kind_at(height: f32, rng: &mut Rng) -> usize {
 }
 
 impl Cover {
-    pub fn far(&self, g: &Ground, origin: Vec2, rng: &mut Rng, near: f32, models: &TreeModels) -> Placed {
+    pub fn far(&self, g: &Ground, origin: Vec2, rng: &mut Rng, detailed: bool, models: &TreeModels) -> Placed {
         let mut out = Vec::new();
         if models.broadleaf.is_empty() {
             return out;
@@ -62,7 +62,7 @@ impl Cover {
             let (yaw, tall) = (rng.f() * std::f32::consts::TAU, rng.range(0.85, 1.2));
             out.extend(id.map(|id| (id, place(yaw, Vec3::new(size, size * tall, size), Vec3::new(x, s.height - 0.3, z)))));
         }
-        if near < TREE_LINE_RADIUS {
+        if detailed {
             self.tree_lines(g, &mut out, origin, rng, models);
             self.bank_trees(g, &mut out, origin, rng, models);
         }

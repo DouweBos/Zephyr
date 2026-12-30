@@ -14,7 +14,7 @@ pub const BIG_CHUNK: f32 = 32.0;
 pub const BIG_RADIUS: f32 = 260.0;
 /// Past this a shrub is gone into the field's own texture.
 pub const BIG_FADE: f32 = 160.0;
-const HEDGE_RADIUS: f32 = 200.0;
+pub const HEDGE_RADIUS: f32 = 200.0;
 /// The roadside band hedgerows and scrub run in, metres from the centre line (just past the kept verge).
 const HEDGE_BAND: (f32, f32) = (8.0, 10.8);
 const HEDGE_LINE: f32 = 9.7;
@@ -28,7 +28,7 @@ const DITCH_MIDDLE: f32 = 11.6;
 type Placed = Vec<(MeshId, Mat4)>;
 
 impl Cover {
-    pub fn big(&self, g: &Ground, origin: Vec2, rng: &mut Rng, near: f32, models: &TreeModels) -> Placed {
+    pub fn big(&self, g: &Ground, origin: Vec2, rng: &mut Rng, detailed: bool, models: &TreeModels) -> Placed {
         let mut out = Vec::new();
         let shrub = |rng: &mut Rng| MeshId::Own(props::SHRUBS + rng.below(4) as u16);
         let stone = |rng: &mut Rng| models.rock.get(rng.below(models.rock.len())).map(|&(k, v)| MeshId::App(k, v));
@@ -70,7 +70,7 @@ impl Cover {
                 out.extend(id.map(|id| (id, place(yaw, Vec3::splat(size * 0.4), Vec3::new(x, s.height - 0.15 * size, z)))));
             }
         }
-        if near < HEDGE_RADIUS {
+        if detailed {
             self.hedges(g, &mut out, origin, rng);
             self.rows(g, &mut out, origin, rng);
         }
