@@ -76,6 +76,7 @@ Status: observed
 - [Mac] Given a change to a model, when `make_buildings.py` or `make_scenery.py` reruns, then every file and sidecar is rewritten, and `zephyr-island assets check` vets them before the world uses them (a sidecar's `pivot` lets sails and glyphs stand off the ground). no coverage: Blender isn't run by the tests
 - [Mac] [Web] Given every model the app's code used to send (the meshes goldens), when the parity test runs, then each is stood in for by a modelled file's sidecar (the far houses by their house's far level) or is a generated tree or life model, and the `meshes` crate builds none. test `parity.rs#fn every_model_swift_sent_is_a_file` (observed)
 - [Mac] [Web] Given the modelled files in the repository, when the renderer's list of them (`assets::MODELLED`, what the browser fetches) is checked, then it names every sidecar. test `tests.rs#fn modelled_lists_every_sidecar` (observed)
+- [Mac] [Web] Given a model's glass, when the camera moves past it, then its panes hold steady: a pane's outside face never shares its plane with an opaque face (nothing is culled, so flush faces z-fight), a shopfront standing plinth, iron panel and glass 2 cm apart. test `tests.rs#fn glass_never_shares_a_plane_with_an_opaque_face` (observed)
 - [Mac] [Web] Given a windmill, when frames are drawn, then its sails turn about their hub. no coverage: checked by stills with `ride-viewer --near-kind 43` (observed)
 
 ### Decided
