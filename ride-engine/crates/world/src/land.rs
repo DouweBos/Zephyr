@@ -98,6 +98,8 @@ pub struct Lake {
 pub struct AeoliaLand {
     pub design: AeoliaDesign,
     pub coast: Coast,
+    /// Offshore land, each islet a coast of its own.
+    pub islets: Vec<Coast>,
     pub regions: Vec<Region>,
     pub ridges: Vec<Ridge>,
     pub waters: Vec<Water>,
@@ -120,6 +122,7 @@ impl AeoliaLand {
     /// `grid`, when given, is this design's grid as built before (the island editor keeps them on disk).
     pub fn with_grid(design: AeoliaDesign, cached: Option<Field>) -> Self {
         let coast = smooth_coast(&design.coast);
+        let islets = design.islets.iter().filter(|i| i.coast.len() >= 3).map(|i| smooth_coast(&i.coast)).collect();
         let regions: Vec<Region> =
             design.regions.iter().map(|r| Region { plan: r.clone(), shape: Polygon::km(&r.polygon), biome: r.biome.index() }).collect();
         let ridges = design
@@ -146,6 +149,7 @@ impl AeoliaLand {
         let mut land = Self {
             design,
             coast,
+            islets,
             regions,
             ridges,
             waters,
@@ -196,10 +200,10 @@ impl AeoliaLand {
         if !(inland < 170.0 && inland > -40.0) {
             return 0.0;
         }
-        let (_, edge, t) = self.coast.shape.signed_distance(x, y);
-        let next = (edge + 1) % self.coast.kinds.len();
-        let steep = (if self.coast.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
-            + (if self.coast.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
+        let (ring, _, edge, t) = shoreline(x, y, &self.coast, &self.islets);
+        let next = (edge + 1) % ring.kinds.len();
+        let steep = (if ring.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
+            + (if ring.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
         steep * smoothstep(170.0, 100.0, inland)
     }
 
@@ -304,6 +308,28 @@ impl AeoliaLand {
         }
         RouteStyle::Hills
     }
+}
+
+/// How far out to sea an islet still shapes the seabed, metres: past the deepest shelf (`Shaper::shore`).
+pub const ISLET_REACH: f64 = 1_700.0;
+
+/// The shore a point belongs to: the coast or islet it lies deepest inside (or nearest to, at sea), so the land is
+/// their union. Its signed distance, nearest edge and share along it, as `Polygon::signed_distance`.
+pub fn shoreline<'a>(x: f64, y: f64, coast: &'a Coast, islets: &'a [Coast]) -> (&'a Coast, f64, usize, f64) {
+    let (mut ring, mut best) = (coast, coast.shape.signed_distance(x, y));
+    let m = ISLET_REACH;
+    for islet in islets {
+        let s = &islet.shape;
+        if !(x > s.min_x - m && x < s.max_x + m && y > s.min_y - m && y < s.max_y + m) {
+            continue;
+        }
+        let d = s.signed_distance(x, y);
+        if d.0 > best.0 {
+            best = d;
+            ring = islet;
+        }
+    }
+    (ring, best.0, best.1, best.2)
 }
 
 /// The coast as a smooth closed curve, each point keeping its stretch's kind and cliff height.

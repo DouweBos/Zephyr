@@ -247,9 +247,17 @@ pub struct Centre {
     pub metres: f64,
 }
 
+/// Land off the main coast, its own ring of coast points; the land is the union of the coast and every islet.
+#[derive(Clone, Debug)]
+pub struct Islet {
+    pub name: String,
+    pub coast: Vec<CoastPoint>,
+}
+
 #[derive(Clone, Debug)]
 pub struct AeoliaDesign {
     pub coast: Vec<CoastPoint>,
+    pub islets: Vec<Islet>,
     pub default: Region,
     pub regions: Vec<Region>,
     pub ridges: Vec<Ridge>,

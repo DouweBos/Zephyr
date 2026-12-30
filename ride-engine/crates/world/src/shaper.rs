@@ -37,6 +37,7 @@ struct FlatRegion {
 
 pub struct Shaper<'a> {
     coast: &'a Coast,
+    islets: &'a [Coast],
     fallback: &'a RegionPlan,
     ridges: &'a [Ridge],
     waters: Vec<&'a Water>,
@@ -50,6 +51,7 @@ impl<'a> Shaper<'a> {
     pub fn new(land: &'a AeoliaLand) -> Self {
         Self {
             coast: &land.coast,
+            islets: &land.islets,
             fallback: &land.design.default,
             ridges: &land.ridges,
             waters: land.waters.iter().filter(|w| !w.canal).collect(),
@@ -167,8 +169,8 @@ impl<'a> Shaper<'a> {
     }
 
     fn shore(&self, x: f64, y: f64, ground: f64) -> (f64, f64) {
-        let coast = self.coast;
-        let (raw, edge, t) = coast.shape.signed_distance(x, y);
+        // The island's coast or an islet's, whichever the point belongs to.
+        let (coast, raw, edge, t) = crate::land::shoreline(x, y, self.coast, self.islets);
         let n = coast.kinds.len();
         let next = (edge + 1) % n;
         let dyke = coast.kinds[edge] == CoastKind::Dyke && coast.kinds[next] == CoastKind::Dyke;

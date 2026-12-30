@@ -127,7 +127,7 @@ impl AeoliaDesign {
 
     pub fn from_value(v: &Value) -> R<Self> {
         object(v, "design")?;
-        let coast = list(v, "coast", |p, at| {
+        let coast_point = |p: &Value, at: &str| -> R<CoastPoint> {
             let p = array(p, at)?;
             if p.len() < 3 {
                 return Err(format!("{at}: a coast point is [x, y, kind, height?]"));
@@ -141,7 +141,19 @@ impl AeoliaDesign {
                 k => return Err(format!("{at}: no coast kind {k}")),
             };
             Ok(CoastPoint { x: num(&p[0], at)?, y: num(&p[1], at)?, kind, height: p.get(3).map(|h| num(h, at)).transpose()?.unwrap_or(0.0) })
-        })?;
+        };
+        let coast = list(v, "coast", coast_point)?;
+        let islets = if v.get("islets").is_some_and(|i| !i.is_null()) {
+            list(v, "islets", |o, at| {
+                let ring = array(get(o, "coast", at)?, at)?;
+                Ok(Islet {
+                    name: string(get(o, "name", at)?, at)?,
+                    coast: ring.iter().enumerate().map(|(i, p)| coast_point(p, &format!("{at}.coast[{i}]"))).collect::<R<_>>()?,
+                })
+            })?
+        } else {
+            vec![]
+        };
         let towns = list(v, "towns", |row, at| array(row, at)?.iter().map(|s| string(s, at)).collect())?;
         let centres = list(v, "centres", |row, at| {
             let row = array(row, at)?;
@@ -174,6 +186,7 @@ impl AeoliaDesign {
         };
         Ok(Self {
             coast,
+            islets,
             default: region(get(v, "default", "design")?, "default")?,
             regions: list(v, "regions", region)?,
             ridges: list(v, "ridges", |r, at| {
