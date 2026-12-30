@@ -162,7 +162,8 @@ typedef struct {
 } RideSessionNumbers;
 
 /// A ride from `setup_json`: route (ride_core's route format), startM, ftp, kg, thresholdHR, day, and optionally
-/// workout, partner, event, eventWorkout, eventSessionID, feel, scenery, worldReady, waitsForStart, restore.
+/// workout, pacer, secondOfDay, worldRiders, event, eventWorkout, eventSessionID, feel, scenery, worldReady,
+/// waitsForStart, restore.
 /// NULL on failure (see ride_session_error). Strings a session returns live until its next call returning one.
 RideSession *ride_session_create(const char *setup_json);
 void ride_session_destroy(RideSession *session);
@@ -239,6 +240,16 @@ void ride_trainer_command(RideTrainer *trainer, const char *json, double now);
 const char *ride_trainer_status(RideTrainer *trainer, double now);
 /// What the trainer was told since the last call (erg, sim, draft, roadFeel, matched), as a JSON array.
 const char *ride_trainer_take_changes(RideTrainer *trainer);
+
+// MARK: The world's riders: the pacer ladder and the riders the worlds draw
+
+/// The pacer ladder for a rider of `ftp` W and `kg`, as JSON: id, name, country, wattsPerKg, routeID, look, zone,
+/// suggested (nearest `steady_target_wkg`, a steady session's target; NaN for none) and slot (their rider index).
+/// A ride starts with one through ride_session_create's `pacer` (its id) on their route; `worldRiders` puts the
+/// world's riders round any ride but an event's. Lives until the next call on this thread. Any thread.
+const char *ride_engine_pacers(double ftp, double kg, double steady_target_wkg);
+/// How many riders the worlds draw besides you: dress riders 1 to this; the last six are the pacers'.
+uint32_t ride_engine_drawn_riders(void);
 
 // MARK: The ride's other devices: the smart fan, a KICKR Headwind, a Zwift Click or Play, shifter buttons.
 

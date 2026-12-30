@@ -49,7 +49,8 @@ pub extern "C" fn ride_session_error() -> *const c_char {
     ERROR.with(|e| e.borrow().as_ptr())
 }
 
-/// A ride from `setup_json` (the route, rider, workout, partner, event, feel, landmarks, checkpoint); null on failure.
+/// A ride from `setup_json` (the route, rider, workout, pacer, time of day, event, feel, landmarks, checkpoint); null on
+/// failure.
 ///
 /// # Safety
 /// `setup_json` must be a NUL-terminated string.

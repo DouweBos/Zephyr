@@ -148,3 +148,18 @@ fn an_engine_may_move_between_threads() {
     fn send<T: Send>() {}
     send::<RideEngine>();
 }
+
+#[test]
+fn the_pacer_ladder_comes_through_the_c_call() {
+    let text = unsafe { std::ffi::CStr::from_ptr(crate::pacers::ride_engine_pacers(250.0, 72.0, 2.0)) }.to_string_lossy().into_owned();
+    let cards: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+    let wkg: Vec<f64> = cards.iter().map(|c| c["wattsPerKg"].as_f64().unwrap()).collect();
+    assert_eq!(wkg, vec![1.5, 2.2, 2.8, 3.3, 3.8, 4.3]);
+    assert_eq!(cards.iter().filter(|c| c["suggested"] == true).map(|c| c["name"].as_str().unwrap()).collect::<Vec<_>>(), vec!["Ansel Hart"]);
+    assert_eq!(cards[1]["zone"], "Endurance");
+    assert_eq!(cards[1]["routeID"], "harbour-loop");
+    let drawn = crate::pacers::ride_engine_drawn_riders() as i64;
+    assert_eq!(cards.iter().map(|c| c["slot"].as_i64().unwrap()).collect::<Vec<_>>(), (drawn - 5..=drawn).collect::<Vec<_>>());
+    let none = unsafe { std::ffi::CStr::from_ptr(crate::pacers::ride_engine_pacers(250.0, 72.0, f64::NAN)) }.to_string_lossy().into_owned();
+    assert!(!none.contains("\"suggested\":true"));
+}
