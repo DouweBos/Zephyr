@@ -53,6 +53,7 @@ export function replan(
   const paused = pauseForBreaks(ctx, week, profile);
   if (paused) changes.push(paused);
 
+  releaseDeleted(week, activities);
   for (const s of week.sessions) if (s.status === "planned" && s.date < todayStart) s.status = "missed";
 
   const overdone: Activity[] = [];
@@ -122,6 +123,22 @@ export function replan(
 
   changes.push(...pauseHarderNudges(ctx, week, today, profile, options.readiness === "recover" ? today : undefined));
   return { week, changes };
+}
+
+/**
+ * A session whose ride was deleted is open again. One cut short already has its copy later in the week, so it's marked
+ * rescheduled rather than moved a second time.
+ */
+export function releaseDeleted(week: TrainingWeek, activities: readonly Activity[]): void {
+  const known = new Set(activities.map((a) => a.id));
+  for (const s of week.sessions) {
+    if (s.status !== "completed" || s.activityID === undefined || known.has(s.activityID)) continue;
+    const cutShort = s.note?.startsWith(CUT_SHORT_NOTE) === true;
+    s.status = "planned";
+    delete s.activityID;
+    if (cutShort) s.note = "Rescheduled";
+    else if (s.note?.startsWith("Ridden as ")) delete s.note;
+  }
 }
 
 /** Each activity completes at most one session: the one it was ridden for (any day this week), else one that day. */

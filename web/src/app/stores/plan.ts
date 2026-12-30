@@ -92,6 +92,8 @@ export const usePlan = create<PlanState>((set, get) => ({
     if (get().busy) return null;
     set({ busy: sessionOf(op) });
     try {
+      // Today can act before Plan has loaded: ask against the revision the backend has, not 0.
+      if (!get().plan) await get().load({ silent: true });
       const result = await api<PlanOpResult>("/plan/ops", {
         method: "POST",
         body: { opId: crypto.randomUUID(), baseRevision: get().plan?.revision ?? 0, op },

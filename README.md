@@ -123,5 +123,3 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
   - Activities now keep `distance`, `altitude` and a 400-point `track` in their D1 summary (for the web's speed and elevation charts and its map), about 100–200 KB more for a 4 h ride. Fine for D1's row limit, or should charts read the FIT in R2 instead?
   - The activity map is the track drawn on its own, with no tiles (no keys, nothing from another origin). Want OpenStreetMap tiles behind it? That needs the CSP's `img-src` and OSM's attribution.
   - The re-plan banner on the web shows only what this browser's own edits replanned; rides from a webhook show as "Your plan changed on another device". Should the backend keep the last replan's messages with the revision so every client can show them?
-  - Seen locally: after deleting a ride, the session it completed stayed "completed · Cut short". Is that the replanner's intended behaviour?
-  - Today's ops on the web send `baseRevision: 0` when the plan store hasn't loaded yet; the backend accepts it, since it only refuses a revision from the future.

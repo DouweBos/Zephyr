@@ -272,6 +272,24 @@ describe("replanning from rides", () => {
     expect(more.some((c) => c.message.includes("cut short"))).toBe(false);
   });
 
+  it("aDeletedRideOpensItsSessionAgainWithoutASecondCopy", () => {
+    const week = buildWeek();
+    const key = firstKey(week);
+    const ride = zephyrRide(key, key.date, 15, key.plannedTSS * 0.25);
+    const { week: replanned } = replan(ctx, week, [ride], at(key.date, hours(20)), sam);
+    const { week: after } = replan(ctx, replanned, [], cal.addDays(key.date, 1), sam);
+    const session = byId(after, key.id)!;
+    expect(session.status).toBe("missed");
+    expect(session.activityID).toBeUndefined();
+    expect(session.note).toBe("Rescheduled");
+    expect(after.sessions.length).toBe(replanned.sessions.length);
+    const asPlanned = zephyrRide(key, key.date, key.durationMinutes, key.plannedTSS);
+    const { week: done } = replan(ctx, week, [asPlanned], at(key.date, hours(20)), sam);
+    const { week: undone } = replan(ctx, done, [], at(key.date, hours(21)), sam);
+    expect(byId(undone, key.id)?.status).toBe("planned");
+    expect(byId(undone, key.id)?.activityID).toBeUndefined();
+  });
+
   it("aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart", () => {
     const week = buildWeek();
     const key = firstKey(week);

@@ -47,6 +47,19 @@ describe("Today", () => {
     expect(usePlan.getState().plan?.revision).toBe(3);
   });
 
+  it("asks for the plan's revision before an op when Plan hasn't loaded, rather than sending 0", async () => {
+    usePlan.setState({ plan: null });
+    const calls = mockApi({
+      "GET /api/today": todayView(),
+      "GET /api/plan": { revision: 7, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] },
+      "POST /api/plan/ops": { applied: false, reason: "No." },
+    });
+    render(<Today />);
+    fireEvent.click(await screen.findByRole("button", { name: /Another workout like this/ }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ baseRevision: 7 });
+  });
+
   it("offers Move it under a low-readiness session, and posts the check-in", async () => {
     const calls = mockApi({
       "GET /api/today": todayView({ advice: { move: { sessionId: "s1", day: "2027-01-07", message: "Readiness is low today. Move VO2max 5×4 to Thursday?" }, addedLoad: null } }),
