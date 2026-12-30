@@ -1,0 +1,160 @@
+//! A junction's paint, laid a centimetre over its patch on near tiles: the main road's centre and far edge lines
+//! carried through, give-way teeth and a stop line across each minor arm's inbound half, a mini roundabout's island.
+
+use super::junction_build::Built;
+use super::junction_mesh::{is_roundabout, lines, paint_lift, paint_u};
+use crate::mesh::WorldMesh;
+use crate::road_mesh::Row;
+use crate::simd::{v2, v3, V3};
+use crate::tiles::world;
+
+/// Give-way teeth: base, height and pitch across the lane, metres.
+const TOOTH: (f64, f64, f64) = (0.5, 0.6, 0.75);
+/// A mini roundabout's painted island, metres.
+pub const ISLAND_M: f64 = 2.0;
+
+type P = (f64, f64);
+
+/// The patch's height under a point: the triangle round it, else the patch's middle height.
+fn ground(ring: &[V3], tris: &[[usize; 3]], centre: V3, p: P) -> f64 {
+    let (x, z) = (p.0 as f32, -p.1 as f32);
+    for t in tris {
+        let (a, b, c) = (ring[t[0]], ring[t[1]], ring[t[2]]);
+        let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+        if d.abs() < 1e-9 {
+            continue;
+        }
+        let u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+        let v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+        if u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4 {
+            return (u * a.y + v * b.y + (1.0 - u - v) * c.y) as f64;
+        }
+    }
+    centre.y as f64
+}
+
+struct Painter<'a> {
+    ring: &'a [V3],
+    tris: &'a [[usize; 3]],
+    centre: V3,
+    mesh: &'a mut WorldMesh,
+}
+
+impl Painter<'_> {
+    fn vertex(&mut self, p: P, raise: f64) -> u32 {
+        let h = ground(self.ring, self.tris, self.centre, p) + paint_lift() + raise;
+        self.mesh.vertex(world(p.0, p.1, h), v3(0.0, 1.0, 0.0), v2(paint_u(), 0.0))
+    }
+
+    /// A triangle, wound counter-clockwise on the island like the road's.
+    fn triangle(&mut self, a: P, b: P, c: P) {
+        let ccw = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) > 0.0;
+        let (i, j, k) = (self.vertex(a, 0.0), self.vertex(b, 0.0), self.vertex(c, 0.0));
+        if ccw { self.mesh.triangle(i, j, k) } else { self.mesh.triangle(i, k, j) }
+    }
+
+    fn quad(&mut self, a: P, b: P, c: P, d: P) {
+        self.triangle(a, b, c);
+        self.triangle(a, c, d);
+    }
+
+    /// A line `width` wide along `path`, offset `offset` to its left, painted where `on` says.
+    fn line(&mut self, path: &[P], offset: f64, width: f64, on: impl Fn(f64) -> bool) {
+        let mut run = 0.0;
+        for k in 0..path.len().saturating_sub(1) {
+            let (p, q) = (path[k], path[k + 1]);
+            let l = (q.0 - p.0).hypot(q.1 - p.1);
+            let mid = run + l / 2.0;
+            run += l;
+            if l < 1e-6 || !on(mid) {
+                continue;
+            }
+            let n = (-(q.1 - p.1) / l, (q.0 - p.0) / l);
+            let at = |s: P, o: f64| (s.0 + n.0 * o, s.1 + n.1 * o);
+            let (o0, o1) = (offset - width / 2.0, offset + width / 2.0);
+            self.quad(at(p, o0), at(q, o0), at(q, o1), at(p, o1));
+        }
+    }
+}
+
+fn hermite(p0: P, t0: P, p1: P, t1: P, s: f64) -> P {
+    let (h00, h10, h01, h11) = (2.0 * s.powi(3) - 3.0 * s * s + 1.0, s.powi(3) - 2.0 * s * s + s, -2.0 * s.powi(3) + 3.0 * s * s, s.powi(3) - s * s);
+    (h00 * p0.0 + h10 * t0.0 + h01 * p1.0 + h11 * t1.0, h00 * p0.1 + h10 * t0.1 + h01 * p1.1 + h11 * t1.1)
+}
+
+/// The main road's line through the piece: a cubic from one main mouth to the other.
+pub fn main_path(b: &Built) -> Option<(usize, usize, Vec<P>)> {
+    let main: Vec<usize> = (0..b.arms.len()).filter(|&k| b.piece.main.contains(&b.arms[k].arm)).collect();
+    let [ia, ib] = main[..] else { return None };
+    let (a, z) = (&b.arms[ia], &b.arms[ib]);
+    let l = (z.mouth.0 - a.mouth.0).hypot(z.mouth.1 - a.mouth.1);
+    let steps = ((l / 0.5).ceil() as usize).max(2);
+    let path = (0..=steps)
+        .map(|i| hermite(a.mouth, (-a.dir.0 * l, -a.dir.1 * l), z.mouth, (z.dir.0 * l, z.dir.1 * l), i as f64 / steps as f64))
+        .collect();
+    Some((ia, ib, path))
+}
+
+pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: f64, mesh: &mut WorldMesh) {
+    let centre = world(b.centre.0, b.centre.1, top);
+    let mut paint = Painter { ring, tris, centre, mesh };
+    let main = main_path(b);
+    if let Some((ia, ib, path)) = &main {
+        if let Some((centre_dash, edge, width)) = lines(rows[*ia].look).filter(|_| lines(rows[*ib].look).is_some()) {
+            if let Some((dash, gap)) = centre_dash {
+                paint.line(path, 0.0, 0.13, |s| (s - 1.0).rem_euclid(dash + gap) < dash);
+            }
+            // The far edge line runs on where no arm leaves on that side.
+            let mid = path.len() / 2;
+            let t = (path[mid + 1].0 - path[mid - 1].0, path[mid + 1].1 - path[mid - 1].1);
+            let minors: Vec<f64> = b.arms.iter().filter(|a| a.minor).map(|a| t.0 * a.dir.1 - t.1 * a.dir.0).collect();
+            for side in [1.0, -1.0] {
+                if !minors.iter().any(|c| c * side > 0.0) {
+                    paint.line(path, side * edge, width, |_| true);
+                }
+            }
+        }
+    }
+    let roundabout = is_roundabout(b);
+    for a in b.arms.iter().filter(|a| a.minor || roundabout) {
+        // Teeth where the arm meets the main road's carriageway (or the roundabout's ring), facing the arriving rider.
+        let d = if roundabout {
+            ISLAND_M + 4.5
+        } else if let Some((ia, _, path)) = &main {
+            let mid = path.len() / 2;
+            let t = (path[mid + 1].0 - path[mid - 1].0, path[mid + 1].1 - path[mid - 1].1);
+            let l = t.0.hypot(t.1).max(1e-9);
+            let sin = ((t.0 * a.dir.1 - t.1 * a.dir.0) / l).abs().max(0.3);
+            b.arms[*ia].edge.0.max(b.arms[*ia].edge.1) / sin + 0.3
+        } else {
+            a.reach - 1.5
+        };
+        let d = d.min(a.reach - 1.4).max(0.5);
+        let at = |dist: f64, across: f64| {
+            let back = a.reach - dist;
+            (a.mouth.0 - a.dir.0 * back - a.dir.1 * across, a.mouth.1 - a.dir.1 * back + a.dir.0 * across)
+        };
+        let (from, to) = (0.15, a.edge.0 - 0.2);
+        let mut s = from;
+        while s + TOOTH.0 <= to + 1e-6 {
+            paint.triangle(at(d, s), at(d, s + TOOTH.0), at(d + TOOTH.1, s + TOOTH.0 / 2.0));
+            s += TOOTH.2;
+        }
+        if to > from {
+            paint.quad(at(d + 0.75, from), at(d + 0.75, to), at(d + 0.9, to), at(d + 0.9, from));
+        }
+    }
+    if roundabout {
+        let c = (b.centre.0, b.centre.1);
+        let mid = paint.vertex(c, 0.06);
+        let rim: Vec<u32> = (0..20)
+            .map(|k| {
+                let a = k as f64 / 20.0 * std::f64::consts::TAU;
+                paint.vertex((c.0 + ISLAND_M * a.cos(), c.1 + ISLAND_M * a.sin()), 0.0)
+            })
+            .collect();
+        for k in 0..rim.len() {
+            paint.mesh.triangle(mid, rim[k], rim[(k + 1) % rim.len()]);
+        }
+    }
+}

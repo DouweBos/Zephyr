@@ -4,7 +4,6 @@
 use crate::drawn_ground::smoothstep;
 use crate::ground::ground_cover;
 use crate::mesh::WorldMesh;
-use crate::road_profile;
 use crate::scenery::TileScenery;
 use crate::simd::{normalize, v2, v3, V2, V3};
 use crate::World;
@@ -194,6 +193,9 @@ pub fn build(key: TileKey, w: &World) -> TileGeometry {
         crate::place::climb::summit_stations(key, w, &mut tile.scenery);
         crate::glaciers::glaciers(key, w, &mut tile.scenery);
     }
+    if key.level == 0 || key.is_near() {
+        crate::pieces::parts::place_parts(key, w, &mut tile.scenery);
+    }
     crate::place::harbours::sea_life(key, w, &mut tile.scenery);
     tile
 }
@@ -327,16 +329,21 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     mesh
 }
 
-/// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
+/// The tile's share of each road: every segment whose middle falls in the tile, as ribbons stopping short of the
+/// junction pieces, and the pieces whose junction is in the tile.
 pub fn roads(key: TileKey, w: &World) -> WorldMesh {
     let mut mesh = WorldMesh::default();
     let lift = road_lift(key);
+    let (trims, changes) = (crate::pieces::trims(w), crate::pieces::change::by_road(w));
     for road in &w.map.roads {
         let s = &road.samples;
         let mut run: Vec<usize> = vec![];
         let flush = |run: &mut Vec<usize>, mesh: &mut WorldMesh| {
             if !run.is_empty() {
-                ribbon(road, run[0], run[run.len() - 1] + 1, lift, mesh);
+                let (from, to) = (run[0] as f64 * SPACING, (run[run.len() - 1] + 1) as f64 * SPACING);
+                let (cut_from, cut_to) = trims[road.id];
+                let (from, to) = (from.max(cut_from), to.min(road.length_m() - cut_to));
+                crate::road_mesh::span(road, from, to, lift, &changes[road.id], mesh);
                 run.clear();
             }
         };
@@ -355,6 +362,9 @@ pub fn roads(key: TileKey, w: &World) -> WorldMesh {
         }
         flush(&mut run, &mut mesh);
     }
+    for piece in crate::pieces::built(w).iter().filter(|b| key.contains(b.centre.0, b.centre.1)) {
+        crate::pieces::junction_mesh::patch(piece, w, lift, key.level == 0, &mut mesh);
+    }
     mesh
 }
 
@@ -363,65 +373,8 @@ pub fn road_lift(key: TileKey) -> f64 {
     if key.level == 0 { 0.05 } else { 0.6 }
 }
 
-/// Sub-steps between road samples, so tight bends and hairpins stay round.
-pub const RIBBON_STEPS: usize = 3;
-
-/// Roads meeting at a junction sit at slightly different heights so they don't flicker where they overlap.
-pub fn layer(road: &Road) -> f64 {
-    (road.id % 5) as f64 * 0.012
-}
-
-pub fn ribbon(road: &Road, start: usize, end: usize, lift: f64, mesh: &mut WorldMesh) {
-    let s = &road.samples;
-    let layer = lift + layer(road);
-    // The same curve the riders' route follows (`RoadCurve`), so they ride on what's drawn.
-    let point = |i: usize, t: f64| world::road_curve::point(s, i, t);
-    let mut previous_row: Vec<u32> = vec![];
-    let mut previous_look = None;
-    let steps: Vec<(usize, f64)> = (start..=end)
-        .flat_map(|i| (0..if i == end { 1 } else { RIBBON_STEPS }).map(move |k| (i, k as f64 / RIBBON_STEPS as f64)))
-        .collect();
-    for (i, t) in steps {
-        let here = point(i, t);
-        // The tangent from the curve either side, the same whichever tile draws this row, so tiles meet cleanly.
-        let (next, back) = (point(i, t + 0.02), point(i, t - 0.02));
-        let (dx, dy) = (next.x - back.x, next.y - back.y);
-        let length = world::swift::smax(1e-6, dx.hypot(dy));
-        // Right of travel in island coordinates: (dy, -dx).
-        let (rx, ry) = (dy / length, -dx / length);
-        let along = (i as f64 + t) * SPACING;
-        let (surface, drawn) = (road.surface_at(along), road_profile::drawn_class(road, along));
-        let columns = road_profile::blended(road, along);
-        let row = |surface, drawn, mesh: &mut WorldMesh| -> Vec<u32> {
-            columns
-                .iter()
-                .map(|c| {
-                    let (x, y) = (here.x + rx * c.0, here.y + ry * c.0);
-                    let u = road_profile::packed_u(c.0, surface, drawn);
-                    mesh.vertex(world(x, y, here.elevation_m + layer - c.1), v3(0.0, 1.0, 0.0), v2(u, along as f32))
-                })
-                .collect()
-        };
-        // Where the surface changes the row is laid twice, so no triangle blends two surfaces' ids.
-        if let Some((ps, pd)) = previous_look {
-            if (ps, pd) != (surface, drawn) && !previous_row.is_empty() {
-                let closing = row(ps, pd, mesh);
-                for c in 0..closing.len() - 1 {
-                    mesh.triangle(previous_row[c], previous_row[c + 1], closing[c + 1]);
-                    mesh.triangle(previous_row[c], closing[c + 1], closing[c]);
-                }
-                previous_row = vec![];
-            }
-        }
-        previous_look = Some((surface, drawn));
-        let current = row(surface, drawn, mesh);
-        if !previous_row.is_empty() {
-            for c in 0..current.len() - 1 {
-                let (p0, p1, q0, q1) = (previous_row[c], previous_row[c + 1], current[c], current[c + 1]);
-                mesh.triangle(p0, p1, q1);
-                mesh.triangle(p0, q1, q0);
-            }
-        }
-        previous_row = current;
-    }
+/// The ribbon from sample `start` to sample `end`, its changes' tapers included.
+pub fn ribbon(w: &World, road: &Road, start: usize, end: usize, lift: f64, mesh: &mut WorldMesh) {
+    let changes = crate::pieces::change::by_road(w);
+    crate::road_mesh::span(road, start as f64 * SPACING, end as f64 * SPACING, lift, &changes[road.id], mesh);
 }

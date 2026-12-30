@@ -221,6 +221,8 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
             let (x, y) = (i.transform.origin[0] as f64, -i.transform.origin[2] as f64);
             match i.kind {
                 51..=54 => false,
+                // The road pieces' parts came with the pieces (spec `island-level.md`).
+                55..=58 => false,
                 26 => !moored.iter().any(|m| (m.x - x).abs() < 0.01 && (m.y - y).abs() < 0.01),
                 40 => {
                     let f = i.transform.basis[2];
@@ -234,6 +236,10 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
         .cloned()
         .collect()
 }
+
+/// Fans and flags stand on whatever's drawn under them: their height may follow the road's pieces by this much.
+const ON_THE_ROAD: [u8; 2] = [37, 41];
+const FEET_TOLERANCE: f32 = 0.2;
 
 fn transform_floats(t: &zwl::Transform) -> Vec<f32> {
     t.basis.iter().flatten().copied().chain(t.origin).collect()
@@ -256,7 +262,8 @@ fn tiles_match_swift() {
         let elapsed = started.elapsed();
         let Message::Tile(a) = decode(3, &mine[5..]) else { unreachable!() };
         let same = mine[5..] == payload[..];
-        for (part, ma, mb) in [("terrain", &a.terrain, &b.terrain), ("road", &a.road, &b.road), ("water", &a.water, &b.water)] {
+        // Road meshes diverge by design since junctions and road changes became pieces (spec `island-level.md`).
+        for (part, ma, mb) in [("terrain", &a.terrain, &b.terrain), ("water", &a.water, &b.water)] {
             let mut f = Floats::default();
             let outcome = mesh(ma, mb, &mut f).map(|_| f);
             report.result(format!("tile {name} {part}"), same, outcome);
@@ -272,10 +279,17 @@ fn tiles_match_swift() {
                 Err("variants differ".into())
             } else {
                 let mut f = Floats::default();
+                let mut worst_feet = 0.0f32;
                 for (x, y) in ia.iter().zip(&ib) {
-                    f.add(&transform_floats(&x.transform), &transform_floats(&y.transform));
+                    let (mut tx, mut ty) = (transform_floats(&x.transform), transform_floats(&y.transform));
+                    // Spectators stand on the drawn road, which pieces reshape at junctions and road changes.
+                    if ON_THE_ROAD.contains(&kind) {
+                        worst_feet = worst_feet.max((tx[10] - ty[10]).abs());
+                        (tx[10], ty[10]) = (0.0, 0.0);
+                    }
+                    f.add(&tx, &ty);
                 }
-                Ok(f)
+                if worst_feet > FEET_TOLERANCE { Err(format!("feet {worst_feet} m off swift's")) } else { Ok(f) }
             };
             report.result(format!("tile {name} kind {kind}"), same, outcome);
         }
