@@ -89,6 +89,8 @@ pub struct GroundPoint {
     pub height: f64,
     pub forest_ninths: u8,
     pub polder: f32,
+    /// The climb island the ground is here, by its place in the world's list.
+    pub island: Option<usize>,
 }
 
 /// A level tile's class and, for the level's own, its ground once read (None when its files are missing).
@@ -113,7 +115,7 @@ impl TileGround {
         let (tile, i, j) = ((gx.div_euclid(n), gy.div_euclid(n)), gx.rem_euclid(n) as usize, gy.rem_euclid(n) as usize);
         let (class, ground) = self.tiles.get(&tile)?;
         match class {
-            TileClass::Sea => Some(GroundPoint { height: self.seabed, forest_ninths: 0, polder: 0.0 }),
+            TileClass::Sea => Some(GroundPoint { height: self.seabed, forest_ninths: 0, polder: 0.0, island: None }),
             TileClass::Generated => None,
             TileClass::Level => {
                 let g = ground.as_ref()?.as_ref().as_ref()?;
@@ -123,23 +125,41 @@ impl TileGround {
                     (0, _) => Some(1),
                     _ => Some(2),
                 };
+                let island = g.cover.island(i, j);
                 Some(match slot {
                     None => GroundPoint {
                         height: level::height_m(g.terrain.height(i, j)),
                         forest_ninths: g.cover.forest(i, j),
                         polder: level::polder_share(g.cover.polder(i, j)),
+                        island,
                     },
                     Some(k) => GroundPoint {
                         height: level::height_m(g.terrain.cell_fine(i, j)[k]),
                         forest_ninths: 0,
                         polder: level::polder_share(g.cover.cell_fine(i, j)[k]),
+                        island,
                     },
                 })
             }
         }
     }
 
+    /// A 4 m grid point's height (by its index from the island's origin); None where the level doesn't hold it.
+    pub fn grid(&self, gx: i64, gy: i64) -> Option<f64> {
+        let n = N as i64;
+        match self.tiles.get(&(gx.div_euclid(n), gy.div_euclid(n)))? {
+            (TileClass::Sea, _) => Some(self.seabed),
+            (TileClass::Generated, _) => None,
+            (TileClass::Level, ground) => {
+                let g = ground.as_ref()?.as_ref().as_ref()?;
+                Some(level::height_m(g.terrain.height(gx.rem_euclid(n) as usize, gy.rem_euclid(n) as usize)))
+            }
+        }
+    }
 }
+
+/// How far past an engine tile its ground is read: the snow's lie looks 32 m round each point.
+const GROUND_MARGIN_M: f64 = 40.0;
 
 fn span(min: f64, size: f64) -> std::ops::RangeInclusive<i64> {
     (min / TILE_M).floor() as i64..=((min + size) / TILE_M).floor() as i64
@@ -177,8 +197,8 @@ impl Baked {
     /// The level tiles a file lookup for `key` reads: its own, and one round it for placements that spill over.
     pub fn files_for(&self, key: TileKey) -> Vec<String> {
         let mut out = vec![];
-        // A near tile's clutter reads the ground a few metres past its edges.
-        let margin = if key.level <= 1 { 16.0 } else { 0.0 };
+        // A near tile's clutter and every tile's snow read the ground a few metres past its edges.
+        let margin = GROUND_MARGIN_M;
         for y in span(key.min_y() - margin, key.size() + 2.0 * margin) {
             for x in span(key.min_x() - margin, key.size() + 2.0 * margin) {
                 if self.class(x, y) == TileClass::Level {
@@ -209,11 +229,12 @@ impl Baked {
         })
     }
 
-    /// The level's ground under an engine tile (its east and north edges included).
+    /// The level's ground under an engine tile (its east and north edges included) and a little round it.
     pub fn ground(&self, key: TileKey) -> TileGround {
         let mut tiles = HashMap::new();
-        for y in span(key.min_y(), key.size()) {
-            for x in span(key.min_x(), key.size()) {
+        let m = GROUND_MARGIN_M;
+        for y in span(key.min_y() - m, key.size() + 2.0 * m) {
+            for x in span(key.min_x() - m, key.size() + 2.0 * m) {
                 let class = self.class(x, y);
                 let ground = (class == TileClass::Level).then(|| self.load_ground(x, y));
                 tiles.insert((x, y), (class, ground));

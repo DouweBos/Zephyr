@@ -1,6 +1,7 @@
 //! The island level's parity rule (spec/composites/island-level.md): tiles built from the baked level are the tiles
 //! the generator builds from `aeolia.json`, byte for byte, at levels 0 to 3, in a town, a harbour, the polders, on the
-//! coast and beside a climb island (which stays generated). Bakes only the level tiles those need, into a scratch dir.
+//! coast and on the climb islands, and the level alone builds them with no design. Bakes only the level tiles those
+//! need, into a scratch dir.
 
 mod common;
 
@@ -8,8 +9,8 @@ use common::{repo, world};
 use meshes::baked::{bake, roads_from, Baked};
 use meshes::{link, tiles, TileKey, World};
 use std::collections::BTreeSet;
-
 use std::sync::OnceLock;
+
 fn climbs() -> Vec<Vec<u8>> {
     let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
     let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
@@ -54,6 +55,11 @@ fn keys(w: &World) -> Vec<(String, TileKey)> {
     for (level, size) in [(0, 256.0), (2, 1024.0)] {
         out.push((format!("alpe-dhuez level {level}"), TileKey::new(level, (cx / size).floor() as i64, (cy / size).floor() as i64)));
     }
+    // The Stelvio's top, in its snow and glaciers.
+    let top = w.map.junction(&w.map.islands.iter().find(|i| i.id == "stelvio-prato").unwrap().top_junction()).unwrap();
+    for (level, size) in [(0, 256.0), (1, 256.0)] {
+        out.push((format!("stelvio top level {level}"), TileKey::new(level, (top.x / size).floor() as i64, (top.y / size).floor() as i64)));
+    }
     out
 }
 
@@ -92,7 +98,7 @@ fn tiles_from_the_level_match_the_generators_byte_for_byte() {
         }
     }
     assert!(failures.is_empty(), "tiles differ:\n{}", failures.join("\n"));
-    assert!(from_level >= keys.len() - 4, "only {from_level} of {} tiles came from the level", keys.len());
+    assert_eq!(from_level, keys.len(), "every tile came from the level");
 
     // And they really are the level's: a height and a placement changed in its files show in the tile.
     let market = keys[0].1;
@@ -147,17 +153,14 @@ fn a_level_alone_builds_the_world_the_design_does() {
     let mut failures = vec![];
     let mut compared = 0;
     for (name, key) in &keys {
-        // The climb islands are still generated, from the design.
-        if !alone.level.as_ref().unwrap().covers(*key) {
-            continue;
-        }
+        assert!(alone.level.as_ref().unwrap().covers(*key), "{name}: the level holds it");
         compared += 1;
         if link::tile(&tiles::build(*key, &alone)) != link::tile(&tiles::build(*key, w)) {
             failures.push(format!("{name} {key:?}"));
         }
     }
     assert!(failures.is_empty(), "tiles differ:\n{}", failures.join("\n"));
-    assert!(compared >= keys.len() - 4, "only {compared} tiles compared");
+    assert_eq!(compared, keys.len());
     for id in ["polder-loop", "alpe-dhuez"] {
         let (a, b) = (alone.route(id).unwrap(), fresh_world().route(id).unwrap());
         assert!(a.points == b.points && a.segments == b.segments && a.surfaces == b.surfaces, "{id} rides the same");

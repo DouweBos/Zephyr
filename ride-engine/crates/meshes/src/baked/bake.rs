@@ -138,24 +138,10 @@ pub fn bounds(w: &World) -> [i64; 4] {
     b
 }
 
-/// A tile's ground as the generator gives it, or its class when the level doesn't hold it.
+/// A tile's ground as the generator gives it, or None for open sea.
 pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, CoverTile)>) {
     let (min_x, min_y) = (x as f64 * TILE_M, y as f64 * TILE_M);
     let at = |i: i64, j: i64| (min_x + i as f64 * 2.0, min_y + j as f64 * 2.0);
-    // Anywhere a climb island's ground reaches stays generated.
-    for island in &w.map.islands {
-        if island.max_x < min_x || island.min_x > min_x + TILE_M || island.max_y < min_y || island.min_y > min_y + TILE_M {
-            continue;
-        }
-        for j in 0..=2 * N as i64 {
-            for i in 0..=2 * N as i64 {
-                let (px, py) = at(i, j);
-                if island.height(px, py).is_some() || w.map.island(px, py).is_some() {
-                    return (TileClass::Generated, None);
-                }
-            }
-        }
-    }
     let units = |px: f64, py: f64| level::height_units(w.map.height(px, py));
     let polder = |px: f64, py: f64| level::polder_units(w.map.land().biome(world::design::Biome::Polder, px, py));
     let mut terrain = TerrainTile::flat(x, y, 0);
@@ -168,6 +154,12 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
             let (h, class) = crate::clutter::design_point(&classes, x * n + i as i64, y * n + j as i64);
             terrain.set_height(i, j, h);
             cover.class[j * N + i] = class;
+            if let Some(isl) = w.map.island(px, py) {
+                if cover.island.is_empty() {
+                    cover.island = vec![0; N * N];
+                }
+                cover.island[j * N + i] = w.map.islands.iter().position(|o| std::ptr::eq(o, isl)).unwrap() as u8 + 1;
+            }
             cover.polder[j * N + i] = polder(px, py);
             let sunk = tiles::ground_height(px, py, 2, w).0;
             cover.forest[j * N + i] = (w.map.land().forest(px, py, sunk) * 9.0).round() as u8;
@@ -335,7 +327,7 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
     let e = world::land::EXTENT;
     manifest.islands.push(level::IslandEntry { id: name.into(), source: "level".into(), bounds: [e.min_x, e.min_y, e.max_x, e.max_y] });
     for i in w.map.islands.iter() {
-        manifest.islands.push(level::IslandEntry { id: i.id.clone(), source: "generated".into(), bounds: [i.min_x, i.min_y, i.max_x, i.max_y] });
+        manifest.islands.push(level::IslandEntry { id: i.id.clone(), source: "level".into(), bounds: [i.min_x, i.min_y, i.max_x, i.max_y] });
     }
 
     let (placed, origins) = placements(w, &classes, &wanted, &mut report);

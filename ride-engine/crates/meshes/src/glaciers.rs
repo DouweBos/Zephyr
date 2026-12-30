@@ -141,15 +141,16 @@ pub fn on_ice(w: &World, x: f64, y: f64) -> bool {
 }
 
 /// Old snow on the ground, 0 or 1 with a sharp edge: north slopes and hollows from about 2400 m, most ground above 2800.
-pub fn snow(w: &World, x: f64, y: f64, altitude: f64) -> f64 {
+/// The slope and hollow are read off the 4 m grid's heights (`grid`, by grid index, on its triangles), as a baked level
+/// holds them.
+pub fn snow(x: f64, y: f64, altitude: f64, grid: &dyn Fn(i64, i64) -> f64) -> f64 {
     if altitude <= 2300.0 {
         return 0.0;
     }
-    let map = &w.map;
-    let north = (map.height(x, y - 10.0) - map.height(x, y + 10.0)) / 20.0;
-    let around = [(30.0, 0.0), (-30.0, 0.0), (0.0, 30.0), (0.0, -30.0)].iter().map(|d| map.height(x + d.0, y + d.1)).fold(0.0, |s, h| s + h)
-        / 4.0;
-    let hollow = smin(smax(around - map.height(x, y), -2.0), 4.0);
+    let h = |x: f64, y: f64| crate::ground::on_grid(x, y, grid);
+    let north = (h(x, y - 10.0) - h(x, y + 10.0)) / 20.0;
+    let around = [(30.0, 0.0), (-30.0, 0.0), (0.0, 30.0), (0.0, -30.0)].iter().map(|d| h(x + d.0, y + d.1)).fold(0.0, |s, v| s + v) / 4.0;
+    let hollow = smin(smax(around - h(x, y), -2.0), 4.0);
     let lie = 0.9 * smoothstep(2350.0, 2800.0, altitude) + 1.4 * smin(smax(north, 0.0), 0.5) - 0.3 * smax(-north, 0.0) + 0.09 * hollow
         + 0.3 * world::noise::fbm(x / 140.0, y / 140.0, 3, 0x5A0)
         - 0.72;

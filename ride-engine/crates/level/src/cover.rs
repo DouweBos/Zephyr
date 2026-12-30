@@ -85,6 +85,9 @@ pub struct CoverTile {
     pub fine: BTreeMap<u32, [u8; 3]>,
     /// `N * N` class bytes (`Class`, with `KEEP_CLEAR`).
     pub class: Vec<u8>,
+    /// Where a classic climb's island is the ground: `N * N` bytes, 0 for Aeolia, else the island's place in the
+    /// world's list plus one; empty in a tile with none. The 2 m points between take their south-west point's.
+    pub island: Vec<u8>,
 }
 
 /// The share halfway between two grid points', as an unrefined 2 m point reads it.
@@ -94,7 +97,7 @@ pub fn between(a: u8, b: u8) -> u8 {
 
 impl CoverTile {
     pub fn empty(x: i64, y: i64) -> Self {
-        Self { x, y, polder: vec![0; N * N], forest: vec![0; N * N], fine: BTreeMap::new(), class: vec![0; N * N] }
+        Self { x, y, polder: vec![0; N * N], forest: vec![0; N * N], fine: BTreeMap::new(), class: vec![0; N * N], island: vec![] }
     }
 
     pub fn polder(&self, i: usize, j: usize) -> u8 {
@@ -153,8 +156,13 @@ impl CoverTile {
         [between(a, self.polder(i1, j)), between(a, self.polder(i, j1)), between(a, self.polder(i1, j1))]
     }
 
+    /// The climb island at point `(i, j)`: its place in the world's list, None on Aeolia.
+    pub fn island(&self, i: usize, j: usize) -> Option<usize> {
+        self.island.get(j * N + i).filter(|&&v| v > 0).map(|&v| v as usize - 1)
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.fine.is_empty() && [&self.polder, &self.forest, &self.class].iter().all(|p| p.iter().all(|&v| v == 0))
+        self.island.iter().all(|&v| v == 0) && self.fine.is_empty() && [&self.polder, &self.forest, &self.class].iter().all(|p| p.iter().all(|&v| v == 0))
     }
 
     pub fn encode(&self) -> Vec<u8> {
@@ -175,6 +183,16 @@ impl CoverTile {
             codec::varint(&mut body, (cell - last) as u64);
             last = cell;
             body.extend_from_slice(values);
+        }
+        // Only a tile with a climb island in it carries the island plane, after the rest.
+        if self.island.iter().any(|&v| v > 0) {
+            for row in self.island.chunks(N) {
+                let mut last = 0u8;
+                for &v in row {
+                    body.push(v.wrapping_sub(last));
+                    last = v;
+                }
+            }
         }
         let mut out = vec![];
         codec::header(&mut out, MAGIC, self.x, self.y, N);
@@ -205,6 +223,17 @@ impl CoverTile {
             cell += c.varint()? as u32;
             let v = c.take(3)?;
             tile.fine.insert(cell, [v[0], v[1], v[2]]);
+        }
+        if c.at < body.len() {
+            let deltas = c.take(N * N)?;
+            tile.island = vec![0; N * N];
+            for (row, d) in tile.island.chunks_mut(N).zip(deltas.chunks(N)) {
+                let mut last = 0u8;
+                for (v, &dv) in row.iter_mut().zip(d) {
+                    last = last.wrapping_add(dv);
+                    *v = last;
+                }
+            }
         }
         Ok(tile)
     }

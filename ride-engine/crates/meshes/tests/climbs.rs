@@ -164,7 +164,7 @@ fn snow_lies_on_the_stelvios_north_slopes_with_a_sharp_edge() {
             if !(2500.0..=2800.0).contains(&altitude) {
                 continue;
             }
-            let share = glaciers::snow(w, x, y, altitude);
+            let share = glaciers::snow(x, y, altitude, &|gx, gy| meshes::ground::grid_height(w, gx, gy));
             shares.push(share);
             let fall = w.map.height(x, y - 10.0) - w.map.height(x, y + 10.0);
             if fall > 4.0 {

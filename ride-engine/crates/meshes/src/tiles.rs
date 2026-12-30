@@ -2,7 +2,6 @@
 //! skirts against a coarser neighbour's cracks, and the near tiles' stretch of road. World space: x east, y up, z south.
 
 use crate::drawn_ground::smoothstep;
-use crate::ground::ground_cover;
 use crate::mesh::WorldMesh;
 use crate::scenery::TileScenery;
 use crate::simd::{normalize, v2, v3, V2, V3};
@@ -277,34 +276,57 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     let mut heights = vec![0.0f64; n * n];
     let mut uvs = vec![V2::ZERO; n * n];
     let mut near = vec![false; n * n];
+    // Aeolia's cover is known at once; a climb island's follows the ground as drawn, so it waits for the heights.
+    let mut covers: Vec<Option<(f64, f32)>> = vec![None; n * n];
+    let mut islands: Vec<(usize, usize, Option<RoadHit>)> = vec![];
+    let mut roadsides = vec![0.0f64; n * n];
     let baked = w.level.as_ref().map(|l| l.ground(key));
     for j in 0..n {
         for i in 0..n {
+            let k = j * n + i;
             let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
             // From the level where it holds this point (exactly what the generator gives), else generated.
-            let (height, road, cover) = match baked.as_ref().and_then(|b| b.point(x, y)) {
+            let (height, road, island) = match baked.as_ref().and_then(|b| b.point(x, y)) {
                 Some(p) => {
                     let (height, road) = sunk(p.height, x, y, key.level, w);
-                    (height, road, (if key.level >= 2 { p.forest_ninths as f64 / 9.0 } else { 0.0 }, p.polder))
+                    if p.island.is_none() {
+                        covers[k] = Some((if key.level >= 2 { p.forest_ninths as f64 / 9.0 } else { 0.0 }, p.polder));
+                    }
+                    (height, road, p.island)
                 }
                 None => {
                     let (height, road) = ground_height(x, y, key.level, w);
-                    let cover = ground_cover(x, y, height, key.level, w, road.as_ref());
-                    (height, road, cover)
+                    let island = crate::ground::island_at(w, x, y).and_then(|isl| w.map.islands.iter().position(|o| std::ptr::eq(o, isl)));
+                    if island.is_none() {
+                        covers[k] = Some(crate::ground::aeolia_cover(x, y, height, key.level, w));
+                    }
+                    (height, road, island)
                 }
             };
-            heights[j * n + i] = height;
+            heights[k] = height;
             // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
             let mut roadside = world::swift::smin(99.0, world::swift::smax(0.0, road.as_ref().map_or(99.0, |r| r.roadside_m())));
             // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.
             if key.level < 2 && w.in_glade(x, y) {
                 roadside = world::swift::smin(roadside, 13.5);
             }
-            uvs[j * n + i] = v2(((cover.0 * 9.0).round() * 100.0 + roadside) as f32, cover.1);
-            near[j * n + i] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M;
+            roadsides[k] = roadside;
+            near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M;
+            if let Some(island) = island {
+                islands.push((k, island, road));
+            }
         }
     }
     let coarse = if key.level == 0 { coarse_blocks(cells, &near, &mut heights) } else { vec![] };
+    let grid = |gx: i64, gy: i64| baked.as_ref().and_then(|b| b.grid(gx, gy)).unwrap_or_else(|| crate::ground::grid_height(w, gx, gy));
+    for (k, island, road) in islands {
+        let (x, y) = (key.min_x() + (k % n) as f64 * step, key.min_y() + (k / n) as f64 * step);
+        covers[k] = Some(crate::ground::island_cover(&w.map.islands[island], x, y, heights[k], w, road.as_ref(), &grid));
+    }
+    for k in 0..n * n {
+        let cover = covers[k].expect("every point's cover");
+        uvs[k] = v2(((cover.0 * 9.0).round() * 100.0 + roadsides[k]) as f32, cover.1);
+    }
     let normal = |i: usize, j: usize| {
         let (l, r) = (heights[j * n + i.saturating_sub(1)], heights[j * n + (i + 1).min(n - 1)]);
         let (d, u) = (heights[j.saturating_sub(1) * n + i], heights[(j + 1).min(n - 1) * n + i]);
