@@ -257,10 +257,19 @@ describe("engine routes", () => {
     expect((await svc.call("PUT", "/api/workouts/custom-x", { token, body: { name: "Bad", notation: "nonsense" } })).status).toBe(400);
     await svc.call("PUT", "/api/workouts/custom-x", { token, body: { name: "Sweet spot", notation: "wu10 2x(15@90, 5@55)" } });
     expect((await svc.call("GET", "/api/workouts/custom-x", { token })).json.name).toBe("Sweet spot");
-    expect((await svc.call("GET", "/api/workouts", { token })).json.workouts).toHaveLength(1);
+    const listed = (await svc.call("GET", "/api/workouts", { token })).json.workouts;
+    expect(listed).toHaveLength(1);
+    expect(listed[0].template.indoor.durationSec).toBe(3000);
+    expect(listed[0].template.category).toBe("sweetSpot");
     const preview = await svc.call("POST", "/api/workouts/preview", { token, body: { notation: "wu10 2x(15@90, 5@55)" } });
     expect(preview.json.durationSec).toBe(3000);
     expect(preview.json.tss).toBeGreaterThan(40);
+    expect(preview.json.blocks.map((b: { kind: string }) => b.kind)).toEqual(["warmup", "intervals"]);
+    // The builder sends its blocks; the backend writes the notation it saves.
+    const fromBlocks = await svc.call("POST", "/api/workouts/preview", { token, body: { blocks: preview.json.blocks } });
+    expect(fromBlocks.json.notation).toBe("wu10@45-70 2x(15@90, 5@55)");
+    expect(fromBlocks.json.workout.indoor).toEqual(preview.json.workout.indoor);
+    expect((await svc.call("POST", "/api/workouts/preview", { token, body: {} })).status).toBe(400);
     await svc.call("DELETE", "/api/workouts/custom-x", { token });
     expect((await svc.call("GET", "/api/workouts/custom-x", { token })).status).toBe(404);
     expect((await svc.call("PUT", "/api/workouts/plain", { token, body: { name: "x", notation: "10@55" } })).status).toBe(404);

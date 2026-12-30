@@ -3,6 +3,8 @@
 import type { RideVariant, WorkoutCategory, WorkoutStep, WorkoutTemplate } from "../core/models";
 import { POWER_ZONES, powerZone } from "../metrics/zones";
 import { type CustomWorkout, customTemplate, kindTitle } from "./classify";
+import { blocksFromNotation, type WorkoutBlock } from "./blocks";
+import { type ServedWorkout, servedWorkout } from "./served";
 import { isRamp, target } from "./notation";
 import { durationSec, intensityFactor, peakTarget, stepsFor, tss } from "./workout";
 
@@ -36,6 +38,12 @@ export interface WorkoutPreview {
   zoneSeconds: number[];
   /** As ridden in the variant: what the profile chart draws. */
   steps: WorkoutStep[];
+  /** The notation the draft saves as. */
+  notation: string;
+  /** The notation read back into the builder's blocks. */
+  blocks: WorkoutBlock[];
+  /** Both variants expanded, as the library and the ride take it. */
+  workout: ServedWorkout;
 }
 
 /** Undefined when the notation doesn't parse or has no steps. */
@@ -52,5 +60,8 @@ export function previewWorkout(workout: CustomWorkout, variant: RideVariant = "i
     peakTarget: peakTarget(template),
     zoneSeconds: templateZoneSeconds(template, variant),
     steps: stepsFor(template, variant),
+    notation: workout.notation,
+    blocks: blocksFromNotation(workout.notation),
+    workout: servedWorkout(template, workout.notation),
   };
 }

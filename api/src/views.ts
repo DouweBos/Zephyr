@@ -28,11 +28,20 @@ import type {
   WeatherVerdict,
   WorkoutCompliance,
   WorkoutPreview,
+  ServedCatalog,
+  ServedStep,
+  ServedVariant,
+  ServedWorkout,
+  ServedZone,
   ZoneSeconds,
 } from "@zephyr/engine";
 import type { ProgressRange } from "./index";
 
 export type { Achievement, Activity, Verdict, WorkoutCompliance, FitnessPoint, PlannedSession as EngineSession, Progression, TrainingFocus, WorkoutPreview };
+export type { ServedCatalog, ServedStep, ServedVariant, ServedWorkout, ServedZone };
+
+/** A custom workout as the backend answers it: what the rider wrote, and the workout expanded (null if it no longer rides). */
+export type CustomWorkoutView = EngineCustomWorkout & { template: ServedWorkout | null };
 
 /** How a ridden session went: compliance when the ride had power to judge, and what the week does about it. */
 export interface SessionReviewView {

@@ -3,6 +3,11 @@
 // player (ride-time, stays Swift) are left out.
 import { describe, expect, it } from "vitest";
 import {
+  intensityFactor,
+  RPE_BY_ZONE,
+  servedCatalog,
+  servedWorkout,
+  stepsFor,
   blockFromStep,
   blockNotation,
   blockPeakPower,
@@ -377,5 +382,43 @@ describe("delivery ledger", () => {
     ledger = recordDelivery(ledger, [], [], [week[1]!], "garmin");
     expect(changedWorkouts(ledger, week, "garmin").map((w) => w.id)).toEqual(["a", "b"]);
     expect(JSON.parse(JSON.stringify(ledger))).toEqual(ledger);
+  });
+});
+
+describe("served workouts", () => {
+  const lib = bundledLibrary();
+  const t = lib.template("vo2-5x4")!;
+  const served = servedWorkout(t);
+
+  it("carries each variant's steps, length, load and zones as the engine scores them", () => {
+    for (const v of ["indoor", "outdoor"] as const) {
+      expect(served[v].durationSec).toBe(durationSec(t, v));
+      expect(served[v].tss).toBeCloseTo(tss(t, v), 3);
+      expect(served[v].intensityFactor).toBeCloseTo(intensityFactor(t, v), 3);
+      expect(served[v].zoneSeconds.reduce((a, b) => a + b, 0)).toBe(durationSec(t, v));
+      expect(served[v].steps).toHaveLength(stepsFor(t, v).length);
+    }
+  });
+
+  it("folds repeats into blocks covering every step, and names the main efforts", () => {
+    const covered = served.indoor.blocks.reduce((n, [repeats, count]) => n + repeats * count, 0);
+    expect(covered).toBe(served.indoor.steps.length);
+    expect(served.indoor.blocks.some(([repeats]) => repeats === 5)).toBe(true);
+    const [repeats, index] = served.indoor.efforts[0]!;
+    expect(repeats).toBe(5);
+    expect(served.indoor.steps[index]!.zone).toBe(5);
+  });
+
+  it("flags the reps a rider may ride by feel, only on sessions that offer it", () => {
+    expect(served.offersMaxSustainableEffort).toBe(true);
+    expect(served.indoor.steps.filter((s) => s.byFeel)).toHaveLength(5);
+    expect(servedWorkout(lib.template("ss-3x12")!).indoor.steps.some((s) => s.byFeel)).toBe(false);
+  });
+
+  it("serves every length of the library and its zone table", () => {
+    const catalog = servedCatalog(lib);
+    expect(catalog.workouts).toHaveLength(lib.all.length);
+    expect(catalog.families).toHaveLength(lib.families.length);
+    expect(catalog.zones.map((z) => z.rpe)).toEqual(RPE_BY_ZONE);
   });
 });

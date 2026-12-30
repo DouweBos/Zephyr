@@ -82,7 +82,9 @@ describe("workout files parity", () => {
     const file = loadGolden("workouts/preview");
     for (const c of file.cases) {
       const preview = previewWorkout(c.input.workout, c.input.variant);
-      expectParity(preview ?? { none: true }, c);
+      // The served expansion and the builder's blocks came after the Swift these goldens were frozen from.
+      const frozen = preview && (({ notation: _n, blocks: _b, workout: _w, ...rest }) => rest)(preview);
+      expectParity(frozen ?? { none: true }, c);
     }
   });
 });

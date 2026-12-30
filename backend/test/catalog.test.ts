@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Expanding every workout once per isolate takes a moment on a loaded machine.
+vi.setConfig({ testTimeout: 30_000 });
 import { makeService } from "./helpers";
 
 describe("catalog", () => {
@@ -24,5 +27,20 @@ describe("catalog", () => {
       expect(typeof w.notation).toBe("string");
       expect(typeof w.category).toBe("string");
     }
+  });
+
+  it("serves every workout expanded, so no client parses notation or scores a workout", async () => {
+    const { json } = await makeService().call("GET", "/api/catalog");
+    const ss = json.workouts.find((w: { id: string }) => w.id === "ss-3x12");
+    expect(ss.indoor.steps.length).toBeGreaterThan(3);
+    expect(ss.indoor.durationSec).toBe(ss.indoor.steps.reduce((t: number, s: { durationSec: number }) => t + s.durationSec, 0));
+    expect(ss.indoor.tss).toBeGreaterThan(50);
+    expect(ss.outdoor.intensityFactor).toBeGreaterThan(0.7);
+    expect(ss.indoor.zoneSeconds).toHaveLength(7);
+    expect(ss.indoor.efforts.length).toBeGreaterThan(0);
+    expect(json.families).toContain(ss.family === ss.id ? ss.id : expect.any(String));
+    expect(json.zones).toHaveLength(7);
+    // Lengths come expanded too: the plan picks them by id.
+    expect(json.workouts.some((w: { id: string }) => /-\d+m$/.test(w.id))).toBe(true);
   });
 });

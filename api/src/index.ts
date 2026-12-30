@@ -299,11 +299,38 @@ export const CustomWorkout = CustomWorkoutBody.extend({ id: z.string(), updatedA
 export type CustomWorkout = z.infer<typeof CustomWorkout>;
 export const CustomWorkouts = z.object({ workouts: z.array(CustomWorkout) });
 
-export const WorkoutPreviewRequest = z.object({
-  name: z.string().max(200).default("Draft"),
-  notation: z.string().min(1).max(20_000),
-  variant: z.enum(["indoor", "outdoor"]).default("indoor"),
+/** One of the builder's blocks, as `POST /api/workouts/preview` writes it into notation. */
+const BlockStep = z.object({
+  durationSec: z.number().int(),
+  power: z.number(),
+  cadence: z.number().int().optional(),
+  allOut: z.boolean().default(false),
+  cue: z.string().max(500).default(""),
 });
+export const WorkoutBlock = z.object({
+  kind: z.enum(["warmup", "steady", "intervals", "set", "ramp", "freeRide", "cooldown"]),
+  durationSec: z.number().int(),
+  power: z.number(),
+  powerEnd: z.number(),
+  cadence: z.number().int().optional(),
+  allOut: z.boolean().default(false),
+  repeats: z.number().int(),
+  offDurationSec: z.number().int(),
+  offPower: z.number(),
+  offCadence: z.number().int().optional(),
+  cue: z.string().max(500).default(""),
+  steps: z.array(BlockStep).max(8).default([]),
+});
+
+/** A draft in the builder, as notation or as the builder's blocks; the answer carries both, and the expanded workout. */
+export const WorkoutPreviewRequest = z
+  .object({
+    name: z.string().max(200).default("Draft"),
+    notation: z.string().min(1).max(20_000).optional(),
+    blocks: z.array(WorkoutBlock).min(1).max(200).optional(),
+    variant: z.enum(["indoor", "outdoor"]).default("indoor"),
+  })
+  .refine((r) => (r.notation === undefined) !== (r.blocks === undefined), "notation or blocks");
 
 /** A library or custom workout in for a planned session, previewed (`POST /api/plan/preview`); warnings come as sentences. */
 export const SwapPreviewRequest = z.object({ sessionId: z.string(), workoutId: z.string() });

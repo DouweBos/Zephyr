@@ -49,6 +49,7 @@ export * from "./library/fitActivityReader";
 export * from "./library/fitWorkoutReader";
 export * from "./library/importPieces";
 export * from "./library/preview";
+export * from "./library/served";
 export * from "./library/workoutImport";
 export * from "./library/xml";
 export * from "./library/zwoReader";

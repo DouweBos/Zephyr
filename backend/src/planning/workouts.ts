@@ -1,6 +1,7 @@
 // The rider's own workouts: saved in workout notation, imported from files and previewed, all through the engine.
-import { CustomWorkoutBody, SwapPreviewRequest, WorkoutPreviewRequest, type WorkoutImportView } from "@zephyr/api";
+import { type CustomWorkoutView, CustomWorkoutBody, SwapPreviewRequest, WorkoutPreviewRequest, type WorkoutImportView } from "@zephyr/api";
 import {
+  blocksNotation,
   type CustomWorkout,
   customSwapPreview,
   customTemplate,
@@ -8,7 +9,9 @@ import {
   importedCustomWorkout,
   importWorkout,
   previewWorkout,
+  servedWorkout,
   swapWarningMessage,
+  type WorkoutBlock,
   WorkoutImportError,
 } from "@zephyr/engine";
 import type { Ctx } from "../context";
@@ -29,8 +32,14 @@ function workoutId(ctx: Ctx): string {
   return id;
 }
 
+/** The workout with its expansion, which every client reads instead of parsing the notation. */
+function withTemplate(workout: CustomWorkout): CustomWorkoutView {
+  const template = customTemplate(workout);
+  return { ...workout, template: template ? servedWorkout(template, workout.notation) : null };
+}
+
 export async function listWorkouts(ctx: Ctx): Promise<Response> {
-  return json({ workouts: await loadCustomWorkouts(ctx.env, ctx.userId) });
+  return json({ workouts: (await loadCustomWorkouts(ctx.env, ctx.userId)).map(withTemplate) });
 }
 
 export async function getWorkout(ctx: Ctx): Promise<Response> {
@@ -39,7 +48,7 @@ export async function getWorkout(ctx: Ctx): Promise<Response> {
     .bind(ctx.userId, id)
     .first<{ payload: string }>();
   if (!row) throw new HttpError("not_found");
-  return json(JSON.parse(row.payload));
+  return json(withTemplate(JSON.parse(row.payload) as CustomWorkout));
 }
 
 /** Saves only a workout whose notation the engine can ride. */
@@ -58,7 +67,7 @@ export async function putWorkout(ctx: Ctx): Promise<Response> {
     changeStatement(ctx.env, ctx.userId, "workout", id, ctx.now),
   ]);
   await sendToRiderLock(ctx.env, ctx.userId, { kind: "customWorkout", id, deleted: false }, "action");
-  return json(workout);
+  return json(withTemplate(workout));
 }
 
 /** A tombstone, as the record sync keeps them. */
@@ -92,11 +101,12 @@ export async function importWorkoutFile(ctx: Ctx): Promise<Response> {
   }
 }
 
-/** Load, IF, zones and steps of a draft in the builder. */
+/** Load, IF, zones and steps of a draft in the builder, written as notation from its blocks when it sends those. */
 export async function previewDraft(ctx: Ctx): Promise<Response> {
   const body = WorkoutPreviewRequest.safeParse(await readJson(ctx.request));
   if (!body.success) throw new HttpError("bad_request");
-  const draft: CustomWorkout = { id: "custom-draft", name: body.data.name, notation: body.data.notation, notes: "", updatedAt: nowInstant(ctx.now) };
+  const notation = body.data.notation ?? blocksNotation(body.data.blocks as WorkoutBlock[]);
+  const draft: CustomWorkout = { id: "custom-draft", name: body.data.name, notation, notes: "", updatedAt: nowInstant(ctx.now) };
   const preview = previewWorkout(draft, body.data.variant);
   return preview ? json(preview) : refused("The workout has no steps the player can ride.");
 }
