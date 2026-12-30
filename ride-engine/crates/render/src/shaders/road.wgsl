@@ -69,14 +69,25 @@ fn crack_net(rp: vec2<f32>) -> vec3<f32> {
 @fragment
 fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let surface = floor((in.uv.x + 10.0) / 20.0);
-    let x = in.uv.x - 20.0 * surface;
-    let cls = i32(floor((surface + 0.5) / 8.0));
+    let raw_kind = i32(gmod(surface, 8.0) + 0.5);
+    // A junction piece's patch (6) carries its paving in the class slot and is laid out in island metres, no lines or
+    // kerbs; paint on it (7) is plain line colour.
+    let junction_patch = raw_kind == 6;
+    let painted = raw_kind == 7;
+    var x = in.uv.x - 20.0 * surface;
+    var cls = i32(floor((surface + 0.5) / 8.0));
+    var kind = raw_kind;
+    var along = in.uv.y;
+    if (junction_patch) {
+        kind = cls;
+        cls = 1;
+        x = in.world.x;
+        along = -in.world.z;
+    }
     let lane_road = cls != 0;
-    let kind = i32(gmod(surface, 8.0) + 0.5);
     let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0);
-    let kerbed = select((cls == 1 || cls == 6) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
-    let across = abs(x);
-    let along = in.uv.y;
+    let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
+    let across = select(abs(x), 0.0, junction_patch);
     let rp = vec2<f32>(x, along);
     let dist = length(in.world - g.camera.xyz);
     let close = 1.0 - smoothstep(8.0, 30.0, dist);
@@ -109,7 +120,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var nmap = flat_n;
     var rough = 0.82 - 0.12 * tracks;
     let wear = noise(rp * 0.6);
-    let paved = kind == 0 || kind == 1 || kind == 4;
+    let paved = (kind == 0 || kind == 1 || kind == 4) && !junction_patch;
     if (kind <= 1 && across < hw) {
         // Repairs: patches of newer, darker tar with wandering, feathered edges.
         let half_lane = lane_w * 0.5;
@@ -251,7 +262,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         // Gravel: pale packed track, two darker wheel tracks, loose stones in drifts, fraying into grass.
         albedo = paint_strokes(GRAVEL * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * fade(px, 4.0));
         let wobble = (noise(vec2<f32>(along * 0.15, 2.0)) - 0.5) * 0.25;
-        let ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
+        let ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8)) * select(1.0, 0.0, junction_patch);
         albedo = mix(albedo, albedo * 0.72, ruts * 0.9);
         nmap = flat_n;
         rough = 0.92 - 0.1 * ruts;
@@ -261,7 +272,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         albedo = mix(albedo, GRAVEL * 1.08, loose * 0.6);
         let tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
         let verge = mix(GRAVEL * 0.82, VERGE_GREEN, 0.4 + tufts * 0.5);
-        let shoulder = smoothstep(2.15, 2.7, e);
+        let shoulder = smoothstep(2.15, 2.7, e) * select(1.0, 0.0, junction_patch);
         albedo = mix(albedo, verge, shoulder);
         rough = mix(rough, 0.97, shoulder);
     }
@@ -282,7 +293,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         rough = mix(rough, mix(0.1, 0.9, mud), water);
     }
 
-    if (lane_road && !kerbed && (kind == 2 || kind == 4)) {
+    if (lane_road && !kerbed && !junction_patch && (kind == 2 || kind == 4)) {
         let fray = smoothstep(hw - 0.1, hw + 0.2, across + (noise(vec2<f32>(along * 0.7, x * 2.0)) - 0.5) * 0.3);
         albedo = mix(albedo, VERGE_GREEN * (0.85 + 0.2 * wear), fray);
         nmap = mix(nmap, flat_n, fray);
@@ -309,6 +320,12 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let verge = step(path_end, across);
         albedo = mix(albedo, DIRT * (0.85 + 0.2 * wear), verge);
         rough = mix(rough, 0.95, verge);
+    }
+
+    if (painted) {
+        albedo = LINE_COLOR * (0.88 + 0.12 * wear);
+        nmap = flat_n;
+        rough = 0.6;
     }
 
     wet_ground(rp, select(0.0, 0.55, kind == 3), &albedo, &rough, &nmap);

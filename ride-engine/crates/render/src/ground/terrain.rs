@@ -292,7 +292,8 @@ pub fn edge(packing: f32, u: f32) -> f32 {
     let class = ((surface + 0.5) / 8.0).floor() as i32;
     let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
     let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0][class.clamp(0, 6) as usize];
-    if class == 0 || kind == 5 || ((class == 1 || class == 6) && (kind == 2 || kind == 4)) {
+    // Junction patches (6) and their paint (7) are hard all across.
+    if class == 0 || kind >= 5 || ((class == 1 || class == 6) && (kind == 2 || kind == 4)) {
         return -1.0;
     }
     if kind == 3 {

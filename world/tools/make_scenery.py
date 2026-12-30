@@ -15,6 +15,7 @@ import scenery_houses as houses  # noqa: E402
 import scenery_landmarks as landmarks  # noqa: E402
 import scenery_nature as nature  # noqa: E402
 import scenery_props as props  # noqa: E402
+import scenery_road as road  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "assets", "models"))
@@ -35,7 +36,7 @@ def everything():
         out.append(("buildings", stem, f"climbHouse-{variant}", stem.replace("_", " ").capitalize(),
                     lambda s=stem: houses.climb_house(s), {"far": lambda s=stem: houses.far_climb_house(s),
                                                             **houses.CLIMB_MIDS.get(stem, {})}))
-    for category, stem, replaces, name, near, *extra in landmarks.MODELS + props.MODELS + nature.MODELS:
+    for category, stem, replaces, name, near, *extra in landmarks.MODELS + props.MODELS + road.MODELS + nature.MODELS:
         out.append((category, stem, replaces, name, near, extra[0] if extra else {}))
     return out
 
