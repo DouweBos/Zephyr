@@ -19,7 +19,8 @@ pub const LEADER_SAVING: f64 = 0.03;
 pub const LEADER_DECAY_M: f64 = 0.8;
 
 pub fn lateral_share(offset: f64) -> f64 {
-    (-0.5 * (offset / WAKE_WIDTH_M).powf(2.0)).exp()
+    // black_box keeps libm's pow: optimised, LLVM turns powf(2.0) into a multiply, which differs in the last bit.
+    (-0.5 * (offset / WAKE_WIDTH_M).powf(std::hint::black_box(2.0))).exp()
 }
 
 /// The saving behind one rider `ahead` metres in front, `offset` metres to the side.
