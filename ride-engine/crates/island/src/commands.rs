@@ -24,6 +24,8 @@ pub enum Shape {
     NullableNumber,
     Pick,
     Edits,
+    /// A coast ring: `[[x, y, kind], [x, y, "cliff", height], …]`, at least three.
+    Coast,
 }
 
 #[derive(Clone, Debug)]
@@ -92,6 +94,10 @@ fn schema(shape: &Shape) -> Json {
         Shape::Path => Json::object(vec![("type", Json::str("array")), ("items", point(4.0))]),
         Shape::Polygon => {
             Json::object(vec![("type", Json::str("array")), ("items", point(2.0)), ("minItems", Json::num(3.0))])
+        }
+        Shape::Coast => {
+            let point = Json::object(vec![("type", Json::str("array")), ("minItems", Json::num(3.0)), ("maxItems", Json::num(4.0))]);
+            Json::object(vec![("type", Json::str("array")), ("items", point), ("minItems", Json::num(3.0))])
         }
         Shape::NullableNumber => Json::object(vec![("type", Json::array(vec![Json::str("number"), Json::str("null")]))]),
         Shape::Pick => Json::object(vec![("type", Json::array(vec![Json::str("integer"), Json::str("string")]))]),

@@ -17,7 +17,7 @@ pub fn cache_in(folder: PathBuf, salt: String) {
 /// The parts of a design its ground is shaped from: everything but roads, landmarks, streets and bridges, and only
 /// the harbour towns' junctions.
 pub fn land_key(doc: &Json) -> String {
-    let keys = ["coast", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"];
+    let keys = ["coast", "islets", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"];
     let towns = doc.get("towns").and_then(|t| t.as_array()).cloned().unwrap_or_default();
     let harbours: Vec<String> = towns
         .iter()

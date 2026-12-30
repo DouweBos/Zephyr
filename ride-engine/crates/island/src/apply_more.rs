@@ -1,4 +1,4 @@
-//! Region, coast and ridge edits, then the rest of `apply::rest`.
+//! Region, coast, flat, lake, islet and ridge edits, then the rest of `apply::rest`.
 use crate::edit::{Edit, R};
 use crate::json::{Json, Step};
 use crate::lookup::*;
@@ -113,6 +113,72 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 *p = row;
                 Ok(())
             })?;
+        }
+        AddFlat { name, x, y, inner, outer, level } => {
+            if name.is_empty() {
+                return Err("a flat needs a name".into());
+            }
+            check_point(*x, *y)?;
+            if !(*inner >= 0.0 && outer > inner && level.is_finite()) {
+                return Err("a flat's outer reach is past its inner, km, and its level a height".into());
+            }
+            let flat = Json::object(vec![
+                ("name", Json::str(name)),
+                ("x", Json::num(*x)),
+                ("y", Json::num(*y)),
+                ("inner", Json::num(*inner)),
+                ("outer", Json::num(*outer)),
+                ("level", Json::num(*level)),
+            ]);
+            append(flat, "flats", doc)?;
+        }
+        RemoveFlat { pick } => {
+            let i = picked(pick, doc, "flats", "flat")?;
+            remove(i, "flats", doc)?;
+        }
+        AddLake { name, level, polygon } => {
+            if name.is_empty() {
+                return Err("a lake needs a name".into());
+            }
+            if polygon.len() < 3 {
+                return Err("a lake needs at least three corners".into());
+            }
+            for p in polygon {
+                check_point(p[0], p[1])?;
+            }
+            if !level.is_finite() {
+                return Err("a lake's level is its water's height, metres".into());
+            }
+            let shore = Json::array(polygon.iter().map(|p| Json::numbers(&p[..2])).collect());
+            append(Json::object(vec![("name", Json::str(name)), ("level", Json::num(*level)), ("polygon", shore)]), "lakes", doc)?;
+        }
+        RemoveLake { pick } => {
+            let i = picked(pick, doc, "lakes", "lake")?;
+            remove(i, "lakes", doc)?;
+        }
+        AddIslet { name, coast } => {
+            if name.is_empty() {
+                return Err("an islet needs a name".into());
+            }
+            if list(doc, "islets").iter().any(|i| i.str_at("name") == Some(name)) {
+                return Err(format!("there's already an islet {name}"));
+            }
+            if coast.len() < 3 {
+                return Err("an islet's coast needs at least three points".into());
+            }
+            for c in coast {
+                check_point(c.x, c.y)?;
+            }
+            let rows = coast.iter().map(|c| coast_row(c.x, c.y, &c.kind, c.height)).collect::<R<Vec<Json>>>()?;
+            append(Json::object(vec![("name", Json::str(name)), ("coast", Json::array(rows))]), "islets", doc)?;
+        }
+        RemoveIslet { pick } => {
+            let i = picked(pick, doc, "islets", "islet")?;
+            remove(i, "islets", doc)?;
+            // The design keeps no empty islets list.
+            if list(doc, "islets").is_empty() {
+                doc.set("islets", None);
+            }
         }
         AddRidge { name, line, slope } => {
             if name.is_empty() {

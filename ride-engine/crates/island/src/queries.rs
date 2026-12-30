@@ -202,7 +202,25 @@ fn list(what: &str, editor: &Editor) -> R<Json> {
                 o
             })
             .collect(),
-        _ => return Err("list junctions, roads, regions, landmarks, towns or bridges".into()),
+        "islets" => d
+            .islets
+            .iter()
+            .enumerate()
+            .map(|(k, islet)| {
+                let span = |v: Vec<f64>| {
+                    let lo = v.iter().copied().reduce(f64::min).unwrap_or(0.0);
+                    (lo + v.iter().copied().reduce(f64::max).unwrap_or(0.0)) / 2.0
+                };
+                let centre = [span(islet.coast.iter().map(|c| c.x).collect()), span(islet.coast.iter().map(|c| c.y).collect())];
+                Json::object(vec![
+                    ("index", n(k)),
+                    ("name", Json::str(&islet.name)),
+                    ("points", n(islet.coast.len())),
+                    ("centre", Json::numbers(&centre)),
+                ])
+            })
+            .collect(),
+        _ => return Err("list junctions, roads, regions, landmarks, towns, bridges or islets".into()),
     }))
 }
 

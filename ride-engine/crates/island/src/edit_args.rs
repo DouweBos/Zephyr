@@ -38,6 +38,12 @@ impl Edit {
             SetCoastPoint { .. } => "set-coast-point",
             AddRidge { .. } => "add-ridge",
             RemoveRidge { .. } => "remove-ridge",
+            AddFlat { .. } => "add-flat",
+            RemoveFlat { .. } => "remove-flat",
+            AddLake { .. } => "add-lake",
+            RemoveLake { .. } => "remove-lake",
+            AddIslet { .. } => "add-islet",
+            RemoveIslet { .. } => "remove-islet",
         }
     }
 
@@ -228,6 +234,31 @@ impl Edit {
                 put("slope", n(*slope));
             }
             RemoveRidge { pick: p } => put("ridge", pick(p)),
+            AddFlat { name, x, y, inner, outer, level } => {
+                put("name", s(name));
+                put("x", n(*x));
+                put("y", n(*y));
+                put("inner", n(*inner));
+                put("outer", n(*outer));
+                put("level", n(*level));
+            }
+            RemoveFlat { pick: p } => put("flat", pick(p)),
+            AddLake { name, level, polygon } => {
+                put("name", s(name));
+                put("level", n(*level));
+                put("polygon", points(polygon));
+            }
+            RemoveLake { pick: p } => put("lake", pick(p)),
+            AddIslet { name, coast } => {
+                put("name", s(name));
+                let rows = coast.iter().map(|c| {
+                    let mut row = vec![Json::num(c.x), Json::num(c.y), Json::str(&c.kind)];
+                    row.extend(c.height.map(Json::num));
+                    Json::array(row)
+                });
+                put("coast", Some(Json::array(rows.collect())));
+            }
+            RemoveIslet { pick: p } => put("islet", pick(p)),
         }
         o
     }

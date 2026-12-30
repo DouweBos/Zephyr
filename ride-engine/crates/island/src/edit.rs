@@ -47,6 +47,15 @@ pub struct RegionSettings {
     pub weight: Option<f64>,
 }
 
+/// A point of a coast ring as `aeolia.json` writes it: where, how the land meets the sea there, a cliff's height.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoastRow {
+    pub x: f64,
+    pub y: f64,
+    pub kind: String,
+    pub height: Option<f64>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BridgeSettings {
     pub bridgehead: Option<String>,
@@ -90,6 +99,15 @@ pub enum Edit {
     RemoveCoastPoint { index: i64 },
     /// None leaves the kind or height as it is; a height only counts on a cliff.
     SetCoastPoint { index: i64, kind: Option<String>, height: Option<f64> },
+    /// Ground eased to `level` metres inside `inner` km of a point, back to the land by `outer`: a town's or harbour's flat.
+    AddFlat { name: String, x: f64, y: f64, inner: f64, outer: f64, level: f64 },
+    RemoveFlat { pick: Pick },
+    /// Still water at `level` metres filling a polygon `[[x, y], …]`, its shore rising gently from it.
+    AddLake { name: String, level: f64, polygon: Vec<Vec<f64>> },
+    RemoveLake { pick: Pick },
+    /// Land off the coast with its own ring of coast points, joined to the island where it overlaps it.
+    AddIslet { name: String, coast: Vec<CoastRow> },
+    RemoveIslet { pick: Pick },
     /// A crest line `[[x, y, crest m], …]` the ground rises to, falling `slope` metres a km on its flanks; one point is a knoll.
     AddRidge { name: String, line: Vec<Vec<f64>>, slope: f64 },
     RemoveRidge { pick: Pick },
@@ -150,6 +168,21 @@ impl Args<'_> {
             .map(|p| match (p.numbers_of(), p.as_array()) {
                 (Some(v), Some(a)) if v.len() == a.len() && v.len() >= 2 => Ok(v),
                 _ => Err(format!("each point in {key} is [x, y, …] numbers")),
+            })
+            .collect()
+    }
+    fn coast_rows(&self, key: &str) -> R<Vec<CoastRow>> {
+        let Some(list) = self.node.get(key).and_then(|v| v.as_array()) else {
+            return Err(format!("{} needs {key} (a list of [x, y, kind, cliff height?] points)", self.command));
+        };
+        list.iter()
+            .map(|p| {
+                let v = p.as_array().filter(|v| v.len() >= 3);
+                let row = v.and_then(|v| Some((v[0].as_num()?, v[1].as_num()?, v[2].as_str()?, v.get(3).and_then(|h| h.as_num()))));
+                let Some((x, y, kind, height)) = row else {
+                    return Err(format!("each point in {key} is [x, y, kind] or [x, y, \"cliff\", height]"));
+                };
+                Ok(CoastRow { x, y, kind: kind.into(), height })
             })
             .collect()
     }
@@ -330,6 +363,19 @@ impl Edit {
             "set-coast-point" => {
                 SetCoastPoint { index: a.integer("index")?, kind: a.opt_string("kind")?, height: a.opt_number("height")? }
             }
+            "add-flat" => AddFlat {
+                name: a.string("name")?,
+                x: a.number("x")?,
+                y: a.number("y")?,
+                inner: a.number("inner")?,
+                outer: a.number("outer")?,
+                level: a.number("level")?,
+            },
+            "remove-flat" => RemoveFlat { pick: a.pick("flat")? },
+            "add-lake" => AddLake { name: a.string("name")?, level: a.number("level")?, polygon: a.points("polygon", true)? },
+            "remove-lake" => RemoveLake { pick: a.pick("lake")? },
+            "add-islet" => AddIslet { name: a.string("name")?, coast: a.coast_rows("coast")? },
+            "remove-islet" => RemoveIslet { pick: a.pick("islet")? },
             "add-ridge" => AddRidge { name: a.string("name")?, line: a.points("line", true)?, slope: a.number("slope")? },
             "remove-ridge" => RemoveRidge { pick: a.pick("ridge")? },
             _ => return Err(format!("no edit called {command}")),

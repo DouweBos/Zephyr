@@ -170,6 +170,27 @@ fn edits() -> Vec<Command> {
             p("kind", one_of(&COAST_KINDS), "beach, cliff, dyke, dune or flat."),
             p("height", Number, "A cliff's height above the sea, metres."),
         ]),
+        command("add-flat", E, "Level the ground round a point, for a town or harbour.", vec![
+            req("name", String, "Its name."),
+            req("x", Number, "km east."), req("y", Number, "km north."),
+            req("inner", Number, "Flat out to here, km."),
+            req("outer", Number, "Back to the land by here, km."),
+            req("level", Number, "The flat's height, metres."),
+        ]),
+        command("remove-flat", E, "Remove a flat.", vec![req("flat", Pick, "Its index or unique name.")]),
+        command("add-lake", E, "Fill a hollow with still water; its shore rises gently from it.", vec![
+            req("name", String, "Its name."),
+            req("level", Number, "The water's height, metres."),
+            req("polygon", Polygon, "Its shore, [[x, y], …] km."),
+        ]),
+        command("remove-lake", E, "Remove a lake.", vec![req("lake", Pick, "Its index or unique name.")]),
+        command("add-islet", E,
+                "Raise an islet off the coast, a ring of coast points of its own; laid over the coast it joins the island (a causeway).",
+                vec![
+            req("name", String, "Its name."),
+            req("coast", Coast, "Its shore round it, [[x, y, kind], [x, y, \"cliff\", height m], …] km: beach, cliff, dyke, dune or flat."),
+        ]),
+        command("remove-islet", E, "Remove an islet.", vec![req("islet", Pick, "Its index or unique name.")]),
         command("add-ridge", E, "Raise a ridge or knoll: the ground rises to its crest line and falls away on its flanks.", vec![
             req("name", String, "Its name."),
             req("line", Path, "Its crest, [[x, y, crest m], …] km and metres; one point makes a knoll."),
@@ -183,8 +204,8 @@ fn queries() -> Vec<Command> {
     use Kind::Query as Q;
     vec![
         command("summary", Q, "Counts, total road, the routes and any problems: start here.", vec![]),
-        command("list", Q, "List junctions, roads, regions, landmarks, towns or bridges with their indexes.", vec![
-            req("what", one_of(&["junctions", "roads", "regions", "landmarks", "towns", "bridges"]), "Which."),
+        command("list", Q, "List junctions, roads, regions, landmarks, towns, bridges or islets with their indexes.", vec![
+            req("what", one_of(&["junctions", "roads", "regions", "landmarks", "towns", "bridges", "islets"]), "Which."),
         ]),
         command("show-road", Q, "A road's design, length, climbing, steepest grade and the routes and segments on it.", vec![
             req("road", String, "The road's name."),

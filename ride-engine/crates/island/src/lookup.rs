@@ -31,6 +31,11 @@ pub fn ridge(pick: &Pick, doc: &Json) -> R<usize> {
     find(pick, list(doc, "ridges"), "ridge")
 }
 
+/// Flats, lakes and islets, picked from their list by index or unique name.
+pub fn picked(pick: &Pick, doc: &Json, key: &str, what: &str) -> R<usize> {
+    find(pick, list(doc, key), what)
+}
+
 fn find(pick: &Pick, list: &[Json], what: &str) -> R<usize> {
     match pick {
         Pick::Index(i) => {
