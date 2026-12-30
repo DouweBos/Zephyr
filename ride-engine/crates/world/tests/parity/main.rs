@@ -5,4 +5,5 @@ mod features;
 mod import;
 mod land;
 mod roads;
+mod rides;
 mod routes;

@@ -16,11 +16,11 @@ use world::import::source::{MapTileSource, Transport};
 use world::import::terrain::TerrainTile;
 use world::import::vector_tile::{Kind, VectorTile};
 
-fn fixtures() -> PathBuf {
+pub fn fixtures() -> PathBuf {
     repo().join("Packages/ZephyrKit/Tests/Fixtures/GPXImport")
 }
 
-fn track(name: &str) -> GpxTrack {
+pub fn track(name: &str) -> GpxTrack {
     GpxTrack::parse(&std::fs::read(fixtures().join(format!("{name}.gpx"))).unwrap()).unwrap()
 }
 
@@ -47,19 +47,19 @@ impl Transport for FixtureTransport {
     }
 }
 
-fn source() -> MapTileSource {
+pub fn source() -> MapTileSource {
     MapTileSource::new(Box::new(Arc::new(FixtureTransport::default())), None)
 }
 
 /// A builder over the recorded tiles, with a narrow margin so a handful of tiles covers the island.
-fn builder() -> IslandBuilder {
+pub fn builder() -> IslandBuilder {
     let mut b = IslandBuilder::new(source());
     b.options.margin_m = 300.0;
     b.options.cover_zoom = 14;
     b
 }
 
-fn drawn(name: &str) -> DrawnRoute {
+pub fn drawn(name: &str) -> DrawnRoute {
     let file: Value = serde_json::from_slice(&std::fs::read(fixtures().join(format!("{name}.json"))).unwrap()).unwrap();
     let point = |p: &Value| Point { lat: f(&p[0]), lon: f(&p[1]) };
     let leg = |points: &Value| {
@@ -83,7 +83,7 @@ fn drawn(name: &str) -> DrawnRoute {
 }
 
 /// Every number, string and flag in two JSON trees, numbers at tolerance 0, labelled by their path sans indices.
-fn compare(diffs: &mut Diffs, label: &str, ours: &Value, theirs: &Value) {
+pub fn compare(diffs: &mut Diffs, label: &str, ours: &Value, theirs: &Value) {
     match (ours, theirs) {
         (Value::Object(a), Value::Object(b)) => {
             let keys: HashSet<&String> = a.keys().chain(b.keys()).collect();
