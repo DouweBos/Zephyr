@@ -161,6 +161,27 @@ impl Builder {
         }
     }
 
+    /// An ellipsoid of `radii` round `centre`, `rings` bands from pole to pole by `sides` round.
+    fn ellipsoid(&mut self, centre: Vec3, radii: Vec3, rings: usize, sides: usize) {
+        let start = self.0.positions.len() as u32;
+        for j in 0..=rings {
+            let polar = j as f32 / rings as f32 * std::f32::consts::PI;
+            for i in 0..=sides {
+                let a = i as f32 / sides as f32 * std::f32::consts::TAU;
+                let d = Vec3::new(polar.sin() * a.cos(), polar.cos(), polar.sin() * a.sin());
+                self.vertex(centre + d * radii, (d / radii).normalize());
+            }
+        }
+        let row = sides as u32 + 1;
+        for j in 0..rings as u32 {
+            for i in 0..sides as u32 {
+                let (a, b) = (start + j * row + i, start + (j + 1) * row + i);
+                self.tri(a, a + 1, b);
+                self.tri(b, a + 1, b + 1);
+            }
+        }
+    }
+
     /// A box `size` across centred on the origin.
     fn cuboid(&mut self, size: Vec3) {
         let h = size * 0.5;
@@ -286,37 +307,48 @@ fn hedge(rng: &mut Rng) -> (Builder, Builder) {
     (b, core)
 }
 
-fn pollard(rng: &mut Rng) -> (Builder, Builder) {
-    let tall = rng.range(1.8, 2.3);
+/// A pollard willow: a stout trunk swelling into a knuckle, crowned by a round, dense head of shoots that sits right
+/// on it, with a dark core inside the cards so the head reads as one mass from any side.
+fn pollard(rng: &mut Rng) -> (Builder, Builder, Builder) {
+    let tall = rng.range(1.7, 2.2);
     let lean = Vec3::new(rng.range(-0.15, 0.15), 0.0, rng.range(-0.15, 0.15));
+    let head = Vec3::new(0.0, tall + 0.75, 0.0) + lean;
+    let radii = Vec3::new(rng.range(1.15, 1.35), rng.range(0.9, 1.05), rng.range(1.15, 1.35));
     let mut b = Builder::default();
-    let head = Vec3::new(0.0, tall + 0.85, 0.0) + lean;
-    for i in 0..46 {
-        let t = (i as f32 + 0.5) / 46.0;
-        let y = 1.0 - 1.5 * t;
-        let ring = (1.0 - y * y).sqrt();
+    for i in 0..84 {
+        // Fibonacci points over all but the head's underside, which the trunk's knuckle fills.
+        let t = (i as f32 + 0.5) / 84.0;
+        let y = 1.0 - 1.75 * t;
+        let ring = (1.0 - y * y).max(0.0).sqrt();
         let a = i as f32 * 2.39996 + rng.range(-0.3, 0.3);
         let dir = Vec3::new(a.cos() * ring, y, a.sin() * ring);
-        let depth = rng.range(0.55, 1.0);
-        let at = head + dir * Vec3::new(1.25, 0.85, 1.25) * depth;
-        let facing = (dir + Vec3::new(rng.range(-0.3, 0.3), 0.15, rng.range(-0.3, 0.3))).normalize();
-        let mut up = (Vec3::Y + dir * 0.35).normalize();
+        let depth = rng.range(0.78, 1.04);
+        let at = head + dir * radii * depth;
+        let facing = (dir + Vec3::new(rng.range(-0.3, 0.3), 0.1, rng.range(-0.3, 0.3))).normalize();
+        // Shoots grow straight up from the knuckle, fanning out a little with the head.
+        let mut up = (Vec3::Y + dir * 0.25).normalize();
         if facing.dot(up).abs() > 0.9 {
             up = Vec3::Z;
         }
-        let size = rng.range(0.55, 0.75);
+        let size = rng.range(0.6, 0.8);
         let (h, own) = (rng.below(2) as u32, rng.f());
-        b.card(at - up * size * 0.6, facing, up, (size * 0.8, size * 1.3), h, crown_shade(depth, own, 0.8));
+        b.card(at - up * size * 0.55, facing, up, (size * 0.8, size * 1.35), h, crown_shade(depth.min(1.0), own, 0.8));
     }
-    b.bend(0.85, |p| ((p - Vec3::Y * 3.0) * Vec3::new(1.0, 0.8, 1.0)).normalize());
+    let middle = head - Vec3::Y * 0.1;
+    b.bend(0.85, move |p| ((p - middle) * Vec3::new(1.0, 0.8, 1.0)).normalize());
+    let mut core = Builder::default();
+    core.ellipsoid(head, radii * 0.8, 6, 10);
+    core.bend(0.6, move |p| ((p - middle) * Vec3::new(1.0, 0.8, 1.0)).normalize());
     let mut trunk = Builder::default();
-    trunk.cylinder(0.3, 0.24, tall + 0.5, 9, false);
-    for p in &mut trunk.0.positions {
-        let y = p[1] + (tall + 0.5) * 0.5;
+    trunk.cylinder(0.36, 0.3, tall, 9, false);
+    let knuckle = trunk.0.positions.len();
+    trunk.cylinder(0.22, 0.44, 0.45, 9, true);
+    for (k, p) in trunk.0.positions.iter_mut().enumerate() {
+        let y = if k < knuckle { p[1] + tall * 0.5 } else { p[1] + tall + 0.2 };
         let l = lean * (y / tall);
         *p = [p[0] + l.x, y, p[2] + l.z];
     }
-    (b, trunk)
+    (b, core, trunk)
 }
 
 /// A spear thistle: a rosette of spiny dark leaves round a stem, a purple head on top.
@@ -370,9 +402,10 @@ impl Props {
         }
         let mut rng = Rng::new(37);
         for _ in 0..3 {
-            let (crown, trunk) = pollard(&mut rng);
+            let (crown, core, trunk) = pollard(&mut rng);
+            let tint = Vec3::new(0.7, 0.8, 0.58);
             let bark = trunk.gpu(device, Vec3::new(0.42, 0.38, 0.32), Material::Plain);
-            meshes.push([leaves(crown, Vec3::new(0.7, 0.8, 0.58)), bark].into_iter().flatten().collect());
+            meshes.push([leaves(crown, tint), core.gpu(device, leaf_srgb(tint) * 0.7, Material::Plain), bark].into_iter().flatten().collect());
         }
         let one = |f: &dyn Fn(&mut Builder), srgb: Vec3, m: Material| {
             let mut b = Builder::default();
