@@ -4,7 +4,7 @@
 const DEEP = vec3<f32>(0.0039, 0.0470, 0.0593);
 const SHALLOW = vec3<f32>(0.0100, 0.1065, 0.1065);
 // Ditches, canals and lakes: dark peaty water that reads by the sky it mirrors, not a teal of its own.
-const INLAND = vec3<f32>(0.0060, 0.0150, 0.0135);
+const INLAND = vec3<f32>(0.0110, 0.0270, 0.0250);
 
 // Sum of travelling waves' slopes: `count` waves from `length0` metres down, fanned about the wind.
 fn wave_slope(p: vec2<f32>, t: f32, down: vec2<f32>, length0: f32, count: i32, steep: f32, fade_px: f32) -> vec2<f32> {
@@ -72,8 +72,8 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         * (f0 + (f90 - f0) * schlick(clamp(dot(l, h), 0.0, 1.0)));
     let glint = g.sun_color.rgb * g.sun.w * spec * 0.6 * sun_shadow(in.world, n);
     let r = reflect(-view, n);
-    // Inland water takes still water's Fresnel (2% looking down, a mirror at grazing angles), so a ditch shows the sky.
-    let mirror = select(env_brdf(rough, ndv, f0), 0.02 + 0.98 * schlick(ndv), inland);
+    // Inland water takes still water's Fresnel, a little stylised (6% looking down, a mirror at grazing angles), so a ditch shows the sky.
+    let mirror = select(env_brdf(rough, ndv, f0), 0.06 + 0.94 * schlick(ndv), inland);
     let sky = sky_color(vec3<f32>(r.x, max(r.y, 0.02), r.z)) * mirror;
     return finish(in, color + glint + sky);
 }
