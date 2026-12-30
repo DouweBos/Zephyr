@@ -14,6 +14,7 @@ pub const USAGE: &str = "zephyr-island: edit Aeolia's design (aeolia.json) from 
   zephyr-island mcp [--design <file>] [--no-autosave]
   zephyr-island serve [--design <file>] [--port <n>] [--open] [--no-autosave]   the editor app in a browser
   zephyr-island bake [--out <dir>] [tiles=[[x,y],…]]   the design baked into the island level (world/level/aeolia)
+  zephyr-island world-routes [--out <file>] [--check]   the level's routes as the backend serves them (engine/catalog/world.json)
   zephyr-island assets list|show <id>|check [<id>]|snapshot <id> [--angle a] [--variant v] [--compare <id>] [--out png]
   zephyr-island help [<command>]      a command's arguments as a JSON schema
   zephyr-island tools                 every command as MCP would list it
@@ -62,6 +63,7 @@ pub fn main(arguments: &[String]) -> i32 {
             }
             "--open" => open = true,
             "--wireframe" => pairs.push(("wireframe".into(), Json::bool(true))),
+            "--check" => pairs.push(("check".into(), Json::bool(true))),
             "--dry-run" => dry_run = true,
             "--compact" => compact = true,
             "--no-autosave" => autosave = false,
@@ -112,6 +114,11 @@ pub fn main(arguments: &[String]) -> i32 {
             v.as_array()?.iter().map(|t| Some((t.as_array()?.first()?.as_num()? as i64, t.as_array()?.get(1)?.as_num()? as i64))).collect()
         });
         return crate::bake::main(&url, out.as_deref(), tiles);
+    }
+    if command == "world-routes" {
+        let out = pairs.iter().find(|(k, _)| k == "out").and_then(|(_, v)| v.as_str().map(String::from));
+        let check = pairs.iter().any(|(k, _)| k == "check");
+        return crate::world_routes::main(&url, out.as_deref(), check);
     }
     let mut tool = match Tool::new(&url, command != "mcp", autosave) {
         Ok(t) => t,

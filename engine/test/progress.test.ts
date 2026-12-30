@@ -132,8 +132,8 @@ describe("ProgressionTests", () => {
 
 const world: World = {
   routes: [
-    { id: "polder-ring", name: "Polder Ring", lengthM: 10_000, isClassicClimb: false, grades: [] },
-    { id: "ventoux-bedoin", name: "Mont Ventoux", lengthM: 40_000, isClassicClimb: true, grades: [] },
+    { id: "polder-ring", name: "Polder Ring", style: "flats", isLoop: true, lengthM: 10_000, gainM: 5, isClassicClimb: false, profile: [], grades: [], segments: [] },
+    { id: "ventoux-bedoin", name: "Mont Ventoux", style: "classic", isLoop: false, lengthM: 40_000, gainM: 1600, isClassicClimb: true, profile: [], grades: [], segments: [] },
   ],
   climbs: [{ segmentID: "ventoux-bedoin", name: "Mont Ventoux" }],
   segmentIDs: ["ventoux-bedoin", "harbour-sprint"],

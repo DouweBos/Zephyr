@@ -46,7 +46,7 @@ pub fn main(design: &Path, out: Option<&str>, tiles: Option<Vec<(i64, i64)>>) ->
 }
 
 /// The climbs' files from the `Climbs` folder beside the design's own, sorted by name.
-fn climbs(design: &Path) -> Vec<Vec<u8>> {
+pub(crate) fn climbs(design: &Path) -> Vec<Vec<u8>> {
     let Some(dir) = design.parent().and_then(Path::parent).map(|p| p.join("Climbs")) else { return vec![] };
     let mut names: Vec<_> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect()).unwrap_or_default();
     names.sort();
