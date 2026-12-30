@@ -60,6 +60,8 @@ Status: observed
 - [Mac] [iPhone] Given a connected service, when the user taps Disconnect, then the server forgets its tokens and the card shows Not connected. test `ConnectionsTests.swift#disconnectDropsTheConnection`
 - [Mac] [iPhone] Given connected services, when the user taps Send the next 7 days, then Garmin gets every ride and Zwift the indoor ones, in watts. test `PlanTests.swift#sendWorkoutsReachesGarminWithTheComingWeek`
 - [Mac] [iPhone] Given intervals.icu connected, when the user turns the plan toggle on, then the coming week goes on its calendar and a toast says how many; turned off, Zephyr's workouts come back off it. test `IntervalsConnectionTests.swift#turningItOffTakesZephyrsWorkoutsBackOff`
+- [Web] Given connected services, when the rider clicks Send the next 7 days, then the backend sends Garmin every ride and Zwift the indoor ones, in watts, and syncs a calendar the rider turned on. test `connections.test.tsx#asks the backend to build and send the coming week, and says what each service took` (observed)
+- [Web] Given intervals.icu connected, when the rider turns the plan toggle on, then the coming week goes on its calendar and a toast says how many; turned off, Zephyr's workouts come back off it. test `connections.test.tsx#puts the coming week on the calendar when turned on, keeps it in step after a plan change here, and takes it off` (observed)
 
 ## Platform notes
 
@@ -67,7 +69,7 @@ Status: observed
 
 - **Mac:** the Zwift folder card; Zwift reads `~/Documents/Zwift/Workouts/<id>/`, one numbered folder per Zwift account; with none yet, Zephyr writes to a `Zephyr` folder there. Picking another profile clears Zephyr's files from the old one.
 - **iPhone:** no folder; rides are shared as .zwo from the session detail.
-- **Web:** no Zwift workouts folder; OAuth returns to `/app/connections`. See [Zephyr for web](web-app.md). (observed)
+- **Web:** no Zwift workouts folder; OAuth returns to `/app/connections`; the backend builds the workouts it sends and syncs to the calendar; Import a ride file (.fit, .gpx, .tcx, picked or dropped) besides Import rides. See [Zephyr for web](web-app.md). (observed)
 
 ## Conformance
 
@@ -77,7 +79,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Garmin gets no ride FIT: its partner API has no upload (decided 2026-12-29) |
 | iPhone | Leads | Reached from Settings |
-| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
+| Web | Drift | Built on the backend; the calendar toggle and past-rides offer are per browser, and changed workouts aren't sent on their own after a replan; see [Zephyr for web](web-app.md) |
 
 ## Open questions
 
@@ -87,3 +89,4 @@ None.
 
 - Mac: `app/Zephyr/Zephyr/Views/ConnectionsView.swift`, `app/Zephyr/Zephyr/Domain/ConnectionsStore.swift`
 - iPhone: `app/Zephyr/Zephyr/Views/ConnectionsView.swift`, `app/Zephyr/Zephyr/Domain/ConnectionsStore.swift`
+- Web: `web/src/app/screens/Connections.tsx`, `web/src/app/stores/connections.ts`, `backend/src/providers/delivery.ts`

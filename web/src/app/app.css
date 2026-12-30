@@ -1180,3 +1180,12 @@ textarea.input {
   min-height: 36px;
   padding: 0;
 }
+
+/* Strava's brand guidelines: "View on Strava" in its orange; large bold text, so its contrast meets AA's 3:1. */
+.strava-link {
+  display: inline-block;
+  margin-top: var(--space-3);
+  color: var(--strava-orange);
+  font-size: 19px;
+  font-weight: 700;
+}

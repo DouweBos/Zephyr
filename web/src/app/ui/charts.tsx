@@ -122,18 +122,19 @@ export function WeeklyLoadChart({ weeks }: { weeks: { start: string; tss: number
 }
 
 const ZONE_NAMES = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Neuromuscular"];
+export const HEART_RATE_ZONE_NAMES = ["Recovery", "Aerobic", "Tempo", "Threshold", "VO2max"];
 
 /** Seconds per power zone as bars, each with its name and time so colour is never the only signal. */
 // A workout's zones run minutes; a season's run hundreds of hours.
 const zoneTime = (s: number) => (s < 36_000 ? minutes(s / 60) : hours(s));
 
-export function ZoneBars({ seconds }: { seconds: number[] }) {
+export function ZoneBars({ seconds, names = ZONE_NAMES, kind = "Zone" }: { seconds: number[]; names?: string[]; kind?: string }) {
   const total = seconds.reduce((a, b) => a + b, 0);
   if (total === 0) return <p className="secondary small">No power data in this range.</p>;
   return (
     <div className="stack" style={{ gap: 6 }}>
       {seconds.map((s, i) => (
-        <div key={i} className="zone-bar" aria-label={`Zone ${i + 1}, ${ZONE_NAMES[i]}: ${zoneTime(s)}`}>
+        <div key={i} className="zone-bar" aria-label={`${kind} ${i + 1}, ${names[i]}: ${zoneTime(s)}`}>
           <span className="mono">Z{i + 1}</span>
           <div className="progress-bar" aria-hidden="true">
             <span style={{ width: `${(s / total) * 100}%`, background: zoneColor(i + 1) }} />

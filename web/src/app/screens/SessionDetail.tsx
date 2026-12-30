@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActivityDetail } from "@zephyr/api";
-import { CheckCircle2, ChevronRight, Download, Laptop, Repeat, Undo2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Download, Laptop, Repeat, Send, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { dayOfInstant, longDate, weekday } from "../lib/dates";
 import { download, safeFileName } from "../lib/download";
@@ -10,6 +10,8 @@ import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
 import { Empty, Failure, Page, Skeleton } from "../shell/states";
 import { sessionInfo, useCatalog } from "../stores/catalog";
+import { selectProviders, useSession } from "../auth/session";
+import { useConnections } from "../stores/connections";
 import { findSession, usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { useToday } from "../stores/views";
@@ -70,6 +72,7 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
           <Download size={16} aria-hidden="true" /> Share as .zwo
         </button>
       ) : null}
+      {planned && info.isRide ? <SendButtons sessionId={id} /> : null}
       {planned && info.isRide ? (
         <button type="button" className="button button-secondary button-small" onClick={() => setSwapping(true)}>
           <Repeat size={16} aria-hidden="true" /> Swap for your own workout
@@ -114,6 +117,32 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
       {!info.isRide ? <Exercises templateId={info.templateId} equipment={field(profile, "equipment", "home")} /> : null}
       {swapping ? <SwapForOwnSheet sessionId={id} onClose={() => setSwapping(false)} /> : null}
     </Page>
+  );
+}
+
+/** Send to Garmin (and each other connected service that takes workouts): this ride on its day, as planned. */
+function SendButtons({ sessionId }: { sessionId: string }) {
+  const providers = useSession(selectProviders);
+  const { links, load, busy, sendSession } = useConnections();
+  useEffect(() => {
+    if (!links) void load();
+  }, [links, load]);
+  const destinations = providers.filter((p) => p.capabilities.includes("workouts") && links?.some((l) => l.id === p.id && l.connected));
+  return (
+    <>
+      {destinations.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          className="button button-secondary button-small"
+          disabled={busy !== null}
+          aria-busy={busy === `send-${p.id}`}
+          onClick={() => void sendSession(sessionId, p.id)}
+        >
+          <Send size={16} aria-hidden="true" /> Send to {p.name}
+        </button>
+      ))}
+    </>
   );
 }
 

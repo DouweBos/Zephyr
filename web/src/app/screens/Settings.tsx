@@ -13,6 +13,7 @@ import { usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { toast } from "../stores/toast";
 import { AvailabilityEditor, COMEBACK, EQUIPMENT, NumberRow, Segmented, ToggleRow } from "../ui/fields";
+import { TrainingAreaCard } from "../ui/TrainingArea";
 import { PRIVACY } from "./Onboarding";
 
 interface Weather {
@@ -139,6 +140,7 @@ export function Settings() {
       </div>
 
       <h2 className="section-title">Weather swaps</h2>
+      <TrainingAreaCard />
       <div className="panel">
         <NumberRow label="Most rain chance" value={Math.round(draft.weather.maxRainChance * 100)} unit="%" min={0} max={100} step={5} onChange={(v) => set({ weather: { ...draft.weather, maxRainChance: (v ?? 50) / 100 } })} />
         <NumberRow label="Most wind" value={draft.weather.maxWindKph} unit="km/h" min={5} max={100} onChange={(v) => set({ weather: { ...draft.weather, maxWindKph: v ?? 35 } })} />

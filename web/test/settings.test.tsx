@@ -51,6 +51,42 @@ describe("Settings", () => {
   });
 });
 
+describe("Training area", () => {
+  it("finds a place by name through the backend and keeps it as the training area, rounded", async () => {
+    const calls = mockApi({
+      "GET /api/places": { places: [{ name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 }] },
+      "PATCH /api/profile": (body: { fields: Record<string, { value: unknown }> }) => ({ fields: { trainingArea: { value: body.fields.trainingArea!.value, updatedAt: 2 } }, profile: {}, onboarded: true }),
+    });
+    render(<Settings />);
+    expect(screen.getByText(/Not set: Today shows no weather swaps/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search for a town or city" }), { target: { value: "Utrecht" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Utrecht, Netherlands" }));
+    await waitFor(() => expect(useToast.getState().toast?.text).toBe("Weather swaps now follow Utrecht."));
+    expect(calls.find((c) => c.method === "GET")!.path).toBe("/api/places?q=Utrecht");
+    expect((calls.find((c) => c.method === "PATCH")!.body as { fields: Record<string, { value: unknown }> }).fields.trainingArea!.value).toEqual({
+      latitude: 52.1,
+      longitude: 5.1,
+      name: "Utrecht",
+    });
+    expect(screen.getByText("Utrecht")).toBeTruthy();
+  });
+
+  it("offers this browser's location, rounded to about 10 km before it leaves", async () => {
+    const calls = mockApi({ "PATCH /api/profile": (body: { fields: Record<string, { value: unknown }> }) => ({ fields: { trainingArea: { value: body.fields.trainingArea!.value, updatedAt: 2 } }, profile: {}, onboarded: true }) });
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void) => ok({ coords: { latitude: 50.51861, longitude: 5.24012 } }) },
+    });
+    render(<Settings />);
+    fireEvent.click(screen.getByRole("button", { name: "Use my location" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect((calls[0]!.body as { fields: Record<string, { value: unknown }> }).fields.trainingArea!.value).toEqual({ latitude: 50.5, longitude: 5.2 });
+    expect(await screen.findByText("Around 50.5, 5.2")).toBeTruthy();
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+});
+
 describe("Connections", () => {
   it("shows a provider without a registered app as unavailable, not broken, and offers Connect for one that has", async () => {
     mockApi({

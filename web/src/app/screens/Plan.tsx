@@ -1,5 +1,5 @@
 import { type DragEvent, useEffect, useState } from "react";
-import { BookOpen, CalendarPlus, LayoutList, MoreHorizontal, RefreshCw, SlidersHorizontal, BedDouble, Ellipsis } from "lucide-react";
+import { BookOpen, CalendarPlus, LayoutList, MoreHorizontal, RefreshCw, Send, SlidersHorizontal, BedDouble, Ellipsis } from "lucide-react";
 import { addDays, mondayOf, shortDate, shortWeekday, today } from "../lib/dates";
 import { hours, PHASE_TITLES } from "../lib/format";
 import { Link } from "../lib/Link";
@@ -8,6 +8,7 @@ import { nudgeSentence } from "../lib/nudges";
 import type { TrainingBias } from "../lib/engine";
 import { Empty, Failure, Page, Skeleton } from "../shell/states";
 import { sessionInfo, useCatalog } from "../stores/catalog";
+import { useConnections } from "../stores/connections";
 import { type PlanSession, usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { Menu } from "../ui/Menu";
@@ -18,6 +19,7 @@ export function Plan() {
   const { plan, error, load, run, busy } = usePlan();
   const profile = useProfile((s) => s.profile);
   const nudges = nudgeSentence(field<TrainingBias | null>(profile, "trainingBias", null));
+  const sending = useConnections((s) => s.busy === "send");
   useEffect(() => {
     if (!plan) void load();
   }, [plan, load]);
@@ -31,6 +33,7 @@ export function Plan() {
           entries: [
             { label: "Re-plan from my rides", icon: <RefreshCw size={16} aria-hidden="true" />, onSelect: () => void run({ kind: "replanFromRides" }), disabled: busy !== null },
             { label: "Ease the next days", icon: <BedDouble size={16} aria-hidden="true" />, onSelect: () => void run({ kind: "ease" }), disabled: busy !== null },
+            { label: "Send workouts", icon: <Send size={16} aria-hidden="true" />, onSelect: () => void useConnections.getState().sendWeek(), disabled: sending },
             { label: "Shape your training", icon: <SlidersHorizontal size={16} aria-hidden="true" />, onSelect: () => navigate("/plan/shape") },
           ],
         },

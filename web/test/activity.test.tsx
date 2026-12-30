@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ActivityDetail } from "../src/app/screens/ActivityDetail";
 import { Today } from "../src/app/screens/Today";
@@ -59,6 +59,33 @@ beforeEach(() => {
 });
 
 describe("Activity detail", () => {
+  it("shows time in power and heart-rate zones, the laps, and View on Strava for a ride from Strava", async () => {
+    const laps = [
+      { startSec: 0, durationSec: 600, avgPower: 210, avgHeartRate: 138 },
+      { startSec: 600, durationSec: 600, avgPower: 250, avgHeartRate: 151 },
+    ];
+    mockApi({ "GET /api/activities/strava-5": detail({ externalId: "12345", laps, zones: { power: { "2": 300, "3": 900 }, heartRate: { "2": 1200 } } }) });
+    render(<ActivityDetail />);
+    const zones = await screen.findByRole("region", { name: "Time in zones, this ride" });
+    expect(zones.textContent).toContain("Power");
+    expect(within(zones).getByLabelText("Zone 3, Tempo: 15 min")).toBeTruthy();
+    expect(screen.getByLabelText("Heart rate zone 2, Aerobic: 20 min")).toBeTruthy();
+    expect(screen.getByLabelText("Lap 2: 10:00, 250 watts, 151 bpm")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "View on Strava" });
+    expect(link.getAttribute("href")).toBe("https://www.strava.com/activities/12345");
+  });
+
+  it("leaves out zones without streams, one lap, and the Strava link for a ride from elsewhere", async () => {
+    mockApi({
+      "GET /api/activities/strava-5": detail({ source: "zephyr", externalId: "12345", laps: [{ startSec: 0, durationSec: 1200 }], zones: { power: {}, heartRate: {} } }),
+    });
+    render(<ActivityDetail />);
+    await screen.findByRole("region", { name: "How hard was it?" });
+    expect(screen.queryByRole("region", { name: "Time in zones, this ride" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Laps" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "View on Strava" })).toBeNull();
+  });
+
   it("shows How it went with compliance, each interval against its target and the week's verdict", async () => {
     mockApi({ "GET /api/activities/strava-5": detail() });
     render(<ActivityDetail />);

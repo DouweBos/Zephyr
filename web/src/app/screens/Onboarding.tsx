@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Onboarding as OnboardingBody } from "@zephyr/api";
 import { ChartNoAxesColumn, CircleCheck, EyeOff, Loader2, ShieldCheck } from "lucide-react";
-import { useSession } from "../auth/session";
+import { selectProviders, useSession } from "../auth/session";
 import { api, failureText } from "../lib/api";
 import { field, useProfile } from "../stores/profile";
 import { usePlan } from "../stores/plan";
@@ -216,7 +216,7 @@ function PrivacyCard({ icon, title, lines }: { icon: React.ReactNode; title: str
 
 /** Strava isn't registered yet, so its card says it's coming rather than offering a Connect that fails. */
 function Fitness() {
-  const providers = useSession((s) => s.config?.providers ?? []);
+  const providers = useSession(selectProviders);
   const strava = providers.find((p) => p.id === "strava");
   return (
     <>

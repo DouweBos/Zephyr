@@ -49,6 +49,10 @@ function accountFrom(c: ClerkJs): Account | null {
 }
 
 /** Where to go after signing in, kept across Clerk's redirects. */
+const NO_PROVIDERS: Config["providers"] = [];
+/** The providers the backend offers, the same array until the config changes (a fresh `[]` would re-render forever). */
+export const selectProviders = (s: { config: Config | null }) => s.config?.providers ?? NO_PROVIDERS;
+
 export function rememberReturn(path: string): void {
   window.sessionStorage.setItem(RETURN_KEY, path);
 }

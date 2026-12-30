@@ -9,6 +9,7 @@ import { useRoute } from "../lib/router";
 import { Failure, Page, Skeleton } from "../shell/states";
 import { afterReplan } from "../stores/plan";
 import { toast } from "../stores/toast";
+import { ActivityLaps, ActivityZones, stravaUrl } from "../ui/ActivityExtras";
 import { HowItWent } from "../ui/HowItWent";
 import { RouteMap } from "../ui/RouteMap";
 import { StreamCharts } from "../ui/StreamChart";
@@ -31,6 +32,7 @@ export function ActivityDetail() {
   const a = activity;
   if (!a) return <Page title="Activity">{error ? <Failure message={error} retry={fetchIt} /> : <Skeleton count={3} />}</Page>;
   const strength = a.sport === "strength";
+  const strava = stravaUrl(a);
   return (
     <Page title={a.name} subtitle={`${longDate(dayOfInstant(a.startDate))} · ${SOURCES[a.source] ?? a.source}`}>
       <section className="card">
@@ -44,6 +46,11 @@ export function ActivityDetail() {
           {a.avgHeartRate ? <Metric value={`${Math.round(a.avgHeartRate)} bpm`} label="Heart rate" /> : null}
           {a.avgCadence ? <Metric value={`${Math.round(a.avgCadence)} rpm`} label="Cadence" /> : null}
         </div>
+        {strava ? (
+          <a href={strava} target="_blank" rel="noopener noreferrer" className="strava-link">
+            View on Strava
+          </a>
+        ) : null}
       </section>
       <Effort activity={a} onRated={setActivity} />
       {a.review ? (
@@ -57,6 +64,8 @@ export function ActivityDetail() {
       ) : null}
       <RouteMap track={a.track} />
       <StreamCharts streams={a.streams} />
+      {strength ? null : <ActivityZones zones={a.zones} />}
+      <ActivityLaps laps={a.laps} />
     </Page>
   );
 }

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, mondayOf, today } from "../src/app/lib/dates";
 import { Plan } from "../src/app/screens/Plan";
 import { SessionDetail } from "../src/app/screens/SessionDetail";
+import { useSession } from "../src/app/auth/session";
+import { useConnections } from "../src/app/stores/connections";
 import { usePlan } from "../src/app/stores/plan";
 import { useProfile } from "../src/app/stores/profile";
 import { useToast } from "../src/app/stores/toast";
@@ -76,6 +78,33 @@ describe("Plan", () => {
 });
 
 describe("Session detail", () => {
+  it("sends a planned ride to each connected service that takes workouts, built by the backend", async () => {
+    window.history.replaceState(null, "", "/app/sessions/s1");
+    useSession.setState({
+      config: {
+        clerkPublishableKey: "",
+        providers: [
+          { id: "garmin", name: "Garmin", capabilities: ["activities", "workouts"], configured: true },
+          { id: "strava", name: "Strava", capabilities: ["activities"], configured: true },
+        ],
+      },
+    });
+    useConnections.setState({ links: null, busy: null });
+    const calls = mockApi({
+      "GET /api/plan": plan(4),
+      "GET /api/providers": [
+        { id: "garmin", connected: true, athleteName: null, connectedAt: 1 },
+        { id: "strava", connected: true, athleteName: null, connectedAt: 1 },
+      ],
+      "POST /api/plan/send": { deliveries: [{ provider: "garmin", sent: 1, failed: false, results: [] }] },
+    });
+    render(<SessionDetail />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send to Garmin" }));
+    expect(screen.queryByRole("button", { name: "Send to Strava" })).toBeNull();
+    await waitFor(() => expect(useToast.getState().toast?.text).toBe("Sent to Garmin."));
+    expect(calls.find((c) => c.path === "/api/plan/send")!.body).toEqual({ provider: "garmin", sessionIds: ["s1"] });
+  });
+
   it("shows a ride's profile and steps in watts, Share as .zwo, and no start control", async () => {
     window.history.replaceState(null, "", "/app/sessions/s1");
     mockApi({ "GET /api/plan": plan(4) });
