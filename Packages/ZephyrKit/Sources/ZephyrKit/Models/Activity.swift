@@ -87,15 +87,17 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var strength: StrengthLog?
   /// The planned session this completed, when it matched one.
   public var plannedSessionID: String?
-  /// Segments ridden in Zephyr Ride, in the order finished.
+  /// Segments ridden in Zephyr Ride, in the order finished. The backend's once uploaded; the ride's own are provisional.
   public var segmentEfforts: [SegmentEffort]?
   /// The load of the part ridden for the planned session, when the ride was more than that part (a free ride before or
-  /// after a workout started or dropped mid-ride); the plan judges the session by it.
+  /// after a workout started or dropped mid-ride). The backend's once uploaded; the ride's own is provisional and not sent.
   public var sessionTSS: Double?
-  /// How the planned workout was followed, interval by interval, when it was ridden in Zephyr.
+  /// How the planned workout was followed, interval by interval. The backend's once uploaded; the ride's own is provisional.
   public var compliance: WorkoutCompliance?
-  /// The Zephyr Ride route it was ridden on, for its badge; nil riding free or off Zephyr.
+  /// The Zephyr Ride route it was ridden on, for its badge; nil riding free or off Zephyr. The backend checks it.
   public var routeID: String?
+  /// Route metres the ride started at, so the backend can lay the ride on its route.
+  public var routeStartM: Double?
   /// The workout ridden in Zephyr, planned or picked from the Library; it tells a test ride from any other.
   public var workoutID: String?
   /// The Zephyr Ride event it was ridden in, and how it went.
@@ -151,7 +153,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   private enum CodingKeys: String, CodingKey {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
-    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, workoutID, eventResult, gearChanges
+    case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, routeStartM, workoutID, eventResult, gearChanges
     case powerSource, sessionRPE, devices
   }
 
@@ -183,6 +185,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     sessionTSS = try c.decodeIfPresent(Double.self, forKey: .sessionTSS)
     compliance = try c.decodeIfPresent(WorkoutCompliance.self, forKey: .compliance)
     routeID = try c.decodeIfPresent(String.self, forKey: .routeID)
+    routeStartM = try c.decodeIfPresent(Double.self, forKey: .routeStartM)
     workoutID = try c.decodeIfPresent(String.self, forKey: .workoutID)
     eventResult = try c.decodeIfPresent(EventResult.self, forKey: .eventResult)
     gearChanges = try c.decodeIfPresent([GearChange].self, forKey: .gearChanges)

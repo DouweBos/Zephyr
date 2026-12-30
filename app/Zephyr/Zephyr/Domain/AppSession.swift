@@ -412,19 +412,17 @@ final class AppSession {
     func finishRide(_ activity: Activity) {
         rideEnded(kind: telemetryKind(of: activity), saved: true, seconds: activity.durationSec)
         account.queueFIT(for: activity)
-        let progressBefore = training.progression
         training.keepLocally(activity)
         lastRideChanges = []
         lastRideProgress = nil
         let ride = zephyrRide.flatMap { $0.savedActivity?.id == activity.id ? $0 : nil }
         ride?.gallery.keep(for: activity.id)
-        // XP, levels and badges come from the backend once it has the ride; offline the summary shows them later.
+        // XP, levels, badges and the session's verdict are the backend's answer to the upload; offline they come later.
         rideUpload = Task {
             let before = training.lastChanges
             let sent = await training.send(.activity(activity))
             lastRideChanges = training.lastChanges != before ? training.lastChanges : []
-            guard sent else { return }
-            let progress = training.progression.moment(since: progressBefore, activityID: activity.id)
+            guard sent, let progress = training.rideProgress[activity.id] else { return }
             lastRideProgress = progress
             ride?.galleryProgress(progress)
         }

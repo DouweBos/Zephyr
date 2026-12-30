@@ -99,11 +99,15 @@ extension ZephyrRideSession {
         guard let summary, let data = try? JSONSerialization.data(withJSONObject: summary),
               let done = try? JSONDecoder().decode(EngineSummary.self, from: data) else { return }
         var activity = done.activity(sessionID: plannedSession?.id ?? eventSession?.id)
-        if freeRide == nil { activity.routeID = route.id }
+        if freeRide == nil {
+            activity.routeID = route.id
+            activity.routeStartM = startDistance
+        }
         activity.workoutID = workoutPart?.template.id
         activity.eventResult = done.eventResult
         if !done.segmentEfforts.isEmpty { activity.segmentEfforts = done.segmentEfforts }
         if eventSession != nil, workoutPart == nil, eventLeftSec != nil { activity.sessionTSS = done.sessionTSS }
+        // The engine's compliance, session load and segment times are provisional: the backend judges the ride again.
         if let part = workoutPart {
             activity.sessionTSS = done.sessionTSS
             compliance = done.compliance

@@ -31,6 +31,8 @@ final class TrainingStore {
     private(set) var eventDays: [String: EventsAnswer] = [:]
     /// XP, level, achievements and badges as the backend last answered.
     private(set) var progression = Progression.empty
+    /// What each ride uploaded this launch earned, as the backend answered its upload.
+    private(set) var rideProgress: [String: ProgressMoment] = [:]
     /// When the backend last answered; nil before it ever has.
     private(set) var refreshedAt: Date?
     /// The last ask failed for want of a connection: the screens say their plan is as of `refreshedAt`.
@@ -318,8 +320,7 @@ final class TrainingStore {
                 case .health(let days): try await api.putHealthDays(days); answer = nil
                 case .clearHealth: try await api.deleteHealthDays(); answer = nil
                 }
-                if let plan = answer?.plan { take(plan) }
-                if let messages = answer?.messages, !messages.isEmpty { lastChanges = messages }
+                if let answer { take(answer, for: write) }
                 pending.removeFirst()
                 persist()
             } catch let error as APIError {
@@ -349,6 +350,19 @@ final class TrainingStore {
 
     func dropPendingHealth() {
         pending.removeAll { if case .health = $0 { true } else { false } }
+    }
+
+    /// A write's answer: the replanned plan and its messages, and for a ride the backend's verdict, which replaces the
+    /// ride's provisional one (the streams recorded here stay).
+    private func take(_ answer: ReplanAnswer, for write: PendingWrite) {
+        if let plan = answer.plan { take(plan) }
+        if !answer.messages.isEmpty { lastChanges = answer.messages }
+        guard case .activity(let ride) = write else { return }
+        let id = ride.id
+        if let progress = answer.progress { rideProgress[id] = progress }
+        guard var judged = answer.activity, judged.id == id else { return }
+        judged.streams = activities.first { $0.id == id }?.streams ?? judged.streams
+        keepLocally(judged)
     }
 
     /// A ride or strength log shows at once, before (or without) the backend's answer.

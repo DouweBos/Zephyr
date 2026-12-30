@@ -113,6 +113,29 @@ public struct ReplanAnswer: Decodable, Sendable {
   public var activity: Activity?
   /// Rides an import or upload added to the history.
   public var added: Int?
+  /// A ride's upload: the backend's verdict on the session it rode, nil without one.
+  public var review: RideReview?
+  /// A ride's upload: what it earned, as the backend worked it out.
+  public var progress: ProgressMoment?
+}
+
+/// The backend's verdict on a ridden session (`SessionReviewAnswer` in `api/`).
+public struct RideReview: Decodable, Hashable, Sendable {
+  public var sessionId: String
+  /// "asPlanned", "overdone" or "cutShort".
+  public var verdict: String
+  public var compliance: WorkoutCompliance?
+}
+
+extension Activity {
+  /// The ride as it goes up: raw data and claims, without the verdicts only the backend decides. Segment efforts go
+  /// for their ERG marks alone; the backend times them again.
+  public var forUpload: Activity {
+    var out = self
+    out.compliance = nil
+    out.sessionTSS = nil
+    return out
+  }
 }
 
 /// Today's planning advice from the engine: readiness's offers, weather swaps and the block's next landmark.
@@ -222,10 +245,11 @@ extension ZephyrAPI {
     return response.activities
   }
 
-  /// A ride recorded or imported on this device, streams included; the backend scores it and replans.
+  /// A ride recorded or imported on this device: its streams and what it rode. The backend scores and judges it and
+  /// replans, so the ride's own compliance, session load and segment times are provisional.
   public func putActivity(_ activity: Activity) async throws -> ReplanAnswer {
     struct Body: Encodable { var activity: Activity }
-    return try await send("PUT", "api/activities/\(Self.pathComponent(activity.id))", body: Body(activity: activity))
+    return try await send("PUT", "api/activities/\(Self.pathComponent(activity.id))", body: Body(activity: activity.forUpload))
   }
 
   public func rateActivity(id: String, rpe: Int) async throws -> ReplanAnswer {
