@@ -108,6 +108,14 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 
 ## TODO: to review
 
-- [ ] Garage in Godot (queue item 113) dropped: Godot is being retired for the Rust ride engine, so the Garage should move to the new renderer instead.
+- [ ] Garage (113): done in the Rust ride engine instead of Godot. On the Mac the rider stands at the roadside on Polder Loop 3 km in, the camera circling them. Is that the right spot, or should the Garage get a stage of its own (a shed, a quay)? The iPhone keeps its RealityKit turntable.
+- [ ] Rust ride engine on the Mac: rides, the Garage and gallery stills now render in Rust (`ride-engine/`, built by Xcode's "Build Ride Engine" phase; needs `rustup` with the arm64 and x86_64 darwin targets). `-ZephyrRenderer godot` still rides in Zephyr World. To decide:
+  - When to remove Godot: Release builds still bundle the Zephyr World export (about 43 MB of engine assets as well).
+  - The engine renders on the main thread, from the display link. Fine at 6–9 ms a frame on this Mac; a render thread would keep the UI smoother on slower Macs.
+  - Gallery stills ignore the rider's own head being hidden in first person.
+  - `ci.yml` doesn't run `cargo test` yet; the release workflow installs Rust only to build it.
+  - The app still builds the world in Swift and streams it to Rust. Should the Rust `world`/`meshes` crates (byte-identical ports) take over and the Swift builders go? The same question for routes: the Mac sends route JSON without the drawn curve's track and room, so the engine falls back to chords for them.
+- [ ] Ride engine looks: night, rain and dusk now match Zephyr World closely (rider lights, wet road reflections, hazy dusk). Rain grass and road are still a bit darker than Godot's. Thatch, door, shutter and lantern colours on the modelled buildings are approximations.
+- [ ] Island editor app: `cd ride-engine && web/build.sh && cargo run --release -p island -- serve --open` opens a browser editor with Map (edit the design), World (the modelled island in the Rust engine, ride a route, whole-island view) and Models (every model and model file with its levels and checks). Should it also open as a window in the Mac app? Model files show their glTF colours, not Zephyr World's foliage shaders; spectators show in bind pose.
 - [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.
 - [ ] Modelled buildings (112): fourteen buildings and landmarks are now glTF files in `world/assets/models/`, built by `world/tools/make_buildings.py`; town houses, farms and most climb props stay in Swift. Each modelled building's roof now keeps one clay shade, picked by where it stands. The town houses still built in Swift keep the 9 m grid.
