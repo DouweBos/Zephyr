@@ -794,7 +794,9 @@ name = "meshes"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "level",
  "rayon",
+ "serde_json",
  "world",
  "zwl",
 ]
