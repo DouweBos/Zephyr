@@ -131,7 +131,7 @@ struct RideEventTests {
         let trainer = try #require(app.trainer as? MockTrainer)
         let planned = try #require(app.plannedRideThisWeek)
         let event = race()
-        let route = try #require(event.route)
+        let route = try #require(EngineRoutes.route(id: event.routeID))
         app.startZephyrRide(route: route, startM: 0, event: event)
         let session = try #require(app.zephyrRide)
         session.worldLoading(.ready)
@@ -155,15 +155,27 @@ struct RideEventTests {
         app.closeZephyrRide()
     }
 
-    @Test func theCalendarOffersThePlannedSessionAsAGroupWorkout() throws {
+    @Test func theCalendarOffersThePlannedSessionAsAGroupWorkout() async throws {
         let app = AppSession.mock()
-        // Fitness tests are ridden alone, so a session that isn't one.
-        let session = try #require(app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.rideTemplate?.test == nil })
+        // Fitness tests are ridden alone, so a planned session that isn't one.
+        let session = try #require(app.training.currentWeek?.sessions.first {
+            $0.kind.isRide && $0.status == .planned && $0.rideTemplate?.test == nil
+        })
         let template = try #require(session.rideTemplate)
-        let events = EventSchedule.events(on: session.date, planned: (session, template))
-        let mine = events.filter { $0.sessionID == session.id }
-        #expect(mine.allSatisfy { $0.workoutID == template.id })
-        let fit = EventPlanner.fit(try #require(mine.first), sessions: [session], ftp: app.training.ftp, kg: app.training.profile.weightKg)
-        #expect(fit.verdict == .ridesSession(session))
+        let answer = try await app.account.pushAPI.events(day: ISO8601.day(session.date))
+        let day = EventCalendar.day(answer) { app.training.session(id: $0) }
+        let mine = day.events.filter { $0.sessionID == session.id }
+        #expect(!mine.isEmpty && mine.allSatisfy { $0.workoutID == template.id })
+        #expect(day.fit(try #require(mine.first)).verdict == .ridesSession(session))
+    }
+
+    @Test func signingUpShowsOnTheCalendarFromTheServer() async throws {
+        let app = AppSession.mock()
+        let tomorrow = Calendar.training.date(byAdding: .day, value: 1, to: app.training.now())!
+        let event = try #require(app.eventDay(on: tomorrow).events.first)
+        #expect(!app.eventDay(on: tomorrow).isSignedUp(event))
+        let answer = try #require(await app.training.signUp(for: event))
+        #expect(answer.event.id == event.id)
+        #expect(app.eventDay(on: tomorrow).isSignedUp(event))
     }
 }

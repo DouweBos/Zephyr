@@ -27,6 +27,8 @@ final class TrainingStore {
     var dismissedAddedLoadDay: String?
     /// Fitness, power, eFTP, load and totals as the backend's engine last computed them.
     private(set) var progress: ProgressAnswer?
+    /// Zephyr Ride's calendar by local day, today's and tomorrow's as the server last answered.
+    private(set) var eventDays: [String: EventsAnswer] = [:]
     /// XP, level, achievements and badges as the backend last answered.
     private(set) var progression = Progression.empty
     /// When the backend last answered; nil before it ever has.
@@ -76,6 +78,7 @@ final class TrainingStore {
         progress = snapshot.progress
         progression = snapshot.progression ?? .empty
         changesCursor = snapshot.changesCursor
+        eventDays = snapshot.events ?? [:]
         WorkoutLibrary.register(snapshot.customWorkouts)
         plan = snapshot.plan ?? TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
     }
@@ -364,10 +367,19 @@ final class TrainingStore {
     func take(_ answer: Progression) { progression = answer }
     func take(_ answer: TodayAnswer) { todayAnswer = answer }
 
+    /// Keeps the days answered and drops those before today.
+    func takeEventDays(_ answers: [EventsAnswer]) {
+        let today = ISO8601.day(now())
+        var days = eventDays.filter { $0.key >= today }
+        for answer in answers { days[answer.day] = answer }
+        eventDays = days
+    }
+
     func persist() {
         store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: onboarded ? plan : nil, revision: revision,
                                  activities: activities, customWorkouts: customWorkouts, today: todayAnswer, refreshedAt: refreshedAt,
-                                 pending: pending, progress: progress, progression: progression, changesCursor: changesCursor))
+                                 pending: pending, progress: progress, progression: progression, changesCursor: changesCursor,
+                                 events: eventDays))
     }
 
     /// Signed out: nothing of the rider's stays on screen.
@@ -384,6 +396,7 @@ final class TrainingStore {
         progress = nil
         progression = .empty
         changesCursor = nil
+        eventDays = [:]
         persist()
     }
 }

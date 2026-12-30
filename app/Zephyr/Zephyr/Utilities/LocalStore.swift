@@ -24,10 +24,13 @@ struct LocalSnapshot: Codable {
     var progression: Progression?
     /// The backend's changes cursor at the last refresh.
     var changesCursor: Int?
+    /// Zephyr Ride's calendar by local day (`YYYY-MM-DD`), today's and tomorrow's as the server last answered.
+    var events: [String: EventsAnswer]?
 
     init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, revision: Int = 0, activities: [Activity],
          customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = [],
-         progress: ProgressAnswer? = nil, progression: Progression? = nil, changesCursor: Int? = nil) {
+         progress: ProgressAnswer? = nil, progression: Progression? = nil, changesCursor: Int? = nil,
+         events: [String: EventsAnswer]? = nil) {
         self.profile = profile
         self.onboarded = onboarded
         self.plan = plan
@@ -40,6 +43,7 @@ struct LocalSnapshot: Codable {
         self.progress = progress
         self.progression = progression
         self.changesCursor = changesCursor
+        self.events = events
     }
 
     static let empty = LocalSnapshot(profile: AthleteProfile(), onboarded: false, plan: nil, activities: [])

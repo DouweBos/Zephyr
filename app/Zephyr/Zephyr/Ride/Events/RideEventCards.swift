@@ -11,7 +11,7 @@ extension RideEvent {
     /// "2 laps of 4.1 km", or for a summit finish the distance to the top.
     var course: String {
         isSummitFinish ? "summit finish, \(Format.km(distanceM)) to the top"
-            : "\(laps) \(laps == 1 ? "lap" : "laps") of \(Format.km(route?.lengthM ?? 0))"
+            : "\(laps) \(laps == 1 ? "lap" : "laps") of \(Format.km(distanceM / Double(max(laps, 1))))"
     }
 }
 
@@ -259,7 +259,7 @@ extension View {
 
 #Preview("Event pen") {
     EventPenCard(event: RideEvent(id: "p", kind: .race, name: "Harbour Crit City", start: .now, routeID: "harbour-crit", laps: 3,
-                                  fieldSize: 30),
+                                  fieldSize: 30, distanceM: 4_500),
                  seconds: 42, riders: 31, category: .c)
         .padding()
         .environment(\.floatsOverWorld, false)
@@ -267,7 +267,7 @@ extension View {
 
 #Preview("Event pen, summit finish") {
     EventPenCard(event: RideEvent(id: "s", kind: .race, name: "Summit Showdown", start: .now, routeID: "alpe-dhuez", laps: 1,
-                                  fieldSize: 24, finish: .summit),
+                                  fieldSize: 24, finish: .summit, distanceM: 12_600, isSummitFinish: true),
                  seconds: 42, riders: 25, category: .c)
         .padding()
         .environment(\.floatsOverWorld, false)

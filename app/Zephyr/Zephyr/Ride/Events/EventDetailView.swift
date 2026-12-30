@@ -17,7 +17,7 @@ struct EventDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 header
-                if let route = event.route {
+                if let route = EngineRoutes.route(id: event.routeID) {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         Text("\(route.name), \(event.course)")
                             .font(.headline).foregroundStyle(Theme.textPrimary)
@@ -59,11 +59,11 @@ struct EventDetailView: View {
     }
 
     private var lineUp: String {
-        let category = RaceCategory.of(ftp: app.training.ftp, kg: app.training.profile.weightKg)
+        let category = app.eventDay.category?.rawValue ?? ""
         switch event.kind {
         case .race:
             let finish = event.isSummitFinish ? "a summit finish at the top of the climb" : "a finish"
-            return "\(event.fieldSize) riders, most in your category (\(category.rawValue)), a neutral roll-out, sprint and KOM points, \(finish)."
+            return "\(event.fieldSize) riders, most in your category (\(category)), a neutral roll-out, sprint and KOM points, \(finish)."
         case .groupRide:
             let leader = String(format: "%.1f", event.leaderWattsPerKg ?? 2)
             return "\(event.fieldSize) riders behind a leader at \(leader) W/kg, who waits for anyone dropped."
@@ -112,9 +112,18 @@ struct EventDetailView: View {
             .controlSize(.large)
             .accessibilityLabel("Join \(event.name)")
         } else {
-            Text(EventRow.status(event, now: now) + ". The pen opens 10 minutes before the start.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.textSecondary)
+            HStack(spacing: Theme.Spacing.md) {
+                if app.eventDay.isSignedUp(event) {
+                    Label("Signed up", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                } else if app.isSignedIn, event.start > now {
+                    Button { Task { await app.training.signUp(for: event) } } label: { Label("Sign up", systemImage: "person.badge.plus") }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Sign up for \(event.name)")
+                }
+                Text(EventRow.status(event, now: now) + ". The pen opens 10 minutes before the start.")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .font(.subheadline)
         }
     }
 }

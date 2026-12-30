@@ -9,41 +9,42 @@ import RideEngineC
 import ZephyrKit
 
 extension AppSession {
-    /// Today's planned ride and its workout, which the calendar's group workouts of its category ride.
-    var plannedRideForEvents: (session: PlannedSession, template: WorkoutTemplate)? {
-        guard isSignedIn, let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }),
-              let template = session.rideTemplate else { return nil }
-        return (session, template)
+    /// A day of the server's calendar as last answered (today's and tomorrow's are kept), each event's fit to the plan.
+    func eventDay(on date: Date) -> EventCalendar.Day {
+        EventCalendar.day(training.eventDays[ISO8601.day(date)]) { [training] in training.session(id: $0) }
     }
+
+    /// Today's calendar, each event's fit to today's plan (none signed out), the offers and sign-ups.
+    var eventDay: EventCalendar.Day { eventDay(on: training.now()) }
+
+    /// Whether the server's calendar for today has come in at least once.
+    var hasEventCalendar: Bool { training.eventDays[ISO8601.day(training.now())] != nil }
 
     /// Today's calendar, start to end.
-    var eventsToday: [RideEvent] { EventSchedule.events(on: training.now(), planned: plannedRideForEvents) }
+    var eventsToday: [RideEvent] { eventDay.events }
 
-    /// Tomorrow's sessions, for the warning that a hard event eases tomorrow.
-    private var tomorrowsSessions: [PlannedSession] {
-        let tomorrow = Calendar.training.date(byAdding: .day, value: 1, to: training.now()) ?? training.now()
-        return training.plan.weeks.flatMap(\.sessions).filter { Calendar.training.isDate($0.date, inSameDayAs: tomorrow) }
-    }
-
-    /// How `event` sits with today's plan; signed out there's no plan to fit.
-    func eventFit(_ event: RideEvent) -> EventFit {
-        EventPlanner.fit(event, sessions: isSignedIn ? training.todaysSessions : [], tomorrow: isSignedIn ? tomorrowsSessions : [],
-                         ftp: training.ftp, kg: training.profile.weightKg)
-    }
+    /// How `event` sits with today's plan; an event off today's calendar is an extra ride.
+    func eventFit(_ event: RideEvent) -> EventFit { eventDay.fit(event) }
 
     /// Today's offers: the group workouts of the planned session first, then events that can stand in for it.
     var eventOffers: [EventFit] {
-        guard isSignedIn else { return [] }
-        return EventPlanner.offers(eventsToday, sessions: training.todaysSessions, tomorrow: tomorrowsSessions, at: training.now(),
-                                   ftp: training.ftp, kg: training.profile.weightKg)
+        let now = training.now()
+        return isSignedIn ? eventDay.offers.filter { $0.event.availability(at: now) != .closed } : []
+    }
+
+    /// The calendar everyone sees when nobody is signed in; signed in, it comes with the rider's refresh.
+    func refreshEvents() async {
+        if !isSignedIn { await training.refreshPublicEvents(account.pushAPI) }
     }
 
     /// Into the event's pen (or the field, joining late): a group workout rides its workout in ERG, a race or group ride
     /// rides the road. A stand-in rides for the planned session, so the plan counts it as that session.
     func joinEvent(_ event: RideEvent, penSeconds: Double? = nil) {
-        guard let route = event.route else { return }
+        guard let route = EngineRoutes.route(id: event.routeID) else { return }
         if !isSignedIn, event.kind == .groupWorkout { return showsSignIn = true }
         let fit = eventFit(event)
+        // Joining is a sign-up on the server, so every device shows it; the ride doesn't wait for the answer.
+        if isSignedIn, !eventDay.isSignedUp(event) { Task { _ = await training.signUp(for: event) } }
         let template = event.workoutID.flatMap(WorkoutLibrary.template(id:))
         let workout = event.kind == .groupWorkout
             ? template.map { RouteWorkout(steps: $0.steps(for: .indoor), ftp: training.ftp, physics: ridePhysics, route: route, startM: 0) }
@@ -60,7 +61,7 @@ extension AppSession {
 
     /// The event page's Join: `joinEvent` once the event's route is ready, so the main thread never measures it.
     func joinEventWhenReady(_ event: RideEvent, penSeconds: Double? = nil) async {
-        guard let route = event.route, await readyToRide(route, title: event.name) else { return }
+        guard let route = EngineRoutes.route(id: event.routeID), await readyToRide(route, title: event.name) else { return }
         joinEvent(event, penSeconds: penSeconds)
     }
 
@@ -75,7 +76,7 @@ extension AppSession {
         case "next-group-workout": .groupWorkout
         default: nil
         }
-        let events = eventsToday + EventSchedule.events(on: now.addingTimeInterval(86_400))
+        let events = eventsToday + eventDay(on: now.addingTimeInterval(86_400)).events
         let summit = pick == "next-summit" ? events.first { $0.isSummitFinish && $0.start > now } : nil
         let event = summit ?? kind.map { kind in events.first { $0.kind == kind && $0.start > now } } ?? events.first { $0.id == pick }
         guard let event else { return }

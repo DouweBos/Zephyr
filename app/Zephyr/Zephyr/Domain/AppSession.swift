@@ -203,6 +203,7 @@ final class AppSession {
         await catalog.refresh()
         await account.load()
         accountChanged()
+        await refreshEvents()
         // A rider whose session went (or gave way to another's) signs in again to carry on.
         if rider != nil, !isSignedIn { showsSignIn = true }
         await offerUnfinishedRide()

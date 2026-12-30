@@ -14,7 +14,7 @@ struct EventCalendarSection: View {
     @State private var now = Date.now
 
     var body: some View {
-        let events = EventSchedule.upcoming(app.eventsToday, at: now)
+        let events = app.eventDay.upcoming(at: now)
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Events").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
@@ -29,12 +29,16 @@ struct EventCalendarSection: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(events.prefix(showsAll ? events.count : Self.shown))) { event in
-                    NavigationLink { EventDetailView(event: event) } label: { EventRow(fit: app.eventFit(event), now: now) }
+                    NavigationLink { EventDetailView(event: event) } label: {
+                        EventRow(fit: app.eventFit(event), now: now, signedUp: app.eventDay.isSignedUp(event))
+                    }
                         .buttonStyle(.plain)
                     if event.id != events.prefix(showsAll ? events.count : Self.shown).last?.id { Divider() }
                 }
                 if events.isEmpty {
-                    Text("That's all for today: the calendar starts again at 06:00.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Text(app.hasEventCalendar ? "That's all for today: the calendar starts again at 06:00."
+                         : "The calendar comes from Zephyr's server: it shows once Zephyr can reach it.")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         .padding(Theme.Spacing.md)
                 }
             }
@@ -92,6 +96,7 @@ struct EventOfferCard: View {
 struct EventRow: View {
     let fit: EventFit
     let now: Date
+    var signedUp = false
 
     var body: some View {
         let event = fit.event
@@ -105,7 +110,9 @@ struct EventRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                if let badge = Self.badge(fit) {
+                if signedUp {
+                    Label("Signed up", systemImage: "checkmark.circle.fill").font(.caption2.weight(.semibold)).foregroundStyle(Theme.accent)
+                } else if let badge = Self.badge(fit) {
                     Text(badge.text).font(.caption2.weight(.semibold)).foregroundStyle(badge.warns ? Theme.warning : Theme.success)
                 }
                 Text(Self.status(event, now: now)).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -119,7 +126,7 @@ struct EventRow: View {
 
     static func details(_ fit: EventFit) -> String {
         let event = fit.event
-        var parts = [event.kind.title, "\(event.route?.name ?? event.routeID)", event.course]
+        var parts = [event.kind.title, event.routeName, event.course]
         if let leader = event.leaderWattsPerKg { parts.append(String(format: "%.1f W/kg", leader)) }
         if let load = fit.load { parts.append("\(load.minutes) min · \(Int(load.tss.rounded())) TSS") }
         return parts.joined(separator: " · ")
@@ -130,7 +137,7 @@ struct EventRow: View {
         case .ridesSession: ("Your session", false)
         case .standsIn: ("Stands in", false)
         case .offPlan:
-            fit.warnings.contains { if case .hardOnEasyDay = $0 { true } else { false } } ? ("Hard on an easy day", true) : nil
+            fit.warnings.contains { $0.kind == .hardOnEasyDay } ? ("Hard on an easy day", true) : nil
         }
     }
 

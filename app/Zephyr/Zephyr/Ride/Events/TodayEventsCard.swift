@@ -16,7 +16,8 @@ struct TodayEventsCard: View {
 
     @ViewBuilder private var events: some View {
         let offers = app.eventOffers
-        let next = offers.isEmpty ? Array(EventSchedule.upcoming(app.eventsToday, at: .now).prefix(2)).map(app.eventFit) : offers
+        let day = app.eventDay
+        let next = offers.isEmpty ? Array(day.upcoming(at: .now).prefix(2)).map(day.fit) : offers
         if !next.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Label("Zephyr Ride events", systemImage: "flag.checkered").font(.sectionLabel).foregroundStyle(Theme.textSecondary)

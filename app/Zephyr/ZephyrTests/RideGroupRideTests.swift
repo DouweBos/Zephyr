@@ -21,7 +21,7 @@ struct RideGroupRideTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let planned = try #require(app.plannedRideThisWeek)
-        let route = try #require(event.route)
+        let route = try #require(EngineRoutes.route(id: event.routeID))
         app.startZephyrRide(route: route, startM: 0, event: event)
         let session = try #require(app.zephyrRide)
         session.worldLoading(.ready)
@@ -60,7 +60,7 @@ struct RideGroupRideTests {
     private func dropped(bottle: Bool) throws -> Dropped {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(event.route)
+        let route = try #require(EngineRoutes.route(id: event.routeID))
         app.startZephyrRide(route: route, startM: 0, event: event)
         let session = try #require(app.zephyrRide)
         session.worldLoading(.ready)

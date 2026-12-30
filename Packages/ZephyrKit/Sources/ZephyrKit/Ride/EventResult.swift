@@ -105,10 +105,3 @@ nonisolated public struct EventResult: Codable, Hashable, Sendable {
     return "\(n)\(suffix)"
   }
 }
-
-/// Points over each sprint and KOM line, lap by lap, to the first riders across (convention: Zephyr, after the usual
-/// 10–8–6 scales of road race points).
-public enum EventPoints {
-  public static let line = [10, 8, 6, 4, 2, 1]
-  public static func points(forPlace place: Int) -> Int { place >= 1 && place <= line.count ? line[place - 1] : 0 }
-}

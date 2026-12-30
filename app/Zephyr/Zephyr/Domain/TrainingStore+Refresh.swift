@@ -63,6 +63,7 @@ extension TrainingStore {
         async let progress = parts.contains(.progress) ? api.progress() : nil
         async let achievements = parts.contains(.progress) ? api.achievements() : nil
         async let today = api.today()
+        async let events = fetchEventDays(api)
         if let answer = try await profile, landed(.profile, ticket) { take(answer) }
         if let answer = try await plan, landed(.plan, ticket) { take(answer) }
         if let list = try await history, landed(.activities, ticket) { takeActivities(list) }
@@ -71,5 +72,6 @@ extension TrainingStore {
         if let answer = try await achievements { take(answer) }
         let day = try await today
         if landed(.today, ticket) { take(day) }
+        takeEventDays(try await events)
     }
 }

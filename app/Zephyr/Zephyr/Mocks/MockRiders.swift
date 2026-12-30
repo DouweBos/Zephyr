@@ -64,7 +64,17 @@ final class MockRider {
                              today: try? transport.get("api/today", as: TodayAnswer.self), refreshedAt: .now,
                              progress: try transport.get("api/progress?range=all", as: ProgressAnswer.self),
                              progression: try transport.get("api/achievements", as: Progression.self),
-                             changesCursor: try transport.get("api/changes", as: ChangesAnswer.self).cursor)
+                             changesCursor: try transport.get("api/changes", as: ChangesAnswer.self).cursor,
+                             events: eventDays(transport))
+    }
+
+    /// Today's and tomorrow's calendars, so Zephyr Ride's events show even with `-ZephyrMockOffline`.
+    private static func eventDays(_ transport: MockBackendTransport) -> [String: EventsAnswer] {
+        let today = Date.now
+        let days = [today, Calendar.training.date(byAdding: .day, value: 1, to: today) ?? today].map { ISO8601.day($0) }
+        let zone = Calendar.training.timeZone.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC"
+        let answers = days.compactMap { try? transport.get("api/events?day=\($0)&tz=\(zone)", as: EventsAnswer.self) }
+        return Dictionary(answers.map { ($0.day, $0) }) { first, _ in first }
     }
 
     /// Today's ride, ridden on Strava and waiting there until the first import.

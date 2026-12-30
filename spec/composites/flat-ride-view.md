@@ -76,4 +76,4 @@ None.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/FlatRideView.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Components/MinimapTiles.swift`, `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/DesignSystem/RideSurface.swift`
-- Mac: `app/Zephyr/Zephyr/Components/RideMinimap+Course.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventCourseLayout.swift`
+- Mac: `app/Zephyr/Zephyr/Components/RideMinimap+Course.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RideEvent.swift`
