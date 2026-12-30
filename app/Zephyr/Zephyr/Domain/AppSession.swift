@@ -395,7 +395,7 @@ final class AppSession {
     func startRide(template: WorkoutTemplate, session: PlannedSession? = nil) {
         guard isSignedIn else { return showsSignIn = true }
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
-        ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
+        ride.onFinish = { [weak self] activity, fit in self?.finishRide(activity, fit: fit) }
         ride.onStart = { [weak self] in self?.rideStarted(kind: .indoor, planned: session != nil) }
         ride.onAcceptFTP = { [weak self] ftp in Task { await self?.setFTP(ftp) } }
         ride.onAcceptThresholdHR = { [weak self] bpm in Task { await self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } } }
@@ -409,9 +409,9 @@ final class AppSession {
     }
 
     /// Kept here at once, so the summary shows offline; the backend scores it and replans behind it (`rideUpload`).
-    func finishRide(_ activity: Activity) {
+    func finishRide(_ activity: Activity, fit: Data?) {
         rideEnded(kind: telemetryKind(of: activity), saved: true, seconds: activity.durationSec)
-        account.queueFIT(for: activity)
+        account.queueFIT(fit, for: activity)
         training.keepLocally(activity)
         lastRideChanges = []
         lastRideProgress = nil

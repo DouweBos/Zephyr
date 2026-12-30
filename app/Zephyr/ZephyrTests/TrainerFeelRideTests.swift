@@ -97,7 +97,7 @@ struct TrainerFeelRideTests {
         #expect(activity.gearChanges?.map(\.gear) == [12, 14, 13])
         #expect(activity.gearChanges?.first?.second == 0)
         #expect(activity.gearChanges?.map(\.second) == [0, 30, 70])
-        #expect(!FITEncoder.encode(activity).isEmpty)
+        #expect(ride.savedFIT?.isEmpty == false)
     }
 
     @Test func theScriptChangesTheFeelForThisRideOnly() {

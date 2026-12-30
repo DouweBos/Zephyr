@@ -1,4 +1,4 @@
-//! FIT's record framing and CRC (the `Writer` of ZephyrKit's `FITEncoder`).
+//! FIT's record framing and CRC.
 
 #[derive(Debug, Clone, Copy)]
 pub enum Message {

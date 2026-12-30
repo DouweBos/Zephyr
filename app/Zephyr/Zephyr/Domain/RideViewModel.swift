@@ -21,6 +21,8 @@ final class RideViewModel {
     private(set) var seconds = 0
     private(set) var phase: Phase = .ready
     private(set) var savedActivity: Activity?
+    /// The saved ride's FIT file, as the engine wrote it.
+    private(set) var savedFIT: Data?
     private(set) var compliance: WorkoutCompliance?
     /// Power over the last few seconds, smoothed for display (3 s, as head units show it).
     private(set) var displayPower: Int?
@@ -33,7 +35,7 @@ final class RideViewModel {
     @ObservationIgnored private let engine: EngineRide
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var revision = -1
-    @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    @ObservationIgnored var onFinish: (Activity, Data?) -> Void = { _, _ in }
     @ObservationIgnored var onStart: () -> Void = {}
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
     /// A 20-minute test with heart rate measures threshold HR too, set with its FTP.
@@ -144,11 +146,6 @@ final class RideViewModel {
         guard let summary, let data = try? JSONSerialization.data(withJSONObject: summary),
               let done = try? JSONDecoder().decode(EngineSummary.self, from: data) else { return }
         var activity = done.activity(sessionID: session?.id)
-        // Indoors there was no road: no distance or climbing to keep.
-        activity.distanceM = nil
-        activity.elevationM = nil
-        activity.streams?.distance = nil
-        activity.streams?.altitude = nil
         activity.workoutID = template.id
         compliance = done.compliance
         if session != nil { activity.compliance = compliance }
@@ -159,6 +156,7 @@ final class RideViewModel {
             suggestedThresholdHR = test.thresholdHeartRate(power: power, heartRate: heart)
         }
         savedActivity = activity
-        onFinish(activity)
+        savedFIT = engine.fit()
+        onFinish(activity, savedFIT)
     }
 }

@@ -86,7 +86,6 @@ None.
 Runs: on the backend (POST /api/workouts/import) for every platform; the apps send the file and open the draft it answers in the builder. The Swift readers are deleted ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutImport.swift` (the draft as the backend answers it)
-- `Packages/ZephyrKit/Sources/ZephyrKit/Sync/FITDecoder.swift`
 - `engine/src/library/workoutImport.ts`
 - `engine/src/library/importPieces.ts`
 - `engine/src/library/zwoReader.ts`

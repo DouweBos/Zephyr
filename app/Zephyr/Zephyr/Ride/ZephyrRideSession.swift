@@ -58,6 +58,8 @@ final class ZephyrRideSession {
     private(set) var recorder = RideStreams()
     private(set) var displayPower: Int?
     internal(set) var savedActivity: Activity?
+    /// The saved ride's FIT file, as the engine wrote it: what uploads and Export FIT send.
+    internal(set) var savedFIT: Data?
     var compliance: WorkoutCompliance?
     internal(set) var testResults: [TestResult] = []
     internal(set) var suggestedFTP: Double?
@@ -90,7 +92,7 @@ final class ZephyrRideSession {
     @ObservationIgnored private var revision = -1
     var announcement: RideAnnouncement?
     @ObservationIgnored var progressWatch: RideProgressWatch?
-    @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
+    @ObservationIgnored var onFinish: (Activity, Data?) -> Void = { _, _ in }
     @ObservationIgnored var onStart: () -> Void = {}
     /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
     @ObservationIgnored var onCheckpoint: (RideCheckpoint?) -> Void = { _ in }

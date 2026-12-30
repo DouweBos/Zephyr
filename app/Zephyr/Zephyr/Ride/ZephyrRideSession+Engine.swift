@@ -115,7 +115,8 @@ extension ZephyrRideSession {
             if let test = part.template.test { score(test, part: part) }
         }
         savedActivity = activity
-        onFinish(activity)
+        savedFIT = engine.fit()
+        onFinish(activity, savedFIT)
     }
 
     /// A fitness test's numbers from its part of the ride, and the FTP (and threshold heart rate) it points to.
@@ -126,9 +127,6 @@ extension ZephyrRideSession {
         suggestedFTP = test.ftp(from: power)
         suggestedThresholdHR = test.thresholdHeartRate(power: power, heartRate: heart)
     }
-
-    /// The saved ride's FIT file, as the engine writes it.
-    var fit: Data? { engine.fit() }
 }
 
 /// The finished ride as the engine's summary gives it.

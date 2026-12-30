@@ -184,10 +184,9 @@ final class AccountStore {
         } while syncAgain
     }
 
-    /// A ride recorded in Zephyr goes up as FIT with the next sync: the Worker files it beside the ride's record.
-    func queueFIT(for activity: Activity) {
-        guard activity.source == .zephyr, activity.streams?.power?.isEmpty == false else { return }
-        let data = FITEncoder.encode(activity)
+    /// A ride recorded in Zephyr goes up as the engine's FIT with the next sync: the Worker files it beside the ride's record.
+    func queueFIT(_ data: Data?, for activity: Activity) {
+        guard let data, activity.source == .zephyr, activity.streams?.power?.isEmpty == false else { return }
         pendingFIT[activity.id] = data
         if let fitDirectory, let url = fitURL(activity.id) {
             try? FileManager.default.createDirectory(at: fitDirectory, withIntermediateDirectories: true)

@@ -49,7 +49,7 @@ Status: observed
 - [Engine] Given an ERG target with the trainer reading 10 W over the meter, when it's held past the settling time, then the trainer is asked 10 W more, a one-second spike moves the offset a twentieth of the way, and nothing is learned in the first 5 s. test `sensor_rules.rs#power_match_moves_the_target_by_the_smoothed_offset`
 - [Engine] Given a 60 W offset on a 200 W target, when matched, then the correction stops at 15%; when the meter drops out its last reading teaches nothing, the plain target goes back and the trainer's power is the ride's; back again the offset holds; SIM is never matched. test `sensor_rules.rs#power_match_is_capped_and_lets_go_when_the_meter_drops_out`
 - [Engine] Given a ride with power from a meter and then the trainer, when it's saved, then it's credited to the source that supplied most seconds, the trainer on a tie, and it survives sync. test `sensor_rules.rs#the_ride_is_credited_to_the_source_that_supplied_most_of_its_power`
-- [Engine] Given a ride's power source, when its FIT file is written, then a device info names it as a Bluetooth power meter or trainer; a ride without one writes none. test `FITEncoderTests.swift#thePowerSourceIsWrittenAsADeviceInfo`
+- [Engine] Given a ride's power source, when its FIT file is written, then a device info names it as a Bluetooth power meter or trainer; a ride without one writes none. test `fit.rs#the_power_source_is_written_as_a_device_info`
 - [Engine] Given an interval of 30 s or shorter held in ERG, when power match is on, then it pauses through the interval: the plain target goes to the trainer, nothing is learned and the offset comes back on the next longer step (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#power_match_pauses_through_intervals_of_thirty_seconds_or_less`, test `SensorRideTests.swift#powerMatchPausesThroughRepsOfThirtySecondsOrLess`
 - [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source, with the heart-rate strap, each once in its own device info (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#the_trainer_and_sensors_are_named_beside_the_power_source`, test `workout_recorder.rs#fit_files_match_swift_bytes`, test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
 
@@ -85,4 +85,4 @@ Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline (
 - `ride-engine/crates/sim/src/fit/writer.rs`
 - `ride-engine/crates/ride_core/src/live/trainer.rs`
 - `app/Zephyr/Zephyr/Ride/Engine/TrainerLink.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Sync/FITEncoder.swift`
+- `ride-engine/crates/sim/src/fit/mod.rs`

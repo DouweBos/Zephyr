@@ -156,7 +156,7 @@ extension AppSession {
         case .skip: ride.skipInterval()
         case .end: ride.finish()
         case .fit(let url):
-            try? ride.fit?.write(to: url, options: .atomic)
+            try? ride.savedFIT?.write(to: url, options: .atomic)
         case .done: closeZephyrRide()
         case .crash: exit(0)
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts

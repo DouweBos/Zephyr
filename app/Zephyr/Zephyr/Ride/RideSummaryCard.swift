@@ -59,13 +59,15 @@ struct RideSummaryCard: View {
             HStack(spacing: Theme.Spacing.md) {
                 Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
                 if let activity = ride.savedActivity {
-                    let file = FITFile(activity: activity)
-                    ShareLink(item: file, preview: SharePreview(file.fileName)) {
-                        Label("Export FIT", systemImage: "square.and.arrow.up")
+                    if let data = ride.savedFIT {
+                        let file = FITFile(activity: activity, data: data)
+                        ShareLink(item: file, preview: SharePreview(file.fileName)) {
+                            Label("Export FIT", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
                     #if os(macOS)
                     // The Mac's docked panel only: on the iPhone the summary is itself a sheet.
                     AskClaudeButton(link: .activity(id: activity.id), question: "How did this ride go?", before: done)

@@ -179,10 +179,25 @@ enum WorkoutFileGenerators {
     }
     var header = Data([14, 0x20]) + [UInt8(2132 & 0xFF), UInt8(2132 >> 8)]
     header += withUnsafeBytes(of: UInt32(body.count).littleEndian) { Data($0) } + Data(".FIT".utf8)
-    let headerCRC = FITEncoder.crc(header)
+    let headerCRC = crc(header)
     header += [UInt8(headerCRC & 0xFF), UInt8(headerCRC >> 8)]
     let file = header + body
-    let crc = FITEncoder.crc(file)
-    return file + [UInt8(crc & 0xFF), UInt8(crc >> 8)]
+    let fileCRC = Self.crc(file)
+    return file + [UInt8(fileCRC & 0xFF), UInt8(fileCRC >> 8)]
+  }
+
+  /// FIT's CRC-16, nibble by nibble.
+  private static func crc(_ bytes: Data) -> UInt16 {
+    let table: [UInt16] = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401,
+                           0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400]
+    var crc: UInt16 = 0
+    for byte in bytes {
+      for nibble in [byte & 0xF, byte >> 4] {
+        let tmp = table[Int(crc & 0xF)]
+        crc = (crc >> 4) & 0x0FFF
+        crc = crc ^ tmp ^ table[Int(nibble)]
+      }
+    }
+    return crc
   }
 }

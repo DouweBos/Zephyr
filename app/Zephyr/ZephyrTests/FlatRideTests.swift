@@ -55,8 +55,7 @@ struct FlatRideTests {
         tick(ride, seconds: 30, from: &clock)
         #expect(ride.lapCount == 3)
         ride.finish()
-        let activity = try #require(ride.savedActivity)
-        let fit = FITEncoder.encode(activity)
+        let fit = try #require(ride.savedFIT)
         #expect(Array(fit[8..<12]) == Array(".FIT".utf8))
     }
 

@@ -123,9 +123,9 @@ extension AppSession {
         ride.onStart = { [weak self, weak ride] in
             if let ride { self?.rideStarted(kind: ride.telemetryKind, planned: ride.isPlanned) }
         }
-        ride.onFinish = { [weak self, weak ride] activity in
+        ride.onFinish = { [weak self, weak ride] activity, fit in
             if let ride, let free = ride.freeRide { self?.freeRideMemory.remember(free.spot(at: ride.distance)) }
-            self?.finishRide(activity)
+            self?.finishRide(activity, fit: fit)
         }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }

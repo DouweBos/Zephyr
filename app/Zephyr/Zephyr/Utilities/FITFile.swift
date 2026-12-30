@@ -1,7 +1,7 @@
 // Utilities/FITFile.swift
 // Zephyr
 //
-// A ride shared as a .fit file, written only when the share sheet asks for it.
+// A ride shared as its .fit file (the engine's), written out only when the share sheet asks for it.
 
 import CoreTransferable
 import Foundation
@@ -10,6 +10,7 @@ import ZephyrKit
 
 struct FITFile: Transferable {
     let activity: Activity
+    let data: Data
 
     static let contentType = UTType(filenameExtension: "fit", conformingTo: .data) ?? .data
 
@@ -21,7 +22,7 @@ struct FITFile: Transferable {
 
     func write(to directory: URL = FileManager.default.temporaryDirectory) throws -> URL {
         let url = directory.appending(path: fileName)
-        try FITEncoder.encode(activity).write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
         return url
     }
 

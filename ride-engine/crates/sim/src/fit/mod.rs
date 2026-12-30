@@ -1,6 +1,6 @@
-//! A ride as a FIT activity file (ZephyrKit `Sync/FITEncoder.swift`, FIT protocol 2.0): a record a second, laps, a
-//! cycling session and the activity; virtual gear changes as rear gear change events; devices by name. A resumed ride is
-//! one file whose timer stops at the gap. Byte for byte the Swift encoder's.
+//! A ride as a FIT activity file (FIT protocol 2.0), the apps' only FIT writer: a record a second, laps, a cycling session
+//! and the activity; virtual gear changes as rear gear change events; devices by name. A resumed ride is one file whose
+//! timer stops at the gap. Byte for byte the retired Swift encoder's (`tests/fit.rs`).
 
 mod writer;
 

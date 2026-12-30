@@ -34,7 +34,7 @@ struct ProgressionAppTests {
         // The backend keeps the route only when the ride's heights over its distance follow it, as the engine records them.
         let metres = (0..<3000).map { Double($0) * (route.lengthM + 10) / 2999 }
         ride.streams = ActivityStreams(time: Array(0..<3000), distance: metres, altitude: metres.map { route.elevation(at: $0) })
-        app.finishRide(ride)
+        app.finishRide(ride, fit: nil)
         await app.rideUpload?.value
         let moment = try #require(app.lastRideProgress)
         #expect(moment.xp == 500)

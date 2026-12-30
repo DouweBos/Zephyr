@@ -98,7 +98,7 @@ struct SensorRideTests {
         ride.finish()
         let activity = try #require(ride.savedActivity)
         #expect(activity.powerSource == PowerSource(kind: .powerMeter, name: MockTrainer.powerMeter.name))
-        let file = FITEncoder.encode(activity)
+        let file = try #require(ride.savedFIT)
         #expect(file.range(of: Data(MockTrainer.powerMeter.name.utf8)) != nil)
         // The trainer, cadence sensor and strap are named too.
         let kinds = Set((activity.devices ?? []).map(\.kind))
