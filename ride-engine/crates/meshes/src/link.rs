@@ -81,7 +81,7 @@ impl Writer {
         self.u32(mesh.indices.len() as u32);
         mesh.indices.iter().for_each(|&i| self.u32(i));
     }
-    /// The basis columns and the origin: a Godot Transform3D's layout.
+    /// The basis columns, then the origin.
     pub fn transform(&mut self, m: &M4) {
         for c in m.cols {
             self.floats(&[c.x, c.y, c.z]);

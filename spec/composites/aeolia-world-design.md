@@ -314,5 +314,5 @@ Status: observed
 
 - Design: `Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaDesign.swift`, atlas `Packages/ZephyrKit/Tests/ZephyrKitTests/AeoliaAtlasTests.swift` and `scripts/aeolia-atlas.py`
 - Generation: `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/AeoliaLand.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Design/Shaper.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadAlignment.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadFit.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadBanks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/IslandTerrain.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadNetwork.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/RoadSurface.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
-- Mac: `world/scripts/world_view.gd`, `world/scripts/ground_cover.gd`
+- Mac: `ride-engine/crates/render/src/scene.rs`, `ride-engine/crates/render/src/ground/place.rs`
 - iPhone: `ride-engine/crates/meshes/src/scenery.rs`, `world/tools/make_scenery.py`, `ride-engine/crates/meshes/src/place/town.rs`, `ride-engine/crates/meshes/src/tiles.rs`

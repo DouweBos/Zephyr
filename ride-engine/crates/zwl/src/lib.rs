@@ -65,7 +65,7 @@ impl Mesh {
     }
 }
 
-/// A Godot Transform3D's layout: the basis columns, then the origin.
+/// An affine transform: the basis columns, then the origin.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform {
     pub basis: [[f32; 3]; 3],

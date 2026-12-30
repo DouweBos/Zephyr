@@ -1,8 +1,8 @@
 # The modelling kit for make_buildings.py: a model gathers faces by material in Zephyr World's frame (x right, y up, the
 # front at +z), cuts window and door pockets into its walls with Blender's boolean, and exports glTF with metre UVs
-# (roof slopes: u along the ridge, v down from it, as clay.gdshader lays its tiles). Materials are named by what they
+# (roof slopes: u along the ridge, v down from it, as paint.wgsl's clay lays its tiles). Materials are named by what they
 # are (wall, trim, rock, roof, glass, ...) with plain matte colours, so any engine can draw them and Zephyr World swaps
-# in its own shaders by name (world/scripts/modelled.gd).
+# in its own shaders by name (ride-engine/crates/render/src/dressing/modelled.rs).
 import math
 
 import bmesh

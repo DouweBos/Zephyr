@@ -70,8 +70,8 @@ Status: observed
 
 - [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `WorldAssetTests.swift#theModelledFilesPassTheirChecks`
 - [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `WorldAssetTests.swift#checksFlagScaleAndPivot`, test `WorldAssetTests.swift#filesGatherTheirLevelsVariantsAndSidecar`
-- [Mac] Given a placed modelled model, when Zephyr World builds its tile, then each level is drawn in the same cells with neighbouring levels sharing their crossover, so one gives way to the next with no gap or double draw. no coverage: Godot scenes aren't run by the unit tests; checked with `world/tools/perf-budget.sh` and stills
-- [Mac] Given a modelled surface, when it's dressed, then its material name picks the world's shader (trim as the plaster's white, brick as the clay's courses), surfaces drawn alike merged into one, and houses take their limewash per placement. no coverage: Godot scenes aren't run by the unit tests; checked by `world/tools/gallery-snapshots.sh`
+- [Mac] Given a placed modelled model, when the engine draws its tile, then each placement takes one level by its distance (`Levels::pick`), so one gives way to the next with no gap or double draw. no coverage: checked with `ride-viewer --near-kind` stills and `ride-engine/tools/perf-budget.sh`
+- [Mac] Given a modelled surface, when it's dressed, then its material name picks the world's shader (trim as the plaster's white, brick as the clay's courses), surfaces drawn alike merged into one, and houses take their limewash per placement. no coverage: checked by `ride-engine/tools/gallery-snapshots.sh`
 - [Mac] Given a change to a model, when `make_buildings.py` or `make_scenery.py` reruns, then every file and sidecar is rewritten, and `zephyr-island assets check` vets them before the world uses them (a sidecar's `pivot` lets sails and glyphs stand off the ground). no coverage: Blender isn't run by the tests
 - [Mac] [Web] Given every model the app's code used to send (the meshes goldens), when the parity test runs, then each is stood in for by a modelled file's sidecar (the far houses by their house's far level) or is a generated tree or life model, and the `meshes` crate builds none. test `parity.rs#fn every_model_swift_sent_is_a_file` (observed)
 - [Mac] [Web] Given the modelled files in the repository, when the renderer's list of them (`assets::MODELLED`, what the browser fetches) is checked, then it names every sidecar. test `tests.rs#fn modelled_lists_every_sidecar` (observed)
@@ -92,7 +92,7 @@ Status: observed
 
 Status: observed
 
-- **Mac:** the Ride engine's `render` (and Zephyr World until it's retired) loads the files from `world/assets`; the world builder places them and sends no mesh.
+- **Mac:** the Ride engine's `render` loads the files from `world/assets`; the world builder places them and sends no mesh.
 - **iPhone:** not applicable; the phone never renders the world.
 
 ## Conformance
@@ -125,7 +125,6 @@ Status: observed
 - Mac: `world/tools/scenery_nature.py`
 - Mac: `ride-engine/crates/render/src/dressing/modelled.rs`
 - Mac: `ride-engine/crates/assets/src/lib.rs`
-- Mac: `world/scripts/modelled.gd`
-- Mac: `world/scripts/world_view.gd`
+- Mac: `ride-engine/crates/viewer/src/stage.rs`
 - Mac: `world/assets/models/buildings/smock_mill.json`
 - Tests: `Packages/ZephyrKit/Tests/ZephyrKitTests/WorldAssetTests.swift`, `ride-engine/crates/meshes/tests/parity.rs`, `ride-engine/crates/assets/src/tests.rs`

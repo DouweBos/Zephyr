@@ -89,5 +89,5 @@ None.
 
 - Mac: `app/Zephyr/Zephyr/Ride/RideGallery.swift`, `app/Zephyr/Zephyr/Ride/RideGalleryStore.swift`, `app/Zephyr/Zephyr/Ride/ZephyrRideSession+Gallery.swift`
 - Mac: `app/Zephyr/Zephyr/Ride/World/RideCameraRig+Stills.swift`, `app/Zephyr/Zephyr/Components/RideGalleryViews.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
-- Mac: `world/scripts/stills.gd`
+- Mac: `ride-engine/crates/ride_core/src/still.rs`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RideGallery.swift`

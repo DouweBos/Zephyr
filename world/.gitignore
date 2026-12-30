@@ -1,5 +1,7 @@
-.godot/
 assets/polyhaven/
-/build/
 .cache/
+# Left behind by the Godot project this folder used to hold.
+.godot/
+*.import
+/build/
 /bin/

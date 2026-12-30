@@ -494,7 +494,7 @@ def main():
     export([wheel(False)], "wheel_front")
     clear()
     export([wheel(True)], "wheel_rear")
-    # The Garage's other rim depths (RiderLook.Rims); bike_model.gd picks them by name.
+    # The Garage's other rim depths (RiderLook.Rims); the ride engine's dressing/bike.rs picks them by name.
     for depth in (30, 80):
         for rear in (False, True):
             clear()
