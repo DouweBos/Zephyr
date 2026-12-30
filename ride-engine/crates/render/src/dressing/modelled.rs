@@ -11,12 +11,13 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 55] = [
+const KINDS: [&str; 59] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
+    "kerbStone", "gatewayPost", "bollard", "nameSign",
 ];
 /// The app's `SceneryKind` raw value for its name (`house`), as a sidecar's `replaces` names it.
 pub fn kind(name: &str) -> Option<u8> {
@@ -83,6 +84,7 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "door" => plaster([0.5, 0.15, 0.12]),
         "shutter" => plaster([0.36, 0.5, 0.4]),
         "red" => plaster([0.8, 0.17, 0.13]),
+        "signBlue" => ([28, 64, 140, 255], Material::Plain),
         // The app's lighthouse drew its lantern as "rock"; the modelled one has real stone.
         "rock" if KINDS[kind as usize] == "lighthouse" => part_paint(KINDS.iter().position(|k| *k == "house").unwrap() as u8, 0, "rock"),
         _ => part_paint(kind, variant, name),
