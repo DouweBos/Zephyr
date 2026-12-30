@@ -1,5 +1,6 @@
 //! Dynamic resolution: the scene's render scale follows the frame time, and the temporal resolve upsamples to the
-//! screen, so a slow GPU keeps its frame rate and a fast one renders at full size.
+//! screen, so a slow GPU keeps its frame rate and a fast one renders at full size. It stops at three quarters: below
+//! that riders' helmets and wheels break up into blocks however the resolve upsamples.
 
 pub struct DynamicResolution {
     /// The frame interval to hold, in milliseconds.
@@ -13,7 +14,7 @@ pub struct DynamicResolution {
 
 impl Default for DynamicResolution {
     fn default() -> Self {
-        Self { budget_ms: 1000.0 / 60.0, scale: 1.0, min: 0.5, max: 1.0, average: 0.0, calm: 0 }
+        Self { budget_ms: 1000.0 / 60.0, scale: 1.0, min: 0.75, max: 1.0, average: 0.0, calm: 0 }
     }
 }
 
@@ -60,6 +61,15 @@ mod tests {
         }
         assert!(r.scale > low);
         assert!(r.scale <= r.max);
+    }
+
+    #[test]
+    fn however_slow_the_frames_it_stops_at_three_quarters() {
+        let mut r = DynamicResolution::default();
+        for _ in 0..300 {
+            r.update(100.0);
+        }
+        assert_eq!(r.scale, 0.75);
     }
 
     #[test]

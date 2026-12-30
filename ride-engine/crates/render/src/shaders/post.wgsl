@@ -91,12 +91,14 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
     var center = vec3<f32>(0.0);
     var best = 1e9;
     var nearest = vec2<i32>(0);
+    var rider = false;
     let limit = vec2<i32>(render) - 1;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let at = clamp(base + vec2<i32>(x, y), vec2<i32>(0), limit);
             let mirrored = textureSampleLevel(reflection, clamp_sampler, (vec2<f32>(at) + 0.5) / render, 0.0).rgb;
             let c = to_ycocg(soft(finite(textureLoad(scene, at, 0).rgb + mirrored)));
+            rider = rider || textureLoad(motion_tex, at, 0).w < -0.5;
             m1 += c;
             m2 += c * c;
             let d = length(vec2<f32>(at) - src);
@@ -116,9 +118,12 @@ fn fs_resolve(in: Screen) -> @location(0) vec4<f32> {
         weight = 0.0;
     }
     let past = to_ycocg(soft(finite(history_sample(previous))));
-    let clipped = clamp(past, mean - sigma * 1.25, mean + sigma * 1.25);
+    // On and round a rider (marked in the motion's w) history is clamped tighter and never leaned on for coverage:
+    // their wheels and legs move without motion vectors of their own, and would smear.
+    let box = select(1.25, 0.75, rider);
+    let clipped = clamp(past, mean - sigma * box, mean + sigma * box);
     // Upscaling: an output pixel far from any render sample leans on history more.
-    let coverage = clamp(1.0 - best, 0.25, 1.0);
+    let coverage = select(clamp(1.0 - best, 0.25, 1.0), 1.0, rider);
     let resolved = mix(center, clipped, mix(weight, min(weight + 0.05, 0.97), 1.0 - coverage));
     return vec4<f32>(unsoft(from_ycocg(resolved)), 1.0);
 }
@@ -229,6 +234,16 @@ fn rain_streaks(uv: vec2<f32>) -> f32 {
 @fragment
 fn fs_output(in: Screen) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(scene, clamp_sampler, in.uv, 0.0).rgb;
+    // Sharpen what the resolve softened, more the further it upsampled, clamped to the neighbours so edges don't ring.
+    let texel = 1.0 / post.sizes.zw;
+    let n = textureSampleLevel(scene, clamp_sampler, in.uv + vec2<f32>(0.0, -texel.y), 0.0).rgb;
+    let s = textureSampleLevel(scene, clamp_sampler, in.uv + vec2<f32>(0.0, texel.y), 0.0).rgb;
+    let e = textureSampleLevel(scene, clamp_sampler, in.uv + vec2<f32>(texel.x, 0.0), 0.0).rgb;
+    let w = textureSampleLevel(scene, clamp_sampler, in.uv + vec2<f32>(-texel.x, 0.0), 0.0).rgb;
+    let lo = min(c, min(min(n, s), min(e, w)));
+    let hi = max(c, max(max(n, s), max(e, w)));
+    let k = 0.25 + 1.2 * (1.0 - post.sizes.x / post.sizes.z);
+    c = clamp(c + (c - (n + s + e + w) * 0.25) * k, lo, hi);
     c += textureSampleLevel(bloom, clamp_sampler, in.uv, 0.0).rgb * post.params.z;
     if (post.weather.x > 0.03) {
         // Unshaded pale streaks, darkened toward night; Godot's are a centimetre wide, so most cover a pixel thinly.

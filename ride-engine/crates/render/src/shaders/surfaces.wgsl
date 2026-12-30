@@ -8,7 +8,9 @@ fn fs_plain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 
 @fragment
 fn fs_rider(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    return shade(in, front, in.color.rgb, in.normal, 0.7, 0.5, 3u);
+    var out = shade(in, front, in.color.rgb, in.normal, 0.7, 0.5, 3u);
+    out.motion.w = RIDER_MOTION;
+    return out;
 }
 
 @fragment

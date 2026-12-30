@@ -5,7 +5,7 @@ use super::*;
 impl Renderer {
     /// Draws the scene into `view`, a texture of `size` in this renderer's format.
     pub fn render(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &wgpu::TextureView, size: (u32, u32)) {
-        let scale = self.render_scale.clamp(0.5, 1.0);
+        let scale = self.render_scale.clamp(0.75, 1.0);
         let render = (((size.0 as f32 * scale).round() as u32).max(1), ((size.1 as f32 * scale).round() as u32).max(1));
         if self.targets.as_ref().map(|t| (t.render, t.output)) != Some((render, size)) {
             self.targets = Some(Targets::new(device, render, size));

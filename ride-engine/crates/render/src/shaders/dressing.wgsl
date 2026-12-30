@@ -327,5 +327,8 @@ fn fs_body(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let metal = mat.extra.z;
     albedo *= 1.0 - 0.7 * metal;
     specular = mix(specular, 1.0, metal);
-    return shade_ao(in, front, albedo, in.normal, roughness, specular, 3u, ao);
+    var out = shade_ao(in, front, albedo, in.normal, roughness, specular, 3u, ao);
+    // Hair's dither needs the resolve's full history; the rest of the rider is marked for its tighter clamp.
+    out.motion.w = select(RIDER_MOTION, out.motion.w, mode == 3u);
+    return out;
 }

@@ -89,6 +89,10 @@ fn vs_main(v: VertexIn) -> VertexOut {
     return out;
 }
 
+// A rider's mark in the motion's w (a surface's roughness elsewhere, never negative): post.wgsl clamps their history
+// harder so spinning wheels and pedalling legs don't ghost.
+const RIDER_MOTION: f32 = -1.0;
+
 // Screen motion since last frame, in UV units, for the temporal resolve.
 fn motion(in: VertexOut) -> vec4<f32> {
     let now = in.now.xy / in.now.w;
