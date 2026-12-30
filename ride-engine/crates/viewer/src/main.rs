@@ -264,9 +264,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        let frame = sums.iter().find(|s| s.0 == render::timer::FRAME).map_or(0.0, |s| s.1 / 20.0);
+        sums.retain(|s| s.0 != render::timer::FRAME);
         let total: f32 = sums.iter().map(|s| s.1).sum::<f32>() / 20.0;
         let passes: Vec<String> = sums.iter().map(|(l, ms)| format!("{l} {:.2}", ms / 20.0)).collect();
         eprintln!("gpu {total:.2} ms: {}", passes.join(", "));
+        eprintln!("gpu frame {frame:.2} ms, first pass's start to last pass's end");
     }
 
     let image = gpu.read_back(&target, args.size)?;
@@ -276,7 +279,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Each light's GPU frame time: settled over 90 frames, then `rounds` rounds of 20 frames each timed alone, a
-/// round's median taken; prints `PERF <light> <median of rounds> <fastest round> <slowest round>` and writes each
+/// round's median taken; prints `PERF <light> <median of rounds> <fastest round> <slowest round> <median frame span>`
+/// (the passes' sum, which counts their overlap on the GPU, then the first pass's start to the last's end) and writes each
 /// light's still beside `out` (`<out>-<light>.png`).
 fn perf(
     gpu: &gpu::Gpu,
@@ -299,14 +303,17 @@ fn perf(
             renderer.render(&gpu.device, &gpu.queue, scene, view, args.size);
         }
         gpu.wait();
-        let mut medians = Vec::new();
+        let (mut medians, mut spans) = (Vec::new(), Vec::new());
         for _ in 0..rounds.max(1) {
             std::thread::sleep(std::time::Duration::from_millis(150));
-            let mut ms: Vec<f32> = (0..20).filter_map(|_| gpu.timed_frame(renderer, scene, view, args.size).map(|t| t.0)).collect();
+            let timed: Vec<_> = (0..20).filter_map(|_| gpu.timed_frame(renderer, scene, view, args.size)).collect();
+            let mut ms: Vec<f32> = timed.iter().map(|t| t.0).collect();
+            let mut span: Vec<f32> = timed.iter().filter_map(|t| t.1.iter().find(|p| p.0 == render::timer::FRAME).map(|p| p.1)).collect();
             medians.push(gpu::median(&mut ms));
+            spans.push(gpu::median(&mut span));
         }
         let (fastest, slowest) = medians.iter().fold((f32::MAX, 0.0f32), |(a, b), &m| (a.min(m), b.max(m)));
-        println!("PERF {name} {:.2} {fastest:.2} {slowest:.2}", gpu::median(&mut medians));
+        println!("PERF {name} {:.2} {fastest:.2} {slowest:.2} {:.2}", gpu::median(&mut medians), gpu::median(&mut spans));
         let stem = args.out.with_extension("");
         let out = PathBuf::from(format!("{}-{name}.png", stem.display()));
         gpu.read_back(target, args.size)?.save(&out)?;

@@ -20,6 +20,9 @@ ab_glyph = "0.2"
 meshes = { path = "../meshes" }
 assets.workspace = true
 glam.workspace = true
+# assets-snapshot: stills through the ride engine's renderer.
+viewer = { path = "../viewer" }
+render.workspace = true
 
 [dev-dependencies]
 zwl.workspace = true

@@ -1,5 +1,5 @@
-//! Parity with ZephyrKit's `zephyr-island`: replays `tests/golden/island/script.json` through this binary on a
-//! scratch checkout and compares every reply, exit code and the saved file with the transcript Swift wrote.
+//! Parity with ZephyrKit's retired `zephyr-island`: replays `tests/golden/island/script.json` through this binary on a
+//! scratch checkout and compares every reply, exit code and the saved file with the transcript Swift wrote (frozen).
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -16,11 +16,9 @@ fn checkout() -> PathBuf {
     for f in ["animals", "props"] {
         std::fs::create_dir_all(models.join(f)).unwrap();
     }
-    std::fs::write(root.join("world/project.godot"), b"").unwrap();
     std::fs::copy(golden().join("goat.glb"), models.join("animals/goat.glb")).unwrap();
     std::fs::copy(golden().join("crate.glb"), models.join("props/crate.glb")).unwrap();
-    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Tests/ZephyrIslandTests/Fixtures/aeolia.json");
-    std::fs::copy(fixture, root.join("aeolia.json")).unwrap();
+    std::fs::copy(golden().join("aeolia.json"), root.join("aeolia.json")).unwrap();
     root
 }
 

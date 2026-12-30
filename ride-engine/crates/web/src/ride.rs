@@ -1,10 +1,14 @@
 //! The ride's side of the wasm interface: start a ride on a route, feed it power or Bluetooth bytes, read its numbers.
 
 use crate::RideEngine;
+use ride_core::live::avatar::PIECES;
 use ride_core::live::camera::CameraMode;
 use ride_core::live::trainer::{Role, TrainerLink};
-use ride_core::{RideOptions, RideState};
+use ride_core::{zwl, RideOptions, RideState};
 use wasm_bindgen::prelude::*;
+
+/// The sim's largest drawn bunch (its roster's `MAX_BOTS`).
+const BUNCH: u8 = 15;
 
 fn role(v: u8) -> Result<Role, JsValue> {
     Role::from_u8(v).ok_or_else(|| JsValue::from_str("role is 0 trainer, 1 power meter, 2 cadence, 3 heart rate"))
@@ -19,9 +23,22 @@ impl RideEngine {
     /// Rides `route_json` (ride_core's route format) from `start_m`. `day`: days since 2001-01-01, seeding the bunch.
     pub fn start_ride(&mut self, route_json: &str, start_m: f64, ftp: f64, kg: f64, day: i32, unix: f64) -> Result<(), JsValue> {
         let route = ride_core::route_json::route_from_json(route_json).map_err(|e| JsValue::from_str(&e))?;
+        if self.engine.frame_scales.is_empty() {
+            self.add_riders();
+        }
         let options = RideOptions { start_m, ftp, kg, day: day as i64, unix, ..Default::default() };
         self.engine.start_ride(route, options);
         Ok(())
+    }
+
+    /// With no recording's riders, you and a bunch the size of the sim's roster, meshless so the renderer dresses
+    /// each in Zephyr World's body (a build by index) and bike.
+    fn add_riders(&mut self) {
+        for index in 0..=BUNCH {
+            let rider = zwl::Rider { index, build: index, frame_scale: 1.0, pieces: vec![vec![]; PIECES] };
+            self.engine.frame_scales.push(rider.frame_scale);
+            self.engine.scene.apply(&self.engine.device, &self.engine.queue, zwl::Message::Rider(rider));
+        }
     }
 
     pub fn riding(&self) -> bool {

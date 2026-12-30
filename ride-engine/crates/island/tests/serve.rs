@@ -173,7 +173,7 @@ fn a_change_on_disk_is_reloaded() {
 fn files_stay_inside_their_folders() {
     let (state, _) = state();
     assert_eq!(handle(&state, &Request::get("/index.html")).status, 200);
-    for path in ["/../Cargo.toml", "/pkg/../../Cargo.toml", "/assets/../project.godot", "/%2e%2e/Cargo.toml"] {
+    for path in ["/../Cargo.toml", "/pkg/../../Cargo.toml", "/assets/../tools/fetch_assets.py", "/%2e%2e/Cargo.toml"] {
         assert_eq!(handle(&state, &Request::get(path)).status, 404, "{path}");
     }
 }

@@ -17,7 +17,6 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "ZephyrKit", targets: ["ZephyrKit"]),
-    .executable(name: "zephyr-island", targets: ["zephyr-island"]),
   ],
   targets: [
     .target(name: "ZephyrKit", path: "Sources/ZephyrKit", resources: [.copy("Resources/Climbs"), .copy("Resources/Aeolia")],
@@ -28,11 +27,6 @@ let package = Package(
       path: "Tests/ZephyrKitTests",
       swiftSettings: swiftSettings
     ),
-    .target(name: "ZephyrIsland", dependencies: ["ZephyrKit"], path: "Sources/ZephyrIsland", swiftSettings: swiftSettings),
-    .executableTarget(name: "zephyr-island", dependencies: ["ZephyrIsland"], path: "Sources/zephyr-island",
-                      swiftSettings: swiftSettings),
-    .testTarget(name: "ZephyrIslandTests", dependencies: ["ZephyrIsland", "zephyr-island"], path: "Tests/ZephyrIslandTests",
-                swiftSettings: swiftSettings),
   ],
   swiftLanguageModes: [.v5]
 )

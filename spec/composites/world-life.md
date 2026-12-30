@@ -19,7 +19,7 @@ Status: observed
 - **Harbours, boats and birds** (confirmed by @DouweBos (owner), 2026-12-30): Aeolia's harbours, Havenmouth with its quay, North Bay and West Hook on the Cove, are working harbours: boats moored along their quays, buoys, nets, crates and pots, and a light at each side of the harbour's mouth lit at dusk. Boats sail out of each harbour and home again along lanes offshore, fishing boats, yachts and a small ferry from North Bay out to Tern Isle; moored boats rock on the water and yachts' sails swing to the wind; sails stand far out on the sea. Gulls wheel over the harbours and coasts, seabirds circle Gull Head's cliffs and the Gannets and dive now and then, flocks of small birds rise from the fields and woods and settle again, ducks and swans paddle on Isle Mere and the Stillmere, and now and then a skein of geese passes over in a V. Birds leave at night and in heavy rain.
 - **Where the sea life goes (`ride-engine/crates/meshes/src/place/harbours.rs`, `sea.rs`):** each harbour town's quays carry its moored boats and props, its berths and mouth found from the design's water; the lanes are found on the sea from each harbour's berths, through water deep and wide enough, as part of the world, the same every ride; the tiles carry each lane's stretch through them and the birds' haunts in them. Nothing is added to `aeolia.json`. (observed)
 - **Boat and bird models:** `world/tools/make_boats.py` adds a 16 m ferry with an open car deck, a wheelhouse and a funnel, and each boat's far level (hull, cabin and sails as a few dozen triangles); `world/tools/make_birds.py` writes a bird in flight (wings that flap and glide in the shader, a gull's, gannet's, goose's, crow's or swift's colours by kind) and a duck and a swan sitting on the water; `world/tools/scenery_props.py` writes the harbour props (stacked fish crates, a heap of nets with floats, lobster pots, a mooring buoy, red and green channel buoys) and the harbour light, a white iron tower with a lantern. (observed)
-- **Zephyr World:** the spectators, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture in `people.gdshader`), near and far models by distance.
+- **The ride engine** (Zephyr World's Godot project until 2026-12-30, which it ports): the spectators, animals, flags and bunting instanced and animated in their shader (`ride-engine/crates/render/src/shaders/life.wgsl`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture), the flags' and bunting's cloth built in `ride-engine/crates/render/src/life/meshes.rs`, near and far models by distance; the boats and birds in `life_sea.wgsl`, the lane boats placed each frame from `life/sea.rs`.
 
 ## States
 
@@ -102,7 +102,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Zephyr World animates it all and town squares murmur; the ride engine draws the harbours, boats and birds |
+| Mac | Leads | The ride engine animates the fans, animals, flags and bunting, and draws the harbours, boats and birds |
 | iPhone   | Not applicable | The ride companion |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
@@ -122,14 +122,9 @@ Status: observed
 - Mac: `world/tools/make_birds.py`
 - Mac: `world/tools/scenery_props.py`
 - Mac: `world/tools/make_scenery.py`
-- Mac: `world/scripts/life/life.gd`
-- Mac: `world/scripts/life/life_birds.gd`
-- Mac: `world/scripts/life/life_meshes.gd`
-- Mac: `world/shaders/life/people.gdshader`
-- Mac: `world/shaders/life/animal.gdshader`
-- Mac: `world/shaders/life/cloth.gdshader`
-- Mac: `world/shaders/life/bird.gdshader`
-- Mac: `world/shaders/life/boat.gdshader`
+- Mac: `ride-engine/crates/render/src/life.rs`
+- Mac: `ride-engine/crates/render/src/life/meshes.rs`
+- Mac: `ride-engine/crates/render/src/shaders/life.wgsl`
 - Mac: `world/tools/make_boats.py`
 - Mac: `world/tools/make_people.py`
 - Mac: `world/tools/people_dress.py`

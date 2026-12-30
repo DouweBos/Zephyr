@@ -1,9 +1,9 @@
 # Builds Zephyr World's spectators (MakeHuman bodies, CC0, through MPFB) to assets/generated/life/: eight builds,
 # dressed by people_dress.py, each standing (its arms swung by the shader to clap, wave, cheer or hold a flag) and the
 # adults also with arms crossed, filming on a phone and shouting through cupped hands; a dad with his child on his
-# shoulders, and a runner in cycling kit. Every model carries what people.gdshader needs in its two uv sets (as glTF
+# shoulders, and a runner in cycling kit. Every model carries what life.wgsl needs in its two uv sets (as glTF
 # stores them, v flipped; the shader reads 1 - v): uv0 (pivot height, part + pivot x), uv1 (forearm or calf share,
-# limb weight: arms right positive, legs ±(2 + weight)), uv2 and uv3 (CUSTOM0 in Godot: an arm's elbow x, y, z and its
+# limb weight: arms right positive, legs ±(2 + weight)), uv2 and uv3 (TEXCOORD_2 and _3: an arm's elbow x, y, z and its
 # shoulder's z); posed models leave their limbs unweighted.
 # Run: BLENDER_USER_RESOURCES=world/.cache/blender blender -b -P world/tools/make_people.py  (MPFB installed there).
 import json

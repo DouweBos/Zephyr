@@ -1,26 +1,26 @@
-// Ride mode (?ride=1, or ?ride=<route json url>): rides the route under the recording's world from &start= metres,
-// on manual power (&power=) until a trainer or power meter connects; &mockble=1 rides with mock Bluetooth devices.
+// Ride mode (?ride=<route id>, ?ride=1 for polder-loop): rides a route of the world crate's library over the world the
+// workers build, from &km= (or &start= metres), on manual power (&power=) until a trainer or power meter connects;
+// &mockble=1 rides with mock Bluetooth devices. The ride waits, posed at its start, until the world round it is in.
 import { Hud } from "./hud.js";
 import { RideBluetooth } from "./bluetooth.js";
 import { installMockBluetooth } from "./mock-ble.js";
 
 const DAY_MS = 86400000;
 
-export async function startRide(engine, params) {
-  const url = params.get("ride") === "1" ? "routes/polder-loop.json" : params.get("ride");
-  const json = await (await fetch(url)).text();
+export function routeId(params) {
+  return params.get("ride") === "1" ? "polder-loop" : params.get("ride");
+}
+
+export async function startRide(engine, params, { routeJson, onRoute, onReady }) {
   const now = Date.now();
   const ftp = Number(params.get("ftp") ?? 250), kg = Number(params.get("kg") ?? 72);
-  engine.start_ride(json, Number(params.get("start") ?? 3000), ftp, kg, Math.floor((now - Date.UTC(2001, 0, 1)) / DAY_MS), now / 1000);
+  const startM = params.has("km") ? Number(params.get("km")) * 1000 : Number(params.get("start") ?? (params.get("ride") === "1" ? 3000 : 0));
+  engine.start_ride(routeJson, startM, ftp, kg, Math.floor((now - Date.UTC(2001, 0, 1)) / DAY_MS), now / 1000);
   let watts = Number(params.get("power") ?? 200), manual = true, camera = Number(params.get("camera") ?? 0);
   const rpm = () => (watts > 0 ? Math.round(80 + Math.min(20, watts / 30)) : 0);
   engine.set_manual_power(watts, rpm());
   engine.set_camera(camera);
 
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = new URL("ride.css", import.meta.url);
-  document.head.append(link);
   const root = Object.assign(document.createElement("div"), { id: "hud" });
   document.body.append(root);
 
@@ -37,6 +37,7 @@ export async function startRide(engine, params) {
   };
   const setCamera = k => { camera = (k + 6) % 6; engine.set_camera(camera); };
   const hud = new Hud(root, {
+    onRoute,
     onPower: setPower,
     onManual: () => setManual(!manual),
     onCamera: () => setCamera(camera + 1),
@@ -67,10 +68,15 @@ export async function startRide(engine, params) {
 
   let shown = 0;
   const ride = {
-    bt, hud, setPower, setManual, setCamera,
-    // Each frame: the ride runs on, Bluetooth writes go out and the HUD reads ten times a second.
+    bt, hud, setPower, setManual, setCamera, ready: false,
+    // Each frame: the ride runs on (held at its start until the world is in), Bluetooth writes go out and the HUD
+    // reads ten times a second.
     frame(intervalMs, now) {
-      engine.advance(Math.min(intervalMs, 250) / 1000);
+      if (!ride.ready) {
+        engine.advance(0);
+        ride.ready = engine.world_progress() >= 1;
+        if (ride.ready) onReady?.();
+      } else engine.advance(Math.min(intervalMs, 250) / 1000);
       bt.pump();
       if (now - shown > 100) { shown = now; hud.update(engine.ride_state()); }
     },

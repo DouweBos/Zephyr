@@ -13,6 +13,7 @@ pub mod atmosphere;
 mod ground;
 mod horizon;
 mod impostor;
+mod impostor_shadow;
 mod lights;
 pub mod life;
 mod lod;
@@ -184,8 +185,8 @@ pub struct Renderer {
     /// GPU time per pass, once `enable_gpu_timer` finds the device can tell.
     pub timer: Option<timer::GpuTimer>,
     /// Parts left out, from `RIDE_SKIP` (a comma list of ao, shadows, dressing, scenery, ground, riders, sky, cover,
-    /// impostors, life): for
-    /// measuring what each costs.
+    /// impostors, life, ssr, lod; dshadow, dscene, cshadow and cscene for the dressing's or cover's shadows or scene
+    /// alone, gscene for the ground in the scene alone, ishadow for the impostors' shadows): for measuring what each costs.
     skip: Vec<String>,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,

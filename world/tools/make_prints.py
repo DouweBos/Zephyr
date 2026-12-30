@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", ".cache", "fonts")
 OUT = os.path.join(HERE, "..", "assets", "generated", "prints", "words.png")
 ROW = 256
-# Row order is the shaders' contract (print.gdshaderinc).
+# Row order is the shaders' contract (the ride engine's dressing.wgsl).
 WORDS = [("ZEPHYR", "ExtraBold"), ("ZEPHYR CARBON 50", "ExtraBold"), ("ZEPHYR RACE 28", "SemiBoldItalic"),
          ("POLDERWIND", "ExtraBold"), ("KLIMMER", "ExtraBold"), ("NOORDKAAP", "ExtraBold"), ("DIJKZICHT", "ExtraBold"),
          ("ZEPHYR", "SemiBoldItalic")]

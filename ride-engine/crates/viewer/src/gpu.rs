@@ -50,11 +50,12 @@ impl Gpu {
         let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
     }
 
-    /// One frame rendered alone and timed by the GPU timer: its passes' milliseconds, summed, or None without a timer.
+    /// One frame rendered alone and timed by the GPU timer: its passes' milliseconds, summed (the whole frame's span
+    /// left out of the sum but kept in the list), or None without a timer.
     pub fn timed_frame(&self, renderer: &mut render::Renderer, scene: &render::Scene, view: &wgpu::TextureView, size: (u32, u32)) -> Option<(f32, Vec<(&'static str, f32)>)> {
         renderer.render(&self.device, &self.queue, scene, view, size);
         let passes = renderer.timer.as_ref()?.read(&self.device);
-        Some((passes.iter().map(|p| p.1).sum(), passes))
+        Some((passes.iter().filter(|p| p.0 != render::timer::FRAME).map(|p| p.1).sum(), passes))
     }
 
     pub fn read_back(&self, texture: &wgpu::Texture, (width, height): (u32, u32)) -> Result<image::RgbaImage, String> {

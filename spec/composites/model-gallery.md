@@ -1,21 +1,19 @@
 # Model gallery
 
-Developer tooling, not shipped: the scenery models Zephyr once built in code (houses, landmarks, the climbs' villages and features, signs, banners, animals, trees and rocks), seen one by one outside a ride, in Zephyr World's own gallery scene or as files for Quick Look and Blender.
+Developer tooling, not shipped: the world's model files (houses, landmarks, the climbs' villages and features, signs, banners, animals, spectators, trees and rocks) seen one at a time outside a ride, through the ride engine's own renderer, and a few of them kept as reference stills so a change to a model or to the renderer shows.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
-**Uses:** [Zephyr World](zephyr-world.md)<br>
+**Uses:** [Zephyr World](zephyr-world.md), [Ride engine](ride-engine.md), [Island editor](island-editor.md)<br>
 **Used by:** none
 
 ## Anatomy
 
 Status: observed
 
-1. **The models recording:** gone (2026-12-30): every scenery model is now an asset file under `world/assets/models/` and the `meshes` crate builds none, so there is no models message to write. `zephyr-island assets snapshot <id>` and the [island editor app](island-editor-app.md)'s Models tab show the files; the gallery scene renders only a recording kept from before, and goes with Godot.
-2. **The gallery scene** (`world/scenes/gallery.tscn`): every model of a recording, and the [modelled files](modelled-scenery.md) in place of the code models they replaced (labelled with their file, near, mid and far side by side), standing on a plain grey ground in shelves left to right, rows going back, in the world's own materials and light (sky, sun, global illumination, the climbs' stone, timber and clay, house fronts in a limewash). Each model's other levels stand beside it: a house's and a climb house's far model, the renderer's own ice beside the app's serac. Over each level a label: its name (`kind-variant`, then `far` or `drawn`), triangles and vertices.
-3. **The report:** printed as the gallery opens, a row per model and level with triangles, vertices and size in metres, then the total and the eight heaviest.
-4. **Exported files:** gone with the Swift builders (2026-12-30): the `.usdz` and `.glb` exports were written by the app's tests; the [island editor app](island-editor-app.md)'s Models tab shows each model and level instead.
-5. **Snapshots** (`world/tools/gallery-snapshots.sh`): a few representative models at the three-quarter angle, compared with references in `world/tests/gallery/`.
+1. **Stills** (`zephyr-island assets snapshot <id>`, [Island editor](island-editor.md)): a model file alone through the ride engine's renderer (`viewer::stage`), its levels side by side (near, mid, far), on a patch of grass or against the sky, at an hour and in a weather, from the front, three quarters, the side, the back or above. A model is asked for by its id (`buildings/chapel`) or by the `<kind>-<variant>` it stands in for (`chapel-0`). Since 2026-12-30 every scenery model is a file and Godot's gallery scene is gone with the rest of its project (step 5 of the [Ride engine](ride-engine.md)).
+2. **Browsing:** the [island editor app](island-editor-app.md)'s Models tab shows every model and level with its counts and checks, in place of the gallery scene's grid.
+3. **Snapshots** (`ride-engine/tools/gallery-snapshots.sh`): five representative models (`house-2`, `climbHouse-1`, `chapel-0`, `windmill-0`, `lighthouse-0`), near level, from three quarters at midday, at 512 × 320, compared with references in `ride-engine/tests/gallery/`.
 
 ## States
 
@@ -23,18 +21,17 @@ Status: observed
 
 | State | What shows |
 | ----- | ---------- |
-| Interactive | A window with the whole grid framed from three-quarters, controls and the model count in the corner |
-| One model selected (N / P) | The camera framed on it; the corner lists each level's triangles and vertices |
-| `--model=<name>` | Only the models matching: one (`house-2`), a kind with its far models (`house`), or a raw kind (`5`) |
-| `--shot=<png>` | One picture per angle (front, three-quarter, side, top) saved beside `<png>` as `<name>-<angle>.png`, or just `<png>` with `--angle=`, then it quits |
-| No models match, or no recording | An error naming the file, and it quits with status 1 |
+| A still | The PNG, its path and the assets in it as JSON; MCP returns the image |
+| Snapshots match | One `same` line per model with its mean difference |
+| A snapshot drifts | A `DRIFT` line naming the model, and the script exits 1 |
+| No reference yet | A `NEW` line naming the model; `--update` writes it |
 
 ## Rules
 
 Status: observed
 
-- [Mac] Given the gallery opens, when its models are laid out, then each label and the report give the triangles and vertices the world draws for that level. no coverage: Godot scenes aren't run by the unit tests
-- [Mac] Given a change to a snapshotted model, when `gallery-snapshots.sh` runs, then its mean pixel difference from the reference passes 0.5% and the script fails naming it; `--update` takes the new pictures as references. no coverage: rendering needs a window, so it runs by hand
+- [Mac] Given a model file, when its still is drawn, then it's dressed as the world dresses it: modelled files in the materials of the kind they stand in for, trees as the world grows them, animals and spectators in the life's shaders, by the kind and variant their file names. test `stage.rs#tree_files_name_the_kind_and_variant_the_world_places`, test `stage.rs#life_files_name_the_kind_and_variant_the_world_places`; the stills checked by eye
+- [Mac] Given a change to a snapshotted model or to the renderer, when `gallery-snapshots.sh` runs, then a mean colour difference from the reference over 1.5 of 255 fails the script naming it; `--update` takes the new pictures as references. no coverage: rendering needs the GPU, so it runs by hand
 
 ### Decided
 
@@ -44,15 +41,14 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the gallery is open, when the developer drags, right-drags or scrolls, then the camera turns round, pans across or zooms into the grid. no coverage: Godot scenes aren't run by the unit tests
-- [Mac] Given the gallery is open, when the developer presses N or P (or the arrow keys), then the camera frames the next or previous model; A frames them all; 1 to 4 turn to the front, three-quarter, side and top angles. no coverage: Godot scenes aren't run by the unit tests
+None: stills and snapshots run from the command line.
 
 ## Platform notes
 
 Status: observed
 
-- **Mac:** developer tooling only; nothing of it ships in Zephyr.app or Zephyr World's export.
-- **iPhone:** not applicable; the phone never renders the world.
+- **Mac:** developer tooling only; nothing of it ships in Zephyr.app.
+- **iPhone:** not applicable.
 
 ## Conformance
 
@@ -60,8 +56,8 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac      | Leads          | Rendering the gallery opens a Godot window briefly |
-| iPhone   | Not applicable | The ride companion has no world |
+| Mac      | Leads          | Stills and snapshots render offscreen through the ride engine, no window; no labels on the stills (assets-show gives the counts) and no wireframe |
+| iPhone   | Not applicable | A world tool |
 | Web | Not applicable | A world tool |
 
 ## Open questions
@@ -70,7 +66,7 @@ None.
 
 ## Implementations
 
-- Mac: `world/scripts/gallery.gd`
-- Mac: `world/scripts/modelled.gd`
-- Mac: `world/scenes/gallery.tscn`
-- Mac: `world/tools/gallery-snapshots.sh`
+- Mac: `ride-engine/crates/viewer/src/stage.rs`
+- Mac: `ride-engine/crates/island/src/assets/snapshot.rs`
+- Mac: `ride-engine/crates/render/src/dressing/modelled.rs`
+- Mac: `ride-engine/tools/gallery-snapshots.sh`
