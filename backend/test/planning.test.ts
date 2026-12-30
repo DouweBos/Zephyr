@@ -73,5 +73,7 @@ describe("planning api", () => {
     const later = await svc.call("GET", `/api/changes?since=${all.json.changes[0].seq}`, { token: a });
     expect(later.json.changes.map((c: { kind: string }) => c.kind)).toEqual(["profile"]);
     expect(later.json.cursor).toBe(all.json.cursor);
+    expect((await svc.call("GET", "/api/changes", { token: a })).json).toEqual({ changes: [], cursor: all.json.cursor });
+    expect((await svc.call("GET", "/api/changes", { token: svc.token("c") })).json).toEqual({ changes: [], cursor: 0 });
   });
 });

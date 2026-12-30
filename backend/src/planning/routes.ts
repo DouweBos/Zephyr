@@ -106,8 +106,16 @@ export async function deleteHealthDays(ctx: Ctx): Promise<Response> {
 
 const CHANGES_PAGE = 500;
 
+/** What changed after `since`; without it, only the latest cursor, so a client that just loaded everything starts there. */
 export async function getChanges(ctx: Ctx): Promise<Response> {
-  const since = Number(ctx.url.searchParams.get("since") ?? "0");
+  const raw = ctx.url.searchParams.get("since");
+  if (raw === null) {
+    const latest = await ctx.env.DB.prepare("SELECT MAX(seq) AS seq FROM changes WHERE user_id = ?")
+      .bind(ctx.userId)
+      .first<{ seq: number | null }>();
+    return json({ changes: [], cursor: latest?.seq ?? 0 });
+  }
+  const since = Number(raw);
   if (!Number.isInteger(since) || since < 0) throw new HttpError("bad_request");
   const { results } = await ctx.env.DB.prepare(
     "SELECT seq, kind, id, at FROM changes WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?",
