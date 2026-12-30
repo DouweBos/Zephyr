@@ -37,3 +37,7 @@ opt-level = 3
 
 [profile.dev.package.meshes]
 opt-level = 3
+
+# wgpu-hal 31.0.1 with one change (vendor/wgpu-hal/ZEPHYR.md): the iOS simulator skips the render ICB probe that aborts it.
+[patch.crates-io]
+wgpu-hal = { path = "vendor/wgpu-hal" }
