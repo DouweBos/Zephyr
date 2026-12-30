@@ -199,7 +199,9 @@ impl Renderer {
                 pass.set_pipeline(pipeline);
                 true
             };
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), select);
+            let parts = self.parts();
+            let scenery = draw::Parts { ground: false, scenery: parts.scenery };
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), select);
             }
@@ -225,6 +227,12 @@ impl Renderer {
             if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
                 pass.set_bind_group(0, &bind_group, &[]);
                 life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
+            }
+            // The ground after the cut-out trees, grass and life, so depth rejects its costly shading wherever they
+            // cover it: the GPU's hidden surface removal can't see through their discards.
+            if parts.ground && !self.skips("gscene") {
+                pass.set_bind_group(0, &bind_group, &[]);
+                draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false }, select);
             }
             if !self.skips("riders") {
                 pass.set_bind_group(0, &bind_group, &[]);
