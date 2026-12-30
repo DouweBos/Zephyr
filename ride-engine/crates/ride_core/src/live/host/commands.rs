@@ -2,7 +2,6 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use sim::partner::Pace;
 use sim::race_watch::WatchTarget;
 use sim::trainer::TrainerFeel;
 
@@ -33,7 +32,8 @@ pub enum Command {
     DropWorkout,
     Shift { up: bool },
     Feel { feel: TrainerFeel },
-    Partner { pace: Pace },
+    /// A thumbs-up back to the world's rider `id`.
+    ThumbsUp { id: i64 },
     Bottle,
     Rival { id: i64 },
     Watch { target: WatchTarget },
@@ -74,7 +74,7 @@ impl RideHost {
                 }
             }
             Command::Feel { feel } => s.set_feel(feel),
-            Command::Partner { pace } => s.change_partner(pace),
+            Command::ThumbsUp { id } => self.thumbs_up(id),
             Command::Bottle => {
                 s.take_bottle();
                 self.catch_up = self.session.group.catch_up_status();

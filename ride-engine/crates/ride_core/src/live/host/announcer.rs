@@ -1,9 +1,11 @@
 //! Lines about the race round you in a free ride (an attack, the break going or caught, a sprint, a KOM line ahead)
-//! and the rider's progress in any ride (a level, a badge), one at a time (ZephyrKit's former `RideAnnouncer`).
+//! and the rider's progress in any ride (a level, a badge), the lobby's comings and goings from your group and its
+//! thumbs-ups, one at a time (ZephyrKit's former `RideAnnouncer`).
 
 use serde::{Deserialize, Serialize};
 use sim::group::{GroupRide, Move};
 use sim::route::Route;
+use sim::world_riders::WorldEvent;
 use std::collections::{BTreeMap, BTreeSet};
 use world::segments::SegmentKind;
 
@@ -28,6 +30,10 @@ pub enum Kind {
     Kom,
     LevelUp,
     Badge,
+    Joined,
+    Left,
+    /// A thumbs-up from `rider`, which a key or click gives back; or one given (no rider).
+    ThumbsUp,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -38,11 +44,19 @@ pub struct Announcement {
     pub level: Option<i64>,
     #[serde(default)]
     pub unlock: Option<String>,
+    /// The world's rider a thumbs-up came from, to give one back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rider: Option<i64>,
 }
 
 impl Announcement {
     fn new(kind: Kind, message: String) -> Self {
-        Self { kind, message, level: None, unlock: None }
+        Self { kind, message, level: None, unlock: None, rider: None }
+    }
+
+    /// A thumbs-up given back to `name`.
+    pub fn thumbs_given(name: &str) -> Self {
+        Self::new(Kind::ThumbsUp, format!("Thumbs-up to {name}"))
     }
 
     fn show_seconds(&self) -> f64 {
@@ -50,7 +64,7 @@ impl Announcement {
     }
 
     fn is_race(&self) -> bool {
-        !matches!(self.kind, Kind::LevelUp | Kind::Badge)
+        !matches!(self.kind, Kind::LevelUp | Kind::Badge | Kind::ThumbsUp)
     }
 }
 
@@ -75,6 +89,21 @@ impl Announcer {
             self.waiting.push((a, time));
         }
         self.advance(time);
+    }
+
+    /// The lobby's news: joins and leaves of your group only riding free (a workout is in no group), thumbs-ups.
+    pub fn world(&mut self, events: Vec<WorldEvent>, free: bool, time: f64) {
+        for e in events {
+            let line = match e {
+                WorldEvent::Joined { name, pacer } if free => Announcement::new(Kind::Joined, format!("{name} joins {pacer}'s group")),
+                WorldEvent::Left { name, pacer } if free => Announcement::new(Kind::Left, format!("{name} drops off {pacer}'s group")),
+                WorldEvent::ThumbsUp { id, name } => {
+                    Announcement { rider: Some(id), ..Announcement::new(Kind::ThumbsUp, format!("{name} gives you a thumbs-up")) }
+                }
+                _ => continue,
+            };
+            self.waiting.push((line, time));
+        }
     }
 
     pub fn post(&mut self, announcement: Announcement, time: f64) {

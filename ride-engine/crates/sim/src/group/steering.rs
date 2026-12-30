@@ -90,7 +90,7 @@ impl GroupRide {
             }
         }
         let behind_place = place_lane.is_some()
-            && place(rider.rank, band, all[self.anchor_index()].distance, 1.0).0 > rider.distance + 1.0;
+            && place(rider.rank, band, self.anchor_of(rider, all).distance, 1.0).0 > rider.distance + 1.0;
         let wants_past = |wheel: &GroupRider| -> bool {
             // You stay on a wheel until you'd run into it; the bots go round when they need to.
             if rider.is_you() {
@@ -195,11 +195,11 @@ impl GroupRide {
         if rider.role != Role::Group || rider.is_away() || !self.in_touch(rider, all) {
             return None;
         }
-        let anchor = &all[self.anchor_index()];
+        let anchor = self.anchor_of(rider, all);
         Some(place(rider.rank, band, anchor.distance, 1.0).1 + 0.08 * (self.time * 0.05 + rider.phase).sin())
     }
 
     pub(crate) fn in_touch(&self, rider: &GroupRider, all: &[GroupRider]) -> bool {
-        !rider.is_leaving() && (all[self.anchor_index()].distance - rider.distance).abs() < super::CONTACT_M
+        !rider.is_leaving() && (self.anchor_of(rider, all).distance - rider.distance).abs() < super::CONTACT_M
     }
 }

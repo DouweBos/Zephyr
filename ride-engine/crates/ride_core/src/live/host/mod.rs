@@ -11,6 +11,7 @@ pub mod commands;
 pub mod gallery;
 mod setup;
 mod status;
+mod world;
 
 use serde_json::{json, Value};
 use sim::group::{CatchUpStatus, FenceStatus, LineResult, RacePosition};
@@ -180,6 +181,7 @@ impl RideHost {
             self.starts_when_ready = true;
             return;
         }
+        self.find_world_riders();
         self.unix_zero = unix - self.clock;
         self.session.start(self.clock, unix, self.resumes);
         self.resumes = false;
@@ -202,6 +204,7 @@ impl RideHost {
     /// `unix` the wall clock.
     pub fn advance(&mut self, dt: f64, link: &mut TrainerLink, trainer_now: f64, unix: f64) {
         let dt = dt.clamp(0.0, 5.0);
+        self.find_world_riders();
         self.count_pen(dt, unix);
         let step = 1.0 / TICK_RATE;
         self.since_tick += dt;
@@ -382,6 +385,8 @@ impl RideHost {
     /// The race's moves and the KOM lines ahead only when riding free, so a workout keeps the eye on its intervals.
     fn announce(&mut self) {
         let time = self.session.group.time;
+        let world = self.session.take_world_events();
+        self.announcer.world(world, !self.is_in_workout(), time);
         if self.is_in_workout() {
             self.announcer.quiet_race(time);
         } else {

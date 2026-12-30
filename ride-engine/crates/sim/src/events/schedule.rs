@@ -3,7 +3,6 @@
 //! routes and the catalog the group workouts; the caller gives the day's local midnight.
 
 use super::{EventKind, Finish, RideEvent};
-use crate::partner::PacePartner;
 use crate::physics::RidePhysics;
 use crate::rng::SeededRandom;
 use crate::route::Route;
@@ -151,7 +150,7 @@ pub fn lay_out(source: &dyn ScheduleSource, midnight: f64, day: &str) -> Vec<Rid
                 };
                 let route = series.routes[random.int_half_open(0, series.routes.len() as i64) as usize];
                 let mid = series.band.map(|(a, b)| (a + b) / 2.0).unwrap_or(2.0);
-                let laps = laps(source, route, series.minutes, mid * PacePartner::KG, PacePartner::KG);
+                let laps = laps(source, route, series.minutes, mid * crate::partner::KG, crate::partner::KG);
                 events.push(event(EventKind::GroupRide, series.name, route, laps, series.band, None, None));
             }
             EventKind::GroupWorkout => {

@@ -1,9 +1,8 @@
-//! You and the drawn bunch posed on the route and the ride's camera framing you (or the rider watched), as the app's
+//! You and the drawn riders (an event's bunch, or the world's riders on their own routes) posed on the road and the ride's camera framing you (or the rider watched), as the app's
 //! `WorldScene` and `Pack` placed them: written as the WorldLink frame the renderer draws.
 
 use glam::{Mat4, Vec3};
-use sim::group::GroupRider;
-use sim::ride::RideSession;
+use sim::ride::{DrawnRider, RideSession};
 use sim::route::{Route, RiderPose, RoutePosition};
 use sim::trainer::RoadFeel;
 
@@ -113,24 +112,26 @@ impl Poser {
         you.avatar.pedal(cadence, speed, dt);
         you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
         let mut riders = vec![rider(lanes::drawn_pose(route, distance, you_lane, you_rider.lane_speed, speed), you, shake)];
-        let bots = s.group.drawn();
+        let drawn = s.drawn();
         let mut followed = None;
         for (k, motion) in self.pack.iter_mut().enumerate() {
-            let Some(bot) = bots.get(k).filter(|b| b.is_on_road) else {
+            let Some(bot) = drawn.get(k).copied().flatten() else {
                 motion.glide = Glide::default();
                 motion.lane = Glide::default();
                 let hidden = transform(Mat4::from_translation(HIDDEN));
                 riders.push(zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 });
                 continue;
             };
-            let d = motion.glide.step(bot.id, bot.distance, into, ticked, bot.speed > 0.0);
-            let lane = motion.lane.step(bot.id, bot.lane, into, ticked, false);
-            motion.lean.update(bot.speed, curvature(route, d, 6.0), dt as f64);
-            motion.avatar.pedal(bot.cadence(), bot.speed, dt);
-            motion.posture.update(route.smoothed_grade(d, 30.0), bot.cadence(), Some(bot.power), Some(bot.ftp), dt as f64);
-            riders.push(rider(lanes::drawn_pose(route, d, lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
+            // On their own route a world rider is drawn on it; the key changes with the route, so it's taken at once.
+            let road = bot.route;
+            let d = motion.glide.step(bot.key, bot.distance, into, ticked, bot.speed > 0.0);
+            let lane = motion.lane.step(bot.key, bot.lane, into, ticked, false);
+            motion.lean.update(bot.speed, curvature(road, d, 6.0), dt as f64);
+            motion.avatar.pedal(bot.cadence, bot.speed, dt);
+            motion.posture.update(road.smoothed_grade(d, 30.0), bot.cadence, Some(bot.power), Some(bot.ftp), dt as f64);
+            riders.push(rider(lanes::drawn_pose(road, d, lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
             if Some(bot.id) == watching {
-                followed = Some(((*bot).clone(), d, lane, *motion));
+                followed = Some((bot, d, lane, *motion));
             }
         }
         if watching != self.watched {
@@ -139,7 +140,7 @@ impl Poser {
         }
         let you = &self.you;
         let subject = match followed {
-            Some((bot, d, lane, m)) => bot_subject(route, bot, d, lane, &m),
+            Some((bot, d, lane, m)) => bot_subject(bot, d, lane, &m),
             None => Subject {
                 route,
                 distance,
@@ -179,8 +180,9 @@ fn forward_of(heading: f64) -> Vec3 {
     Vec3::new(heading.cos() as f32, 0.0, -heading.sin() as f32)
 }
 
-/// The bot `bot` as the camera follows them (`WorldScene.watchedSubject`).
-fn bot_subject<'a>(route: &'a Route, bot: GroupRider, d: f64, lane: f64, m: &Motion) -> Subject<'a> {
+/// The rider `bot` as the camera follows them (`WorldScene.watchedSubject`).
+fn bot_subject<'a>(bot: DrawnRider<'a>, d: f64, lane: f64, m: &Motion) -> Subject<'a> {
+    let route = bot.route;
     let here = route.position(d);
     let position = placement(lanes::drawn_pose(route, d, lane, bot.lane_speed, bot.speed)).0;
     Subject {
@@ -191,7 +193,7 @@ fn bot_subject<'a>(route: &'a Route, bot: GroupRider, d: f64, lane: f64, m: &Mot
         right: right_of(here.heading),
         lane: across(position, &here),
         crank: m.avatar.crank,
-        cadence: bot.cadence(),
+        cadence: bot.cadence,
         standing: m.posture.standing as f32,
         sprint: m.posture.sprint as f32,
         lean: m.lean.angle as f32,
@@ -199,7 +201,6 @@ fn bot_subject<'a>(route: &'a Route, bot: GroupRider, d: f64, lane: f64, m: &Mot
     }
 }
 
-/// A rider's place on the road (y up, z south) and a point 2.5 m ahead they face, as the app's `WorldScene.placement`.
 pub fn placement(pose: RiderPose) -> (Vec3, Vec3) {
     let position = Vec3::new(pose.x as f32, pose.elevation_m as f32 + 0.08, -pose.y as f32);
     (position, position + Vec3::new(pose.heading.cos() as f32, 0.0, -pose.heading.sin() as f32) * 2.5)

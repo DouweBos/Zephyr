@@ -16,3 +16,4 @@ pub mod physics;
 pub mod race_watch;
 pub mod ride;
 pub mod segments;
+pub mod world_riders;

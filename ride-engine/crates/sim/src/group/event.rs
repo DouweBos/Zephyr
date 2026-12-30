@@ -134,7 +134,7 @@ impl GroupRide {
         at: f64,
         seed: u64,
     ) -> Self {
-        let mut ride = Self::new(seed, your_kg, your_ftp, at, route.is_loop, None);
+        let mut ride = Self::alone(seed, your_kg, your_ftp, at, route.is_loop);
         let mut random = SeededRandom::new(seed ^ 0xE7E4_7A11);
         let mut names: Vec<&str> = NAMES.iter().chain(FIELD_NAMES.iter()).copied().collect();
         random.shuffle(&mut names);

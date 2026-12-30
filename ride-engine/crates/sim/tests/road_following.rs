@@ -3,9 +3,10 @@
 //! `RoadFollowingTests`.
 
 mod common;
+mod group_rig;
 
 use sim::drafting::BIKE_LENGTH_M;
-use sim::group::{self, GroupRide, LANE_RANGE};
+use sim::group::{self, LANE_RANGE};
 use sim::physics::RidePhysics;
 use sim::route::{RiderPose, Route};
 use std::collections::HashMap;
@@ -223,7 +224,7 @@ fn the_group_rides_the_tight_bends_on_the_road_and_apart() {
     for route in all_routes() {
         let (roads, curve) = (DrawnRoads::new(&route, 3), DrawnRoads::new(&route, 12));
         for bend in bends(&route, 4) {
-            let mut g = GroupRide::new(7, 72.0, 260.0, bend - 150.0, route.is_loop, None);
+            let mut g = group_rig::led(&route, bend - 150.0, 7, 72.0, 260.0, 9);
             let (mut distance, mut speed, dt) = (bend - 150.0, 8.0, 0.05);
             for tick in 0..(50.0 / dt) as usize {
                 let grade = route.grade(distance);
@@ -256,7 +257,7 @@ fn a_still_group_stands_on_the_road_and_apart() {
         for bend in bends(&route, 4) {
             for k in 0..=8 {
                 let at = bend - 30.0 + k as f64 * 5.0;
-                let mut g = GroupRide::new(1, 72.0, 250.0, at, route.is_loop, None);
+                let mut g = group_rig::led(&route, at, 1, 72.0, 250.0, 9);
                 g.settle(&route);
                 let riders: Vec<_> = g.riders.iter().filter(|r| r.is_on_road).collect();
                 let poses: Vec<_> = riders.iter().map(|r| route.rider_pose(r.distance, r.lane, 0.0, 0.0)).collect();

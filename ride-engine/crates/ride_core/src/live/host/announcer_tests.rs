@@ -3,7 +3,8 @@
 
 use super::announcer::{Announcement, Announcer, Kind, LEVEL_UP_SECONDS, SHOW_SECONDS, STALE_SECONDS};
 use crate::live::camera_tests::aeolia;
-use sim::group::{GroupRide, Move, Role};
+use sim::group::{GroupRide, GroupRider, Move, Role};
+use sim::world_riders::WorldEvent;
 use sim::route::Route;
 use world::segments::{RouteSegment, SegmentKind};
 
@@ -13,14 +14,24 @@ fn route_with(kind: SegmentKind) -> (Route, RouteSegment) {
     (route, segment)
 }
 
+/// You at `at` with riders on the road round you, as a field the announcer watches.
+fn field(seed: u64, at: f64, is_loop: bool) -> GroupRide {
+    let mut group = GroupRide::alone(seed, 72.0, 250.0, at, is_loop);
+    for k in 0..6 {
+        let d = at + (k as f64 - 2.5) * 4.0;
+        group.admit(GroupRider::new(1000 + k, &format!("Rider {k}"), 70.0, 260.0, d, 3.0, Role::Group, 0.65, -(k + 1), 0.8, 0.0, None));
+    }
+    group
+}
+
 fn line(kind: Kind, message: &str) -> Announcement {
-    Announcement { kind, message: message.into(), level: None, unlock: None }
+    Announcement { kind, message: message.into(), level: None, unlock: None, rider: None }
 }
 
 #[test]
 fn moves_are_said_one_at_a_time_and_stale_ones_dropped() {
     let (route, _) = route_with(SegmentKind::Climb);
-    let mut group = GroupRide::new(3, 72.0, 250.0, 1000.0, route.is_loop, None);
+    let mut group = field(3, 1000.0, route.is_loop);
     let you = group.you().distance;
     let bots: Vec<usize> = (0..group.riders.len()).filter(|&k| group.riders[k].role == Role::Group && group.riders[k].is_on_road).collect();
     let mut a = Announcer::default();
@@ -60,7 +71,7 @@ fn moves_are_said_one_at_a_time_and_stale_ones_dropped() {
 #[test]
 fn a_kom_line_is_said_once_a_lap_before_it_and_the_sprint_when_it_starts() {
     let (hills, climb) = route_with(SegmentKind::Climb);
-    let group = GroupRide::new(3, 72.0, 250.0, climb.end_m - 450.0, hills.is_loop, None);
+    let group = field(3, climb.end_m - 450.0, hills.is_loop);
     let mut a = Announcer::default();
     a.observe(&group, &hills, climb.end_m - 450.0, 0.0);
     assert_eq!(a.current.as_ref().map(|c| c.kind), Some(Kind::Kom));
@@ -69,7 +80,7 @@ fn a_kom_line_is_said_once_a_lap_before_it_and_the_sprint_when_it_starts() {
     assert!(a.current.is_none());
 
     let (flats, sprint) = route_with(SegmentKind::Sprint);
-    let mut field = GroupRide::new(5, 72.0, 250.0, sprint.end_m - 260.0, flats.is_loop, None);
+    let mut field = field(5, sprint.end_m - 260.0, flats.is_loop);
     let k = (0..field.riders.len()).find(|&k| field.riders[k].role == Role::Group && field.riders[k].is_on_road).unwrap();
     let mut said = Announcer::default();
     said.observe(&field, &flats, sprint.end_m - 260.0, 0.0);
@@ -118,4 +129,29 @@ fn a_level_up_holds_longer_and_is_never_dropped_while_it_waits() {
     assert_eq!(a.current.as_ref().map(|c| c.kind), Some(Kind::LevelUp), "a level-up holds longer than a line");
     a.advance(STALE_SECONDS + 1.0 + LEVEL_UP_SECONDS);
     assert!(a.current.is_none());
+}
+
+#[test]
+fn joins_and_leaves_of_your_group_are_said_in_a_free_ride() {
+    let news = || {
+        vec![
+            WorldEvent::Joined { name: "Lena Ostrow".into(), pacer: "Marit Dahl".into() },
+            WorldEvent::Left { name: "Teo Brandt".into(), pacer: "Marit Dahl".into() },
+            WorldEvent::ThumbsUp { id: 1042, name: "Ines Vidal".into() },
+        ]
+    };
+    let mut free = Announcer::default();
+    free.world(news(), true, 0.0);
+    free.advance(0.0);
+    assert_eq!(free.current.as_ref().unwrap().message, "Lena Ostrow joins Marit Dahl's group");
+    free.advance(SHOW_SECONDS);
+    assert_eq!(free.current.as_ref().unwrap().message, "Teo Brandt drops off Marit Dahl's group");
+    free.advance(2.0 * SHOW_SECONDS);
+    let thumbs = free.current.clone().unwrap();
+    assert_eq!((thumbs.kind, thumbs.rider, thumbs.message.as_str()), (Kind::ThumbsUp, Some(1042), "Ines Vidal gives you a thumbs-up"));
+    // A workout is in no group: its comings and goings go unsaid.
+    let mut workout = Announcer::default();
+    workout.world(news(), false, 0.0);
+    workout.advance(0.0);
+    assert_eq!(workout.current.as_ref().map(|c| c.kind), Some(Kind::ThumbsUp));
 }

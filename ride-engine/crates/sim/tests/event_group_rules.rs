@@ -141,3 +141,54 @@ fn the_bottle_is_only_for_group_rides() {
     let working = workout.group.take_bottle();
     assert!(workout.group.catch_up_status().is_none() && !working);
 }
+
+// The leader's catch-up, as events.md and ride-simulation.md give it.
+const CATCH_UP_GAP_S: f64 = 5.0;
+const CATCH_UP_SHARE: f64 = 0.85;
+const LONGEST_WAIT_S: f64 = 45.0;
+
+fn mean(v: &[f64]) -> f64 {
+    v.iter().sum::<f64>() / v.len().max(1) as f64
+}
+
+#[test]
+fn a_dropped_riders_leader_eases_until_theyre_back_but_their_power_is_their_own() {
+    let mut ride = Ride::new(EventKind::GroupRide, 6);
+    ride.ride(60, SIT_IN, |_| {});
+    let hold = ride.group.partner_status().unwrap().watts_per_kg;
+    // Sitting up: dropped past 5 s, the leader eases to 85% of their W/kg.
+    let mut waited_at = None;
+    ride.ride(60, 60.0, |g| if waited_at.is_none() && g.partner_waits { waited_at = Some(g.time) });
+    let dropped = ride.group.partner_status().unwrap();
+    assert!(dropped.gap_seconds > CATCH_UP_GAP_S && dropped.is_waiting, "{dropped:?}");
+    assert!(ride.group.time - waited_at.unwrap() < LONGEST_WAIT_S - 10.0);
+    let mut held = vec![];
+    ride.ride(10, 60.0, |g| held.push(g.pace_partner().map(|p| p.power / p.kg).unwrap_or(0.0)));
+    assert!(mean(&held) < hold * (CATCH_UP_SHARE + 0.1) && mean(&held) > hold * (CATCH_UP_SHARE - 0.15), "{} of {hold}", mean(&held));
+    // Riding hard closes it, and they're back to their pace once you're with them; your power is never touched.
+    let before = ride.powers.len();
+    let mut back = false;
+    ride.ride(240, 260.0, |g| back |= g.partner_status().is_some_and(|s| s.is_with()));
+    assert!(back && !ride.group.partner_waits);
+    assert!(ride.powers[before..].iter().all(|&p| p == 260.0));
+}
+
+#[test]
+fn a_leader_waits_at_most_forty_five_seconds_then_rides_on() {
+    let mut ride = Ride::new(EventKind::GroupRide, 6);
+    ride.ride(60, SIT_IN, |_| {});
+    let (mut waited_at, mut rode_on_at) = (None, None);
+    ride.ride(150, 60.0, |g| {
+        if waited_at.is_none() && g.partner_waits {
+            waited_at = Some(g.time)
+        }
+        if waited_at.is_some() && rode_on_at.is_none() && !g.partner_waits {
+            rode_on_at = Some(g.time)
+        }
+    });
+    let waited = rode_on_at.unwrap() - waited_at.unwrap();
+    assert!((waited - LONGEST_WAIT_S).abs() <= 1.05, "{waited}");
+    // Still dropped, they ride on at their pace and don't ease again.
+    ride.ride(20, 60.0, |_| {});
+    assert!(ride.group.partner_status().is_some_and(|s| !s.is_with()) && !ride.group.partner_waits);
+}

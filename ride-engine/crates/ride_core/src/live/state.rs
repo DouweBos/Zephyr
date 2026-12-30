@@ -56,7 +56,7 @@ impl RideState {
             draft: s.draft,
             erg_target_w: s.player.as_ref().and_then(|p| p.target_watts()).map(|w| w as f64).unwrap_or(nan),
             devices,
-            riders: s.group.drawn().iter().filter(|b| b.is_on_road).count() as u32 + 1,
+            riders: s.drawn().iter().flatten().count() as u32 + 1,
             manual: ride.manual.is_some() as u32,
         }
     }

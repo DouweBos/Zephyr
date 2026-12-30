@@ -103,7 +103,7 @@ impl RideHost {
         if let Some(p) = s.player.as_mut().filter(|p| p.is_paused) {
             p.toggle_pause();
         }
-        s.group.rides_your_workout = s.is_riding_workout() && s.group.pace_partner().is_none();
+        s.group.rides_your_workout = !s.group.lobby && s.is_riding_workout() && s.group.pace_partner().is_none();
         s.tracker = c.tracker;
         s.lap_marks = c.lap_marks;
         s.gears = c.gears;

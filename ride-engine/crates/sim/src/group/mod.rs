@@ -26,12 +26,11 @@ pub use rivals::{RivalGap, RivalPick, RivalPicks};
 pub use roster::MAX_BOTS;
 pub use spacing::{FOOTPRINT_CLEAR_M, FOOTPRINT_LENGTH_M, FOOTPRINT_WIDTH_M, footprint_gap, lanes, lanes_ahead};
 pub use start::{ROLL_OUT_MOVING, SETTLED_GAIN, open_start};
-pub use steering::LaneBand;
+pub use steering::{LaneBand, ROW_M, band, place};
 
 use crate::drafting::{self, PackSpot};
-use crate::partner::{PacePartner, PacePartnerStatus};
+use crate::partner::PacePartnerStatus;
 use crate::physics::RidePhysics;
-use crate::rng::SeededRandom;
 use crate::route::Route;
 use crate::events::EventKind;
 
@@ -57,6 +56,11 @@ pub const DESCENT_SLACK_M: f64 = 8.0;
 /// W′ comes back exponentially below FTP, faster the further below (Skiba 2012).
 pub fn recovery_tau(below: f64) -> f64 {
     546.0 * (-0.01 * below.max(0.0)).exp() + 316.0
+}
+
+/// Whom `rider` holds their place round among `all`: their leader on the road, else the rider at `fallback`.
+pub(crate) fn anchor_in<'a>(fallback: usize, rider: &GroupRider, all: &'a [GroupRider]) -> &'a GroupRider {
+    rider.leader.and_then(|id| all.iter().find(|r| r.id == id && r.is_on_road)).unwrap_or(&all[fallback])
 }
 
 /// W′ balance after `dt` at `power`.
@@ -114,11 +118,10 @@ pub struct GroupRide {
     pub partner_waits: bool,
     pub(crate) partner_waited_since: Option<f64>,
     pub(crate) partner_rode_on: bool,
-    /// In a workout the group rides your workout with you, matching your efforts without spending their reserve.
+    /// In a group workout the field rides your workout with you, matching your efforts without spending their reserve.
     pub rides_your_workout: bool,
-    pub(crate) next_move_at: f64,
-    pub(crate) breakaway_at: f64,
-    pub(crate) breakaway_gone: bool,
+    /// Outside an event: the riders are the world's, riding their own way.
+    pub lobby: bool,
     /// The event this ride is, when it's one.
     pub run: Option<EventRun>,
     pub(crate) drawn_slots: Vec<usize>,
@@ -127,42 +130,44 @@ pub struct GroupRide {
 }
 
 impl GroupRide {
-    pub fn new(seed: u64, your_kg: f64, your_ftp: f64, at: f64, is_loop: bool, partner: Option<&PacePartner>) -> Self {
-        let mut bots = roster::roster(seed, your_kg, your_ftp, at, is_loop, partner);
-        // An open road starts where you do: nobody can wait behind its start.
-        if !is_loop {
-            if let Some(rearmost) = bots.iter().filter(|b| b.is_on_road).map(|b| b.distance).reduce(f64::min) {
-                if rearmost < 0.0 {
-                    for b in &mut bots {
-                        b.distance -= rearmost;
-                    }
-                }
-            }
-        }
+    /// You alone on the road; the riders round you come from the world (`world_riders`) or an event's field.
+    pub fn alone(seed: u64, your_kg: f64, your_ftp: f64, at: f64, is_loop: bool) -> Self {
         let you = GroupRider::new(0, "You", your_kg, your_ftp, at, YOUR_LANE, Role::You, 0.65, 0, 1.0, 0.0, None);
-        let mut riders = vec![you];
-        riders.extend(bots);
-        let partner_index = riders.iter().position(|r| r.role == Role::PacePartner);
-        let mut random = SeededRandom::new(seed ^ 0xB4EA_CA11);
-        let breakaway_at = random.double_closed(240.0, 720.0);
         Self {
-            riders,
+            riders: vec![you],
             time: 0.0,
             is_loop,
             seed,
-            partner_index,
+            partner_index: None,
             partner_waits: false,
             partner_waited_since: None,
             partner_rode_on: false,
             rides_your_workout: false,
-            next_move_at: 90.0,
-            breakaway_at,
-            breakaway_gone: false,
+            lobby: false,
             run: None,
             drawn_slots: vec![],
             focus_id: None,
             roll_out: None,
         }
+    }
+
+    /// A world rider on your road joins the ride's riders.
+    pub fn admit(&mut self, rider: GroupRider) {
+        self.riders.push(rider);
+    }
+
+    /// A world rider leaves your road; the ride's other riders keep their places.
+    pub fn dismiss(&mut self, id: i64) -> Option<GroupRider> {
+        let k = self.riders.iter().position(|r| r.id == id && id != 0)?;
+        Some(self.riders.remove(k))
+    }
+
+    pub fn rider(&self, id: i64) -> Option<&GroupRider> {
+        self.riders.iter().find(|r| r.id == id)
+    }
+
+    pub fn rider_mut(&mut self, id: i64) -> Option<&mut GroupRider> {
+        self.riders.iter_mut().find(|r| r.id == id)
     }
 
     pub fn you(&self) -> &GroupRider {
@@ -181,6 +186,11 @@ impl GroupRide {
         self.partner_index.unwrap_or(0)
     }
 
+    /// Whom `rider` holds their place round: the rider they follow when they're on the road, else the ride's anchor.
+    pub(crate) fn anchor_of<'a>(&self, rider: &GroupRider, all: &'a [GroupRider]) -> &'a GroupRider {
+        anchor_in(self.anchor_index(), rider, all)
+    }
+
     /// One step of `dt` seconds: you are where your own physics put you; the bots ride, everyone steers, and each
     /// rider's draft is worked out for the next step.
     pub fn step(&mut self, route: &Route, distance: f64, speed: f64, power: f64, dt: f64) {
@@ -192,9 +202,6 @@ impl GroupRide {
         let every_second = self.time as i64 != was as i64;
         if every_second {
             self.end_roll_out();
-            if self.run.is_none() {
-                self.come_and_go(route);
-            }
             self.re_rank(route);
             if self.run.as_ref().map(|r| r.kind) != Some(EventKind::Race) {
                 self.watch_for_you();
@@ -204,9 +211,6 @@ impl GroupRide {
         }
         if every_second && self.run.is_some() {
             self.run_event(route);
-        }
-        if every_second && self.run.is_none() && !self.rides_your_workout && self.partner_index.is_none() {
-            self.make_moves(route);
         }
         for k in 1..self.riders.len() {
             if self.riders[k].is_on_road && !self.rolls_out(k) {
@@ -234,7 +238,7 @@ impl GroupRide {
 
     fn ride(&mut self, k: usize, route: &Route, dt: f64) {
         let mut bot = self.riders[k].clone();
-        let anchor = self.riders[self.anchor_index()].clone();
+        let anchor = self.anchor_of(&bot, &self.riders).clone();
         let grade = route.smoothed_grade(bot.distance, 30.0);
         let physics = RidePhysics::new(bot.kg);
         // Riders push on uphill and ease off down, and their effort drifts over minutes.
@@ -263,7 +267,7 @@ impl GroupRide {
         if let Some(hold) = bot.hold_watts_per_kg {
             want = hold
                 * bot.kg
-                * PacePartner::shape(grade)
+                * crate::partner::shape(grade)
                 * (1.0 + 0.02 * (t * 0.05 + bot.phase).sin())
                 * (if self.partner_waits { partner::CATCH_UP_SHARE } else { 1.0 });
             // Rolling out short of a held speed (off the line), they ride up to it at their ceiling rather than creep up.
@@ -376,6 +380,7 @@ impl GroupRide {
             .map(|r| GroupStanding {
                 id: r.id,
                 name: r.name.clone(),
+                country: r.country.clone(),
                 watts_per_kg: r.watts_per_kg(),
                 gap_seconds: (r.distance - you.distance) / pace,
                 is_you: r.is_you(),
@@ -399,7 +404,6 @@ impl GroupRide {
             watts_per_kg: hold,
             gap_seconds: (partner.distance - self.you().distance) / self.you().speed.max(4.0),
             is_waiting: self.partner_waits,
-            pace: partner.partner_pace,
         })
     }
 }

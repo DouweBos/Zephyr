@@ -9,6 +9,8 @@ use sim::route::{RiderPose, Route};
 pub const LINE_CLEAR_M: f64 = 0.6;
 /// The lane shift (metres) from which a road counts as fully narrow: the stretch eases in from a main road's none.
 const NARROW_SHIFT_M: f64 = 1.2;
+/// The sim's span across under which riders' places in it fade to the drawn span's middle.
+const SPAN_OPEN_M: f64 = 0.5;
 
 /// The sim's span across (left, right) at `distance`, the drawn span it's stretched onto, and the drawn room's edges.
 fn spans(route: &Route, distance: f64) -> ((f64, f64), (f64, f64), (f64, f64)) {
@@ -30,7 +32,12 @@ pub fn drawn_across(route: &Route, distance: f64, lane: f64) -> (f64, f64) {
     let x = route.across(distance, lane);
     let ((a, b), (a2, b2), (lowest, highest)) = spans(route, distance);
     let scale = if b - a > 0.05 && b2 - a2 > 0.05 { (b2 - a2) / (b - a) } else { 1.0 };
-    ((a2 + (x - a) * scale).max(lowest).min(highest), scale)
+    let mapped = a2 + (x - a) * scale;
+    // Where the sim's span closes up (a corner cut tight) a place within it means nothing: riders ease to the drawn
+    // span's middle as it closes rather than jump from one side to the other.
+    let open = ((b - a) / SPAN_OPEN_M).clamp(0.0, 1.0);
+    let middle = (a2 + b2) / 2.0;
+    ((middle + (mapped - middle) * open).max(lowest).min(highest), scale * open)
 }
 
 /// The rider in `lane` posed as drawn: on the road's curve at their drawn place across.

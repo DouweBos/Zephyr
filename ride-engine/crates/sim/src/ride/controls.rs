@@ -1,8 +1,7 @@
-//! The rider's controls mid-ride (`ZephyrRideSession`, `+Workouts`, `+Feel`, `+Partner`, `+Event`): starting or dropping a
-//! workout, laps, pause, ERG, intensity, shifting, the pace partner and the sticky bottle. Each tells the trainer at once.
+//! The rider's controls mid-ride (`ZephyrRideSession`, `+Workouts`, `+Feel`, `+Event`): starting or dropping a
+//! workout, laps, pause, ERG, intensity, shifting and the sticky bottle. Each tells the trainer at once.
 
 use super::{Phase, RideSession, RideWorkout, WorkoutPart};
-use crate::partner::{Pace, PacePartner};
 use crate::trainer::TrainerFeel;
 use crate::workout::{ComplianceTracker, TrainerHandover, WorkoutPlayer};
 
@@ -24,7 +23,7 @@ impl RideSession {
         self.player = Some(WorkoutPlayer::new(&workout.steps, self.ftp, workout.ends_on_failure));
         self.workout_part = Some(WorkoutPart { workout, start_sec: at, end_sec: None });
         self.tracker = ComplianceTracker::new();
-        self.group.rides_your_workout = self.group.pace_partner().is_none();
+        self.group.rides_your_workout = !self.group.lobby && self.group.pace_partner().is_none();
         self.push_trainer();
     }
 
@@ -122,22 +121,6 @@ impl RideSession {
         }
         self.push_trainer();
         true
-    }
-
-    pub fn can_change_partner(&self) -> bool {
-        self.phase != Phase::Finished && !self.partner_is_session_target
-    }
-
-    pub fn change_partner(&mut self, pace: Pace) {
-        if !self.can_change_partner() {
-            return;
-        }
-        let Some(partner) = PacePartner::partners(self.ftp, self.kg).into_iter().find(|p| p.pace == pace) else {
-            return;
-        };
-        self.group.change_partner(&partner);
-        self.partner = self.group.partner_status();
-        self.standings = self.group.standings(8);
     }
 
     /// Takes the sticky bottle back to a group ride's tail, when it's ready.

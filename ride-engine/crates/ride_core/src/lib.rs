@@ -9,6 +9,7 @@ mod resolution;
 #[cfg(not(target_arch = "wasm32"))]
 mod still;
 pub mod route_json;
+pub mod world_riders;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod world_source;
 #[cfg(not(target_arch = "wasm32"))]

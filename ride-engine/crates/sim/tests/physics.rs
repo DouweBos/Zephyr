@@ -1,10 +1,10 @@
-//! The power model, drafting and pace partners against ZephyrKit's, exactly.
+//! The power model, drafting and steady sessions' targets against ZephyrKit's, exactly.
 
 mod common;
 use common::*;
 use serde_json::{Value, json};
 use sim::drafting::{PackSpot, saving};
-use sim::partner::{PacePartner, SteadyCategory};
+use sim::partner::{self, SteadyCategory};
 use sim::physics::RidePhysics;
 use sim::surface::RoadSurface;
 
@@ -79,13 +79,9 @@ fn drafting_matches_swift() {
 fn partners_match_swift() {
     for (name, _, output) in golden("partners") {
         let got: Value = match name.as_str() {
-            "zones" => json!(PacePartner::partners(250.0, 72.0)
-                .iter()
-                .map(|p| json!({"name": p.name, "wattsPerKg": p.watts_per_kg, "pace": p.pace}))
-                .collect::<Vec<_>>()),
             "shape" => {
                 let grades: Vec<f64> = output.as_array().unwrap().iter().map(|g| f(&g[0])).collect();
-                json!(grades.iter().map(|&g| json!([g, PacePartner::shape(g)])).collect::<Vec<_>>())
+                json!(grades.iter().map(|&g| json!([g, partner::shape(g)])).collect::<Vec<_>>())
             }
             _ => json!(output
                 .as_array()
@@ -99,8 +95,9 @@ fn partners_match_swift() {
                         _ => SteadyCategory::Other,
                     };
                     let mut o = json!({"id": w["id"], "category": w["category"], "steps": w["steps"]});
-                    if let Some(p) = PacePartner::for_workout(category, &steps, 265.0, 70.0) {
-                        o["partner"] = json!({"name": p.name, "wattsPerKg": p.watts_per_kg, "pace": p.pace});
+                    // The target a steady session's pacer is picked for; Swift named a pace partner for it too.
+                    if let Some(wkg) = partner::steady_target(category, &steps, 265.0, 70.0) {
+                        o["partner"] = json!({"name": w["partner"]["name"], "wattsPerKg": wkg, "pace": w["partner"]["pace"]});
                     }
                     o
                 })

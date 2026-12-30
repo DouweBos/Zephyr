@@ -2,7 +2,6 @@
 
 use crate::drafting::PackSpot;
 use crate::events::RaceCategory;
-use crate::partner::Pace;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -47,7 +46,10 @@ pub struct GroupRider {
     pub hold_watts_per_kg: Option<f64>,
     /// A speed held instead, with `hold_watts_per_kg` its ceiling: a race's neutral roll-out.
     pub hold_speed: Option<f64>,
-    pub partner_pace: Option<Pace>,
+    /// The rider they follow: a pacer or a world rider they've joined.
+    pub leader: Option<i64>,
+    /// Two letters, for a world rider.
+    pub country: Option<String>,
     pub pace: f64,
     pub rank: i64,
     pub reaction: f64,
@@ -59,15 +61,13 @@ pub struct GroupRider {
     pub passing_id: Option<i64>,
     pub passing_lane: f64,
     pub lane_speed: f64,
-    pub joins_after: Option<f64>,
-    pub leaves_after: Option<f64>,
     pub sits_up: bool,
     pub category: Option<RaceCategory>,
 }
 
 impl GroupRider {
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new(
+    pub fn new(
         id: i64,
         name: &str,
         kg: f64,
@@ -97,7 +97,8 @@ impl GroupRider {
             reserve: super::RESERVE_J,
             hold_watts_per_kg,
             hold_speed: None,
-            partner_pace: None,
+            leader: None,
+            country: None,
             pace,
             rank,
             reaction,
@@ -109,8 +110,6 @@ impl GroupRider {
             passing_id: None,
             passing_lane: 0.0,
             lane_speed: 0.0,
-            joins_after: None,
-            leaves_after: None,
             sits_up: false,
             category: None,
         }
@@ -156,6 +155,8 @@ impl GroupRider {
 pub struct GroupStanding {
     pub id: i64,
     pub name: String,
+    #[serde(default)]
+    pub country: Option<String>,
     pub watts_per_kg: f64,
     pub gap_seconds: f64,
     pub is_you: bool,

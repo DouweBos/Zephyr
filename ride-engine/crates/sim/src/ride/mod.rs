@@ -3,11 +3,15 @@
 //! in as arguments and trainer writes go out as commands, so the host owns the clock, the sensors and the device.
 
 mod controls;
+mod drawn;
 mod finish;
+pub use drawn::DrawnRider;
 
 use crate::events::RideEvent;
 use crate::group::{GroupRide, GroupStanding};
-use crate::partner::{PacePartner, PacePartnerStatus};
+use crate::partner::PacePartnerStatus;
+use crate::world_riders::{PacerGroupStatus, WorldEvent, WorldRiders};
+use std::sync::Arc;
 use crate::physics::RidePhysics;
 use crate::route::Route;
 use crate::segments::{LivePass, SegmentTimer, TimedRider};
@@ -69,7 +73,10 @@ pub struct RideSetup {
     pub threshold_hr: f64,
     pub day: i64,
     pub workout: Option<RideWorkout>,
-    pub partner: Option<PacePartner>,
+    /// The pacer whose group the ride starts in (a steady session's rides the road with ERG off).
+    pub pacer: Option<i64>,
+    /// Seconds into the local day the ride opens at: where the world's riders are.
+    pub second_of_day: f64,
     /// An event and, for a group workout, its template's (indoor minutes, intensity factor).
     pub event: Option<(RideEvent, Option<(i64, f64)>)>,
     pub event_session_id: Option<String>,
@@ -89,8 +96,15 @@ pub struct RideSession {
     pub group: GroupRide,
     pub standings: Vec<GroupStanding>,
     pub draft: f64,
+    /// An event's group ride leader.
     pub partner: Option<PacePartnerStatus>,
-    pub partner_is_session_target: bool,
+    /// The world's riders round you, outside an event, once the world's routes are in (`populate`).
+    pub world: Option<WorldRiders>,
+    pub pacer: Option<i64>,
+    pub pacer_group: Option<PacerGroupStatus>,
+    pub world_events: Vec<WorldEvent>,
+    pub second_of_day: f64,
+    pub day: i64,
     pub player: Option<WorkoutPlayer>,
     pub workout_part: Option<WorkoutPart>,
     pub recorder: RideRecorder,
@@ -132,19 +146,22 @@ pub fn seed(id: &str, day: i64) -> u64 {
 
 impl RideSession {
     pub fn new(setup: RideSetup) -> Self {
-        let RideSetup { route, start_m, ftp, kg, threshold_hr, day, workout, partner, event, event_session_id, feel } =
+        let RideSetup { route, start_m, ftp, kg, threshold_hr, day, workout, pacer, second_of_day, event, event_session_id, feel } =
             setup;
-        // The group lines up where it has room; an open road's event starts where its pen and line stand.
-        let start_m = if event.is_some() && !route.is_loop { start_m } else { crate::group::open_start(&route, start_m) };
+        // An event's group lines up where it has room; an open road's starts where its pen and line stand.
+        let start_m = if event.is_some() && route.is_loop { crate::group::open_start(&route, start_m) } else { start_m };
         let mut group = match &event {
             Some((e, w)) => GroupRide::for_event(e, &route, *w, kg, ftp, start_m, seed(&e.id, day)),
-            None => GroupRide::new(seed(&route.id, day), kg, ftp, start_m, route.is_loop, partner.as_ref()),
+            None => GroupRide::alone(seed(&route.id, day), kg, ftp, start_m, route.is_loop),
         };
-        // On a pace partner the workout is ridden on their wheel over the road (SIM), not held in ERG.
-        group.rides_your_workout = workout.is_some() && partner.is_none();
-        group.line_up(&route);
+        let pacer = pacer.filter(|_| event.is_none());
+        group.lobby = event.is_none();
+        if event.is_some() {
+            group.line_up(&route);
+        }
         let mut player = workout.as_ref().map(|w| WorkoutPlayer::new(&w.steps, ftp, w.ends_on_failure));
-        if partner.is_some() {
+        // In a pacer's group the workout is ridden over the road (SIM), not held in ERG.
+        if pacer.is_some() {
             if let Some(p) = player.as_mut() {
                 p.toggle_erg();
             }
@@ -164,7 +181,12 @@ impl RideSession {
             standings,
             draft: 0.0,
             partner: partner_status,
-            partner_is_session_target: partner.as_ref().is_some_and(|p| p.is_workout_target),
+            world: None,
+            pacer,
+            pacer_group: None,
+            world_events: vec![],
+            second_of_day,
+            day,
             player,
             workout_part: workout.map(|w| WorkoutPart { workout: w, start_sec: 0, end_sec: None }),
             recorder: RideRecorder::default(),
@@ -196,6 +218,33 @@ impl RideSession {
             commands: vec![],
             route,
         }
+    }
+
+    /// The world's riders round you on `routes` (the world's, `world_riders::ROUTES`), before the ride starts: a ride
+    /// with a pacer starts at the back of their group where they are right then, at their speed.
+    pub fn populate(&mut self, routes: Arc<Vec<Route>>) {
+        if self.event.is_some() || self.world.is_some() || routes.is_empty() {
+            return;
+        }
+        let mut world = WorldRiders::new(routes, self.day, self.second_of_day, &self.route, self.distance);
+        world.quiet = self.workout_part.is_some() && self.pacer.is_none();
+        if let Some((d, speed)) = self.pacer.and_then(|p| world.start_with(p, &self.route)) {
+            self.distance = d;
+            self.start_distance = d;
+            self.speed = speed;
+            self.group.riders[0].distance = d;
+            self.group.riders[0].speed = speed;
+        }
+        world.second(&mut self.group, &self.route, self.distance, self.speed);
+        self.pacer_group = world.group.clone();
+        world.take_events();
+        self.standings = self.group.standings(8);
+        self.world = Some(world);
+    }
+
+    /// What the world said since the last call: joins and leaves of your group, thumbs-ups.
+    pub fn take_world_events(&mut self) -> Vec<WorldEvent> {
+        std::mem::take(&mut self.world_events)
     }
 
     /// The trainer writes decided since the last call, in order.
@@ -251,6 +300,9 @@ impl RideSession {
         let mut physics = self.physics;
         physics.roll(self.surface());
         self.group.step(&self.route, self.distance, self.speed, power, dt);
+        if let Some(world) = self.world.as_mut() {
+            world.step(dt, &self.group);
+        }
         let grade = self.route.grade(self.distance);
         // The sticky bottle moves you, never your power or the trainer.
         self.speed = self.group.towed(physics.advance(self.speed, power, grade, self.group.you().draft, dt));
@@ -308,6 +360,12 @@ impl RideSession {
             if self.draft_ticks > 0 { self.draft_sum / self.draft_ticks as f64 } else { self.group.you().draft };
         self.draft_sum = 0.0;
         self.draft_ticks = 0;
+        if let Some(world) = self.world.as_mut() {
+            world.quiet = self.workout_part.as_ref().is_some_and(|p| p.end_sec.is_none()) && self.pacer.is_none();
+            world.second(&mut self.group, &self.route, self.distance, self.speed);
+            self.pacer_group = world.group.clone();
+            self.world_events.extend(world.take_events());
+        }
         self.standings = self.group.standings(8);
         self.partner = self.group.partner_status();
         self.live_segment = self.segments.live(self.distance);

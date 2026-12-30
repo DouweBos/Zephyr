@@ -64,7 +64,14 @@ impl GroupRide {
                 self.riders[k].lane = open.1.min(open.0.max(self.riders[k].lane));
             }
         }
-        self.keep_wheels_apart(route);
+        // Riders squeezed into one line can be pushed onto a wheel already passed, so it runs until nobody moves.
+        for _ in 0..6 {
+            let before: Vec<f64> = self.riders.iter().map(|r| r.distance).collect();
+            self.keep_wheels_apart(route);
+            if self.riders.iter().zip(&before).all(|(r, d)| r.distance == *d) {
+                break;
+            }
+        }
     }
 
     /// No two bikes overlap as drawn: behind you each rider drops back off whoever they'd touch, and since you can't

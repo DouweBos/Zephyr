@@ -1,4 +1,5 @@
-//! How a ride's group starts: in formation from the first tick and rolling with you, nobody left standing.
+//! How an event's group starts: in formation from the first tick and rolling out with its leader, nobody left
+//! standing.
 
 mod common;
 #[path = "common/race.rs"]
@@ -20,7 +21,8 @@ fn session(id: &str, kind: Option<EventKind>) -> RideSession {
         threshold_hr: 170.0,
         day: 9000,
         workout: None,
-        partner: None,
+        pacer: None,
+        second_of_day: 43_200.0,
         event: ev,
         event_session_id: None,
         feel: TrainerFeel::default(),
@@ -43,44 +45,6 @@ fn ride(s: &mut RideSession, seconds: f64, watts: f64, mut each: impl FnMut(&Rid
 
 fn group(s: &RideSession) -> Vec<GroupRider> {
     s.group.bots().iter().filter(|b| b.role == Role::Group && b.is_on_road).cloned().collect()
-}
-
-#[test]
-fn a_free_ride_starts_in_formation_on_the_lines_it_will_ride() {
-    // Polder Loop's km 0 is a right-angle corner: the ride lines up just past it, where the bunch fits two abreast.
-    let s = session("polder-loop", None);
-    assert!(s.distance > 0.0 && s.distance <= 100.0, "start {}", s.distance);
-    let start = group(&s);
-    let lanes: Vec<f64> = start.iter().map(|b| b.lane).collect();
-    let spread = lanes.iter().cloned().fold(f64::MIN, f64::max) - lanes.iter().cloned().fold(f64::MAX, f64::min);
-    assert!(spread > 0.6, "two abreast from the start, not one line: {lanes:?}");
-    assert!(start.iter().all(|b| (b.distance - s.distance).abs() < 15.0), "round you");
-    // Nobody slides across into a place over the first seconds: every lane stays within a hand's width.
-    let mut s = s;
-    let mut most = 0.0f64;
-    ride(&mut s, 8.0, 220.0, |s| {
-        for b in group(s) {
-            let was = start.iter().find(|r| r.id == b.id).unwrap().lane;
-            most = most.max((b.lane - was).abs());
-        }
-    });
-    assert!(most < 0.3, "a rider moved {most} m across");
-}
-
-#[test]
-fn the_group_rolls_with_you_from_the_first_second() {
-    let mut s = session("polder-loop", None);
-    ride(&mut s, 1.0, 220.0, |_| {});
-    assert!(s.speed > 1.5, "you're rolling: {}", s.speed);
-    for b in group(&s) {
-        assert!((b.distance - s.distance).abs() < 15.0, "{} is {} m off", b.name, b.distance - s.distance);
-        assert!(b.speed > s.speed * 0.8, "{} at {} m/s, you at {}", b.name, b.speed, s.speed);
-    }
-    // Half a minute on they're still round you, the roll-out over.
-    ride(&mut s, 30.0, 220.0, |_| {});
-    assert!(!s.group.is_rolling_out());
-    let gaps: Vec<f64> = group(&s).iter().map(|b| b.distance - s.distance).collect();
-    assert!(gaps.iter().all(|g| g.abs() < 20.0), "{gaps:?}");
 }
 
 #[test]

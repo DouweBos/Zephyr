@@ -16,6 +16,28 @@ fn route() -> Route {
     Route::new("ring", "Ring", RouteStyle::default(), &samples, true)
 }
 
+/// A pacer's group come up round you, as the world's riders on your road ride in the ride's group: the pacer just
+/// ahead at 3 W/kg and nine followers in formation behind them.
+fn with_a_group(ride: &mut LiveRide) {
+    use sim::group::{band, place, GroupRider, Role};
+    let route = ride.session.route.clone();
+    let at = ride.session.distance;
+    let lead_d = at + 12.0;
+    let b = band(&route, lead_d, 10.0);
+    let group = &mut ride.session.group;
+    let mut pacer = GroupRider::new(900, "Marit Dahl", 72.0, 288.0, lead_d, b.right, Role::PacePartner, 0.72, 0, 0.8, 1.3, Some(3.0));
+    // Riding already, as they are when they come up the road.
+    pacer.speed = 9.0;
+    group.admit(pacer);
+    for k in 0..9i64 {
+        let (d, lane) = place(-(k + 1), b, lead_d, 1.0);
+        let mut f = GroupRider::new(1000 + k, &format!("Rider {k}"), 70.0, 280.0, d, lane, Role::Group, 0.65, -(k + 1), 0.4 + 0.08 * k as f64, k as f64, None);
+        f.leader = Some(900);
+        f.speed = 9.0;
+        group.admit(f);
+    }
+}
+
 fn flat(_: f32, _: f32) -> f32 {
     f32::NEG_INFINITY
 }
@@ -110,7 +132,9 @@ fn drawn_across(ride: &LiveRide, frame: &zwl::Frame, k: usize) -> f64 {
 #[test]
 fn the_group_is_drawn_in_formation_from_the_first_frame_and_never_slides_into_it() {
     let mut ride = LiveRide::new(route(), RideOptions { start_m: 600.0, ..Default::default() }, &[1.0; 16]);
-    ride.manual = Some((220.0, 88.0));
+    with_a_group(&mut ride);
+    // Easier than the pacer, so you never ride into the back of them.
+    ride.manual = Some((150.0, 88.0));
     let first = ride.frame(1.0 / 60.0, &flat);
     let group: Vec<usize> = (1..first.riders.len())
         .filter(|&k| ride.session.group.drawn().get(k - 1).is_some_and(|b| b.is_on_road && b.role == sim::group::Role::Group))
@@ -124,7 +148,7 @@ fn the_group_is_drawn_in_formation_from_the_first_frame_and_never_slides_into_it
     }
     let spread = start.iter().cloned().fold(f64::MIN, f64::max) - start.iter().cloned().fold(f64::MAX, f64::min);
     assert!(spread > 0.6, "{start:?}");
-    // Over the first five seconds nobody is drawn sliding across, and everyone rolls with you.
+    // Over the first five seconds nobody is drawn sliding across, and everyone rolls on with the pacer.
     for _ in 0..300 {
         ride.tick(1.0 / 60.0);
         let frame = ride.frame(1.0 / 60.0, &flat);
@@ -132,15 +156,16 @@ fn the_group_is_drawn_in_formation_from_the_first_frame_and_never_slides_into_it
             assert!((drawn_across(&ride, &frame, k) - x).abs() < 0.3, "rider {k} slid across");
         }
     }
-    let you = ride.session.distance;
+    let pacer = ride.session.group.rider(900).unwrap().clone();
     for b in ride.session.group.drawn().iter().filter(|b| b.is_on_road && b.role == sim::group::Role::Group) {
-        assert!((b.distance - you).abs() < 15.0 && b.speed > ride.session.speed * 0.8, "{} left behind", b.name);
+        assert!((b.distance - pacer.distance).abs() < 15.0 && b.speed > pacer.speed * 0.8, "{} left behind", b.name);
     }
 }
 
 #[test]
 fn a_riders_moves_across_the_road_are_drawn_smoothly_between_ticks() {
     let mut ride = LiveRide::new(route(), RideOptions { start_m: 600.0, ..Default::default() }, &[1.0; 16]);
+    with_a_group(&mut ride);
     ride.manual = Some((230.0, 88.0));
     let dt = 1.0 / 144.0;
     let mut last: Vec<Option<(i64, f64)>> = vec![None; 16];
@@ -165,4 +190,68 @@ fn a_riders_moves_across_the_road_are_drawn_smoothly_between_ticks() {
     // Lanes change at most 1.2 m/s: about 8 mm a frame at 144 Hz, where a 20 Hz step would be 60 mm.
     assert!(moved > 1.0, "the group moved across {moved} m in all");
     assert!(worst < 0.02, "a rider stepped {worst} m across in one frame");
+}
+
+
+/// The world's riders on their own routes, built from the repository's Aeolia.
+fn world_routes() -> std::sync::Arc<Vec<Route>> {
+    use std::sync::{Arc, OnceLock};
+    static ALL: OnceLock<Arc<Vec<Route>>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let map = super::camera_tests::aeolia();
+        Arc::new(sim::world_riders::ROUTES.iter().filter_map(|id| world::route_library::by_id(map, id)).collect())
+    })
+    .clone()
+}
+
+/// Riders come into view far off (never popping in near you), and glide from frame to frame, through a move
+/// between your road and their own too; a sharp corner's sweep (a junction cut to a point) stays under a pop's size.
+#[test]
+fn world_riders_come_into_view_far_off() {
+    let routes = world_routes();
+    let route = routes.iter().find(|r| r.id == "polder-loop").unwrap().clone();
+    let slots = sim::world_riders::DRAWN;
+    let options = RideOptions { start_m: 400.0, day: 9500, ..Default::default() };
+    let mut ride = LiveRide::new(route, options, &vec![1.0; slots + 1]);
+    ride.session.second_of_day = 18.5 * 3600.0;
+    ride.session.populate(routes);
+    ride.manual = Some((190.0, 88.0));
+    let dt = 1.0 / 30.0;
+    let mut last: Vec<Option<(i64, i64, Vec3)>> = vec![None; slots + 1];
+    let (mut seen, mut switches, mut nearest_new, mut worst_switch, mut worst_jump) = (0, 0, f32::INFINITY, 0.0f32, 0.0f32);
+    for frame_k in 0..(30 * 60 * 12) {
+        ride.tick(dt);
+        let frame = ride.frame(dt as f32, &flat);
+        let you = Vec3::from(frame.riders[0].pieces[0].origin);
+        let drawn = ride.session.drawn();
+        for k in 1..=slots {
+            let Some(d) = drawn[k - 1] else {
+                last[k] = None;
+                continue;
+            };
+            let at = Vec3::from(frame.riders[k].pieces[0].origin);
+            match last[k] {
+                Some((id, key, was)) if id == d.id => {
+                    let jump = at.distance(was) - d.speed as f32 * dt as f32;
+                    worst_jump = worst_jump.max(jump);
+                    if key != d.key {
+                        switches += 1;
+                        worst_switch = worst_switch.max(jump);
+                    }
+                }
+                _ if frame_k > 0 => {
+                    seen += 1;
+                    nearest_new = nearest_new.min(at.distance(you));
+                }
+                _ => {}
+            }
+            last[k] = Some((d.id, d.key, at));
+        }
+    }
+    eprintln!("{seen} came into view, the nearest {nearest_new} m off; {switches} switches, worst {worst_switch} m; worst jump {worst_jump} m");
+    assert!(seen >= 3, "only {seen} riders came into view");
+    assert!(nearest_new > 450.0, "a rider came into view {nearest_new} m off");
+    assert!(switches > 0, "nobody moved between your road and their own");
+    assert!(worst_switch < 0.6, "a rider moving between your road and their own jumped {worst_switch} m");
+    assert!(worst_jump < 1.5, "a drawn rider jumped {worst_jump} m in a frame");
 }

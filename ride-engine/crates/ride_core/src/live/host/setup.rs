@@ -1,10 +1,9 @@
-//! What a ride starts from, as the app sends it: the route as data, who rides, the workout's expanded steps, a pace
-//! partner, an event, the trainer feel, the landmarks a scenic still can frame and a checkpoint to resume.
+//! What a ride starts from, as the app sends it: the route as data, who rides, the workout's expanded steps, the
+//! pacer to start with, the time of day, an event, the trainer feel, the landmarks a scenic still can frame and a checkpoint to resume.
 
 use serde::Deserialize;
 use serde_json::Value;
 use sim::events::{EventKind, Finish, RideEvent};
-use sim::partner::{Pace, PacePartner};
 use sim::ride::{RideSetup, RideWorkout};
 use sim::trainer::TrainerFeel;
 use sim::workout::WorkoutStep;
@@ -41,21 +40,6 @@ impl WorkoutJson {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PartnerJson {
-    pub pace: Pace,
-    pub watts_per_kg: f64,
-    #[serde(default)]
-    pub is_workout_target: bool,
-}
-
-impl PartnerJson {
-    pub fn partner(&self) -> PacePartner {
-        PacePartner { is_workout_target: self.is_workout_target, ..PacePartner::new(self.pace, self.watts_per_kg) }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Setup {
     /// ride_core's route format (`route_json`), as the app's route encodes.
     pub route: Value,
@@ -69,8 +53,15 @@ pub struct Setup {
     pub day: i64,
     #[serde(default)]
     pub workout: Option<WorkoutJson>,
+    /// The pacer whose group you start in (`world_riders::PACERS`' ids); the route must be theirs.
     #[serde(default)]
-    pub partner: Option<PartnerJson>,
+    pub pacer: Option<i64>,
+    /// Seconds since midnight UTC, which places the world's riders; the wall clock's when absent.
+    #[serde(default)]
+    pub second_of_day: Option<f64>,
+    /// The world's riders ride round you (`world_riders::routes`), in any ride but an event's.
+    #[serde(default)]
+    pub world_riders: bool,
     #[serde(default)]
     pub event: Option<Value>,
     /// A group workout's template: indoor minutes and intensity factor.
@@ -134,10 +125,20 @@ impl Setup {
             threshold_hr: self.threshold_hr,
             day: self.day,
             workout: self.workout.as_ref().map(WorkoutJson::ride_workout),
-            partner: self.partner.as_ref().map(PartnerJson::partner),
+            pacer: self.pacer,
+            second_of_day: self.second_of_day.unwrap_or_else(now_second_of_day),
             event: event.map(|e| (e, self.event_workout)),
             event_session_id: self.event_session_id.clone(),
             feel: self.feel.unwrap_or_default(),
         })
     }
+}
+
+/// Seconds since midnight UTC by the wall clock (noon where there's none).
+fn now_second_of_day() -> f64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(d) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        return d.as_secs_f64() % 86_400.0;
+    }
+    43_200.0
 }

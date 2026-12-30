@@ -1,7 +1,6 @@
 //! What an event is expected to cost a rider (ZephyrKit `Events/EventLoad.swift`).
 
 use super::{EventKind, RideEvent};
-use crate::partner::PacePartner;
 use crate::physics::RidePhysics;
 use crate::route::Route;
 
@@ -63,7 +62,7 @@ pub fn estimate(event: &RideEvent, route: &Route, workout: Option<(i64, f64)>, f
         EventKind::GroupWorkout => workout.map(|(minutes, intensity_factor)| EventLoad { minutes, intensity_factor }),
         EventKind::GroupRide => {
             let leader = event.leader_watts_per_kg().unwrap_or(2.0);
-            let seconds = RidePhysics::new(PacePartner::KG).estimated_seconds(route, leader * PacePartner::KG) * event.laps as f64;
+            let seconds = RidePhysics::new(crate::partner::KG).estimated_seconds(route, leader * crate::partner::KG) * event.laps as f64;
             Some(EventLoad { minutes: (seconds / 60.0).round() as i64, intensity_factor: 1.2f64.min(leader * kg / ftp) })
         }
         EventKind::Race => {

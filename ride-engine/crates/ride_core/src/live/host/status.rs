@@ -2,7 +2,6 @@
 //! event and race watch; and the finished ride's summary in the shape the apps save.
 
 use serde_json::{json, Value};
-use sim::partner::PacePartner;
 use sim::ride::{Phase, RideSummary};
 use sim::workout::{ErgStatus, WorkoutCompliance, WorkoutPlayer};
 
@@ -87,12 +86,14 @@ impl RideHost {
         let live = s.live_segment.as_ref().map(|l| {
             json!({ "segment": l.segment, "elapsed": l.elapsed, "metresToGo": l.metres_to_go, "fraction": l.fraction, "field": l.field })
         });
-        let drawn: Vec<Value> = group.drawn().iter().map(|b| json!({ "id": b.id, "name": b.name, "wattsPerKg": b.watts_per_kg() })).collect();
-        // The pace partner's place among the riders drawn (you are 0), to dress them in their pace's kit.
-        let partner_rider = group.drawn().iter().position(|b| b.partner_pace.is_some()).map(|k| json!({ "index": k + 1, "pace": group.drawn()[k].partner_pace }));
+        // Slot by slot as the worlds draw them (you are 0, so slot k is rider k + 1); null where a slot is empty.
+        let drawn: Vec<Value> = s
+            .drawn()
+            .iter()
+            .map(|d| d.map_or(Value::Null, |d| json!({ "id": d.id, "name": d.name, "country": d.country, "wattsPerKg": d.watts_per_kg, "inGroup": d.in_group })))
+            .collect();
         let rival_ids = group.rival_ids();
         let rival_distances: Vec<f64> = group.riders.iter().filter(|r| rival_ids.contains(&r.id) && r.is_on_road).map(|r| r.distance).collect();
-        let partners: Vec<PacePartner> = PacePartner::partners(s.ftp, s.kg);
         json!({
             "phase": phase(s.phase),
             "isPaused": s.is_paused,
@@ -110,9 +111,10 @@ impl RideHost {
             "scriptSecond": self.script_second(),
             "standings": s.standings,
             "partner": s.partner,
-            "partnerIsSessionTarget": s.partner_is_session_target,
-            "canChangePartner": s.can_change_partner(),
-            "partners": partners,
+            "pacer": s.pacer,
+            "pacerGroup": s.pacer_group,
+            "ridingOnAeolia": s.world.as_ref().map(|w| w.riding()),
+            "groupTimes": group_times(s),
             "player": s.player.as_ref().map(player),
             "intervalAverage": s.player.as_ref().and_then(|p| p.current_index()).and_then(|i| s.tracker.average_watts(i as i64)),
             "workoutPart": s.workout_part.as_ref().map(|p| json!({ "id": p.workout.id, "name": p.workout.name, "sessionID": p.workout.session_id, "startSec": p.start_sec, "endSec": p.end_sec })),
@@ -141,7 +143,6 @@ impl RideHost {
             "rivalPicks": group.rival_picks(8),
             "rivalDistances": rival_distances,
             "riders": drawn,
-            "partnerRider": partner_rider,
             "course": group.run.as_ref().map(|run| {
                 let layout = sim::events::layout::EventCourseLayout::new(run, &s.route, group.riders.len() as i64);
                 let arch = |a: sim::events::layout::Arch| match a {
@@ -183,5 +184,12 @@ pub fn summary(s: RideSummary) -> Value {
         "compliance": s.compliance.as_ref().map(compliance),
         "segmentEfforts": s.segment_efforts,
         "eventResult": s.event_result,
+        "groupTimes": group_times(&host.session),
     })
+}
+
+/// The time ridden in each pacer's group, a minute or more, most first.
+fn group_times(s: &sim::ride::RideSession) -> Value {
+    let times = s.world.as_ref().map(|w| w.time_in_groups()).unwrap_or_default();
+    Value::Array(times.into_iter().map(|(name, seconds)| json!({ "pacer": name, "seconds": seconds })).collect())
 }

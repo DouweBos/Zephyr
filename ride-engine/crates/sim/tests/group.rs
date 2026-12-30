@@ -5,7 +5,6 @@ mod common;
 use common::*;
 use serde_json::{Value, json};
 use sim::group::{GroupRide, Move};
-use sim::partner::{Pace, PacePartner};
 use sim::physics::RidePhysics;
 use sim::race_watch::{RaceWatch, RaceWatchStatus, WatchTarget};
 use sim::segments::{SegmentTimer, TimedRider};
@@ -53,19 +52,10 @@ fn run(input: &Value) -> Value {
     let script: Vec<Vec<f64>> = input["script"].as_array().unwrap().iter().map(fs).collect();
     let actions: Vec<(i64, String)> =
         input["actions"].as_array().unwrap().iter().map(|a| (a[0].as_i64().unwrap(), a[1].as_str().unwrap().to_string())).collect();
-    let partner = input.get("partner").map(|p| {
-        let pace = serde_json::from_value::<Pace>(p["pace"].clone()).unwrap();
-        PacePartner::new(pace, f(&p["wattsPerKg"]))
-    });
+    // The group drawn round you (the frozen non-event cases) is gone: every case left is an event.
     let ev = input.get("event").map(event);
     let workout = input.get("workout").map(|w| (f(&w[0]) as i64, f(&w[1])));
-    let mut group = match &ev {
-        Some(e) => GroupRide::for_event(e, &route, workout, kg, ftp, start, seed),
-        None => GroupRide::new(seed, kg, ftp, start, route.is_loop, partner.as_ref()),
-    };
-    if ev.is_none() {
-        group.rides_your_workout = input["ridesYourWorkout"].as_bool().unwrap();
-    }
+    let mut group = GroupRide::for_event(ev.as_ref().expect("an event"), &route, workout, kg, ftp, start, seed);
     let mut segments = SegmentTimer::new();
     let mut watch: Option<RaceWatch> = None;
     let (mut distance, mut speed) = (start, 0.0);
@@ -101,11 +91,6 @@ fn run(input: &Value) -> Value {
                 "bottle" => taps.push(json!([second, group.take_bottle()])),
                 "leave" => group.leave_event(),
                 "rival" => group.toggle_rival(parts[1].parse().unwrap()),
-                "partner" => {
-                    let pace = serde_json::from_value::<Pace>(json!(parts[1])).unwrap();
-                    let p = PacePartner::partners(ftp, kg).into_iter().find(|p| p.pace == pace).unwrap();
-                    group.change_partner(&p);
-                }
                 "rejoin" => {
                     let time = group.time;
                     group.rejoin(distance, time);

@@ -1,10 +1,10 @@
 //! Whole rides through `sim::ride::RideSession` against ZephyrKit's (the Swift side is `SimRideHarness.swift`, the app's
 //! `ZephyrRideSession` loop): every trainer command each second, the ride's state, the saved activity and its FIT bytes.
+//! Re-recorded from the engine on 2026-12-30: rides start alone (no bunch round you) and races roll out of the pen.
 
 mod common;
 use common::*;
 use serde_json::{Value, json};
-use sim::partner::{Pace, PacePartner};
 use sim::ride::{RideSession, RideSetup, RideWorkout};
 use sim::surface::RoadSurface;
 use sim::trainer::TrainerFeel;
@@ -70,7 +70,6 @@ fn act(ride: &mut RideSession, action: &str, later: &Option<RideWorkout>) {
             feel.difficulty = arg.unwrap().parse().unwrap();
             ride.set_feel(feel);
         }
-        "partner" => ride.change_partner(serde_json::from_value::<Pace>(json!(arg.unwrap())).unwrap()),
         "bottle" => {
             ride.take_bottle();
         }
@@ -81,10 +80,6 @@ fn act(ride: &mut RideSession, action: &str, later: &Option<RideWorkout>) {
 }
 
 fn run(input: &Value) -> Value {
-    let partner = input.get("partner").map(|p| PacePartner {
-        is_workout_target: p["isWorkoutTarget"].as_bool().unwrap(),
-        ..PacePartner::new(serde_json::from_value(p["pace"].clone()).unwrap(), f(&p["wattsPerKg"]))
-    });
     let later = workout(input.get("later").unwrap_or(&Value::Null));
     let mut ride = RideSession::new(RideSetup {
         route: golden_route(input["route"].as_str().unwrap()),
@@ -94,7 +89,8 @@ fn run(input: &Value) -> Value {
         threshold_hr: f(&input["thresholdHR"]),
         day: input["day"].as_i64().unwrap(),
         workout: workout(input.get("workout").unwrap_or(&Value::Null)),
-        partner,
+        pacer: None,
+        second_of_day: 43_200.0,
         event: input.get("event").map(|e| (event(e), None)),
         event_session_id: input.get("eventSessionID").and_then(|s| s.as_str()).map(Into::into),
         feel: serde_json::from_value::<TrainerFeel>(input["feel"].clone()).unwrap(),
