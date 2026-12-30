@@ -1,0 +1,5 @@
+{
+  "name": "Bollard",
+  "replaces": "bollard-0",
+  "foundation": 0.2
+}

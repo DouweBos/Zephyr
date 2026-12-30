@@ -20,15 +20,18 @@ pub enum SceneryKind {
     HarbourProp, HarbourLight,
     /// A boat lane's stretch through a tile and a haunt of birds, for the life to animate, not models.
     SeaLane, Birds,
+    /// The road pieces' fixed parts (`pieces::parts`).
+    KerbStone, GatewayPost, Bollard, NameSign,
 }
 
 /// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
-pub const KIND_NAMES: [&str; 55] = [
+pub const KIND_NAMES: [&str; 59] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
+    "kerbStone", "gatewayPost", "bollard", "nameSign",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]

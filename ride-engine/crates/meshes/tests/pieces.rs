@@ -1,0 +1,151 @@
+//! The road's pieces (spec `island-level.md`, Pieces): junctions joined by patches with rounded kerbs and no ribbon
+//! (so no edge line) across their mouths, road changes tapering over 8 to 15 m with no step in width or kerb.
+
+mod common;
+
+use common::*;
+use meshes::mesh::WorldMesh;
+use meshes::pieces::junction::{inside, Built};
+use meshes::pieces::{self, change, junction, junction_mesh, ChangeKind, JunctionKind, RoadPieces};
+use meshes::road_mesh;
+use meshes::tiles;
+
+fn distance_to_outline(outline: &[(f64, f64)], p: (f64, f64)) -> f64 {
+    let n = outline.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (outline[i], outline[(i + 1) % n]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+            (a.0 + dx * t - p.0).hypot(a.1 + dy * t - p.1)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+fn built() -> Vec<Built> {
+    pieces::built(world()).to_vec()
+}
+
+#[test]
+fn every_junction_type_is_picked_somewhere_and_can_be_named() {
+    let w = world();
+    let kinds: std::collections::BTreeSet<String> = pieces::junctions(w).iter().map(|p| format!("{:?}", p.kind)).collect();
+    for k in ["T", "Crossroads", "YFork", "ShallowMerge", "MiniRoundabout", "TownSquare"] {
+        assert!(kinds.contains(k), "no {k} picked: {kinds:?}");
+    }
+    let named = junction::pick(w, "dyke-gate", Some(JunctionKind::MiniRoundabout)).unwrap();
+    assert_eq!(named.kind, JunctionKind::MiniRoundabout);
+    assert!(named.main.is_empty(), "every arm of a roundabout gives way");
+    let text = serde_json::to_string(&pieces::pieces(w)).unwrap();
+    assert_eq!(serde_json::from_str::<RoadPieces>(&text).unwrap(), pieces::pieces(w));
+}
+
+/// No ribbon reaches into a junction's carriageway, so no edge line crosses its mouths; only the patch and its paint do.
+#[test]
+fn no_ribbon_or_edge_line_inside_a_junction() {
+    let w = world();
+    let mut checked = 0;
+    for b in built() {
+        let key = key0(b.centre.0, b.centre.1);
+        let mut mesh = WorldMesh::default();
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                mesh.append(&tiles::roads(meshes::TileKey::new(0, key.x + dx, key.y + dy), w), &meshes::simd::M4::IDENTITY);
+            }
+        }
+        for (p, uv) in mesh.positions.iter().zip(&mesh.uvs) {
+            let surface = ((uv.x + 10.0) / 20.0).floor();
+            let (kind, class) = (surface.rem_euclid(8.0) as i32, (surface / 8.0).floor() as usize);
+            let across = (uv.x - 20.0 * surface).abs() as f64;
+            let q = (p.x as f64, -p.z as f64);
+            // Lines are painted on the carriageway; verges of arms leaving close together may overlap.
+            let carriageway = world::road::RoadClass::ALL[class.min(6)].half_width();
+            if kind >= 6 || across > carriageway || !inside(&b.outline, q.0, q.1) {
+                continue;
+            }
+            checked += 1;
+            let d = distance_to_outline(&b.outline, q);
+            assert!(d < 0.02, "{}: a ribbon vertex {d:.2} m inside its piece at ({:.1}, {:.1}) u {}", b.piece.junction, q.0 - b.centre.0, q.1 - b.centre.1, uv.x);
+        }
+    }
+    assert!(checked > 0);
+}
+
+/// Each kerb corner runs from one mouth's edge to the next without a gap or a kink.
+#[test]
+fn kerb_corners_are_continuous() {
+    for b in built() {
+        for c in &b.corners {
+            let (a, z) = (&b.arms[c.a], &b.arms[c.b]);
+            let (first, last) = (c.path[0], *c.path.last().unwrap());
+            assert!((first.0 - a.left.0).hypot(first.1 - a.left.1) < 1e-3, "{}: corner leaves its mouth", b.piece.junction);
+            assert!((last.0 - z.right.0).hypot(last.1 - z.right.1) < 1e-3, "{}: corner misses its mouth", b.piece.junction);
+            for k in 1..c.path.len() - 1 {
+                let (p, q, r) = (c.path[k - 1], c.path[k], c.path[k + 1]);
+                let (h1, h2) = ((q.1 - p.1).atan2(q.0 - p.0), (r.1 - q.1).atan2(r.0 - q.0));
+                let turn = (h2 - h1 + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+                assert!(turn.abs().to_degrees() < 35.0, "{}: corner {}->{} kinks {:.0}° at {k} of {:?}", b.piece.junction, c.a, c.b, turn.to_degrees(), c.path);
+                let arc = c.on_arc[k - 1] && c.on_arc[k];
+                assert!(!arc || (q.0 - p.0).hypot(q.1 - p.1) < 2.0, "{}: a corner's arc has a gap", b.piece.junction);
+            }
+        }
+    }
+}
+
+/// Every arm's ribbon ends on vertices of its piece, within a centimetre, at level 0 and the farther tiles.
+#[test]
+fn ribbon_ends_meet_the_piece() {
+    let w = world();
+    let changes = change::by_road(w);
+    for lift in [tiles::road_lift(meshes::TileKey::new(0, 0, 0)), tiles::road_lift(meshes::TileKey::new(1, 0, 0))] {
+        for b in built() {
+            let mut patch = WorldMesh::default();
+            junction_mesh::patch(&b, w, lift, true, &mut patch);
+            for a in &b.arms {
+                let road = &w.map.roads[a.arm.road];
+                let row = road_mesh::row(road, a.along, lift, &changes[road.id], None);
+                for p in &row.positions {
+                    let near = patch
+                        .positions
+                        .iter()
+                        .map(|q| (*q - *p).to_array().iter().map(|v| v * v).sum::<f32>().sqrt())
+                        .fold(f32::MAX, f32::min);
+                    assert!(near < 0.01, "{}: ribbon end {near} m from its piece", b.piece.junction);
+                }
+            }
+        }
+    }
+}
+
+/// A road change's cross-section moves smoothly from one look to the other: no step in width, kerb or deck.
+#[test]
+fn road_changes_taper_without_a_step() {
+    let w = world();
+    let all = pieces::changes(w);
+    assert!(all.iter().any(|c| c.kind == ChangeKind::TownGateway) && all.iter().any(|c| c.kind == ChangeKind::Feathered));
+    let mut long_enough = 0;
+    for c in all.iter() {
+        let road = &w.map.roads[c.road];
+        let on = &change::by_road(w)[c.road];
+        let length = c.end_m - c.start_m;
+        assert!(length <= 15.0 + 1e-9, "a {:?} {length} m long", c.kind);
+        long_enough += usize::from(length >= 8.0 - 1e-9);
+        let mut previous: Option<Vec<change::Col>> = None;
+        let mut m = c.start_m - 1.0;
+        while m <= c.end_m + 1.0 {
+            let (_, cols) = change::section(road, m, on);
+            if let Some(prev) = &previous {
+                for (a, b) in prev.iter().zip(&cols) {
+                    let (step, rise) = ((a.offset - b.offset).abs(), (a.depth - b.depth).abs());
+                    assert!(step < 0.12, "{:?} on {}: a column jumps {step:.2} m at {m:.1}", c.kind, road.name);
+                    assert!(rise < 0.03, "{:?} on {}: a step of {rise:.2} m at {m:.1}", c.kind, road.name);
+                }
+            }
+            previous = Some(cols);
+            m += 0.1;
+        }
+    }
+    assert!(long_enough * 10 >= all.len() * 9, "{long_enough} of {} changes 8 m or longer", all.len());
+}
+
+

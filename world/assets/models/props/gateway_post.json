@@ -1,0 +1,5 @@
+{
+  "name": "Town gateway post",
+  "replaces": "gatewayPost-0",
+  "foundation": 0.25
+}

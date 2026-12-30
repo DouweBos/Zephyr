@@ -39,6 +39,9 @@ Road ribbons are still built in code, but from the authored splines, and they st
 - **Junction pieces:** T-junction, crossroads, Y-fork, shallow merge, mini roundabout and town square, picked from the number of arms, their angles and surfaces, or named by the author. Each has rounded kerbs at its corners, no edge lines across its mouths, give-way teeth and a stop line on the minor arms (the main road's lines run through), and blends arms of different width or surface. The riders' room is measured against the piece, so no line cuts its corners.
 - **Road-change pieces**, 8 to 15 m long, wherever a road's surface or class changes: polder into town (the road narrows, a band of setts, the kerb begins, the lines end, optionally a raised table and a name sign), asphalt to brick (a kerbed threshold band, the widths tapering into each other), asphalt to gravel, cobbles or concrete (a ragged feathered edge), and bridge approaches.
 - Their fixed parts (kerb stones, sign posts, gateway posts, bollards) are model files from the Blender tools; their shape follows the roads they join.
+- Until the level is the source, the pieces are picked from the design's roads as the world is built (`meshes::pieces`), described as plain types `roads.json` can embed: `JunctionPiece` (type, main arms, corner radius, paving) and `ChangePiece` (type, where it starts, changes and ends, raised table, name sign). (observed)
+- The pick: two arms in line need nothing, a kink between two gets a piece; three arms make a T when two run on in line (within 40°) and the third leaves at 35° or more, a shallow merge when it leaves closer, else a Y-fork; four arms a crossroads unless two leave within 45°; five or more, or a crowded four, a mini roundabout; a town's own junction paved for half its arms or more a town square. Kerb corners are 8 m on boulevards, 6 m on country, polder, coast and pass roads, 4 m on lanes, dykes and paving, 2.5 m in a square. (observed)
+- A junction's patch is drawn from the island's ground plan, not its arms' rows, so no arm's lines or kerbs cross it; its paint (the main road's centre and far edge lines, teeth and a stop line across each minor arm's inbound half, a roundabout's island) is laid a centimetre over it on the nearest tiles only. (observed)
 
 ### The engine
 
@@ -74,8 +77,10 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 - [Mac] [iPhone] [Web] Given a ride, when the engine loads Aeolia, then everything it places comes from the level's files and the scatter seeded from its cover, and nothing is generated from the design. no coverage: not built yet (step 6)
 - [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. no coverage: not built yet (step 2)
 - [Mac] Given a brush run on an area, when it saves, then no locked or hand-placed instance is moved, removed or covered, and its own earlier unlocked output there is replaced. no coverage: not built yet (step 5)
-- [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths, and riders through it stay inside its tarmac. no coverage: not built yet (step 3)
-- [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. no coverage: not built yet (step 3)
+- [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths. test `pieces.rs#fn no_ribbon_or_edge_line_inside_a_junction`, test `pieces.rs#fn kerb_corners_are_continuous`
+- [Mac] [iPhone] [Web] Given a junction's piece, when its arms' ribbons are drawn, then each ribbon ends on the piece's own vertices, within a centimetre, at every tile level. test `pieces.rs#fn ribbon_ends_meet_the_piece`
+- [Mac] [iPhone] [Web] Given a junction, when riders ride through it, then they stay inside its piece's drivable outline. no coverage: the outline is built (`pieces::drivable_outline`), the riders' room isn't measured against it yet
+- [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. test `pieces.rs#fn road_changes_taper_without_a_step`
 - [Mac] Given a road edited in the level, when its routes are rebuilt, then each route still rides its stops and the riders ride on the drawn road. no coverage: not built yet (step 3)
 
 ## Interactions
@@ -99,9 +104,9 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac      | Leads  | Not built: the engine builds the world from `aeolia.json` at launch (2026-12-30) |
+| Mac      | Leads  | The engine builds the world from `aeolia.json` at launch (2026-12-30); junction and road-change pieces are built (step 3's meshing), picked from the design's roads rather than read from `roads.json`, and not yet pickable in the editor |
 | iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
-| Web      | Drift  | Not built; the browser builds the world from `aeolia.json` in Web Workers |
+| Web      | Drift  | The browser builds the world from `aeolia.json` in Web Workers, with the same pieces through the `meshes` crate |
 
 ## Open questions
 
@@ -112,5 +117,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/meshes/src/pieces/`, `ride-engine/crates/meshes/src/road_mesh.rs`, `world/tools/scenery_road.py`
 - Web: `ride-engine/web/world/worker.js`
