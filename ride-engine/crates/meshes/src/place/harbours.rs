@@ -46,9 +46,9 @@ pub struct Moored {
     pub quay: (f64, f64, f64),
 }
 
-/// Every harbour town's quays, found as the tiles find them, and the boats moored along them.
-pub fn moored(w: &World) -> Arc<Vec<Moored>> {
-    w.memo("moored", |w| {
+/// Every harbour town's quay pieces as the tiles place them: map x, y, height and seaward heading.
+fn quays(w: &World) -> Arc<Vec<(f64, f64, f64, f64)>> {
+    w.memo("harbour quays", |w| {
         let mut quays = Vec::new();
         for town in crate::place::town::settlements(w).iter().filter(|t| t.kind == TownKind::Harbour && t.core_m > 0.0) {
             let reach = town.spread_m.max(BASIN_RADIUS_M) + 30.0;
@@ -70,10 +70,23 @@ pub fn moored(w: &World) -> Arc<Vec<Moored>> {
             }
         }
         quays.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        quays
+    })
+}
+
+/// The quay paving's height where a quay is within a few metres.
+fn quay_top(w: &World, x: f64, y: f64) -> Option<f64> {
+    quays(w).iter().filter(|q| (q.0 - x).hypot(q.1 - y) < 8.0).map(|q| q.2 + 1.45).reduce(f64::max)
+}
+
+/// The boats moored along the harbour towns' quays.
+pub fn moored(w: &World) -> Arc<Vec<Moored>> {
+    w.memo("moored", |w| {
+        let quays = quays(w);
         let theirs: Vec<(f64, f64)> =
             w.landmarks().iter().filter(|m| m.kind == LandmarkKind::Boat).map(|m| (m.x, m.y)).collect();
         let mut out: Vec<Moored> = Vec::new();
-        for &(qx, qy, qh, seaward) in &quays {
+        for &(qx, qy, qh, seaward) in quays.iter() {
             if hash(&[(qx * 10.0) as i64, (qy * 10.0) as i64, 11]) > 0.28 {
                 continue;
             }
@@ -120,8 +133,8 @@ pub fn harbour(key: TileKey, w: &World, out: &mut TileScenery) {
         if let Some(shores) = h.mouth {
             for (k, (x, y)) in shores.iter().enumerate() {
                 if in_tile(key, *x, *y) {
-                    let _ = k;
-                    out.place(K::HarbourLight, 0, place(*x, *y, w.map.height(*x, *y) - 0.3, 0.0, 1.0));
+                    let ground = quay_top(w, *x, *y).unwrap_or(w.map.height(*x, *y) - 0.3);
+                    out.place(K::HarbourLight, 0, place(*x, *y, ground, k as f32 * 2.1, 1.0));
                 }
             }
         }
@@ -278,13 +291,9 @@ pub fn haunts(key: TileKey, w: &World, out: &mut TileScenery) {
         .map(|k| (key.min_x() + (k % 4) as f64 * 64.0 + 32.0, key.min_y() + (k / 4) as f64 * 64.0 + 32.0))
         .collect();
     let roll = |salt: i64| hash(&[tx, ty, salt]);
-    if roll(2) < 0.45 {
-        if let Some(&(x, y)) = samples.iter().find(|p| {
-            let i = land.inland(p.0, p.1);
-            (-30.0..10.0).contains(&i) && map.terrain(p.0, p.1) < 8.0
-        }) {
-            haunt(out, Haunt::CoastGulls, x, y, SEA_LEVEL + 9.0, 45.0, 5, roll(3));
-        }
+    let shore = samples.iter().find(|p| (-30.0..10.0).contains(&land.inland(p.0, p.1)) && map.terrain(p.0, p.1) < 8.0);
+    if let (true, Some(&(x, y))) = (roll(2) < 0.45, shore) {
+        haunt(out, Haunt::CoastGulls, x, y, SEA_LEVEL + 9.0, 45.0, 5, roll(3));
     }
     if roll(4) < 0.7 {
         let cliff = samples.iter().find_map(|p| {

@@ -396,15 +396,19 @@ fn flanks(w: &World, berth: (f64, f64), town: (f64, f64)) -> Option<[(f64, f64);
         let a = bearing + turn;
         (1..=80).map(|k| k as f64 * 10.0).find_map(|r| {
             let q = (berth.0 + a.cos() * r, berth.1 + a.sin() * r);
-            (w.map.land.inland(q.0, q.1) > 6.0).then_some(q)
+            dry(w, q).then_some(q)
         })
     };
     Some([shore(-0.7)?, shore(0.7)?])
 }
 
+/// Firm ground for a light: well inside the coast and above the water, not a dredged basin.
+fn dry(w: &World, q: (f64, f64)) -> bool {
+    w.map.land.inland(q.0, q.1) > 6.0 && w.map.height(q.0, q.1) > 0.8
+}
+
 /// The harbour's mouth: the last place along the trunk with shore within `reach` on both sides, and those shores.
 fn mouth(w: &World, trunk: &[(f64, f64)], reach: f64) -> Option<[(f64, f64); 2]> {
-    let land = &w.map.land;
     let mut found = None;
     let mut along = 0.0;
     for seg in trunk.windows(2) {
@@ -417,7 +421,7 @@ fn mouth(w: &World, trunk: &[(f64, f64)], reach: f64) -> Option<[(f64, f64); 2]>
             let shore = |side: f64| {
                 (1..=(reach / 10.0) as i64).map(|k| k as f64 * 10.0).find_map(|r| {
                     let q = (p.0 + dy * side * r, p.1 - dx * side * r);
-                    (land.inland(q.0, q.1) > 6.0).then_some(q)
+                    dry(w, q).then_some(q)
                 })
             };
             match (shore(1.0), shore(-1.0)) {
