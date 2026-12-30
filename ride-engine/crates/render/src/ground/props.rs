@@ -83,6 +83,12 @@ impl TreeModels {
         Some((MeshId::App(k, v), self.species.get(&(k, v)).map_or(1.0, |s| s.1)))
     }
 
+    /// The apple tree the farms' orchards plant, when the scene is dressed with one.
+    pub fn apple(&self) -> Option<(MeshId, f32)> {
+        let model = crate::dressing::trees::by_file("apple_0")?;
+        self.species.get(&model).map(|s| (MeshId::App(model.0, model.1), s.1))
+    }
+
     fn from<'a>(keys: impl Iterator<Item = &'a (u8, u8)>) -> Self {
         let mut t = Self::default();
         for &k in keys {
@@ -477,8 +483,9 @@ fn farm_ground(g: &Ground, x: f32, z: f32) -> Option<f32> {
 }
 
 /// Everything of the polder parcels overlapping a square of ground that stands inside it: pasture fences, gates,
-/// troughs and thistles, and rows of silage bales in the hay.
-pub fn farm(_cover: &Cover, g: &Ground, origin: Vec2, size: f32) -> Vec<(MeshId, Mat4)> {
+/// troughs and thistles, a grazed orchard of apple trees at the near end of some pastures, and rows of silage bales in
+/// the hay.
+pub fn farm(_cover: &Cover, g: &Ground, origin: Vec2, size: f32, models: &TreeModels) -> Vec<(MeshId, Mat4)> {
     let mut out = Vec::new();
     let inside = |p: Vec2| p.x >= origin.x && p.x < origin.x + size && p.y >= origin.y && p.y < origin.y + size;
     for cx in (origin.x / PARCEL.x).floor() as i32..=((origin.x + size) / PARCEL.x).floor() as i32 {
@@ -512,12 +519,33 @@ pub fn farm(_cover: &Cover, g: &Ground, origin: Vec2, size: f32) -> Vec<(MeshId,
                         out.push((MeshId::Own(THISTLE), place(yaw, Vec3::splat(s), Vec3::new(p.x, h - 0.02, p.y))));
                     }
                 }
+                if let Some((apple, k)) = models.apple().filter(|_| pick < 0.45) {
+                    orchard(g, corner, origin, size, apple, k, &mut out);
+                }
             } else if pick >= 0.75 {
                 bales(g, cx, cz, origin, size, &mut out);
             }
         }
     }
     out
+}
+
+/// Apple trees in rows 8 m apart and 7 m along them over a pasture's first 70 m, the odd one missing or replanted
+/// small, each nudged off the grid.
+fn orchard(g: &Ground, corner: Vec2, origin: Vec2, size: f32, apple: MeshId, k: f32, out: &mut Vec<(MeshId, Mat4)>) {
+    let mut rng = Rng::new(Rng::seed(&[corner.x as i64, corner.y as i64, 11]));
+    for row in 0..7 {
+        for along in 0..9 {
+            let p = corner + Vec2::new(11.0 + row as f32 * 8.0, 24.0 + along as f32 * 7.0) + Vec2::new(rng.range(-0.6, 0.6), rng.range(-0.6, 0.6));
+            let (gap, young, yaw) = (rng.f() < 0.08, rng.f() < 0.15, rng.f() * std::f32::consts::TAU);
+            if gap || p.x < origin.x || p.x >= origin.x + size || p.y < origin.y || p.y >= origin.y + size {
+                continue;
+            }
+            let Some(h) = farm_ground(g, p.x, p.y) else { continue };
+            let s = k * if young { 0.6 } else { rng.range(0.9, 1.1) };
+            out.push((apple, place(yaw, Vec3::splat(s), Vec3::new(p.x, h - 0.1, p.y))));
+        }
+    }
 }
 
 fn fence(g: &Ground, x: f32, west: bool, cz: i32, origin: Vec2, size: f32, out: &mut Vec<(MeshId, Mat4)>) {

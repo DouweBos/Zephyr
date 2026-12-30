@@ -189,9 +189,9 @@ impl GroundCover {
             }
             Layer::Big => self.cover.big(ground, origin, &mut rng, detailed, models),
             Layer::Far => self.cover.far(ground, origin, &mut rng, detailed, models),
-            Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK),
+            Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK, models),
         };
-        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && layer == Layer::Far));
+        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && matches!(layer, Layer::Far | Layer::Farm)));
     }
 
     /// Draws the shrubs' and hedges' leaf cards, cut out by the leaf picture, then the tufts, in the scene pass.
