@@ -80,7 +80,7 @@ struct OnboardingView: View {
             Stepper("About \(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) hours a week",
                     value: $profile.weeklyHours, in: 3...20, step: 0.5)
                 .card()
-            AvailabilityEditor(profile: $profile).card()
+            VStack(spacing: Theme.Spacing.sm) { AvailabilityEditor(profile: $profile) }.card()
         case .equipment:
             title("What do you train with?", "Indoor sessions use a smart trainer in ERG; strength sessions match your equipment.")
             Toggle("I have a smart trainer", isOn: $profile.hasSmartTrainer).card()
