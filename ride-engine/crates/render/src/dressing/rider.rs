@@ -42,6 +42,8 @@ pub struct Look {
     pub fade: [f32; 3],
     pub rims: u32,
     pub tan_walls: bool,
+    /// `RiderLook.HairStyle`'s raw value (crew cut, swept, tousled, bob, ponytail); None from older recordings.
+    pub hair_style: Option<u8>,
 }
 
 impl Look {
@@ -53,7 +55,8 @@ impl Look {
         let (helmet, lens, hair, fade) = (c.vec3().ok()?, c.vec3().ok()?, c.vec3().ok()?, c.vec3().ok()?);
         let rims = c.u8().ok()? as u32;
         let tan_walls = c.u8().ok()? == 1;
-        Some((index, Look { design, sponsor, helmet, lens, hair, fade, rims, tan_walls }))
+        let hair_style = c.u8().ok();
+        Some((index, Look { design, sponsor, helmet, lens, hair, fade, rims, tan_walls, hair_style }))
     }
 }
 
