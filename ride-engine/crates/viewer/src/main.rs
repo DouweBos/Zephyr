@@ -32,6 +32,11 @@ struct Args {
     near_kind: Option<(u8, Option<u8>, usize)>,
     crowd: bool,
     raise: f32,
+    /// Seconds on the animations' clock, a camera put at map x, y, height looking at another, and a sequence of
+    /// stills (`count`, seconds apart) written as `<out>-000.png` on.
+    time: f32,
+    look: Option<[f32; 6]>,
+    sequence: Option<(usize, f32)>,
 }
 
 fn args() -> Result<Args, String> {
@@ -42,6 +47,7 @@ fn args() -> Result<Args, String> {
     let mut ground = true;
     let (mut near_kind, mut crowd) = (None, false);
     let mut raise = 0.0;
+    let (mut time, mut look, mut sequence) = (0.0, None, None);
     let (mut design, mut route, mut km) = (None, None, 0.0);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -66,6 +72,16 @@ fn args() -> Result<Args, String> {
             "--km" => km = rest.next().and_then(|v| v.parse().ok()).ok_or("--km needs kilometres")?,
             "--crowd" => crowd = true,
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
+            "--time" => time = rest.next().and_then(|v| v.parse().ok()).ok_or("--time needs seconds")?,
+            "--look" => {
+                let v: Vec<f32> = rest.next().ok_or("--look needs x,y,h,x,y,h")?.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+                look = Some(<[f32; 6]>::try_from(v).map_err(|_| "--look is x,y,h,x,y,h in map metres")?);
+            }
+            "--sequence" => {
+                let s = rest.next().ok_or("--sequence needs count,seconds")?;
+                let (n, step) = s.split_once(',').ok_or("--sequence is count,seconds")?;
+                sequence = Some((n.parse().map_err(|_| "bad count")?, step.parse().map_err(|_| "bad step")?));
+            }
             "--near-kind" => {
                 let s = rest.next().ok_or("--near-kind needs kind[/variant][:index]")?;
                 let (k, i) = s.split_once(':').unwrap_or((&s, "0"));
@@ -76,7 +92,7 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
@@ -86,7 +102,7 @@ fn args() -> Result<Args, String> {
     for l in &lights {
         light::atmosphere(l)?;
     }
-    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise })
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, time, look, sequence })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -106,7 +122,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match (&args.route, &recorded) {
                 (Some((id, km)), None) => {
                     let at = built::position(&w, id, *km)?;
-                    let mut bytes = built::stream(&w, &built::wanted(&w, at.0, at.1));
+                    // A --look camera streams the tiles round itself, to look anywhere on the island.
+                    let (x, y) = args.look.map_or((at.0, at.1), |l| (l[0] as f64, l[1] as f64));
+                    let mut bytes = built::stream(&w, &built::wanted(&w, x, y));
                     bytes.extend(built::chase_frame(&w, at));
                     bytes
                 }
@@ -181,6 +199,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let right = glam::Vec3::Y.cross(back).normalize();
         scene.camera.transform = glam::Mat4::from_cols(right.extend(0.0), back.cross(right).extend(0.0), back.extend(0.0), eye.extend(1.0));
     }
+    if let Some([x, y, h, tx, ty, th]) = args.look {
+        let (eye, at) = (glam::Vec3::new(x, h, -y), glam::Vec3::new(tx, th, -ty));
+        scene.camera.transform = glam::camera::rh::view::look_at_mat4(eye, at, glam::Vec3::Y).inverse();
+    }
     if let Some(first) = args.lights.first() {
         scene.apply(device, queue, zwl::Message::Atmosphere(light::atmosphere(first)?));
     }
@@ -190,6 +212,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let view = target.create_view(&Default::default());
     if let Some(rounds) = args.perf {
         return perf(&gpu, &mut renderer, &mut scene, &target, &view, &args, rounds);
+    }
+    // Each still settles the temporal resolve over a few frames running up to its time.
+    let settle = |renderer: &mut render::Renderer, seconds: f32| {
+        renderer.set_frame(((seconds * 60.0) as u64).saturating_sub(12));
+        for _ in 0..12 {
+            renderer.render(device, queue, &scene, &view, args.size);
+        }
+        gpu.wait();
+    };
+    if let Some((count, step)) = args.sequence {
+        let stem = args.out.with_extension("");
+        for k in 0..count {
+            settle(&mut renderer, args.time + k as f32 * step);
+            let path = format!("{}-{k:03}.png", stem.display());
+            gpu.read_back(&target, args.size)?.save(&path)?;
+        }
+        eprintln!("wrote {count} stills from {}", stem.display());
+        return Ok(());
+    }
+    if args.time > 0.0 {
+        settle(&mut renderer, args.time);
     }
     // The first frame compiles pipelines; time the second. The temporal resolve settles over the jitter's cycle.
     renderer.render(device, queue, &scene, &view, args.size);
