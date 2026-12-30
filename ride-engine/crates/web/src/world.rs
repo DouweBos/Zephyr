@@ -60,7 +60,8 @@ impl WorldBuilder {
         ride_core::meshes::tiles::far_tiles(&self.world).iter().flat_map(|k| [k.level as i32, k.x as i32, k.y as i32]).collect()
     }
 
-    /// The route library: `[{id, name, style}]`, Aeolia's loops in the portfolio's order, then the classic climbs.
+    /// The route library: `[{id, name, style}]` from the level's routes.json when served, else Aeolia's loops in the
+    /// portfolio's order, then the classic climbs.
     pub fn routes(&self) -> js_sys::Array {
         let entry = |id: &str, name: &str, style: &str| {
             let o = js_sys::Object::new();
@@ -70,14 +71,16 @@ impl WorldBuilder {
             JsValue::from(o)
         };
         let map = &self.world.map;
-        let loops = route_library::plans().filter(|p| map.traversals(p.stops).is_some()).map(|p| entry(p.id, p.name, p.style.name()));
-        let climbs = map.islands.iter().filter(|i| !i.climb.is_imported).map(|i| entry(&i.id, &i.climb.name, "classic"));
-        loops.chain(climbs).collect()
+        let rideable = |e: &route_library::Entry| {
+            let stops: Vec<&str> = e.stops.iter().map(String::as_str).collect();
+            map.traversals(&stops).is_some() || map.islands.iter().any(|i| e.stops == [i.id.clone()])
+        };
+        self.world.route_entries().iter().filter(|e| rideable(e)).map(|e| entry(&e.id, &e.name, e.style.name())).collect()
     }
 
     /// Route `id` from the library, in ride_core's route format with its track and room.
     pub fn route_json(&self, id: &str) -> Result<String, JsValue> {
-        let route = route_library::by_id(&self.world.map, id).ok_or_else(|| JsValue::from_str(&format!("no route {id}")))?;
+        let route = self.world.route(id).ok_or_else(|| JsValue::from_str(&format!("no route {id}")))?;
         Ok(ride_core::route_json::route_to_json(&route))
     }
 

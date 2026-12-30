@@ -360,17 +360,9 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
 /// The route library as the world holds it: Aeolia's loops by their stops, then the classic climbs.
 pub fn routes_file(w: &World) -> level::RoutesFile {
     use level::routes::RouteEntry;
-    let loops = world::route_library::PLANS.iter().map(|p| RouteEntry {
-        id: p.id.into(),
-        name: p.name.into(),
-        style: p.style.name().into(),
-        stops: p.stops.iter().map(|s| s.to_string()).collect(),
-    });
-    let climbs = w.map.islands.iter().filter(|i| !i.climb.is_imported).map(|i| RouteEntry {
-        id: i.id.clone(),
-        name: i.climb.name.clone(),
-        style: "classic".into(),
-        stops: vec![i.id.clone()],
-    });
-    level::RoutesFile { routes: loops.chain(climbs).collect() }
+    let routes = world::route_library::entries(&w.map)
+        .into_iter()
+        .map(|e| RouteEntry { id: e.id, name: e.name, style: e.style.name().into(), stops: e.stops })
+        .collect();
+    level::RoutesFile { routes }
 }

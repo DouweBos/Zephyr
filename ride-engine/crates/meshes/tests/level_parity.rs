@@ -160,3 +160,24 @@ fn the_repositorys_baked_level_matches_the_generator() {
     eprintln!("{} tiles compared, {covered} from the level", keys.len());
     assert!(failures.is_empty(), "{} of {} tiles differ: {:?}", failures.len(), keys.len(), &failures[..failures.len().min(20)]);
 }
+
+/// The route library from the repository's level: every route of its routes.json is built from the roads between its
+/// stops exactly as the engine's own library builds it, in the same order.
+#[test]
+fn the_levels_routes_ride_as_the_library_does() {
+    let dir = repo().join("world/level/aeolia");
+    if !level::LevelDir::exists(&dir) {
+        eprintln!("no baked level at {}: skipped", dir.display());
+        return;
+    }
+    let w = world();
+    let baked = fresh_world().with_level(Baked::open(&dir).unwrap());
+    let ours = baked.route_entries();
+    assert_eq!(ours, world::route_library::entries(&w.map), "routes.json is the library");
+    for e in &ours {
+        let (a, b) = (baked.route(&e.id).unwrap_or_else(|| panic!("{} doesn't build", e.id)), world::route_library::by_id(&w.map, &e.id).unwrap());
+        assert_eq!((a.id.as_str(), a.length_m(), a.traversals.len()), (b.id.as_str(), b.length_m(), b.traversals.len()), "{}", e.id);
+        assert_eq!(a.points.len(), b.points.len(), "{}", e.id);
+        assert!(a.points.iter().zip(&b.points).all(|(p, q)| p == q), "{}: the same line", e.id);
+    }
+}

@@ -31,8 +31,7 @@ fn design_world(design: &Path) -> Result<World, String> {
 
 /// Where the rider is `km` along route `id`: map x, y, elevation and heading.
 pub fn position(w: &World, id: &str, km: f64) -> Result<(f64, f64, f64, f64), String> {
-    let routes = world::route_library::aeolia(&w.map).into_iter().chain(world::route_library::climbs(&w.map));
-    let route = routes.into_iter().find(|r| r.id == id).ok_or_else(|| format!("no route {id}"))?;
+    let route = w.route(id).ok_or_else(|| format!("no route {id}"))?;
     let p = route.position(km * 1000.0);
     Ok((p.x, p.y, p.elevation_m, p.heading))
 }

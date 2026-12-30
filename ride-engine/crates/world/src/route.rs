@@ -28,6 +28,12 @@ impl RouteStyle {
     pub fn name(self) -> &'static str {
         ["flats", "coast", "hills", "alpine", "classic"][self as usize]
     }
+
+    /// The style a name stands for.
+    pub fn named(name: &str) -> Option<RouteStyle> {
+        use RouteStyle::*;
+        [Flats, Coast, Hills, Alpine, Classic].into_iter().find(|s| s.name() == name)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -74,6 +74,16 @@ impl World {
         self.memo.lock().unwrap().entry(key).or_insert(built).clone().downcast().expect("memo type")
     }
 
+    /// The route library: the level's `routes.json` when it has one, else the world's own.
+    pub fn route_entries(&self) -> Vec<world::route_library::Entry> {
+        self.level.as_ref().and_then(|l| l.routes()).unwrap_or_else(|| world::route_library::entries(&self.map))
+    }
+
+    /// A library route by id, built from `route_entries`.
+    pub fn route(&self, id: &str) -> Option<world::route::Route> {
+        self.route_entries().iter().find(|e| e.id == id).and_then(|e| world::route_library::from_entry(&self.map, e))
+    }
+
     /// Drops every memo, so what reads the level's files (the junctions' named pieces) is worked out again.
     pub fn forget_memos(&self) {
         self.memo.lock().unwrap().clear();

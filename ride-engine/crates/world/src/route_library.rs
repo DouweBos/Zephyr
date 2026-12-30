@@ -130,6 +130,43 @@ pub fn aeolia(world: &WorldMap) -> Vec<Route> {
         .collect()
 }
 
+/// A route as the level's `routes.json` holds it: its stops through the road graph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    pub style: RouteStyle,
+    pub stops: Vec<String>,
+}
+
+/// The library as written: Aeolia's loops by their stops, then the classic climbs by their islands.
+pub fn entries(world: &WorldMap) -> Vec<Entry> {
+    let loops = plans().map(|p| Entry { id: p.id.into(), name: p.name.into(), style: p.style, stops: p.stops.iter().map(|s| s.to_string()).collect() });
+    let climbs = world.islands.iter().filter(|i| !i.climb.is_imported).map(|i| Entry {
+        id: i.id.clone(),
+        name: i.climb.name.clone(),
+        style: RouteStyle::Classic,
+        stops: vec![i.id.clone()],
+    });
+    loops.chain(climbs).collect()
+}
+
+/// One route of a written library by id: a loop from the roads between its stops, a classic climb from its island.
+pub fn from_entry(world: &WorldMap, entry: &Entry) -> Option<Route> {
+    if entry.style == RouteStyle::Classic && entry.stops.len() == 1 && world.islands.iter().any(|i| i.id == entry.stops[0]) {
+        return climbs(world).into_iter().find(|r| r.id == entry.stops[0]).map(|mut r| {
+            r.id = entry.id.clone();
+            r.name = entry.name.clone();
+            r
+        });
+    }
+    let stops: Vec<&str> = entry.stops.iter().map(String::as_str).collect();
+    let traversals = world.traversals(&stops)?;
+    let mut route = world.route(&entry.id, &entry.name, entry.style, &traversals, true);
+    route.traversals = traversals;
+    Some(route)
+}
+
 /// One library route by id, built alone (`RouteLibrary.route(id:)` without the imported ones).
 pub fn by_id(world: &WorldMap, id: &str) -> Option<Route> {
     if let Some(plan) = plans().find(|p| p.id == id) {

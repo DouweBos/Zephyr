@@ -316,6 +316,18 @@ impl Baked {
         named_kinds(&v["pieces"])
     }
 
+    /// The route library from `routes.json`, in its order; None without one (or one that doesn't parse).
+    pub fn routes(&self) -> Option<Vec<world::route_library::Entry>> {
+        let text = self.store.read("routes.json")?;
+        let file = level::RoutesFile::parse(&String::from_utf8_lossy(&text)).ok()?;
+        file.routes
+            .into_iter()
+            .map(|r| {
+                Some(world::route_library::Entry { id: r.id, name: r.name, style: world::route::RouteStyle::named(&r.style)?, stops: r.stops })
+            })
+            .collect()
+    }
+
     /// Drops what's cached of level tile `(x, y)`'s files, so the next tiles read them as written since.
     pub fn forget(&self, x: i64, y: i64) {
         self.ground.lock().unwrap().forget((x, y));
