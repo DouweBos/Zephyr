@@ -1,10 +1,9 @@
 //! WorldLink, as the app's `Ride/World/WorldLink.swift` writes it: a type byte, a little-endian u32 length, then the
-//! payload. Only what the world builder sends lives here (hello, models, tiles, land cover); live riding writes the rest.
+//! payload. Only what the world builder sends lives here (hello, tiles, land cover); the models are asset files and live
+//! riding writes the rest.
 
 use crate::land_cover::Picture;
 use crate::mesh::WorldMesh;
-use crate::models::model_sets;
-use crate::scenery::{SceneryKind, SceneryMeshes};
 use crate::simd::{normalize, v3, M4, V3};
 use crate::tiles::{TileGeometry, TileKey};
 
@@ -103,30 +102,6 @@ pub fn hello() -> Vec<u8> {
     out.f32(world::land::SEA_LEVEL as f32);
     out.floats(&sun_direction().to_array());
     out.message(Message::Hello)
-}
-
-/// One scenery model, part by part, its empty parts left out.
-pub fn model(kind: SceneryKind, variant: usize, model: &SceneryMeshes) -> Vec<u8> {
-    let mut out = Writer::default();
-    out.u8(kind as u8);
-    out.u8(variant as u8);
-    let parts: Vec<_> = model.parts().filter(|(_, m)| !m.is_empty()).collect();
-    out.u8(parts.len() as u8);
-    for (name, mesh) in parts {
-        out.string(name);
-        out.mesh(mesh);
-    }
-    out.message(Message::Model)
-}
-
-/// Every near model, by kind and variant; modelled ones (`models::modelled`) Zephyr World has already.
-pub fn models() -> Vec<Vec<u8>> {
-    model_sets()
-        .into_iter()
-        .flat_map(|(kind, variants)| {
-            variants.into_iter().enumerate().filter(|(_, m)| m.triangle_count() > 0).map(move |(v, m)| model(kind, v, m))
-        })
-        .collect()
 }
 
 pub fn tile(tile: &TileGeometry) -> Vec<u8> {

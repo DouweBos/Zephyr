@@ -118,10 +118,7 @@ fn every_model_is_catalogued() {
     let (state, _) = state();
     let list = json(handle(&state, &Request::get("/api/models")));
     let models = list["models"].as_array().unwrap();
-    let code: Vec<&Value> = models.iter().filter(|m| m["source"] == "code").collect();
-    let kinds = meshes::models::model_sets().into_iter().filter(|(k, _)| !format!("{k:?}").starts_with("Far")).count();
-    assert_eq!(code.len(), kinds);
-    assert!(code.iter().all(|m| m["triangles"].as_u64().unwrap() > 0 && m["id"].as_str().unwrap().starts_with("code/")));
+    assert!(models.iter().all(|m| m["source"] != "code"), "no model is built in code");
     let catalog = island::assets::catalog::Catalog::new(&state.world_folder());
     assert!(!catalog.assets.is_empty());
     for asset in &catalog.assets {
@@ -144,13 +141,10 @@ fn a_model_streams_its_levels() {
     let frame = messages.iter().find_map(|m| if let zwl::Message::Frame(f) = m { Some(f) } else { None }).unwrap();
     assert_eq!(frame.riders.len(), riders.len());
 
-    let house = handle(&state, &Request::get("/api/models/stream?id=code/house"));
+    let house = handle(&state, &Request::get("/api/models/stream?id=buildings/town_stepped_cafe"));
     let layout: Value = serde_json::from_str(&header(&house, "X-Layout")).unwrap();
-    let messages = zwl::messages(&house.into_bytes()).unwrap();
-    let models = messages.iter().filter(|m| matches!(m, zwl::Message::Model(_))).count();
-    let tile = messages.iter().find_map(|m| if let zwl::Message::Tile(t) = m { Some(t) } else { None }).unwrap();
-    assert_eq!(models, layout.as_array().unwrap().len());
-    assert_eq!(tile.instances.len(), models);
+    let labels: Vec<&str> = layout.as_array().unwrap().iter().map(|p| p["label"].as_str().unwrap()).collect();
+    assert_eq!(labels, ["near", "mid", "far"], "a town house's levels side by side");
 }
 
 #[test]

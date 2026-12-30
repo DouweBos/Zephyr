@@ -5,13 +5,15 @@ use crate::drawn_ground::{surface, DrawnGround};
 use crate::place::common::place;
 use crate::place::scenery::in_tile;
 use crate::scenery::{SceneryKind as K, TileScenery};
-use crate::simd::{M4, PI};
+use crate::simd::{M4, PI, V3};
 use crate::tiles::{road_lift, TileKey};
 use crate::World;
 use world::landmarks::LandmarkKind;
 use world::life::{LifeKind, LifeSpot};
 
 const FLAGS: usize = 6;
+/// Where the smock mill's windshaft meets its sails, in the mill's frame: the sails file's origin, turned about z.
+const WINDMILL_HUB: V3 = V3::new(0.0, 20.7, -4.0);
 
 /// Everything but the animals, placed once (`WorldLife.aeolia`).
 fn fixed(w: &World) -> std::sync::Arc<Vec<LifeSpot>> {
@@ -51,7 +53,7 @@ pub fn life(key: TileKey, w: &World, ground: Option<&DrawnGround>, out: &mut Til
     for mark in marks.iter().filter(|m| m.kind == LandmarkKind::Windmill && in_tile(key, m.x, m.y)) {
         // As `landmarks` stands the mill, then up and out to its hub.
         let mill = place(mark.x, mark.y, w.map.height(mark.x, mark.y) - 0.3, mark.heading as f32, 1.0);
-        let hub = M4::translation(crate::models::windmill::windmill_hub());
+        let hub = M4::translation(WINDMILL_HUB);
         out.place(K::Sails, 0, mill * hub);
     }
 }

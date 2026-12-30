@@ -13,7 +13,7 @@ pub mod trees;
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3};
+use glam::Mat4;
 use wgpu::util::DeviceExt;
 
 pub use pass::Pass;
@@ -113,13 +113,8 @@ impl Dressing {
     }
 
     /// Splits a tile's placements: the kinds drawn with Zephyr World's trees come back as tree groups, scaled to the
-    /// app model's height (`app_bounds`, by kind and variant); the rest are left in `instances`.
-    pub fn take_trees(
-        &self,
-        device: &wgpu::Device,
-        instances: &mut Vec<zwl::Instance>,
-        app_bounds: impl Fn((u8, u8)) -> Option<(Vec3, Vec3)>,
-    ) -> Vec<TreeGroup> {
+    /// height the world places each kind and variant at (`trees::placed_height`); the rest are left in `instances`.
+    pub fn take_trees(&self, device: &wgpu::Device, instances: &mut Vec<zwl::Instance>) -> Vec<TreeGroup> {
         let mut by_model: HashMap<(u8, u8), Vec<Mat4>> = HashMap::new();
         instances.retain(|i| {
             if !self.trees.contains_key(&i.kind) {
@@ -135,7 +130,7 @@ impl Dressing {
                 let models = &self.trees[&key.0];
                 let variant = key.1 as usize % models.len();
                 let own = models[variant].height.max(0.01);
-                let scale = app_bounds(key).map_or(1.0, |(lo, hi)| (hi.y - lo.y) / own);
+                let scale = trees::placed_height(key.0, key.1) / own;
                 trees::group(device, key.0, variant, &by_model[&key], scale, own)
             })
             .collect()

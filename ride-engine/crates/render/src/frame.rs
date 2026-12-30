@@ -110,6 +110,7 @@ impl Renderer {
             impostors.update(device, &scene.ground);
         }
         self.batches.update(device, &mut encoder, scene);
+        self.batches.turn(queue, self.frame as f32 / 60.0);
         if let Some(t) = &self.timer {
             t.reset();
         }

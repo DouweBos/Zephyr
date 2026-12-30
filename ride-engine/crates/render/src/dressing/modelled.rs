@@ -1,6 +1,7 @@
-//! Zephyr World's modelled scenery (decision 112, world/scripts/modelled.gd): glTF files the app places but no longer
-//! sends, each standing in for the app model its sidecar names (`"replaces": "house-2"`), dressed in the world's own
-//! materials by their names and drawn near, mid or far by distance.
+//! Zephyr World's modelled scenery (decision 112, world/scripts/modelled.gd): every model the world places but its trees,
+//! riders and life is a glTF file, standing in for the kind and variant its sidecar names (`"replaces": "house-2"`),
+//! dressed in the world's own materials by their names and drawn near, mid or far by distance. The windmills' sails
+//! turn about their hub (`sails_turn`).
 
 use std::collections::HashMap;
 
@@ -19,6 +20,16 @@ const KINDS: [&str; 51] = [
 ];
 /// The far tiles' kinds, drawn as the near kind's far level.
 const FAR_KINDS: [(&str, &str); 2] = [("house", "farHouse"), ("climbHouse", "farClimbHouse")];
+
+/// The windmills' sails (`sails-0`), their file's origin on the hub.
+pub const SAILS: (u8, u8) = (43, 0);
+/// How fast the sails go round in a working breeze, radians a second: about once in ten seconds.
+const SAILS_SPEED: f32 = 0.6;
+
+/// The sails' turn about their hub (the mill's z) at `seconds`.
+pub fn sails_turn(seconds: f32) -> glam::Mat4 {
+    glam::Mat4::from_rotation_z(-seconds * SAILS_SPEED)
+}
 
 /// A modelled model's lighter levels and the distances each gives way at (by its run's nearest point).
 pub struct Levels {

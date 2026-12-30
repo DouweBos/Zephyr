@@ -37,12 +37,9 @@ impl Worlds {
     }
 }
 
-/// Hello, every scenery model and the land cover: what the page feeds before any tile.
+/// Hello and the land cover: what the page feeds before any tile (the models are the page's asset files).
 pub fn base(w: &World) -> Vec<u8> {
     let mut out = link::hello();
-    for m in link::models() {
-        out.extend(m);
-    }
     out.extend(land_cover(w));
     out
 }
