@@ -1,5 +1,7 @@
 //! Zephyr's ride engine in the browser: WebGPU where the browser has it, WebGL2 otherwise.
 
+mod ride;
+
 use ride_core::Engine;
 use wasm_bindgen::prelude::*;
 

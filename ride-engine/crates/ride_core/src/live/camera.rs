@@ -5,21 +5,21 @@
 use glam::Vec3;
 use sim::route::Route;
 
-/// RideCamera's cases, in WorldLink's frame `view` order.
+/// RideCamera's cases in its `allCases` order, which WorldLink's frame `view` carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum CameraMode {
     #[default]
     Chase = 0,
-    High,
-    Side,
     FirstPerson,
     Roadside,
     Drone,
+    High,
+    Side,
 }
 
 impl CameraMode {
-    pub const ALL: [CameraMode; 6] = [Self::Chase, Self::High, Self::Side, Self::FirstPerson, Self::Roadside, Self::Drone];
+    pub const ALL: [CameraMode; 6] = [Self::Chase, Self::FirstPerson, Self::Roadside, Self::Drone, Self::High, Self::Side];
 
     pub fn from_u8(v: u8) -> Self {
         Self::ALL.get(v as usize).copied().unwrap_or_default()
