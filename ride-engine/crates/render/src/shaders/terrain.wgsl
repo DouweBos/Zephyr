@@ -80,65 +80,74 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let polder = smoothstep(0.05, 0.6, in.uv.y);
     let parcel = vec2<f32>(p.x / 70.0, p.y / 210.0);
     let pick = parcel_pick(floor(parcel));
-    let k_rows = fade(px, 1.34);
-    let furrow = mix(0.5, 0.5 + 0.5 * sin(p.x * 8.4), k_rows);
-    let potatoes = mix(SOIL, POTATO, mix(0.65, smoothstep(0.3, 0.7, furrow), k_rows));
-    let plough = SOIL * mix(0.85, 1.05, furrow);
-    // Hay mown in stripes twelve metres wide, on some parcels raked into windrows.
-    let stripe = smoothstep(0.46, 0.54, abs(fract(p.x / 12.0) - 0.5) * 2.0);
-    var mown = HAY * mix(0.88, 1.08, mix(0.5, stripe, fade(px, 0.083)));
-    let windrow = 1.0 - smoothstep(0.2, 0.55, abs(fract(p.x / 6.0) - 0.5) * 6.0);
-    mown = mix(mown, MEADOW_DRY * vec3<f32>(1.12, 1.06, 0.9), windrow * 0.75 * fade(px, 0.5) * step(0.87, pick));
-    var field = select(select(select(select(mown, SWARD, pick < 0.75), plough, pick < 0.35), potatoes, pick < 0.27), CROP, pick < 0.15);
-    field *= 0.94 + 0.08 * noise(p * 0.05 + pick * 9.0);
     let edge = abs(fract(parcel) - 0.5) * vec2<f32>(70.0, 210.0);
-    field = mix(field, MEADOW * 0.85, smoothstep(33.5, 34.5, edge.x));
-    base = mix(base, field, polder);
+    // Only polder ground pays for its fields.
+    if (polder > 0.0) {
+        let k_rows = fade(px, 1.34);
+        let furrow = mix(0.5, 0.5 + 0.5 * sin(p.x * 8.4), k_rows);
+        let potatoes = mix(SOIL, POTATO, mix(0.65, smoothstep(0.3, 0.7, furrow), k_rows));
+        let plough = SOIL * mix(0.85, 1.05, furrow);
+        // Hay mown in stripes twelve metres wide, on some parcels raked into windrows.
+        let stripe = smoothstep(0.46, 0.54, abs(fract(p.x / 12.0) - 0.5) * 2.0);
+        var mown = HAY * mix(0.88, 1.08, mix(0.5, stripe, fade(px, 0.083)));
+        let windrow = 1.0 - smoothstep(0.2, 0.55, abs(fract(p.x / 6.0) - 0.5) * 6.0);
+        mown = mix(mown, MEADOW_DRY * vec3<f32>(1.12, 1.06, 0.9), windrow * 0.75 * fade(px, 0.5) * step(0.87, pick));
+        var field = select(select(select(select(mown, SWARD, pick < 0.75), plough, pick < 0.35), potatoes, pick < 0.27), CROP, pick < 0.15);
+        field *= 0.94 + 0.08 * noise(p * 0.05 + pick * 9.0);
+        field = mix(field, MEADOW * 0.85, smoothstep(33.5, 34.5, edge.x));
+        base = mix(base, field, polder);
+    }
     let pasture = polder * step(0.35, pick) * step(pick, 0.75);
     var color = base;
     var nmap = flat_n;
 
     let lc_uv = land_uv(p, (vec2<f32>(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0);
     let shore_px = textureSampleLevel(lakeshore, linear_clamp, lc_uv, 0.0);
-    // Pastures and the open lakeshore: a deeper grazed green, clover in drifts, mud at the gate and trough.
-    var grazed = SWARD * (0.95 + 0.08 * noise(p * 0.05));
-    grazed = mix(grazed, CLOVER, smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3 * fade(px, 1.7)) * 0.6);
-    grazed = mix(grazed, SWARD * vec3<f32>(0.6, 0.66, 0.58), smoothstep(0.7, 0.82, noise(p * 0.45 + 2.0)) * 0.75 * fade(px, 0.45));
-    let corner = p - floor(parcel) * vec2<f32>(70.0, 210.0);
-    let fray = (noise(p * 0.6) - 0.5) * 2.5;
-    let worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
-    grazed = mix(grazed, SOIL * 0.85, worn * 0.9 * pasture);
     let shore = select(smoothstep(0.2, 0.7, shore_px.r), 0.0, island);
-    color = mix(color, grazed, max(pasture, shore));
+    if (max(pasture, shore) > 0.0) {
+        // Pastures and the open lakeshore: a deeper grazed green, clover in drifts, mud at the gate and trough.
+        var grazed = SWARD * (0.95 + 0.08 * noise(p * 0.05));
+        grazed = mix(grazed, CLOVER, smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3 * fade(px, 1.7)) * 0.6);
+        grazed = mix(grazed, SWARD * vec3<f32>(0.6, 0.66, 0.58), smoothstep(0.7, 0.82, noise(p * 0.45 + 2.0)) * 0.75 * fade(px, 0.45));
+        let corner = p - floor(parcel) * vec2<f32>(70.0, 210.0);
+        let fray = (noise(p * 0.6) - 0.5) * 2.5;
+        let worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
+        grazed = mix(grazed, SOIL * 0.85, worn * 0.9 * pasture);
+        color = mix(color, grazed, max(pasture, shore));
+    }
 
     let lc = select(textureSampleLevel(land_cover, linear_clamp, lc_uv, 0.0), vec4<f32>(0.0), island);
     let dunes = smoothstep(0.25, 0.65, lc.r);
     let marsh = smoothstep(0.25, 0.65, lc.g);
     let heath = smoothstep(0.25, 0.65, lc.b);
     let vines = smoothstep(0.3, 0.7, lc.a);
-    let dune = mix(SAND * (0.96 + 0.06 * noise(p * 0.07)), MARRAM, smoothstep(0.45, 0.7, mid + fine * 0.1 * fade(px, 0.9)) * 0.75);
-    let fen = mix(PEAT, REED, smoothstep(0.35, 0.7, fbm(p * 0.02))) * (0.94 + 0.1 * noise(p * 0.1));
-    var moor = mix(HEATHER, LING_FLOWER, smoothstep(0.5, 0.8, fbm(p * 0.05 + 7.0)) * 0.6);
-    moor = mix(moor, BRACKEN, smoothstep(0.45, 0.72, fbm(p * 0.03 + 2.0)));
-    moor *= 0.9 + 0.14 * clumps;
-    moor = mix(moor, WOODS, smoothstep(0.72, 0.8, noise(p * 0.2)) * 0.8);
-    var vineyard = mix(VINE_SOIL, MEADOW, smoothstep(0.55, 0.8, noise(p * 0.35)) * 0.45);
-    let fall = abs(wn.xz);
-    let alley = abs(gmod(select(p.x, p.y, fall.y >= fall.x), 2.5) - 1.25);
-    let rows = smoothstep(0.01, 0.04, max(fall.x, fall.y)) * vines * fade(px, 0.4);
-    vineyard = mix(vineyard, vineyard * 0.8, smoothstep(0.55, 0.3, alley) * rows);
-    vineyard = mix(vineyard, MEADOW * 0.95, smoothstep(0.65, 0.95, alley) * rows);
-    color = mix(color, dune, dunes);
-    color = mix(color, fen, marsh);
-    color = mix(color, moor, heath);
-    color = mix(color, vineyard, vines);
     let region = max(max(dunes, marsh), max(heath, vines));
+    if (region > 0.0) {
+        let dune = mix(SAND * (0.96 + 0.06 * noise(p * 0.07)), MARRAM, smoothstep(0.45, 0.7, mid + fine * 0.1 * fade(px, 0.9)) * 0.75);
+        let fen = mix(PEAT, REED, smoothstep(0.35, 0.7, fbm(p * 0.02))) * (0.94 + 0.1 * noise(p * 0.1));
+        var moor = mix(HEATHER, LING_FLOWER, smoothstep(0.5, 0.8, fbm(p * 0.05 + 7.0)) * 0.6);
+        moor = mix(moor, BRACKEN, smoothstep(0.45, 0.72, fbm(p * 0.03 + 2.0)));
+        moor *= 0.9 + 0.14 * clumps;
+        moor = mix(moor, WOODS, smoothstep(0.72, 0.8, noise(p * 0.2)) * 0.8);
+        var vineyard = mix(VINE_SOIL, MEADOW, smoothstep(0.55, 0.8, noise(p * 0.35)) * 0.45);
+        let fall = abs(wn.xz);
+        let alley = abs(gmod(select(p.x, p.y, fall.y >= fall.x), 2.5) - 1.25);
+        let rows = smoothstep(0.01, 0.04, max(fall.x, fall.y)) * vines * fade(px, 0.4);
+        vineyard = mix(vineyard, vineyard * 0.8, smoothstep(0.55, 0.3, alley) * rows);
+        vineyard = mix(vineyard, MEADOW * 0.95, smoothstep(0.65, 0.95, alley) * rows);
+        color = mix(color, dune, dunes);
+        color = mix(color, fen, marsh);
+        color = mix(color, moor, heath);
+        color = mix(color, vineyard, vines);
+    }
 
     // Far off, broad swathes of light and shade, and dark masses of scrub on open grass where the ground cover stops.
     let forest = floor(in.uv.x / 100.0) / 9.0;
     let far = smoothstep(60.0, 400.0, dist);
-    let swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
-    color = mix(color, color * mix(0.74, 1.12, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
+    if (far > 0.0) {
+        let swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
+        color = mix(color, color * mix(0.74, 1.12, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
+    }
     let open_grass = (1.0 - polder) * (1.0 - region) * (1.0 - forest) * smoothstep(70.0, 200.0, dist);
     if (open_grass > 0.0) {
         let masses = smoothstep(0.6, 0.68, fbm(p * 0.04 + 8.3) * 0.8 + noise(p * 0.21) * 0.2);
@@ -147,25 +156,30 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     color = mix(color, WOODS * (0.9 + 0.2 * noise(p * 0.06)), forest * 0.85);
 
     let alp = select(smoothstep(950.0, 1250.0, in.world.y + (mid - 0.5) * 160.0), smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3), island);
-    var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
-    turf = mix(turf, vec3<f32>(luma(turf)) * vec3<f32>(1.02, 1.03, 0.9), tundra * 0.5);
-    color = mix(color, turf, clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0));
+    let alpine = clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0);
+    if (alpine > 0.0) {
+        var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
+        turf = mix(turf, vec3<f32>(luma(turf)) * vec3<f32>(1.02, 1.03, 0.9), tundra * 0.5);
+        color = mix(color, turf, alpine);
+    }
     let scree = select(smoothstep(800.0, 880.0, in.world.y) * smoothstep(1300.0, 1220.0, in.world.y)
         * smoothstep(0.5, 0.62, fbm(vec2<f32>(p.x * 0.012, in.world.y * 0.03)) + fine * 0.08) * (1.0 - forest), 0.0, island);
     // Rock: a flat grey in soft bands along its strata, broken stone up close so limestone never reads as snow.
-    var rock = ROCK_GREY * (0.78 + 0.34 * fbm(vec2<f32>(in.world.y * 0.25, (in.world.x + in.world.z) * 0.02)));
-    rock *= 0.86 + 0.24 * fbm(p * 0.0045 + 11.0);
-    rock = mix(rock, LIMESTONE * (0.9 + 0.12 * fbm(p * 0.02)), smoothstep(0.88, 0.98, island_rock) * 0.85);
-    rock = mix(rock, ROCK_GREY * 1.25, tundra * 0.7);
-    let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
-    rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
     let patch_ = clamp((fbm(p * 0.07 + 3.7) - 0.5) * 2.8 + 0.5 + (fine - 0.5) * 0.12, 0.0, 1.0);
     let stony = select(smoothstep(0.97 - island_rock, 1.03 - island_rock, patch_), 1.0, island_rock > 0.97);
     var rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
         + alp * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
     let sea_cliff = select(shore_px.g, 0.0, island);
     rockiness = max(rockiness, sea_cliff * smoothstep(0.07, 0.15, slope + (mid - 0.5) * 0.08 + (fine - 0.5) * 0.06));
-    color = mix(color, rock, rockiness);
+    if (rockiness > 0.0) {
+        var rock = ROCK_GREY * (0.78 + 0.34 * fbm(vec2<f32>(in.world.y * 0.25, (in.world.x + in.world.z) * 0.02)));
+        rock *= 0.86 + 0.24 * fbm(p * 0.0045 + 11.0);
+        rock = mix(rock, LIMESTONE * (0.9 + 0.12 * fbm(p * 0.02)), smoothstep(0.88, 0.98, island_rock) * 0.85);
+        rock = mix(rock, ROCK_GREY * 1.25, tundra * 0.7);
+        let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
+        rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
+        color = mix(color, rock, rockiness);
+    }
     color = mix(color, ROCK_GREY * 1.3, scree * (1.0 - rockiness));
 
     let snow = select(smoothstep(1280.0, 1380.0, in.world.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
