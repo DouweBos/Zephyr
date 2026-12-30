@@ -134,12 +134,15 @@ impl RideSession {
     pub fn new(setup: RideSetup) -> Self {
         let RideSetup { route, start_m, ftp, kg, threshold_hr, day, workout, partner, event, event_session_id, feel } =
             setup;
+        // The group lines up where it has room; an open road's event starts where its pen and line stand.
+        let start_m = if event.is_some() && !route.is_loop { start_m } else { crate::group::open_start(&route, start_m) };
         let mut group = match &event {
             Some((e, w)) => GroupRide::for_event(e, &route, *w, kg, ftp, start_m, seed(&e.id, day)),
             None => GroupRide::new(seed(&route.id, day), kg, ftp, start_m, route.is_loop, partner.as_ref()),
         };
         // On a pace partner the workout is ridden on their wheel over the road (SIM), not held in ERG.
         group.rides_your_workout = workout.is_some() && partner.is_none();
+        group.line_up(&route);
         let mut player = workout.as_ref().map(|w| WorkoutPlayer::new(&w.steps, ftp, w.ends_on_failure));
         if partner.is_some() {
             if let Some(p) = player.as_mut() {

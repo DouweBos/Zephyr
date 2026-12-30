@@ -12,6 +12,7 @@ mod rider;
 mod rivals;
 mod roster;
 mod spacing;
+mod start;
 mod steering;
 #[cfg(test)]
 mod band_tests;
@@ -24,6 +25,7 @@ pub use rider::{GroupRider, GroupStanding, Move, Role};
 pub use rivals::{RivalGap, RivalPick, RivalPicks};
 pub use roster::MAX_BOTS;
 pub use spacing::{FOOTPRINT_CLEAR_M, FOOTPRINT_LENGTH_M, FOOTPRINT_WIDTH_M, footprint_gap, lanes, lanes_ahead};
+pub use start::{ROLL_OUT_MOVING, SETTLED_GAIN, open_start};
 pub use steering::LaneBand;
 
 use crate::drafting::{self, PackSpot};
@@ -121,6 +123,7 @@ pub struct GroupRide {
     pub run: Option<EventRun>,
     pub(crate) drawn_slots: Vec<usize>,
     pub focus_id: Option<i64>,
+    pub(crate) roll_out: Option<start::RollOut>,
 }
 
 impl GroupRide {
@@ -158,6 +161,7 @@ impl GroupRide {
             run: None,
             drawn_slots: vec![],
             focus_id: None,
+            roll_out: None,
         }
     }
 
@@ -187,6 +191,7 @@ impl GroupRide {
         self.riders[0].power = power;
         let every_second = self.time as i64 != was as i64;
         if every_second {
+            self.end_roll_out();
             if self.run.is_none() {
                 self.come_and_go(route);
             }
@@ -204,13 +209,18 @@ impl GroupRide {
             self.make_moves(route);
         }
         for k in 1..self.riders.len() {
-            if self.riders[k].is_on_road {
+            if self.riders[k].is_on_road && !self.rolls_out(k) {
                 self.ride(k, route, dt);
             }
         }
+        self.roll_on(route, dt);
         let before = self.riders.clone();
+        // A race's field holds its pen's lines while it rolls out, so the pen doesn't jostle itself apart.
+        let race = self.run.as_ref().is_some_and(|r| r.is_race());
         for k in 0..self.riders.len() {
-            self.steer(k, &before, route, dt);
+            if !(race && self.rolls_out(k)) {
+                self.steer(k, &before, route, dt);
+            }
         }
         self.keep_wheels_apart(route);
         let spots: Vec<PackSpot> = self.riders.iter().filter(|r| r.is_on_road).map(|r| r.spot()).collect();
@@ -256,8 +266,9 @@ impl GroupRide {
                 * PacePartner::shape(grade)
                 * (1.0 + 0.02 * (t * 0.05 + bot.phase).sin())
                 * (if self.partner_waits { partner::CATCH_UP_SHARE } else { 1.0 });
+            // Rolling out short of a held speed (off the line), they ride up to it at their ceiling rather than creep up.
             if let Some(speed) = bot.hold_speed {
-                want = (hold * bot.kg).min(physics.steady_power(speed, grade, bot.draft));
+                want = if self.roll_out.is_some() && bot.speed < speed - 0.5 { hold * bot.kg } else { (hold * bot.kg).min(physics.steady_power(speed, grade, bot.draft)) };
             }
             floor = 0.0;
             ceiling = f64::INFINITY;

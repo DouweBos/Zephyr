@@ -97,3 +97,43 @@ fn riders_off_the_road_are_sunk_out_of_sight() {
     let hidden = frame.riders[1..].iter().filter(|r| r.pieces[0].origin[1] < -1000.0).count();
     assert_eq!(hidden, 15 - on_road);
 }
+
+/// Metres right of the road's middle that a drawn rider's first piece stands, at their drawn distance.
+fn drawn_across(ride: &LiveRide, frame: &zwl::Frame, k: usize) -> f64 {
+    let route = &ride.session.route;
+    let at = Vec3::from(frame.riders[k].pieces[0].origin);
+    let bot = ride.session.group.drawn()[k - 1];
+    let here = route.position(bot.distance);
+    (at.x as f64 - here.x) * here.heading.sin() + (-at.z as f64 - here.y) * -here.heading.cos()
+}
+
+#[test]
+fn the_group_is_drawn_in_formation_from_the_first_frame_and_never_slides_into_it() {
+    let mut ride = LiveRide::new(route(), RideOptions { start_m: 600.0, ..Default::default() }, &[1.0; 16]);
+    ride.manual = Some((220.0, 88.0));
+    let first = ride.frame(1.0 / 60.0, &flat);
+    let group: Vec<usize> = (1..first.riders.len())
+        .filter(|&k| ride.session.group.drawn().get(k - 1).is_some_and(|b| b.is_on_road && b.role == sim::group::Role::Group))
+        .collect();
+    let start: Vec<f64> = group.iter().map(|&k| drawn_across(&ride, &first, k)).collect();
+    // Each on their sim lane as drawn, and two abreast rather than in one line.
+    for (&k, &x) in group.iter().zip(&start) {
+        let bot = ride.session.group.drawn()[k - 1];
+        let (want, _) = lanes::drawn_across(&ride.session.route, bot.distance, bot.lane);
+        assert!((x - want).abs() < 0.35, "rider {k} drawn at {x}, lane at {want}");
+    }
+    let spread = start.iter().cloned().fold(f64::MIN, f64::max) - start.iter().cloned().fold(f64::MAX, f64::min);
+    assert!(spread > 0.6, "{start:?}");
+    // Over the first five seconds nobody is drawn sliding across, and everyone rolls with you.
+    for _ in 0..300 {
+        ride.tick(1.0 / 60.0);
+        let frame = ride.frame(1.0 / 60.0, &flat);
+        for (&k, &x) in group.iter().zip(&start) {
+            assert!((drawn_across(&ride, &frame, k) - x).abs() < 0.3, "rider {k} slid across");
+        }
+    }
+    let you = ride.session.distance;
+    for b in ride.session.group.drawn().iter().filter(|b| b.is_on_road && b.role == sim::group::Role::Group) {
+        assert!((b.distance - you).abs() < 15.0 && b.speed > ride.session.speed * 0.8, "{} left behind", b.name);
+    }
+}

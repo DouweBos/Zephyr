@@ -69,19 +69,8 @@ impl GroupRide {
         }
         let band = band(route, rider.distance, LOOKAHEAD_MIN_M.max(rider.speed * LOOKAHEAD_S));
         let lanes = spacing::lanes(route, rider.distance);
-        let mut goal = band.right;
-        let own_line = if rider.role == Role::Solo {
-            Some((lanes.0 + 0.1).max(band.left - SOLO_OFFSET_M))
-        } else if rider.is_pace_partner() {
-            Some(band.right)
-        } else {
-            None
-        };
-        let place_lane = self.formation_lane(rider, band, all);
-        let formation = place_lane.or(own_line);
-        if let Some(f) = formation {
-            goal = f;
-        }
+        let (place_lane, formation) = self.lines(rider, band, lanes, all);
+        let mut goal = formation.unwrap_or(band.right);
         let ahead: Vec<&GroupRider> = all
             .iter()
             .filter(|o| {
@@ -176,6 +165,29 @@ impl GroupRide {
         let velocity = (MAX_LANE_SPEED * 1.5).min((-MAX_LANE_SPEED * 1.5).max(self.riders[k].lane_speed + push));
         // Lanes change only at their gentle rate; where the road squeezes faster than that, the pose keeps them on it.
         self.riders[k].lane = LANE_RANGE.1.min(LANE_RANGE.0.max(rider.lane + velocity * dt));
+    }
+
+    /// A rider's formation lane, and the line they ride by choice: that lane, or a solo rider's or pace partner's own.
+    fn lines(&self, rider: &GroupRider, band: LaneBand, lanes: (f64, f64), all: &[GroupRider]) -> (Option<f64>, Option<f64>) {
+        let own_line = if rider.role == Role::Solo {
+            Some((lanes.0 + 0.1).max(band.left - SOLO_OFFSET_M))
+        } else if rider.is_pace_partner() {
+            Some(band.right)
+        } else {
+            None
+        };
+        let place_lane = self.formation_lane(rider, band, all);
+        (place_lane, place_lane.or(own_line))
+    }
+
+    /// The line rider `k` would settle on with nobody in their way, as steering aims them.
+    pub(crate) fn settled_lane(&self, k: usize, route: &Route) -> f64 {
+        let rider = &self.riders[k];
+        let ahead = LOOKAHEAD_MIN_M.max(rider.speed * LOOKAHEAD_S);
+        let band = band(route, rider.distance, ahead);
+        let goal = self.lines(rider, band, spacing::lanes(route, rider.distance), &self.riders).1.unwrap_or(band.right);
+        let open = spacing::lanes_ahead(route, rider.distance, ahead);
+        LANE_RANGE.1.min(LANE_RANGE.0.max(open.1.min(open.0.max(goal))))
     }
 
     /// A group rider's line in the formation while they ride with the group, nudged by their own habits.

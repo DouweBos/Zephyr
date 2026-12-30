@@ -69,6 +69,7 @@ impl GroupRide {
 
     /// No two bikes overlap as drawn: behind you each rider drops back off whoever they'd touch, and since you can't
     /// be held, those ahead of you move up off whoever's behind them.
+    /// Riders rolling out together move in step, so they're left as they lined up.
     pub(crate) fn keep_wheels_apart(&mut self, route: &Route) {
         // Riders over a race's line are out of it: nobody is held behind them.
         let mut order: Vec<usize> =
@@ -97,6 +98,9 @@ impl GroupRide {
                 if !(self.riders[o].distance - self.riders[k].distance < reach) {
                     break;
                 }
+                if self.rolls_out(k) && self.rolls_out(o) {
+                    continue;
+                }
                 for _ in 0..16 {
                     if touching(&self.riders, &mut poses, k, o) {
                         self.riders[k].distance -= 0.2;
@@ -113,6 +117,9 @@ impl GroupRide {
             for p in (0..q).rev() {
                 if !(self.riders[k].distance - self.riders[order[p]].distance < reach) {
                     break;
+                }
+                if self.rolls_out(k) && self.rolls_out(order[p]) {
+                    continue;
                 }
                 for _ in 0..16 {
                     if touching(&self.riders, &mut poses, order[p], k) {

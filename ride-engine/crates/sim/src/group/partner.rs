@@ -90,6 +90,9 @@ impl GroupRide {
         for r in &mut self.riders {
             r.distance += shift;
         }
+        if let Some(roll) = &mut self.roll_out {
+            roll.anchor_m += shift;
+        }
         self.time = time;
         self.next_move_at = self.next_move_at.max(time + 90.0);
         self.breakaway_at = self.breakaway_at.max(time + 240.0);
