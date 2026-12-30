@@ -39,7 +39,12 @@ const DONE: Record<PlanOp["kind"], string> = {
   endBreak: "Back to your plan.",
   shape: "Your training is shaped.",
   replanFromRides: "Re-planned from your rides.",
-  swapForCustom: "Swapped for your own workout.",
+  swapWorkout: "Swapped for your own workout.",
+  schedule: "Added to your plan.",
+  setVariant: "Switched.",
+  restore: "Undone.",
+  settings: "Re-planned with your settings.",
+  limiter: "Re-planned around your limiter.",
 };
 
 const sessionOf = (op: PlanOp): string => ("sessionId" in op ? op.sessionId : "plan");

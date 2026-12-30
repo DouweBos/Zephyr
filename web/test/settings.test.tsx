@@ -17,8 +17,8 @@ const config = {
 
 beforeEach(() => {
   useSession.setState({ status: "signedIn", account: { name: "Sam Rider", email: "sam@example.com" }, config });
-  useProfile.setState({ profile: { fields: { weightKg: { value: 70, updatedAt: 1 }, focus: { value: "climbing", updatedAt: 1 } } } });
-  usePlan.setState({ plan: { revision: 2, engineVersion: "0.1.0", weeks: [], sessions: [] }, busy: null });
+  useProfile.setState({ profile: { fields: { weightKg: { value: 70, updatedAt: 1 }, focus: { value: "climbing", updatedAt: 1 } }, profile: {}, onboarded: false } });
+  usePlan.setState({ plan: { revision: 2, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] }, busy: null });
 });
 
 describe("Settings", () => {
