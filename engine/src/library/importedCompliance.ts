@@ -13,7 +13,7 @@ export const COARSE_STEP_SEC = 5;
 /** A ride shorter than this share of the workout isn't scored: too little of it was ridden to judge. */
 export const MINIMUM_COVERAGE = 0.5;
 
-interface Resolved {
+export interface Resolved {
   index: number;
   durationSec: number;
   kind: StepKind;
@@ -55,19 +55,22 @@ export function perSecond(streams: ActivityStreams): number[] | undefined {
   return series;
 }
 
+/** Squared error between the power and the targets laid from `start`; seconds past the ride's end read as zero. */
+export function offsetError(power: readonly number[], targets: readonly (number | null)[], start: number): number {
+  let sum = 0;
+  for (let k = 0; k < targets.length; k++) {
+    const t = targets[k];
+    if (t === null || t === undefined) continue;
+    const w = start + k < power.length ? power[start + k]! : 0;
+    sum += (w - t) * (w - t);
+  }
+  return sum;
+}
+
 /** Where the workout starts in the ride: the offset with the least squared error between power and target. */
 export function bestOffset(power: readonly number[], targets: readonly (number | null)[]): number {
   const latest = Math.max(0, power.length - targets.length);
-  const error = (start: number) => {
-    let sum = 0;
-    for (let k = 0; k < targets.length; k++) {
-      const t = targets[k];
-      if (t === null || t === undefined) continue;
-      const w = start + k < power.length ? power[start + k]! : 0;
-      sum += (w - t) * (w - t);
-    }
-    return sum;
-  };
+  const error = (start: number) => offsetError(power, targets, start);
   let best = 0;
   let bestError = Infinity;
   for (let s = 0; s <= latest; s += COARSE_STEP_SEC) {
@@ -79,6 +82,13 @@ export function bestOffset(power: readonly number[], targets: readonly (number |
     if (e < bestError) [best, bestError] = [s, e];
   }
   return best;
+}
+
+/** Each second's target, null where the step is free riding. */
+export function workoutTargets(intervals: readonly Resolved[]): (number | null)[] {
+  const targets: (number | null)[] = [];
+  for (const i of intervals) for (let o = 0; o < i.durationSec; o++) targets.push(i.freeRide ? null : targetAt(i, o));
+  return targets;
 }
 
 /** Undefined without a power stream, when already scored, or when under half the workout was ridden. */
@@ -93,10 +103,19 @@ export function scoreImported(
   const power = perSecond(activity.streams);
   if (!power) return undefined;
   const intervals = resolvedIntervals(template, ftp, variant);
-  const targets: (number | null)[] = [];
-  for (const i of intervals) for (let o = 0; o < i.durationSec; o++) targets.push(i.freeRide ? null : targetAt(i, o));
+  const targets = workoutTargets(intervals);
   if (targets.length === 0 || power.length < targets.length * MINIMUM_COVERAGE) return undefined;
-  const start = bestOffset(power, targets);
+  return scoreFrom(power, intervals, bestOffset(power, targets), ftp, plannedTSS);
+}
+
+/** The workout booked second by second against the power from `start`; seconds past the ride's end aren't scored. */
+export function scoreFrom(
+  power: readonly number[],
+  intervals: readonly Resolved[],
+  start: number,
+  ftp: number,
+  plannedTSS?: number,
+): WorkoutCompliance {
   const entries = new Map<number, { seconds: number; power: number; target: number; counts: boolean; allOut: boolean }>();
   const window: number[] = [];
   let second = 0;

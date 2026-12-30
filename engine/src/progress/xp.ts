@@ -3,6 +3,7 @@ import type { EngineContext } from "../core/context";
 import { type Activity, isRideSport, type PlannedSession } from "../core/models";
 import { round } from "../core/swift";
 import { complianceScore, inBand, LOAD_BAND, type WorkoutCompliance } from "../library/compliance";
+import { officialEventResult } from "../ride/judge";
 
 export type XPBonus = "none" | "onPlan" | "nailed";
 
@@ -14,7 +15,7 @@ export interface XPAward {
   base: number;
   bonus: XPBonus;
   bonusXP: number;
-  /** A Zephyr Ride event finished, when it didn't override the plan. */
+  /** A Zephyr Ride event finished with a result the server stands behind, when it didn't override the plan. */
   eventXP: number;
 }
 
@@ -28,6 +29,7 @@ export const XP_EVENT_BONUS = 0.25;
 
 export const awardTotal = (a: XPAward): number => a.base + a.bonusXP + a.eventXP;
 
+/** The compliance the server judged the ride with (engine/src/ride/judge.ts); a device's own never reaches it. */
 export const activityCompliance = (a: Activity): WorkoutCompliance | undefined => a.compliance as WorkoutCompliance | undefined;
 
 /** Every activity's award, oldest first. `session` finds the planned session an activity completed. */
@@ -50,7 +52,7 @@ export function xpAwards(
     const planned = session(activity);
     const bonus = xpBonus(activity, planned);
     const share = bonus === "none" ? 0 : bonus === "onPlan" ? XP_ON_PLAN_BONUS : XP_NAILED_BONUS;
-    const event = activity.eventResult !== undefined && (planned === undefined || bonus !== "none");
+    const event = officialEventResult(activity) !== undefined && (planned === undefined || bonus !== "none");
     awards.push({
       activityID: activity.id,
       date: activity.startDate,

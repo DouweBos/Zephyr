@@ -33,6 +33,13 @@ Status: observed
 - **Route badges.** A route's badge is earned by a Zephyr Ride on that route of at least 99% of a lap's length, so stopping on the line counts; each lap-long ride counts again (convention: Zephyr).
 - **During a ride.** As it goes, the ride says each once, as a calm ride announcement through the race's queue, in free rides and workouts alike: a new level from the time ridden so far (within the day's cap; the plan bonus only lands once the ride is saved, so the summary may add a level the ride didn't say), the route's badge once a lap is in, a classic climb's summit, and an Everest of climbing ([Ride simulation](ride-simulation.md)).
 - **The ride's moment.** After a ride, the difference before and after it: its XP and bonus, a level-up and what it unlocked, new route badges and achievements.
+- **Judged rides.** Zephyr Ride is an online game, so every figure that earns XP, an achievement or a badge is the server's, worked out from the uploaded ride's streams and the plan it holds; whatever the device says of them is dropped (convention: Zephyr; [Zephyr backend](../composites/backend.md)). The device's claims (the session, the workout and the route it rode, and where on the route it started) are checked, not trusted:
+  - *Compliance* is scored against the planned session's own workout, expanded on the server, from the ride's power: the workout is laid from whichever lap start (the ride engine marks one where a workout starts mid-ride) fits its targets best over the seconds ridden, with the bands of [Ride simulation](ride-simulation.md). Only a ride that says it rode a workout is scored this way; a session ridden free has none.
+  - *The session's load* is the TSS of the workout's own part, its planned length from that start, when the ride went on round it; otherwise the ride's own TSS stands.
+  - *The route* stays on the ride only when the ride's heights over its distance follow the route's profile from the start it claims, or failing that from the start that fits best; a ride whose heights match nowhere on it keeps no route, no badge and no segment efforts. Its distance for the route's badge is the distance it rode on it.
+  - *Segment efforts* are timed from the ride's own distance stream over that route's segments, each whole pass from where it crossed the start to where it crossed the finish ([Segments](segments.md)).
+  - *Event results* are the server's to give: a device's result is kept as provisional, shown but earning no event XP and no event achievement, until the server's result replaces it ([Events](events.md)).
+- **The moment comes back with the upload.** A ride's upload answers with the server's verdict on its session and its moment, which replace the provisional figures the device showed during and right after the ride.
 
 ## Parameters
 
@@ -54,6 +61,8 @@ Status: observed
 | Easy rides | 5 at ≤ 120% of planned load | convention: Zephyr |
 | Route completion | 99% of a lap | convention: Zephyr |
 | Regular | 10 events of any kind | convention: Zephyr; observed |
+| Route match | heights within 2.5 m RMS, compared every 50 m, starts tried every 25 m | convention: Zephyr; FIT keeps heights to 0.2 m and the profile is exact every 100 m |
+| Route judged from | 300 m ridden | convention: Zephyr |
 | Podium, win | top three, first, overall or in your category | convention: Zephyr, categories scored apart as Zwift's results are; observed |
 
 ## Rules
@@ -86,6 +95,14 @@ Status: observed
 - [Engine] Given segment efforts, when achievements are read, then a climb's summit and segment hunter's count follow. test `progress.test.ts#summitsAndSegmentsComeFromSegmentEfforts`
 - [Engine] Given races finished, placed and with a jersey, and group rides, when achievements are read, then a race not finished isn't First race, a category podium counts, a win counts as a podium, the jersey counts, and ten events of any kind make a Regular on the tenth. test `progress.test.ts#racesFinishedPlacedAndInAJerseyEarnTheirEventBadges` (observed)
 - [Engine] Given a ride that levels up and completes a route, when its moment is read, then it has its XP, the new level, the unlock and the badges. test `progress.test.ts#aRideMomentShowsItsXPLevelUpUnlocksAndBadges`
+- [Engine] Given a workout begun on a lap mid-ride, when the server judges the ride, then compliance is scored from that lap and the session's load is the workout's part alone. test `judge.test.ts#scores the workout from the lap it started on`, test `judge.test.ts#finds the lap a workout started on when the ride ended`
+- [Engine] Given an upload with a forged compliance and session load, when the server judges it, then both are replaced by what the power says and the XP bonus follows the server's. test `judge.test.ts#ignores a forged compliance and session load`, test `history.test.ts#judges a Zephyr ride itself`
+- [Engine] Given a session ridden free, when the server judges it, then it has no compliance or session load, whatever the device sent. test `judge.test.ts#judges nothing of a free ride`
+- [Engine] Given a ride whose heights follow its route, when the server judges it, then the route stays and its segments are timed from the ride's distance, each lap's pass counted and none begun before the ride. test `judge.test.ts#keeps the route when the heights follow it`, test `judge.test.ts#counts each lap's pass`
+- [Engine] Given a claimed start that doesn't fit, or a route the ride never rode, when the server judges it, then it finds the real start, or drops the route and its efforts. test `judge.test.ts#finds the real start when the claimed one`
+- [Engine] Given a short ride claiming a lap's distance, when badges are read, then the server's distance counts and no badge is earned. test `judge.test.ts#awards a route's badge on the server's lap`
+- [Engine] Given a device's event result, when the server judges the ride, then it's provisional and earns no event XP or race badge; a result the server stored stays. test `judge.test.ts#keeps the device's result as provisional`, test `judge.test.ts#keeps a result the server stored`
+- [Engine] Given a ride from a device, when it's uploaded, then the answer carries the server's verdict on its session and the XP it earned. test `history.test.ts#answers an honest workout with its own verdict`
 
 ## Evidence
 
@@ -129,4 +146,5 @@ Runs: on the Mac and iPhone in ZephyrKit today; XP, levels, achievements, streak
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/AchievementRules.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/Progression.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/RideProgressWatch.swift`
+- `engine/src/ride/judge.ts`, `engine/src/ride/route.ts`, `engine/src/ride/segments.ts` (the server's verdict on an upload, run by `backend/src/planning/actions.ts`)
 - `engine/src/progress/xp.ts`, `engine/src/progress/level.ts`, `engine/src/progress/garage.ts`, `engine/src/progress/streak.ts`, `engine/src/progress/achievements.ts`, `engine/src/progress/progression.ts` (all but RideProgressWatch, which stays with the ride; parity through `engine/test/golden/progress/`)

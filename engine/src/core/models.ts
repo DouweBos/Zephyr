@@ -358,6 +358,8 @@ export interface EventResultRecord {
   eventID: string;
   kind: "race" | "groupRide" | "groupWorkout" | string;
   name: string;
+  /** Set on the device's own result: shown, never rewarded, until the server's result replaces it. */
+  provisional?: boolean;
   [key: string]: unknown;
 }
 
@@ -390,6 +392,8 @@ export interface Activity {
   sessionTSS?: number;
   compliance?: unknown;
   routeID?: string;
+  /** Route metres the ride started at: the device's claim, kept only when its heights agree (engine/src/ride). */
+  routeStartM?: number;
   workoutID?: string;
   eventResult?: EventResultRecord;
   gearChanges?: { second: number; gear: number }[];

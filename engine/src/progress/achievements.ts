@@ -10,6 +10,7 @@ import { isRealFTPChange, testFTPFromCurve } from "../metrics/fitnessTest";
 import { mergeCurves } from "../metrics/powerCurve";
 import { CYCLE_LENGTH } from "../planning/periodization";
 import { verdict } from "../planning/replanner";
+import { officialEventResult } from "../ride/judge";
 import { bestStreak, type StreakDay, streakMilestones } from "./streak";
 import { activityCompliance } from "./xp";
 
@@ -98,8 +99,9 @@ interface ResultFacts {
 }
 
 function events(c: AchievementContext): Achievement[] {
-  const result = (a: Activity): ResultFacts => a.eventResult as unknown as ResultFacts;
-  const ridden = c.activities.filter((a) => a.eventResult !== undefined).sort((a, b) => byTime(a.startDate, b.startDate));
+  // Only results the server stands behind: a device's own is provisional (engine/src/ride/judge.ts).
+  const result = (a: Activity): ResultFacts => officialEventResult(a) as unknown as ResultFacts;
+  const ridden = c.activities.filter((a) => officialEventResult(a) !== undefined).sort((a, b) => byTime(a.startDate, b.startDate));
   const races = ridden.filter((a) => result(a).kind === "race" && result(a).place !== undefined);
   const dates = (include: (r: ResultFacts) => boolean) => races.filter((a) => include(result(a))).map((a) => a.startDate);
   const best = (r: ResultFacts) => (r.place === undefined ? undefined : Math.min(r.place, r.categoryPlace ?? r.place));
