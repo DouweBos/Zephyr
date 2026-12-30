@@ -120,9 +120,16 @@ pub struct GpuMesh {
     /// Bounds in its own space, for culling.
     pub min: [f32; 3],
     pub max: [f32; 3],
+    /// Coarser index lists over the same vertices, nearest first.
+    pub lods: Vec<crate::lod::Lod>,
 }
 
 impl GpuMesh {
+    /// The index list to draw from `distance` metres away.
+    pub fn level(&self, distance: f32) -> (&wgpu::Buffer, u32) {
+        self.lods.iter().rev().find(|l| distance >= l.from).map_or((&self.indices, self.count), |l| (&l.indices, l.count))
+    }
+
     pub fn new(device: &wgpu::Device, mesh: &zwl::Mesh, color: [u8; 3], material: Material) -> Option<Self> {
         Self::painted(device, mesh, |_| [color[0], color[1], color[2], 255], material)
     }
@@ -163,6 +170,7 @@ impl GpuMesh {
             material,
             min,
             max,
+            lods: Vec::new(),
         })
     }
 }

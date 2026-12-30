@@ -90,6 +90,7 @@ pub struct Dressing {
     bodies: Option<rider::Bodies>,
     bike: bool,
     looks: HashMap<u8, rider::Look>,
+    bikes: HashMap<String, Vec<bike::Shared>>,
 }
 
 impl Dressing {
@@ -101,7 +102,7 @@ impl Dressing {
         let bodies = rider::Bodies::load(&library);
         let bike = bike::available(&library);
         let textures = Textures { white, sampler, loaded: HashMap::new(), queue: queue.clone(), device: device.clone() };
-        Dressing { library, layouts, textures, trees, bodies, bike, looks: HashMap::new() }
+        Dressing { library, layouts, textures, trees, bodies, bike, looks: HashMap::new(), bikes: HashMap::new() }
     }
 
     pub fn look(&mut self, payload: &[u8]) {
@@ -152,7 +153,7 @@ impl Dressing {
             .collect();
         let look = self.looks.get(&r.index);
         let body = rider::dress(device, &self.library, &self.layouts, &mut self.textures, bodies, r, &paints, look)?;
-        let bike = if self.bike { bike::parts(device, &self.library, r.index as usize, &paints, look) } else { Vec::new() };
+        let bike = if self.bike { bike::parts(device, &self.library, &mut self.bikes, r.index as usize, &paints, look) } else { Vec::new() };
         Some((body, keep, bike))
     }
 }

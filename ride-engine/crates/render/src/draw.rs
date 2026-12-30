@@ -76,16 +76,29 @@ pub fn batches(
 }
 
 /// The riders' parts, by material.
-pub fn riders(pass: &mut wgpu::RenderPass<'_>, scene: &Scene, mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool) {
-    let mut parts: Vec<(&GpuMesh, &wgpu::Buffer)> = Vec::new();
+/// The riders' app and bike parts that `frustum` sees, each at its level of detail from `eye`.
+pub fn riders(
+    pass: &mut wgpu::RenderPass<'_>,
+    scene: &Scene,
+    frustum: &Frustum,
+    eye: Vec3,
+    mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool,
+) {
+    let mut parts: Vec<(&GpuMesh, &wgpu::Buffer, f32)> = Vec::new();
     for rider in scene.riders.iter().flatten() {
         for piece in &rider.pieces {
-            parts.extend(piece.parts.iter().map(|p| (p, &piece.instance)));
+            for p in &piece.parts {
+                let (min, max) = world_box(piece.place, p.min, p.max);
+                if frustum.sees(min, max) {
+                    let distance = (Vec3::from(min).max(eye.min(Vec3::from(max))) - eye).length();
+                    parts.push((p, &piece.instance, distance));
+                }
+            }
         }
     }
-    parts.sort_by_key(|(p, _)| p.material);
+    parts.sort_by_key(|(p, _, _)| p.material);
     let mut bound: Option<(Material, bool)> = None;
-    for (mesh, instance) in parts {
+    for (mesh, instance, distance) in parts {
         let draw = match bound {
             Some((m, ok)) if m == mesh.material => ok,
             _ => {
@@ -95,12 +108,26 @@ pub fn riders(pass: &mut wgpu::RenderPass<'_>, scene: &Scene, mut select: impl F
             }
         };
         if draw {
+            let (indices, count) = mesh.level(distance);
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_vertex_buffer(1, instance.slice(..));
-            pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..mesh.count, 0, 0..1);
+            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..count, 0, 0..1);
         }
     }
+}
+
+/// A box in a model's space as an axis-aligned box in the world.
+fn world_box(m: Mat4, min: [f32; 3], max: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let (min, max) = (Vec3::from(min), Vec3::from(max));
+    let centre = m.transform_point3((min + max) * 0.5);
+    let half = (max - min) * 0.5;
+    let reach = Vec3::new(
+        m.x_axis.x.abs() * half.x + m.y_axis.x.abs() * half.y + m.z_axis.x.abs() * half.z,
+        m.x_axis.y.abs() * half.x + m.y_axis.y.abs() * half.y + m.z_axis.y.abs() * half.z,
+        m.x_axis.z.abs() * half.x + m.y_axis.z.abs() * half.y + m.z_axis.z.abs() * half.z,
+    );
+    ((centre - reach).into(), (centre + reach).into())
 }
 
 /// A clip transform's side planes, to skip what's wholly outside it.

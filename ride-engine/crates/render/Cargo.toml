@@ -12,3 +12,4 @@ glam.workspace = true
 bytemuck.workspace = true
 log.workspace = true
 assets.workspace = true
+meshopt-pure.workspace = true

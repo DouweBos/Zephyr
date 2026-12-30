@@ -32,6 +32,8 @@ pub struct Tile {
 pub struct RiderPiece {
     pub parts: Vec<GpuMesh>,
     pub instance: wgpu::Buffer,
+    /// Where the piece is this frame, for culling and its level of detail.
+    pub place: Mat4,
 }
 
 pub struct Rider {
@@ -234,6 +236,7 @@ impl Scene {
                     .filter_map(|(_, s)| GpuMesh::new(device, &s.mesh, srgb8(s.color), Material::Rider))
                     .collect(),
                 instance: instance_buffer(device, &[Instance::IDENTITY], true),
+                place: Mat4::IDENTITY,
             })
             .collect();
         let dressed = dressed.map(|(body, _, bike)| {
@@ -263,7 +266,8 @@ impl Scene {
                 let (standing, sprint) = self.pose_override.unwrap_or((placed.standing, placed.sprint));
                 body.pose(queue, &mut at, standing.max(sprint), sprint);
             }
-            for (piece, m) in rider.pieces.iter().zip(&at) {
+            for (piece, m) in rider.pieces.iter_mut().zip(&at) {
+                piece.place = *m;
                 queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: m.to_cols_array_2d() }));
             }
         }

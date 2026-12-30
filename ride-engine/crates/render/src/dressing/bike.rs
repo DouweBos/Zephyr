@@ -2,10 +2,33 @@
 //! axles, the chainset on the bottom bracket and a shoe and pedal on each foot. Its shaders' colours are baked into the
 //! vertices (the paint fading to its second colour toward the back, tan tyre walls), drawn as the app's rider parts are.
 
+use std::collections::HashMap;
+
 use glam::Vec3;
 
 use super::rider::{Look, Paints};
+use crate::lod::{self, Lod};
 use crate::mesh::{GpuMesh, Material, Vertex};
+
+/// A bike model's index lists, the same for every rider (only the paint in the vertices differs).
+pub struct Shared {
+    indices: wgpu::Buffer,
+    count: u32,
+    lods: Vec<Lod>,
+}
+
+fn share(device: &wgpu::Device, p: &assets::Primitive) -> Shared {
+    use wgpu::util::DeviceExt;
+    Shared {
+        indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("bike"),
+            contents: bytemuck::cast_slice(&p.indices),
+            usage: wgpu::BufferUsages::INDEX,
+        }),
+        count: p.indices.len() as u32,
+        lods: lod::upload(device, &lod::simplify(&p.positions, &p.indices)),
+    }
+}
 
 /// The rider's pieces (RiderAvatar.pieces): body, rear wheel, front wheel, crank, then thigh, shin and shoe per leg.
 const PARTS: [(usize, &[&str]); 6] =
@@ -37,7 +60,14 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// Each piece's bike parts as GPU meshes, to add to the rider's pieces.
-pub fn parts(device: &wgpu::Device, library: &assets::Library, index: usize, paints: &Paints, look: Option<&Look>) -> Vec<(usize, GpuMesh)> {
+pub fn parts(
+    device: &wgpu::Device,
+    library: &assets::Library,
+    shared: &mut HashMap<String, Vec<Shared>>,
+    index: usize,
+    paints: &Paints,
+    look: Option<&Look>,
+) -> Vec<(usize, GpuMesh)> {
     let paint = paints.paint;
     let mut fade = look.map_or(FADES[index % FADES.len()], |l| l.fade);
     let close = Vec3::from(fade).distance(Vec3::from(paint)) < 0.4;
@@ -81,8 +111,10 @@ pub fn parts(device: &wgpu::Device, library: &assets::Library, index: usize, pai
             let file = if library.has(&file) { file } else { format!("generated/bike/{name}.glb") };
             let Some(model) = library.model(&file) else { continue };
             let offset = if name == "pedal" { PEDAL } else { Vec3::ZERO };
-            for p in model.merged() {
-                if let Some(mesh) = gpu_mesh(device, &p, offset, |at| unorm(colour(&p.material, at))) {
+            let merged = model.merged();
+            let shared = shared.entry(file).or_insert_with(|| merged.iter().map(|p| share(device, p)).collect());
+            for (p, s) in merged.iter().zip(shared.iter()) {
+                if let Some(mesh) = gpu_mesh(device, p, s, offset, |at| unorm(colour(&p.material, at))) {
                     out.push((piece, mesh));
                 }
             }
@@ -91,7 +123,7 @@ pub fn parts(device: &wgpu::Device, library: &assets::Library, index: usize, pai
     out
 }
 
-fn gpu_mesh(device: &wgpu::Device, p: &assets::Primitive, offset: Vec3, paint: impl Fn(Vec3) -> [u8; 4]) -> Option<GpuMesh> {
+fn gpu_mesh(device: &wgpu::Device, p: &assets::Primitive, shared: &Shared, offset: Vec3, paint: impl Fn(Vec3) -> [u8; 4]) -> Option<GpuMesh> {
     use wgpu::util::DeviceExt;
     if p.indices.is_empty() {
         return None;
@@ -115,14 +147,11 @@ fn gpu_mesh(device: &wgpu::Device, p: &assets::Primitive, offset: Vec3, paint: i
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         }),
-        indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("bike"),
-            contents: bytemuck::cast_slice(&p.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        }),
-        count: p.indices.len() as u32,
+        indices: shared.indices.clone(),
+        count: shared.count,
         material: Material::Rider,
         min: min.into(),
         max: max.into(),
+        lods: shared.lods.clone(),
     })
 }

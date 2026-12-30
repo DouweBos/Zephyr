@@ -14,6 +14,7 @@ mod ground;
 mod horizon;
 mod impostor;
 mod life;
+mod lod;
 pub mod mesh;
 mod post;
 pub mod scene;
