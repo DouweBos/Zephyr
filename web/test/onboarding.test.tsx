@@ -13,6 +13,7 @@ describe("onboarding", () => {
     const calls = mockApi({
       "POST /api/onboarding": { plan: { revision: 1 }, changed: [] },
       "GET /api/profile": { fields: { onboarded: { value: true, updatedAt: 1 } } },
+      "GET /api/places": { places: [{ name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.09, longitude: 5.12 }] },
     });
     render(<Onboarding />);
     fireEvent.click(screen.getByRole("button", { name: "Just count me" }));
@@ -21,6 +22,13 @@ describe("onboarding", () => {
     expect((screen.getByLabelText("Hours a week") as HTMLInputElement).value).toBe("12");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Gym" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // Where they ride, found by name through the backend and kept only to about 11 km.
+    expect(screen.getByRole("heading", { name: "Where do you ride?" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search for a town or city"), { target: { value: "Utrecht" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Utrecht, Netherlands/ }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Training area" }).textContent).toContain("Utrecht"));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "68" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -31,6 +39,7 @@ describe("onboarding", () => {
     expect(post.body).toMatchObject({
       profile: { name: "Sam", focus: "climbing", weeklyHours: 12, equipment: "gym", weightKg: 68 },
       timeZone: expect.any(String),
+      trainingArea: { latitude: 52.1, longitude: 5.1, name: "Utrecht" },
     });
   });
 });

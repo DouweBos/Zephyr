@@ -121,7 +121,8 @@ struct ScreensTests {
     }
 
     @Test func anOutdoorRideGoesToTheGarminOnItsOwnDay() async throws {
-        let app = AppSession.mock()
+        let backend = await BackendApp().loaded()
+        let app = backend.app
         var session = try #require(app.training.plan.weeks.flatMap(\.sessions).first {
             $0.kind.isRide && $0.status == .planned && $0.date >= calendar.startOfDay(for: .now) })
         if !session.isOutdoorRide {
@@ -130,9 +131,7 @@ struct ScreensTests {
         }
         #expect(app.canSendToGarmin(session))
         await app.sendToGarmin(session)
-        let garmin = try #require(app.connections.provider(.garmin) as? MockConnection)
-        #expect(garmin.sent.count == 1)
-        #expect(garmin.sent.first?.id == session.id && garmin.sent.first?.date == ISO8601.day(session.date))
+        #expect(try backend.sent(to: .garmin).last?.ids == [session.id])
         #expect(app.toast?.hasPrefix("Sent ") == true)
         await app.training.setVariant(.indoor, for: session)
         #expect(!app.canSendToGarmin(try #require(app.training.session(id: session.id))))

@@ -8,12 +8,13 @@ import Foundation
 import ZephyrKit
 
 extension AppSession {
-    /// Reads the file into the import preview, or says why it can't; signed out it asks to sign in, as Import workout does.
-    func openWorkoutFile(_ url: URL) {
+    /// The backend reads the file into the import preview, or says why it can't; signed out it asks to sign in, as Import
+    /// workout does.
+    func openWorkoutFile(_ url: URL) async {
         defer { removeInboxCopy(url) }
         guard isSignedIn else { return showsSignIn = true }
         do {
-            openedWorkoutFile = WorkoutImportModel(try training.importWorkout(from: url))
+            openedWorkoutFile = WorkoutImportModel(try await training.importWorkout(from: url))
         } catch {
             show(error.localizedDescription)
         }

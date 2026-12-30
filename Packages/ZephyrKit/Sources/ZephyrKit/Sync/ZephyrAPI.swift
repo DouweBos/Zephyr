@@ -18,6 +18,8 @@ public struct URLSessionTransport: HTTPTransport {
 public enum APIError: LocalizedError, Equatable {
   case badResponse
   case server(status: Int, code: String)
+  /// The backend said why it won't: a sentence for the rider.
+  case refused(String)
   case signedOut
 
   public var errorDescription: String? {
@@ -26,6 +28,7 @@ public enum APIError: LocalizedError, Equatable {
     case .server(_, "rate_limited"): "Too many requests. Try again in a minute."
     case .server(_, "not_found"): "Not connected."
     case .server(let status, let code): "The server said no (\(status) \(code))."
+    case .refused(let reason): reason
     case .signedOut: "Sign in to Zephyr."
     }
   }
@@ -161,20 +164,6 @@ public final class ZephyrAPI: Sendable {
     return response.activities
   }
 
-  public func sendWorkouts(_ provider: ProviderID, _ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult] {
-    struct Body: Encodable { var workouts: [PlannedWorkout] }
-    struct Response: Decodable { var results: [WorkoutDeliveryResult] }
-    let response: Response = try await send("POST", "api/providers/\(provider.rawValue)/workouts", body: Body(workouts: workouts))
-    return response.results
-  }
-
-  /// Makes Zephyr's planned workouts on the provider's calendar from `from` to `to` exactly `workouts`.
-  public func syncCalendar(_ provider: ProviderID, from: Date, to: Date, workouts: [PlannedWorkout]) async throws -> CalendarSyncResult {
-    struct Body: Encodable { var from: String; var to: String; var workouts: [PlannedWorkout] }
-    return try await send("PUT", "api/providers/\(provider.rawValue)/calendar",
-                          body: Body(from: ISO8601.day(from), to: ISO8601.day(to), workouts: workouts))
-  }
-
   /// Uploads the rider's stored Zephyr rides from the last `days` to a provider that takes rides.
   public func backfillRides(_ provider: ProviderID, days: Int) async throws -> RideBackfillResult {
     struct Body: Encodable { var days: Int }
@@ -212,9 +201,19 @@ public final class ZephyrAPI: Sendable {
   private func perform(_ request: URLRequest) async throws -> Data {
     let (data, response) = try await transport.send(request)
     guard (200..<300).contains(response.statusCode) else {
-      let code = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "unknown"
-      throw APIError.server(status: response.statusCode, code: code)
+      let body = (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+      if response.statusCode == 400, let reason = body["reason"] { throw APIError.refused(reason) }
+      throw APIError.server(status: response.statusCode, code: body["error"] ?? "unknown")
     }
     return data
+  }
+
+  /// A file as the body (`?fileName=` naming it), answered as JSON.
+  func upload<T: Decodable>(_ path: String, data: Data, fileName: String) async throws -> T {
+    let name = fileName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+?"))) ?? ""
+    var request = try await request("POST", "\(path)?fileName=\(name)")
+    request.httpBody = data
+    request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+    return try JSONDecoder.zephyr.decode(T.self, from: try await perform(request))
   }
 }

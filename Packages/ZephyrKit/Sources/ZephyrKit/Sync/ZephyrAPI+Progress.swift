@@ -40,7 +40,7 @@ public struct ProgressAnswer: Codable, Hashable, Sendable {
 /// What changed on the backend after a cursor (`GET /api/changes`), so a device refreshes only its stale caches.
 public struct ChangesAnswer: Codable, Hashable, Sendable {
   public struct Change: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case profile, plan, checkin, health, activity, workout, progress }
+    public enum Kind: String, Codable, Sendable { case profile, plan, checkin, health, activity, workout, progress, delivery }
     public var seq: Int
     public var kind: Kind
     public var id: String

@@ -159,14 +159,19 @@ extension View {
 
 extension WorkoutImport {
     /// Stand-ins for previews: a Zwift file that came across whole and a FIT file with targets ridden differently.
-    static let previewZwift = WorkoutImport(
-        format: .zwo, fileName: "Over-unders.zwo", name: "Over-unders", description: "Three sets of 8/2 over-unders.",
-        notation: "wu10@25-75 5@~60{Spin it up} 3x(8@95{Settle in}, 2@108, 4@55) cd8@65-40", notes: [])
+    static let previewZwift = WorkoutImport(format: .zwo, fileName: "Over-unders.zwo", notes: [], workout: CustomWorkout(
+        id: "custom-preview-zwift", name: "Over-unders",
+        notation: "wu10@25-75 5@~60{Spin it up} 3x(8@95{Settle in}, 2@108, 4@55) cd8@65-40",
+        notes: "Three sets of 8/2 over-unders."))
     static let previewFIT = WorkoutImport(
-        format: .fit, fileName: "FIT over-unders.fit", name: "FIT over-unders", description: "Tempo, then by feel and heart rate.",
-        notation: "10@56-75 5@88-92r90{Tempo. Smooth} 4x(4@120-124{Over}, 3@~50) 5@~60r100 10@~65{Heart rate zone 2} 5@40-60",
+        format: .fit, fileName: "FIT over-unders.fit",
         notes: ["Step 6 runs until you press lap; it's 5 min here.",
-                "Step 7 has a heart-rate target; it's a free ride at an expected 65%."])
+                "Step 7 has a heart-rate target; it's a free ride at an expected 65%."],
+        adjustedOpenSteps: true,
+        workout: CustomWorkout(
+            id: "custom-preview-fit", name: "FIT over-unders",
+            notation: "10@56-75 5@88-92r90{Tempo. Smooth} 4x(4@120-124{Over}, 3@~50) 5@~60r100 10@~65{Heart rate zone 2} 5@40-60",
+            notes: "Tempo, then by feel and heart rate."))
 }
 
 #Preview("Workout import, Zwift") {

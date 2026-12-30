@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { duration, mapIntervalsActivity, workoutText } from "../src/providers/intervals";
+import { duration, intervals, mapIntervalsActivity, workoutText } from "../src/providers/intervals";
 import { getTokens, putTokens } from "../src/providers/tokens";
 import { jsonReply, mockFetch } from "./fetch";
 import { makeService, type Service } from "./helpers";
@@ -7,6 +7,8 @@ import { makeService, type Service } from "./helpers";
 afterEach(() => vi.unstubAllGlobals());
 
 const ATHLETE = "https://intervals.icu/api/v1/athlete/0";
+
+const TOKEN = { accessToken: "icu-at", refreshToken: null, expiresAt: Date.UTC(9999, 0, 1), athleteId: "i123", athleteName: "Sam Rider" };
 
 const workout = (id: string, date: string) => ({
   id,
@@ -81,12 +83,11 @@ describe("intervals.icu workout text", () => {
 describe("intervals.icu calendar", () => {
   it("upserts planned workouts by Zephyr's id", async () => {
     const svc = makeService();
-    await connect(svc);
     const { seen } = mockFetch({
       [`POST ${ATHLETE}/events/bulk`]: jsonReply([{ id: 901, external_id: "zephyr:w-1" }]),
     });
-    const res = await svc.call("POST", "/api/providers/intervals/workouts", { token: svc.token(), body: { workouts: [workout("w-1", "2026-12-30")] } });
-    expect(res.json.results).toEqual([{ id: "w-1", externalId: "901", status: "sent", message: null }]);
+    const results = await intervals.pushWorkouts!(svc.env, TOKEN, [workout("w-1", "2026-12-30") as never]);
+    expect(results).toEqual([{ id: "w-1", externalId: "901", status: "sent", message: null }]);
     const sent = new URL(seen[0].url);
     expect(sent.searchParams.get("upsert")).toBe("true");
     const [event] = JSON.parse(seen[0].body);
@@ -99,7 +100,6 @@ describe("intervals.icu calendar", () => {
 
   it("syncs a window: upserts what's planned, deletes Zephyr's dropped events and never the rider's own", async () => {
     const svc = makeService();
-    await connect(svc);
     const { seen } = mockFetch({
       [`POST ${ATHLETE}/events/bulk`]: jsonReply([{ id: 901, external_id: "zephyr:w-1" }]),
       [`GET ${ATHLETE}/events`]: jsonReply([
@@ -110,39 +110,22 @@ describe("intervals.icu calendar", () => {
       ]),
       [`PUT ${ATHLETE}/events/bulk-delete`]: jsonReply({ eventsDeleted: 1 }),
     });
-    const res = await svc.call("PUT", "/api/providers/intervals/calendar", {
-      token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [workout("w-1", "2026-12-30")] },
-    });
-    expect(res.status).toBe(200);
-    expect(res.json).toEqual({ results: [{ id: "w-1", externalId: "901", status: "sent", message: null }], removed: 1 });
+    const res = await intervals.syncCalendar!(svc.env, TOKEN, { from: "2026-12-29", to: "2027-01-04" }, [workout("w-1", "2026-12-30") as never]);
+    expect(res).toEqual({ results: [{ id: "w-1", externalId: "901", status: "sent", message: null }], removed: 1 });
     const listed = new URL(seen[1].url);
     expect([listed.searchParams.get("oldest"), listed.searchParams.get("newest"), listed.searchParams.get("category")]).toEqual(["2026-12-29", "2027-01-04", "WORKOUT"]);
     expect(JSON.parse(seen[2].body)).toEqual([{ external_id: "zephyr:w-dropped" }]);
   });
 
-  it("clears Zephyr's events with an empty sync, and rejects bad windows", async () => {
+  it("clears Zephyr's events with an empty sync", async () => {
     const svc = makeService();
-    await connect(svc);
     const { seen } = mockFetch({
       [`GET ${ATHLETE}/events`]: jsonReply([{ id: 902, external_id: "zephyr:w-1" }]),
       [`PUT ${ATHLETE}/events/bulk-delete`]: jsonReply({ eventsDeleted: 1 }),
     });
-    const res = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
-    expect(res.json).toEqual({ results: [], removed: 1 });
+    const res = await intervals.syncCalendar!(svc.env, TOKEN, { from: "2026-12-29", to: "2027-01-04" }, []);
+    expect(res).toEqual({ results: [], removed: 1 });
     expect(seen.map((s) => s.method)).toEqual(["GET", "PUT"]);
-    const tooLong = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-01-01", to: "2026-12-31", workouts: [] } });
-    expect(tooLong.status).toBe(400);
-    const outside = await svc.call("PUT", "/api/providers/intervals/calendar", {
-      token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [workout("w-1", "2027-02-01")] },
-    });
-    expect(outside.status).toBe(400);
-    expect((await svc.call("PUT", "/api/providers/strava/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } })).status).toBe(404);
-  });
-
-  it("404s a calendar sync when not connected", async () => {
-    const svc = makeService();
-    const res = await svc.call("PUT", "/api/providers/intervals/calendar", { token: svc.token(), body: { from: "2026-12-29", to: "2027-01-04", workouts: [] } });
-    expect(res.status).toBe(404);
   });
 });
 

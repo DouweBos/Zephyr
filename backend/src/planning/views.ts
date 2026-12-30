@@ -52,6 +52,7 @@ import {
   templateIdOf,
 } from "@zephyr/engine";
 import type { Ctx } from "../context";
+import { sendToRiderLock } from "../riderLock";
 import { HttpError, json } from "../http";
 import { derive, engineContext, loadRider, type Rider } from "./state";
 import { forecastFor } from "./weather";
@@ -69,6 +70,8 @@ function brief(a: Activity): Omit<Activity, "streams"> {
 export async function getToday(ctx: Ctx): Promise<Response> {
   const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
   const forecast = rider.state.onboarded ? await forecastFor(ctx.env, rider.area) : [];
+  // A new day moves the sending window: the day that came into it goes to the destinations and calendars.
+  if (rider.state.onboarded) ctx.waitUntil(sendToRiderLock(ctx.env, ctx.userId, null, "deliver"));
   return json(todayView(rider, forecast));
 }
 

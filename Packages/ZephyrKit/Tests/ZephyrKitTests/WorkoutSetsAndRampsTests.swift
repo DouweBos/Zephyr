@@ -59,44 +59,9 @@ struct WorkoutSetsAndRampsTests {
     // It rides second by second, is scored for compliance and shows as a ramp.
     let player = WorkoutPlayer(template: try template("ramp10@50-100"), ftp: 200)
     #expect(player.intervals[0].label == "Ramp" && player.intervals[0].target(at: 300) == 150)
-    // Written back as notation, to Zwift as a Ramp, and read back from Zwift and course files.
+    // Written back as notation; Zwift files and course files are the backend's (engine/test/workoutImport).
     let built = WorkoutBlock.block(from: steps[1])
     #expect(built.kind == .ramp && built.notation == "ramp20@90-110")
-    let custom = try template("wu10@45-70 ramp10@80-110 5@50 cd8@65-40")
-    let xml = ZwoWriter.xml(for: custom, ftp: 250)
-    #expect(xml.contains("<Ramp Duration=\"600\" PowerLow=\"0.800\" PowerHigh=\"1.100\"/>"))
-    let back = try WorkoutImporter.read(Data(xml.utf8), fileName: "Ramp.zwo", context: WorkoutImportContext(ftp: 250))
-    #expect(back.notation == "wu10@45-70 ramp10@80-110 5@50 cd8@65-40")
-    let mrc = """
-      [COURSE HEADER]
-      MINUTES PERCENT
-      [END COURSE HEADER]
-      [COURSE DATA]
-      0 50
-      10 75
-      10 80
-      20 120
-      20 50
-      25 50
-      [END COURSE DATA]
-      """
-    let course = try WorkoutImporter.read(Data(mrc.utf8), fileName: "Ramp test.mrc", context: WorkoutImportContext(ftp: 250))
-    #expect(course.notation == "wu10@50-75 ramp10@80-120 5@50")
-    // A ramp that opens a workout climbing hard is work, not a warm-up.
-    let opening = try WorkoutImporter.read(Data(mrc.replacingOccurrences(of: "10 75\n10 80\n", with: "").utf8),
-                                           fileName: "Hard.mrc", context: WorkoutImportContext(ftp: 250))
-    #expect(opening.notation.hasPrefix("ramp20@50-120"))
   }
 
-  @Test func onlyStepsGivenAnOpenLengthMarkTheImportAdjusted() throws {
-    let folder = WorkoutImportTests.folder
-    let context = WorkoutImportContext(ftp: 250)
-    func read(_ name: String) throws -> WorkoutImport {
-      try WorkoutImporter.read(Data(contentsOf: folder.appendingPathComponent(name)), fileName: name, context: context)
-    }
-    // intervals.fit has a step until lap; nested.fit is all timed, as Zwift and course files always are.
-    #expect(try read("intervals.fit").adjustedOpenSteps)
-    #expect(try !read("nested.fit").adjustedOpenSteps)
-    #expect(try !read("every-block.zwo").adjustedOpenSteps && !read("ramp-and-fours.erg").adjustedOpenSteps)
-  }
 }
