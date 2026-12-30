@@ -53,7 +53,7 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given the app's kinds, when the models message is built, then every placed kind is either sent as a model or named by a modelled file's sidecar, never both. test `ModelGalleryTests.swift#everyKindIsSentOrModelled`
+- [Mac] Given the app's kinds, when the models message is built, then every placed kind is either sent as a model or named by a modelled file's sidecar, never both. test `models.rs#every_kind_is_sent_or_modelled`
 - [Mac] Given the modelled files in the repository, when they're vetted, then each names its code model, has a mid level and passes the asset checks without errors (budgets, scale, pivot within its foundation). test `WorldAssetTests.swift#theModelledFilesPassTheirChecks`
 - [Mac] Given a sidecar's `foundation`, when a model's base reaches that far below its pivot, then the pivot check passes it, and fails it without. test `WorldAssetTests.swift#checksFlagScaleAndPivot`, test `WorldAssetTests.swift#filesGatherTheirLevelsVariantsAndSidecar`
 - [Mac] Given a placed modelled model, when Zephyr World builds its tile, then each level is drawn in the same cells with neighbouring levels sharing their crossover, so one gives way to the next with no gap or double draw. no coverage: Godot scenes aren't run by the unit tests; checked with `world/tools/perf-budget.sh` and stills
@@ -102,6 +102,6 @@ None.
 - Mac: `world/scripts/modelled.gd`
 - Mac: `world/scripts/world_view.gd`
 - Mac: `world/assets/models/buildings/smock_mill.json`
-- Mac: `app/Zephyr/Zephyr/Ride/World/Scenery.swift`
+- Mac: `ride-engine/crates/meshes/src/scenery.rs`
 - Mac: `app/Zephyr/Zephyr/Ride/World/WorldLink.swift`
-- Tests: `app/Zephyr/ZephyrTests/ModelGalleryTests.swift`, `Packages/ZephyrKit/Tests/ZephyrKitTests/WorldAssetTests.swift`
+- Tests: `ride-engine/crates/meshes/tests/models.rs`, `Packages/ZephyrKit/Tests/ZephyrKitTests/WorldAssetTests.swift`

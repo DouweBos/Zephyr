@@ -1,9 +1,10 @@
 // Ride/World/WorldLink.swift
 // Zephyr
 //
-// The messages Zephyr sends Zephyr World, the Mac's Godot renderer: the scenery's models once, the island's tiles as
-// they stream in and out, and each frame's camera and riders. Binary and little-endian; each message is a type byte
-// and a payload length, so a reader can skip what it doesn't know. world/scripts/link_reader.gd reads them.
+// The messages Zephyr sends the ride engine: each frame's camera and riders, their looks and names, the atmosphere
+// and an event's course. Binary and little-endian; each message is a type byte and a payload length, so a reader can
+// skip what it doesn't know. The engine's zwl crate reads them; the world's own messages (hello, models, tiles, land
+// cover) its world builder writes itself.
 
 import Foundation
 import simd
@@ -11,8 +12,6 @@ import SwiftUI
 import ZephyrKit
 
 nonisolated enum WorldLink {
-    static let version: UInt32 = 9
-
     enum Message: UInt8 {
         case hello = 1, model, tile, tileRemove, frame, rider, view
         /// A rider's Garage look, before their `rider`: what Zephyr World prints and paints that the parts' colours don't say.
@@ -29,21 +28,6 @@ nonisolated enum WorldLink {
         case snap
     }
 
-    /// What the renderer sends back, framed the same way.
-    enum Reply: UInt8 {
-        /// The id of the layer it draws into, for a `CALayerHost`; 0 when it draws in a window of its own.
-        case surface = 1
-        /// Straight after connecting: 1 when it dresses the riders with its own bodies and bikes, so their parts' meshes
-        /// needn't be sent, only how each is painted.
-        case dressing
-        /// How many tiles it has built since the ride began (u32), as they change.
-        case progress
-        /// The tiles round the rider are in and its cover is lifting: the ride can begin.
-        case ready
-        /// A still asked for by `snap` (u32 id) is written (u8 1) or couldn't be (0).
-        case snapped
-    }
-
     /// What a frame shows: the camera, and each rider's pieces (as `rider` sent them) in world space, with how far
     /// out of the saddle they are (0 seated, 1 standing) and how much of that is a sprint (0 climbing, 1 sprinting);
     /// then which camera it is, so the rider's eye can hide your own head.
@@ -54,79 +38,6 @@ nonisolated enum WorldLink {
         var standing: [Float]
         var sprint: [Float] = []
         var view = RideCamera.chase
-    }
-
-    static func hello() -> Data {
-        var out = Writer()
-        out.u32(version)
-        out.f32(Float(IslandTerrain.seaLevel))
-        let sun = WorldLight.sunDirection
-        out.floats([sun.x, sun.y, sun.z])
-        return out.message(.hello)
-    }
-
-    /// One scenery model, part by part, for kinds the renderer has no model of its own for.
-    static func model(_ kind: SceneryKind, variant: Int, _ model: SceneryMeshes) -> Data {
-        var out = Writer()
-        out.u8(kind.rawValue)
-        out.u8(UInt8(variant))
-        let parts = model.parts.filter { !$0.mesh.isEmpty }
-        out.u8(UInt8(parts.count))
-        for part in parts {
-            out.string(part.name)
-            out.mesh(part.mesh)
-        }
-        return out.message(.model)
-    }
-
-    /// Every near model, by kind and variant; modelled ones (Scenery.modelled) Zephyr World has already.
-    static var models: [Data] {
-        modelSets.flatMap { kind, variants in
-            variants.enumerated().filter { $0.element.triangleCount > 0 }.map { model(kind, variant: $0, $1) }
-        }
-    }
-
-    /// The models `models` sends, by kind, each kind's variants in order.
-    static var modelSets: [(SceneryKind, [SceneryMeshes])] {
-        let sets: [(SceneryKind, [SceneryMeshes])] = [
-            (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
-            (.rock, Scenery.rocks), (.house, Scenery.houses), (.stoneWall, [Scenery.stoneWall]),
-            (.railing, [Scenery.railing]),
-            (.kmMarker, [Scenery.kilometreStone]), (.hairpinSign, [Scenery.hairpinPlate]),
-            (.pier, [Scenery.concreteBlock, Scenery.stoneBlock]), (.deck, [Scenery.concreteBlock, Scenery.stoneBlock]),
-            (.pylon, [Scenery.concreteBlock]), (.cable, [Scenery.cableBlock]),
-            (.beacon, [Scenery.beacon]),
-            (.fort, [Scenery.fort]), (.refuge, [Scenery.refuge]), (.marketHall, [Scenery.marketHall]),
-            (.sprintBanner, Scenery.sprintBanners), (.climbBanner, Scenery.climbBanners), (.boat, [Scenery.boat]),
-            (.farHouse, Scenery.farHouses),
-            (.segmentBoard, Scenery.segmentBoards), (.startLine, Scenery.startLines), (.finishLine, Scenery.finishLines),
-            (.quay, Scenery.quays), (.parapet, Scenery.parapets), (.snowPole, [Scenery.snowPole]),
-            (.vineBlock, [Scenery.vineBlock]), (.tussock, Scenery.tussocks), (.pool, Scenery.pools), (.digit, Scenery.digits),
-            (.climbHouse, Scenery.climbHouses), (.farClimbHouse, Scenery.farClimbHouses), (.climbFeature, Scenery.climbFeatures),
-            (.snowBank, Scenery.snowBanks), (.serac, Scenery.seracs)
-        ]
-        return sets + Scenery.lifeModels
-    }
-
-    static func tile(_ tile: TileGeometry) -> Data {
-        var out = Writer()
-        out.key(tile.key)
-        out.mesh(tile.terrain)
-        out.mesh(tile.road)
-        out.mesh(tile.water)
-        out.u32(UInt32(tile.scenery.instances.count))
-        for instance in tile.scenery.instances {
-            out.u8(instance.kind.rawValue)
-            out.u8(instance.variant)
-            out.transform(instance.transform)
-        }
-        return out.message(.tile)
-    }
-
-    static func tileRemove(_ key: TileKey) -> Data {
-        var out = Writer()
-        out.key(key)
-        return out.message(.tileRemove)
     }
 
     /// A rider and their bike, piece by piece, each with its painted parts, after their build and frame size (its pieces'
@@ -222,43 +133,6 @@ nonisolated enum WorldLink {
         var throughEye = false
     }
 
-    /// A gallery still: its id, the camera's transform and field of view, the picture's size in pixels, the JPEG's
-    /// quality (0–100), through the rider's eye (u8), then the file to write, its path's length in two bytes.
-    static func snap(id: UInt32, camera: StillCamera, size: (width: Int, height: Int), quality: Int, path: String) -> Data {
-        var out = Writer()
-        out.u32(id)
-        out.transform(camera.transform)
-        out.f32(camera.fieldOfView)
-        out.u16(UInt16(size.width))
-        out.u16(UInt16(size.height))
-        out.u8(UInt8(quality))
-        out.u8(camera.throughEye ? 1 : 0)
-        let bytes = Array(path.utf8)
-        out.u16(UInt16(bytes.count))
-        out.data.append(contentsOf: bytes)
-        return out.message(.snap)
-    }
-
-    /// The size, in points, of the view the world fills, and its scale.
-    static func view(width: Double, height: Double, scale: Double) -> Data {
-        var out = Writer()
-        out.floats([Float(width), Float(height), Float(scale)])
-        return out.message(.view)
-    }
-
-    /// Takes the whole replies off the front of `buffer`, leaving any partial one for the next read.
-    static func replies(_ buffer: inout Data) -> [(Reply, Data)] {
-        var out: [(Reply, Data)] = []
-        while buffer.count >= 5 {
-            let start = buffer.startIndex
-            let length = Int(buffer.subdata(in: (start + 1)..<(start + 5)).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
-            guard buffer.count >= 5 + length else { break }
-            if let type = Reply(rawValue: buffer[start]) { out.append((type, buffer.subdata(in: (start + 5)..<(start + 5 + length)))) }
-            buffer = buffer.subdata(in: (start + 5 + length)..<buffer.endIndex)
-        }
-        return out
-    }
-
     static func frame(_ frame: Frame) -> Data {
         var out = Writer()
         out.transform(frame.camera)
@@ -278,9 +152,7 @@ nonisolated enum WorldLink {
         var data = Data()
 
         mutating func u8(_ v: UInt8) { data.append(v) }
-        mutating func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         mutating func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
-        mutating func i32(_ v: Int32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         mutating func f32(_ v: Float) { u32(v.bitPattern) }
         /// Bulk arrays go in as they lie in memory: every Apple platform is little-endian.
         mutating func floats(_ v: [Float]) { v.withUnsafeBytes { data.append(contentsOf: $0) } }
@@ -289,12 +161,6 @@ nonisolated enum WorldLink {
             let bytes = Array(s.utf8)
             u8(UInt8(bytes.count))
             data.append(contentsOf: bytes)
-        }
-
-        mutating func key(_ key: TileKey) {
-            u8(UInt8(key.level))
-            i32(Int32(key.x))
-            i32(Int32(key.y))
         }
 
         /// Positions, normals and uvs packed tight (SIMD3 pads to 16 bytes in memory), then the indices.

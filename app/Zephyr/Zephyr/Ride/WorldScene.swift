@@ -1,7 +1,7 @@
 // Ride/WorldScene.swift
 // Zephyr
 //
-// What Zephyr World is told to draw each frame: the ride's camera, and you and the pack posed on the road, pedalling,
+// What the ride engine is told to draw each frame: the ride's camera, and you and the pack posed on the road, pedalling,
 // leaning into bends and out of the saddle. The riders are RealityKit entities used only as a rig for their pieces'
 // transforms; nothing here renders.
 
@@ -39,9 +39,8 @@ final class WorldScene {
     private(set) var course: EventCourse?
 
     private var rig = RideCameraRig()
-    /// The rider the camera follows when it isn't you, and where on the road the camera is, for the tiles round it.
+    /// The rider the camera follows when it isn't you.
     private var watched: Int?
-    private(set) var focusDistance = 0.0
     /// The rider and the camera as last posed, for the gallery's stills.
     private var subject: RideCameraSubject?
     private var shot: RideCameraShot?
@@ -94,7 +93,6 @@ final class WorldScene {
             rig.cut()
         }
         if let followed { subject = followed }
-        focusDistance = subject.distance
         let shot = rig.shot(subject, dt: dt, fieldOfView: Self.fieldOfView)
         self.subject = subject
         self.shot = shot

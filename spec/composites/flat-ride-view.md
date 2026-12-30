@@ -27,10 +27,10 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 | State | What shows |
 | ----- | ---------- |
-| Zephyr World not in the app (a Debug build without `-ZephyrWorldProject`, or a bad path) | The flat view from the start, with no loading card: the ride is ready at once |
-| Zephyr World doesn't connect within 60 s, or stalls before it's ready | The loading card gives way to the flat view and a ride waiting for the world starts |
-| Zephyr World quits mid-ride | The flat view in the world's place; the clock, the trainer and the recording carry on |
-| The rider chose the flat view (Settings › Zephyr Ride › "Flat ride view", this Mac's setting) | The flat view from the start; Zephyr World isn't started (confirmed by Douwe, 2026-12-29) |
+| The ride engine can't run (no Metal, or hosting unit tests) | The flat view from the start, with no loading card: the ride is ready at once |
+| The ride engine can't build the world (no design, an unreadable file) | The loading card gives way to the flat view and a ride waiting for the world starts |
+| The ride engine stops mid-ride | The flat view in the world's place; the clock, the trainer and the recording carry on |
+| The rider chose the flat view (Settings › Zephyr Ride › "Flat ride view", this Mac's setting) | The flat view from the start; the ride engine isn't started (confirmed by Douwe, 2026-12-29) |
 | An event | Its arch over a dashed line across the road on the map, labelled "START", "FINISH" or "START · FINISH", and a race's pen behind the start drawn wide in white round the accent (confirmed by Douwe, 2026-12-29) |
 | Free ride | The junction card; no workout card |
 | Finished | The summary, as over the world |

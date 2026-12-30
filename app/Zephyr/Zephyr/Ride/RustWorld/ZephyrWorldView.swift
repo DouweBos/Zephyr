@@ -1,8 +1,8 @@
-// Ride/ZephyrWorld/ZephyrWorldView.swift
+// Ride/RustWorld/ZephyrWorldView.swift
 // Zephyr
 //
-// The ride drawn by Zephyr World: starts the renderer with the ride, poses the scene on every display refresh and
-// streams it, and shows the renderer's layer (a dark cover until then). Says when the renderer has gone.
+// The ride drawn in the ride engine: starts it with the ride, poses the scene on every display refresh and sends it,
+// and shows the engine's layer (a dark cover until then). Says when the engine has gone.
 
 #if os(macOS)
 import AppKit
@@ -31,30 +31,24 @@ struct ZephyrWorldView: View {
     var showsNameTags = true
     /// The ride's gallery, whose stills it asks the renderer for.
     var gallery: RideGallery?
+    /// The rider's imported islands' files, moored off Aeolia in the engine's world as in ZephyrKit's.
+    var islands: [Data] = []
     var title = "Zephyr Ride"
     /// How far the world has got, as it changes.
     var onLoad: (WorldLoad) -> Void = { _ in }
-    /// Zephyr World quit or gave up: the ride screen shows the flat ride view instead.
+    /// The engine couldn't start or build the world: the ride screen shows the flat ride view instead.
     var onGone: () -> Void = {}
     @State private var driver: WorldDriver?
 
     var body: some View {
         Group {
             switch driver?.phase {
-            case let .surface(id):
-                ZephyrWorldSurface(contextID: id) { size, scale in
-                    driver?.world.resize(width: size.width, height: size.height, scale: scale)
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
             case .engine:
-                if let rust = driver?.world as? RustWorld {
-                    RustWorldSurface(view: rust.surface)
+                if let driver {
+                    RustWorldSurface(view: driver.world.surface)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-            case .ownWindow:
-                RideHandedOffCard()
             case .starting, .gone, nil:
                 OpeningWorldCover()
             }
@@ -77,7 +71,6 @@ struct ZephyrWorldView: View {
 
     private func start() {
         guard driver == nil else { return }
-        WorldWarmUp.shared.cancel()
         let scene = WorldScene(look: look)
         scene.ftp = ftp
         scene.showsNameTags = showsNameTags
@@ -86,37 +79,36 @@ struct ZephyrWorldView: View {
             scene.cameraMode = camera()
             scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
                          group: group(), watching: watching(), dt: dt)
-            return route().position(at: scene.focusDistance)
         }
         driver.onLoad = onLoad
         driver.gallery = gallery
         driver.world.onSnapped = { [weak gallery] id, ok in gallery?.written(id, ok: ok) }
-        driver.start()
+        driver.start(islands: islands)
         self.driver = driver
     }
 }
 
-/// Poses the scene and feeds Zephyr World once per display refresh, for as long as the ride screen shows.
+/// Poses the scene and feeds the engine once per display refresh, for as long as the ride screen shows.
 @MainActor
 @Observable
 final class WorldDriver: NSObject {
     @ObservationIgnored let scene: WorldScene
-    @ObservationIgnored let world: any WorldRenderer = WorldRenderers.make()
-    private(set) var phase = ZephyrWorld.Phase.starting
+    @ObservationIgnored let world = RustWorld()
+    private(set) var phase = RustWorld.Phase.starting
     @ObservationIgnored var onLoad: (WorldLoad) -> Void = { _ in }
     @ObservationIgnored var gallery: RideGallery?
-    @ObservationIgnored private let pose: (WorldScene, Float) -> RoutePosition
+    @ObservationIgnored private let pose: (WorldScene, Float) -> Void
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval?
     @ObservationIgnored private var load: WorldLoad?
 
-    init(scene: WorldScene, pose: @escaping (WorldScene, Float) -> RoutePosition) {
+    init(scene: WorldScene, pose: @escaping (WorldScene, Float) -> Void) {
         self.scene = scene
         self.pose = pose
     }
 
-    func start() {
-        world.start()
+    func start(islands: [Data]) {
+        world.start(islands: islands)
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
         link?.add(to: .main, forMode: .common)
         self.link = link
@@ -131,8 +123,8 @@ final class WorldDriver: NSObject {
     @objc private func frame(_ link: CADisplayLink) {
         let dt = Float(min(0.1, last.map { link.timestamp - $0 } ?? 1 / 60))
         last = link.timestamp
-        let here = pose(scene, dt)
-        world.feed(scene, x: here.x, y: here.y)
+        pose(scene, dt)
+        world.feed(scene)
         // Asked once the renderer is there to draw them; until then they wait.
         for request in world.isConnected ? gallery?.takeRequests() ?? [] : [] {
             guard let still = scene.stillCamera(for: request.moment) else {
@@ -150,45 +142,18 @@ final class WorldDriver: NSObject {
     }
 }
 
-/// What the ride screen shows under the loading card while Zephyr World starts, as dark as the renderer's own cover.
+/// What the ride screen shows under the loading card while the engine starts, as dark as its own cover.
 struct OpeningWorldCover: View {
     var body: some View {
         Theme.World.cover.accessibilityHidden(true)
     }
 }
 
-/// What Zephyr's window shows while Zephyr World draws the ride in a window of its own.
-struct RideHandedOffCard: View {
-    var body: some View {
-        ZStack {
-            Theme.background
-            VStack(spacing: 12) {
-                Image(systemName: "mountain.2.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(Theme.accent)
-                Text("Riding in Zephyr World")
-                    .font(.title3.weight(.semibold))
-                Text("The world is in its own window.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-            .card()
-            .padding()
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-#Preview("Opening Zephyr World") {
+#Preview("Opening the world") {
     OpeningWorldCover()
         .frame(width: 960, height: 540)
 }
 
-#Preview("Handed off to Zephyr World") {
-    RideHandedOffCard()
-        .frame(width: 960, height: 540)
-}
 #endif
 
 extension WorldLoad {

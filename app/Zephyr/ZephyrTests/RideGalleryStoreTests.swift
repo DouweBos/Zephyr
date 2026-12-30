@@ -99,21 +99,6 @@ struct RideGalleryStoreTests {
                                 name: "progress-gallery", size: CGSize(width: 520, height: 260))
     }
 
-    @Test func aSnapCrossesTheLinkAndItsReplyNamesTheStill() {
-        let camera = WorldLink.StillCamera(transform: matrix_identity_float4x4, fieldOfView: 0.6)
-        let message = WorldLink.snap(id: 7, camera: camera, size: (1600, 900), quality: 85, path: "/tmp/still.jpg")
-        #expect(message.first == WorldLink.Message.snap.rawValue)
-        let length = message.subdata(in: 1..<5).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
-        #expect(Int(length) == 4 + 48 + 4 + 2 + 2 + 1 + 1 + 2 + "/tmp/still.jpg".utf8.count)
-        #expect(message.subdata(in: 5..<9).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian == 7)
-        #expect(String(bytes: message.suffix("/tmp/still.jpg".utf8.count), encoding: .utf8) == "/tmp/still.jpg")
-
-        var buffer = Data([WorldLink.Reply.snapped.rawValue, 5, 0, 0, 0, 7, 0, 0, 0, 1, WorldLink.Reply.snapped.rawValue, 5])
-        let replies = WorldLink.replies(&buffer)
-        #expect(replies.count == 1 && replies[0].0 == .snapped && replies[0].1 == Data([7, 0, 0, 0, 1]))
-        #expect(buffer.count == 2, "a partial reply waits for the rest")
-    }
-
     @Test func theScriptAndPTakeAShot() throws {
         var script = RideScript("10 snap; 20 snap now")
         #expect(script.due(at: 20) == [.snap, .snap])

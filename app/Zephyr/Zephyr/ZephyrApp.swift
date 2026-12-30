@@ -31,7 +31,6 @@ struct ZephyrApp: App {
         // Hosting tests: no Dock icon, no focus and no window, so tests holding the main thread never beachball on screen.
         if LaunchOptions.hostsTests { NSApplication.shared.setActivationPolicy(.prohibited) }
         _remote = State(initialValue: EdgeRemote { [weak riders] in riders?.session })
-        WorldWarmUp.shared.startIfNeeded()
         // Painted while the Mac is idle at launch: once a ride's world is building, the cores are all taken.
         MinimapBackdrop.warm()
         #endif

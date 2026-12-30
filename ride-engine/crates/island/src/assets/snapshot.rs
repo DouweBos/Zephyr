@@ -157,10 +157,10 @@ impl AssetTool {
         })
     }
 
-    /// A code model through Zephyr World's gallery (world/scenes/gallery.tscn), from ModelGalleryTests' models message.
+    /// A code model through Zephyr World's gallery (world/scenes/gallery.tscn), from the meshes crate's models message.
     fn gallery_shot(&mut self, id: &str, args: &Json, world: &Path) -> R<Output> {
         let models = self.repository.as_ref().map(|r| r.join(MODELS_PATH)).filter(|m| m.exists()).ok_or_else(|| {
-            format!("no model file {id}, and no code models to look in: run ModelGalleryTests/modelsRecording() for {MODELS_PATH}")
+            format!("no model file {id}, and no code models to look in: run `cargo run -p meshes --example models` for {MODELS_PATH}")
         })?;
         let size = size(args)?;
         let angle = args.str_at("angle").unwrap_or("three-quarter");

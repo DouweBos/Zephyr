@@ -9,7 +9,7 @@ use glam::Vec3;
 use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
-/// The app's `SceneryKind` by raw value (ModelGalleryTests checks the order).
+/// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
 const KINDS: [&str; 51] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",

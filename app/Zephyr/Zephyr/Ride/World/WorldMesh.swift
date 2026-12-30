@@ -231,3 +231,14 @@ nonisolated extension WorldMesh {
         triangle(a, b, c)
     }
 }
+
+nonisolated extension WorldMesh {
+    /// A copy turned by `rotation` and moved by `offset`.
+    func transformed(_ rotation: simd_float4x4, offset: SIMD3<Float>) -> WorldMesh {
+        var m = rotation
+        m.columns.3 = SIMD4(offset, 1)
+        var out = WorldMesh()
+        out.append(self, transform: m)
+        return out
+    }
+}

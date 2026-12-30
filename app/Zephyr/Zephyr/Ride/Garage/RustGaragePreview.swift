@@ -14,6 +14,8 @@ import ZephyrKit
 
 struct RustGaragePreview: View {
     let look: RiderLook
+    /// The imported islands, so the Garage builds the same world a ride does and the engine keeps it for one.
+    var islands: [Data] = []
     @State private var driver: GarageDriver?
     @State private var dragged: CGFloat = 0
 
@@ -27,7 +29,7 @@ struct RustGaragePreview: View {
         .onAppear {
             guard driver == nil else { return }
             let driver = GarageDriver(look: look)
-            driver.start()
+            driver.start(islands: islands)
             self.driver = driver
         }
         .onDisappear {
@@ -68,8 +70,8 @@ final class GarageDriver: NSObject {
         scene = WorldScene(look: look)
     }
 
-    func start() {
-        world.start()
+    func start(islands: [Data]) {
+        world.start(islands: islands)
         isDrawing = world.phase == .engine
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
         link?.add(to: .main, forMode: .common)
@@ -105,7 +107,7 @@ final class GarageDriver: NSObject {
         let around = angle + 0.7
         let eye = rider + (forward * cos(around) + right * sin(around)) * Self.orbitRadius + [0, Self.orbitHeight, 0]
         scene.cameraOverride = Self.lookAt(from: eye, to: rider + [0, Self.aimHeight, 0])
-        world.feed(scene, x: here.x, y: here.y)
+        world.feed(scene)
     }
 
     /// Camera-to-world for a camera at `eye` looking at `target` (−z forward, y up), as RealityKit's look(at:) gives.

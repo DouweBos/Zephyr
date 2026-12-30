@@ -1,8 +1,9 @@
 // Ride/RustWorld/RustWorld.swift
 // Zephyr
 //
-// The ride drawn by the Rust ride engine (ride-engine/, linked as RideEngineC) in Zephyr's own process: the same
-// WorldLink stream Zephyr World reads, fed straight in, and a frame drawn into a Metal layer on every display refresh.
+// The ride drawn by the Rust ride engine (ride-engine/, linked as RideEngineC) in Zephyr's own process. The engine
+// builds the world from Aeolia's design round its camera; the app sends each frame's camera and riders, and a frame
+// is drawn into a Metal layer on every display refresh.
 
 #if os(macOS)
 import Foundation
@@ -11,10 +12,20 @@ import os
 import QuartzCore
 import RideEngineC
 import simd
+import ZephyrKit
 
 @MainActor
-final class RustWorld: WorldRenderer {
-    private(set) var phase = ZephyrWorld.Phase.starting
+final class RustWorld {
+    enum Phase: Equatable {
+        /// Started, not yet drawing.
+        case starting
+        /// Drawing into Zephyr's window.
+        case engine
+        /// Never started, or its world couldn't be built: the flat ride view takes over.
+        case gone
+    }
+
+    private(set) var phase = Phase.starting
     /// The layer-backed view the engine draws into, shown by RustWorldSurface.
     let surface = RustWorldLayerView()
     var onSnapped: (UInt32, Bool) -> Void = { _, _ in }
@@ -22,11 +33,12 @@ final class RustWorld: WorldRenderer {
     private var streamer: WorldLinkStreamer?
     private var lastFrame: CFTimeInterval?
     private var started = ContinuousClock.now
+    private var progress: Float = 0
     private var isReady = false
     private var failures = 0
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "RustWorld")
 
-    /// Ready once the tiles round the rider are in, or after this long whatever has come.
+    /// Ready once the tiles round the camera are in, or after this long whatever has come.
     static let readyAfter: Duration = .seconds(20)
 
     /// Unit tests ride without a renderer, as a Mac without Metal would.
@@ -38,7 +50,6 @@ final class RustWorld: WorldRenderer {
         let candidates = [
             LaunchOptions.worldAssets,
             Bundle.main.resourceURL?.appendingPathComponent("WorldAssets"),
-            LaunchOptions.worldProject?.appendingPathComponent("assets"),
             URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../../world/assets").standardizedFileURL
         ]
         return candidates.compactMap { $0 }.first { fm.fileExists(atPath: $0.appendingPathComponent("generated").path) }
@@ -48,14 +59,20 @@ final class RustWorld: WorldRenderer {
 
     var load: WorldLoad {
         if isReady || phase == .gone { return .ready }
-        guard engine != nil, let wanted = streamer?.wantedCount, wanted > 0 else { return .starting }
-        return .building(min(0.99, Double(tiles) / Double(wanted)))
+        guard engine != nil, progress > 0 else { return .starting }
+        return .building(min(0.99, Double(progress)))
     }
 
-    private var tiles: Int { engine.map { Int(ride_engine_tile_count($0)) } ?? 0 }
-
-    func start() {
+    /// Starts the engine and its world: Aeolia with its climbs' islands and `islands`, the rider's imported ones
+    /// (ImportedRouteStore's files, in the order they're moored).
+    func start(islands: [Data] = []) {
         guard engine == nil else { return }
+        guard Self.loadDesign() else {
+            log.error("No world design for the ride engine")
+            phase = .gone
+            return
+        }
+        Self.moor(islands)
         let (width, height) = surface.pixelSize
         guard let created = ride_engine_create(Unmanaged.passUnretained(surface.metalLayer).toOpaque(), width, height) else {
             log.error("The ride engine didn't start")
@@ -69,6 +86,7 @@ final class RustWorld: WorldRenderer {
         } else {
             log.info("No world assets: riders and trees stay the app's own")
         }
+        ride_engine_build_world(created)
         let streamer = WorldLinkStreamer { [weak self] data in self?.send(data) }
         streamer.dresses(dressed)
         self.streamer = streamer
@@ -97,9 +115,9 @@ final class RustWorld: WorldRenderer {
         phase = .gone
     }
 
-    func feed(_ scene: WorldScene, x: Double, y: Double) {
+    func feed(_ scene: WorldScene) {
         guard let engine else { return }
-        streamer?.update(scene, x: x, y: y)
+        streamer?.update(scene)
         let now = CACurrentMediaTime()
         let interval = lastFrame.map { Float((now - $0) * 1000) } ?? 0
         lastFrame = now
@@ -112,13 +130,19 @@ final class RustWorld: WorldRenderer {
                 log.error("The ride engine isn't drawing: \(String(cString: message), privacy: .public)")
             }
         }
-        if !isReady, let wanted = streamer?.wantedCount, (wanted > 0 && tiles >= wanted) || started.duration(to: .now) > Self.readyAfter {
+        guard !isReady else { return }
+        progress = ride_engine_world_progress(engine)
+        if progress < 0 {
+            let message = ride_engine_last_error(engine).map { String(cString: $0) } ?? ""
+            log.error("The ride engine couldn't build the world: \(message, privacy: .public)")
+            stop()
+        } else if progress >= 1 || started.duration(to: .now) > Self.readyAfter {
             isReady = true
-            WorldWarmUp.shared.rideWasReady()
+            log.info("The world was ready in \(self.started.duration(to: .now), privacy: .public)")
         }
     }
 
-    /// A gallery still, drawn offscreen through the engine and written as Zephyr World writes them.
+    /// A gallery still, drawn offscreen through the engine.
     func snap(_ id: UInt32, camera: WorldLink.StillCamera, to file: URL) {
         guard let engine else { return onSnapped(id, false) }
         let m = camera.transform
@@ -134,14 +158,32 @@ final class RustWorld: WorldRenderer {
         onSnapped(id, written)
     }
 
-    /// The surface reports its own size in pixels; the points and scale are for Zephyr World's link.
-    func resize(width: Double, height: Double, scale: Double) {}
-
     private func send(_ data: Data) {
         guard let engine else { return }
         data.withUnsafeBytes { raw in
             guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
             ride_engine_feed(engine, base, raw.count)
+        }
+    }
+
+    private static var designLoaded = false
+
+    /// Points the engine at ZephyrKit's design and climbs (ZEPHYR_AEOLIA_DESIGN's file, if set), once.
+    private static func loadDesign() -> Bool {
+        if designLoaded { return true }
+        guard let design = WorldResources.designURL, let climbs = WorldResources.climbsDirectory else { return false }
+        designLoaded = ride_engine_load_design(design.path, climbs.path) == 0
+        return designLoaded
+    }
+
+    /// The imported islands, laid end to end in one buffer and handed over by offset.
+    private static func moor(_ islands: [Data]) {
+        let joined = [UInt8](islands.reduce(into: Data()) { $0.append($1) })
+        var lengths = islands.map(\.count)
+        let offsets = lengths.reduce(into: [0]) { $0.append($0.last! + $1) }
+        joined.withUnsafeBufferPointer { buffer in
+            let pointers: [UnsafePointer<UInt8>?] = islands.indices.map { k in buffer.baseAddress.map { $0 + offsets[k] } }
+            _ = ride_engine_moor_islands(pointers, &lengths, islands.count)
         }
     }
 }

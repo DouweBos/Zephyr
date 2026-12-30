@@ -127,5 +127,5 @@ None.
 - Mac: `app/Zephyr/Zephyr/Domain/RouteBuilderModel.swift`, `app/Zephyr/Zephyr/Domain/PlaceSearch.swift`, `app/Zephyr/Zephyr/Models/MapCamera.swift`
 - Mac: `app/Zephyr/Zephyr/Components/MinimapBackdrop.swift`, `app/Zephyr/Zephyr/Components/MinimapTiles.swift`
 - Mac: `app/Zephyr/Zephyr/Ride/ZephyrRideView.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbVillages.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbGround.swift`
+- Mac: `ride-engine/crates/meshes/src/place/climb_villages.rs`
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`

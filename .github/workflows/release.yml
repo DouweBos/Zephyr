@@ -54,37 +54,6 @@ jobs:
         if: matrix.platform == 'mac'
         run: swift build && swift test
 
-      # Zephyr World: the Release build exports it from world/ with Godot (world/tools/export.sh) into Zephyr.app.
-      - name: Cache Godot
-        if: matrix.platform == 'mac'
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/godot
-            ~/Library/Application Support/Godot/export_templates/4.8.stable
-          key: godot-${{ hashFiles('world/tools/install-godot.sh') }}
-
-      - name: Install Godot
-        if: matrix.platform == 'mac'
-        run: |
-          world/tools/install-godot.sh "$HOME/godot"
-          echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
-
-      # The photographed assets aren't in git, and importing them for the GPU takes minutes: both are cached.
-      - name: Cache Zephyr World's assets and imports
-        if: matrix.platform == 'mac'
-        uses: actions/cache@v4
-        with:
-          path: |
-            world/assets/polyhaven
-            world/.godot
-          key: world-${{ hashFiles('world/tools/fetch_assets.py', 'world/project.godot', 'world/**/*.import') }}
-          restore-keys: world-
-
-      - name: Fetch Zephyr World's assets
-        if: matrix.platform == 'mac'
-        run: python3 -I world/tools/fetch_assets.py
-
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"

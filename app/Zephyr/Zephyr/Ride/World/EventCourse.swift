@@ -29,6 +29,16 @@ nonisolated struct EventCourse: Equatable, Sendable {
     /// One barrier's length; the pen runs this far behind the start beyond the field's rows.
     static let barrierM = 2.5
 
+    /// Standing at map `x`, `y` and height `h`, turned `turn` radians about +y.
+    static func place(_ x: Double, _ y: Double, _ h: Double, turn: Float, scale: Float) -> simd_float4x4 {
+        var m = simd_float4x4(simd_quatf(angle: turn, axis: [0, 1, 0]))
+        m.columns.0 *= scale
+        m.columns.1 *= scale
+        m.columns.2 *= scale
+        m.columns.3 = SIMD4(Float(x), Float(h), Float(-y), 1)
+        return m
+    }
+
     init(name: String, placed: [Placed]) {
         self.name = name
         self.placed = placed
@@ -53,7 +63,7 @@ nonisolated struct EventCourse: Equatable, Sendable {
     static func place(_ piece: Piece, route: Route, at metres: Double) -> Placed {
         let here = route.position(at: metres)
         return Placed(piece: piece, halfWidth: Float(route.halfWidth(at: metres)),
-                      transform: Scenery.place(here.x, here.y, here.elevationM, turn: Float(here.heading), scale: 1))
+                      transform: EventCourse.place(here.x, here.y, here.elevationM, turn: Float(here.heading), scale: 1))
     }
 
     /// A barrier at the verge on `side` (+1 the rider's right), turned so its panel faces the road; none on the inside
@@ -68,6 +78,6 @@ nonisolated struct EventCourse: Equatable, Sendable {
         }
         let turn = Float(here.heading + (side > 0 ? .pi : 0))
         return Placed(piece: .barrier, halfWidth: Float(route.halfWidth(at: metres)),
-                      transform: Scenery.place(x, y, here.elevationM, turn: turn, scale: 1))
+                      transform: EventCourse.place(x, y, here.elevationM, turn: turn, scale: 1))
     }
 }

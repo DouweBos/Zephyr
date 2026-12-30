@@ -82,6 +82,9 @@ final class ImportedRouteStore {
 
     func climb(for route: Route) -> ClimbData? { climbs.first { $0.id == route.id } }
 
+    /// The moored islands' files in the order they're moored, for the ride engine to moor the same world.
+    var islandFiles: [Data] { climbs.compactMap { routeFile(id: $0.id) } }
+
     /// Builds the file's route into an island and moors it; returns the route once it's rideable.
     @discardableResult
     func importGPX(from url: URL) async -> Route? {

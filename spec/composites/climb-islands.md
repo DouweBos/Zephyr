@@ -43,18 +43,18 @@ Status: observed
 
 - [Mac] Given a climb of 2 km or more, when its boards are placed, then there's one at each whole kilometre back from the top, reading the kilometres to go and the next kilometre's average gradient, and the 1000 m board gives way to them. test `LandmarkTests.swift#kilometreBoardsCountDownToTheTopWithTheNextKilometresGradient`
 - [Mac] Given a ride on a climb, when the rider is on a kilometre, then the route reads the same kilometre and gradient its board does. test `LandmarkTests.swift#aRouteReadsTheKilometreItsBoardsRead`
-- [Mac] Given the Alpe d'Huez, when its hairpins are numbered, then they count 21 at the foot down to 1 at the top, and each plate carries its number. test `LandmarkTests.swift#theAlpesHairpinsAreNumberedTwentyOneDownToOne`, test `ClimbSceneryTests.swift#theAlpesHairpinPlatesCarryTheirNumbers`
-- [Mac] Given a kilometre stone, when it's dressed, then its numbers stand on its face. test `ClimbSceneryTests.swift#kilometreStonesReadTheirNumbers`
-- [Mac] Given each climb island, when its tiles are built, then its own village stands on it (stone houses at Bédoin, chalets and blocks on the Alpe, chalets and hotels on the Stelvio, farms on the Koppenberg). test `ClimbSceneryTests.swift#eachClimbHasItsOwnVillage`
-- [Mac] Given the one-offs (Bédoin's terrace, the Alpe's chapel, the Stelvio's pass sign), when the islands are built, then each stands on its own climb. test `ClimbSceneryTests.swift#theOneOffsStandOnTheirClimbs`
-- [Mac] Given the Alpe's chapel, when it's placed, then it stands on hairpin 16 at the road's height with no house over it. test `ClimbSceneryTests.swift#theAlpesChapelStandsClearOnHairpinSixteenAtTheRoadsHeight`
-- [Mac] Given the Ventoux, when its top is built, then the weather station stands just past it, on the Ventoux only, and the last of the road is walled both sides. test `ClimbSceneryTests.swift#theVentouxsWeatherStationStandsJustPastItsTop`, test `ClimbSceneryTests.swift#theVentouxSummitRoadIsWalledBothSides`
-- [Mac] Given the Stelvio, when its edges are built, then the pass has low stone parapets and nearly unbroken snow walls stand above 2,550 m. test `ClimbSceneryTests.swift#theStelvioHasLowParapetsAndSnowWallsUpTop`
-- [Mac] Given the Stelvio's top hairpins, when the snow wall is placed, then it's one run of overlapping 4 m lengths with a sheer cut face toward the road, 1.3–2.2 m high, broken only by the odd gap. test `StelvioHighGroundTests.swift#theSnowWallIsOneContinuousPloughedWall`
-- [Mac] Given the Stelvio at 2,450–2,700 m off its mapped rock and snow, when its ground is packed, then it's tundra: full alpine share with part of it scree. test `StelvioHighGroundTests.swift#aboveThePasturesTheGroundIsTundra`
-- [Mac] Given a rider on the Stelvio's top hairpins, when they climb, then a glacier's ice lies dead ahead over the ground from several points. test `StelvioHighGroundTests.swift#ridersOnTheTopHairpinsLookStraightAtAGlacier`
-- [Mac] Given the Stelvio, when its glaciers are traced, then at least two tongues narrow down to a snout, their heads on the ice, with seracs out to the far tiles. test `ClimbSceneryTests.swift#theStelviosGlaciersComeDownBesideThePass`
-- [Mac] Given the Stelvio's ground at 2,500–2,800 m, when its snow is laid, then the north slopes are mostly snow, more than twice the south's, with hardly any ground half-covered. test `ClimbSceneryTests.swift#snowLiesOnTheStelviosNorthSlopesWithASharpEdge`
+- [Mac] Given the Alpe d'Huez, when its hairpins are numbered, then they count 21 at the foot down to 1 at the top, and each plate carries its number. test `LandmarkTests.swift#theAlpesHairpinsAreNumberedTwentyOneDownToOne`, test `climbs.rs#the_alpes_hairpin_plates_carry_their_numbers`
+- [Mac] Given a kilometre stone, when it's dressed, then its numbers stand on its face. test `climbs.rs#kilometre_stones_read_their_numbers`
+- [Mac] Given each climb island, when its tiles are built, then its own village stands on it (stone houses at Bédoin, chalets and blocks on the Alpe, chalets and hotels on the Stelvio, farms on the Koppenberg). test `climbs.rs#each_climb_has_its_own_village`
+- [Mac] Given the one-offs (Bédoin's terrace, the Alpe's chapel, the Stelvio's pass sign), when the islands are built, then each stands on its own climb. test `climbs.rs#the_one_offs_stand_on_their_climbs`
+- [Mac] Given the Alpe's chapel, when it's placed, then it stands on hairpin 16 at the road's height with no house over it. test `climbs.rs#the_alpes_chapel_stands_clear_on_hairpin_sixteen_at_the_roads_height`
+- [Mac] Given the Ventoux, when its top is built, then the weather station stands just past it, on the Ventoux only, and the last of the road is walled both sides. test `climbs.rs#the_ventouxs_weather_station_stands_just_past_its_top`, test `climbs.rs#the_ventoux_summit_road_is_walled_both_sides`
+- [Mac] Given the Stelvio, when its edges are built, then the pass has low stone parapets and nearly unbroken snow walls stand above 2,550 m. test `climbs.rs#the_stelvio_has_low_parapets_and_snow_walls_up_top`
+- [Mac] Given the Stelvio's top hairpins, when the snow wall is placed, then it's one run of overlapping 4 m lengths with a sheer cut face toward the road, 1.3–2.2 m high, broken only by the odd gap. test `stelvio.rs#the_snow_wall_is_one_continuous_ploughed_wall`
+- [Mac] Given the Stelvio at 2,450–2,700 m off its mapped rock and snow, when its ground is packed, then it's tundra: full alpine share with part of it scree. test `stelvio.rs#above_the_pastures_the_ground_is_tundra`
+- [Mac] Given a rider on the Stelvio's top hairpins, when they climb, then a glacier's ice lies dead ahead over the ground from several points. test `stelvio.rs#riders_on_the_top_hairpins_look_straight_at_a_glacier`
+- [Mac] Given the Stelvio, when its glaciers are traced, then at least two tongues narrow down to a snout, their heads on the ice, with seracs out to the far tiles. test `climbs.rs#the_stelvios_glaciers_come_down_beside_the_pass`
+- [Mac] Given the Stelvio's ground at 2,500–2,800 m, when its snow is laid, then the north slopes are mostly snow, more than twice the south's, with hardly any ground half-covered. test `climbs.rs#snow_lies_on_the_stelvios_north_slopes_with_a_sharp_edge`
 - [Mac] Given the Koppenberg, when its road is laid, then it's a lane and the mountain climbs two-lane passes. test `LandmarkTests.swift#theKoppenbergIsAKerblessLaneAndThePassesTwoLaneRoads`
 - [Mac] Given the Koppenberg's steepest 180 m, when life is placed, then six knots of fans pack both verges and play as crowds. test `LifeTests.swift#theKoppenbergsSteepestCobblesArePackedWithFans`
 - [Mac] Given the Ventoux, when the rider climbs past Chalet Reynard, then the wind rises to 11 m/s more at the top, and nowhere else. test `LandmarkTests.swift#theWindRisesAboveChaletReynardOnTheVentouxOnly`
@@ -97,15 +97,15 @@ None.
 
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/ClimbSigns.swift`
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/Landmarks.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbSignModels.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbArchModel.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbHouseModels.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbFeatureModels.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbVillages.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbScenery.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbGround.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/ClimbGlaciers.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/RoadEdges.swift`
+- Mac: `ride-engine/crates/meshes/src/models/climb_signs.rs`
+- Mac: `ride-engine/crates/meshes/src/models/climb_arch.rs`
+- Mac: `ride-engine/crates/meshes/src/models/climb_houses.rs`
+- Mac: `ride-engine/crates/meshes/src/models/climb_features.rs`
+- Mac: `ride-engine/crates/meshes/src/place/climb_villages.rs`
+- Mac: `ride-engine/crates/meshes/src/place/climb.rs`
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Mac: `ride-engine/crates/meshes/src/glaciers.rs`
+- Mac: `ride-engine/crates/meshes/src/place/road_edges.rs`
 - Mac: `world/scripts/climbs.gd`
 - Mac: `world/shaders/clay.gdshader`
 - Mac: `world/shaders/terrain.gdshader`

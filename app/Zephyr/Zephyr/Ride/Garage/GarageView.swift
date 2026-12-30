@@ -25,10 +25,10 @@ struct GarageView: View {
             #else
             HStack(spacing: 0) {
                 Group {
-                    if LaunchOptions.rendersWithGodot || !RustWorld.isAvailable {
+                    if !RustWorld.isAvailable {
                         GaragePreview(look: look)
                     } else {
-                        RustGaragePreview(look: look)
+                        RustGaragePreview(look: look, islands: app.importedRoutes.islandFiles)
                     }
                 }
                 .frame(minWidth: 320, maxWidth: .infinity)

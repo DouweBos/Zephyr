@@ -155,7 +155,6 @@ platform :mac do
               "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Developer ID Application' DEVELOPMENT_TEAM=#{TEAM_ID}" + telemetry_xcargs
     )
     app = File.join(DIST, "Zephyr.app")
-    sign_zephyr_world(app)
     sign_sparkle(app)
     notarize(package: app, api_key: api_key, bundle_id: APP_ID, print_log: true)
 
@@ -260,15 +259,6 @@ platform :mac do
   end
 
   # The export leaves Sparkle's nested helpers with Sparkle's own signature, which notarization rejects.
-  # Zephyr World, the Godot renderer the build bundled: inside out with Developer ID, before sign_sparkle seals the app.
-  def sign_zephyr_world(app)
-    world = File.join(app, "Contents/Helpers/Zephyr World.app")
-    UI.user_error!("Zephyr.app has no Zephyr World: the Release build needs Godot and the world's assets") unless File.directory?(world)
-    sign = ["codesign", "--force", "--sign", "Developer ID Application", "--options", "runtime", "--timestamp"]
-    Dir[File.join(world, "Contents/Frameworks/*.dylib")].each { |library| sh_retrying(*sign, library) }
-    sh_retrying(*sign, world)
-  end
-
   def sign_sparkle(app)
     sparkle = File.join(app, "Contents/Frameworks/Sparkle.framework")
     sign = ["codesign", "--force", "--sign", "Developer ID Application", "--options", "runtime", "--timestamp"]

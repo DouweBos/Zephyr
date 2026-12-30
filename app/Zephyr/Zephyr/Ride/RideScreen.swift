@@ -113,7 +113,7 @@ struct RideScreen: View {
     }
 
     #if os(macOS)
-    static var worldAvailable: Bool { WorldRenderers.isAvailable }
+    static var worldAvailable: Bool { RustWorld.isAvailable }
     #else
     static let worldAvailable = false
     #endif
@@ -128,7 +128,8 @@ struct RideScreen: View {
                         power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
                         watching: { ride.watchedRiderID }, atmosphere: { ride.atmosphere }, camera: { ride.worldCamera },
                         look: app.training.profile.riderLook,
-                        showsNameTags: showsNameTags && ride.showsWorldOverlays, gallery: ride.gallery, title: ride.title,
+                        showsNameTags: showsNameTags && ride.showsWorldOverlays, gallery: ride.gallery,
+                        islands: app.importedRoutes.islandFiles, title: ride.title,
                         onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
