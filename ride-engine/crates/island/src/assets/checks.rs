@@ -71,7 +71,7 @@ pub fn check(asset: &Asset) -> Vec<Finding> {
             }
         }
     }
-    if budget.needs_far && !asset.levels.iter().any(|l| l.name == "far" || l.name == "mid") {
+    if budget.needs_far && !asset.near_only && !asset.levels.iter().any(|l| l.name == "far" || l.name == "mid") {
         add(false, "missing-lod", format!("{} are drawn far off: add a mid or far level", asset.category));
     }
     if let Some(near) = asset.levels.first() {

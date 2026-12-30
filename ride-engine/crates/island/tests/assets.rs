@@ -128,6 +128,23 @@ fn generated_files_fall_into_their_categories() {
     let _ = std::fs::remove_dir_all(world);
 }
 
+/// The world's generated models as they ship: water birds and hulls float, a flying bird hangs about its body, and the
+/// runner, drawn only beside the rider, needs no far level.
+#[test]
+fn the_generated_files_pass_their_checks() {
+    let world = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../world");
+    let catalog = Catalog::new(&world);
+    for id in ["props/ferry", "props/swan", "props/duck"] {
+        assert!(catalog.asset(id).unwrap().afloat, "{id} floats");
+    }
+    assert!(codes(catalog.asset("spectators/person_runner").unwrap()).is_empty());
+    let generated = catalog.assets.iter().filter(|a| a.levels.first().and_then(|l| l.file.as_deref()).is_some_and(|f| f.contains("/assets/generated/")));
+    for a in generated {
+        let errors: Vec<_> = check(a).into_iter().filter(|f| f.error).collect();
+        assert!(errors.is_empty(), "{}: {errors:?}", a.id);
+    }
+}
+
 fn asset(category: &'static str, levels: Vec<Level>) -> Asset {
     Asset {
         id: "test".into(),
@@ -140,6 +157,7 @@ fn asset(category: &'static str, levels: Vec<Level>) -> Asset {
         afloat: false,
         foundation: 0.0,
         pivot: None,
+        near_only: false,
     }
 }
 

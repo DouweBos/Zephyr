@@ -96,6 +96,12 @@ fn ground(half: f32) -> zwl::Mesh {
 /// How high the stage stands, so the terrain shader paints grass rather than its beach.
 const STAGE_Y: f32 = 20.0;
 
+/// Where the ground stands under the row, about the pieces' origins: at them, unless a piece hangs about its origin
+/// rather than standing on it (a crank, a wheel, a bird in flight: over a quarter of it below), then under the lowest.
+pub fn floor(pieces: impl Iterator<Item = (f32, f32)>) -> f32 {
+    pieces.filter(|&(lo, hi)| -lo > (hi - lo) * 0.25).map(|(lo, _)| lo).fold(0.0, f32::min)
+}
+
 /// Renders the still: the pieces in a row along x, framed whole from the angle.
 pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImage, String> {
     let (device, queue) = (&gpu.device, &gpu.queue);
@@ -128,6 +134,7 @@ pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImag
         }
     }
     let widest = row.iter().map(|(_, lo, hi)| (hi - lo).max_element()).fold(1.0f32, f32::max);
+    let floor = floor(row.iter().map(|(_, lo, hi)| (lo.y, hi.y)));
     let gap = 1.0 + widest * 0.25;
     let (mut x, mut instances) = (0.0, Vec::new());
     let (mut lo_all, mut hi_all) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -135,7 +142,7 @@ pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImag
         let mid = (*lo + *hi) / 2.0;
         let at = Vec3::new(x + (hi.x - lo.x) / 2.0 - mid.x, STAGE_Y, -mid.z);
         x += hi.x - lo.x + gap;
-        lo_all = lo_all.min(at + lo.with_y(lo.y.max(0.0)));
+        lo_all = lo_all.min(at + lo.with_y(lo.y.max(floor)));
         hi_all = hi_all.max(at + *hi);
         let basis = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         instances.push(zwl::Instance { kind: key.0, variant: key.1, transform: zwl::Transform { basis, origin: at.to_array() } });
@@ -147,7 +154,7 @@ pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImag
     let mut terrain = terrain;
     for p in &mut terrain.positions {
         p[0] += center.x;
-        p[1] += STAGE_Y;
+        p[1] += STAGE_Y + floor;
         p[2] += center.z;
     }
     let key = zwl::TileKey { level: 0, x: 0, y: 0 };
@@ -195,5 +202,12 @@ mod tests {
         assert_eq!(life("person_2_film", None), Some((37, 5 * 8 + 2)));
         assert_eq!(life("person_runner", None), Some((37, 8 * 8)));
         assert_eq!(life("yacht_moored", None), None);
+    }
+
+    #[test]
+    fn the_ground_drops_under_a_model_centred_on_its_origin() {
+        // A house sunk on its plinth stands on the ground; a wheel centred on its hub has the ground under it.
+        assert_eq!(floor([(-0.4, 9.0)].into_iter()), 0.0);
+        assert_eq!(floor([(-0.4, 9.0), (-0.35, 0.35)].into_iter()), -0.35);
     }
 }

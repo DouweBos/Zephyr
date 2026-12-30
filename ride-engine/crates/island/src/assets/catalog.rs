@@ -46,8 +46,22 @@ pub struct Asset {
     /// How far its foundations reach below ground by design (its sidecar's), metres.
     pub foundation: f64,
     /// Where its origin is when that isn't its foot (its sidecar's): `hub` for sails turned about it, `free` for
-    /// glyphs placed on a sign's face.
+    /// glyphs placed on a sign's face, `body` for a bird in flight, `stride` for a runner leaning ahead of its foot.
     pub pivot: Option<String>,
+    /// Drawn only up close (a runner beside the rider), so it needs no far level.
+    pub near_only: bool,
+}
+
+/// What a generated model's name says of it, where it has no sidecar: hulls and water birds sit in the water, a bird in
+/// flight hangs about its body, and the runner is drawn only beside the rider, mid-stride ahead of its foot.
+fn generated_traits(stem: &str) -> (bool, Option<String>, bool) {
+    let afloat = ["boat", "yacht", "ferry", "swan", "duck"].iter().any(|b| stem.contains(b));
+    let pivot = match stem {
+        "bird" => Some("body".to_string()),
+        "person_runner" => Some("stride".to_string()),
+        _ => None,
+    };
+    (afloat, pivot, stem == "person_runner")
 }
 
 #[derive(Default)]
@@ -226,9 +240,10 @@ impl Catalog {
                 v.extend(variants);
                 variants = v;
             }
-            let afloat = side.as_ref().and_then(|s| s.afloat).unwrap_or(["boat", "yacht"].iter().any(|b| stem.contains(b)));
+            let (named_afloat, named_pivot, near_only) = generated_traits(stem);
+            let afloat = side.as_ref().and_then(|s| s.afloat).unwrap_or(named_afloat);
             let foundation = side.as_ref().and_then(|s| s.foundation).unwrap_or(0.0);
-            let pivot = side.as_ref().and_then(|s| s.pivot.clone());
+            let pivot = side.as_ref().and_then(|s| s.pivot.clone()).or(named_pivot);
             self.assets.push(Asset {
                 id: format!("{category}/{stem}"),
                 name: side.as_ref().and_then(|s| s.name.clone()).unwrap_or(stem.clone()),
@@ -240,6 +255,7 @@ impl Catalog {
                 afloat,
                 foundation,
                 pivot,
+                near_only,
             });
         }
     }
