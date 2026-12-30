@@ -150,7 +150,8 @@ final class RustWorld {
         timing = (timing.frames + 1, timing.renderMs + render, timing.intervalMs + interval)
         guard timing.frames == 600 else { return }
         let (r, i) = (timing.renderMs / 600, timing.intervalMs / 600)
-        log.debug("Frames: \(r, format: .fixed(precision: 2), privacy: .public) ms in render, \(i, format: .fixed(precision: 2), privacy: .public) ms apart")
+        let line = String(format: "%.2f ms in render, %.2f ms apart", r, i)
+        log.debug("Frames: \(line, privacy: .public)")
         timing = (0, 0, 0)
     }
 
