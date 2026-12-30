@@ -342,6 +342,17 @@ mod tests {
         }
     }
 
+    /// Level 1 tiles are 256 m like level 0's (meshes `tiles::SIZES`), so both look up by the same key.
+    #[test]
+    fn samples_a_level_1_tile_by_its_256_m_key() {
+        let mut g = Ground::default();
+        let mut t = tile(16);
+        t.key.level = 1;
+        g.add_tile(&t);
+        let h = g.sample(200.5, -140.25).expect("sampled").height;
+        assert!((h - (200.5 + 2.0 * 140.25)).abs() < 1e-3, "{h}");
+    }
+
     /// uv.x as the road mesh packs it (meshes `road_profile::packed_u`): asphalt, class `class`.
     fn packed(offset: f32, class: i32) -> f32 {
         offset + 160.0 * class as f32

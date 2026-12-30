@@ -59,10 +59,10 @@ impl Batches {
         }
         self.revision = Some(scene.revision);
         self.base_vertex = device.adapter_info().backend != wgpu::Backend::Gl;
-        // Finer tiles first, so near ground hides what's under it before the coarse tiles' fragments run; tiles in
-        // key order otherwise, so neighbours sit together and visible runs merge.
+        // Finer tiles first, so near ground hides what's under it before the coarse tiles' fragments run, and a coarse
+        // tile kept while its replacements stream in loses depth ties to them; neighbours together so runs merge.
         let mut tiles: Vec<_> = scene.tiles.values().collect();
-        tiles.sort_by_key(|t| (std::cmp::Reverse(t.key.level), t.key.y, t.key.x));
+        tiles.sort_by_key(|t| (t.key.level, t.key.y, t.key.x));
 
         let mut by_material: HashMap<Material, Vec<&GpuMesh>> = HashMap::new();
         for tile in &tiles {
