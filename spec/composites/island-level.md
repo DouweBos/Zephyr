@@ -52,6 +52,7 @@ Road ribbons are still built in code, but from the authored splines, and they st
 - **Every edit is a command** of the island tool's table (`scripts/zephyr-island`, MCP and `serve`), validated and undoable, so agents make the same edits and check them with stills from the renderer.
 - **Brushes:** `village`, `farmstead`, `field`, `forest`, `verge`, `hedgerow`, `harbour` and `scatter-trees` run today's generators on an area and save what they make with their source, skipping locked and hand-placed instances. Rerunning one replaces only its own unlocked output there.
 - **Map view** stays for the overview: the road graph, the routes and the tiles, drawn from the level.
+- **Step 2 as built (observed):** a model's id is its near (256 m) tile, its model and where it stands to the decimetre (`0_-10/house-11@184,-24711`; hand-placed ones `hand-<n>`). Edits are records (the model as edited, or a removal) filed as JSON lines in 1 km tiles under `world/level/aeolia/overrides/` for the shipped design (`<design>-instances/` beside a copy), applied over the baked level's placements where `world/level/aeolia/level.json` is there (`ZEPHYR_ISLAND_LEVEL` points at another), else over the generator's, whenever a near tile is built. The far tiles (1 and 4 km) still draw the unedited placements. Commands: `add-instance`, `move-instance`, `turn-instance`, `scale-instance`, `remove-instance`, `duplicate-instance`, `lock-instance`, and the queries `instances`, `instance-at`, `show-instance`.
 
 ## States
 
@@ -60,7 +61,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 | State | What shows |
 | ----- | ---------- |
 | Baking (step 1) | The generator writes the level; the engine can load either the level or the design, and both build identical tiles |
-| Editing in 3D (step 2) | The editor's World view picks, moves, adds and deletes instances, and saves them to the level |
+| Editing in 3D (step 2) | The editor's World view picks, moves, adds and deletes instances, and saves them to the level (observed: built; the edits are kept as records over the baked or generated placements, see Anatomy > The editor) |
 | Pieces (step 3) | Junctions and road changes are pieces; road points and pieces are edited in the 3D view |
 | Painting (step 4) | Terrain and ground cover are painted in the editor |
 | Brushes (step 5) | The generators run as brushes on an area |
@@ -72,7 +73,9 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 - [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. no coverage: not built yet (step 1)
 - [Mac] [iPhone] [Web] Given a ride, when the engine loads Aeolia, then everything it places comes from the level's files and the scatter seeded from its cover, and nothing is generated from the design. no coverage: not built yet (step 6)
-- [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. no coverage: not built yet (step 2)
+- [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. test `instances.rs#a_generated_model_moves_turns_and_undoes_exactly`, test `instances.rs#only_the_touched_tile_is_built_differently`, test `serve.rs#an_instance_edit_rebuilds_only_its_tile`
+- [Mac] Given a placed model added, moved, duplicated or scaled, when the command checks it, then it must stand on land (boats afloat), off the roads' tarmac and clear of other models' footprints, an unknown model or a scale outside 0.25 to 4 is refused, a locked model can't be moved or removed, and a failed edit saves nothing (observed). test `instances.rs#placements_are_checked_against_land_roads_and_footprints`, test `instances.rs#models_are_added_duplicated_locked_and_removed_by_hand`
+- [Mac] Given design edits and instance edits made in turn, when undo and redo are used, then they step back and forth through both in one line, and a new edit of either clears redo (observed). test `instances.rs#design_and_instance_edits_undo_in_one_line`
 - [Mac] Given a brush run on an area, when it saves, then no locked or hand-placed instance is moved, removed or covered, and its own earlier unlocked output there is replaced. no coverage: not built yet (step 5)
 - [Mac] [iPhone] [Web] Given any junction, when it's drawn, then its piece joins the arms with rounded kerbs and no edge line crosses its mouths, and riders through it stay inside its tarmac. no coverage: not built yet (step 3)
 - [Mac] [iPhone] [Web] Given a change of surface or road class along a road, when it's drawn, then a road-change piece joins the two over 8 to 15 m, with no step in width, kerb or line. no coverage: not built yet (step 3)
@@ -82,8 +85,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 Status: confirmed by @DouweBos (owner), 2026-12-30
 
-- [Mac] Given the World view, when the author clicks a model, then it's selected with a gizmo, its properties (model, variant, source, locked) beside it; dragging the gizmo moves it on the ground, and Delete removes it. no coverage: not built yet (step 2)
-- [Mac] Given the model catalogue, when the author drags a model into the World view, then it's placed on the ground there as a hand-placed instance. no coverage: not built yet (step 2)
+- [Mac] Given the World view, when the author clicks a model, then it's selected with a gizmo, its properties (model, variant, source, locked) beside it; dragging the gizmo moves it on the ground, and Delete removes it. test `pick.rs#a_ray_at_a_placed_model_picks_it`, test `pick.rs#a_model_behind_a_hill_is_not_picked_through_it`; the page checked in a browser on WebGPU and WebGL2 (screenshots under the agent's scratch folder)
+- [Mac] Given the model catalogue, when the author drags a model into the World view, then it's placed on the ground there as a hand-placed instance. test `pick.rs#a_ray_past_every_model_finds_the_ground`, test `instances.rs#models_are_added_duplicated_locked_and_removed_by_hand`; the palette's drop and Place in the world checked in a browser
 - [Mac] Given a junction picked in the World view, when the author picks another piece type, then the junction is rebuilt with it at once. no coverage: not built yet (step 3)
 - [Mac] Given a brush and an area painted in the World view, when the author runs it, then its output shows at once and is one undoable edit. no coverage: not built yet (step 5)
 
@@ -99,7 +102,7 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac      | Leads  | Not built: the engine builds the world from `aeolia.json` at launch (2026-12-30) |
+| Mac      | Leads  | Step 2 built in the editor: models are picked, moved, turned, scaled, added, duplicated, locked and deleted in the World view, kept as records over the placements; rides don't read the records yet (2026-12-30) |
 | iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
 | Web      | Drift  | Not built; the browser builds the world from `aeolia.json` in Web Workers |
 
@@ -108,9 +111,13 @@ Status: observed
 - Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: Douwe.
 - The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: Douwe.
 - Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: Douwe.
+- Should rides (the Mac and the web) read the editor's records now, or only once edits are written into the level's own instance files? Owner: Douwe.
+- Edits are records over the placements; writing them into the level's instance files (and dropping the records) needs the level's ids for baked placements and a way to refresh the level's tile cache. Owner: Douwe.
 - The backend's events schedule and route distances read routes; they read `routes.json` once the level is the source. Owner: Douwe.
 
 ## Implementations
 
 - Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Editing placed models: `ride-engine/crates/island/src/instances/` (records, commands, store), `ride-engine/crates/render/src/pick.rs` and `ride-engine/crates/render/src/overlay.rs` (picking, the editor's lines), `ride-engine/crates/web/src/picking.rs`, `ride-engine/editor/place.js`
+- Tests: `ride-engine/crates/island/tests/instances.rs`
 - Web: `ride-engine/web/world/worker.js`

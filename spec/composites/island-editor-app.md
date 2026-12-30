@@ -21,6 +21,7 @@ Status: observed
 - **Design:** `GET /api/design` answers the document as `aeolia.json` holds it, its revision, whether it's edited and can undo or redo, and the summary's issues. A change to the file on disk (the CLI or an agent's MCP server editing the same design) is reloaded on the next poll, as `reload` does.
 - **Map:** `GET /api/map.png?center=x,y&span=km&size=px&highlight=id` is the `render` command's PNG, its view box in the `X-View` header.
 - **World:** the `meshes` crate builds the modelled world from the open design in the server, in parallel, and streams it as WorldLink: `GET /api/world/base` (hello, every scenery model, the land cover), `POST /api/world/tiles` (`{x, y, have, rebuild}` in map metres: the tiles wanted there that the page doesn't have, nearest level first, and a `TileRemove` for each it has that's no longer wanted) and `GET /api/world/route?id=` (a route as the engine rides it, with a rider for the ride). The world is rebuilt from the document whenever its revision changes.
+- **Placed models:** instance edits go through `/api/run` like the rest; each answers with the near tiles it touched (`tiles`), and `GET /api/world/tiles` builds tiles with the records applied, so the page refetches only those. `GET /api/design` adds `instancesRevision` (a change from another process rebuilds the view) and undo and redo across both histories. `GET /api/instances/models` lists what can be placed: each model file standing in for a kind and variant, and the world's trees, plants and animals (observed).
 - **Models:** `GET /api/models` lists every model: the model files the asset catalogue finds (the world builds no model in code since the 2026-12-30 move to asset files; observed) (generated ones under `world/assets/generated/`, modelled ones under `world/assets/models/<category>/` with their `_mid` and `_far` levels and sidecar), each with `assets-check`'s findings. `GET /api/models/stream?id=` is a WorldLink stream standing the model's levels (or variants) side by side on a plain ground, and `GET /api/models/info?id=` their counts, sizes and findings.
 - **Files:** the page from `ride-engine/editor/`, the engine's WebAssembly from `ride-engine/web/pkg/` (`ride-engine/web/build.sh`), and Zephyr World's assets from `world/assets/` to dress the world.
 
@@ -31,6 +32,7 @@ Status: observed
 - **Properties:** what's selected, its fields as the design holds them, and the commands that apply to it as forms built from their schemas (a road: set-road, set-road-point for the corner picked, insert and remove points, show-road, profile, remove-road; a junction: rename, set elevation, set-town, set-centre, add a road from it, remove; a region: set-region, remove; a landmark: move, remove). Running a command shows its answer: the errors it left, the issues it added or fixed and the routes it changed. A command bar runs any command of the table with its form.
 - **Issues:** validate's problems with their severity, code and message; picking one selects what it names.
 - **World:** the modelled world in the Ride engine's renderer (WebGPU, WebGL2 where there's none), round a point on the ground: drag turns, right-drag or shift-drag pans, scroll flies in and out from street level to the whole island, WASD moves. A small map in the corner shows where the view is and jumps there on a click; "Show in 3D" on the map does the same from any point. Routes ride along: the route's line streams in as the rider goes, at a power set on a slider, in the ride's cameras. After an edit the world rebuilds the tiles round the view.
+- **Editing in the World view (observed):** a click picks the model under the pointer (the renderer's ray test against each placement's box, then the ground); the renderer draws its box and a gizmo over the frame (arrows east and north, a ring to turn, a post to scale; the centre moves freely), and a panel beside it shows the model, id, variant, source, locked and where it stands, with yaw and scale fields and Duplicate, Lock and Delete. Dragging shows the box where it would go and makes one command on release; Alt snaps the turn to 15°. Delete or Backspace removes, ⌘D duplicates, Esc deselects. Place models opens a palette: a model dragged onto the ground, or picked and then a click on the ground, is placed there; Models' Place in the world does the same for a model file.
 - **Models:** the catalogue grouped by where models come from (generated, modelled) and category, with a search; each row has its triangle count and the check's verdict. The picked model stands in the Ride engine's renderer with its levels side by side (or one level), labelled with triangles and vertices, to orbit and zoom, with its levels, size, budget, variants and findings beside it.
 
 ## States
@@ -56,6 +58,7 @@ Status: observed
 - [Mac] Given the server, when the tools are asked for, then they're MCP's list, so the page's forms are built from the same schemas. test `serve.rs#the_tools_are_the_command_table`
 - [Mac] Given a point on the island, when its tiles are asked for, then the wanted tiles the page doesn't have stream in as WorldLink, and those it has that aren't wanted any more are removed. test `serve.rs#tiles_stream_round_a_point`
 - [Mac] Given an edit, when the world is asked for again, then it's rebuilt from the edited design. test `serve.rs#an_edit_rebuilds_the_world`
+- [Mac] Given an instance edit posted, when the page asks for the tiles it lacks, then only the touched tile comes again, built with the edit, and the design's undo names it (observed). test `serve.rs#an_instance_edit_rebuilds_only_its_tile`
 - [Mac] Given the catalogue, when it's listed, then every model file is there with its triangle counts and the asset check's findings, and none is built in code. test `serve.rs#every_model_is_catalogued`
 - [Mac] Given a model file, when it's streamed, then each level stands side by side in WorldLink the engine reads, with its own colours. test `serve.rs#a_model_streams_its_levels`
 - [Mac] Given the map, when it's drawn, then it's the render command's PNG with its view box. test `serve.rs#the_map_is_the_render_command`
@@ -73,6 +76,8 @@ Status: observed
 - [Web] Given ⌘Z or ⇧⌘Z, when pressed outside a text field, then the design undoes or redoes. no coverage: checked by eye in a browser
 - [Web] Given the world, when a route is ridden, then the rider rides it at the slider's power and the tiles follow. no coverage: checked by eye in a browser
 - [Web] Given the world, when Whole island is pressed or the camera flies out past 1.5 km, then the ride's haze thins with the distance (the renderer's `air_scale`) so the island shows from high up; riding keeps the ride's air. no coverage: checked by eye in a browser
+- [Web] Given the World view, when a model is clicked, then its box and the gizmo draw over it and its properties show; dragging the gizmo moves, turns or scales it with one command on release, and the touched tile comes back rebuilt (observed). no coverage: checked in a browser on WebGPU and WebGL2
+- [Web] Given the palette, when a model is dropped on the ground or picked and the ground clicked, then add-instance places it there and selects it (observed). no coverage: checked in a browser
 - [Web] Given a model picked, when a level is chosen, then only that level stands; All shows them side by side. no coverage: checked by eye in a browser
 
 ## Platform notes
@@ -91,7 +96,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Leads | the server: commands, map, world and model streams |
 | iPhone | Not applicable | a Mac developer tool |
-| Web | Leads | the page: map editing, the world in 3D and the model catalogue, drawn by the Ride engine in WebAssembly |
+| Web | Leads | the page: map editing, the world in 3D with its models picked, moved, turned, scaled, placed and deleted, and the model catalogue, drawn by the Ride engine in WebAssembly |
 
 ## Open questions
 
@@ -102,5 +107,5 @@ Status: observed
 ## Implementations
 
 - Server: `ride-engine/crates/island/src/serve/` (HTTP, the API, the world and model streams), `ride-engine/crates/island/src/cli.rs` (`serve`)
-- Page: `ride-engine/editor/` (map, properties, world and models views), `ride-engine/crates/web/src/editor.rs` (the engine's free camera and reset for the editor)
+- Page: `ride-engine/editor/` (map, properties, world and models views; `place.js` edits placed models), `ride-engine/crates/web/src/editor.rs` (the engine's free camera and reset for the editor), `ride-engine/crates/web/src/picking.rs` (picking and the editor's lines)
 - Tests: `ride-engine/crates/island/tests/serve.rs`
