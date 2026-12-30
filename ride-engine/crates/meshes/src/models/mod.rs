@@ -48,6 +48,12 @@ macro_rules! models {
     };
 }
 
+model!(
+    /// A model Zephyr World draws from its modelled files (world/assets/models, decision 112): placed, never sent.
+    modelled,
+    SceneryMeshes::default()
+);
+
 fn one(m: &'static SceneryMeshes) -> Vec<&'static SceneryMeshes> {
     vec![m]
 }
@@ -67,13 +73,12 @@ pub fn model_sets() -> Vec<(SceneryKind, Vec<&'static SceneryMeshes>)> {
     use segments::*;
     let mut sets = vec![
         (K::Broadleaf, all(broadleaf())), (K::Shrub, all(shrubs())), (K::Conifer, all(conifers())), (K::Poplar, one(poplar())),
-        (K::Rock, all(rocks())), (K::House, all(houses())), (K::Windmill, one(windmill())), (K::Lighthouse, one(lighthouse())),
-        (K::LampPost, one(lamp_post())), (K::StoneWall, one(stone_wall())),
+        (K::Rock, all(rocks())), (K::House, all(houses())), (K::StoneWall, one(stone_wall())),
         (K::Railing, one(railing())),
-        (K::KmMarker, one(kilometre_stone())), (K::HairpinSign, one(hairpin_plate())), (K::SummitTower, one(summit_tower())),
+        (K::KmMarker, one(kilometre_stone())), (K::HairpinSign, one(hairpin_plate())),
         (K::Pier, vec![concrete_block(), stone_block()]), (K::Deck, vec![concrete_block(), stone_block()]),
         (K::Pylon, one(concrete_block())), (K::Cable, one(cable_block())),
-        (K::Belfry, one(belfry())), (K::Chapel, one(chapel())), (K::Beacon, one(beacon())),
+        (K::Beacon, one(beacon())),
         (K::Fort, one(fort())), (K::Refuge, one(refuge())), (K::MarketHall, one(market_hall())),
         (K::SprintBanner, all(sprint_banners())), (K::ClimbBanner, all(climb_banners())), (K::Boat, one(boat())),
         (K::FarHouse, all(town::far_houses())),

@@ -1,8 +1,9 @@
-//! Trees, rocks, houses, the windmill and lighthouse, street furniture (app `SceneryModels.swift`). Only the near
-//! models are sent; the mid and far levels stay in the app.
+//! Trees, rocks, the houses' sizes, street furniture (app `SceneryModels.swift`); the detached houses are modelled
+//! files. Only the near models are sent; the mid and far levels stay in the app.
 
 use crate::mesh::WorldMesh;
-use crate::models::house::{house, HouseStyle};
+use crate::models::house::HouseStyle;
+use crate::models::modelled;
 use crate::models::leaves::{canopy, lobe, Lobe};
 use crate::models::town_house::town_house_models;
 use crate::models::windmill::transformed;
@@ -14,10 +15,11 @@ crate::models!(shrubs, (0..3).map(shrub).collect());
 crate::models!(conifers, (0..2).map(conifer_tree).collect());
 crate::model!(poplar, poplar_tree());
 crate::models!(rocks, (0..3).map(rock).collect());
-crate::models!(houses, house_styles().iter().map(house).chain(town_house_models().iter().cloned()).collect());
-crate::model!(windmill, crate::models::windmill::make_windmill());
-crate::model!(lighthouse, make_lighthouse());
-crate::model!(lamp_post, make_lamp_post());
+crate::models!(
+    /// The detached styles, modelled (their sizes still place them), then the narrow terraced town houses.
+    houses,
+    house_styles().iter().map(|_| modelled().clone()).chain(town_house_models().iter().cloned()).collect()
+);
 crate::model!(stone_wall, make_stone_wall());
 crate::model!(railing, make_railing());
 
@@ -186,19 +188,6 @@ fn rock(variant: usize) -> SceneryMeshes {
     out
 }
 
-/// A slim iron post with an arm reaching over the kerb and a lantern; built facing +x, toward the road.
-fn make_lamp_post() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    add(&mut out.iron, loft(&[v3(0.0, -0.3, 0.0), v3(0.0, 0.5, 0.0), v3(0.0, 4.6, 0.0)], &[V2::splat(0.11), V2::splat(0.07), V2::splat(0.05)], 8));
-    add(
-        &mut out.iron,
-        loft(&[v3(0.0, 4.5, 0.0), v3(0.5, 4.8, 0.0), v3(1.5, 4.85, 0.0)], &[V2::splat(0.035), V2::splat(0.035), V2::splat(0.03)], 6),
-    );
-    add(&mut out.iron, loft(&[v3(1.5, 4.9, 0.0), v3(1.5, 4.6, 0.0)], &[V2::splat(0.06), V2::splat(0.17)], 8));
-    add(&mut out.wall, ellipsoid(v3(1.5, 4.6, 0.0), v3(0.15, 0.06, 0.15), 4, 8, None));
-    out
-}
-
 /// One 5 m bay of the boardwalk's rail: a post standing in the marsh at each end, a top rail and a mid rail; along +x.
 fn make_railing() -> SceneryMeshes {
     let mut out = SceneryMeshes::default();
@@ -237,17 +226,5 @@ fn make_stone_wall() -> SceneryMeshes {
             k += 1;
         }
     }
-    out
-}
-
-fn make_lighthouse() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    let y = |a: f32| v3(0.0, a, 0.0);
-    add(&mut out.wall, loft(&[y(-0.5), y(7.0)], &[V2::splat(2.6), V2::splat(2.3)], 16));
-    add(&mut out.roof, loft(&[y(7.0), y(12.0)], &[V2::splat(2.3), V2::splat(2.05)], 16));
-    add(&mut out.wall, loft(&[y(12.0), y(19.0)], &[V2::splat(2.05), V2::splat(1.7)], 16));
-    add(&mut out.wall, loft(&[y(19.0), y(19.4)], &[V2::splat(2.4), V2::splat(2.4)], 16));
-    add(&mut out.rock, loft(&[y(19.4), y(21.6)], &[V2::splat(1.3), V2::splat(1.3)], 12));
-    add(&mut out.roof, loft(&[y(21.6), y(22.0), y(23.6)], &[V2::splat(1.6), V2::splat(1.5), V2::splat(0.1)], 12));
     out
 }

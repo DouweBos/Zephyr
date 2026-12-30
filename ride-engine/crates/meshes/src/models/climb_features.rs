@@ -1,14 +1,17 @@
-//! The climbs' one-offs: an alpine chapel, a café terrace, a pass sign, ploughed snow walls and the summit's weather
-//! station. Fronts face -x unless noted (app `ClimbFeatureModels.swift`).
+//! The climbs' one-offs: a café terrace, a pass sign and ploughed snow walls; the alpine chapel and the summit's
+//! weather station are modelled files. Fronts face -x unless noted (app `ClimbFeatureModels.swift`).
 
-use super::house::{door, Facade};
-use super::landmarks::{pyramid, roof_along_x};
 use crate::mesh::WorldMesh;
-use crate::num::{stride_through_f32, stride_to_f32};
+use crate::models::modelled;
+use crate::num::stride_to_f32;
 use crate::scenery::SceneryMeshes;
 use crate::simd::{PI, cosf, normalize, sinf, v2, v3, M4, V2, V3};
 
-crate::models!(climb_features, vec![alpine_chapel(), cafe_terrace(), pass_sign()]);
+crate::models!(
+    /// The chapel is modelled (alpine_chapel).
+    climb_features,
+    vec![modelled().clone(), cafe_terrace(), pass_sign()]
+);
 crate::models!(
     /// The Stelvio's ploughed snow wall, one run of it.
     snow_banks,
@@ -25,44 +28,6 @@ fn cuboid(center: V3, size: V3) -> WorldMesh {
 
 fn loft(path: &[V3], radii: &[V2], sides: usize) -> WorldMesh {
     WorldMesh::loft(path, radii, sides, v3(0.0, 1.0, 0.0), V2::ZERO)
-}
-
-/// A stone nave along x under a clay roof, a square bell tower at its -x end with a slated spire.
-fn alpine_chapel() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    add(&mut out.rock, cuboid(v3(1.5, 2.2, 0.0), v3(12.0, 5.4, 7.0)));
-    // The terrace it stands on, walled down to the slope below.
-    add(&mut out.rock, cuboid(v3(-0.5, -5.6, 0.0), v3(17.0, 11.0, 10.0)));
-    add(&mut out.roof, roof_along_x(v3(1.5, 4.9, 0.0), 7.0, 12.0, 3.0));
-    for end in [-1.0f32, 1.0] {
-        let mut gable = WorldMesh::default();
-        let (x, n) = (1.5 + end * 6.0, v3(end, 0.0, 0.0));
-        let ids: Vec<u32> = [v3(x, 4.9, -3.5), v3(x, 4.9, 3.5), v3(x, 7.8, 0.0)].iter().map(|&p| gable.vertex0(p, n)).collect();
-        if end > 0.0 {
-            gable.triangle(ids[0], ids[2], ids[1]);
-        } else {
-            gable.triangle(ids[0], ids[1], ids[2]);
-        }
-        add(&mut out.rock, gable);
-    }
-    for side in [-1.0f32, 1.0] {
-        let face = Facade { origin: v3(1.5, 0.0, side * 3.5), normal: v3(0.0, 0.0, side), right: v3(side, 0.0, 0.0) };
-        for along in [-3.0f32, 0.5, 4.0] {
-            add(&mut out.glass, face.cuboid(along, 3.0, 0.7, 2.2, 0.06, -0.01));
-        }
-    }
-    // The tower: stone shaft, belfry openings, a spire and its cross.
-    add(&mut out.rock, cuboid(v3(-5.8, 6.5, 0.0), v3(3.4, 14.0, 3.4)));
-    for (n, r) in [(v3(-1.0, 0.0, 0.0), v3(0.0, 0.0, 1.0)), (v3(0.0, 0.0, 1.0), v3(1.0, 0.0, 0.0)), (v3(0.0, 0.0, -1.0), v3(-1.0, 0.0, 0.0))] {
-        let face = Facade { origin: v3(-5.8, 0.0, 0.0) + n * 1.7, normal: n, right: r };
-        add(&mut out.iron, face.cuboid(0.0, 11.6, 0.9, 1.6, 0.06, 0.0));
-    }
-    add(&mut out.iron, pyramid(v3(-5.8, 13.5, 0.0), 3.8, 6.5));
-    add(&mut out.iron, WorldMesh::tube(v3(-5.8, 19.8, 0.0), v3(-5.8, 21.4, 0.0), 0.06, 6));
-    add(&mut out.iron, cuboid(v3(-5.8, 21.0, 0.0), v3(0.08, 0.08, 0.8)));
-    let front = Facade { origin: v3(-7.5, 0.0, 0.0), normal: v3(-1.0, 0.0, 0.0), right: v3(0.0, 0.0, 1.0) };
-    door(&mut out, &front, 0.0);
-    out
 }
 
 /// Four tables with their chairs under red and white parasols, on a paved deck, along x.
@@ -160,45 +125,5 @@ fn snow_wall() -> SceneryMeshes {
     }
     let mut out = SceneryMeshes::default();
     add(&mut out.paint, wall);
-    out
-}
-
-crate::model!(
-    /// The summit's weather station: a block, a white drum tower with a gallery and a lattice mast banded red and white
-    /// with dishes on it; its door faces -x.
-    summit_tower,
-    make_summit_tower()
-);
-
-fn make_summit_tower() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    add(&mut out.wall, cuboid(v3(4.0, 3.5, 0.0), v3(18.0, 8.0, 13.0)));
-    add(&mut out.rock, cuboid(v3(4.0, -0.6, 0.0), v3(18.4, 2.0, 13.4)));
-    for side in [-1.0f32, 1.0] {
-        let face = Facade { origin: v3(4.0, 0.0, side * 6.5), normal: v3(0.0, 0.0, side), right: v3(side, 0.0, 0.0) };
-        for along in stride_through_f32(-7.0, 7.0, 2.8) {
-            for y in [1.6f32, 4.8] {
-                add(&mut out.glass, face.cuboid(along, y, 1.4, 1.2, 0.06, -0.01));
-            }
-        }
-    }
-    add(&mut out.wall, loft(&[v3(-3.0, 7.0, 0.0), v3(-3.0, 26.0, 0.0)], &[v2(4.4, 4.4), v2(3.8, 3.8)], 20));
-    add(&mut out.iron, loft(&[v3(-3.0, 26.0, 0.0), v3(-3.0, 26.4, 0.0)], &[v2(5.2, 5.2), v2(5.2, 5.2)], 20));
-    add(&mut out.glass, loft(&[v3(-3.0, 26.4, 0.0), v3(-3.0, 28.6, 0.0)], &[v2(3.9, 3.9), v2(3.9, 3.9)], 20));
-    add(&mut out.wall, WorldMesh::ellipsoid(v3(-3.0, 29.4, 0.0), v3(4.1, 2.2, 4.1), 6, 18, V2::ZERO, None));
-    for band in 0..8 {
-        let (y, r) = (31.0 + band as f32 * 2.6, 0.75 - band as f32 * 0.06);
-        let piece = loft(&[v3(-3.0, y, 0.0), v3(-3.0, y + 2.6, 0.0)], &[v2(r, r), v2(r - 0.06, r - 0.06)], 8);
-        if band % 2 == 0 {
-            add(&mut out.climb_paint, piece);
-        } else {
-            add(&mut out.paint, piece);
-        }
-    }
-    for (y, turn) in [(34.0f32, 0.4f32), (38.5, 2.6)] {
-        let c = v3(-3.0 + cosf(turn) * 0.9, y, sinf(turn) * 0.9);
-        add(&mut out.paint, WorldMesh::ellipsoid(c, v3(0.9, 0.9, 0.25), 4, 12, V2::ZERO, None));
-    }
-    add(&mut out.iron, WorldMesh::tube(v3(-3.0, 51.8, 0.0), v3(-3.0, 56.0, 0.0), 0.08, 6));
     out
 }

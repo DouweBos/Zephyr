@@ -119,9 +119,14 @@ pub fn model(kind: SceneryKind, variant: usize, model: &SceneryMeshes) -> Vec<u8
     out.message(Message::Model)
 }
 
-/// Every near model, by kind and variant.
+/// Every near model, by kind and variant; modelled ones (`models::modelled`) Zephyr World has already.
 pub fn models() -> Vec<Vec<u8>> {
-    model_sets().into_iter().flat_map(|(kind, variants)| variants.into_iter().enumerate().map(move |(v, m)| model(kind, v, m))).collect()
+    model_sets()
+        .into_iter()
+        .flat_map(|(kind, variants)| {
+            variants.into_iter().enumerate().filter(|(_, m)| m.triangle_count() > 0).map(move |(v, m)| model(kind, v, m))
+        })
+        .collect()
 }
 
 pub fn tile(tile: &TileGeometry) -> Vec<u8> {

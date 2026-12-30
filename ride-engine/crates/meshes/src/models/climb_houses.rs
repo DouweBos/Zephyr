@@ -1,9 +1,9 @@
-//! The classic climbs' buildings: stone houses, chalets, apartment blocks, pass hotels, farmhouses and barns, along x
-//! (width) and z (the ridge), front (+x) toward the road (app `ClimbHouseModels.swift`).
+//! The classic climbs' buildings: stone houses, chalets (modelled), apartment blocks, pass hotels, farmhouses and barns,
+//! along x (width) and z (the ridge), front (+x) toward the road (app `ClimbHouseModels.swift`).
 
 use super::house::{door, house, window, Facade, Front, HouseStyle};
 use crate::mesh::WorldMesh;
-use crate::num::stride_through_f32;
+use crate::models::modelled;
 use crate::scenery::SceneryMeshes;
 use crate::simd::{v2, v3, M4, V2, V3};
 
@@ -51,6 +51,9 @@ crate::models!(
     ClimbHouse::ALL
         .iter()
         .map(|&house| {
+            if house == ClimbHouse::Chalet {
+                return modelled().clone();
+            }
             let mut out = SceneryMeshes::default();
             let s = house.size();
             add(&mut out.wall, WorldMesh::cuboid(v3(0.0, s.y / 2.0 - 0.5, 0.0), v3(s.x * 2.0, s.y + 1.0, s.z * 2.0), V2::ZERO));
@@ -76,35 +79,10 @@ fn climb_house(kind: ClimbHouse) -> SceneryMeshes {
         ClimbHouse::StoneHouse | ClimbHouse::TallStoneHouse => house(&style(true, Front::Stone)),
         ClimbHouse::PlasterHouse => house(&style(true, Front::Plaster)),
         ClimbHouse::Farmhouse | ClimbHouse::Barn => house(&style(false, Front::Brick)),
-        ClimbHouse::Chalet => chalet(s),
+        ClimbHouse::Chalet => modelled().clone(),
         ClimbHouse::Apartments => block(s, 6, false),
         ClimbHouse::PassHotel => block(s, 4, true),
     }
-}
-
-/// A stone ground floor, a timber storey and gable over it, a balcony along the front, a broad roof.
-fn chalet(s: V3) -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    let (w, l) = (s.x * 2.0, s.z * 2.0);
-    let rise = w * 0.48;
-    add(&mut out.rock, WorldMesh::cuboid(v3(0.0, 0.9, 0.0), v3(w, 3.8, l), V2::ZERO));
-    add(&mut out.trunk, WorldMesh::cuboid(v3(0.0, 4.4, 0.0), v3(w - 0.1, 3.2, l - 0.1), V2::ZERO));
-    for end in [-1.0f32, 1.0] {
-        add(&mut out.trunk, gable_end(end * (l / 2.0 - 0.05), w - 0.1, 6.0, rise - 0.2));
-    }
-    add(&mut out.roof, super::house::tiled_roof(v3(0.0, 6.0, 0.0), w + 1.6, l + 1.6, rise + 0.4, 0.16));
-    balcony(&mut out, w / 2.0, 3.15, l - 1.2, 1.0);
-    let front = Facade { origin: v3(w / 2.0, 0.0, 0.0), normal: v3(1.0, 0.0, 0.0), right: v3(0.0, 0.0, -1.0) };
-    door(&mut out, &front, -l * 0.3);
-    for along in stride_through_f32(-l / 2.0 + 2.0, l / 2.0 - 1.5, 2.6) {
-        if (along + l * 0.3).abs() > 1.0 {
-            window(&mut out, &front, along, 1.5, v2(0.9, 1.1), true);
-        }
-    }
-    for along in stride_through_f32(-l / 2.0 + 1.8, l / 2.0 - 1.5, 2.4) {
-        window(&mut out, &front, along, 4.6, v2(1.0, 1.4), true);
-    }
-    out
 }
 
 /// A block of `storeys`: a window and a balcony in every bay of its long sides, a low roof, optionally stone below.

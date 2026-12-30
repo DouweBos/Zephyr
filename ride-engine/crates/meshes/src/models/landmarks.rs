@@ -1,16 +1,13 @@
-//! The landmarks' models: belfry church, hilltop chapel, beacon tower, fort, col refuge, market hall, the arches over
-//! the sprint and the climbs, and the fishing boat. Along x, front (toward the road) at -z (app `LandmarkModels.swift`).
+//! The landmarks' models: beacon tower, fort, col refuge, market hall, the arches over the sprint and the climbs, and
+//! the fishing boat (the church and chapel are modelled files). Along x, front (toward the road) at -z (app `LandmarkModels.swift`).
 
 use super::climb_arch::summit_arch;
 use super::house::{door, tiled_roof, window, Facade};
 pub use super::town_house::roof_along_x;
-use super::windmill::transformed;
 use crate::mesh::WorldMesh;
 use crate::scenery::SceneryMeshes;
-use crate::simd::{PI, cosf, sinf, v2, v3, M4, Quat, V2, V3};
+use crate::simd::{PI, cosf, sinf, v2, v3, M4, V2, V3};
 
-crate::model!(belfry, make_belfry());
-crate::model!(chapel, make_chapel());
 crate::model!(beacon, make_beacon());
 crate::model!(fort, make_fort());
 crate::model!(refuge, make_refuge());
@@ -33,16 +30,6 @@ fn cuboid(center: V3, size: V3) -> WorldMesh {
 
 fn loft(path: &[V3], radii: &[V2], sides: usize) -> WorldMesh {
     WorldMesh::loft(path, radii, sides, v3(0.0, 1.0, 0.0), V2::ZERO)
-}
-
-fn turn_y(angle: f32) -> M4 {
-    M4::from_quat(Quat::angle_axis(angle, v3(0.0, 1.0, 0.0)))
-}
-
-/// A square pyramid, `base` wide, from `y` up to `y + height`.
-pub fn pyramid(center: V3, base: f32, height: f32) -> WorldMesh {
-    let shape = loft(&[V3::ZERO, v3(0.0, height, 0.0)], &[V2::splat(base * 0.707), v2(0.04, 0.04)], 4);
-    transformed(&shape, turn_y(PI / 4.0), center)
 }
 
 /// A row of merlons round a rectangle's top, `size` wide in x and z, at `y`.
@@ -71,86 +58,6 @@ fn gable_x(x: f32, end: f32, base: f32, top: f32, half: f32) -> WorldMesh {
         gable.triangle(ids[0], ids[1], ids[2]);
     }
     gable
-}
-
-fn make_belfry() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    // The nave, 22 by 10 m, its tower at the +x end.
-    add(&mut out.wall, cuboid(v3(0.0, 3.75, 0.0), v3(22.0, 9.5, 10.0)));
-    add(&mut out.rock, cuboid(v3(0.0, -0.4, 0.0), v3(22.3, 1.8, 10.3)));
-    add(&mut out.roof, roof_along_x(v3(0.0, 8.5, 0.0), 10.0, 22.0, 5.0));
-    for end in [-1.0f32, 1.0] {
-        add(&mut out.wall, gable_x(end * 11.0, end, 8.5, 13.4, 5.0));
-    }
-    for side in [-1.0f32, 1.0] {
-        let face = Facade { origin: v3(0.0, 0.0, side * 5.0), normal: v3(0.0, 0.0, side), right: v3(side, 0.0, 0.0) };
-        for k in 0..5 {
-            let along = (k as f32 - 2.0) * 3.8;
-            add(&mut out.glass, face.cuboid(along, 4.6, 1.3, 3.8, 0.06, -0.01));
-            add(&mut out.rock, face.cuboid(along, 6.65, 1.7, 0.35, 0.25, 0.04));
-            add(&mut out.rock, face.cuboid(along, 2.55, 1.7, 0.25, 0.3, 0.06));
-        }
-        // Buttresses between the windows.
-        for k in 0..6 {
-            add(&mut out.rock, face.cuboid((k as f32 - 2.5) * 3.8, 2.6, 0.7, 5.6, 0.9, 0.4));
-        }
-    }
-    // A round apse at the -x end.
-    add(&mut out.wall, loft(&[v3(-11.0, -0.5, 0.0), v3(-11.0, 7.0, 0.0)], &[v2(4.2, 4.2), v2(4.2, 4.2)], 14));
-    add(&mut out.roof, loft(&[v3(-11.0, 7.0, 0.0), v3(-11.0, 10.5, 0.0)], &[v2(4.6, 4.6), v2(0.1, 0.1)], 14));
-    // The tower: stone, a cornice, a belfry stage of open arches, a lead spire.
-    let tower = v3(13.5, 0.0, 0.0);
-    add(&mut out.rock, cuboid(tower + v3(0.0, 10.75, 0.0), v3(6.0, 23.5, 6.0)));
-    add(&mut out.rock, cuboid(tower + v3(0.0, 22.7, 0.0), v3(6.8, 0.6, 6.8)));
-    let faces = [
-        (v3(1.0, 0.0, 0.0), v3(0.0, 0.0, -1.0)),
-        (v3(-1.0, 0.0, 0.0), v3(0.0, 0.0, 1.0)),
-        (v3(0.0, 0.0, 1.0), v3(1.0, 0.0, 0.0)),
-        (v3(0.0, 0.0, -1.0), v3(-1.0, 0.0, 0.0)),
-    ];
-    for (normal, right) in faces {
-        let face = Facade { origin: tower + normal * 3.0, normal, right };
-        for along in [-1.2f32, 1.2] {
-            add(&mut out.iron, face.cuboid(along, 19.4, 1.1, 3.2, 0.1, 0.01));
-        }
-        add(&mut out.wall, face.cuboid(0.0, 15.2, 2.0, 2.0, 0.1, 0.02));
-        add(&mut out.iron, face.cuboid(0.0, 15.5, 0.08, 0.8, 0.05, 0.08));
-        add(&mut out.glass, face.cuboid(0.0, 9.5, 0.7, 2.2, 0.06, 0.01));
-    }
-    add(&mut out.iron, pyramid(tower + v3(0.0, 23.0, 0.0), 6.4, 11.0));
-    add(&mut out.iron, WorldMesh::tube(tower + v3(0.0, 33.8, 0.0), tower + v3(0.0, 36.0, 0.0), 0.06, 6));
-    add(&mut out.iron, cuboid(tower + v3(0.0, 35.2, 0.0), v3(0.9, 0.08, 0.08)));
-    let front = Facade { origin: tower + v3(0.0, 0.0, -3.0), normal: v3(0.0, 0.0, -1.0), right: v3(-1.0, 0.0, 0.0) };
-    door(&mut out, &front, 0.0);
-    out
-}
-
-fn make_chapel() -> SceneryMeshes {
-    let mut out = SceneryMeshes::default();
-    add(&mut out.wall, cuboid(v3(0.0, 2.0, 0.0), v3(11.0, 5.0, 6.5)));
-    add(&mut out.rock, cuboid(v3(0.0, -0.6, 0.0), v3(11.3, 2.2, 6.8)));
-    add(&mut out.roof, roof_along_x(v3(0.0, 4.5, 0.0), 6.5, 11.0, 3.2));
-    for end in [-1.0f32, 1.0] {
-        add(&mut out.wall, gable_x(end * 5.5, end, 4.5, 7.6, 3.25));
-    }
-    for side in [-1.0f32, 1.0] {
-        let face = Facade { origin: v3(0.0, 0.0, side * 3.25), normal: v3(0.0, 0.0, side), right: v3(side, 0.0, 0.0) };
-        for along in [-3.0f32, 3.0] {
-            add(&mut out.glass, face.cuboid(along, 2.4, 0.8, 2.0, 0.06, -0.01));
-        }
-    }
-    // A bell-cote on the +x gable: two piers, an arch, a bell, a little roof.
-    for z in [-0.7f32, 0.7] {
-        add(&mut out.rock, cuboid(v3(5.3, 8.4, z), v3(0.5, 1.8, 0.4)));
-    }
-    add(&mut out.rock, cuboid(v3(5.3, 9.45, 0.0), v3(0.5, 0.35, 1.9)));
-    add(&mut out.iron, loft(&[v3(5.3, 9.2, 0.0), v3(5.3, 8.4, 0.0)], &[v2(0.12, 0.12), v2(0.36, 0.36)], 10));
-    add(&mut out.roof, roof_along_x(v3(5.3, 9.65, 0.0), 2.0, 0.9, 0.6));
-    add(&mut out.iron, WorldMesh::tube(v3(-5.5, 7.6, 0.0), v3(-5.5, 9.0, 0.0), 0.06, 6));
-    add(&mut out.iron, cuboid(v3(-5.5, 8.6, 0.0), v3(0.08, 0.08, 0.7)));
-    let front = Facade { origin: v3(-5.5, 0.0, 0.0), normal: v3(-1.0, 0.0, 0.0), right: v3(0.0, 0.0, 1.0) };
-    door(&mut out, &front, 0.0);
-    out
 }
 
 fn make_beacon() -> SceneryMeshes {
