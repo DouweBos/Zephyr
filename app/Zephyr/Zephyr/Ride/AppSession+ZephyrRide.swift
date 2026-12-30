@@ -50,9 +50,39 @@ extension AppSession {
         let best = await Task.detached(priority: .userInitiated) {
             RouteWorkout.best(for: template, ftp: ftp, physics: physics)
         }.value
-        guard let best else { return }
+        guard let best, await readyToRide(best.route, title: template.name) else { return }
         select(.zephyrRide)
         startZephyrRide(route: best.route, workout: best, template: template, session: session)
+    }
+
+    /// Returns once the route is ready for the engine, measured off the main thread while Zephyr Ride shows the
+    /// loading card; false if the rider closed the card meanwhile.
+    func readyToRide(_ route: Route, title: String? = nil) async -> Bool {
+        guard !EngineRoutes.isRideReady(route) else { return true }
+        let id = UUID()
+        zephyrRideStarting = ZephyrRideStart(id: id, title: title ?? route.name)
+        select(.zephyrRide)
+        await EngineRoutes.prepareRide(route)
+        guard let starting = zephyrRideStarting, starting.id == id else { return false }
+        zephyrRideStarting = nil
+        startsZephyrRideWhenReady = starting.armed
+        return true
+    }
+
+    /// The loading card's Start while the route is measured: the ride starts once its world is in, as its own card's does.
+    func armZephyrRideStart() {
+        zephyrRideStarting?.armed = true
+    }
+
+    func cancelZephyrRideStart() {
+        zephyrRideStarting = nil
+    }
+
+    /// The route detail's Start: `startZephyrRide` once the route is ready, so the main thread never measures it.
+    func startZephyrRideWhenReady(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
+                                  session: PlannedSession? = nil) async {
+        guard await readyToRide(route, title: template?.name) else { return }
+        startZephyrRide(route: route, workout: workout, template: template, session: session)
     }
 
     /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
@@ -75,6 +105,8 @@ extension AppSession {
                                      partner: partner, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences))
         wire(ride)
         zephyrRide = ride
+        if startsZephyrRideWhenReady { ride.start() }
+        startsZephyrRideWhenReady = false
     }
 
     /// Where this rider's ride galleries are kept: the mock's under a scratch folder.
@@ -149,6 +181,7 @@ extension AppSession {
         if let route {
             select(.zephyrRide)
             if let pace = LaunchOptions.pacePartner { choosePacePartner(pacePartners(for: nil).first { $0.pace == pace }) }
+            guard await readyToRide(route) else { return }
             startZephyrRide(route: route, startM: LaunchOptions.routeKm.map { $0 * 1000 })
         } else {
             let session = plannedRideThisWeek
@@ -192,4 +225,11 @@ extension AppSession {
 
     /// The rider and bike for route estimates: the profile's weight.
     var ridePhysics: RidePhysics { RidePhysics(riderKg: training.profile.weightKg) }
+}
+
+/// A ride waiting on its route: what the loading card names, and whether its Start was pressed.
+struct ZephyrRideStart {
+    let id: UUID
+    let title: String
+    var armed = false
 }

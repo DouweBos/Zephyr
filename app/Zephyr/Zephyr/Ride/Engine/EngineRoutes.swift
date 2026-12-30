@@ -84,12 +84,61 @@ nonisolated enum EngineRoutes {
     }
 
     /// The route as a ride hands it to the engine: a library route as the engine builds it for riding, its riders'
-    /// room measured against the drawn junctions; any other route (free ride, imported) as the app built it.
-    static func rideJSON(for route: Route) -> [String: Any] {
-        guard RouteBook.all.contains(where: { $0.id == route.id }), let text = ride_engine_route(route.id, 1),
-              let json = try? JSONSerialization.jsonObject(with: Data(String(cString: text).utf8)) as? [String: Any]
-        else { return route.engineJSON }
-        return json
+    /// room measured against the drawn junctions, kept as the engine's text; any other route (free ride, imported) as
+    /// the app built it. Measures here when `prepareRide` hasn't, so callers on the main actor prepare first.
+    static func rideJSON(for route: Route) -> Any {
+        guard isLibrary(route), let text = rideText(id: route.id) else { return route.engineJSON }
+        return RawJSON(text: text)
+    }
+
+    /// Whether `rideJSON` answers at once: the route's room is measured, or it needs none.
+    static func isRideReady(_ route: Route) -> Bool {
+        !isLibrary(route) || rideTexts.withLock { $0.done[route.id] != nil }
+    }
+
+    /// Measures the route's room on a background thread, at most once however many ask.
+    static func prepareRide(_ route: Route) async {
+        guard !isRideReady(route) else { return }
+        _ = await measuring(route.id, priority: .userInitiated).value
+    }
+
+    /// Starts measuring a route the rider may ride next (the route detail's), so Start doesn't wait for it.
+    static func prewarm(_ route: Route?) {
+        guard let route, !isRideReady(route) else { return }
+        _ = measuring(route.id, priority: .utility)
+    }
+
+    private static let rideTexts = Mutex<(done: [String: String], measuring: [String: Task<String?, Never>])>(([:], [:]))
+
+    private static func isLibrary(_ route: Route) -> Bool { RouteBook.all.contains { $0.id == route.id } }
+
+    private static func measuring(_ id: String, priority: TaskPriority) -> Task<String?, Never> {
+        rideTexts.withLock { texts in
+            if let task = texts.measuring[id] { return task }
+            let task = Task.detached(priority: priority) { rideText(id: id) }
+            texts.measuring[id] = task
+            return task
+        }
+    }
+
+    /// The engine's string is copied at once: it lives only until this thread's next route call.
+    private static func rideText(id: String) -> String? {
+        if let text = rideTexts.withLock({ $0.done[id] }) { return text }
+        let started = ContinuousClock.now
+        guard let measured = ride_engine_route(id, 1) else {
+            log.error("The engine didn't measure route \(id, privacy: .public) for riding: \(error, privacy: .public)")
+            return nil
+        }
+        let text = String(cString: measured)
+        let thread = Thread.isMainThread ? "main" : "background"
+        log.info("Measured \(id, privacy: .public) for riding in \(started.duration(to: .now), privacy: .public) (\(thread, privacy: .public))")
+        rideTexts.withLock { $0.done[id] = text }
+        return text
+    }
+
+    /// JSON spliced into a ride's setup as it stands: a route's 1 m track is slow to parse and rewrite on the main thread.
+    struct RawJSON {
+        let text: String
     }
 
     private static var error: String { ride_engine_routes_error().map { String(cString: $0) } ?? "" }

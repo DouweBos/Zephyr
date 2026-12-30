@@ -17,7 +17,11 @@ extension AppSession {
     func offerUnfinishedRide() async {
         guard zephyrRide == nil, let checkpoint = checkpoints.load() else { return }
         unfinishedRide = checkpoint
+        // Measured while the offer shows, so Resume doesn't wait for the route on the main thread.
+        let route = EngineRoutes.route(id: checkpoint.routeID) ?? checkpoint.event?.route
+        EngineRoutes.prewarm(route)
         guard let choice = LaunchOptions.unfinishedRide.flatMap(UnfinishedRideChoice.init(rawValue:)) else { return }
+        if choice == .resume, let route { await EngineRoutes.prepareRide(route) }
         handleUnfinishedRide(choice)
         #if DEBUG
         if choice == .resume, let script = LaunchOptions.rideScript { await play(script) }

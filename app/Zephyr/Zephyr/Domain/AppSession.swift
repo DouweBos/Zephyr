@@ -61,6 +61,9 @@ final class AppSession {
     private(set) var ride: RideViewModel?
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
     var zephyrRide: ZephyrRideSession?
+    /// A ride waiting on its route's room being measured, the loading card showing meanwhile.
+    var zephyrRideStarting: ZephyrRideStart?
+    @ObservationIgnored var startsZephyrRideWhenReady = false
     /// Where this rider's last free ride ended.
     let freeRideMemory: FreeRideMemory
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?

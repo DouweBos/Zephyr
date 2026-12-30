@@ -81,6 +81,7 @@ struct RouteDetailView: View {
         .task {
             if workout != nil, matched == nil { await match(on: EngineRoutes.rideable) }
         }
+        .task(id: route?.id) { EngineRoutes.prewarm(route) }
     }
 
     private var isConnected: Bool {
@@ -240,7 +241,7 @@ struct RouteDetailView: View {
 
     private func start() {
         guard let route else { return }
-        app.startZephyrRide(route: route, workout: workout == nil ? nil : matched, template: workout, session: session)
+        Task { await app.startZephyrRideWhenReady(route: route, workout: workout == nil ? nil : matched, template: workout, session: session) }
     }
 }
 

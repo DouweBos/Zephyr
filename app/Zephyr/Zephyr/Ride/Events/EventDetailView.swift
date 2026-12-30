@@ -105,7 +105,7 @@ struct EventDetailView: View {
     @ViewBuilder private func join(_ fit: EventFit) -> some View {
         let warns = fit.verdict == .offPlan && !fit.warnings.isEmpty
         if event.canJoin(at: now) {
-            Button { app.joinEvent(event) } label: {
+            Button { Task { await app.joinEventWhenReady(event) } } label: {
                 Label(warns ? "Join anyway" : "Join", systemImage: "play.fill").frame(maxWidth: 240)
             }
             .buttonStyle(.borderedProminent)

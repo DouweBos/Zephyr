@@ -39,8 +39,21 @@ struct ZephyrRideTests {
         #expect(walls.style == .hills && walls.isLoop && walls.lengthM > 30_000)
         #expect(!walls.segments.isEmpty && !walls.surfaces.isEmpty && !walls.climbs.isEmpty && walls.track.count > walls.points.count)
         #expect(RouteBook.route(id: "three-walls") == walls, "ZephyrKit's events and badges read the same library")
-        let ride = EngineRoutes.rideJSON(for: walls)
+        let text = try #require(EngineRoutes.rideJSON(for: walls) as? EngineRoutes.RawJSON).text
+        let ride = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         #expect((ride["roomRight"] as? [Double])?.isEmpty == false && ride["id"] as? String == "three-walls")
+    }
+
+    /// A library route's room is measured off the main thread before the ride opens, then handed over as the engine wrote it.
+    @Test func aRouteIsMeasuredForRidingBeforeTheRideOpens() async throws {
+        let app = AppSession.mock()
+        let route = try #require(EngineRoutes.route(id: "koppenberg"))
+        #expect(await app.readyToRide(route))
+        #expect(EngineRoutes.isRideReady(route) && app.zephyrRideStarting == nil)
+        #expect(EngineRoutes.rideJSON(for: route) is EngineRoutes.RawJSON)
+        #expect(EngineRoutes.isRideReady(AppSession.freeRideStart.route), "a free ride needs no measuring")
+        await app.startZephyrRideWhenReady(route: route)
+        #expect(app.zephyrRide?.route.id == "koppenberg")
     }
 
     @Test func powerMovesTheRiderAlongTheRoad() throws {

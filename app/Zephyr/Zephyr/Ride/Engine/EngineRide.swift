@@ -16,8 +16,11 @@ final class EngineRide {
 
     /// A ride from its setup (see ride_session_create); nil, logged, when the engine refuses it.
     init?(setup: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: setup), let text = String(data: data, encoding: .utf8),
-              let handle = ride_session_create(text) else {
+        var setup = setup
+        let route = setup["route"] as? EngineRoutes.RawJSON
+        if route != nil { setup["route"] = nil }
+        guard let data = try? JSONSerialization.data(withJSONObject: setup), let rest = String(data: data, encoding: .utf8),
+              let handle = ride_session_create(route.map { #"{"route":"# + $0.text + "," + rest.dropFirst() } ?? rest) else {
             Self.lastError = String(cString: ride_session_error())
             return nil
         }

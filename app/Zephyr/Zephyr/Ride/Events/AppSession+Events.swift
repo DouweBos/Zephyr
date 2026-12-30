@@ -58,6 +58,12 @@ extension AppSession {
         zephyrRide?.openPen(seconds: penSeconds ?? max(0, toStart), session: event.kind == .groupWorkout ? nil : fit.session)
     }
 
+    /// The event page's Join: `joinEvent` once the event's route is ready, so the main thread never measures it.
+    func joinEventWhenReady(_ event: RideEvent, penSeconds: Double? = nil) async {
+        guard let route = event.route, await readyToRide(route, title: event.name) else { return }
+        joinEvent(event, penSeconds: penSeconds)
+    }
+
     /// `-ZephyrEvent next-race|next-summit|next-group-ride|next-group-workout|<event id>`: joins it with the mock, its pen counting
     /// down `-ZephyrEventPenS` seconds (20 by default) rather than to its real start.
     func launchEvent(_ pick: String) async {
@@ -73,7 +79,7 @@ extension AppSession {
         let summit = pick == "next-summit" ? events.first { $0.isSummitFinish && $0.start > now } : nil
         let event = summit ?? kind.map { kind in events.first { $0.kind == kind && $0.start > now } } ?? events.first { $0.id == pick }
         guard let event else { return }
-        joinEvent(event, penSeconds: LaunchOptions.eventPenSeconds)
+        await joinEventWhenReady(event, penSeconds: LaunchOptions.eventPenSeconds)
         guard isMock, let mock = trainer as? MockTrainer else { return }
         mock.connect(MockTrainer.kickr)
         #if DEBUG

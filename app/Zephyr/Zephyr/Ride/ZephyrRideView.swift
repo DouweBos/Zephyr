@@ -13,6 +13,11 @@ struct ZephyrRideView: View {
     var body: some View {
         if let ride = app.zephyrRide {
             RideScreen(ride: ride)
+        } else if let starting = app.zephyrRideStarting {
+            LoadingWorldCard(load: .starting, title: starting.title, startsWhenReady: starting.armed, start: app.armZephyrRideStart,
+                             close: app.cancelZephyrRideStart)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.World.cover)
         } else {
             NavigationStack { RoutePickerView() }
         }
