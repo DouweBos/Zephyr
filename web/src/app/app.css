@@ -600,7 +600,10 @@ textarea.input {
 }
 
 .form-row input[type="number"].input {
+  /* Fixed so a squeezed phone row never clips the value. */
+  flex: none;
   width: 96px;
+  max-width: none;
   text-align: right;
 }
 

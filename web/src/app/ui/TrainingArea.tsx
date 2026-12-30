@@ -77,7 +77,7 @@ export function TrainingAreaCard() {
         <input
           className="input grow"
           type="search"
-          placeholder="Search for a town or city"
+          placeholder="Town or city"
           aria-label="Search for a town or city"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
