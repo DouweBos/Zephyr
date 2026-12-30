@@ -1,11 +1,13 @@
 // Screen-space reflections on the wet road, appended to common.wgsl: Zephyr World turns Godot's SSR on once the road
 // is wet. At half size, each texel one of its four scene pixels in turn, a glossy pixel marches its reflected ray
 // against the depth and takes the scene's colour where it passes behind a surface, the sky's otherwise; the resolve
-// adds it. Plain textures and loads only, so it runs on WebGL2.
+// adds it. Plain textures only, so it runs on WebGL2.
 
 @group(1) @binding(0) var ssr_scene: texture_2d<f32>;
 @group(1) @binding(1) var ssr_depth: texture_2d<f32>; // depth, read as a float so WebGL2 can fetch it
 @group(1) @binding(2) var ssr_motion: texture_2d<f32>; // z the road's reflection weight, w its roughness
+// WebGL2 fetches a depth texture through its unit's sampler: a plain nearest one, not the shadows' comparing one.
+@group(1) @binding(3) var ssr_nearest: sampler;
 
 const SSR_NEAR: f32 = 0.15;
 const SSR_STEPS: i32 = 12;
@@ -23,7 +25,8 @@ fn vs_ssr(@builtin(vertex_index) i: u32) -> SsrScreen {
 }
 
 fn ssr_depth_at(t: vec2<i32>) -> f32 {
-    return textureLoad(ssr_depth, clamp(t, vec2<i32>(0), vec2<i32>(g.view.xy) - 1), 0).r;
+    let texel = clamp(t, vec2<i32>(0), vec2<i32>(g.view.xy) - 1);
+    return textureSampleLevel(ssr_depth, ssr_nearest, (vec2<f32>(texel) + 0.5) / g.view.xy, 0.0).r;
 }
 
 // A depth texel's point in the world, its jitter taken off before the unjittered inverse.

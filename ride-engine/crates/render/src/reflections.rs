@@ -9,6 +9,7 @@ pub const WET: f32 = 0.15;
 pub struct Reflections {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    nearest: wgpu::Sampler,
 }
 
 fn texture(binding: u32, filterable: bool) -> wgpu::BindGroupLayoutEntry {
@@ -32,7 +33,17 @@ impl Reflections {
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("reflections"),
-            entries: &[texture(0, true), texture(1, false), texture(2, true)],
+            entries: &[
+                texture(0, true),
+                texture(1, false),
+                texture(2, true),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                    count: None,
+                },
+            ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("reflections"),
@@ -55,7 +66,8 @@ impl Reflections {
             multiview_mask: None,
             cache: None,
         });
-        Self { pipeline, layout }
+        let nearest = device.create_sampler(&wgpu::SamplerDescriptor { label: Some("reflections nearest"), ..Default::default() });
+        Self { pipeline, layout, nearest }
     }
 
     /// Writes the road's reflections of `scene` into `target`, half its size.
@@ -78,6 +90,7 @@ impl Reflections {
                 wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(scene) },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(depth) },
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(motion) },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.nearest) },
             ],
         });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
