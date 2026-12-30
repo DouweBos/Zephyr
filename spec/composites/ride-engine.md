@@ -5,7 +5,7 @@ A Rust engine for everything a ride needs: the world's design, the island editor
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Zephyr World](zephyr-world.md), [Aeolia world design](aeolia-world-design.md), [Island editor](island-editor.md), [Model gallery](model-gallery.md), [Zephyr Ride](zephyr-ride.md), [Ride simulation](../engine/ride-simulation.md)<br>
-**Used by:** [Zephyr for web](web-app.md), [Zephyr Ride](zephyr-ride.md)
+**Used by:** [Zephyr for web](web-app.md), [Zephyr Ride](zephyr-ride.md), [Island editor app](island-editor-app.md)
 
 ### The decision
 

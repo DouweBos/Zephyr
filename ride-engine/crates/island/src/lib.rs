@@ -18,6 +18,7 @@ pub mod mcp;
 pub mod preview;
 pub mod queries;
 mod render;
+pub mod serve;
 pub mod shipped;
 pub mod tool;
 pub mod validation;

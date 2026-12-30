@@ -16,3 +16,10 @@ image.workspace = true
 base64 = "0.22"
 rayon = "1"
 ab_glyph = "0.2"
+# The editor app's server (src/serve): the world built and models read for the page.
+meshes = { path = "../meshes" }
+assets.workspace = true
+glam.workspace = true
+
+[dev-dependencies]
+zwl.workspace = true

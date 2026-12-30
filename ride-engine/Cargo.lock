@@ -598,11 +598,15 @@ name = "island"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "assets",
  "base64",
+ "glam",
  "image",
+ "meshes",
  "rayon",
  "serde_json",
  "world",
+ "zwl",
 ]
 
 [[package]]
@@ -1243,6 +1247,7 @@ version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
  "console_log",
+ "glam",
  "js-sys",
  "log",
  "ride_core",
