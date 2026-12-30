@@ -184,6 +184,7 @@ pub fn build(key: TileKey, w: &World) -> TileGeometry {
         crate::place::climb::summit_stations(key, w, &mut tile.scenery);
         crate::glaciers::glaciers(key, w, &mut tile.scenery);
     }
+    crate::place::harbours::sea_life(key, w, &mut tile.scenery);
     tile
 }
 

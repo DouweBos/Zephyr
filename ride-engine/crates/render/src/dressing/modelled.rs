@@ -11,12 +11,12 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 51] = [
+const KINDS: [&str; 55] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
-    "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac",
+    "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
 ];
 /// The app's `SceneryKind` raw value for its name (`house`), as a sidecar's `replaces` names it.
 pub fn kind(name: &str) -> Option<u8> {

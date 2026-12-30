@@ -57,6 +57,7 @@ pub fn scatter(key: TileKey, w: &World) -> TileScenery {
         street_furniture(key, w, &mut out);
         boardwalk_rails(key, w, &mut out);
         crate::place::quays::quays(key, w, &mut out);
+        crate::place::harbours::harbour(key, w, &mut out);
         crate::place::road_edges::road_edges(key, w, &mut out);
         crate::place::region::regions(key, w, &mut out);
     }
