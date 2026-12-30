@@ -59,104 +59,60 @@ struct ConnectionTests {
     await #expect(throws: APIError.signedOut) { try await api(transport, token: nil).providers() }
   }
 
-  @MainActor @Test func workerConnectionTracksStatusAndSendsWorkouts() async throws {
+  @MainActor @Test func workerConnectionTracksStatus() async throws {
     let transport = StubTransport()
     transport.responses["GET /api/providers"] = (200, #"[{"id":"garmin","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
-    transport.responses["POST /api/providers/garmin/workouts"] = (200, #"{"results":[{"id":"s1","externalId":"g1","status":"sent","message":null}]}"#)
     let garmin = WorkerConnection(.garmin, api: api(transport))
     try await garmin.completeAuthorization(callback: URL(string: "zephyr://connections/garmin?status=connected")!)
     #expect(garmin.status.isConnected)
-    let template = WorkoutLibrary.template(id: "thr-2x20")!
-    let session = PlannedSession(id: "s1", date: .now, kind: .ride(templateID: template.id, variant: .outdoor), plannedTSS: 80, durationMinutes: 80, isKey: true)
-    let results = try await garmin.send([PlannedWorkout(session: session, template: template, ftp: 260)])
-    #expect(results.first?.status == .sent)
     await #expect(throws: ConnectionError.self) {
       try await garmin.completeAuthorization(callback: URL(string: "zephyr://connections/garmin?status=error&reason=access_denied")!)
     }
   }
 
-  @MainActor @Test func intervalsSyncsItsCalendarThroughTheWorker() async throws {
+  @Test func theBackendSendsThePlanAndKeepsTheCalendar() async throws {
     let transport = StubTransport()
-    transport.responses["GET /api/providers"] = (200, #"[{"id":"intervals","connected":true,"athleteName":"Sam","connectedAt":1766000000000}]"#)
-    transport.responses["PUT /api/providers/intervals/calendar"] =
-      (200, #"{"results":[{"id":"s1","externalId":"901","status":"sent","message":null}],"removed":2}"#)
-    let intervals = WorkerConnection(.intervals, api: api(transport))
-    #expect(intervals.capabilities == [.activities, .workouts, .rideUploads, .calendar])
-    await #expect(throws: ConnectionError.notConnected) { try await intervals.syncCalendar([], from: .now, to: .now) }
-    await intervals.refreshStatus()
-    let template = try #require(WorkoutLibrary.template(id: "thr-2x20"))
-    let day = try #require(Calendar.training.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12)))
-    let session = PlannedSession(id: "s1", date: day, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 80,
-                                 durationMinutes: 80, isKey: true)
-    let result = try await intervals.syncCalendar([PlannedWorkout(session: session, template: template, ftp: 260)],
-                                                  from: day, to: day.addingTimeInterval(6 * 86_400))
-    #expect(result.removed == 2 && result.results.first?.externalId == "901")
-    let body = try #require(transport.requests.last?.httpBody)
-    let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-    #expect(sent["from"] as? String == "2026-12-30" && sent["to"] as? String == "2027-01-05")
-    #expect((sent["workouts"] as? [[String: Any]])?.first?["id"] as? String == "s1")
+    transport.responses["POST /api/plan/send"] =
+      (200, #"{"deliveries":[{"provider":"garmin","sent":1,"failed":false,"results":[{"id":"s1","externalId":"g1","status":"sent","message":null}]}]}"#)
+    transport.responses["PUT /api/plan/calendar/intervals"] = (200, #"{"sent":4,"removed":2}"#)
+    transport.responses["PATCH /api/delivery"] =
+      (200, #"{"autoSend":false,"pastRidesOffered":[],"destinations":[{"provider":"intervals","calendar":true,"lastSentAt":null,"lastCalendarAt":1}]}"#)
+    let client = api(transport)
+    let answer = try await client.sendPlan(to: .garmin, sessionIDs: ["s1"])
+    #expect(answer.deliveries.first?.results.first?.status == .sent)
+    let sentBody = try #require(transport.requests.last?.httpBody)
+    let body = try #require(try JSONSerialization.jsonObject(with: sentBody) as? [String: Any])
+    #expect(body["provider"] as? String == "garmin" && body["sessionIds"] as? [String] == ["s1"])
+    #expect(try await client.setCalendar(.intervals, on: true).removed == 2)
+    let state = try await client.updateDelivery(autoSend: false)
+    #expect(!state.autoSend && state.destination(.intervals)?.calendar == true)
   }
 
-  @MainActor @Test func onlyCalendarProvidersTakeACalendarSync() async {
-    let garmin = MockConnection(.garmin)
-    await #expect(throws: ConnectionError.self) { try await garmin.syncCalendar([], from: .now, to: .now) }
-  }
-
-  @MainActor @Test func mockCalendarDropsWhatsNoLongerPlanned() async throws {
-    let intervals = MockConnection(.intervals)
-    let template = try #require(WorkoutLibrary.template(id: "ss-2x20"))
-    let today = Calendar.training.startOfDay(for: .now)
-    let workouts = (0..<2).map { day in
-      PlannedWorkout(session: PlannedSession(id: "s\(day)", date: today.addingTimeInterval(Double(day) * 86_400),
-                                             kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true),
-                     template: template, ftp: 260)
+  @Test func aRefusalCarriesTheBackendsReason() async {
+    let transport = StubTransport()
+    transport.responses["POST /api/workouts/import"] = (400, #"{"error":"bad_request","reason":"That file has no steps to ride."}"#)
+    await #expect(throws: APIError.refused("That file has no steps to ride.")) {
+      try await api(transport).importWorkout(Data("x".utf8), fileName: "empty.zwo")
     }
-    let end = today.addingTimeInterval(6 * 86_400)
-    _ = try await intervals.syncCalendar(workouts, from: today, to: end)
-    let result = try await intervals.syncCalendar([workouts[0]], from: today, to: end)
-    #expect(result.removed == 1 && intervals.calendar.keys.sorted() == ["s0"])
-  }
-
-  @Test func plannedWorkoutUsesAbsoluteWatts() {
-    let template = WorkoutLibrary.template(id: "thr-2x20")!
-    let session = PlannedSession(date: .now, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 80, durationMinutes: 80, isKey: true)
-    let workout = PlannedWorkout(session: session, template: template, ftp: 260)
-    let interval = workout.steps.first { $0.kind == "active" }!
-    #expect(interval.targetWattsLow == 247 && interval.targetWattsHigh == 260)
-    #expect(workout.durationSec == template.durationSec(for: .indoor))
-  }
-
-  @Test func allOutStepsGoOutWithAnOpenTarget() throws {
-    let template = try #require(WorkoutLibrary.template(id: "test-ftp20"))
-    let session = PlannedSession(date: .now, kind: .ride(templateID: template.id, variant: .indoor), plannedTSS: 60, durationMinutes: 58, isKey: true)
-    let workout = PlannedWorkout(session: session, template: template, ftp: 260)
-    #expect(workout.steps.contains { $0.durationSec == 1200 && $0.targetWattsHigh == 0 })
-    #expect(ZwoWriter.xml(for: template, ftp: 260).contains("<FreeRide Duration=\"1200\"/>"))
-  }
-
-  @Test func zwoCarriesFtpOverrideAndBlocks() {
-    let template = WorkoutLibrary.template(id: "ss-2x20")!
-    let xml = ZwoWriter.xml(for: template, ftp: 265)
-    #expect(xml.contains("<ftpOverride>265</ftpOverride>"))
-    #expect(xml.contains("<Warmup Duration=\"720\""))
-    #expect(xml.contains("<SteadyState Duration=\"1200\" Power=\"0.905\""))
-    #expect(xml.contains("<Cooldown"))
   }
 
   @Test func zwoFolderStaysInStep() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
     let sync = ZwoFolderSync(directory: dir)
-    let a = WorkoutLibrary.template(id: "ss-2x20")!, b = WorkoutLibrary.template(id: "vo2-5x4")!
-    let sa = PlannedSession(date: .now, kind: .ride(templateID: a.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true)
-    let sb = PlannedSession(date: .now.addingTimeInterval(86_400), kind: .ride(templateID: b.id, variant: .indoor), plannedTSS: 1, durationMinutes: 1, isKey: true)
+    let a = ZwoFile(name: "Zephyr-2027-01-08-Sweet-spot.zwo", sessionId: "a", xml: "<workout_file>a</workout_file>")
+    let b = ZwoFile(name: "Zephyr-2027-01-09-VO2.zwo", sessionId: "b", xml: "<workout_file>b</workout_file>")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     try "keep".write(to: dir.appendingPathComponent("Mine.zwo"), atomically: true, encoding: .utf8)
-    #expect(try sync.sync(sessions: [(sa, a), (sb, b)], ftp: 260).written.count == 2)
-    #expect(try sync.sync(sessions: [(sa, a), (sb, b)], ftp: 260).written.isEmpty)
-    let result = try sync.sync(sessions: [(sa, a)], ftp: 270)
+    #expect(try sync.sync([a, b]).written.count == 2)
+    #expect(try sync.sync([a, b]).written.isEmpty)
+    var changed = a
+    changed.xml = "<workout_file>a at 270 W</workout_file>"
+    let result = try sync.sync([changed])
     #expect(result.written.count == 1 && result.removed.count == 1)
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Mine.zwo").path))
+    // A name from the server never writes outside the folder.
+    #expect(try sync.sync([ZwoFile(name: "../escape.zwo", xml: "x")]).written.isEmpty)
   }
 
   @Test func jsonValueRoundTrips() throws {

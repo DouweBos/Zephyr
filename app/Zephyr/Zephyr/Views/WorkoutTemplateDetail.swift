@@ -21,6 +21,12 @@ struct WorkoutTemplateDetail: View {
 
     private var lengths: [WorkoutTemplate] { WorkoutLibrary.lengths(of: template.family) }
 
+    private var zwoExport: ZwoExport {
+        let connections = app.connections
+        let template = template
+        return ZwoExport(name: template.name) { try await connections.zwoFile(for: template) }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
@@ -42,8 +48,7 @@ struct WorkoutTemplateDetail: View {
         .navigationTitle(template.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: ZwoFile(template: template, ftp: app.training.ftp),
-                          preview: SharePreview("\(template.name).zwo")) {
+                ShareLink(item: zwoExport, preview: SharePreview("\(template.name).zwo")) {
                     Label("Export workout", systemImage: "square.and.arrow.up")
                 }
             }
@@ -191,19 +196,6 @@ private struct PlainRideStyle: ViewModifier {
         #else
         content.buttonStyle(.borderedProminent).controlSize(.large)
         #endif
-    }
-}
-
-/// The workout as a Zwift file, at the rider's FTP, for sharing to Zwift, TrainerRoad or a head unit's app.
-struct ZwoFile: Transferable {
-    let template: WorkoutTemplate
-    let ftp: Double
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .xml) { file in
-            Data(ZwoWriter.xml(for: file.template, ftp: file.ftp).utf8)
-        }
-        .suggestedFileName { "\($0.template.name).zwo" }
     }
 }
 

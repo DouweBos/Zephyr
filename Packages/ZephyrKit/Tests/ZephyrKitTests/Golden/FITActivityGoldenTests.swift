@@ -59,8 +59,10 @@ struct FITActivityGoldenTests {
     try add("power only", Self.recorded(&rng, seconds: 200, heart: false, cadence: false, road: false))
     try add("resumed ride", Self.recorded(&rng, seconds: 300, heart: true, cadence: true, road: true, gapAt: 140, laps: [200]))
     try add("short ride", Self.recorded(&rng, seconds: 20, heart: true, cadence: false, road: true))
+    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Fixtures/WorkoutImport")
     for file in ["intervals.fit", "nested.fit", "running.fit"] {
-      let data = try Data(contentsOf: WorkoutImportTests.folder.appendingPathComponent(file))
+      let data = try Data(contentsOf: fixtures.appendingPathComponent(file))
       cases.append(Golden.Case("fixture \(file)", input: goldenObject(["fixture": file]),
                                output: goldenObject(["messages": try Self.facts(data)])))
     }

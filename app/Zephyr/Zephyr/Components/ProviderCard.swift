@@ -79,8 +79,9 @@ struct ProviderCard: View {
 
     private func calendarDetail(_ isOn: Bool) -> String {
         guard isOn else { return "Your rides still upload. Turn it on to see the coming week's workouts there." }
-        guard let lastCalendarSync else { return "The next 7 days, kept up to date as your plan changes." }
-        return "The next 7 days, kept up to date as your plan changes. Updated \(lastCalendarSync.formatted(.relative(presentation: .named)))."
+        let kept = "The next 7 days, kept up to date whenever your plan changes, on any device."
+        guard let lastCalendarSync else { return kept }
+        return "\(kept) Updated \(lastCalendarSync.formatted(.relative(presentation: .named)))."
     }
 
     @ViewBuilder private var button: some View {
@@ -121,13 +122,13 @@ struct ProviderCard: View {
     @Previewable @State var pushes = true
     ScrollView {
         VStack(spacing: Theme.Spacing.lg) {
-            ProviderCard(provider: MockConnection(.intervals, connected: false), isConnecting: false, lastDelivery: nil,
+            ProviderCard(provider: PreviewConnection(.intervals, connected: false), isConnecting: false, lastDelivery: nil,
                          connect: {}, disconnect: {})
-            ProviderCard(provider: MockConnection(.intervals, connected: false), isConnecting: true, lastDelivery: nil,
+            ProviderCard(provider: PreviewConnection(.intervals, connected: false), isConnecting: true, lastDelivery: nil,
                          connect: {}, disconnect: {})
-            ProviderCard(provider: MockConnection(.intervals), isConnecting: false, lastDelivery: nil,
+            ProviderCard(provider: PreviewConnection(.intervals), isConnecting: false, lastDelivery: nil,
                          pushesPlan: .constant(false), connect: {}, disconnect: {})
-            ProviderCard(provider: MockConnection(.intervals), isConnecting: false, lastDelivery: nil,
+            ProviderCard(provider: PreviewConnection(.intervals), isConnecting: false, lastDelivery: nil,
                          pushesPlan: $pushes, lastCalendarSync: .now.addingTimeInterval(-120), connect: {}, disconnect: {})
         }
         .padding()

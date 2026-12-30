@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import ZephyrKit
 @testable import Zephyr
 
-/// Importing a workout file into Your workouts: the preview, saving, editing in the builder, and the preview rendered
+/// Importing a workout file into Your workouts, read by the backend: the preview, saving, editing in the builder, and the preview rendered
 /// to `build/snapshots/import/` for a Zwift and a FIT file (ZephyrKit's fixtures).
 @MainActor
 struct WorkoutImportTests {
@@ -15,7 +15,7 @@ struct WorkoutImportTests {
 
     @Test func anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne() async throws {
         let app = AppSession.mock()
-        let model = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
+        let model = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
         #expect(model.name == "FIT over-unders" && model.canSave && !model.imported.notes.isEmpty)
         model.rename("  ")
         #expect(!model.canSave)
@@ -32,19 +32,19 @@ struct WorkoutImportTests {
         #expect(!builder.isNew && builder.blocks.count == 15)
         #expect(builder.template?.durationSec(for: .indoor) == saved.template?.durationSec(for: .indoor))
 
-        let zwift = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
+        let zwift = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
         await app.training.saveCustomWorkout(zwift.workout)
         let sets = WorkoutBuilderModel(editing: try #require(app.training.customWorkout(id: zwift.id)))
         #expect(sets.blocks.contains { $0.kind == .intervals && $0.repeats == 5 && $0.offDurationSec == 60 })
     }
 
-    @Test func unreadableFilesSayWhy() throws {
+    @Test func unreadableFilesSayWhy() async throws {
         let app = AppSession.mock()
-        #expect(throws: WorkoutImportError.notCycling(fileName: "running.zwo", sport: "running")) {
-            try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("running.zwo"))
+        await #expect(throws: WorkoutFileError.refused("“running.zwo” is a running workout; Zephyr imports cycling workouts.")) {
+            try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("running.zwo"))
         }
-        #expect(throws: WorkoutFileError.self) {
-            try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("missing.zwo"))
+        await #expect(throws: WorkoutFileError.unreadable(fileName: "missing.zwo")) {
+            try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("missing.zwo"))
         }
         #expect(UTType.workoutFiles.map { $0.preferredFilenameExtension } == ["zwo", "erg", "mrc", "fit"])
     }
@@ -52,12 +52,12 @@ struct WorkoutImportTests {
     @Test func savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted() async throws {
         let app = AppSession.mock()
         // intervals.fit has a step until lap, given 5 min: the builder opens on the saved workout to set it.
-        let fit = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
+        let fit = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
         await app.training.saveCustomWorkout(fit.workout)
         let builder = try #require(fit.builderAfterSave(fit.workout))
         #expect(builder.id == fit.id && !builder.isNew)
         // A Zwift file is all timed: saving is the end of it, though some of it wasn't kept as written.
-        let zwift = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
+        let zwift = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
         #expect(!zwift.imported.notes.isEmpty && zwift.builderAfterSave(zwift.workout) == nil)
     }
 
@@ -79,10 +79,10 @@ struct WorkoutImportTests {
         #expect(types.allSatisfy { $0["CFBundleTypeRole"] as? String == "Viewer" && $0["LSHandlerRank"] as? String == "Alternate" })
     }
 
-    @Test func theImportPreviewRendersForZwiftAndFIT() throws {
+    @Test func theImportPreviewRendersForZwiftAndFIT() async throws {
         let app = AppSession.mock()
         for (file, name) in [("every-block.zwo", "import-zwo"), ("intervals.fit", "import-fit")] {
-            let model = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent(file)))
+            let model = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent(file)))
             try render(WorkoutImportSheet(model: model).environment(app), name: "\(name)-mac", size: CGSize(width: 720, height: 1300))
             try render(WorkoutImportSheet(model: model).environment(app), name: "\(name)-iphone", size: CGSize(width: 390, height: 1300))
         }

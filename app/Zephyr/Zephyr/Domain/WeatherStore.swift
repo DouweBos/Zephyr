@@ -42,6 +42,12 @@ final class WeatherStore {
         }
     }
 
+    /// The device's location as a training area, for onboarding's Use my location; nil when it's refused or unknown.
+    func currentArea() async -> TrainingArea? {
+        guard let place = try? await location.currentLocation() else { return nil }
+        return TrainingArea(latitude: place.latitude, longitude: place.longitude, name: place.name)
+    }
+
     /// Previews skip location and the network.
     func loadForPreview(_ forecast: [HourlyForecast], place: String) {
         self.forecast = forecast

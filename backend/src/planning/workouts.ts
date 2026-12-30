@@ -13,6 +13,7 @@ import {
 } from "@zephyr/engine";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
+import { sendToRiderLock } from "../riderLock";
 import { derive, loadCustomWorkouts, loadRider, nowInstant } from "./state";
 import { changeStatement } from "./store";
 
@@ -56,6 +57,7 @@ export async function putWorkout(ctx: Ctx): Promise<Response> {
     ).bind(ctx.userId, id, JSON.stringify(workout), ctx.now, ctx.now),
     changeStatement(ctx.env, ctx.userId, "workout", id, ctx.now),
   ]);
+  await sendToRiderLock(ctx.env, ctx.userId, { kind: "customWorkout", id, deleted: false }, "action");
   return json(workout);
 }
 
@@ -68,6 +70,7 @@ export async function deleteWorkout(ctx: Ctx): Promise<Response> {
     ).bind(ctx.now, ctx.now, ctx.userId, id),
     changeStatement(ctx.env, ctx.userId, "workout", id, ctx.now),
   ]);
+  await sendToRiderLock(ctx.env, ctx.userId, { kind: "customWorkout", id, deleted: true }, "action");
   return json({ ok: true });
 }
 

@@ -248,7 +248,11 @@ final class TrainingStore {
     private func failed(_ error: Error) {
         let offline = error is URLError
         isOffline = offline
-        lastRefusal = offline ? Self.needsConnection : "Couldn't reach Zephyr: \(error.localizedDescription)"
+        if case APIError.refused(let reason) = error {
+            lastRefusal = reason
+        } else {
+            lastRefusal = offline ? Self.needsConnection : "Couldn't reach Zephyr: \(error.localizedDescription)"
+        }
         onNotice?(lastRefusal ?? "")
     }
 

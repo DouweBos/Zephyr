@@ -179,10 +179,10 @@ export const strava: Provider = {
    * Strava processes uploads after answering, and spots a duplicate then, so a retried file never doubles a ride.
    * A token without activity:write (connected before Zephyr asked for it) is refused for good: reconnecting fixes it.
    */
-  async uploadRide(_env, token, activityId, fit) {
+  async uploadRide(_env, token, activityId, file, format = "fit") {
     const form = new FormData();
-    form.append("file", new Blob([fit], { type: "application/vnd.ant.fit" }), `${activityId}.fit`);
-    form.append("data_type", "fit");
+    form.append("file", new Blob([file], { type: "application/octet-stream" }), `${activityId}.${format}`);
+    form.append("data_type", format);
     form.append("external_id", `zephyr-${activityId}`);
     const res = await fetch(`${API}/uploads`, {
       method: "POST",

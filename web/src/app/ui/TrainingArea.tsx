@@ -1,5 +1,5 @@
-// Settings' training area for weather: a place found by name through the backend, or this browser's location, kept
-// only to about 10 km, where Today's weather swaps read the forecast.
+// The training area for weather, asked in onboarding and changed in Settings: a place found by name through the backend,
+// or this browser's location, kept only to about 10 km, where Today's weather swaps read the forecast.
 import { type FormEvent, useState } from "react";
 import type { Place, TrainingArea } from "@zephyr/api";
 import { Loader2, LocateFixed, MapPin, Search } from "lucide-react";
@@ -17,6 +17,26 @@ export function TrainingAreaCard() {
   const profile = useProfile((s) => s.profile);
   const save = useProfile((s) => s.save);
   const area = field<TrainingArea | null>(profile, "trainingArea", null);
+  const choose = async (next: TrainingArea) => {
+    const ok = await save({ trainingArea: next });
+    if (!ok) return false;
+    if (useToday.getState().data) void useToday.getState().load({ silent: true });
+    toast(next.name ? `Weather swaps now follow ${next.name}.` : "Weather swaps now follow your area.", "success");
+    return true;
+  };
+  return <TrainingAreaPicker area={area} onChoose={choose} emptyLine="Not set: Today shows no weather swaps." />;
+}
+
+/** Search or locate, then `onChoose` with the area rounded to about 11 km; true when it was taken. */
+export function TrainingAreaPicker({
+  area,
+  onChoose,
+  emptyLine,
+}: {
+  area: TrainingArea | null;
+  onChoose: (area: TrainingArea) => Promise<boolean> | boolean;
+  emptyLine: string;
+}) {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState<"search" | "locate" | "save" | null>(null);
@@ -35,13 +55,11 @@ export function TrainingAreaCard() {
   };
   const choose = async (next: TrainingArea) => {
     setBusy("save");
-    const ok = await save({ trainingArea: { ...next, latitude: coarse(next.latitude), longitude: coarse(next.longitude) } });
+    const ok = await onChoose({ ...next, latitude: coarse(next.latitude), longitude: coarse(next.longitude) });
     setBusy(null);
     if (!ok) return;
     setPlaces(null);
     setQuery("");
-    if (useToday.getState().data) void useToday.getState().load({ silent: true });
-    toast(next.name ? `Weather swaps now follow ${next.name}.` : "Weather swaps now follow your area.", "success");
   };
   const locate = () => {
     if (!("geolocation" in navigator)) return;
@@ -63,7 +81,7 @@ export function TrainingAreaCard() {
         <span className="grow">
           Training area
           <div className="secondary small">
-            {area ? (area.name ?? `Around ${area.latitude.toFixed(1)}, ${area.longitude.toFixed(1)}`) : "Not set: Today shows no weather swaps."}
+            {area ? (area.name ?? `Around ${area.latitude.toFixed(1)}, ${area.longitude.toFixed(1)}`) : emptyLine}
           </div>
         </span>
         {"geolocation" in navigator ? (
