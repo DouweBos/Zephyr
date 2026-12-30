@@ -13,7 +13,8 @@ pub fn ground_cover(x: f64, y: f64, height: f64, level: usize, w: &World, road: 
     let map = &w.map;
     let Some(island) = map.island(x, y) else {
         let forest = if level >= 2 { map.land.forest(x, y, height) } else { 0.0 };
-        return (forest, map.land.biome(Biome::Polder, x, y) as f32);
+        // In 255ths, as the level's cover holds it.
+        return (forest, level::polder_share(level::polder_units(map.land.biome(Biome::Polder, x, y))));
     };
     let altitude = height - island.elevation_shift;
     let cover = island.cover(x, y);
