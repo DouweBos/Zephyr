@@ -186,8 +186,8 @@ fn fs_plaster(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     return shade(in, front, albedo, in.normal, 0.9, 0.5, 0u);
 }
 
-// Fired clay (clay.gdshader): tiled roofs, each house its own tile, and brick on the walls; alpha picks the island's
-// tiles (0 the default, 1 the Ventoux, 2 the Alps, 3 Flanders).
+// Fired clay (clay.gdshader): tiled roofs, each house its own tile, and brick on the walls; alpha / 64 picks the
+// island's tiles (0 the default, 1 the Ventoux, 2 the Alps, 3 Flanders).
 @fragment
 fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let wn = normalize(in.normal);
@@ -195,7 +195,10 @@ fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let roof_px = pixel_metres(in.world.xz);
     let side_px = pixel_metres(side);
     let uv_px = pixel_metres(in.uv);
-    let palette = u32(round(in.color.a * 255.0 / 64.0));
+    let a8 = u32(round(in.color.a * 255.0));
+    let palette = a8 / 64u;
+    // Alpha's 16 marks a modelled building, one instance each: its shade goes by its origin, not a 9 m grid.
+    let cell = select(floor(in.world.xz / 9.0), floor(in.origin.xz), (a8 & 16u) != 0u);
     // climbs.gd's TILES: new, old and the odd slate or dark roof, island by island.
     var tiles = array<vec3<f32>, 12>(TILE, TILE_DARK, SLATE,
         vec3<f32>(0.4770, 0.1329, 0.0470), vec3<f32>(0.2738, 0.0732, 0.0331), vec3<f32>(0.2140, 0.1065, 0.0637),
@@ -203,7 +206,7 @@ fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         vec3<f32>(0.3185, 0.0550, 0.0245), vec3<f32>(0.1626, 0.0331, 0.0196), vec3<f32>(0.0397, 0.0397, 0.0470));
     let i = min(palette, 3u) * 3u;
     let wall = smoothstep(0.5, 0.3, abs(wn.y));
-    let house = hash(floor(in.world.xz / 9.0));
+    let house = hash(cell);
     var roof = select(select(tiles[i + 2u] * mix(0.9, 1.1, house), tiles[i + 1u], house < 0.8),
         mix(tiles[i], tiles[i + 1u], house / 0.55 * 0.5), house < 0.55);
     roof = paint_strokes(roof, in.world.xz * vec2<f32>(1.0, 0.5), roof_px);
@@ -213,7 +216,7 @@ fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let k = fade(uv_px, 4.0);
     roof *= mix(1.0, mix(0.95, 1.05, hash(floor(vec2<f32>(t.x + 0.5 * gmod(row, 2.0), row)))) * mix(0.82, 1.0, smoothstep(0.0, 0.25, f.y)), k);
     let course = smoothstep(0.0, 0.12, abs(fract(side.y / 0.065) - 0.5) - 0.38) * fade(side_px, 15.0);
-    let walls = paint_strokes(CLAY_BRICK * mix(0.88, 1.08, hash(floor(in.world.xz / 9.0) + 3.0)), side, side_px) * (1.0 - 0.22 * course);
+    let walls = paint_strokes(CLAY_BRICK * mix(0.88, 1.08, hash(cell + 3.0)), side, side_px) * (1.0 - 0.22 * course);
     let albedo = mix(roof, walls, wall);
     // Each course of tiles lifts at its lower lip.
     let nmap = mix(vec3<f32>(0.5, 0.5 + (1.0 - smoothstep(0.0, 0.25, f.y)) * 0.25 * k, 1.0), vec3<f32>(0.5, 0.5, 1.0), wall);

@@ -41,8 +41,17 @@ impl Levels {
     }
 }
 
-/// A material name's paint and material, as modelled.gd's `material` maps them onto the app's parts for `kind`.
+/// A material name's paint and material, as modelled.gd's `material` maps them onto the app's parts for `kind`;
+/// clay carries alpha's 16 so each building keeps one roof and brick shade (93b8646's `per_building`).
 fn paint(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
+    let (mut p, m) = mapped(kind, variant, name);
+    if m == Material::Clay {
+        p[3] |= 16;
+    }
+    (p, m)
+}
+
+fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
     let plaster = |c: [f32; 3]| ([(c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8, 255], Material::Plaster);
     match name {
         // Trim is the walls' plaster left white (alpha 0), brick the clay's walls.
