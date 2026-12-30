@@ -5,7 +5,7 @@
 
 const ASPHALT = vec3<f32>(0.0780, 0.0800, 0.0860);
 const ASPHALT_PATCH = vec3<f32>(0.0600, 0.0615, 0.0660);
-const LINE_COLOR = vec3<f32>(0.7874, 0.7678, 0.6921);
+const LINE_COLOR = vec3<f32>(0.7600, 0.7600, 0.7400);
 const LANE_RED = vec3<f32>(0.1789, 0.0529, 0.0509);
 const BRICK = vec3<f32>(0.2140, 0.1065, 0.0684);
 const SETT = vec3<f32>(0.2633, 0.2530, 0.2330);
@@ -234,9 +234,10 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
             turf = turf_paint(in.world.xz, art_green(VERGE_GREEN), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground);
         }
         var verge = turf.color;
-        if (cls == 3 || cls == 4) {
-            // A pass's or coast road's gravel shoulder before the grass.
-            let shoulder = smoothstep(hw + 0.9, hw + 1.6, across + (noise(vec2<f32>(along * 0.5, x * 1.3)) - 0.5) * 0.7);
+        if (cls >= 1 && cls <= 4) {
+            // Out of the polder and the towns the edge line has a gravel shoulder before the grass, narrower on a lane.
+            let width = select(0.9, 0.35, cls == 2);
+            let shoulder = smoothstep(hw + width, hw + width + 0.7, across + (noise(vec2<f32>(along * 0.5, x * 1.3)) - 0.5) * 0.7);
             verge = mix(paint_strokes(GRAVEL * 0.72 * (0.9 + 0.15 * noise(rp * 0.8)), rp * 1.5, px), turf.color, shoulder);
         }
         albedo = mix(albedo, verge, grass);
