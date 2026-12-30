@@ -9,6 +9,8 @@ pub enum Kind {
     Query,
     Session,
     Asset,
+    /// An edit of the placed models (`instances`), not the design.
+    Instance,
 }
 
 #[derive(Clone, Debug)]

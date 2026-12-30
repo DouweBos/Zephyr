@@ -46,9 +46,9 @@ fn design(state: &State) -> Response {
     let reloaded = state.reload_if_changed_on_disk();
     let (revision, text) = state.revision();
     let issues = state.issues(revision);
+    let instances = state.records_revision();
     let tool = state.tool.lock().unwrap();
     let editor = &tool.editor;
-    let last = |stack: &Vec<(crate::edit::Edit, Json)>| stack.last().map(|(e, _)| e.command().to_string());
     let document: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     Response::json(
         json!({
@@ -56,10 +56,12 @@ fn design(state: &State) -> Response {
             "revision": revision.to_string(),
             "edited": editor.is_edited(),
             "saved": state.saved_text() == text,
-            "canUndo": editor.can_undo(),
-            "canRedo": editor.can_redo(),
-            "undo": last(&editor.undo_stack),
-            "redo": last(&editor.redo_stack),
+            "canUndo": tool.next_step(true).is_some(),
+            "canRedo": tool.next_step(false).is_some(),
+            "undo": tool.next_step(true),
+            "redo": tool.next_step(false),
+            "instancesRevision": instances.to_string(),
+            "instances": tool.instances.store.location(),
             "reloaded": reloaded,
             "issues": issues,
             "document": document,
@@ -117,7 +119,8 @@ fn tiles(state: &State, req: &Request) -> Result<Response, String> {
         })
         .unwrap_or_default();
     let w = state.world()?;
-    Ok(Response::stream("application/octet-stream", world::tiles(w, x, y, have, body["rebuild"].as_bool().unwrap_or(false))))
+    let records = state.records();
+    Ok(Response::stream("application/octet-stream", world::tiles(w, records, x, y, have, body["rebuild"].as_bool().unwrap_or(false))))
 }
 
 /// The page from `ride-engine/editor/`, the engine from `ride-engine/web/pkg/`, Zephyr World's assets from `world/assets/`.

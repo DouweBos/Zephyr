@@ -4,8 +4,17 @@ use crate::assets::AssetTool;
 use crate::commands::{self, Kind};
 use crate::edit::{Edit, R};
 use crate::editor::Editor;
+use crate::instances::commands::Instances;
 use crate::json::Json;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+/// Which history an edit went into, so undo and redo walk one line through both.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Which {
+    Design,
+    Instances,
+}
 
 pub struct Output {
     pub json: Json,
@@ -26,6 +35,14 @@ pub struct Tool {
     journal: Option<PathBuf>,
     autosave: bool,
     pub assets: AssetTool,
+    /// The placed models' edits over the generator (spec/composites/island-level.md, step 2).
+    pub instances: Instances,
+    /// Undo's order across the design and the instances, newest last; redo's likewise.
+    order: Vec<Which>,
+    redo_order: Vec<Which>,
+    /// The world built from the design, for the instance commands, by the design's revision.
+    world: Option<(u64, Arc<meshes::World>)>,
+    climbs: Option<Vec<Vec<u8>>>,
 }
 
 /// An absolute path with `.` and `..` folded away, as Foundation's `standardizedFileURL` makes it.
@@ -68,7 +85,73 @@ impl Tool {
         let repo = crate::assets::repository(&start).or_else(|| crate::assets::repository(&std::env::current_dir().unwrap_or_default()));
         let journal = journal.then(|| journal_path(&design));
         let editor = open(&design, journal.as_deref())?;
-        Ok(Tool { design, editor, journal, autosave, assets: AssetTool::new(repo) })
+        let dir = crate::instances::store::default_dir(&design, repo.as_deref());
+        let instances = Instances::new(Box::new(crate::instances::store::Overlay::open(&dir)));
+        let order = vec![Which::Design; editor.undo_stack.len()];
+        let redo_order = vec![Which::Design; editor.redo_stack.len()];
+        let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None };
+        tool.restore_instance_journal();
+        Ok(tool)
+    }
+
+    /// The instance edits' undo and redo the CLI's journal kept, when the design is still as the journal left it.
+    fn restore_instance_journal(&mut self) {
+        let Some(path) = &self.journal else { return };
+        let Some(j) = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()) else { return };
+        if j["head"].as_str() != Some(self.editor.text().as_str()) {
+            return;
+        }
+        let steps = |key: &str| j["instances"][key].as_array().map(|a| a.iter().filter_map(crate::instances::commands::Step::from_json).collect()).unwrap_or_default();
+        self.instances.undo = steps("undo");
+        self.instances.redo = steps("redo");
+        let order = |key: &str| -> Option<Vec<Which>> {
+            j[key].as_array().map(|a| a.iter().map(|w| if w.as_str() == Some("instances") { Which::Instances } else { Which::Design }).collect())
+        };
+        if let Some(o) = order("order") {
+            self.order = o;
+        }
+        if let Some(o) = order("redoOrder") {
+            self.redo_order = o;
+        }
+    }
+
+    /// Keeps the instance records in `store` instead (another folder, or memory), dropping their undo.
+    pub fn set_instance_store(&mut self, store: Box<dyn crate::instances::store::InstanceStore>) {
+        self.instances = Instances::new(store);
+        self.order.retain(|w| *w == Which::Design);
+        self.redo_order.retain(|w| *w == Which::Design);
+    }
+
+    /// The design's revision: a hash of its text.
+    pub fn revision(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.editor.text().hash(&mut h);
+        h.finish()
+    }
+
+    /// The world the design builds, with the climbs beside it, built once per revision.
+    pub fn world(&mut self) -> R<Arc<meshes::World>> {
+        let revision = self.revision();
+        if let Some((_, w)) = self.world.as_ref().filter(|(r, _)| *r == revision) {
+            return Ok(w.clone());
+        }
+        let climbs = self.climbs.get_or_insert_with(|| crate::serve::world::climbs(&self.design));
+        let w = Arc::new(meshes::World::from_design(&self.editor.text(), climbs)?);
+        self.world = Some((revision, w.clone()));
+        Ok(w)
+    }
+
+    fn instance_edit(&mut self, name: &str, args: &Json, dry_run: bool) -> R<Output> {
+        let w = self.world()?;
+        let out = self.instances.edit(name, &args.to_serde(), &w, dry_run, !dry_run && self.autosave)?;
+        if !dry_run {
+            self.order.push(Which::Instances);
+            self.redo_order.clear();
+            self.editor.redo_stack.clear();
+            self.write_journal()?;
+        }
+        Ok(Output::new(Json::parse(&out.to_string())?))
     }
 
     pub fn run(&mut self, name: &str, args: &Json, dry_run: bool) -> Output {
@@ -88,8 +171,11 @@ impl Tool {
             Kind::Edit => {
                 let edit = Edit::new(&command.name, args)?;
                 let entry = entry(&edit);
-                self.change(dry_run, |e| e.apply(&edit), |_| vec![("edit", entry.clone())])
+                let out = self.change(dry_run, |e| e.apply(&edit), |_| vec![("edit", entry.clone())])?;
+                self.note_design_edit(dry_run);
+                Ok(out)
             }
+            Kind::Instance => self.instance_edit(&command.name, args, dry_run),
             Kind::Session => self.session(&command.name, args, dry_run),
             Kind::Asset => self.assets.run(&command.name, args),
             Kind::Query => match command.name.as_str() {
@@ -101,6 +187,11 @@ impl Tool {
                     Ok(Output { json, png: Some(png), is_error: false })
                 }
                 "diff" => Ok(Output::new(Json::object(vec![("diff", Json::str(self.diff()?))]))),
+                "instances" | "instance-at" | "show-instance" => {
+                    let w = self.world()?;
+                    let out = self.instances.query(&command.name, &args.to_serde(), &w)?;
+                    Ok(Output::new(Json::parse(&out.to_string())?))
+                }
                 _ => Ok(Output::new(crate::queries::run(&command.name, args, &self.editor)?)),
             },
         }
@@ -122,14 +213,20 @@ impl Tool {
                     })
                     .collect::<R<Vec<Edit>>>()?;
                 let count = edits.len();
-                self.change(dry_run, |e| e.apply_all(&edits), |_| vec![("edits", Json::num(count as f64))])
+                let out = self.change(dry_run, |e| e.apply_all(&edits), |_| vec![("edits", Json::num(count as f64))])?;
+                self.note_design_edit(dry_run);
+                Ok(out)
             }
             "undo" | "redo" => {
                 let undo = name == "undo";
+                let which = if undo { self.order.last() } else { self.redo_order.last() }.copied().unwrap_or(Which::Design);
+                if which == Which::Instances {
+                    return self.instance_step(undo, dry_run);
+                }
                 if !(if undo { self.editor.can_undo() } else { self.editor.can_redo() }) {
                     return Err(format!("nothing to {name}"));
                 }
-                self.change(
+                let out = self.change(
                     dry_run,
                     |e| {
                         if undo { e.undo() } else { e.redo() };
@@ -139,12 +236,15 @@ impl Tool {
                         let edit = if undo { e.redo_stack.last() } else { e.undo_stack.last() };
                         vec![(if undo { "undone" } else { "redone" }, Json::str(edit.map(|x| x.0.command()).unwrap_or("")))]
                     },
-                )
+                )?;
+                if !dry_run {
+                    let (from, to) = if undo { (&mut self.order, &mut self.redo_order) } else { (&mut self.redo_order, &mut self.order) };
+                    from.pop();
+                    to.push(Which::Design);
+                }
+                Ok(out)
             }
-            "history" => Ok(Output::new(Json::object(vec![
-                ("undo", Json::array(self.editor.undo_stack.iter().map(|e| entry(&e.0)).collect())),
-                ("redo", Json::array(self.editor.redo_stack.iter().map(|e| entry(&e.0)).collect())),
-            ]))),
+            "history" => Ok(Output::new(Json::object(vec![("undo", self.history(true)), ("redo", self.history(false))]))),
             "save" => {
                 let url = args.str_at("out").map(|o| standardized(Path::new(o))).unwrap_or_else(|| self.design.clone());
                 write_atomic(&url, &self.editor.text())?;
@@ -158,12 +258,81 @@ impl Tool {
                     let _ = std::fs::remove_file(j);
                 }
                 self.editor = Editor::new(&read(&self.design)?, None)?;
+                self.order.retain(|w| *w == Which::Instances);
+                self.redo_order.retain(|w| *w == Which::Instances);
                 Ok(Output::new(Json::object(vec![
                     ("ok", Json::bool(true)),
                     ("reloaded", Json::str(self.design.to_string_lossy())),
                 ])))
             }
             _ => Err(format!("no command {name}")),
+        }
+    }
+
+    /// After a design edit: it's undo's newest, and nothing is left to redo in either history.
+    fn note_design_edit(&mut self, dry_run: bool) {
+        if dry_run {
+            return;
+        }
+        self.order.push(Which::Design);
+        self.redo_order.clear();
+        self.instances.redo.clear();
+    }
+
+    fn instance_step(&mut self, undo: bool, dry_run: bool) -> R<Output> {
+        let name = if undo { "undo" } else { "redo" };
+        if dry_run {
+            let stack = if undo { &self.instances.undo } else { &self.instances.redo };
+            let command = stack.last().and_then(|s| s.entry["command"].as_str()).unwrap_or("");
+            return Ok(Output::new(Json::object(vec![("ok", Json::bool(true)), (if undo { "undone" } else { "redone" }, Json::str(command)), ("saved", Json::null())])));
+        }
+        let (command, tiles) = self.instances.step(undo, self.autosave).map_err(|_| format!("nothing to {name}"))?;
+        let (from, to) = if undo { (&mut self.order, &mut self.redo_order) } else { (&mut self.redo_order, &mut self.order) };
+        from.pop();
+        to.push(Which::Instances);
+        self.write_journal()?;
+        let tiles = Json::array(tiles.iter().map(|t| Json::numbers(&[t.0 as f64, t.1 as f64])).collect());
+        Ok(Output::new(Json::object(vec![
+            ("ok", Json::bool(true)),
+            (if undo { "undone" } else { "redone" }, Json::str(command)),
+            ("tiles", tiles),
+            ("saved", if self.autosave { Json::str(self.instances.store.location()) } else { Json::null() }),
+        ])))
+    }
+
+    /// Undo's (or redo's) edits across both histories, oldest first.
+    fn history(&self, undo: bool) -> Json {
+        let order = if undo { &self.order } else { &self.redo_order };
+        let (mut design, mut placed) = if undo {
+            (self.editor.undo_stack.iter().map(|e| entry(&e.0)).collect::<Vec<_>>(), self.instances.undo.iter().map(|s| s.entry.clone()).collect::<Vec<_>>())
+        } else {
+            (self.editor.redo_stack.iter().map(|e| entry(&e.0)).collect(), self.instances.redo.iter().map(|s| s.entry.clone()).collect())
+        };
+        let mut out = Vec::new();
+        for w in order.iter().rev() {
+            let e = match w {
+                Which::Design => design.pop(),
+                Which::Instances => placed.pop().and_then(|v| Json::parse(&v.to_string()).ok()),
+            };
+            out.extend(e);
+        }
+        out.extend(design.into_iter().rev());
+        out.reverse();
+        Json::array(out)
+    }
+
+    /// Whether undo (or redo) has anything in either history, and the command it would step.
+    pub fn next_step(&self, undo: bool) -> Option<String> {
+        let which = if undo { self.order.last() } else { self.redo_order.last() }.copied().unwrap_or(Which::Design);
+        match which {
+            Which::Design => {
+                let stack = if undo { &self.editor.undo_stack } else { &self.editor.redo_stack };
+                stack.last().map(|(e, _)| e.command().to_string())
+            }
+            Which::Instances => {
+                let stack = if undo { &self.instances.undo } else { &self.instances.redo };
+                stack.last().map(|s| s.entry["command"].as_str().unwrap_or("").to_string())
+            }
         }
     }
 
@@ -237,7 +406,13 @@ impl Tool {
                 e
             })
             .collect();
+        let names = |o: &Vec<Which>| Json::array(o.iter().map(|w| Json::str(if *w == Which::Instances { "instances" } else { "design" })).collect());
+        let steps = |s: &Vec<crate::instances::commands::Step>| serde_json::Value::Array(s.iter().map(|s| s.to_json()).collect());
+        let placed = serde_json::json!({ "undo": steps(&self.instances.undo), "redo": steps(&self.instances.redo) });
         let j = Json::object(vec![
+            ("order", names(&self.order)),
+            ("redoOrder", names(&self.redo_order)),
+            ("instances", Json::parse(&placed.to_string())?),
             ("design", Json::str(self.design.to_string_lossy())),
             ("head", Json::str(self.editor.text())),
             ("opened", Json::str(self.editor.baseline.file_text())),

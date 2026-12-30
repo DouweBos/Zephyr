@@ -114,6 +114,26 @@ fn an_edit_rebuilds_the_world() {
 }
 
 #[test]
+fn an_instance_edit_rebuilds_only_its_tile() {
+    let (state, _) = state();
+    let run = |command: &str, args: Value| json(handle(&state, &Request::post("/api/run", &serde_json::json!({ "command": command, "args": args }).to_string())));
+    let house = run("instance-at", serde_json::json!({ "x": -0.0292, "y": -2.5066, "radius": 40 }))["instance"].clone();
+    let removed = run("remove-instance", serde_json::json!({ "id": house["id"] }));
+    let tile = (removed["tiles"][0][0].as_i64().unwrap(), removed["tiles"][0][1].as_i64().unwrap());
+    let (x, y) = (house["x"].as_f64().unwrap() * 1000.0, house["y"].as_f64().unwrap() * 1000.0);
+    let world = state.world().unwrap();
+    let wanted = meshes::tiles::TileKey::wanted(&world, x, y);
+    let have: Vec<[i64; 3]> = wanted.iter().filter(|k| !(k.level == 0 && (k.x, k.y) == tile)).map(|k| [k.level as i64, k.x, k.y]).collect();
+    let body = serde_json::json!({ "x": x, "y": y, "have": have }).to_string();
+    let sent = zwl::messages(&handle(&state, &Request::post("/api/world/tiles", &body)).into_bytes()).unwrap();
+    let tiles: Vec<&zwl::Tile> = sent.iter().filter_map(|m| if let zwl::Message::Tile(t) = m { Some(t) } else { None }).collect();
+    assert_eq!(tiles.len(), 1, "only the touched tile comes again");
+    let (hx, hz) = (x as f32, -y as f32);
+    assert!(!tiles[0].instances.iter().any(|i| i.kind == 5 && (i.transform.origin[0] - hx).abs() < 0.05 && (i.transform.origin[2] - hz).abs() < 0.05), "the house is gone from it");
+    assert_eq!(json(handle(&state, &Request::get("/api/design")))["undo"], "remove-instance");
+}
+
+#[test]
 fn every_model_is_catalogued() {
     let (state, _) = state();
     let list = json(handle(&state, &Request::get("/api/models")));

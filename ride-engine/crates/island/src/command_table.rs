@@ -276,9 +276,56 @@ fn assets() -> Vec<Command> {
     ]
 }
 
+/// The placed models (spec/composites/island-level.md, step 2): edits over the level's instances, by stable id.
+fn instances() -> Vec<Command> {
+    use Kind::Instance as I;
+    let id = || req("id", String, "The instance's id, as instances, instance-at or show-instance give it.");
+    let model = "A model as <kind>-<variant>, the name its asset file replaces (house-2, broadleaf-0, lampPost-0).";
+    vec![
+        command("add-instance", I, "Place a model by hand: on land (boats afloat), off the roads, clear of other models.", vec![
+            req("model", String, model),
+            req("x", Number, "km east of the island's centre."), req("y", Number, "km north of the island's centre."),
+            p("yaw", Number, "Degrees it's turned, counter-clockwise seen from above (0: as modelled)."),
+            p("scale", Number, "Its size, 0.25 to 4 (1 if unset)."),
+        ]),
+        command("move-instance", I, "Move a placed model on the ground; it stands on the terrain there.", vec![
+            id(), req("x", Number, "New km east."), req("y", Number, "New km north."),
+        ]),
+        command("turn-instance", I, "Turn a placed model about its up axis.", vec![
+            id(), req("yaw", Number, "Degrees counter-clockwise seen from above."),
+        ]),
+        command("scale-instance", I, "Scale a placed model, 0.25 to 4.", vec![id(), req("scale", Number, "Its new size, 0.25 to 4.")]),
+        command("remove-instance", I, "Remove a placed model (generated ones stay removed when the generator runs again).", vec![id()]),
+        command("duplicate-instance", I, "Copy a placed model as a hand-placed one, beside it or at a point.", vec![
+            id(), p("x", Number, "km east (beside the original if unset)."), p("y", Number, "km north."),
+        ]),
+        command("lock-instance", I, "Lock a placed model (or unlock it): brushes leave it be, and it can't be moved or removed while locked.", vec![
+            id(), p("locked", Boolean, "true to lock (the default), false to unlock."),
+        ]),
+    ]
+}
+
+fn instance_queries() -> Vec<Command> {
+    use Kind::Query as Q;
+    let at = || vec![req("x", Number, "km east."), req("y", Number, "km north.")];
+    vec![
+        command("instances", Q, "The placed models round a point, nearest first: id, model, where, yaw, scale, source and locked.", with(at(), vec![
+            p("radius", Number, "Metres round the point, up to 300 (50 if unset)."),
+            p("model", String, "Only this model (<kind>-<variant>)."),
+        ])),
+        command("instance-at", Q, "The placed model nearest a point.", with(at(), vec![
+            p("radius", Number, "Metres to look within, up to 300 (3 if unset)."),
+            p("model", String, "Only this model (<kind>-<variant>)."),
+        ])),
+        command("show-instance", Q, "One placed model by id.", vec![req("id", String, "The instance's id.")]),
+    ]
+}
+
 pub fn table() -> Vec<Command> {
     let mut all = edits();
+    all.extend(instances());
     all.extend(queries());
+    all.extend(instance_queries());
     all.extend(session());
     all.extend(assets());
     all

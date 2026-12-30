@@ -12,6 +12,7 @@ pub mod edit;
 mod edit_args;
 pub mod editor;
 pub mod ground;
+pub mod instances;
 pub mod json;
 pub mod lookup;
 pub mod mcp;

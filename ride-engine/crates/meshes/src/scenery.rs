@@ -31,6 +31,21 @@ pub const KIND_NAMES: [&str; 55] = [
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
 ];
 
+impl SceneryKind {
+    /// The kind for its WorldLink byte.
+    pub fn from_raw(raw: u8) -> Option<SceneryKind> {
+        use SceneryKind::*;
+        const ALL: [SceneryKind; 55] = [
+            Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
+            HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
+            ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
+            Fan, Cow, Sheep, Sailboat, Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank,
+            Serac, HarbourProp, HarbourLight, SeaLane, Birds,
+        ];
+        ALL.get(raw as usize).copied()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneryInstance {
     pub kind: SceneryKind,

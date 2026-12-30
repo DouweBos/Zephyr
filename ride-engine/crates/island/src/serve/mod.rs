@@ -18,7 +18,6 @@ pub const DEFAULT_PORT: u16 = 8790;
 
 pub struct State {
     pub tool: Mutex<Tool>,
-    pub worlds: world::Worlds,
     pub editor_dir: PathBuf,
     pub pkg_dir: PathBuf,
     repository: Option<PathBuf>,
@@ -35,7 +34,6 @@ impl State {
         let engine = repository.as_ref().map(|r| r.join("ride-engine")).unwrap_or_else(|| PathBuf::from("ride-engine"));
         let disk = std::fs::read_to_string(&tool.design).unwrap_or_default();
         Ok(State {
-            worlds: world::Worlds::new(&tool.design),
             tool: Mutex::new(tool),
             editor_dir: engine.join("editor"),
             pkg_dir: engine.join("web/pkg"),
@@ -54,8 +52,22 @@ impl State {
     }
 
     pub fn world(&self) -> Result<Arc<meshes::World>, String> {
-        let (revision, text) = self.revision();
-        self.worlds.at(revision, || text)
+        self.tool.lock().unwrap().world()
+    }
+
+    /// The placed models' records as they stand, for the tiles to apply, re-read when another process changed them.
+    pub fn records(&self) -> Arc<crate::instances::Records> {
+        let mut tool = self.tool.lock().unwrap();
+        tool.instances.store.reload();
+        Arc::new(tool.instances.store.records().clone())
+    }
+
+    /// A hash of the records, so the page knows to rebuild when another process edited them.
+    pub fn records_revision(&self) -> u64 {
+        let files = crate::instances::store::files(&self.records());
+        let mut h = DefaultHasher::new();
+        files.hash(&mut h);
+        h.finish()
     }
 
     pub fn world_folder(&self) -> PathBuf {
