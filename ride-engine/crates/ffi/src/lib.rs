@@ -48,6 +48,7 @@ pub unsafe extern "C" fn ride_engine_create(metal_layer: *mut c_void, width: u32
             Ok(s) => Some(s),
             Err(e) => {
                 log::error!("ride engine surface: {e}");
+                eprintln!("ride engine surface: {e}");
                 return std::ptr::null_mut();
             }
         }
@@ -56,6 +57,7 @@ pub unsafe extern "C" fn ride_engine_create(metal_layer: *mut c_void, width: u32
         Ok(engine) => Box::into_raw(Box::new(RideEngine { engine, last_error: CString::default(), writes: VecDeque::new(), showcase: None })),
         Err(e) => {
             log::error!("ride engine: {e}");
+            eprintln!("ride engine: {e}");
             std::ptr::null_mut()
         }
     }

@@ -83,7 +83,8 @@ impl Engine {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("ride"),
-                required_limits: limits.using_resolution(adapter.limits()),
+                // Clamped to the adapter: the iOS simulator's Metal falls short of wgpu's defaults (15 inter-stage variables).
+                required_limits: limits.using_resolution(adapter.limits()).or_worse_values_from(&adapter.limits()),
                 ..Default::default()
             })
             .await
