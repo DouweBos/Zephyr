@@ -51,5 +51,3 @@ vendor/claude/
 # Python
 __pycache__/
 
-# The baked island level (zephyr-island bake), too large for git for now
-/world/level/

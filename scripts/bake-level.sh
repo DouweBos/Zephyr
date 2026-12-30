@@ -1,6 +1,7 @@
 #!/bin/sh
 # Bakes Aeolia's design into the island level at world/level/aeolia (spec/composites/island-level.md), which the Mac's
-# engine and the web then draw their tiles from. Not in git while it's ~370 MB: rerun after changing the design.
+# engine and the web draw their tiles from. Design edits through zephyr-island re-bake the tiles they touch; rerun this
+# after changing the generator (level_parity.rs fails until it's run).
 set -e
 repo=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo/ride-engine"

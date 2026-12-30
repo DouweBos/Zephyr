@@ -1,0 +1,48 @@
+{
+  "bounds": [-24,-20,27,31],
+  "files": {
+    "cover": "cover/",
+    "instances": "instances/",
+    "roads": "roads.json",
+    "routes": "routes.json",
+    "terrain": "terrain/"
+  },
+  "format": 2,
+  "gridM": 4.0,
+  "heightUnitsPerM": 64.0,
+  "islands": [
+    {
+      "bounds": [-25000.0,-12500.0,13500.0,12500.0],
+      "id": "aeolia",
+      "source": "level"
+    },
+    {
+      "bounds": [8182.000414160718,2586.4226350294225,27745.79989311281,19636.18320474887],
+      "id": "ventoux-bedoin",
+      "source": "generated"
+    },
+    {
+      "bounds": [12661.394316803864,-7729.181208195755,21435.974542155705,77.28576018748545],
+      "id": "alpe-dhuez",
+      "source": "generated"
+    },
+    {
+      "bounds": [-12583.969268115845,9465.243248193656,9325.855979073118,31467.770100151145],
+      "id": "stelvio-prato",
+      "source": "generated"
+    },
+    {
+      "bounds": [-23024.152972260992,-19853.627682776496,-15764.380074898952,-11405.69638922787],
+      "id": "koppenberg",
+      "source": "generated"
+    }
+  ],
+  "light": {
+    "sunDirection": [-0.6231234073638916,0.3417128622531891,0.7035264372825623]
+  },
+  "name": "aeolia",
+  "seaLevel": 0.0,
+  "seabed": -30.0,
+  "tileM": 1024.0,
+  "tiles": ["....................................................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggg..................","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg","...........ggggggggggggggggggggggggggggggggggggggggg",".......#...ggggggggggggggggggggggggggggggggggggggggg","...######..ggggggggggggggggggggggggggggggggggggggggg","..#######..####################ggggggggggggggggggggg",".###############################gggggggggggggggggggg","#################################ggggggggggggggggggg","#################################ggggggggggggggggggg","#################################ggggggggggggggggggg","#################################ggggggggggggggggggg","#################################ggggggggggggggggggg","####################################................",".###################################ggggggggg.......","####################################ggggggggg.......","###################################.ggggggggg.......","###################################.ggggggggg.......","###################################.ggggggggg.......","##################################..ggggggggg.......","##################################..ggggggggg.......",".################################...ggggggggg.......",".###############################....ggggggggg.......",".#############################......................","..#########################.........................",".....############..#######..........................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg...........................................",".gggggggg..........................................."]
+}

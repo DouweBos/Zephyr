@@ -1,0 +1,71 @@
+{
+  "routes": [
+    {"id":"polder-ring","name":"Polder Ring","stops":["dyke-gate","polder-cross","sea-sluice","dyke-gate"],"style":"flats"},
+    {"id":"polder-loop","name":"Polder Loop","stops":["dyke-gate","north-dyke","windmill-corner","polder-cross","dyke-gate"],"style":"flats"},
+    {"id":"windmill-run","name":"Windmill Run","stops":["dyke-gate","north-dyke","windmill-corner","polder-cross","sea-sluice","dyke-gate"],"style":"flats"},
+    {"id":"dyke-and-saltpans","name":"Dyke and Saltpans","stops":["dyke-gate","sea-sluice","saltpans","sea-sluice","polder-cross","dyke-gate"],"style":"flats"},
+    {"id":"saltpans-and-sluices","name":"Saltpans and Sluices","stops":["saltpans","sea-sluice","dyke-gate","polder-cross","sea-sluice","saltpans"],"style":"flats"},
+    {"id":"mills-and-marsh","name":"Mills and Marsh","stops":["polder-cross","windmill-corner","north-dyke","dyke-gate","sea-sluice","saltpans","sea-sluice","polder-cross"],"style":"flats"},
+    {"id":"newland-ring","name":"Newland Ring","stops":["sea-sluice","newland","westgate","hook-sluice","south-cross","marsh-gate","sea-sluice"],"style":"flats"},
+    {"id":"outer-dyke","name":"Outer Dyke","stops":["sea-sluice","newland","south-cross","hook-sluice","west-hook","westgate","newland","sea-sluice"],"style":"flats"},
+    {"id":"harbour-crit","name":"Harbour Crit","stops":["havenmouth","quay","fort-hill","havenmouth"],"style":"coast"},
+    {"id":"harbour-loop","name":"Harbour Loop","stops":["havenmouth","saltpans","market","havenmouth"],"style":"coast"},
+    {"id":"cliffs-and-vines","name":"Cliffs and Vines","stops":["havenmouth","quay","lighthouse","vintners-cross","chapel-hill","fort-hill","havenmouth"],"style":"coast"},
+    {"id":"lighthouse-loop","name":"Lighthouse Loop","stops":["havenmouth","quay","lighthouse","east-cross","market","havenmouth"],"style":"coast"},
+    {"id":"north-coast","name":"North Coast","stops":["windmill-corner","north-dyke","north-bay","windmill-corner"],"style":"coast"},
+    {
+      "id": "two-bays",
+      "name": "Two Bays",
+      "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","north-bay","beacon","mere-end","market","havenmouth"],
+      "style": "coast"
+    },
+    {"id":"polder-classic","name":"Polder Classic","stops":["polder-cross","hawthorn","market","saltpans","sea-sluice","polder-cross"],"style":"coast"},
+    {"id":"tern-isle","name":"Tern Isle","stops":["dyke-gate","north-dyke","north-hook","tern-isle","tern-isle","north-hook","isleby","dyke-gate"],"style":"coast"},
+    {"id":"beech-hills","name":"Hedgerow Hills","stops":["hawthorn","windmill-corner","north-bay","beacon","hawthorn"],"style":"hills"},
+    {"id":"ridgeway","name":"Ridgeway","stops":["market","hawthorn","beacon","mere-end","market"],"style":"hills"},
+    {"id":"valley-circuit","name":"Valley Circuit","stops":["havenmouth","market","mere-end","ridge-foot","beacon","hawthorn","market","havenmouth"],"style":"hills"},
+    {"id":"pinewood-gravel","name":"Pinewood Gravel","stops":["mere-end","ridge-foot","east-cross","market","mere-end"],"style":"hills"},
+    {"id":"beacon-loop","name":"Beacon Loop","stops":["mere-end","beacon","ridge-foot","mere-end"],"style":"hills"},
+    {"id":"chapel-circuit","name":"Chapel Circuit","stops":["market","chapel-hill","vintners-cross","east-cross","market"],"style":"hills"},
+    {"id":"vineyard-lanes","name":"Vineyard Lanes","stops":["market","chapel-hill","vintners-cross","lighthouse","quay","havenmouth","market"],"style":"hills"},
+    {
+      "id": "three-walls",
+      "name": "Three Walls",
+      "stops": ["polder-cross","hawthorn","market","chapel-hill","fort-hill","havenmouth","quay","fort-hill","havenmouth","saltpans","sea-sluice","polder-cross"],
+      "style": "hills"
+    },
+    {"id":"old-isle","name":"Old Isle","stops":["newland","isleby","north-hook","seal-bay","westholt","westgate","newland"],"style":"hills"},
+    {
+      "id": "isle-circuit",
+      "name": "Isle Circuit",
+      "stops": ["newland","sea-sluice","dyke-gate","polder-cross","windmill-corner","north-dyke","isleby","north-hook","seal-bay","westholt","westgate","newland"],
+      "style": "hills"
+    },
+    {"id":"gull-head","name":"Gull Head","stops":["westgate","west-hook","gull-head","seal-bay","westholt","westgate"],"style":"hills"},
+    {"id":"col-du-vent","name":"Col du Vent","stops":["mere-end","ridge-foot","col","north-bay","beacon","mere-end"],"style":"alpine"},
+    {"id":"high-passes","name":"High Passes","stops":["ridge-foot","col","east-bay","east-cross","ridge-foot"],"style":"alpine"},
+    {"id":"the-long-road","name":"The Long Road","stops":["north-bay","col","ridge-foot","beacon","north-bay"],"style":"alpine"},
+    {
+      "id": "island-tour",
+      "name": "Island Tour",
+      "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","north-bay","col","east-bay","east-cross","lighthouse","quay","havenmouth"],
+      "style": "alpine"
+    },
+    {
+      "id": "grand-tour",
+      "name": "Grand Tour",
+      "stops": ["havenmouth","saltpans","marsh-gate","south-cross","hook-sluice","west-hook","gull-head","seal-bay","north-hook","north-dyke","north-bay","beacon","hawthorn","market","chapel-hill","fort-hill","havenmouth"],
+      "style": "hills"
+    },
+    {
+      "id": "tour-of-aeolia",
+      "name": "Tour of Aeolia",
+      "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","windmill-corner","hawthorn","market","chapel-hill","vintners-cross","east-cross","ridge-foot","col","north-bay","beacon","mere-end","market","havenmouth"],
+      "style": "alpine"
+    },
+    {"id":"ventoux-bedoin","name":"Mont Ventoux","stops":["ventoux-bedoin"],"style":"classic"},
+    {"id":"alpe-dhuez","name":"Alpe d'Huez","stops":["alpe-dhuez"],"style":"classic"},
+    {"id":"stelvio-prato","name":"Passo dello Stelvio","stops":["stelvio-prato"],"style":"classic"},
+    {"id":"koppenberg","name":"Koppenberg","stops":["koppenberg"],"style":"classic"}
+  ]
+}
