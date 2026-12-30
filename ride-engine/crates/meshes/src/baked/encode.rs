@@ -5,14 +5,14 @@ use crate::scenery::{place, SceneryInstance, SceneryKind, KIND_NAMES};
 use crate::simd::{v4, M4};
 
 /// Every kind by WorldLink byte, for reading a model name back.
-const KINDS: [SceneryKind; 55] = {
+const KINDS: [SceneryKind; KIND_NAMES.len()] = {
     use SceneryKind::*;
     [
         Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker, HairpinSign,
         SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner, ClimbBanner, Boat,
         FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool, Fan, Cow, Sheep, Sailboat,
         Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank, Serac, HarbourProp, HarbourLight,
-        SeaLane, Birds,
+        SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign,
     ]
 };
 

@@ -797,6 +797,7 @@ dependencies = [
  "flate2",
  "level",
  "rayon",
+ "serde",
  "serde_json",
  "world",
  "zwl",
@@ -1242,6 +1243,7 @@ dependencies = [
  "log",
  "meshes",
  "render",
+ "serde",
  "serde_json",
  "sim",
  "wgpu",
@@ -1257,6 +1259,8 @@ dependencies = [
  "log",
  "pollster",
  "ride_core",
+ "serde_json",
+ "sim",
  "wgpu",
 ]
 
