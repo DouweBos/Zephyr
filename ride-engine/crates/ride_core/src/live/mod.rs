@@ -5,6 +5,7 @@
 pub mod avatar;
 pub mod camera;
 pub mod host;
+pub mod lanes;
 pub mod pose;
 pub mod posture;
 mod roadside;

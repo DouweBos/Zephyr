@@ -55,9 +55,13 @@ impl Route {
     /// The rider `lane` lane metres across at `distance_m`, as the worlds draw them: on the road's curve, offset square
     /// to it and kept on the tarmac, facing along it turned by their lane change's steer.
     pub fn rider_pose(&self, distance_m: f64, lane: f64, lane_speed: f64, speed: f64) -> RiderPose {
+        self.rider_pose_across(distance_m, self.across(distance_m, lane), lane_speed, speed)
+    }
+
+    /// As `rider_pose`, `across` metres right of the road's middle rather than in a lane.
+    pub fn rider_pose_across(&self, distance_m: f64, across: f64, lane_speed: f64, speed: f64) -> RiderPose {
         let edge = smax(0.0, self.paved_half_width(distance_m) - Self::EDGE_MARGIN_M);
         let d = self.wrap(distance_m);
-        let across = self.across(distance_m, lane);
         if let Some(&turn) = self.turnarounds_m.iter().find(|&&t| self.wrapped_gap(d, t).abs() < Self::turnaround_reach(edge)) {
             return self.turning_pose(d, turn, across, edge);
         }

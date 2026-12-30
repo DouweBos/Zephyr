@@ -8,6 +8,7 @@ use sim::route::{Route, RiderPose, RoutePosition};
 use sim::trainer::RoadFeel;
 
 use super::avatar::{self, look_at, transform, Avatar};
+use super::lanes;
 use super::camera::{right_of, CameraMode, CameraRig, Ground, Shot, Subject, UP};
 use super::posture::{curvature, CorneringLean, SaddlePosture};
 
@@ -87,7 +88,7 @@ impl Poser {
         let you_rider = s.group.you();
         let here = route.position(distance);
         let (forward, right) = (forward_of(here.heading), right_of(here.heading));
-        let (position, _) = placement(route.rider_pose(distance, you_rider.lane, you_rider.lane_speed, speed));
+        let (position, _) = placement(lanes::drawn_pose(route, distance, you_rider.lane, you_rider.lane_speed, speed));
         let lane = across(position, &here);
         // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
         self.shake_clock += dt;
@@ -97,7 +98,7 @@ impl Poser {
         you.lean.update(speed, curvature(route, distance, 6.0), dt as f64);
         you.avatar.pedal(cadence, speed, dt);
         you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
-        let mut riders = vec![rider(route.rider_pose(distance, you_rider.lane, you_rider.lane_speed, speed), you, shake)];
+        let mut riders = vec![rider(lanes::drawn_pose(route, distance, you_rider.lane, you_rider.lane_speed, speed), you, shake)];
         let bots = s.group.drawn();
         let mut followed = None;
         for (k, motion) in self.pack.iter_mut().enumerate() {
@@ -110,7 +111,7 @@ impl Poser {
             motion.lean.update(bot.speed, curvature(route, d, 6.0), dt as f64);
             motion.avatar.pedal(bot.cadence(), bot.speed, dt);
             motion.posture.update(route.smoothed_grade(d, 30.0), bot.cadence(), Some(bot.power), Some(bot.ftp), dt as f64);
-            riders.push(rider(route.rider_pose(d, bot.lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
+            riders.push(rider(lanes::drawn_pose(route, d, bot.lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
             if Some(bot.id) == watching {
                 followed = Some(((*bot).clone(), d, *motion));
             }
@@ -164,7 +165,7 @@ fn forward_of(heading: f64) -> Vec3 {
 /// The bot `bot` as the camera follows them (`WorldScene.watchedSubject`).
 fn bot_subject<'a>(route: &'a Route, bot: GroupRider, d: f64, m: &Motion) -> Subject<'a> {
     let here = route.position(d);
-    let position = placement(route.rider_pose(d, bot.lane, bot.lane_speed, bot.speed)).0;
+    let position = placement(lanes::drawn_pose(route, d, bot.lane, bot.lane_speed, bot.speed)).0;
     Subject {
         route,
         distance: d,

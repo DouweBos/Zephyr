@@ -82,4 +82,33 @@ mod tests {
             assert_eq!(sent, built, "{id}");
         }
     }
+
+    #[test]
+    fn drawn_riders_stay_inside_the_edge_line_and_spread_over_the_road() {
+        use ride_core::live::lanes::drawn_across;
+        let w = world();
+        let route = route_library::by_id(&w.map, "polder-loop").unwrap();
+        let mut ride = ride_core::live::LiveRide::new(route, Default::default(), &[1.0; 16]);
+        ride.manual = Some((200.0, 88.0));
+        let (mut left, mut right) = (0, 0);
+        for t in 0..(60 * 600) {
+            ride.tick(1.0 / 60.0);
+            if t % 30 != 0 {
+                continue;
+            }
+            let s = &ride.session;
+            for r in std::iter::once(s.group.you()).chain(s.group.drawn().into_iter().filter(|b| b.is_on_road)) {
+                let across = drawn_across(&s.route, r.distance, r.lane).0;
+                let paved = s.route.paved_half_width(r.distance);
+                // Half the bars and elbows inside the edge line, 0.29 m in from the tarmac's edge.
+                assert!(across.abs() + 0.25 <= paved - 0.29 + 1e-9, "{across} on {paved} at {}", r.distance);
+                if paved < 3.1 {
+                    if across < 0.0 { left += 1 } else { right += 1 }
+                }
+            }
+        }
+        // On the narrow polder and dyke roads the bunch uses both halves, not one edge.
+        assert!(left * 5 > left + right && right * 5 > left + right, "{left} left, {right} right");
+    }
 }
+
