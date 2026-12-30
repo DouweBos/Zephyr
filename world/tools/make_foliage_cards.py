@@ -8,7 +8,7 @@ silhouettes rather than leaf noise. Writes colour (RGBA, alpha = coverage) and
 a tangent-space normal map with each leaf's normals turned with it, into world/assets/generated/foliage. Needs Pillow
 and numpy.
 
-    python3 -I world/tools/fetch_assets.py --tools && python3 -I world/tools/make_foliage_cards.py
+    python3 -I world/tools/fetch_assets.py && python3 -I world/tools/make_foliage_cards.py
 """
 import math
 import pathlib

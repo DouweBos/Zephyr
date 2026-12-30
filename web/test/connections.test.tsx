@@ -21,9 +21,32 @@ const links = (connected: string[]) =>
 
 const emptyPlan = { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] };
 
+/** The account's delivery settings as the backend keeps them, changed by the calls that change them. */
+function deliveryRoutes(start: { autoSend?: boolean; pastRidesOffered?: string[]; calendars?: string[] } = {}) {
+  const state = { autoSend: start.autoSend ?? true, pastRidesOffered: start.pastRidesOffered ?? [], calendars: new Set(start.calendars ?? []) };
+  const answer = () => ({
+    autoSend: state.autoSend,
+    pastRidesOffered: state.pastRidesOffered,
+    destinations: [...state.calendars].map((provider) => ({ provider, calendar: true, lastSentAt: null, lastCalendarAt: 1 })),
+  });
+  return {
+    "GET /api/delivery": () => answer(),
+    "PATCH /api/delivery": (body: { autoSend?: boolean; pastRidesOffered?: string[] }) => {
+      if (body.autoSend !== undefined) state.autoSend = body.autoSend;
+      if (body.pastRidesOffered) state.pastRidesOffered = body.pastRidesOffered;
+      return answer();
+    },
+    "PUT /api/plan/calendar/intervals": (body: { on: boolean }) => {
+      if (body.on) state.calendars.add("intervals");
+      else state.calendars.delete("intervals");
+      return { sent: body.on ? 3 : 0, removed: body.on ? 0 : 3 };
+    },
+  };
+}
+
 beforeEach(() => {
   useSession.setState({ status: "signedIn", account: { name: "Sam Rider", email: null }, config });
-  useConnections.setState({ links: null, busy: null, calendars: [], pastRidesOffer: null, lastImport: null });
+  useConnections.setState({ links: null, busy: null, delivery: null, calendars: [], pastRidesOffer: null, lastImport: null });
   usePlan.setState({ plan: emptyPlan, busy: null, lastChanges: [] });
   useToast.setState({ toast: null });
 });
@@ -31,6 +54,7 @@ beforeEach(() => {
 describe("Send the next 7 days", () => {
   it("asks the backend to build and send the coming week, and says what each service took", async () => {
     const calls = mockApi({
+      ...deliveryRoutes(),
       "GET /api/providers": links(["garmin", "intervals"]),
       "POST /api/plan/send": { deliveries: [{ provider: "garmin", sent: 4, failed: false, results: [] }] },
     });
@@ -43,18 +67,19 @@ describe("Send the next 7 days", () => {
   });
 
   it("is off until a service that takes workouts is connected", async () => {
-    mockApi({ "GET /api/providers": links(["strava"]) });
+    mockApi({ ...deliveryRoutes(), "GET /api/providers": links(["strava"]) });
     render(<Connections />);
     expect((await screen.findByRole("button", { name: "Send the next 7 days" })).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("switch", { name: /Send changed workouts/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Import rides" }).hasAttribute("disabled")).toBe(false);
   });
 });
 
 describe("intervals.icu's calendar", () => {
-  it("puts the coming week on the calendar when turned on, keeps it in step after a plan change here, and takes it off", async () => {
+  it("puts the coming week on the calendar when turned on, leaves keeping it in step to the backend, and takes it off", async () => {
     const calls = mockApi({
+      ...deliveryRoutes(),
       "GET /api/providers": links(["intervals"]),
-      "PUT /api/plan/calendar/intervals": (body: { on: boolean }) => ({ sent: body.on ? 3 : 0, removed: body.on ? 0 : 3 }),
       "POST /api/plan/ops": { applied: true, plan: emptyPlan, changed: ["s1"], messages: [], warnings: [] },
       "GET /api/plan": emptyPlan,
     });
@@ -64,20 +89,29 @@ describe("intervals.icu's calendar", () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(useToast.getState().toast?.text).toBe("Put 3 workouts on intervals.icu."));
     expect(calls.find((c) => c.path === "/api/plan/calendar/intervals")!.body).toEqual({ on: true });
-    expect(JSON.parse(localStorage.getItem("zephyr.calendarProviders")!)).toEqual(["intervals"]);
+    await waitFor(() => expect(useConnections.getState().calendars).toEqual(["intervals"]));
 
+    // The toggle is the account's: the backend re-syncs the calendar after every replan, so this browser sends nothing.
     await usePlan.getState().run({ kind: "ease" });
-    await waitFor(() => expect(calls.filter((c) => c.path === "/api/plan/calendar/intervals")).toHaveLength(2));
+    expect(calls.filter((c) => c.path === "/api/plan/calendar/intervals")).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("switch", { name: /Keep my plan on the intervals.icu calendar/ }));
     await waitFor(() => expect(useToast.getState().toast?.text).toBe("Took Zephyr's workouts off intervals.icu."));
-    expect(calls.at(-1)!.body).toEqual({ on: false });
-    expect(useConnections.getState().calendars).toEqual([]);
+    expect(calls.filter((c) => c.path === "/api/plan/calendar/intervals").at(-1)!.body).toEqual({ on: false });
+    await waitFor(() => expect(useConnections.getState().calendars).toEqual([]));
+  });
+
+  it("shows the calendar on when another device turned it on", async () => {
+    mockApi({ ...deliveryRoutes({ calendars: ["intervals"] }), "GET /api/providers": links(["intervals"]) });
+    render(<Connections />);
+    const toggle = await screen.findByRole("switch", { name: /Keep my plan on the intervals.icu calendar/ });
+    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
   });
 
   it("offers the last 90 days of rides once on first connecting, and Upload rides sends them from the backend", async () => {
     window.history.replaceState(null, "", "/app/connections?status=connected&provider=intervals");
     const calls = mockApi({
+      ...deliveryRoutes(),
       "GET /api/providers": links(["intervals"]),
       "POST /api/providers/intervals/backfill": { rides: 6, sent: 5, already: 1, rejected: 0, failed: 0 },
     });
@@ -88,17 +122,20 @@ describe("intervals.icu's calendar", () => {
     await waitFor(() => expect(useToast.getState().toast?.text).toBe("Sent 6 rides from the last 90 days to intervals.icu."));
     expect(calls.find((c) => c.path === "/api/providers/intervals/backfill")!.body).toEqual({ days: 90 });
     expect(screen.queryByRole("region", { name: "Upload past rides" })).toBeNull();
+    // Offered once per account, whichever client: the backend keeps that it was.
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ pastRidesOffered: ["intervals"] });
 
     // Not offered again on the next connect.
     window.history.replaceState(null, "", "/app/connections?status=connected&provider=intervals");
     const { takeOAuthResult } = await import("../src/app/stores/connections");
     takeOAuthResult();
+    await waitFor(() => expect(calls.filter((c) => c.path === "/api/delivery" && c.method === "GET").length).toBeGreaterThan(2));
     expect(useConnections.getState().pastRidesOffer).toBeNull();
   });
 
   it("sends nothing on Not now", async () => {
     window.history.replaceState(null, "", "/app/connections?status=connected&provider=intervals");
-    const calls = mockApi({ "GET /api/providers": links(["intervals"]) });
+    const calls = mockApi({ ...deliveryRoutes(), "GET /api/providers": links(["intervals"]) });
     render(<Connections />);
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("region", { name: "Upload past rides" })).toBeNull();
@@ -106,9 +143,22 @@ describe("intervals.icu's calendar", () => {
   });
 });
 
+describe("Send changed workouts after a replan", () => {
+  it("is the account's setting, shown once a destination is connected, and turned off on the backend", async () => {
+    const calls = mockApi({ ...deliveryRoutes(), "GET /api/providers": links(["garmin"]) });
+    render(<Connections />);
+    const toggle = await screen.findByRole("switch", { name: /Send changed workouts after a replan/ });
+    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(useConnections.getState().delivery?.autoSend).toBe(false));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ autoSend: false });
+  });
+});
+
 describe("Import rides", () => {
   it("pulls each connected service's rides through the backend and shows what the replan changed on Today", async () => {
     const calls = mockApi({
+      ...deliveryRoutes(),
       "GET /api/providers": links(["strava", "garmin"]),
       "POST /api/providers/strava/import": { changed: ["s1"], messages: ["Eased Thursday after Tuesday's long ride."], added: 2 },
       "POST /api/providers/garmin/import": { changed: [], messages: [], added: 1 },
@@ -124,10 +174,11 @@ describe("Import rides", () => {
 
   it("imports a ride file through the backend, then the replan banner; a refused file says why", async () => {
     const calls = mockApi({
-      "GET /api/providers": links([]),
+      ...deliveryRoutes(),
+      "GET /api/providers": links(["strava"]),
       "POST /api/activities/import": (_: unknown, init: RequestInit) =>
         (init.body as ArrayBuffer).byteLength > 3
-          ? { format: "gpx", changed: ["s2"], messages: ["Moved Saturday's intervals to Sunday."], added: 1, activity: { name: "Dyke loop" } }
+          ? { format: "gpx", changed: ["s2"], messages: ["Moved Saturday's intervals to Sunday."], added: 1, activity: { name: "Dyke loop" }, uploads: { strava: "sent" } }
           : new Response(JSON.stringify({ error: "bad_request", reason: "That GPX file has no timed track points, so it's a route, not a ride." }), { status: 400 }),
       "GET /api/plan": emptyPlan,
     });
@@ -135,7 +186,7 @@ describe("Import rides", () => {
     await screen.findByRole("button", { name: "Import a ride file" });
     const input = screen.getByLabelText("Ride file") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["<gpx>…</gpx>"], "Dyke loop.gpx")] } });
-    await waitFor(() => expect(useToast.getState().toast?.text).toBe("Imported Dyke loop."));
+    await waitFor(() => expect(useToast.getState().toast?.text).toBe("Imported Dyke loop. Sent it to Strava."));
     expect(calls.find((c) => c.method === "POST")!.path).toBe("/api/activities/import?fileName=Dyke%20loop.gpx");
     expect(usePlan.getState().lastChanges).toEqual(["Moved Saturday's intervals to Sunday."]);
 

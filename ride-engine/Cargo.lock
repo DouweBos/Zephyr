@@ -604,7 +604,9 @@ dependencies = [
  "image",
  "meshes",
  "rayon",
+ "render",
  "serde_json",
+ "viewer",
  "world",
  "zwl",
 ]

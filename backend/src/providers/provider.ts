@@ -45,9 +45,12 @@ export interface Provider {
   webhook?(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response>;
   /** Makes Zephyr's planned workouts in `window` exactly `workouts`, leaving the rider's own entries alone. */
   syncCalendar?(env: Env, token: TokenSet, window: CalendarWindow, workouts: PlannedWorkout[]): Promise<{ results: WorkoutResult[]; removed: number }>;
-  /** Sends a finished Zephyr ride's FIT; `permanent` when the provider refused it for good, so it isn't retried. */
-  uploadRide?(env: Env, token: TokenSet, activityId: string, fit: ArrayBuffer): Promise<{ externalId: string | null; permanent: boolean }>;
+  /** Sends a finished ride's file (a FIT, or a GPX or TCX imported); `permanent` when the provider refused it for good, so it isn't retried. */
+  uploadRide?(env: Env, token: TokenSet, activityId: string, file: ArrayBuffer, format?: RideFileFormat): Promise<{ externalId: string | null; permanent: boolean }>;
 }
+
+/** The ride files providers take as uploads. */
+export type RideFileFormat = "fit" | "gpx" | "tcx";
 
 export const PROVIDERS: Provider[] = [strava, garmin, zwift, intervals];
 

@@ -104,7 +104,7 @@ impl Renderer {
         if let (None, Some(d)) = (&self.impostors, &scene.dressing) {
             let targets = [HDR, MOTION].map(|format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL }));
             let common = include_str!("shaders/common.wgsl");
-            self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, common, &targets));
+            self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, &self.shadows.layout, common, &targets));
         }
         if let Some(impostors) = &mut self.impostors {
             impostors.update(device, &scene.ground);
@@ -150,13 +150,18 @@ impl Renderer {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), casts);
             }
             // Grass and animals cast too small a shadow to see in the far cascade.
-            if !far && !self.skips("cover") {
+            if !far && !self.skips("cover") && !self.skips("cshadow") {
                 for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
                     d.issue(&mut pass);
                 }
             }
-            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
-                dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dshadow")) {
+                let woods = self.ground.trees(eye, true);
+                dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
+                if let Some(impostors) = self.impostors.as_ref().filter(|_| far && !self.skips("impostors") && !self.skips("ishadow")) {
+                    let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
+                    impostors.shadow.draw(&mut pass, impostors, groups, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
+                }
             }
             if let Some(life) = self.life.as_ref().filter(|_| !far && !self.skips("life")) {
                 life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
@@ -194,14 +199,16 @@ impl Renderer {
                 pass.set_pipeline(pipeline);
                 true
             };
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), select);
+            let parts = self.parts();
+            let scenery = draw::Parts { ground: false, scenery: parts.scenery };
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), select);
             }
-            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
+            if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dscene")) {
                 dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
             }
-            if self.ground_cover && !self.skips("cover") {
+            if self.ground_cover && !self.skips("cover") && !self.skips("cscene") {
                 let mut bound = None;
                 for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
                     if bound != Some(d.mesh.material) {
@@ -220,6 +227,12 @@ impl Renderer {
             if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
                 pass.set_bind_group(0, &bind_group, &[]);
                 life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
+            }
+            // The ground after the cut-out trees, grass and life, so depth rejects its costly shading wherever they
+            // cover it: the GPU's hidden surface removal can't see through their discards.
+            if parts.ground && !self.skips("gscene") {
+                pass.set_bind_group(0, &bind_group, &[]);
+                draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false }, select);
             }
             if !self.skips("riders") {
                 pass.set_bind_group(0, &bind_group, &[]);

@@ -8,7 +8,7 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-# Parts, as people.gdshader reads them.
+# Parts, as life.wgsl reads them.
 SKIN, TOP, BOTTOM, HAIR, SHOES, CAP, SUNHAT, BEANIE, EYE, IRIS, LIPS, PACK, PHONE, JACKET, KIT, BIB, JEANS, GREY = range(18)
 # The parts a fan can go without, which the shader folds away by instance.
 OPTIONAL = (CAP, SUNHAT, BEANIE, PACK)

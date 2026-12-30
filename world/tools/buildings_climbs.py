@@ -1,6 +1,6 @@
 # The classic climbs' key buildings for make_buildings.py, each in its code model's frame: the Alps' chapel on its
 # terrace, the chalet, and the Ventoux-style weather station. Their stone, timber and tiles take the island's own
-# materials in Zephyr World (climbs.gd).
+# materials in the ride engine (paint.wgsl's climb palette).
 import math
 
 from mathutils import Matrix, Vector

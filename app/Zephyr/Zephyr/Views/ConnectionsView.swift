@@ -5,6 +5,7 @@
 
 import AuthenticationServices
 import SwiftUI
+import UniformTypeIdentifiers
 import ZephyrKit
 
 struct ConnectionsView: View {
@@ -17,6 +18,7 @@ struct ConnectionsContent: View {
     @Environment(AppSession.self) private var app
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var connecting: ProviderID?
+    @State private var choosingRideFile = false
 
     private var connections: ConnectionsStore { app.connections }
 
@@ -30,17 +32,17 @@ struct ConnectionsContent: View {
                 }
                 ForEach(connections.providers, id: \.providerID) { provider in
                     ProviderCard(provider: provider, isConnecting: connecting == provider.providerID,
-                                 lastDelivery: connections.lastDelivery[provider.providerID],
+                                 lastDelivery: connections.lastDelivery(provider.providerID),
                                  pushesPlan: pushesPlan(provider),
-                                 lastCalendarSync: connections.lastCalendarSync[provider.providerID],
+                                 lastCalendarSync: connections.lastCalendarSync(provider.providerID),
                                  connect: { connect(provider.providerID) },
                                  disconnect: { Task { await connections.disconnect(provider.providerID) } })
                 }
                 #if os(macOS)
                 ZwiftFolderCard(state: connections.zwiftFolder, profiles: connections.zwiftProfiles,
-                                profile: connections.zwiftProfile, choose: connections.chooseZwiftProfile) {
-                    connections.syncZwiftFolder()
-                }
+                                profile: connections.zwiftProfile,
+                                choose: { id in Task { await connections.chooseZwiftProfile(id) } },
+                                sync: { Task { await connections.syncZwiftFolder() } })
                 #endif
                 actions
             }
@@ -51,6 +53,13 @@ struct ConnectionsContent: View {
         .background(Theme.background)
         .navigationTitle("Connections")
         .task { await connections.refreshStatuses() }
+        .fileImporter(isPresented: $choosingRideFile, allowedContentTypes: UTType.rideFiles) { result in
+            guard case .success(let url) = result else { return }
+            Task {
+                await connections.importRideFile(url)
+                report()
+            }
+        }
         .alert(pastRidesTitle, isPresented: Binding(get: { connections.pastRidesOffer != nil }, set: { if !$0 { connections.declinePastRides() } })) {
             Button("Upload rides") { Task { await connections.uploadPastRides(); report() } }
             Button("Not now", role: .cancel) { connections.declinePastRides() }
@@ -73,6 +82,10 @@ struct ConnectionsContent: View {
                     Label(connections.isImporting ? "Importing" : "Import rides", systemImage: "arrow.down.circle")
                 }
                 .disabled(connections.isImporting)
+                Button { choosingRideFile = true } label: {
+                    Label(connections.isImportingFile ? "Importing" : "Import a ride file", systemImage: "doc.badge.plus")
+                }
+                .disabled(connections.isImportingFile || !app.isSignedIn)
                 Button { app.perform(.sendWorkouts) } label: {
                     Label("Send the next 7 days", systemImage: "paperplane")
                 }
@@ -86,7 +99,25 @@ struct ConnectionsContent: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
+            Text("A .fit, .gpx or .tcx ride file joins your rides and goes on to the services that take rides.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+            if !connections.pushDestinations.isEmpty {
+                Toggle("Send changed workouts after a replan", isOn: Binding(
+                    get: { connections.autoSend },
+                    set: { on in Task { await connections.setAutoSend(on); report() } }))
+                    .toggleStyle(.switch)
+                    .tint(Theme.accent)
+                    .font(.subheadline)
+                Text("When your plan changes, on any device, \(destinationNames) get the rides that changed.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
+    }
+
+    private var destinationNames: String {
+        ListFormatter.localizedString(byJoining: connections.pushDestinations.map(\.providerID.name))
     }
 
     /// The calendar opt-in, for a connected provider that has a calendar.

@@ -56,6 +56,11 @@ impl TileKey {
 
     /// The tiles to show around a point, by level.
     pub fn wanted(w: &World, x: f64, y: f64) -> BTreeSet<TileKey> {
+        Self::wanted_among(&far_tiles(w), x, y)
+    }
+
+    /// `wanted` from the world's `far_tiles`, for a front end that builds its world elsewhere (the web's workers).
+    pub fn wanted_among(far: &[TileKey], x: f64, y: f64) -> BTreeSet<TileKey> {
         let index = |v: f64, size: f64| (v / size).floor() as i64;
         let mut out = BTreeSet::new();
         let (x0, y0) = (index(x, 256.0), index(y, 256.0));
@@ -80,7 +85,7 @@ impl TileKey {
                 }
             }
         }
-        for far in far_tiles(w).iter() {
+        for far in far {
             if (far.x - x3).abs() > 1 || (far.y - y3).abs() > 1 {
                 out.insert(*far);
             }
@@ -91,7 +96,12 @@ impl TileKey {
     /// `wanted` with level 0 along the way to `ahead` in place of the level 1 under it, so a fast rider arrives on
     /// road that's already built. `ahead` stays within level 1's ring.
     pub fn wanted_ahead(w: &World, x: f64, y: f64, ahead: (f64, f64)) -> BTreeSet<TileKey> {
-        let mut out = Self::wanted(w, x, y);
+        Self::wanted_ahead_among(&far_tiles(w), x, y, ahead)
+    }
+
+    /// `wanted_ahead` from the world's `far_tiles`.
+    pub fn wanted_ahead_among(far: &[TileKey], x: f64, y: f64, ahead: (f64, f64)) -> BTreeSet<TileKey> {
+        let mut out = Self::wanted_among(far, x, y);
         let reach = (ahead.0 - x, ahead.1 - y);
         let steps = (reach.0.hypot(reach.1) / 128.0).ceil() as i64;
         for s in 1..=steps {

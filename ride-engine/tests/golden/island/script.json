@@ -1,5 +1,5 @@
 {
-  "about": "zephyr-island runs replayed against Swift's: each step runs with --design <root>/aeolia.json (a scratch copy of the ZephyrIslandTests fixture inside a checkout with two model files) unless noDesign; <root> stands for that folder.",
+  "about": "zephyr-island runs replayed against the transcript Swift's retired tool wrote (frozen 2026-12-30): each step runs with --design <root>/aeolia.json (a scratch copy of aeolia.json beside this file, inside a checkout with two model files) unless noDesign; <root> stands for that folder.",
   "steps": [
     {"args": ["help", "move-road-point"], "noDesign": true},
     {"args": ["help", "set-bridge"], "noDesign": true},

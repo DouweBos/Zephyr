@@ -1,9 +1,11 @@
-// Import rides on the web: a .fit, .gpx or .tcx file read into the history under the rider's lock, and the replan.
+// Import a ride file on any client: a .fit, .gpx or .tcx file read into the history under the rider's lock, the replan,
+// and the file forwarded to each connected provider that takes rides, as a recorded ride is.
 import type { RideImportAnswer } from "@zephyr/api";
 import type { Activity } from "@zephyr/engine";
 import type { Ctx } from "../context";
 import { HttpError, json } from "../http";
 import { readRideFile, RideFileError, rideFormat } from "../rideFiles";
+import { forwardRideFile } from "../providers/routes";
 import { sendToRiderLock } from "../riderLock";
 import type { ReplanAnswer } from "./actions";
 
@@ -38,5 +40,12 @@ export async function importRideFile(ctx: Ctx): Promise<Response> {
   const res = await sendToRiderLock(ctx.env, ctx.userId, { kind: "import", activities: [activity] }, "action");
   if (!res.ok) return res;
   const answer = (await res.json()) as ReplanAnswer;
-  return json({ ...answer, format } satisfies RideImportAnswer);
+  // A FIT is kept like a recorded ride's, so a later backfill sends it too.
+  if (format === "fit") {
+    const key = `users/${ctx.userId}/fit/${activity.id}.fit`;
+    await ctx.env.FIT.put(key, bytes, { httpMetadata: { contentType: "application/vnd.ant.fit" } });
+    await ctx.env.DB.prepare("UPDATE activities SET fit_key = ? WHERE user_id = ? AND id = ?").bind(key, ctx.userId, activity.id).run();
+  }
+  const uploads = await forwardRideFile(ctx, activity.id, bytes.slice().buffer, format);
+  return json({ ...answer, format, uploads } satisfies RideImportAnswer);
 }

@@ -6,7 +6,7 @@ use gltf::buffer::Source;
 
 use crate::Error;
 
-/// One primitive: triangles under one material, named as Blender exported it (Godot's `resource_name`).
+/// One primitive: triangles under one material, named as Blender exported it.
 #[derive(Clone, Debug, Default)]
 pub struct Primitive {
     pub material: String,
@@ -15,10 +15,10 @@ pub struct Primitive {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub uvs1: Vec<[f32; 2]>,
-    /// TEXCOORD_2 and _3, Godot's CUSTOM0 (the people's elbows).
+    /// TEXCOORD_2 and _3 (the people's elbows, life.wgsl).
     pub uvs2: Vec<[f32; 2]>,
     pub uvs3: Vec<[f32; 2]>,
-    /// COLOR_0 as unorm8, which Godot reads as COLOR (the generators store data there, not paint).
+    /// COLOR_0 as unorm8 (the generators store data there, not paint).
     pub colors: Vec<[u8; 4]>,
     pub joints: Vec<[u16; 4]>,
     pub weights: Vec<[f32; 4]>,

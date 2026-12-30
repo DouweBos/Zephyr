@@ -103,6 +103,6 @@ None.
 - Mac: `ride-engine/crates/meshes/src/tiles.rs`
 - Mac: `ride-engine/crates/meshes/src/glaciers.rs`
 - Mac: `ride-engine/crates/meshes/src/place/road_edges.rs`
-- Mac: `world/scripts/climbs.gd`
-- Mac: `world/shaders/clay.gdshader`
-- Mac: `world/shaders/terrain.gdshader`
+- Mac: `ride-engine/crates/render/src/mesh.rs`
+- Mac: `ride-engine/crates/render/src/shaders/paint.wgsl`
+- Mac: `ride-engine/crates/render/src/shaders/terrain.wgsl`

@@ -28,8 +28,10 @@ struct CustomWorkoutActions: View {
             }
             #if os(macOS)
             Button {
-                app.connections.saveToZwiftFolder(template)
-                showMessage()
+                Task {
+                    await app.connections.saveToZwiftFolder(template)
+                    showMessage()
+                }
             } label: {
                 Label("Save to Zwift's workouts", systemImage: "folder.badge.plus").frame(maxWidth: .infinity)
             }

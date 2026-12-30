@@ -97,18 +97,14 @@ public struct WorkoutDeliveryResult: Codable, Hashable, Sendable {
   }
 }
 
-/// Somewhere planned sessions can be sent: a device, an app, or a folder of files.
+/// Somewhere the backend sends planned sessions: a head unit or an app. The backend builds and sends them
+/// (`POST /api/plan/send`); a destination only says it takes them.
 @MainActor
-public protocol WorkoutDestination: ConnectionProvider {
-  func send(_ workouts: [PlannedWorkout]) async throws -> [WorkoutDeliveryResult]
-}
+public protocol WorkoutDestination: ConnectionProvider {}
 
-/// A calendar Zephyr keeps in step with the plan: its own entries in a window are made to match exactly what's planned.
+/// A calendar the backend keeps in step with the plan once the rider turns it on (`PUT /api/plan/calendar/:provider`).
 @MainActor
-public protocol CalendarDestination: ConnectionProvider {
-  /// `workouts` are every planned ride from `from` to `to` (inclusive days); Zephyr's entries no longer planned go.
-  func syncCalendar(_ workouts: [PlannedWorkout], from: Date, to: Date) async throws -> CalendarSyncResult
-}
+public protocol CalendarDestination: ConnectionProvider {}
 
 /// A service that takes finished rides: past ones can be sent once, as offered on connecting.
 @MainActor
@@ -132,16 +128,6 @@ public struct RideBackfillResult: Codable, Hashable, Sendable {
     self.already = already
     self.rejected = rejected
     self.failed = failed
-  }
-}
-
-public struct CalendarSyncResult: Codable, Hashable, Sendable {
-  public var results: [WorkoutDeliveryResult]
-  public var removed: Int
-
-  public init(results: [WorkoutDeliveryResult], removed: Int) {
-    self.results = results
-    self.removed = removed
   }
 }
 

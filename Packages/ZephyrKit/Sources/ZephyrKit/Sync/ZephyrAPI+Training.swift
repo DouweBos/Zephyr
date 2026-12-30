@@ -193,12 +193,19 @@ extension ZephyrAPI {
 
   public func today() async throws -> TodayAnswer { try await get("api/today") }
 
-  /// The first plan (or a fresh one) from the rider's answers: AthleteProfile fields by their JSON keys.
-  public func onboard(_ profile: [String: JSONValue], timeZone: String, latitude: Double?, longitude: Double?) async throws -> ReplanAnswer {
-    struct Area: Encodable { var latitude: Double; var longitude: Double }
-    struct Body: Encodable { var profile: [String: JSONValue]; var timeZone: String; var trainingArea: Area? }
-    let area = latitude.flatMap { lat in longitude.map { Area(latitude: lat, longitude: $0) } }
+  /// The first plan (or a fresh one) from the rider's answers: AthleteProfile fields by their JSON keys, and the training
+  /// area weather swaps read, which the backend keeps only to about 11 km.
+  public func onboard(_ profile: [String: JSONValue], timeZone: String, area: TrainingArea?) async throws -> ReplanAnswer {
+    struct Body: Encodable { var profile: [String: JSONValue]; var timeZone: String; var trainingArea: TrainingArea? }
     return try await send("POST", "api/onboarding", body: Body(profile: profile, timeZone: timeZone, trainingArea: area))
+  }
+
+  /// Places by name for the training area (`GET /api/places`), already rounded to about 10 km by the backend.
+  public func places(named query: String) async throws -> [PlaceMatch] {
+    struct Answer: Decodable { var places: [PlaceMatch] }
+    let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
+    let answer: Answer = try await get("api/places?q=\(q)")
+    return answer.places
   }
 
   public func checkIn(on day: Date, feeling: Feeling?, soreness: Soreness?) async throws -> ReplanAnswer {

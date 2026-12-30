@@ -21,7 +21,10 @@ pub fn route_from_json(text: &str) -> Result<Route, String> {
         return Err("a route needs two points".into());
     }
     let text = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    let mut route = Route::from_points(&text("id"), &text("name"), RouteStyle::default(), points, v["isLoop"].as_bool().unwrap_or(false));
+    // The style by its name; flats when the sender left it out.
+    let styles = [RouteStyle::Flats, RouteStyle::Coast, RouteStyle::Hills, RouteStyle::Alpine, RouteStyle::Classic];
+    let style = styles.into_iter().find(|s| v["style"].as_str() == Some(s.name())).unwrap_or_default();
+    let mut route = Route::from_points(&text("id"), &text("name"), style, points, v["isLoop"].as_bool().unwrap_or(false));
     let field = |k: &str| v.get(k).cloned().unwrap_or(Value::Array(vec![]));
     route.surfaces = serde_json::from_value(field("surfaces")).map_err(|e| format!("surfaces: {e}"))?;
     route.segments = serde_json::from_value(field("segments")).map_err(|e| format!("segments: {e}"))?;
@@ -41,6 +44,7 @@ pub fn route_to_json(route: &Route) -> String {
     json!({
         "id": route.id,
         "name": route.name,
+        "style": route.style.name(),
         "isLoop": route.is_loop,
         "points": points,
         "surfaces": route.surfaces,

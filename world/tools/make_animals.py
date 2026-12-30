@@ -19,7 +19,7 @@ OUT = os.path.join(HERE, "..", "assets", "generated", "life")
 APP = os.path.join(HERE, "..", "..", "app", "Zephyr", "Zephyr", "Ride", "World", "Models", "farm_animals.bin")
 SRC = os.path.join(HERE, "..", ".cache", "quaternius-farm", "src", "Farm Animals by @Quaternius", "FBX")
 
-# Height to the top of the head standing, metres; each material's colour code (shaders/life/animal.gdshader).
+# Height to the top of the head standing, metres; each material's colour code (the ride engine's life.wgsl).
 ANIMALS = {
     "cow": dict(file="Cow", height=1.5, codes={"White": 0, "Black": 1, "Pink": 2}),
     "sheep": dict(file="Sheep", height=1.0, codes={"White": 0, "Black": 1}),

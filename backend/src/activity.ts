@@ -133,34 +133,3 @@ export function isoFromEpochSeconds(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
 }
 
-const STEP_KINDS: StepKind[] = ["warmup", "active", "recovery", "cooldown", "rest"];
-
-function parseStep(raw: unknown): WorkoutStep {
-  if (!isRecord(raw)) throw new HttpError("bad_request");
-  const kind = raw.kind as StepKind;
-  const durationSec = num(raw.durationSec);
-  const low = num(raw.targetWattsLow);
-  const high = num(raw.targetWattsHigh);
-  const cadence = raw.cadence === null || raw.cadence === undefined ? null : num(raw.cadence);
-  if (!STEP_KINDS.includes(kind) || durationSec === null || durationSec <= 0) throw new HttpError("bad_request");
-  if (low === null || high === null || low < 0 || high < low) throw new HttpError("bad_request");
-  if (raw.cadence !== null && raw.cadence !== undefined && cadence === null) throw new HttpError("bad_request");
-  return { kind, durationSec, targetWattsLow: low, targetWattsHigh: high, cadence };
-}
-
-export const MAX_WORKOUTS_PER_PUSH = 50;
-
-export function parsePlannedWorkouts(body: unknown): PlannedWorkout[] {
-  if (!isRecord(body) || !Array.isArray(body.workouts)) throw new HttpError("bad_request");
-  if (body.workouts.length > MAX_WORKOUTS_PER_PUSH) throw new HttpError("too_large");
-  return body.workouts.map((raw) => {
-    if (!isRecord(raw)) throw new HttpError("bad_request");
-    const ftp = num(raw.ftp);
-    if (typeof raw.id !== "string" || !raw.id) throw new HttpError("bad_request");
-    if (typeof raw.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) throw new HttpError("bad_request");
-    if (typeof raw.name !== "string" || typeof raw.description !== "string") throw new HttpError("bad_request");
-    if (ftp === null || ftp <= 0) throw new HttpError("bad_request");
-    if (!Array.isArray(raw.steps) || raw.steps.length === 0) throw new HttpError("bad_request");
-    return { id: raw.id, date: raw.date, name: raw.name, description: raw.description, ftp, steps: raw.steps.map(parseStep) };
-  });
-}

@@ -5,7 +5,7 @@ import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
 import { type Activity, thresholdHeartRate, timeInHeartRateZonesOfStream, timeInZonesOfStream } from "@zephyr/engine";
 import { sessionReview } from "./review";
-import { derive, loadRider } from "./state";
+import { coarseArea, derive, loadRider } from "./state";
 import { changeStatement, latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
@@ -28,18 +28,17 @@ export async function getProfile(ctx: Ctx): Promise<Response> {
 }
 
 /** The training area is kept only to about 11 km, whatever a client sends: an area, never the rider's door. */
-function coarseArea(value: unknown): unknown {
+function coarseField(value: unknown): unknown {
   if (value === null || value === undefined) return null;
   const area = TrainingArea.safeParse(value);
   if (!area.success) throw new HttpError("bad_request");
-  const round = (x: number) => Math.round(x * 10) / 10;
-  return { ...area.data, latitude: round(area.data.latitude), longitude: round(area.data.longitude) };
+  return coarseArea(area.data);
 }
 
 /** Field-level last write wins: a field older than the stored one is ignored. */
 export async function patchProfile(ctx: Ctx): Promise<Response> {
   const entries = Object.entries((await body(ctx, ProfilePatch)).fields).map(([field, f]) =>
-    field === "trainingArea" ? ([field, { ...f, value: coarseArea(f.value) }] as const) : ([field, f] as const),
+    field === "trainingArea" ? ([field, { ...f, value: coarseField(f.value) }] as const) : ([field, f] as const),
   );
   if (entries.length === 0) throw new HttpError("bad_request");
   const writes = entries.map(([field, { value, updatedAt }]) =>

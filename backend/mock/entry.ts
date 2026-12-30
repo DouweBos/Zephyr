@@ -15,6 +15,7 @@ import m3 from "../migrations/0003_imported_routes.sql";
 import m4 from "../migrations/0004_planning.sql";
 import m5 from "../migrations/0005_plan_state.sql";
 import m6 from "../migrations/0006_retire_sync.sql";
+import m7 from "../migrations/0007_delivery.sql";
 import type { Ctx } from "../src/context";
 import type { Env } from "../src/env";
 import { errorResponse, HttpError } from "../src/http";
@@ -22,11 +23,21 @@ import { engineContext, fieldWrite, PROFILE_KEYS, revisionWrites } from "../src/
 import { RiderLock } from "../src/riderLock";
 import { ROUTES } from "../src/router";
 import { sqlD1 } from "./d1";
+import { connectMock, installMockProviders, MOCK_TOKEN_KEY, providerLog, waitingRides } from "./providers";
 
-const MIGRATIONS = [m1, m2, m3, m4, m5, m6];
+installMockProviders();
+
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7];
+
+const MOCK_PLACES = [
+  { name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 },
+  { name: "Huy", region: "Wallonia", country: "Belgium", latitude: 50.5, longitude: 5.2 },
+  { name: "Girona", region: "Catalonia", country: "Spain", latitude: 42, longitude: 2.8 },
+  { name: "Oudenaarde", region: "Flanders", country: "Belgium", latitude: 50.8, longitude: 3.6 },
+];
 
 class MemoryKV {
-  private data = new Map<string, string>();
+  constructor(readonly data = new Map<string, string>()) {}
   async get(key: string, type?: string) {
     const v = this.data.get(key);
     return v === undefined ? null : type === "json" ? JSON.parse(v) : v;
@@ -70,11 +81,17 @@ Date.now = () => clock ?? realNow();
   throw new Error(`the mock has no network: ${input}`);
 };
 
-// Seeded databases by name, so each mock session after the first copies its rider instead of planning their history again.
-const templates = new Map<string, Uint8Array>();
+// Seeded databases (and KV, which holds provider tokens) by name, so each mock session after the first copies its rider
+// instead of planning their history again.
+const templates = new Map<string, { db: Uint8Array; kv: Map<string, string> }>();
 
-function makeEnv(from?: Uint8Array): Env {
-  const env = { DB: sqlD1(SQL, MIGRATIONS, from), KV: new MemoryKV(), CLERK_PUBLISHABLE_KEY: "" } as unknown as Env;
+function makeEnv(from?: { db: Uint8Array; kv: Map<string, string> }): Env {
+  const env = {
+    DB: sqlD1(SQL, MIGRATIONS, from?.db),
+    KV: new MemoryKV(new Map(from?.kv)),
+    CLERK_PUBLISHABLE_KEY: "",
+    TOKEN_ENCRYPTION_KEY: MOCK_TOKEN_KEY,
+  } as unknown as Env;
   const locks = new Map<string, RiderLock>();
   env.RIDER_LOCK = {
     idFromName: (name: string) => name,
@@ -98,6 +115,10 @@ interface SeedRider {
   trainingArea?: { latitude: number; longitude: number };
   /** Weeks of past plan, reconciled with the rides, as a rider who has used Zephyr a while has. */
   historyWeeks: number;
+  /** Providers already connected, as if the rider had signed in to them. */
+  connections?: string[];
+  /** Rides waiting on a provider for the first import. */
+  providerRides?: Record<string, Activity[]>;
 }
 
 /** A fixture rider as if they'd used Zephyr: their profile, rides and a plan reconciled week by week with them. */
@@ -123,6 +144,8 @@ async function seed(env: Env, given: SeedRider, nowMs: number) {
       .bind(r.userId, day, JSON.stringify({ feeling, soreness: r.profile.soreness?.[day] }), nowMs));
   }
   await db.batch(writes);
+  for (const provider of r.connections ?? []) await connectMock(env, provider, r.userId, nowMs);
+  for (const [provider, rides] of Object.entries(r.providerRides ?? {})) await waitingRides(env, provider, r.userId, rides);
   if (!r.onboarded) return;
   const cal = ctx.cal;
   const first = cal.addDays(cal.startOfWeek(ctx.now), -7 * r.historyWeeks);
@@ -147,8 +170,16 @@ interface MockRequest {
   method: string;
   path: string;
   body?: string;
+  /** A file that isn't UTF-8 text (a FIT), base64. */
+  bodyBase64?: string;
   userId: string;
   now?: number;
+}
+
+function requestBody(req: MockRequest): BodyInit | undefined {
+  if (req.bodyBase64 === undefined) return req.body;
+  const bytes = atob(req.bodyBase64);
+  return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
 }
 
 async function route(env: Env, req: MockRequest): Promise<{ status: number; body: string }> {
@@ -157,9 +188,21 @@ async function route(env: Env, req: MockRequest): Promise<{ status: number; body
   const url = new URL(`https://zephyr.mock${req.path}`);
   let res: Response;
   try {
+    // Connecting skips the provider's sign-in: the rider is connected at once and the app handed its callback.
+    const authorizing = req.method === "POST" ? /^\/api\/providers\/([a-z]+)\/authorize$/.exec(url.pathname) : null;
+    if (authorizing) {
+      await connectMock(env, authorizing[1]!, req.userId, now);
+      return { status: 200, body: JSON.stringify({ url: `zephyr://connections/${authorizing[1]}?status=connected` }) };
+    }
+    // Place search answers a few towns without Open-Meteo, so onboarding's area step works offline.
+    if (req.method === "GET" && url.pathname === "/api/places") {
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const places = q.length < 2 ? [] : MOCK_PLACES.filter((p) => p.name.toLowerCase().includes(q));
+      return { status: 200, body: JSON.stringify({ places }) };
+    }
     const found = ROUTES.find((r) => r.pattern.test(url.pathname) && r.method === req.method);
     if (!found) throw new HttpError("not_found");
-    const request = new Request(url.toString(), { method: req.method, headers: { "content-type": "application/json" }, body: req.body });
+    const request = new Request(url.toString(), { method: req.method, headers: { "content-type": "application/json" }, body: requestBody(req) });
     const ctx: Ctx = { request, env, url, now, waitUntil: () => {}, userId: req.userId, params: (url.pathname.match(found.pattern) ?? []).slice(1) };
     await env.DB.prepare("INSERT INTO users (id, created_at) VALUES (?, ?) ON CONFLICT(id) DO NOTHING").bind(req.userId, now).run();
     res = await found.handler(ctx);
@@ -172,7 +215,7 @@ async function route(env: Env, req: MockRequest): Promise<{ status: number; body
 
 type Done = (result: string) => void;
 
-/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "drop", …}`, answered through `done` as JSON. */
+/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "providerLog" | "drop", …}`, answered through `done` as JSON. */
 async function call(json: string): Promise<unknown> {
   const msg = JSON.parse(json);
   switch (msg.op) {
@@ -187,9 +230,13 @@ async function call(json: string): Promise<unknown> {
       backends.set(id, makeEnv(from));
       return { id, seeded: from !== undefined };
     }
-    case "save":
-      templates.set(msg.template, (backends.get(msg.id)!.DB as unknown as { export(): Uint8Array }).export());
+    case "save": {
+      const env = backends.get(msg.id)!;
+      templates.set(msg.template, { db: (env.DB as unknown as { export(): Uint8Array }).export(), kv: new Map((env.KV as unknown as MemoryKV).data) });
       return { ok: true };
+    }
+    case "providerLog":
+      return { log: await providerLog(backends.get(msg.id)!) };
     case "seed":
       await seed(backends.get(msg.id)!, msg.rider, msg.now ?? realNow());
       return { ok: true };

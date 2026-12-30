@@ -182,6 +182,25 @@ describe("engine routes", () => {
     expect(unknown.json).toEqual({ applied: false, reason: "There's no workout with that id in the library or your workouts." });
   });
 
+  it("rescores the sessions a saved workout is swapped into, and puts them back when it's deleted", async () => {
+    const svc = makeService();
+    const { token, plan } = await onboarded(svc);
+    await svc.call("PUT", "/api/workouts/custom-1", { token, body: { name: "Short", notation: "wu10 3x(2@95, 1@105) cd10" } });
+    const ride = plan.sessions.find((s: { date: string; session: { kind: { ride?: unknown }; status: string } }) => s.date > "2027-01-08" && s.session.kind.ride && s.session.status === "planned");
+    await svc.call("POST", "/api/plan/ops", { token, body: op("c", { kind: "swapWorkout", sessionId: ride.id, workoutId: "custom-1" }) });
+    const session = async () => (await svc.call("GET", "/api/plan", { token })).json.sessions.find((s: { id: string }) => s.id === ride.id).session;
+    const short = await session();
+    await svc.call("PUT", "/api/workouts/custom-1", { token, body: { name: "Long", notation: "wu10 6x(8@95, 4@105) cd10" } });
+    const long = await session();
+    expect(long.kind.ride.templateID).toBe("custom-1");
+    expect(long.durationMinutes).toBeGreaterThan(short.durationMinutes);
+    expect(long.plannedTSS).toBeGreaterThan(short.plannedTSS);
+    await svc.call("DELETE", "/api/workouts/custom-1", { token });
+    const back = await session();
+    expect(back.kind).toEqual(ride.session.kind);
+    expect(back.swap).toBeUndefined();
+  });
+
   it("logs a strength session as a scored activity and replans", async () => {
     const svc = makeService();
     const { token } = await onboarded(svc);
