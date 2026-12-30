@@ -8,7 +8,7 @@ const log = (level: string, text: string) => (globalThis as any).zephyrLog?.(lev
 installPolyfills(log);
 
 import initSqlJs from "sql.js/dist/sql-asm-memory-growth.js";
-import { type Activity, type AthleteProfile, bundledLibrary, defaultProfile, servedCatalog, extendPlan, type HourlyForecast, replan, type TrainingPlan, updatePlan } from "@zephyr/engine";
+import { type Activity, type AthleteProfile, bundledLibrary, defaultProfile, servedCatalog, extendPlan, type HourlyForecast, replan, restoreWeeks, type TrainingPlan, type TrainingWeek, updatePlan } from "@zephyr/engine";
 import m1 from "../migrations/0001_init.sql";
 import m2 from "../migrations/0002_custom_workouts.sql";
 import m3 from "../migrations/0003_imported_routes.sql";
@@ -17,10 +17,11 @@ import m5 from "../migrations/0005_plan_state.sql";
 import m6 from "../migrations/0006_retire_sync.sql";
 import m7 from "../migrations/0007_delivery.sql";
 import m8 from "../migrations/0008_event_signups.sql";
+import m9 from "../migrations/0009_revision_plans.sql";
 import type { Ctx } from "../src/context";
 import type { Env } from "../src/env";
 import { errorResponse, HttpError } from "../src/http";
-import { engineContext, fieldWrite, PROFILE_KEYS, revisionWrites } from "../src/planning/state";
+import { engineContext, fieldWrite, loadRider, PROFILE_KEYS, revisionWrites } from "../src/planning/state";
 import { RiderLock } from "../src/riderLock";
 import { ROUTES } from "../src/router";
 import { sqlD1 } from "./d1";
@@ -28,7 +29,7 @@ import { connectMock, installMockProviders, MOCK_TOKEN_KEY, providerLog, waiting
 
 installMockProviders();
 
-const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8];
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
 
 const MOCK_PLACES = [
   { name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 },
@@ -216,7 +217,7 @@ async function route(env: Env, req: MockRequest): Promise<{ status: number; body
 
 type Done = (result: string) => void;
 
-/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "providerLog" | "catalog" | "drop", …}`, answered through `done` as JSON. */
+/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "putWeeks" | "providerLog" | "catalog" | "drop", …}`, answered through `done` as JSON. */
 async function call(json: string): Promise<unknown> {
   const msg = JSON.parse(json);
   switch (msg.op) {
@@ -246,6 +247,14 @@ async function call(json: string): Promise<unknown> {
     case "catalog":
       // The served catalog, before any rider exists: the app's library and previews load it at once.
       return { body: JSON.stringify(servedCatalog(bundledLibrary())) };
+    case "putWeeks": {
+      // Tests only: weeks put straight into the rider's plan as a new revision, for plans no op makes.
+      const env = backends.get(msg.id)!;
+      const rider = await loadRider(env, msg.userId, msg.now ?? realNow());
+      const plan = restoreWeeks(rider.ctx, rider.state, msg.weeks as TrainingWeek[]).plan;
+      await env.DB.batch(revisionWrites(env, rider, plan, "test weeks", msg.now ?? realNow()).statements);
+      return { ok: true };
+    }
     case "drop":
       // Every database lives in sql.js's one heap: a session's goes when the session does.
       (backends.get(msg.id)?.DB as unknown as { close(): void } | undefined)?.close();

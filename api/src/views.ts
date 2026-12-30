@@ -92,6 +92,8 @@ export interface TodayView {
   nudgeNotes: string[];
   ongoingBreak: PlanBreak | null;
   breakDays: string[];
+  /** What Start offers with nothing planned today: a ride and a strength session from the library, by template id. */
+  unplanned: { rideTemplateId: string; strengthTemplateId: string | null };
 }
 
 /** `GET /api/progress?range=`. */

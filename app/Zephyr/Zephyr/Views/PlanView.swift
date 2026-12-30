@@ -204,10 +204,9 @@ private struct DayRow: View {
         Task { await app.moveSession(session.id, to: day) }
     }
 
-    /// The days left this week, today included, other than the session's own.
+    /// The days the planner would move the session to, as the plan's actions say.
     private func targets(for session: PlannedSession) -> [Date] {
-        let today = Calendar.training.startOfDay(for: .now)
-        return days.filter { $0 >= today && !Calendar.training.isDate($0, inSameDayAs: session.date) }
+        app.training.actions(for: session)?.moveDays ?? []
     }
 
     private var isToday: Bool { Calendar.training.isDateInToday(day) }

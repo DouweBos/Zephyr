@@ -73,7 +73,8 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
   // The plan's own numbers for the variant it planned; the other variant as the catalog scores it.
   const asPlanned = !served || variant === info.variant;
   const category = info.category ? CATEGORY_TITLES[info.category as keyof typeof CATEGORY_TITLES] : info.isRide ? "Ride" : "Strength";
-  const groups = sessionMenu({ id, day, planned, shuffle: info.isRide && template?.test === undefined, run: (op) => void run(op) });
+  const sessionActions = usePlan((s) => s.plan?.actions[id]);
+  const groups = sessionMenu({ id, planned, actions: sessionActions, run: (op) => void run(op) });
 
   const actions = (
     <>

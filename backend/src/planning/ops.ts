@@ -2,8 +2,10 @@ import type { Plan, PlanOp, PlanOpRequest, PlanOpResult } from "@zephyr/api";
 import {
   acceptAddedLoad,
   addedLoad,
+  anotherLikeThisAllowed,
   applyTrainingBias,
   assessRiderProfile,
+  blockEnd,
   currentWeek,
   DIMENSION_INFO,
   endPlanBreak,
@@ -13,7 +15,10 @@ import {
   PlanEditError,
   type PlanDayChange,
   refreshPlan,
-  restoreWeeks,
+  returnRamp,
+  rideIndoorsAllowed,
+  sessionActions,
+  setBiasUntil,
   revertSessionSwap,
   scheduleWorkout,
   sessionName,
@@ -25,11 +30,14 @@ import {
   swapForWorkout,
   swapOptionId,
   swapOptions,
+  strengthSwap,
   swapSession,
   swapWarningMessage,
+  type EngineContext,
   type TrainingBias,
   type TrainingState,
-  type TrainingWeek,
+  undoChange,
+  UndoRefusal,
   updatePlan,
   updateProfile,
   weatherSwapReason,
@@ -49,7 +57,7 @@ import {
   revisionWrites,
   type Rider,
 } from "./state";
-import { latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
+import { latestRevision, planAtRevision, planState, sessionsBetween, weeksBetween } from "./store";
 import { forecastFor } from "./weather";
 
 /** A refusal the rider sees as a toast, as the apps' plan commands give it. */
@@ -71,6 +79,7 @@ export interface OpOutcome {
   workoutId?: string;
   days?: PlanDayChange[];
   heldBack?: string[];
+  notice?: string;
 }
 
 /** The rider profile's limiter as a nudge focus, as "Train my limiter" follows it. */
@@ -100,8 +109,15 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
     }
     case "swap": {
       const { week, session } = weekOf(state, op.sessionId);
+      if (op.option === "indoor") {
+        const indoors = rideIndoorsAllowed(session, state.profile.hasSmartTrainer);
+        if (!indoors.allowed) throw new Refusal(indoors.reason);
+      }
       const forecast = op.option.startsWith("move-") ? await forecastFor(env, rider.area) : [];
       const options = swapOptions(ctx, session, week, state.profile, forecast, ctx.now);
+      // A session's own strength swap is on offer whatever the weather, as its actions say.
+      const strength = strengthSwap(ctx, session, week);
+      if (strength) options.push({ kind: "strength", templateID: strength.templateID, tss: strength.tss });
       const option = options.find((o) => swapOptionId(ctx, o) === op.option);
       if (!option) throw new Refusal("That swap isn't on offer any more.");
       const verdict = evaluateSession(ctx, session, forecast, state.profile.weather);
@@ -112,7 +128,9 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
       weekOf(state, op.sessionId);
       return { state: revertSessionSwap(ctx, state, op.sessionId), sessionId: op.sessionId };
     case "anotherLikeThis": {
-      weekOf(state, op.sessionId);
+      const { session } = weekOf(state, op.sessionId);
+      const allowed = anotherLikeThisAllowed(ctx, state, session);
+      if (!allowed.allowed) throw new Refusal(allowed.reason);
       const shuffled = shuffleSession(ctx, state, op.sessionId);
       if (!shuffled.next) throw new Refusal("Nothing similar fits that day.");
       return { state: shuffled.state, sessionId: op.sessionId, workoutId: shuffled.next.id };
@@ -135,10 +153,15 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
     }
     case "endBreak": {
       const { state: next, changes } = endPlanBreak(ctx, state, inputs);
-      return { state: next, messages: changes.map((c) => c.message) };
+      const eases = returnRamp(ctx, next.profile) !== undefined;
+      const notice = eases ? "Welcome back. The next days ease you back in." : "Welcome back. Your plan picks up as it was.";
+      return { state: next, messages: changes.map((c) => c.message), notice };
     }
     case "shape": {
-      const shaped = applyTrainingBias(ctx, state, (op.bias ?? undefined) as TrainingBias | undefined, inputs.fitness);
+      let bias = (op.bias ?? undefined) as TrainingBias | undefined;
+      // Left out, the nudges keep the ends they carry (Undo putting earlier ones back).
+      if (bias && op.forThisBlock !== undefined) bias = setBiasUntil(bias, op.forThisBlock ? blockEnd(ctx, state.plan.anchor, ctx.now) : undefined);
+      const shaped = applyTrainingBias(ctx, state, bias, inputs.fitness);
       return { state: shaped.state, heldBack: shaped.notes, days: shaped.days };
     }
     case "replanFromRides": {
@@ -171,10 +194,11 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
       weekOf(state, op.sessionId);
       return { state: setSessionVariant(ctx, state, op.sessionId, op.variant), sessionId: op.sessionId };
     }
-    case "restore": {
-      const weeks = op.weeks as unknown as TrainingWeek[];
-      if (weeks.some((w) => typeof w.start !== "string" || !Array.isArray(w.sessions))) throw new HttpError("bad_request");
-      return { state: restoreWeeks(ctx, state, weeks) };
+    case "undo": {
+      if (op.revision > rider.revision) throw new HttpError("bad_request");
+      const [before, after] = await Promise.all([planAtRevision(env, rider.userId, op.revision - 1), planAtRevision(env, rider.userId, op.revision)]);
+      if (!before || !after) throw new Refusal("That change is too far back to undo.");
+      return { state: { ...state, plan: undoChange(ctx, state.plan, before, after) } };
     }
     case "settings": {
       const fields = Object.entries(op.fields);
@@ -217,14 +241,22 @@ export async function commit(
   return { revision, changed };
 }
 
-export async function planAt(env: Env, userId: string): Promise<Plan> {
+/** The plan as stored, with what the planner allows on each session of `view` (the state just written) as of now. */
+export async function planAt(
+  env: Env,
+  userId: string,
+  view: { ctx: EngineContext; state: TrainingState },
+  from = "0000-01-01",
+  to = "9999-12-31",
+): Promise<Plan> {
   const [latest, plan, weeks, sessions] = await Promise.all([
     latestRevision(env, userId),
     planState(env, userId),
-    weeksBetween(env, userId, "0000-01-01", "9999-12-31"),
-    sessionsBetween(env, userId, "0000-01-01", "9999-12-31"),
+    weeksBetween(env, userId, from, to),
+    sessionsBetween(env, userId, from, to),
   ]);
-  return { ...latest, plan, weeks, sessions };
+  const actions = view.state.onboarded ? sessionActions(view.ctx, view.state) : {};
+  return { ...latest, plan, weeks, sessions, actions };
 }
 
 /**
@@ -247,7 +279,7 @@ export async function applyPlanOp(env: Env, userId: string, req: PlanOpRequest, 
       const { changed } = await commit(env, rider, outcome.state, `op:${req.op.kind}`, nowMs);
       result = {
         applied: true,
-        plan: await planAt(env, userId),
+        plan: await planAt(env, userId, { ctx: rider.ctx, state: outcome.state }),
         changed,
         messages: outcome.messages ?? [],
         warnings: outcome.warnings ?? [],
@@ -255,9 +287,10 @@ export async function applyPlanOp(env: Env, userId: string, req: PlanOpRequest, 
         ...(outcome.workoutId ? { workoutId: outcome.workoutId } : {}),
         ...(outcome.days ? { days: outcome.days } : {}),
         ...(outcome.heldBack ? { heldBack: outcome.heldBack } : {}),
+        ...(outcome.notice ? { notice: outcome.notice } : {}),
       };
     } catch (err) {
-      if (!(err instanceof Refusal || err instanceof PlanEditError)) throw err;
+      if (!(err instanceof Refusal || err instanceof PlanEditError || err instanceof UndoRefusal)) throw err;
       result = { applied: false, reason: err.message };
     }
   }

@@ -182,7 +182,7 @@ struct TodayView: View {
                    action: { Task { await app.acceptAddedLoad(added) } }, onDismiss: { app.declineAddedLoad() })
                 .plannerAction(training.canPlan)
         }
-        if session.rideTemplate?.test == nil {
+        if training.actions(for: session)?.anotherLikeThis.allowed == true {
             Button { Task { await app.shuffle(session) } } label: {
                 Label("Another workout like this", systemImage: "shuffle").frame(maxWidth: .infinity)
             }

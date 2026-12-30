@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Dumbbell, Flame, Gauge, Minus, Plus, Route, ShieldHalf, Wind } from "lucide-react";
-import { addDays, dayOfInstant, mondayOf, shortWeekday, shortDate, today } from "../lib/dates";
+import { dayOfInstant, shortWeekday, shortDate } from "../lib/dates";
 import {
   amountLabel,
   amountRange,
@@ -50,20 +50,13 @@ export function Shape() {
   const neutral = Object.keys(makeBias(saved.nudges).nudges).length === 0;
   // The backend answers the days it rewrote in the next two weeks and what the plan's rules held back.
   const apply = async (bias: TrainingBias | null) => {
-    const result = await run({ kind: "shape", bias });
+    // The backend ends "this block" nudges itself, from the plan.
+    const result = await run(bias ? { kind: "shape", bias: stripUntil(bias), forThisBlock: duration === "block" } : { kind: "shape", bias: null });
     if (!result) return;
     setOutcome({
       changes: (result.days ?? []).map((d) => ({ day: dayOfInstant(d.date), before: d.before, after: d.after, ...(d.sessionID ? { sessionId: d.sessionID } : {}) })),
       heldBack: bias ? (result.heldBack ?? []) : [],
     });
-  };
-  const withUntil = (): TrainingBias => {
-    const bias = makeBias(draft.nudges);
-    if (duration === "untilChanged") return stripUntil(bias);
-    const week = plan?.weeks.find((w) => w.start === mondayOf(today()));
-    const end = addDays(mondayOf(today()), (5 - (week?.weekInCycle ?? 1)) * 7);
-    const until = new Date(`${end}T00:00:00`).toISOString().replace(/\.\d{3}Z$/, "Z");
-    return { nudges: Object.fromEntries(Object.entries(bias.nudges).map(([f, n]) => [f, { ...n, until }])) };
   };
   const step = (focus: NudgeFocus, which: "amount" | "intensity", delta: number) => {
     const n = draft.nudges[focus] ?? { amount: 0, intensity: 0 };
@@ -78,7 +71,7 @@ export function Shape() {
       <button type="button" className="button button-plain button-small" disabled={neutral || busy !== null} onClick={() => void apply(null).then(() => setDraft({ nudges: {} }))}>
         Back to my focus
       </button>
-      <button type="button" className="button button-primary button-small" disabled={!edited || busy !== null} onClick={() => void apply(withUntil())}>
+      <button type="button" className="button button-primary button-small" disabled={!edited || busy !== null} onClick={() => void apply(makeBias(draft.nudges))}>
         Apply
       </button>
     </>

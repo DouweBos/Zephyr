@@ -36,7 +36,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given nudges applied, when the plan re-plans, then only today and later change and the past stays as it was. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
-- [Mac] [iPhone] Given This block, when nudges are applied, then they end with the current four-week block; Until I change it keeps them open-ended. test `ShapeTrainingTests.swift#untilChangedKeepsNudgesOpenEnded`
+- [Mac] [iPhone] Given This block, when nudges are applied, then they end with the current four-week block, as the backend works out its end (the app sends only which); Until I change it keeps them open-ended (observed). test `ShapeTrainingTests.swift#untilChangedKeepsNudgesOpenEnded`
 - [Mac] [iPhone] Given nudges applied, when the screen shows, then the What changed card lists each changed day before and after, and the plan's reasons. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender`
 - [Mac] [iPhone] Given any nudge, when it's shown, then it's in plain words, never a number. preview `Shape your training`
 - [Mac] [iPhone] Given a stepper, when VoiceOver reads it, then it reads the focus and step, and swiping up or down steps it. preview `Nudge stepper`

@@ -41,7 +41,7 @@ extension AppSession {
     // swiftlint:disable:next cyclomatic_complexity
     private func run(_ command: PlanCommand) async -> PlanCommandOutcome {
         let training = training
-        let before = training.plan.weeks
+        let before = training.revision
         switch command {
         case .easeNextDays:
             guard await training.ask(.ease) != nil else { return refusal() }
@@ -49,9 +49,6 @@ extension AppSession {
             return done(changes.isEmpty ? "Eased the next days." : changes.joined(separator: " "), before: before)
         case .rideIndoors(let id):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard session.isOutdoorRide, session.status == .planned, training.profile.hasSmartTrainer else {
-                return .refused("Only a planned outdoor ride can go indoors, and only with a smart trainer.")
-            }
             guard await training.ask(.swap(sessionID: id, option: SwapOption.indoor.id, reason: "Asked to ride indoors")) != nil
             else { return refusal() }
             return done("\(SessionReview.name(of: session)) goes indoors.", before: before, link: .session(id: id))
@@ -79,16 +76,16 @@ extension AppSession {
             guard let applied = await training.schedule(template, on: day) else { return refusal() }
             return done("\(template.name) is on \(day.formatted(.dateTime.weekday(.wide).day().month())).", before: before,
                         link: applied.sessionId.map { .session(id: $0) }, warnings: applied.warnings)
-        case .restore(let weeks):
-            await training.restore(weeks)
+        case .undo(let revision):
+            guard await training.undo(revision: revision) != nil else { return refusal() }
             return .done(summary: "Put the plan back.", link: nil, warnings: [], undo: nil)
-        case .shapeTraining(let bias):
+        case .shapeTraining(let bias, let forThisBlock):
             let previous = training.profile.trainingBias
             let cleared = bias?.isNeutral ?? true
-            guard let shaped = await training.applyBias(bias) else { return refusal() }
+            guard let shaped = await training.applyBias(bias, forThisBlock: forThisBlock) else { return refusal() }
             shaping.load(training.profile)
             return .done(summary: cleared ? "Your plan is back to its focus." : "Reshaped your plan from today: \(shaped.days.count) days changed.",
-                         link: .screen("plan"), warnings: shaped.notes, undo: .shapeTraining(previous))
+                         link: .screen("plan"), warnings: shaped.notes, undo: .shapeTraining(previous, forThisBlock: nil))
         case .open(let link):
             open(link)
             return .done(summary: "Opened it.", link: link, warnings: [], undo: nil)
@@ -100,10 +97,10 @@ extension AppSession {
         .refused(reason ?? training.lastRefusal ?? "Zephyr didn't change the plan.")
     }
 
-    /// Weeks are small, so undo puts back every week the change could have touched.
-    private func done(_ summary: String, before: [TrainingWeek], link: ZephyrLink? = nil, warnings: [String] = []) -> PlanCommandOutcome {
-        let changed = before.filter { old in training.plan.weeks.first { $0.id == old.id } != old }
-        return .done(summary: summary, link: link, warnings: warnings, undo: changed.isEmpty ? nil : .restore(changed))
+    /// Undo names the revision the change made; the backend puts back what it touched.
+    private func done(_ summary: String, before: Int, link: ZephyrLink? = nil, warnings: [String] = []) -> PlanCommandOutcome {
+        let made = training.revision
+        return .done(summary: summary, link: link, warnings: warnings, undo: made > before ? .undo(revision: made) : nil)
     }
 
     private func missing(_ id: String) -> PlanCommandOutcome { .refused("There's no session \(id) in the plan; get_plan lists them.") }

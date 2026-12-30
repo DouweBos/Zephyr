@@ -60,13 +60,11 @@ final class ShapeTrainingModel {
         isDirty = true
     }
 
-    /// Applies the draft from today forward: "this block" ends with the current four-week block.
+    /// Applies the draft from today forward: the backend ends "this block" with the current block.
     @discardableResult
     func apply(to training: TrainingStore) async -> Bool {
-        var bias = draft
-        bias.setUntil(duration == .block ? TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()) : nil)
-        draft = bias
-        guard let shaped = await training.applyBias(bias) else { return false }
+        guard let shaped = await training.applyBias(draft, forThisBlock: duration == .block) else { return false }
+        draft = training.profile.trainingBias ?? draft
         changes = shaped.days
         notes = shaped.notes
         isDirty = false

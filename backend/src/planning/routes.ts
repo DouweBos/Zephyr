@@ -6,7 +6,8 @@ import { sendToRiderLock } from "../riderLock";
 import { type Activity, thresholdHeartRate, timeInHeartRateZonesOfStream, timeInZonesOfStream } from "@zephyr/engine";
 import { sessionReview } from "./review";
 import { coarseArea, derive, loadRider } from "./state";
-import { changeStatement, latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
+import { planAt } from "./ops";
+import { changeStatement, latestRevision } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
 
@@ -56,15 +57,15 @@ export async function getPlan(ctx: Ctx): Promise<Response> {
   const from = Day.safeParse(ctx.url.searchParams.get("from") ?? "0000-01-01");
   const to = Day.safeParse(ctx.url.searchParams.get("to") ?? "9999-12-31");
   if (!from.success || !to.success) throw new HttpError("bad_request");
-  const latest = await latestRevision(ctx.env, ctx.userId);
-  const tag = `"rev-${latest.revision}-${from.data}-${to.data}"`;
-  if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
-  const [plan, weeks, sessions] = await Promise.all([
-    planState(ctx.env, ctx.userId),
-    weeksBetween(ctx.env, ctx.userId, from.data, to.data),
-    sessionsBetween(ctx.env, ctx.userId, from.data, to.data),
+  const [latest, edited] = await Promise.all([
+    latestRevision(ctx.env, ctx.userId),
+    ctx.env.DB.prepare("SELECT MAX(updated_at) AS at FROM profile_fields WHERE user_id = ?").bind(ctx.userId).first<{ at: number | null }>(),
   ]);
-  const res = json({ ...latest, plan, weeks, sessions });
+  // Session actions move with the day and the profile (a trainer), not only the revision; the hour covers the day.
+  const day = new Date(ctx.now).toISOString().slice(0, 13);
+  const tag = `"rev-${latest.revision}-${edited?.at ?? 0}-${day}-${from.data}-${to.data}"`;
+  if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
+  const res = json(await planAt(ctx.env, ctx.userId, await loadRider(ctx.env, ctx.userId, ctx.now), from.data, to.data));
   res.headers.set("etag", tag);
   return res;
 }

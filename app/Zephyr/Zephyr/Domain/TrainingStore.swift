@@ -16,6 +16,8 @@ final class TrainingStore {
     private(set) var plan: TrainingPlan
     /// The plan revision the backend last answered; ops are asked against it.
     private(set) var revision: Int
+    /// What the planner allows on each planned session from today on, by session id, as the plan's answer said.
+    private(set) var planActions: [String: SessionActions] = [:]
     private(set) var activities: [Activity]
     /// The rider's own workouts from the builder, newest first.
     private(set) var customWorkouts: [CustomWorkout] = []
@@ -73,6 +75,7 @@ final class TrainingStore {
         onboarded = snapshot.onboarded
         activities = snapshot.activities.sorted { $0.startDate < $1.startDate }
         revision = snapshot.revision
+        planActions = snapshot.actions ?? [:]
         customWorkouts = snapshot.customWorkouts
         todayAnswer = snapshot.today
         refreshedAt = snapshot.refreshedAt
@@ -87,10 +90,10 @@ final class TrainingStore {
 
     // MARK: - Derived
 
-    /// The FTP everything is scaled to: the rider's own number, else the estimate, else a conservative default.
+    /// The FTP everything is scaled to, as the backend last answered it; the rider's own number before it ever has.
     var ftp: Double {
         if let override = profile.ftpOverride, override > 0 { return override }
-        return estimate.eFTP > 0 ? estimate.eFTP : 200
+        return todayAnswer?.ftp ?? progress?.ftp ?? 0
     }
 
     var estimate: CriticalPowerEstimate { progress?.estimate ?? .none }
@@ -117,6 +120,8 @@ final class TrainingStore {
     }
 
     func session(id: String) -> PlannedSession? { plan.session(id: id) }
+    /// What the planner allows on a session; nil for one it allows nothing on (done, skipped, gone by).
+    func actions(for session: PlannedSession) -> SessionActions? { planActions[session.id] }
     func activity(id: String?) -> Activity? { id.flatMap { id in activities.first { $0.id == id } } }
     func week(containing session: PlannedSession) -> TrainingWeek? { plan.week(containing: session.date) }
 
@@ -284,6 +289,7 @@ final class TrainingStore {
         guard answer.revision >= revision || !onboarded else { return }
         revision = answer.revision
         if let plan = answer.plan { self.plan = plan }
+        planActions = answer.actions ?? [:]
     }
 
     /// The backend's history without streams: rides kept here keep theirs.
@@ -391,7 +397,8 @@ final class TrainingStore {
 
     func persist() {
         store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: onboarded ? plan : nil, revision: revision,
-                                 activities: activities, customWorkouts: customWorkouts, today: todayAnswer, refreshedAt: refreshedAt,
+                                 actions: planActions, activities: activities, customWorkouts: customWorkouts, today: todayAnswer,
+                                 refreshedAt: refreshedAt,
                                  pending: pending, progress: progress, progression: progression, changesCursor: changesCursor,
                                  events: eventDays))
     }
@@ -402,6 +409,7 @@ final class TrainingStore {
         onboarded = false
         plan = TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
         revision = 0
+        planActions = [:]
         activities = []
         takeCustomWorkouts([])
         todayAnswer = nil

@@ -29,8 +29,6 @@ extension TrainingStore {
     func updateProfile(_ change: (inout AthleteProfile) -> Void) async {
         var changed = profile
         change(&changed)
-        // The rider profile reads a hand-set FTP only when it's newer than the 20-minute best.
-        if changed.ftpOverride != answeredProfile.ftpOverride { changed.ftpSetAt = changed.ftpOverride == nil ? nil : now() }
         // Fields that don't replan go their own way; derived ones the backend keeps itself.
         guard var fields = try? changed.changedFields(since: answeredProfile) else { return }
         fields["look"] = nil
@@ -99,17 +97,13 @@ extension TrainingStore {
 
     func revertSwap(session: PlannedSession) async { await ask(.undoSwap(sessionID: session.id)) }
 
-    /// Puts weeks back as an earlier answer held them, for Undo.
-    func restore(_ weeks: [TrainingWeek]) async {
-        guard !weeks.isEmpty else { return }
-        await ask(.restore(Array(weeks.prefix(8))))
-    }
+    /// Undo: puts back what the change that made `revision` touched; nil when the backend refused (a later change touched it).
+    @discardableResult
+    func undo(revision: Int) async -> PlanOpAnswer.Applied? { await ask(.undo(revision: revision)) }
 
-    /// Swaps a planned ride for the next similar workout; nil when there's nothing comparable.
+    /// Swaps a planned ride for the next similar workout; nil when the planner refused (its reason shown).
     @discardableResult
     func shuffle(_ session: PlannedSession) async -> WorkoutTemplate? {
-        // A fitness test is never swapped; Today doesn't offer it.
-        guard session.rideTemplate?.test == nil else { return nil }
         guard let applied = await ask(.anotherLikeThis(sessionID: session.id)) else { return nil }
         return applied.workoutId.flatMap { WorkoutLibrary.template(id: $0) }
     }

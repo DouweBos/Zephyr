@@ -36,6 +36,8 @@ final class AppSession {
     /// `-ZephyrBuildRoute`'s points, for the route picker to open the builder on.
     var routeBuilderLaunch: RouteBuilderLaunch?
     let isMock: Bool
+    /// The mock rider's backend in JavaScriptCore, for tests that set up plans no op makes; nil outside the mock.
+    @ObservationIgnored var mockBackend: MockBackendTransport?
     /// Anonymous usage data, behind the rider's consent; captured from `handle(_:)` and the functions below, never views.
     @ObservationIgnored let telemetry: any Telemetry
     /// Whose session this is on a Mac shared by several riders; nil before anyone has signed in.
@@ -390,10 +392,10 @@ final class AppSession {
         if isSignedIn { showsOnboarding = true } else { showsSignIn = true }
     }
 
-    /// Starts an indoor ride for a planned session, or a free endurance ride when there's none.
+    /// Starts an indoor ride for a planned session, or the ride the backend offers with nothing planned.
     func startRide(_ session: PlannedSession?) {
         guard let template = session.flatMap({ WorkoutLibrary.template(id: $0.kind.templateID) })
-            ?? WorkoutLibrary.template(id: "end-60") ?? WorkoutLibrary.all.first else { return }
+            ?? training.todayAnswer?.unplanned.flatMap({ WorkoutLibrary.template(id: $0.rideTemplateId) }) else { return }
         startRide(template: template, session: session)
     }
 
@@ -441,7 +443,7 @@ final class AppSession {
     func startStrength(_ session: PlannedSession?) {
         guard isSignedIn else { return showsSignIn = true }
         guard let template = session.flatMap({ StrengthLibrary.session(id: $0.kind.templateID) })
-            ?? StrengthLibrary.closest(toTSS: 35, preferring: training.currentWeek?.phase == .build ? .maintenance : .foundation)
+            ?? training.todayAnswer?.unplanned?.strengthTemplateId.flatMap({ StrengthLibrary.session(id: $0) })
         else { return }
         strength = StrengthSessionTarget(session: session, template: template)
     }

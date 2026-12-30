@@ -28,7 +28,7 @@ struct ScreensTests {
                                   plannedTSS: 30, durationMinutes: 30, isKey: false)
         week.sessions = week.sessions.filter { !calendar.isDateInToday($0.date) } + [ride]
         week.sessions.sort { $0.date < $1.date }
-        await app.training.restore([week])
+        await app.putWeeks([week])
         return (week, ride)
     }
 

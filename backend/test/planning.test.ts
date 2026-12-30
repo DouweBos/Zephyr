@@ -13,7 +13,7 @@ describe("planning api", () => {
     const token = svc.token();
     const res = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", { token });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ revision: 0, engineVersion: null, plan: null, weeks: [], sessions: [] });
+    expect(res.json).toEqual({ revision: 0, engineVersion: null, plan: null, weeks: [], sessions: [], actions: {} });
     const again = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", {
       token,
       headers: { "if-none-match": res.headers.get("etag")! },
@@ -26,7 +26,7 @@ describe("planning api", () => {
     const token = svc.token("rider");
     await svc.call("GET", "/api/me", { token });
     const db = rawDb(svc.env.DB);
-    db.prepare("INSERT INTO plan_revisions VALUES ('rider', 1, '0.0.0', 'onboarding', 1)").run();
+    db.prepare("INSERT INTO plan_revisions VALUES ('rider', 1, '0.0.0', 'onboarding', 1, NULL)").run();
     db.prepare("INSERT INTO plan_sessions VALUES ('rider', 's1', '2026-12-30', 1, '{\"kind\":\"ride\"}')").run();
     db.prepare("INSERT INTO plan_sessions VALUES ('rider', 's2', '2027-02-01', 1, '{\"kind\":\"rest\"}')").run();
     const res = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", { token });

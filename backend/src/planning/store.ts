@@ -55,3 +55,11 @@ export async function planState(env: Env, userId: string): Promise<unknown> {
   const row = await env.DB.prepare("SELECT plan FROM plan_state WHERE user_id = ?").bind(userId).first<{ plan: string }>();
   return row ? JSON.parse(row.plan) : null;
 }
+
+/** The whole plan a revision left, while Undo can still reach it; null past that or before the first. */
+export async function planAtRevision(env: Env, userId: string, revision: number): Promise<TrainingPlan | null> {
+  const row = await env.DB.prepare("SELECT plan FROM plan_revisions WHERE user_id = ? AND revision = ?")
+    .bind(userId, revision)
+    .first<{ plan: string | null }>();
+  return row?.plan ? (JSON.parse(row.plan) as TrainingPlan) : null;
+}

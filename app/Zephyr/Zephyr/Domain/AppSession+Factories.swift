@@ -117,6 +117,7 @@ extension AppSession {
             checkpoints: FileRideCheckpointStore.mock(rider: rider, folder: device.mockCheckpointFolder),
             importedRoutes: .mock(rider: rider), rider: rider, preferences: storage?.defaults,
             shifters: device.shifters, placeSearch: device.placeSearch, fan: device.fan, telemetry: device.telemetry)
+        session.mockBackend = mock.transport
         session.account.readSession()
         session.accountChanged()
         return session
@@ -140,6 +141,7 @@ extension AppSession {
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, fitDirectory: fitDirectory),
             trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
             isMock: true, checkpoints: checkpoints, calendar: calendar, claudeAccount: claudeAccount, telemetry: telemetry)
+        session.mockBackend = mock.transport
         session.account.readSession()
         session.accountChanged()
         return session
@@ -156,7 +158,6 @@ extension AppSession {
 
     static func preview(onboarded: Bool = true, calendar: MockPlanCalendar? = nil, claudeAccount: Bool = true) -> AppSession {
         let session = mock(onboarded: onboarded, signedIn: true, calendar: calendar, claudeAccount: claudeAccount)
-        session.weather.loadForPreview(Fixtures.forecast(), place: "Utrecht")
         return session
     }
 

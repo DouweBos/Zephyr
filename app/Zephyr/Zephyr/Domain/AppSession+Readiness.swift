@@ -13,10 +13,10 @@ extension AppSession {
         show("Plan paused while you're \(reason.phrase). Get well soon.")
     }
 
+    /// The backend says whether the next days ease the rider back in.
     func endBreak() async {
-        let eases = training.ongoingBreak.map { $0.daysOff(today: training.now()) >= ReturnRamp.minimumDaysOff } ?? false
-        guard await training.ask(.endBreak) != nil else { return }
-        show(eases ? "Welcome back. The next days ease you back in." : "Welcome back. Your plan picks up as it was.")
+        guard let applied = await training.ask(.endBreak) else { return }
+        show(applied.notice ?? "Welcome back.")
     }
 
     func acceptAddedLoad(_ added: AddedLoadOffer) async {

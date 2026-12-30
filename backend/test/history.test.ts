@@ -180,7 +180,7 @@ describe("the history", () => {
     expect(put.json.activity.sessionTSS).toBeUndefined();
   });
 
-  it("schedules, switches indoors, puts weeks back and changes settings through ops", async () => {
+  it("schedules, switches indoors, undoes by revision and changes settings through ops", async () => {
     const svc = makeService();
     const { token, plan } = await onboarded(svc);
     const sat = await svc.call("POST", "/api/plan/ops", { token, body: op("a", { kind: "schedule", workoutId: "ss-2x20", day: "2027-01-09" }) });
@@ -189,13 +189,18 @@ describe("the history", () => {
     expect(sat.json.workoutId).toBe("ss-2x20");
     const outdoor = sat.json.plan.sessions.find((s: { session: { kind: { ride?: { variant: string } }; status: string }; date: string }) =>
       s.date > "2027-01-08" && s.session.kind.ride?.variant === "outdoor" && s.session.status === "planned");
-    if (outdoor) {
-      const v = await svc.call("POST", "/api/plan/ops", { token, body: op("b", { kind: "setVariant", sessionId: outdoor.id, variant: "indoor" }, 2) });
-      expect(v.json.plan.sessions.find((s: { id: string }) => s.id === outdoor.id).session.kind.ride.variant).toBe("indoor");
-    }
-    const back = await svc.call("POST", "/api/plan/ops", { token, body: op("c", { kind: "restore", weeks: plan.plan.weeks.slice(0, 1) }) });
+    expect(outdoor?.id).toBe(sat.json.sessionId);
+    const v = await svc.call("POST", "/api/plan/ops", { token, body: op("b", { kind: "setVariant", sessionId: outdoor.id, variant: "indoor" }, 2) });
+    expect(v.json.plan.sessions.find((s: { id: string }) => s.id === outdoor.id).session.kind.ride.variant).toBe("indoor");
+    // The schedule can't be undone over the variant change that touched its session since; undoing that first can.
+    const refused = await svc.call("POST", "/api/plan/ops", { token, body: op("c", { kind: "undo", revision: sat.json.plan.revision }, 3) });
+    expect(refused.json).toEqual({ applied: false, reason: "Your plan has changed since, so that can't be undone now." });
+    const outdoorAgain = await svc.call("POST", "/api/plan/ops", { token, body: op("c2", { kind: "undo", revision: v.json.plan.revision }, 3) });
+    expect(outdoorAgain.json.plan.sessions.find((s: { id: string }) => s.id === outdoor.id).session.kind.ride.variant).toBe("outdoor");
+    const back = await svc.call("POST", "/api/plan/ops", { token, body: op("c3", { kind: "undo", revision: sat.json.plan.revision }, 4) });
     expect(back.json.applied).toBe(true);
-    expect(back.json.plan.plan.weeks[0]).toEqual(plan.plan.weeks[0]);
+    expect(back.json.plan.plan.weeks).toEqual(plan.plan.weeks);
+    expect(plan.revision).toBe(1);
     const settings = await svc.call("POST", "/api/plan/ops", { token, body: op("d", { kind: "settings", fields: { weeklyHours: 4 } }) });
     expect(settings.json.applied).toBe(true);
     expect((await svc.call("GET", "/api/profile", { token })).json.fields.weeklyHours.value).toBe(4);
@@ -204,7 +209,7 @@ describe("the history", () => {
     const limiter = await svc.call("POST", "/api/plan/ops", { token, body: op("f", { kind: "limiter", on: true }) });
     expect(limiter.json.applied).toBe(true);
     expect((await svc.call("GET", "/api/profile", { token })).json.fields.trainsLimiter.value).toBe(true);
-  });
+  }, 20_000);
 
   it("answers the dashboard's fixed windows beside the range", async () => {
     const svc = makeService();

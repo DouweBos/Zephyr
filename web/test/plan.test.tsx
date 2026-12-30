@@ -9,11 +9,12 @@ import { usePlan } from "../src/app/stores/plan";
 import { useProfile } from "../src/app/stores/profile";
 import { useToast } from "../src/app/stores/toast";
 import { useToday } from "../src/app/stores/views";
-import { moveTargets } from "../src/app/ui/sessionActions";
 import { mockApi } from "./fetch";
 import { session, todayView, useFixtureCatalog } from "./fixtures";
 
 const monday = mondayOf(today());
+const tomorrow = addDays(today(), 1);
+const sunday = addDays(monday, 6);
 const weeks = [0, 7, 14, 21].map((d, i) => ({ start: addDays(monday, d), phase: i === 3 ? "recovery" : "base", cycle: 1, weekInCycle: i + 1, targetTSS: 300 }));
 const plan = (revision: number, day = today()) => ({
   revision,
@@ -21,6 +22,14 @@ const plan = (revision: number, day = today()) => ({
   weeks,
   plan: null,
   sessions: [{ id: "s1", date: day, session: session("s1", "end-60") }],
+  actions: {
+    s1: {
+      moveTo: tomorrow <= sunday ? [{ day: tomorrow, allowed: true }, { day: sunday, allowed: false, reason: "No time on Sunday." }] : [],
+      rideIndoors: { allowed: false, reason: "It's already an indoor ride." },
+      anotherLikeThis: { allowed: true },
+      strength: null,
+    },
+  },
 });
 
 beforeEach(() => {
@@ -41,15 +50,17 @@ describe("Plan", () => {
     expect(screen.getByText("Endurance 60").closest("a")?.getAttribute("href")).toBe("/app/sessions/s1");
   });
 
-  it("offers Move to with the days left this week, so dragging is never the only way", () => {
-    const targets = moveTargets(today());
-    expect(targets).not.toContain(today());
-    expect(targets.every((d) => d > today() && d <= addDays(monday, 6))).toBe(true);
-    expect(moveTargets(addDays(monday, 9))).toEqual([]);
+  it("offers Move to with only the days the plan's actions allow, so dragging is never the only way", async () => {
+    if (tomorrow >= sunday) return; // Saturday or Sunday: no allowed day besides the refused one.
+    mockApi({ "GET /api/plan": plan(4) });
+    render(<Plan />);
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for Endurance 60" }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+    expect(items.filter((t) => t !== "Another workout like this" && t !== "Skip")).toHaveLength(1);
   });
 
   it("sends a move as one op and then shows the plan the backend answers, never a local guess", async () => {
-    const target = moveTargets(today())[0];
+    const target = tomorrow <= sunday ? tomorrow : undefined;
     if (!target) return; // Sunday: no day left to move to.
     let revision = 4;
     const calls = mockApi({
@@ -70,7 +81,7 @@ describe("Plan", () => {
   });
 
   it("says No plan yet with Build my plan when there are no weeks", async () => {
-    mockApi({ "GET /api/plan": { revision: 0, engineVersion: null, weeks: [], sessions: [] } });
+    mockApi({ "GET /api/plan": { revision: 0, engineVersion: null, weeks: [], sessions: [], actions: {} } });
     render(<Plan />);
     expect(await screen.findByText("No plan yet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Build my plan" })).toBeTruthy();

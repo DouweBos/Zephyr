@@ -8,7 +8,7 @@ import { useWorkouts } from "../src/app/stores/workouts";
 import { mockApi } from "./fetch";
 import { todayView } from "./fixtures";
 
-const plan = (revision: number) => ({ revision, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] });
+const plan = (revision: number) => ({ revision, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [], actions: {} });
 
 beforeEach(() => {
   resetChangesCursor();

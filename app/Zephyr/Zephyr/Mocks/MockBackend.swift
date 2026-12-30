@@ -78,6 +78,12 @@ final class MockBackend: @unchecked Sendable {
         return (answer["status"] as? Int ?? 500, Data((answer["body"] as? String ?? "").utf8))
     }
 
+    /// Tests only: weeks put straight into a rider's plan as a new revision, for plans no op makes.
+    func putWeeks(backend id: Int, userID: String, weeks: [TrainingWeek], now: Date) throws {
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder.zephyr.encode(weeks))
+        try call(["op": "putWeeks", "id": id, "userId": userID, "weeks": json, "now": Self.millis(now)])
+    }
+
     /// What the backend sent each mock provider: workouts, calendar entries and ride uploads, in order.
     func providerLog(backend id: Int) throws -> [MockProviderEvent] {
         let answer = try call(["op": "providerLog", "id": id])

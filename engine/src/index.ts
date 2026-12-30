@@ -82,6 +82,8 @@ export * from "./planning/nudges";
 export * from "./planning/orchestration";
 export * from "./planning/periodization";
 export * from "./planning/plan";
+export * from "./planning/undo";
+export * from "./planning/sessionActions";
 export * from "./planning/planChoice";
 export * from "./planning/profile";
 export * from "./planning/readinessAdvice";

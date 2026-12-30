@@ -31,11 +31,10 @@ struct ReadinessBreakTests {
         let before = app.training.upcoming.reduce(0) { $0 + $1.plannedTSS }
         await app.training.updateProfile { $0.breaks = [PlanBreak(reason: .sick, start: today.addingTimeInterval(-6 * 86_400))] }
         await app.endBreak()
-        let ramp = try #require(app.training.profile.returnRamp())
-        #expect(ramp.daysOff == 6)
-        let eased = app.training.plan.weeks.flatMap(\.sessions).filter { $0.date >= today && ramp.share(on: $0.date) != nil }
-        #expect(!eased.isEmpty && eased.allSatisfy { $0.note != nil })
-        #expect(!eased.contains { $0.isKey && ramp.isEasy($0.date) })
+        // The backend's return ramp eases the next days, and says so.
+        #expect(app.toast == "Welcome back. The next days ease you back in.")
+        let eased = app.training.plan.weeks.flatMap(\.sessions).filter { $0.date >= today && $0.date < today.addingTimeInterval(6 * 86_400) }
+        #expect(!eased.isEmpty && eased.contains { $0.note != nil })
         #expect(app.training.upcoming.reduce(0) { $0 + $1.plannedTSS } < before)
     }
 

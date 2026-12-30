@@ -38,3 +38,12 @@ struct BackendApp {
         return self
     }
 }
+
+extension AppSession {
+    /// Weeks put straight into the mock backend's plan, then refreshed: for plans no op makes.
+    func putWeeks(_ weeks: [TrainingWeek]) async {
+        guard let backend = mockBackend else { return }
+        try? backend.backend.putWeeks(backend: backend.id, userID: backend.userID, weeks: weeks, now: training.now())
+        await training.refresh()
+    }
+}

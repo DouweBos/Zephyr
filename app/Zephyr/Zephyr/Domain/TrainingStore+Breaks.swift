@@ -27,10 +27,10 @@ extension TrainingStore {
 
     func declineAddedLoad() { dismissedAddedLoadDay = ISO8601.day(now()) }
 
-    /// The backend's one-tap alternatives for an outdoor session the weather rules out; indoors at least, with a trainer.
+    /// The backend's one-tap alternatives for an outdoor session the weather rules out; indoors when the plan allows it.
     func swapOptions(for session: PlannedSession) -> [SwapOption] {
         if let swap = todayAnswer?.weather.first(where: { $0.sessionId == session.id }) { return swap.options }
-        return session.isOutdoorRide && session.status == .planned && profile.hasSmartTrainer ? [.indoor] : []
+        return actions(for: session)?.rideIndoors.allowed == true ? [.indoor] : []
     }
 
     /// The break running today, if the rider checked in sick, injured or travelling and isn't back yet.

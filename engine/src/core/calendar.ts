@@ -61,7 +61,20 @@ export function addSeconds(instant: Instant, seconds: number): Instant {
 export class TrainingCalendar {
   constructor(readonly timeZone: string = "UTC") {}
 
+  /** Wall times already read: Intl's formatToParts is most of the engine's date cost. Callers never mutate them. */
+  private readonly seen = new Map<number, Parts>();
+
   private parts(ms: number): Parts {
+    let hit = this.seen.get(ms);
+    if (!hit) {
+      if (this.seen.size > 8192) this.seen.clear();
+      hit = this.readParts(ms);
+      this.seen.set(ms, hit);
+    }
+    return hit;
+  }
+
+  private readParts(ms: number): Parts {
     const out: Record<string, number> = {};
     for (const p of formatter(this.timeZone).formatToParts(new Date(ms))) {
       if (p.type !== "literal") out[p.type] = Number(p.value);

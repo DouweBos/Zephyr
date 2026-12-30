@@ -49,7 +49,7 @@ const DONE: Record<PlanOp["kind"], string> = {
   swapWorkout: "Swapped for your own workout.",
   schedule: "Added to your plan.",
   setVariant: "Switched.",
-  restore: "Undone.",
+  undo: "Undone.",
   settings: "Re-planned with your settings.",
   limiter: "Re-planned around your limiter.",
 };

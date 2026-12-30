@@ -227,6 +227,9 @@ export function fieldWrite(env: Env, userId: string, field: string, value: unkno
 }
 
 
+/** How many revisions back Undo can reach. */
+export const UNDO_DEPTH = 30;
+
 /** A new revision: the whole plan, its sessions by day, and a change for devices to refresh from. */
 export function revisionWrites(
   env: Env,
@@ -238,8 +241,10 @@ export function revisionWrites(
   const db = env.DB;
   const revision = rider.revision + 1;
   const statements = [
-    db.prepare("INSERT INTO plan_revisions (user_id, revision, engine_version, reason, created_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(rider.userId, revision, ENGINE_VERSION, reason, nowMs),
+    db.prepare("INSERT INTO plan_revisions (user_id, revision, engine_version, reason, created_at, plan) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(rider.userId, revision, ENGINE_VERSION, reason, nowMs, JSON.stringify(plan)),
+    // Undo reaches back a few changes, not the whole history.
+    db.prepare("UPDATE plan_revisions SET plan = NULL WHERE user_id = ? AND revision <= ?").bind(rider.userId, revision - UNDO_DEPTH),
     db.prepare(
       `INSERT INTO plan_state (user_id, revision, plan, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET revision = excluded.revision, plan = excluded.plan, updated_at = excluded.updated_at`,

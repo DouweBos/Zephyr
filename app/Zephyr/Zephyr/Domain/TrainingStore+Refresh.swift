@@ -24,7 +24,9 @@ struct StaleParts: OptionSet {
         switch kind {
         // A plan revision may carry a settings op, and moves the forecast and the streak.
         case .plan: self = [.plan, .profile, .progress]
-        case .profile, .checkin, .health: self = [.profile, .progress]
+        // The plan's session actions follow the profile (a trainer, the days free).
+        case .profile: self = [.profile, .plan, .progress]
+        case .checkin, .health: self = [.profile, .progress]
         case .activity: self = [.activities, .progress]
         case .workout: self = [.workouts]
         case .progress: self = [.progress]
@@ -38,7 +40,7 @@ struct StaleParts: OptionSet {
 
 extension TrainingStore {
     /// What to fetch, and the cursor to keep once it's loaded. Everything when there's no cursor yet, the page was full,
-    /// or nothing has been loaded; progress too once the day has turned, since fitness and streaks move with it.
+    /// or nothing has been loaded; progress and the plan too once the day has turned.
     func staleParts(_ api: ZephyrAPI) async throws -> (StaleParts, Int) {
         guard let cursor = changesCursor, refreshedAt != nil else {
             return (.all, try await api.changes(since: nil).cursor)
@@ -48,7 +50,8 @@ extension TrainingStore {
             return (.all, try await api.changes(since: nil).cursor)
         }
         var parts = answer.changes.reduce(into: StaleParts()) { $0.formUnion(StaleParts($1.kind)) }
-        if let refreshedAt, !Calendar.training.isDate(refreshedAt, inSameDayAs: now()) { parts.formUnion(.progress) }
+        // A new day moves fitness and streaks, and the days a session can move to.
+        if let refreshedAt, !Calendar.training.isDate(refreshedAt, inSameDayAs: now()) { parts.formUnion([.progress, .plan]) }
         return (parts, answer.cursor)
     }
 

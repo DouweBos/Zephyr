@@ -107,7 +107,7 @@ Status: proposed
 ### Accessibility
 
 - [Web] Given any control, when a screen reader reaches it, then it has a label matching the apps' accessibility label. no coverage: the screen tests find controls by their labels, but nothing compares them with the apps'
-- [Web] Given only a keyboard, when the rider uses Plan, then each session's menu offers Move to with the days left this week, so dragging is never the only way. test `plan.test.tsx#offers Move to with the days left this week, so dragging is never the only way`
+- [Web] Given only a keyboard, when the rider uses Plan, then each session's menu offers Move to with the days the plan's actions allow, so dragging is never the only way. test `plan.test.tsx#offers Move to with only the days the plan's actions allow, so dragging is never the only way`
 - [Web] Given text zoomed to 200%, when any screen shows, then it reflows without clipping. no coverage: jsdom has no layout
 - Contrast meets WCAG 2.2 AA in both appearances; focus is always visible; motion follows reduced motion; zones and form never rely on colour alone (each has its label or number).
 

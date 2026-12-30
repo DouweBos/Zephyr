@@ -7,7 +7,7 @@ import { useToast } from "../src/app/stores/toast";
 import { mockApi } from "./fetch";
 import { at, useFixtureCatalog } from "./fixtures";
 
-const empty = { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] };
+const empty = { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [], actions: {} };
 const HELD = "More VO2max, not much more, until your fitness is higher: newer riders do as well on a more mixed week.";
 
 beforeEach(() => {

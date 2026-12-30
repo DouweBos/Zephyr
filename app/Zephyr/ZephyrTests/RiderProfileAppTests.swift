@@ -50,11 +50,14 @@ struct RiderProfileAppTests {
         #expect(training.profile.ftpSetAt == nil && training.riderProfile.score(.ftp)?.isHandSet == false)
     }
 
-    @Test func trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote() async {
+    @Test func trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote() async throws {
         let app = AppSession.mock()
         let training = app.training
         await training.setTrainsLimiter(true)
-        #expect(training.profile.limiterUntil == TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()))
+        // The backend sets the end: the first Monday after the four-week block today is in.
+        let until = try #require(training.profile.limiterUntil)
+        #expect(until > training.now() && until <= training.now().addingTimeInterval(29 * 86_400))
+        #expect(Calendar.training.component(.weekday, from: until) == 2)
         await training.updateProfile { $0.limiterUntil = training.now() }
         await training.refreshPlan()
         #expect(!training.trainsLimiter && training.limiterEnded)

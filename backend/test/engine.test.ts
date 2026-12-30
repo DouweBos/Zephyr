@@ -157,6 +157,7 @@ describe("engine routes", () => {
     expect(profile.json.fields.breaks.value[0].reason).toBe("sick");
     const end = await svc.call("POST", "/api/plan/ops", { token, body: op("e", { kind: "endBreak" }, 2) });
     expect(end.json.applied).toBe(true);
+    expect(end.json.notice).toBe("Welcome back. Your plan picks up as it was.");
     const shape = await svc.call("POST", "/api/plan/ops", { token, body: op("s", { kind: "shape", bias: { nudges: { endurance: { amount: 1, intensity: 0 } } } }, 3) });
     expect(shape.json.applied).toBe(true);
     expect(shape.json.days).toBeInstanceOf(Array);
@@ -164,10 +165,35 @@ describe("engine routes", () => {
     const harder = await svc.call("POST", "/api/plan/ops", { token, body: op("h", { kind: "shape", bias: { nudges: { vo2max: { amount: 2, intensity: 0 } } } }, 4) });
     expect(harder.json.heldBack).toContain("More VO2max, not much more, until your fitness is higher: newer riders do as well on a more mixed week.");
     expect(harder.json.days[0]).toMatchObject({ before: expect.any(Array), after: expect.any(Array) });
+    // "For this block": the backend ends the nudges with the block, from the plan's anchor.
+    const block = await svc.call("POST", "/api/plan/ops", { token, body: op("k", { kind: "shape", bias: { nudges: { threshold: { amount: 1, intensity: 0 } } }, forThisBlock: true }, 5) });
+    expect(block.json.applied).toBe(true);
+    const bias = (await svc.call("GET", "/api/profile", { token })).json.fields.trainingBias.value;
+    expect(bias.nudges.threshold.until).toBe("2027-01-31T23:00:00Z");
     const ride = plan.sessions.find((s: { date: string; session: { kind: { ride?: unknown }; status: string } }) => s.date > "2027-01-08" && s.session.kind.ride && s.session.status === "planned");
     const shuffle = await svc.call("POST", "/api/plan/ops", { token, body: op("x", { kind: "anotherLikeThis", sessionId: ride.id }, 3) });
     expect(typeof shuffle.json.applied).toBe("boolean");
-  });
+  }, 20_000);
+
+  it("answers what the planner allows on each session, and holds ops to it", async () => {
+    const svc = makeService();
+    const token = svc.token("rider");
+    const plan = (await svc.call("POST", "/api/onboarding", { token, body: { ...ONBOARDING, profile: { ...ONBOARDING.profile, hasSmartTrainer: false } } })).json.plan;
+    expect(Object.keys(plan.actions).length).toBeGreaterThan(0);
+    const outdoor = plan.sessions.find((s: { date: string; session: { kind: { ride?: { variant: string } }; status: string } }) =>
+      s.date >= "2027-01-08" && s.session.kind.ride?.variant === "outdoor" && s.session.status === "planned");
+    // Onboarding didn't say there's a smart trainer: riding indoors is refused, with the reason the plan already gave.
+    expect(plan.actions[outdoor.id].rideIndoors).toEqual({ allowed: false, reason: "Riding indoors needs a smart trainer: add yours in Settings." });
+    const indoors = await svc.call("POST", "/api/plan/ops", { token, body: op("i", { kind: "swap", sessionId: outdoor.id, option: "indoor" }) });
+    expect(indoors.json).toEqual({ applied: false, reason: "Riding indoors needs a smart trainer: add yours in Settings." });
+    for (const target of plan.actions[outdoor.id].moveTo) expect(target.day >= "2027-01-08").toBe(true);
+    // A ride's strength swap is on offer whatever the weather.
+    const strength = plan.actions[outdoor.id].strength;
+    const swapped = await svc.call("POST", "/api/plan/ops", { token, body: op("s", { kind: "swap", sessionId: outdoor.id, option: strength.option }) });
+    expect(swapped.json.applied).toBe(true);
+    expect(swapped.json.plan.sessions.find((s: { id: string }) => s.id === outdoor.id).session.kind.strength.templateID).toBe(strength.templateID);
+    expect(swapped.json.plan.actions[outdoor.id]).toBeDefined();
+  }, 20_000);
 
   it("swaps in the rider's own workout, and refuses one it doesn't know", async () => {
     const svc = makeService();

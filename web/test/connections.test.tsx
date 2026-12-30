@@ -19,7 +19,7 @@ const config = {
 const links = (connected: string[]) =>
   config.providers.map((p) => ({ id: p.id, connected: connected.includes(p.id), athleteName: connected.includes(p.id) ? "Sam" : null, connectedAt: 1 }));
 
-const emptyPlan = { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] };
+const emptyPlan = { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [], actions: {} };
 
 /** The account's delivery settings as the backend keeps them, changed by the calls that change them. */
 function deliveryRoutes(start: { autoSend?: boolean; pastRidesOffered?: string[]; calendars?: string[] } = {}) {

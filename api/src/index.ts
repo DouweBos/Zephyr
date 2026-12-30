@@ -55,6 +55,23 @@ export const PlanWeek = z.object({
 });
 export type PlanWeek = z.infer<typeof PlanWeek>;
 
+/** Whether the planner would take an action, and its reason when it wouldn't. */
+export const Allowed = z.object({ allowed: z.boolean(), reason: z.string().optional() });
+export type Allowed = z.infer<typeof Allowed>;
+
+/**
+ * What the planner allows on one planned session from today on, so clients show only what it would take: each day it
+ * could move to (the rest of its week, today on, other than its own), riding it indoors, another workout like it, and
+ * the strength session of about its load it swaps for (the `swap` op's option id), when there is one.
+ */
+export const SessionActions = z.object({
+  moveTo: z.array(Allowed.extend({ day: Day })),
+  rideIndoors: Allowed,
+  anotherLikeThis: Allowed,
+  strength: z.object({ option: z.string(), templateID: z.string(), tss: z.number() }).nullable(),
+});
+export type SessionActions = z.infer<typeof SessionActions>;
+
 export const Plan = z.object({
   revision: z.number().int().nonnegative(),
   engineVersion: z.string().nullable(),
@@ -63,13 +80,15 @@ export const Plan = z.object({
   /** The engine's whole TrainingPlan (weeks, phases, targets, nudge notes), as the apps cache and ride it. */
   plan: z.unknown(),
   sessions: z.array(PlannedSession),
+  /** By session id: what the planner allows on each planned session from today on, as of today. */
+  actions: z.record(z.string(), SessionActions),
 });
 export type Plan = z.infer<typeof Plan>;
 
 /** One rider intent; the backend applies it to its latest revision under the rider's lock. */
 export const PlanOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move"), sessionId: z.string(), to: Day }),
-  /** A swap option by its id (`indoor`, `strength-<id>`, `move-<day>`), as Today's weather card and the Edge offer them. */
+  /** A swap option by its id (`indoor`, `strength-<id>`, `move-<day>`), as Today's weather card and a session's actions offer them. */
   z.object({ kind: z.literal("swap"), sessionId: z.string(), option: z.string(), reason: z.string().max(200).optional() }),
   z.object({ kind: z.literal("undoSwap"), sessionId: z.string() }),
   z.object({ kind: z.literal("anotherLikeThis"), sessionId: z.string() }),
@@ -79,15 +98,25 @@ export const PlanOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("skip"), sessionId: z.string() }),
   z.object({ kind: z.literal("break"), reason: z.enum(["sick", "injured", "travelling"]) }),
   z.object({ kind: z.literal("endBreak") }),
-  /** The engine's TrainingBias (nudges per focus); null clears it. */
-  z.object({ kind: z.literal("shape"), bias: z.object({ nudges: z.record(z.string(), z.unknown()) }).nullable() }),
+  /**
+   * The engine's TrainingBias (nudges per focus); null clears it. `forThisBlock` ends every nudge with the current block,
+   * false keeps them until changed, and left out they keep the ends they carry.
+   */
+  z.object({
+    kind: z.literal("shape"),
+    bias: z.object({ nudges: z.record(z.string(), z.unknown()) }).nullable(),
+    forThisBlock: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("replanFromRides") }),
   /** A workout from the library or the rider's own in for a planned session. */
   z.object({ kind: z.literal("swapWorkout"), sessionId: z.string(), workoutId: z.string() }),
   z.object({ kind: z.literal("schedule"), workoutId: z.string(), day: Day }),
   z.object({ kind: z.literal("setVariant"), sessionId: z.string(), variant: z.enum(["indoor", "outdoor"]) }),
-  /** Undo: puts back weeks an earlier answer held (the engine's TrainingWeek). */
-  z.object({ kind: z.literal("restore"), weeks: z.array(z.record(z.string(), z.unknown())).min(1).max(8) }),
+  /**
+   * Undo: puts back the sessions the change that made `revision` touched, as they were before it. Refused when a later
+   * change touched them since.
+   */
+  z.object({ kind: z.literal("undo"), revision: z.number().int().positive() }),
   /** A settings change: the engine's AthleteProfile fields it sets (null clears one); the rest of this week replans. */
   z.object({ kind: z.literal("settings"), fields: z.record(z.string().min(1).max(64), z.unknown()) }),
   /** "Train my limiter" on (for the rest of this block, at the rider profile's limiter) or off. */
@@ -127,6 +156,8 @@ export const PlanOpResult = z.union([
     days: z.array(PlanDayChange).optional(),
     /** "Shape my training": each reason a plan rule (weekly load, rest days, recovery weeks) held a nudge back. */
     heldBack: z.array(z.string()).optional(),
+    /** The sentence the apps show for the op, when the planner has one (coming back from a break says how). */
+    notice: z.string().optional(),
   }),
   z.object({ applied: z.literal(false), reason: z.string() }),
 ]);

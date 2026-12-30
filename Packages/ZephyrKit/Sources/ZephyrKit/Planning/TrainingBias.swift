@@ -163,17 +163,4 @@ public struct TrainingBias: Codable, Hashable, Sendable {
     let line = parts.joined(separator: ", ")
     return first.prefix(1).uppercased() + line.dropFirst()
   }
-
-  /// The nudges a week starting on `weekStart` plans with: expired ones drop out.
-  public func active(on weekStart: Date) -> TrainingBias {
-    TrainingBias(nudges: nudges.filter { $0.value.until.map { weekStart < $0 } ?? true })
-  }
-
-  /// The first day after the four-week block `today` is in: "for this block" ends there.
-  public static func blockEnd(anchor: Date, today: Date, calendar: Calendar = .training) -> Date {
-    let weeks = max(0, calendar.days(from: calendar.startOfWeek(for: anchor), to: today) / 7)
-    let blocks = weeks / TrainingPlan.cycleLength + 1
-    return calendar.date(byAdding: .day, value: blocks * TrainingPlan.cycleLength * 7, to: calendar.startOfWeek(for: anchor))
-      ?? today
-  }
 }

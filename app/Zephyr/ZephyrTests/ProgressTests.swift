@@ -54,7 +54,7 @@ struct ProgressTests {
             for index in week.sessions.indices where week.sessions[index].date >= tomorrow { week.sessions[index].status = .skipped }
             return week
         }
-        await training.restore(skipped)
+        await app.putWeeks(skipped)
         #expect(try #require(training.fitnessForecast.last).fitness < before - 1)
     }
 

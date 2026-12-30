@@ -2,6 +2,7 @@
 import { ProgressRange, type ProgressView, type SamplePlansView, type TodayView } from "@zephyr/api";
 import {
   type Activity,
+  closestStrength,
   addedExtraMinutes,
   addedLoad,
   addedLoadMessage,
@@ -58,6 +59,9 @@ import { derive, engineContext, loadRider, type Rider } from "./state";
 import { forecastFor } from "./weather";
 
 const RECENT = 5;
+/** An hour's endurance, and a strength session of about 35 TSS, when Start has nothing planned (convention: Zephyr). */
+const UNPLANNED_RIDE = "end-60";
+const UNPLANNED_STRENGTH_TSS = 35;
 const COMING_UP = 3;
 const FOCUSES: TrainingFocus[] = ["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"];
 
@@ -128,6 +132,10 @@ export function todayView(rider: Rider, forecast: HourlyForecast[]) {
     nudgeNotes: nudgeNotesAhead(engine, state.plan),
     ongoingBreak: ongoingBreak(state.profile) ?? null,
     breakDays: breakDays(engine, state.profile, engine.now),
+    unplanned: {
+      rideTemplateId: UNPLANNED_RIDE,
+      strengthTemplateId: closestStrength(engine.lib, UNPLANNED_STRENGTH_TSS, week?.phase === "build" ? "maintenance" : "foundation")?.id ?? null,
+    },
   } satisfies TodayView;
 }
 

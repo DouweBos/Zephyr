@@ -13,7 +13,7 @@ Status: observed
 
 1. When nudges are set, a banner: "Shaped: " and the nudges in words, with Change, which opens [Shape your training](shape-training.md). (observed)
 2. Per week: "This week" or "Week of 4 Jan", phase and "week 2 of 4" in the phase color, planned TSS and hours.
-3. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest". This week's planned sessions drag onto another day, which highlights as a drop target; their context menu (and VoiceOver actions) has Move to with the days left this week.
+3. A panel with seven day rows: weekday and date, then the day's sessions as compact cards, or "Rest". This week's planned sessions drag onto another day, which highlights as a drop target; their context menu (and VoiceOver actions) has Move to with the days the plan answer allows (the backend lists them with the planner's reason for each one it refuses; observed).
 4. A footnote on how the plan rolls.
 5. Toolbar: a Plan actions menu (Send workouts, Re-plan from my rides, Ease the next days, Shape your training); on iPhone also Library.
 

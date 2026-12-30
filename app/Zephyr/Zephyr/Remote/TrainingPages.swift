@@ -174,7 +174,7 @@ enum ActiveRide {
     }
 }
 
-/// Today's ride for a strength session of similar load, and back.
+/// Today's ride for the strength session the planner offers in its place, and back.
 @MainActor
 final class SwapPage: RemotePage {
     let title = "Swap"
@@ -189,9 +189,12 @@ final class SwapPage: RemotePage {
         app?.training.todaysSessions.first { $0.swap?.kind == .strength && $0.status == .planned }
     }
 
+    /// The strength session the planner swaps today's ride for, as the plan's actions offer it.
+    private var strengthSwap: SessionActions.StrengthSwap? { ride.flatMap { app?.training.actions(for: $0)?.strength } }
+
     func buttons() -> [RemoteButton] {
         if swapped != nil { return [RemoteButton("undo", "Undo swap"), RemoteButton("strength", "Start")] }
-        return ride == nil ? [.spacer, .spacer] : [RemoteButton("swap", "To strength"), .spacer]
+        return strengthSwap == nil ? [.spacer, .spacer] : [RemoteButton("swap", "To strength"), .spacer]
     }
 
     func status() async -> String {
@@ -203,10 +206,8 @@ final class SwapPage: RemotePage {
         guard let app else { return }
         switch buttonID {
         case "swap":
-            guard let ride, let week = app.training.week(containing: ride) else { return }
-            let phase: StrengthPhase = week.phase == .base ? .foundation : .maintenance
-            guard let strength = StrengthLibrary.closest(toTSS: ride.plannedTSS, preferring: phase) else { return }
-            await app.training.swap(.strength(templateID: strength.id, tss: strength.estimatedTSS), session: ride, reason: "swapped from the Edge")
+            guard let ride, let strength = strengthSwap else { return }
+            await app.training.swap(.strength(templateID: strength.templateID, tss: strength.tss), session: ride, reason: "swapped from the Edge")
         case "undo":
             if let swapped { await app.training.revertSwap(session: swapped) }
         case "strength":

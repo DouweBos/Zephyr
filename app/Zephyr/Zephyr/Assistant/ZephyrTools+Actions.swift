@@ -34,13 +34,13 @@ extension ZephyrTools {
             }
             command = .skip(sessionID: id, reason: string(args, "reason") ?? "")
         case "shape_training":
-            let bias = try trainingBias(args, app)
+            let bias = try trainingBias(args)
             let question = bias.flatMap { ShapeTrainingModel.summary(of: $0) }.map { "Reshape your plan from today: \($0)?" }
                 ?? "Clear your nudges and return the plan to its focus?"
             if let ask = changes.confirmationNeeded(tool: name, args: args, token: string(args, "confirmation"), question: question) {
                 return MCPToolResult(text: ask)
             }
-            command = .shapeTraining(bias)
+            command = .shapeTraining(bias, forThisBlock: bias == nil ? nil : args["for_this_block"]?.boolValue == true)
         case "schedule_workout": command = .schedule(templateID: try required(args, "workout_id"), on: try day(args, "day"))
         case "open_in_zephyr":
             let text = try required(args, "link")
@@ -71,7 +71,7 @@ extension ZephyrTools {
 
 extension ZephyrTools {
     /// The nudges `shape_training` asks for, or nil to clear them.
-    func trainingBias(_ args: JSONValue, _ app: AppSession) throws -> TrainingBias? {
+    func trainingBias(_ args: JSONValue) throws -> TrainingBias? {
         if args["clear"]?.boolValue == true { return nil }
         var bias = TrainingBias()
         for nudge in args["nudges"]?.arrayValue ?? [] {
@@ -82,10 +82,6 @@ extension ZephyrTools {
             bias.setIntensity(nudge["intensity"]?.intValue ?? 0, for: focus)
         }
         guard !bias.isNeutral else { throw ToolInputError("Give at least one nudge, or clear: true.") }
-        let training = app.training
-        if args["for_this_block"]?.boolValue == true {
-            bias.setUntil(TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()))
-        }
         return bias
     }
 }

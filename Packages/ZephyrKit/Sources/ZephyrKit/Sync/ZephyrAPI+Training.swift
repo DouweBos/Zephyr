@@ -6,10 +6,61 @@ public struct ProfileAnswer: Codable, Hashable, Sendable {
   public var onboarded: Bool
 }
 
-/// The rider's plan at a revision; `plan` is nil before onboarding.
+/// The rider's plan at a revision; `plan` is nil before onboarding. `actions` is what the planner allows on each planned
+/// session from today on, by session id.
 public struct PlanAnswer: Codable, Hashable, Sendable {
   public var revision: Int
   public var plan: TrainingPlan?
+  public var actions: [String: SessionActions]?
+
+  public init(revision: Int, plan: TrainingPlan?, actions: [String: SessionActions]? = nil) {
+    self.revision = revision
+    self.plan = plan
+    self.actions = actions
+  }
+}
+
+/// Whether the planner would take an action, and why not when it wouldn't.
+public struct Allowed: Codable, Hashable, Sendable {
+  public var allowed: Bool
+  public var reason: String?
+
+  public init(allowed: Bool, reason: String? = nil) {
+    self.allowed = allowed
+    self.reason = reason
+  }
+}
+
+/// What the planner allows on one planned session, as the backend answers it with the plan; the apps only show it.
+public struct SessionActions: Codable, Hashable, Sendable {
+  public struct MoveTarget: Codable, Hashable, Sendable {
+    /// `YYYY-MM-DD`.
+    public var day: String
+    public var allowed: Bool
+    public var reason: String?
+  }
+
+  public struct StrengthSwap: Codable, Hashable, Sendable {
+    /// The `swap` op's option id.
+    public var option: String
+    public var templateID: String
+    public var tss: Double
+  }
+
+  public var moveTo: [MoveTarget]
+  public var rideIndoors: Allowed
+  public var anotherLikeThis: Allowed
+  public var strength: StrengthSwap?
+
+  public init(moveTo: [MoveTarget] = [], rideIndoors: Allowed, anotherLikeThis: Allowed, strength: StrengthSwap? = nil) {
+    self.moveTo = moveTo
+    self.rideIndoors = rideIndoors
+    self.anotherLikeThis = anotherLikeThis
+    self.strength = strength
+  }
+
+  /// The days a move would be taken, as dates.
+  public var moveDays: [Date] { moveTo.filter(\.allowed).compactMap { ISO8601.parseDay($0.day) } }
 }
 
 /// One rider intent, applied by the backend to its latest plan under the rider's lock (`POST /api/plan/ops`).
@@ -24,12 +75,14 @@ public enum PlanOp: Encodable, Hashable, Sendable {
   case skip(sessionID: String)
   case startBreak(BreakReason)
   case endBreak
-  case shape(TrainingBias?)
+  /// `forThisBlock`: true ends the nudges with the block, false keeps them until changed, nil keeps the ends they carry.
+  case shape(TrainingBias?, forThisBlock: Bool?)
   case replanFromRides
   case swapWorkout(sessionID: String, workoutID: String)
   case schedule(workoutID: String, day: Date)
   case setVariant(sessionID: String, variant: RideVariant)
-  case restore([TrainingWeek])
+  /// Puts back what the change that made `revision` touched; refused when a later change touched it too.
+  case undo(revision: Int)
   /// AthleteProfile fields by their JSON keys; `.null` clears one.
   case settings([String: JSONValue])
   case limiter(on: Bool)
@@ -59,15 +112,16 @@ public enum PlanOp: Encodable, Hashable, Sendable {
     case .skip(let id): try kind("skip"); try session(id)
     case .startBreak(let reason): try kind("break"); try c.encode(reason, forKey: Key("reason"))
     case .endBreak: try kind("endBreak")
-    case .shape(let bias):
+    case .shape(let bias, let forThisBlock):
       try kind("shape")
       if let bias { try c.encode(bias, forKey: Key("bias")) } else { try c.encodeNil(forKey: Key("bias")) }
+      try c.encodeIfPresent(forThisBlock, forKey: Key("forThisBlock"))
     case .replanFromRides: try kind("replanFromRides")
     case .swapWorkout(let id, let workout): try kind("swapWorkout"); try session(id); try c.encode(workout, forKey: Key("workoutId"))
     case .schedule(let workout, let day):
       try kind("schedule"); try c.encode(workout, forKey: Key("workoutId")); try c.encode(ISO8601.day(day), forKey: Key("day"))
     case .setVariant(let id, let variant): try kind("setVariant"); try session(id); try c.encode(variant, forKey: Key("variant"))
-    case .restore(let weeks): try kind("restore"); try c.encode(weeks, forKey: Key("weeks"))
+    case .undo(let revision): try kind("undo"); try c.encode(revision, forKey: Key("revision"))
     case .settings(let fields): try kind("settings"); try c.encode(fields, forKey: Key("fields"))
     case .limiter(let on): try kind("limiter"); try c.encode(on, forKey: Key("on"))
     }
@@ -89,6 +143,8 @@ public enum PlanOpAnswer: Decodable, Hashable, Sendable {
     public var days: [PlanDayChange]?
     /// "Shape my training": each reason a plan rule held a nudge back.
     public var heldBack: [String]?
+    /// The sentence to show for the op, when the planner has one.
+    public var notice: String?
   }
 
   private enum CodingKeys: String, CodingKey { case applied, reason }
@@ -150,20 +206,43 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
     }
   }
 
+  /// What Start offers with nothing planned today, by template id.
+  public struct Unplanned: Codable, Hashable, Sendable {
+    public var rideTemplateId: String
+    public var strengthTemplateId: String?
+
+    public init(rideTemplateId: String, strengthTemplateId: String? = nil) {
+      self.rideTemplateId = rideTemplateId
+      self.strengthTemplateId = strengthTemplateId
+    }
+  }
+
   public var date: String
   /// From the rider's load, today's check-in and the Health summaries the iPhone synced.
   public var readiness: Readiness?
   public var advice: Advice
   public var weather: [WeatherSwap]
   public var block: BlockMilestone?
+  /// The FTP everything is scaled to: the rider's own, else the estimate, else the backend's default.
+  public var ftp: Double?
+  /// Shape your training's nudges in force this week; nil with none.
+  public var activeBias: TrainingBias?
+  /// Where a plan rule limited the nudges this week or ahead, each once.
+  public var nudgeNotes: [String]?
+  public var unplanned: Unplanned?
 
   public init(date: String, readiness: Readiness? = nil, advice: Advice = Advice(), weather: [WeatherSwap] = [],
-              block: BlockMilestone? = nil) {
+              block: BlockMilestone? = nil, ftp: Double? = nil, activeBias: TrainingBias? = nil, nudgeNotes: [String]? = nil,
+              unplanned: Unplanned? = nil) {
     self.date = date
     self.readiness = readiness
     self.advice = advice
     self.weather = weather
     self.block = block
+    self.ftp = ftp
+    self.activeBias = activeBias
+    self.nudgeNotes = nudgeNotes
+    self.unplanned = unplanned
   }
 }
 

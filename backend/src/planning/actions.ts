@@ -79,7 +79,7 @@ async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number
   ];
   // Every field is written above, so the commit only adds the revision.
   const { changed } = await commit(env, { ...rider, state: { ...rider.state, profile: next.profile } }, next, "onboarding", nowMs, fields);
-  return { plan: await planAt(env, userId), changed, messages: [] };
+  return { plan: await planAt(env, userId, { ctx, state: next }), changed, messages: [] };
 }
 
 /** The morning check-in; a tired one replans when this week holds a harder-nudged session to pause. */
@@ -94,12 +94,12 @@ async function checkin(env: Env, userId: string, body: Checkin, nowMs: number): 
   const rider = await loadRider(env, userId, nowMs);
   const feeling = body.answers.feeling as Feeling | undefined;
   if (!rider.state.onboarded || feeling === undefined || body.date !== rider.ctx.cal.day(rider.ctx.now)) {
-    return { changed: [], messages: [], plan: await planAt(env, userId) };
+    return { changed: [], messages: [], plan: await planAt(env, userId, rider) };
   }
   const d = derive(rider);
   const { state, changes } = recordCheckIn(rider.ctx, rider.state, feeling, replanInputs(rider, d));
   const { changed } = await commit(env, rider, state, "checkin", nowMs);
-  return { changed, messages: changes.map((c) => c.message), plan: await planAt(env, userId) };
+  return { changed, messages: changes.map((c) => c.message), plan: await planAt(env, userId, { ctx: rider.ctx, state }) };
 }
 
 const byStart = (a: Activity, b: Activity) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0);
@@ -251,7 +251,7 @@ async function addRides(
   const rider = await loadRider(env, userId, nowMs);
   const d = derive(rider);
   const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp);
-  if (writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId), added: 0 };
+  if (writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId, rider), added: 0 };
   const extra = [
     ...removed.map((id) => tombstoneWrite(env, userId, id, nowMs)),
     ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
@@ -263,7 +263,7 @@ async function addRides(
   const ride = [...writes].sort(byStart).at(-1);
   const moment = ride && (judged || env.APNS_AUTH_KEY) ? rideMoment(rider, activities, state, ride) : undefined;
   if (moment && ride) await announce(env, rider, ride, moment);
-  const answer: ReplanAnswer = { changed, messages, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
+  const answer: ReplanAnswer = { changed, messages, plan: await planAt(env, userId, { ctx: rider.ctx, state }), added, ...(last ? { activity: last } : {}) };
   if (judged && last) {
     answer.review = sessionReview({ ...rider, state, activities }, last);
     if (moment) answer.progress = moment;
@@ -337,7 +337,7 @@ async function rate(env: Env, userId: string, id: string, rpe: number, nowMs: nu
     changeStatement(env, userId, "activity", id, nowMs),
   ];
   const { changed } = await commit(env, rider, state, "rating", nowMs, extra);
-  return { changed, messages, plan: await planAt(env, userId), activity: rescored[index] };
+  return { changed, messages, plan: await planAt(env, userId, { ctx: rider.ctx, state }), activity: rescored[index] };
 }
 
 /** Gone from the history for good, and the week replans without it. */
@@ -347,14 +347,14 @@ async function deleteActivity(env: Env, userId: string, id: string, nowMs: numbe
   const extra = [tombstoneWrite(env, userId, id, nowMs), changeStatement(env, userId, "activity", id, nowMs)];
   const { state, messages } = activities.length === rider.activities.length ? { state: rider.state, messages: [] } : replanWith(rider, activities);
   const { changed } = await commit(env, rider, state, "delete activity", nowMs, extra);
-  return { changed, messages, plan: await planAt(env, userId) };
+  return { changed, messages, plan: await planAt(env, userId, { ctx: rider.ctx, state }) };
 }
 
 /** A ride's FIT arrived after its record: its numbers are recomputed from the file. No ride yet: its upload will read it. */
 async function refit(env: Env, userId: string, id: string, nowMs: number): Promise<ReplanAnswer> {
   const rider = await loadRider(env, userId, nowMs);
   const existing = rider.activities.find((a) => a.id === id);
-  if (!existing) return { changed: [], messages: [], plan: await planAt(env, userId), added: 0 };
+  if (!existing) return { changed: [], messages: [], plan: await planAt(env, userId, rider), added: 0 };
   return addRides(env, userId, [await withStoredFIT(env, userId, existing)], "ride", nowMs, true);
 }
 
@@ -363,8 +363,9 @@ async function customWorkoutChanged(env: Env, userId: string, id: string, delete
   const rider = await loadRider(env, userId, nowMs);
   const template = rider.ctx.lib.template(id);
   const plan = deleted ? dropCustomSwaps(rider.ctx, rider.state.plan, id) : template ? rescoreCustomSwaps(rider.state.plan, template) : rider.state.plan;
-  const { changed } = await commit(env, rider, { ...rider.state, plan }, deleted ? "custom workout deleted" : "custom workout", nowMs);
-  return { changed, messages: [], plan: await planAt(env, userId) };
+  const next = { ...rider.state, plan };
+  const { changed } = await commit(env, rider, next, deleted ? "custom workout deleted" : "custom workout", nowMs);
+  return { changed, messages: [], plan: await planAt(env, userId, { ctx: rider.ctx, state: next }) };
 }
 
 export async function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {

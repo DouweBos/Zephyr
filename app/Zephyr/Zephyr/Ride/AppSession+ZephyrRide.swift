@@ -197,7 +197,7 @@ extension AppSession {
             startZephyrRide(route: route, startM: pacer == nil ? LaunchOptions.routeKm.map { $0 * 1000 } : nil, pacer: pacer)
         } else {
             let session = plannedRideThisWeek
-            let template = session?.rideTemplate ?? WorkoutLibrary.templates(in: .threshold).first
+            let template = session?.rideTemplate ?? training.todayAnswer?.unplanned.flatMap { WorkoutLibrary.template(id: $0.rideTemplateId) }
             guard let template else { return }
             await rideWorkoutNow(template: template, session: session)
         }

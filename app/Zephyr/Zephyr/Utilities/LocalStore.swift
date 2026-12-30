@@ -12,6 +12,8 @@ struct LocalSnapshot: Codable {
     var onboarded: Bool
     var plan: TrainingPlan?
     var revision: Int = 0
+    /// What the planner allows on each planned session, by id, as the plan's answer said.
+    var actions: [String: SessionActions]?
     var activities: [Activity]
     var customWorkouts: [CustomWorkout] = []
     var today: TodayAnswer?
@@ -27,7 +29,8 @@ struct LocalSnapshot: Codable {
     /// Zephyr Ride's calendar by local day (`YYYY-MM-DD`), today's and tomorrow's as the server last answered.
     var events: [String: EventsAnswer]?
 
-    init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, revision: Int = 0, activities: [Activity],
+    init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, revision: Int = 0, actions: [String: SessionActions]? = nil,
+         activities: [Activity],
          customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = [],
          progress: ProgressAnswer? = nil, progression: Progression? = nil, changesCursor: Int? = nil,
          events: [String: EventsAnswer]? = nil) {
@@ -35,6 +38,7 @@ struct LocalSnapshot: Codable {
         self.onboarded = onboarded
         self.plan = plan
         self.revision = revision
+        self.actions = actions
         self.activities = activities
         self.customWorkouts = customWorkouts
         self.today = today

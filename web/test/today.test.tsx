@@ -11,7 +11,7 @@ import { todayView, useFixtureCatalog } from "./fixtures";
 beforeEach(() => {
   useFixtureCatalog();
   useToday.setState({ data: null, error: null, loading: false });
-  usePlan.setState({ plan: { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] }, busy: null });
+  usePlan.setState({ plan: { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [], actions: {} }, busy: null });
   useProfile.setState({ profile: { fields: {}, profile: {}, onboarded: false } });
   useToast.setState({ toast: null });
 });
@@ -51,7 +51,7 @@ describe("Today", () => {
     usePlan.setState({ plan: null });
     const calls = mockApi({
       "GET /api/today": todayView(),
-      "GET /api/plan": { revision: 7, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] },
+      "GET /api/plan": { revision: 7, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [], actions: {} },
       "POST /api/plan/ops": { applied: false, reason: "No." },
     });
     render(<Today />);

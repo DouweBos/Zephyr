@@ -115,6 +115,7 @@ function Week({ start, phase, weekInCycle, sessions }: { start: string; phase: s
 
 function Day({ day, sessions, draggable }: { day: string; sessions: PlanSession[]; draggable: boolean }) {
   const { run, busy } = usePlan();
+  const actions = usePlan((s) => s.plan?.actions);
   const library = useCatalog((s) => s.library);
   const [over, setOver] = useState(false);
   const isToday = day === today();
@@ -124,7 +125,7 @@ function Day({ day, sessions, draggable }: { day: string; sessions: PlanSession[
     setOver(false);
     const id = e.dataTransfer.getData("text/zephyr-session");
     const from = e.dataTransfer.getData("text/zephyr-day");
-    if (id && from !== day && moveTargets(from).includes(day)) void run({ kind: "move", sessionId: id, to: day });
+    if (id && from !== day && moveTargets(actions?.[id]).includes(day)) void run({ kind: "move", sessionId: id, to: day });
   };
   return (
     <div
@@ -142,7 +143,7 @@ function Day({ day, sessions, draggable }: { day: string; sessions: PlanSession[
         {sessions.map(({ id, session }) => {
           const info = sessionInfo(library, session);
           const planned = session.status === "planned";
-          const groups = sessionMenu({ id, day, planned, shuffle: info.isRide && info.template?.test === undefined, run: (op) => void run(op) });
+          const groups = sessionMenu({ id, planned, actions: actions?.[id], run: (op) => void run(op) });
           return (
             <div
               key={id}
