@@ -186,15 +186,29 @@ pub fn build(key: TileKey, w: &World) -> TileGeometry {
     }
     let ditches = crate::water::ditches(key, w);
     tile.water.append(&ditches, &crate::simd::M4::IDENTITY);
-    tile.scenery = w.level.as_ref().and_then(|l| l.scenery(key)).unwrap_or_else(|| scenery(key, w));
+    tile.scenery = w.level.as_ref().and_then(|l| l.scenery(key, w)).unwrap_or_else(|| scenery(key, w));
     tile
 }
 
-/// Everything the generator places in a tile.
+/// Everything the generator places in a tile: `placed`, then a near tile's clutter scattered from the cover classes.
 pub fn scenery(key: TileKey, w: &World) -> TileScenery {
+    let mut out = placed(key, w);
+    clutter(key, w, &crate::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size()), &mut out);
+    out
+}
+
+/// A near tile's clutter from the cover classes and heights `ground` holds; nothing in a far tile.
+pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out: &mut TileScenery) {
+    if key.level <= 1 {
+        crate::place::scenery::clutter(key, w, ground, out);
+    }
+}
+
+/// What the generator places in a tile that a baked level keeps as instances: everything but the clutter.
+pub fn placed(key: TileKey, w: &World) -> TileScenery {
     let mut out;
     if key.level == 0 || (key.level == 1 && key.is_near()) {
-        out = crate::place::scenery::scatter(key, w);
+        out = crate::place::scenery::placed(key, w);
     } else {
         out = crate::place::town::far_scatter(key, w);
         crate::place::climb::summit_stations(key, w, &mut out);

@@ -1,5 +1,7 @@
 //! `instances/<x>_<y>.jsonl`: every placed model whose position falls in the tile, one JSON object per line, in a
-//! stable order (baked ones by the tile that made them and their place in its list, then the rest by id).
+//! stable order (baked ones by the tile that made them and their place in its list, then the rest by id). A baked
+//! line leaves out what follows from it: its id and source, and its tile when it stands in the tile that placed it
+//! (`"n"`, its place in that tile's list, stands for the tile then).
 
 use serde::{Deserialize, Serialize};
 
@@ -83,6 +85,114 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// The engine's tile sizes by level, metres: a baked line's tile is one of these.
+pub const ENGINE_TILE_M: [f64; 4] = [256.0, 256.0, 1024.0, 4096.0];
+
+/// A line of the file: an instance less what follows from the rest of it.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Line {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    model: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    variant: u8,
+    at: [f32; 3],
+    #[serde(default)]
+    yaw: f32,
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    scale: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    basis: Option<[f32; 9]>,
+    #[serde(default = "near_levels", skip_serializing_if = "is_near")]
+    levels: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mid_height: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tile: Option<[i64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    n: Option<i64>,
+}
+
+/// The engine tile standing at `at` at the lowest of `levels`, and a baked id's prefix for it.
+fn home(at: &[f32; 3], levels: &[u8]) -> (u8, i64, i64) {
+    let lowest = levels.iter().copied().min().unwrap_or(0);
+    let size = ENGINE_TILE_M[(lowest as usize).min(3)];
+    (lowest, (at[0] as f64 / size).floor() as i64, (at[1] as f64 / size).floor() as i64)
+}
+
+fn baked_id(levels: &[u8], tile: [i64; 3]) -> String {
+    format!("b{}.{}.{}.{}", levels.iter().copied().min().unwrap_or(0), tile[0], tile[1], tile[2])
+}
+
+impl Line {
+    fn of(i: &Instance) -> Line {
+        let (mut id, mut source, mut tile, mut n) = (Some(i.id.clone()), Some(i.source.clone()), i.tile, None);
+        if let Some(t) = i.tile {
+            let (_, x, y) = home(&i.at, &i.levels);
+            if i.source == Source::Bake.name() {
+                source = None;
+                if i.id == baked_id(&i.levels, t) {
+                    id = None;
+                }
+            }
+            if (x, y) == (t[0], t[1]) {
+                (tile, n) = (None, Some(t[2]));
+            }
+        }
+        Line {
+            id,
+            model: i.model.clone(),
+            variant: i.variant,
+            at: i.at,
+            yaw: i.yaw,
+            scale: i.scale,
+            basis: i.basis,
+            levels: i.levels.clone(),
+            mid_height: i.mid_height,
+            source,
+            locked: i.locked,
+            tile,
+            n,
+        }
+    }
+
+    fn instance(self) -> Result<Instance, String> {
+        let tile = match (self.tile, self.n) {
+            (Some(t), _) => Some(t),
+            (None, Some(n)) => {
+                let (_, x, y) = home(&self.at, &self.levels);
+                Some([x, y, n])
+            }
+            (None, None) => None,
+        };
+        let source = self.source.unwrap_or_else(|| if tile.is_some() { Source::Bake } else { Source::Hand }.name());
+        let id = match (self.id, tile) {
+            (Some(id), _) => id,
+            (None, Some(t)) => baked_id(&self.levels, t),
+            (None, None) => return Err("a line with no id".into()),
+        };
+        Ok(Instance {
+            id,
+            model: self.model,
+            variant: self.variant,
+            at: self.at,
+            yaw: self.yaw,
+            scale: self.scale,
+            basis: self.basis,
+            levels: self.levels,
+            mid_height: self.mid_height,
+            source,
+            locked: self.locked,
+            tile,
+        })
+    }
+}
+
 impl Instance {
     /// A model placed by hand, drawn near the rider.
     pub fn hand(id: impl Into<String>, model: impl Into<String>, variant: u8, at: [f32; 3], yaw: f32, scale: f32) -> Self {
@@ -156,7 +266,12 @@ impl InstanceTile {
             .lines()
             .enumerate()
             .filter(|(_, l)| !l.trim().is_empty())
-            .map(|(k, l)| serde_json::from_str(l).map_err(|e| format!("instances/{}.jsonl:{}: {e}", crate::tile_name(x, y), k + 1)))
+            .map(|(k, l)| {
+                serde_json::from_str::<Line>(l)
+                    .map_err(|e| e.to_string())
+                    .and_then(Line::instance)
+                    .map_err(|e| format!("instances/{}.jsonl:{}: {e}", crate::tile_name(x, y), k + 1))
+            })
             .collect::<Result<Vec<Instance>, _>>()?;
         Ok(Self { x, y, instances })
     }
@@ -165,9 +280,9 @@ impl InstanceTile {
     pub fn to_text(&self) -> String {
         let mut sorted: Vec<&Instance> = self.instances.iter().collect();
         sorted.sort_by(|a, b| a.order().cmp(&b.order()));
-        let mut out = String::with_capacity(sorted.len() * 160);
+        let mut out = String::with_capacity(sorted.len() * 110);
         for i in sorted {
-            out.push_str(&serde_json::to_string(i).expect("instance serialises"));
+            out.push_str(&serde_json::to_string(&Line::of(i)).expect("instance serialises"));
             out.push('\n');
         }
         out

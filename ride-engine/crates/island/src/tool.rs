@@ -207,7 +207,7 @@ impl Tool {
                     Ok(Output { json, png: Some(png), is_error: false })
                 }
                 "diff" => Ok(Output::new(Json::object(vec![("diff", Json::str(self.diff()?))]))),
-                "instances" | "instance-at" | "show-instance" | "junction-piece" => {
+                "instances" | "instance-at" | "show-instance" | "junction-piece" | "cover-at" => {
                     let w = self.world()?;
                     let out = self.instances.query(&command.name, &args.to_serde(), &w)?;
                     Ok(Output::new(Json::parse(&out.to_string())?))

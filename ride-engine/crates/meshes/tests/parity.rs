@@ -12,6 +12,13 @@ use zwl::{Mesh, Message};
 
 /// Metres (and unit normals, uvs): libm and FMA rounding aside, the port follows Swift expression by expression.
 const TOLERANCE: f32 = 1e-3;
+/// The ground's heights are whole 1/64 m since the island level (spec `island-level.md`), Swift's weren't rounded: up
+/// to half of one off, and its normals by the slope that makes over a cell.
+const HEIGHT_TOLERANCE: f32 = 1.0 / 128.0 + 1e-3;
+const NORMAL_TOLERANCE: f32 = 0.02;
+/// Cover packed in the uvs steps where a rounded height crosses a threshold (a climb island's snow line): this share
+/// of a tile's uvs may.
+const UV_STEPS: f64 = 0.01;
 
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -75,6 +82,26 @@ impl Floats {
     fn describe(&self) -> String {
         format!("{}/{} floats exact, worst {:e}", self.exact, self.count, self.worst)
     }
+}
+
+/// The ground: structure exact, heights within `HEIGHT_TOLERANCE`, normals `NORMAL_TOLERANCE`, and all but `UV_STEPS`
+/// of the uvs within `TOLERANCE`. Tallied as `TOLERANCE`'s floats when it holds.
+fn ground(ours: &Mesh, theirs: &Mesh) -> Result<Floats, String> {
+    let mut f = Floats::default();
+    mesh(&Mesh { positions: vec![], normals: vec![], uvs: vec![], ..ours.clone() }, &Mesh { positions: vec![], normals: vec![], uvs: vec![], ..theirs.clone() }, &mut f)
+        .and(if ours.positions.len() == theirs.positions.len() { Ok(()) } else { Err(format!("{} vertices, swift {}", ours.positions.len(), theirs.positions.len())) })?;
+    let worst = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+    let (h, n) = (worst(&flat3(&ours.positions), &flat3(&theirs.positions)), worst(&flat3(&ours.normals), &flat3(&theirs.normals)));
+    let uvs = |m: &Mesh| m.uvs.iter().flatten().copied().collect::<Vec<_>>();
+    let (ua, ub) = (uvs(ours), uvs(theirs));
+    let stepped = ua.iter().zip(&ub).filter(|(x, y)| (*x - *y).abs() > TOLERANCE).count();
+    if h > HEIGHT_TOLERANCE || n > NORMAL_TOLERANCE || stepped as f64 > ua.len() as f64 * UV_STEPS {
+        return Err(format!("heights {h:e}, normals {n:e} off, {stepped}/{} uvs stepped", ua.len()));
+    }
+    let (pa, pb) = ([flat3(&ours.positions), flat3(&ours.normals)].concat(), [flat3(&theirs.positions), flat3(&theirs.normals)].concat());
+    f.count += pa.len() + ua.len();
+    f.exact += pa.iter().zip(&pb).filter(|(x, y)| x.to_bits() == y.to_bits()).count() + ua.len() - stepped;
+    Ok(f)
 }
 
 fn flat3(v: &[[f32; 3]]) -> Vec<f32> {
@@ -237,9 +264,47 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
         .collect()
 }
 
+/// The regions' placements grow from the cover classes since the island level (spec `island-level.md`): ours are left
+/// out by recomputing them, and Swift's of the kinds they place where none of ours stands. What's left must match
+/// as before; the regions' own are checked to grow about as much as Swift's (each kind within a quarter).
+fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::Instance], report: &mut Report, name: &str) -> (Vec<zwl::Instance>, Vec<zwl::Instance>) {
+    use meshes::place::region::{regions, Want};
+    use meshes::scenery::TileScenery;
+    const KINDS: [u8; 6] = [0, 1, 4, 34, 35, 36];
+    let w = world();
+    let mut grown = TileScenery::default();
+    if key.level <= 1 {
+        let ground = meshes::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size());
+        regions(key, w, &ground, Want::Instances, &mut grown);
+        regions(key, w, &ground, Want::Clutter, &mut grown);
+    }
+    let at = |t: &zwl::Transform| (t.origin[0], t.origin[2]);
+    let theirs_region = |i: &&zwl::Instance| KINDS.contains(&i.kind);
+    let from_regions = |i: &zwl::Instance| {
+        grown.instances.iter().any(|g| g.kind as u8 == i.kind && g.variant == i.variant && (g.transform.cols[3].x, g.transform.cols[3].z) == at(&i.transform))
+    };
+    let kept: Vec<zwl::Instance> = ours.iter().filter(|i| !from_regions(i)).cloned().collect();
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    let matched = |i: &zwl::Instance| kept.iter().any(|k| k.kind == i.kind && k.variant == i.variant && near(at(&k.transform), at(&i.transform)));
+    let (theirs_kept, theirs_grown): (Vec<zwl::Instance>, Vec<zwl::Instance>) = theirs.iter().cloned().partition(|i| !theirs_region(&i) || matched(i));
+    for kind in KINDS {
+        let (a, b) = (grown.instances.iter().filter(|g| g.kind as u8 == kind).count(), theirs_grown.iter().filter(|i| i.kind == kind).count());
+        if a.max(b) >= 20 {
+            let line = format!("tile {name} region kind {kind}: grew {a}, swift {b}");
+            if (a as f64 - b as f64).abs() > b as f64 * 0.25 {
+                report.failures.push(line.clone());
+            }
+            report.lines.push(line);
+        }
+    }
+    (kept, theirs_kept)
+}
+
 /// Fans and flags stand on whatever's drawn under them: their height may follow the road's pieces by this much.
 const ON_THE_ROAD: [u8; 2] = [37, 41];
 const FEET_TOLERANCE: f32 = 0.2;
+const SCATTERED: [u8; 5] = [0, 1, 2, 3, 4];
+const SCATTERED_TOLERANCE: f32 = 0.25;
 
 fn transform_floats(t: &zwl::Transform) -> Vec<f32> {
     t.basis.iter().flatten().copied().chain(t.origin).collect()
@@ -263,12 +328,11 @@ fn tiles_match_swift() {
         let Message::Tile(a) = decode(3, &mine[5..]) else { unreachable!() };
         let same = mine[5..] == payload[..];
         // Road meshes diverge by design since junctions and road changes became pieces (spec `island-level.md`).
-        for (part, ma, mb) in [("terrain", &a.terrain, &b.terrain), ("water", &a.water, &b.water)] {
-            let mut f = Floats::default();
-            let outcome = mesh(ma, mb, &mut f).map(|_| f);
-            report.result(format!("tile {name} {part}"), same, outcome);
-        }
-        let (ours, theirs) = (without_sea_life(&a.instances), without_sea_life(&b.instances));
+        report.result(format!("tile {name} terrain"), same, ground(&a.terrain, &b.terrain));
+        let mut f = Floats::default();
+        let outcome = mesh(&a.water, &b.water, &mut f).map(|_| f);
+        report.result(format!("tile {name} water"), same, outcome);
+        let (ours, theirs) = without_regions(key, &without_sea_life(&a.instances), &without_sea_life(&b.instances), &mut report, &name);
         let (ka, kb) = (by_kind(&ours), by_kind(&theirs));
         let kinds: std::collections::BTreeSet<u8> = ka.keys().chain(kb.keys()).copied().collect();
         for kind in kinds {
@@ -283,13 +347,16 @@ fn tiles_match_swift() {
                 for (x, y) in ia.iter().zip(&ib) {
                     let (mut tx, mut ty) = (transform_floats(&x.transform), transform_floats(&y.transform));
                     // Spectators stand on the drawn road, which pieces reshape at junctions and road changes.
-                    if ON_THE_ROAD.contains(&kind) {
+                    // Level 1 stands the scattered trees, shrubs and rocks on level 0's drawn ground since the island
+                    // level, so a baked one has one height for both.
+                    if ON_THE_ROAD.contains(&kind) || (key.level == 1 && SCATTERED.contains(&kind)) {
                         worst_feet = worst_feet.max((tx[10] - ty[10]).abs());
                         (tx[10], ty[10]) = (0.0, 0.0);
                     }
                     f.add(&tx, &ty);
                 }
-                if worst_feet > FEET_TOLERANCE { Err(format!("feet {worst_feet} m off swift's")) } else { Ok(f) }
+                let feet = if ON_THE_ROAD.contains(&kind) { FEET_TOLERANCE } else { SCATTERED_TOLERANCE };
+                if worst_feet > feet { Err(format!("feet {worst_feet} m off swift's")) } else { Ok(f) }
             };
             report.result(format!("tile {name} kind {kind}"), same, outcome);
         }

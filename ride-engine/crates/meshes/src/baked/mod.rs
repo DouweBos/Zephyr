@@ -9,6 +9,9 @@ use crate::scenery::{SceneryInstance, TileScenery};
 use crate::tiles::TileKey;
 use level::dir::{cover_path, instances_path, terrain_path};
 use level::{CoverTile, InstanceTile, LevelStore, Manifest, TerrainTile, TileClass, N, TILE_M};
+use crate::clutter::DesignGround;
+use crate::World;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +24,12 @@ pub struct Ground {
     pub terrain: TerrainTile,
     pub cover: CoverTile,
 }
+
+/// A level tile's ground as read; None when its files are missing.
+type LoadedGround = Arc<Option<Ground>>;
+
+/// A level tile and its instances file, as read.
+type PlacedFile = ((i64, i64), Arc<Placed>);
 
 /// One file's instances, indexed by the engine tile that placed them.
 struct Placed {
@@ -152,8 +161,10 @@ impl Baked {
     /// The level tiles a file lookup for `key` reads: its own, and one round it for placements that spill over.
     pub fn files_for(&self, key: TileKey) -> Vec<String> {
         let mut out = vec![];
-        for y in span(key.min_y(), key.size()) {
-            for x in span(key.min_x(), key.size()) {
+        // A near tile's clutter reads the ground a few metres past its edges.
+        let margin = if key.level <= 1 { 16.0 } else { 0.0 };
+        for y in span(key.min_y() - margin, key.size() + 2.0 * margin) {
+            for x in span(key.min_x() - margin, key.size() + 2.0 * margin) {
                 if self.class(x, y) == TileClass::Level {
                     out.push(terrain_path(x, y));
                     out.push(cover_path(x, y));
@@ -217,22 +228,24 @@ impl Baked {
         })
     }
 
-    /// The placements of an engine tile the level covers: the baked ones in the order their tile made them, then
-    /// the rest standing in it, by id. None where the level doesn't cover the tile.
-    pub fn scenery(&self, key: TileKey) -> Option<TileScenery> {
-        let placed = self.placements(key)?;
+    /// The placements of an engine tile the level covers: the baked ones in the order their tile made them, then a
+    /// near tile's clutter scattered from the cover, then the rest standing in it, by id. None where the level
+    /// doesn't cover the tile.
+    pub fn scenery(&self, key: TileKey, w: &World) -> Option<TileScenery> {
+        let placed = self.placements(key, w)?;
         Some(TileScenery { instances: placed.into_iter().map(|p| p.scenery).collect() })
     }
 
     /// `scenery` with each placement's level instance: its id and the level tile whose file holds it, for an editor
-    /// to pick and edit it.
-    pub fn placements(&self, key: TileKey) -> Option<Vec<Placement>> {
+    /// to pick and edit it. Scattered clutter reads `s<level>.<x>.<y>.<n>`, `scatter` its source, and its file the one
+    /// it stands in.
+    pub fn placements(&self, key: TileKey, w: &World) -> Option<Vec<Placement>> {
         if !self.covers(key) {
             return None;
         }
         let mut baked: Vec<(i64, Placement)> = vec![];
         let mut hand: Vec<Placement> = vec![];
-        let files: Vec<((i64, i64), Arc<Placed>)> = span(key.min_y() - TILE_M, key.size() + 2.0 * TILE_M)
+        let files: Vec<PlacedFile> = span(key.min_y() - TILE_M, key.size() + 2.0 * TILE_M)
             .flat_map(|y| span(key.min_x() - TILE_M, key.size() + 2.0 * TILE_M).map(move |x| (x, y)))
             .map(|t| (t, self.load_placed(t.0, t.1)))
             .collect();
@@ -252,7 +265,48 @@ impl Baked {
         }
         baked.sort_by_key(|(n, _)| *n);
         hand.sort_by(|a, b| a.id.cmp(&b.id));
-        Some(baked.into_iter().map(|(_, p)| p).chain(hand).collect())
+        let scattered = self.scattered(key, w, &files);
+        Some(baked.into_iter().map(|(_, p)| p).chain(scattered).chain(hand).collect())
+    }
+
+    /// A near tile's clutter from the level's cover, less what the author's models win: a hand-placed or brushed
+    /// model's footprint, and the spot of a removed, moved or locked piece of clutter (its line, same model, 25 cm).
+    fn scattered(&self, key: TileKey, w: &World, files: &[PlacedFile]) -> Vec<Placement> {
+        if key.level > 1 {
+            return vec![];
+        }
+        let mut out = TileScenery::default();
+        crate::tiles::clutter(key, w, &LevelGround::new(self, w, key), &mut out);
+        let (mut standing, mut footprints) = (vec![], vec![]);
+        for (_, p) in files {
+            for i in &p.instances {
+                if i.locked || i.levels.is_empty() {
+                    standing.push((i.model.as_str(), i.at[0], i.at[1]));
+                }
+                let authored = i.tile.is_none() && i.source != "scatter" && i.levels.iter().any(|&l| l <= 1);
+                if let (true, Some(kind)) = (authored, encode::kind_named(&i.model)) {
+                    footprints.push((i.at[0] as f64, i.at[1] as f64, crate::clutter::footprint_m(kind) * i.scale as f64));
+                }
+            }
+        }
+        out.instances
+            .into_iter()
+            .enumerate()
+            .filter_map(|(n, s)| {
+                let o = s.transform.cols[3];
+                let (x, y) = (o.x, -o.z);
+                let model = encode::kind_name(s.kind);
+                if standing.iter().any(|&(m, sx, sy)| m == model && (sx - x).abs() < 0.25 && (sy - y).abs() < 0.25) {
+                    return None;
+                }
+                let reach = crate::clutter::footprint_m(s.kind);
+                if footprints.iter().any(|&(fx, fy, r)| (fx - x as f64).hypot(fy - y as f64) < r + reach) {
+                    return None;
+                }
+                let id = format!("s{}.{}.{}.{n}", key.level, key.x, key.y);
+                Some(Placement { id, file: level::tile_of(x as f64, y as f64), scenery: s, source: "scatter".into(), locked: false })
+            })
+            .collect()
     }
 
     /// The junctions whose piece type the author named, from `roads.json`'s `pieces.junctions`.
@@ -275,6 +329,49 @@ pub fn named_kinds(pieces: &serde_json::Value) -> HashMap<String, crate::pieces:
     list.iter()
         .filter_map(|j| Some((j["junction"].as_str()?.to_string(), serde_json::from_value(j["kind"].clone()).ok()?)))
         .collect()
+}
+
+/// The level's 4 m grid for scattering clutter round one engine tile: its own tiles' heights and classes, the open
+/// sea's floor, and the generator's where the level doesn't hold the ground (a climb island's tiles).
+pub struct LevelGround<'a> {
+    baked: &'a Baked,
+    w: &'a World,
+    key: TileKey,
+    seabed: i32,
+    tiles: RefCell<HashMap<(i64, i64), LoadedGround>>,
+    design: OnceCell<DesignGround<'a>>,
+}
+
+impl<'a> LevelGround<'a> {
+    pub fn new(baked: &'a Baked, w: &'a World, key: TileKey) -> Self {
+        let seabed = level::height_units(level::quantize_height(baked.manifest.seabed));
+        Self { baked, w, key, seabed, tiles: RefCell::new(HashMap::new()), design: OnceCell::new() }
+    }
+
+    fn design(&self) -> &DesignGround<'a> {
+        self.design.get_or_init(|| DesignGround::new(self.w, self.key.min_x(), self.key.min_y(), self.key.size()))
+    }
+}
+
+impl crate::clutter::Ground for LevelGround<'_> {
+    fn point(&self, gx: i64, gy: i64) -> (i32, u8) {
+        let n = N as i64;
+        let t = (gx.div_euclid(n), gy.div_euclid(n));
+        match self.baked.class(t.0, t.1) {
+            TileClass::Sea => (self.seabed, level::Class::Sea as u8),
+            TileClass::Generated => self.design().point(gx, gy),
+            TileClass::Level => {
+                let g = self.tiles.borrow_mut().entry(t).or_insert_with(|| self.baked.load_ground(t.0, t.1)).clone();
+                match g.as_ref() {
+                    Some(g) => {
+                        let (i, j) = (gx.rem_euclid(n) as usize, gy.rem_euclid(n) as usize);
+                        (g.terrain.height(i, j), g.cover.class(i, j))
+                    }
+                    None => self.design().point(gx, gy),
+                }
+            }
+        }
+    }
 }
 
 /// A placement drawn from the level, with the instance it comes from.

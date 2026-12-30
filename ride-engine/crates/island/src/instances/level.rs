@@ -20,9 +20,46 @@ pub fn covered(w: &World, tile: (i64, i64)) -> bool {
     w.level.as_ref().is_some_and(|l| l.covers(TileKey::new(1, tile.0, tile.1)))
 }
 
-/// Level ids: baked `b<level>.<x>.<y>.<n>`, hand-placed `h.<x>.<y>.<n>` after the file they were placed in.
+/// Level ids: baked `b<level>.<x>.<y>.<n>`, scattered clutter `s<level>.<x>.<y>.<n>`, hand-placed `h.<x>.<y>.<n>`
+/// after the file they were placed in.
 pub fn is_level_id(id: &str) -> bool {
-    id.starts_with("h.") || (id.starts_with('b') && id[1..].starts_with(|c: char| c.is_ascii_digit()) && id.contains('.'))
+    id.starts_with("h.") || ((id.starts_with('b') || id.starts_with('s')) && id[1..].starts_with(|c: char| c.is_ascii_digit()) && id.contains('.'))
+}
+
+/// A scattered piece of clutter's engine tile, from its id.
+fn scattered_tile(id: &str) -> Option<(usize, i64, i64)> {
+    let parts: Vec<&str> = id.strip_prefix('s')?.split('.').collect();
+    Some((parts.first()?.parse().ok()?, parts.get(1)?.parse().ok()?, parts.get(2)?.parse().ok()?))
+}
+
+/// A scattered piece of clutter by id, as its tile scatters it now.
+pub fn find_scattered(w: &World, id: &str) -> Option<Placed> {
+    let (level, x, y) = scattered_tile(id)?;
+    let l = w.level.as_ref()?;
+    let pl = l.placements(TileKey::new(level, x, y), w)?.into_iter().find(|p| p.id == id)?;
+    let o = pl.scenery.transform.cols[3];
+    let mut p = generated(pl.id, &pl.scenery, ground(w, o.x as f64, -o.z as f64));
+    p.source = pl.source;
+    p.home = Some(Home { file: pl.file, drawn: (x, y) });
+    Some(p)
+}
+
+/// The line that keeps a scattered piece of clutter's spot: drawn where it stands, so the scatter leaves it be.
+fn scatter_line(p: &Placed, w: &World) -> Instance {
+    let at = [p.x as f32, p.y as f32, (ground(w, p.x, p.y) + p.lift) as f32];
+    let mut i = Instance::hand(p.id.clone(), KIND_NAMES[p.kind as usize], p.variant, at, p.yaw as f32, p.scale as f32);
+    if let Some(s) = p.shape {
+        let m = Mat3::from_rotation_y(p.yaw as f32) * Mat3::from_diagonal(Vec3::splat(p.scale as f32)) * Mat3::from_cols_array(&s);
+        i.basis = Some(m.to_cols_array());
+    }
+    i.source = "scatter".into();
+    i
+}
+
+/// Whether `old` is scattered clutter with no line of its own in the files yet.
+fn loose(b: &mut Batch, old: &Placed) -> R<bool> {
+    let Some(home) = old.home else { return Ok(false) };
+    Ok(old.source == "scatter" && b.tile(home.file)?.get(&old.id).is_none())
 }
 
 /// The level file an id points at: a baked one's engine tile, a hand-placed one's first file.
@@ -32,7 +69,8 @@ fn hint(id: &str) -> Option<(i64, i64)> {
     if parts.first() == Some(&"h") {
         return Some((num(1)?, num(2)?));
     }
-    let level: usize = parts.first()?.strip_prefix('b')?.parse().ok()?;
+    let first = parts.first()?;
+    let level: usize = first.strip_prefix('b').or_else(|| first.strip_prefix('s'))?.parse().ok()?;
     let size = *meshes::tiles::SIZES.get(level)?;
     Some(level::tile_of((num(1)? as f64 + 0.5) * size, (num(2)? as f64 + 0.5) * size))
 }
@@ -73,7 +111,7 @@ pub fn in_tile(w: &World, tile: (i64, i64)) -> Vec<Placed> {
     let mut seen = BTreeSet::new();
     let mut out = vec![];
     for level in [0, 1] {
-        for pl in l.placements(TileKey::new(level, tile.0, tile.1)).unwrap_or_default() {
+        for pl in l.placements(TileKey::new(level, tile.0, tile.1), w).unwrap_or_default() {
             if !editable(pl.scenery.kind as u8) || !seen.insert(pl.id.clone()) {
                 continue;
             }
@@ -81,7 +119,7 @@ pub fn in_tile(w: &World, tile: (i64, i64)) -> Vec<Placed> {
             let mut p = generated(pl.id, &pl.scenery, ground(w, o.x as f64, -o.z as f64));
             p.source = pl.source;
             p.locked = pl.locked;
-            let drawn = if p.source == "bake" { tile } else { tile_of(p.x, p.y) };
+            let drawn = if p.source == "bake" || p.source == "scatter" { tile } else { tile_of(p.x, p.y) };
             p.home = Some(Home { file: pl.file, drawn });
             out.push(p);
         }
@@ -258,9 +296,19 @@ fn handed(i: &Instance, id: String) -> Instance {
 /// comes back under its new hand-placed id).
 pub fn update(b: &mut Batch, w: &World, old: &Placed, p: &Placed) -> R<Placed> {
     let home = old.home.ok_or("not a level model")?;
+    if loose(b, old)? {
+        // Its spot is kept by a retired line, as a baked model's is; it comes back as the author's.
+        let line = scatter_line(old, w);
+        b.put(Instance { levels: vec![], locked: true, ..line.clone() })?;
+        let id = b.next_id(p.x, p.y)?;
+        let mut inst = handed(&line, id.clone());
+        pose(&mut inst, old, p, w);
+        b.put(inst.clone())?;
+        return placed(&inst, inst.level_tile(), w).ok_or_else(|| format!("{id} can't be drawn"));
+    }
     let mut inst = b.get(home.file, &old.id)?;
     let twins = b.far_twins(old.kind, old.x, old.y)?;
-    let id = if inst.source == "bake" {
+    let id = if inst.source == "bake" || inst.source == "scatter" {
         b.retire(home.file, &old.id)?;
         let id = b.next_id(p.x, p.y)?;
         inst = handed(&inst, id.clone());
@@ -287,17 +335,32 @@ pub fn update(b: &mut Batch, w: &World, old: &Placed, p: &Placed) -> R<Placed> {
 /// Locks or unlocks a model where it stands.
 pub fn lock(b: &mut Batch, w: &World, old: &Placed, locked: bool) -> R<Placed> {
     let home = old.home.ok_or("not a level model")?;
+    if old.source == "scatter" {
+        // Locked, its line stands in for the scatter there; unlocked, the line goes and the scatter grows it again.
+        let line = Instance { locked: true, ..scatter_line(old, w) };
+        if loose(b, old)? {
+            if locked {
+                b.put(line.clone())?;
+            }
+        } else if !locked {
+            b.take(home.file, &old.id)?;
+        }
+        return Ok(Placed { locked, ..old.clone() });
+    }
     b.tile(home.file)?.lock(&old.id, locked);
     placed(&b.get(home.file, &old.id)?, home.file, w).ok_or_else(|| format!("{} can't be drawn", old.id))
 }
 
 /// Removes a model and its far twins: hand-placed ones' lines go, baked ones are retired.
-pub fn remove(b: &mut Batch, old: &Placed) -> R<()> {
+pub fn remove(b: &mut Batch, w: &World, old: &Placed) -> R<()> {
     let home = old.home.ok_or("not a level model")?;
+    if loose(b, old)? {
+        return b.put(Instance { levels: vec![], locked: true, ..scatter_line(old, w) });
+    }
     let mut gone = vec![(home.file, b.get(home.file, &old.id)?)];
     gone.extend(b.far_twins(old.kind, old.x, old.y)?);
     for (f, i) in gone {
-        if i.source == "bake" { b.retire(f, &i.id)? } else { b.take(f, &i.id).map(|_| ())? }
+        if i.source == "bake" || i.source == "scatter" { b.retire(f, &i.id)? } else { b.take(f, &i.id).map(|_| ())? }
     }
     Ok(())
 }

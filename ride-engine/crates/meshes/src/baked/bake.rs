@@ -160,10 +160,14 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
     let polder = |px: f64, py: f64| level::polder_units(w.map.land.biome(world::design::Biome::Polder, px, py));
     let mut terrain = TerrainTile::flat(x, y, 0);
     let mut cover = CoverTile::empty(x, y);
+    let classes = crate::clutter::Classifier::new(w, min_x, min_y, TILE_M);
+    let n = N as i64;
     for j in 0..N {
         for i in 0..N {
             let (px, py) = at(2 * i as i64, 2 * j as i64);
-            terrain.set_height(i, j, units(px, py));
+            let (h, class) = crate::clutter::design_point(&classes, x * n + i as i64, y * n + j as i64);
+            terrain.set_height(i, j, h);
+            cover.class[j * N + i] = class;
             cover.polder[j * N + i] = polder(px, py);
             let sunk = tiles::ground_height(px, py, 2, w).0;
             cover.forest[j * N + i] = (w.map.land.forest(px, py, sunk) * 9.0).round() as u8;
@@ -250,11 +254,11 @@ fn placements(w: &World, classes: &HashMap<(i64, i64), TileClass>, baked: &HashS
     keys.sort();
     let made: Vec<Vec<Placement>> = par_map(&keys, |&key| match key.level {
         0 => {
-            let near = tiles::scenery(key, w).instances;
-            let mid = tiles::scenery(TileKey::new(1, key.x, key.y), w).instances;
+            let near = tiles::placed(key, w).instances;
+            let mid = tiles::placed(TileKey::new(1, key.x, key.y), w).instances;
             merge(&near, &mid, key.x, key.y)
         }
-        l => single(&tiles::scenery(key, w).instances, l as u8, key.x, key.y),
+        l => single(&tiles::placed(key, w).instances, l as u8, key.x, key.y),
     });
     let mut out: BTreeMap<(i64, i64), Vec<Placement>> = BTreeMap::new();
     for (key, list) in keys.iter().zip(made) {

@@ -3,6 +3,7 @@
 //! Where the baked level holds a tile its instance files are edited (`level`); where the generator still places
 //! them (the climb islands) the edits are records over it (`store`), applied whenever a tile is built.
 pub mod commands;
+pub mod cover;
 pub mod junctions;
 pub mod level;
 pub mod store;

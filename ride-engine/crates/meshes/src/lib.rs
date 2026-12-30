@@ -3,6 +3,7 @@
 //! placements. Floats follow the Swift expression by expression (see `simd`), so the bytes can match.
 
 pub mod baked;
+pub mod clutter;
 pub mod drawn_ground;
 pub mod glaciers;
 pub mod ground;

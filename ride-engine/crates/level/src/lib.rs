@@ -15,7 +15,7 @@ pub mod roads;
 pub mod routes;
 pub mod terrain;
 
-pub use cover::CoverTile;
+pub use cover::{Class, CoverTile, KEEP_CLEAR};
 pub use dir::{LevelDir, LevelStore, MemoryStore};
 pub use instances::{Instance, InstanceTile, Source};
 pub use manifest::{IslandEntry, Manifest, TileClass};
@@ -30,10 +30,11 @@ pub const GRID_M: f64 = 4.0;
 /// Grid points along a tile's side; a tile owns points `0..N` from its south-west corner, its east and north edges
 /// belonging to the next tiles.
 pub const N: usize = (TILE_M / GRID_M) as usize;
-/// Heights are whole 1/1024 m: exact in f32 and f64, so a height read back is the height written.
-pub const HEIGHT_UNITS_PER_M: f64 = 1024.0;
+/// Heights are whole 1/64 m (1.6 cm, below what the ground shows): exact in f32 and f64, so a height read back is the
+/// height written, and a 4 m grid of them deflates to about 25 kB a land tile.
+pub const HEIGHT_UNITS_PER_M: f64 = 64.0;
 /// The format's version, in level.json and each binary tile's header.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// A height in the grid's units.
 pub fn height_units(metres: f64) -> i32 {

@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const TILE: (i64, i64) = (0, -3);
+/// A level tile of the Downs' hedged fields, where the level scatters hedge shrubs.
+const FIELDS: (i64, i64) = (-4, 0);
 
 fn shipped() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json")
@@ -20,13 +22,13 @@ fn plain_world(design: &Path) -> World {
     World::from_design(&std::fs::read_to_string(design).unwrap(), &[]).unwrap()
 }
 
-/// One level tile east of Market Square, baked once a run (in one folder for every run) and copied for each test.
+/// One level tile east of Market Square and one of the Downs, baked once a run (in one folder for every run) and copied for each test.
 fn baked() -> &'static Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let dir = std::env::temp_dir().join("island-level-edits-baked");
         let _ = std::fs::remove_dir_all(&dir);
-        meshes::baked::bake::bake(&plain_world(&shipped()), &LevelDir::new(&dir), "aeolia", Some(&[TILE])).unwrap();
+        meshes::baked::bake::bake(&plain_world(&shipped()), &LevelDir::new(&dir), "aeolia", Some(&[TILE, FIELDS])).unwrap();
         dir
     })
 }
@@ -74,14 +76,15 @@ fn a_house(t: &mut Tool) -> Value {
 }
 
 fn lines_with<'a>(files: &'a BTreeMap<String, String>, id: &str) -> Vec<&'a str> {
-    let needle = format!("\"id\":{}", serde_json::to_string(id).unwrap());
-    files.values().flat_map(|t| t.lines()).filter(|l| l.contains(&needle)).collect()
+    // A baked line's id follows from its tile and place, so each line is read to find it.
+    let id_of = |l: &str| level::InstanceTile::parse(0, 0, l).ok().and_then(|t| t.instances.into_iter().next()).map(|i| i.id);
+    files.values().flat_map(|t| t.lines()).filter(|l| id_of(l).as_deref() == Some(id)).collect()
 }
 
 /// The placements a tile of the edited level draws near `x`, `y` (metres) of `kind`.
 fn drawn_near(t: &mut Tool, key: TileKey, kind: u8, x: f64, y: f64) -> usize {
     let w = t.world().unwrap();
-    let scenery = w.level.as_ref().unwrap().scenery(key).unwrap();
+    let scenery = w.level.as_ref().unwrap().scenery(key, &w).unwrap();
     scenery.instances.iter().filter(|i| i.kind as u8 == kind && (i.transform.cols[3].x as f64 - x).abs() < 0.5 && (-i.transform.cols[3].z as f64 - y).abs() < 0.5).count()
 }
 
@@ -143,7 +146,7 @@ fn a_removed_house_stays_gone_near_and_far_and_after_a_rebake() {
     // A hand-placed tree out in the fields and a locked house survive the re-bake too.
     let tree = ok(&mut t, "add-instance", json!({ "model": "broadleaf-0", "x": 0.6, "y": -2.2 }));
     let tree_id = tree["instance"]["id"].as_str().unwrap().to_string();
-    meshes::baked::bake::bake(&plain_world(&dir.join("aeolia.json")), &LevelDir::new(dir.join("level")), "aeolia", Some(&[TILE])).unwrap();
+    meshes::baked::bake::bake(&plain_world(&dir.join("aeolia.json")), &LevelDir::new(dir.join("level")), "aeolia", Some(&[TILE, FIELDS])).unwrap();
     t.set_level(Some(dir.join("level")));
     assert_eq!(drawn_near(&mut t, near, house_kind, x, y), 0, "a re-bake doesn't put it back");
     assert_eq!(drawn_near(&mut t, far, far_kind, x, y), 0);
@@ -210,5 +213,57 @@ fn a_partial_bake_leaves_the_tiles_beside_it_as_they_were() {
     assert_eq!(own(&std::fs::read_to_string(&file).unwrap()), before, "the east tile's own bakes are kept");
     let m = LevelDir::new(dir.join("level")).manifest().unwrap();
     assert_eq!((m.class(0, -3), m.class(-1, -3)), (Some(level::TileClass::Level), Some(level::TileClass::Level)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn cover_files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    let read = std::fs::read_dir(dir.join("level/cover")).into_iter().flatten().flatten();
+    read.map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap())).collect()
+}
+
+/// A piece of clutter the level scatters in the baked tile, as the instance queries list it.
+fn scattered(t: &mut Tool) -> Value {
+    for (x, y) in [(-3.5, 0.5), (-3.3, 0.3), (-3.7, 0.7)] {
+        let found = ok(t, "instances", json!({ "x": x, "y": y, "radius": 300 }));
+        if let Some(i) = found["instances"].as_array().unwrap().iter().find(|i| i["source"] == "scatter") {
+            return i.clone();
+        }
+    }
+    panic!("no scattered clutter in the Downs' tile")
+}
+
+#[test]
+fn scattered_clutter_is_removed_kept_clear_and_undone_exactly() {
+    let (dir, mut t) = scratch("scatter");
+    let piece = scattered(&mut t);
+    let id = piece["id"].as_str().unwrap().to_string();
+    assert!(id.starts_with("s0.") || id.starts_with("s1."), "a scattered id: {id}");
+    let (before, cover_before) = (files(&dir), cover_files(&dir));
+    let near = |t: &mut Tool| ok(t, "instances", json!({ "x": piece["x"], "y": piece["y"], "radius": 1 }))["instances"].as_array().unwrap().iter().any(|i| i["id"] == piece["id"]);
+
+    // Removed, a retired line keeps its spot, and the scatter grows nothing there again.
+    ok(&mut t, "remove-instance", json!({ "id": id }));
+    let now = files(&dir);
+    let retired = lines_with(&now, &id);
+    assert_eq!(retired.len(), 1);
+    assert!(retired[0].contains("\"levels\":[]") && retired[0].contains("\"source\":\"scatter\""), "{}", retired[0]);
+    assert!(!near(&mut t), "the removed piece is gone");
+    ok(&mut t, "undo", json!({}));
+    assert_eq!(files(&dir), before, "undo puts the instance files back byte for byte");
+    assert!(near(&mut t));
+
+    // Kept clear by painting the cover: gone, and undo restores the cover file exactly.
+    let painted = ok(&mut t, "paint-cover", json!({ "x": piece["x"], "y": piece["y"], "radius": 6, "keepClear": true }));
+    assert!(painted["points"].as_u64().unwrap() > 0);
+    assert!(!near(&mut t), "kept clear");
+    assert_eq!(ok(&mut t, "cover-at", json!({ "x": piece["x"], "y": piece["y"] }))["keepClear"], true);
+    ok(&mut t, "undo", json!({}));
+    assert_eq!(cover_files(&dir), cover_before, "undo puts the cover back byte for byte");
+    assert!(near(&mut t));
+
+    // Moved, it becomes the author's under a hand-placed id.
+    let moved = ok(&mut t, "move-instance", json!({ "id": id, "x": piece["x"].as_f64().unwrap() + 0.002, "y": piece["y"] }));
+    assert!(moved["instance"]["id"].as_str().unwrap().starts_with("h."), "{moved}");
+    assert_eq!(moved["instance"]["source"], "hand");
     let _ = std::fs::remove_dir_all(&dir);
 }

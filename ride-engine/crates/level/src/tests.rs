@@ -29,10 +29,19 @@ fn cover_reads_back_exactly() {
     c.polder[17] = 255;
     c.forest[300] = 9;
     c.fine.insert(17, [3, 4, 5]);
+    c.paint(40, 2, Class::VinesY);
+    c.keep_clear(41, 2, true);
     assert!(!c.is_empty());
     assert_eq!(CoverTile::decode(&c.encode()).unwrap(), c);
     assert_eq!(polder_share(polder_units(1.0)), 1.0);
     assert_eq!(polder_share(polder_units(0.0)), 0.0);
+    let back = CoverTile::decode(&c.encode()).unwrap();
+    assert_eq!(Class::from_byte(back.class(40, 2)), Class::VinesY);
+    assert_eq!(back.class(41, 2) & KEEP_CLEAR, KEEP_CLEAR);
+    assert_eq!(Class::from_byte(back.class(41, 2)), Class::Sea);
+    for c in Class::ALL {
+        assert_eq!(Class::named(c.name()), Some(c));
+    }
 }
 
 #[test]
@@ -51,6 +60,10 @@ fn instance_files_are_stable_and_ordered() {
     let ids: Vec<String> = InstanceTile::parse(0, 0, &text).unwrap().instances.into_iter().map(|i| i.id).collect();
     assert_eq!(ids, ["b0.1.1.0", "b0.1.1.2", "lamp"]);
     assert_eq!(InstanceTile::parse(0, 0, &text).unwrap().to_text(), text);
+    // A baked line standing in the tile that placed it leaves its id, source and tile to follow from the rest.
+    let line = text.lines().nth(1).unwrap();
+    assert!(!line.contains("\"id\"") && !line.contains("source") && line.ends_with("\"n\":2}"), "{line}");
+    assert_eq!(InstanceTile::parse(0, 0, &text).unwrap().get("b0.1.1.2"), tile.get("b0.1.1.2"));
     assert!(tile.add(Instance::hand("far", "rock", 0, [2000.0, 0.0, 0.0], 0.0, 1.0)).is_err());
 }
 

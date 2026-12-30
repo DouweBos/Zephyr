@@ -30,10 +30,28 @@ pub fn rock_spread_m(variant: usize) -> f64 {
     1.65 + variant as f64 * 0.3
 }
 
+/// Everything the generator places in a near tile: `placed`, then the clutter scattered from the cover classes.
 pub fn scatter(key: TileKey, w: &World) -> TileScenery {
+    let mut out = placed(key, w);
+    clutter(key, w, &crate::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size()), &mut out);
+    out
+}
+
+/// A near tile's clutter (`clutter`) from the cover classes and heights `ground` holds.
+pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out: &mut TileScenery) {
+    if key.level <= 1 {
+        crate::place::region::regions(key, w, ground, crate::place::region::Want::Clutter, out);
+    }
+}
+
+/// What a near tile places that a baked level keeps as instances: all but the clutter.
+pub fn placed(key: TileKey, w: &World) -> TileScenery {
     let mut out = TileScenery::default();
     let mut rng = seeded(key, 0x5EED);
     let ground = (key.level == 0).then(|| DrawnGround::new(w, key.min_x(), key.min_y(), key.size()));
+    // Level 1 stands its trees where level 0 does (sampled as asked), so a baked tree needs one height for both.
+    let lazy = DrawnGround::new(w, key.min_x(), key.min_y(), 0.0);
+    let drawn = ground.as_ref().unwrap_or(&lazy);
     let cell = 10.0;
     let count = (key.size() / cell) as i64;
     for j in 0..count {
@@ -48,7 +66,7 @@ pub fn scatter(key: TileKey, w: &World) -> TileScenery {
             if !clears_road(&item, x, y, scale, w) {
                 continue;
             }
-            let h = ground.as_ref().map_or_else(|| w.map.height(x, y), |g| g.sample(x, y).0) - 0.35;
+            let h = drawn.sample(x, y).0 - 0.35;
             out.place(item.kind, item.variant, place(x, y, h, turn, scale * item.scale));
         }
     }
@@ -59,7 +77,8 @@ pub fn scatter(key: TileKey, w: &World) -> TileScenery {
         crate::place::quays::quays(key, w, &mut out);
         crate::place::harbours::harbour(key, w, &mut out);
         crate::place::road_edges::road_edges(key, w, &mut out);
-        crate::place::region::regions(key, w, &mut out);
+        let ground = crate::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size());
+        crate::place::region::regions(key, w, &ground, crate::place::region::Want::Instances, &mut out);
     }
     landmarks(key, w, &mut out);
     crate::place::life::life(key, w, ground.as_ref(), &mut out);

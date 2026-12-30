@@ -115,7 +115,8 @@ pub fn check(w: &World, records: &Records, p: &Placed, ignore: &[&str]) -> Optio
                 continue;
             }
             for o in in_tile(w, records, tile) {
-                if o.id == p.id || ignore.contains(&o.id.as_str()) {
+                // Clutter gives way to what the author places.
+                if o.id == p.id || ignore.contains(&o.id.as_str()) || o.source == "scatter" {
                     continue;
                 }
                 let (or, osits) = footing(o.kind);
@@ -136,7 +137,13 @@ pub fn check(w: &World, records: &Records, p: &Placed, ignore: &[&str]) -> Optio
 pub fn find(w: &World, records: &Records, batch: Option<&mut level::Batch>, id: &str) -> R<Placed> {
     if level::is_level_id(id) {
         let b = batch.ok_or_else(|| format!("no level holds {id}"))?;
-        let (f, i) = b.find(id)?;
+        let found = b.find(id);
+        if found.is_err() {
+            if let Some(p) = level::find_scattered(w, id) {
+                return Ok(p);
+            }
+        }
+        let (f, i) = found?;
         if i.levels.is_empty() {
             return Err(format!("{id} was removed"));
         }
@@ -200,8 +207,9 @@ impl Instances {
 
     /// Runs an instance edit: answers what it did, the instance and the near tiles to rebuild.
     pub fn edit(&mut self, name: &str, args: &Value, w: &World, dry_run: bool, save: bool) -> R<Value> {
-        if name == "set-junction-piece" {
-            let (out, before, after, tiles) = junctions::set(w, self.level.as_ref(), args, dry_run)?;
+        if name == "set-junction-piece" || name == "paint-cover" {
+            let edit = if name == "paint-cover" { super::cover::paint } else { junctions::set };
+            let (out, before, after, tiles) = edit(w, self.level.as_ref(), args, dry_run)?;
             if !dry_run {
                 self.push(name, args, before, after, tiles);
             }
@@ -239,13 +247,14 @@ impl Instances {
     pub fn step(&mut self, undo: bool, save: bool, w: &World) -> R<(String, Vec<(i64, i64)>)> {
         let step = if undo { self.undo.pop() } else { self.redo.pop() }.ok_or("nothing to undo")?;
         let changes = if undo { &step.before } else { &step.after };
-        let records: Changes = changes.iter().filter(|(k, _)| !k.starts_with(level::PREFIX) && *k != junctions::KEY).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let records: Changes = changes.iter().filter(|(k, _)| !k.starts_with(level::PREFIX) && !k.starts_with(super::cover::PREFIX) && *k != junctions::KEY).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !records.is_empty() {
             self.store.restore(&records, save)?;
         }
         if let Some(dir) = &self.level {
             level::restore(dir, changes, w)?;
             junctions::restore(dir, changes, w)?;
+            super::cover::restore(dir, changes, w)?;
         }
         let out = (step.entry["command"].as_str().unwrap_or("").to_string(), step.tiles.clone());
         if undo { self.redo.push(step) } else { self.undo.push(step) }
@@ -259,6 +268,7 @@ impl Instances {
         let mut batch = self.level.as_ref().map(level::Batch::new);
         match name {
             "junction-piece" => junctions::query(w, args),
+            "cover-at" => super::cover::query(w, args),
             "show-instance" => Ok(json!({ "instance": describe(&find(w, records, batch.as_mut(), arg_str(args, "id")?)?) })),
             "instances" | "instance-at" => {
                 let (x, y) = (arg_num(args, "x")? * 1000.0, arg_num(args, "y")? * 1000.0);
@@ -393,7 +403,7 @@ fn apply(name: &str, args: &Value, w: &World, records: &mut Records, mut batch: 
             let old = find(w, records, batch.as_deref_mut(), id)?;
             unlocked(&old)?;
             match (old.home, batch) {
-                (Some(_), Some(b)) => level::remove(b, &old)?,
+                (Some(_), Some(b)) => level::remove(b, w, &old)?,
                 (Some(_), None) => return Err(format!("no level holds {id}")),
                 (None, _) if origin_tile(id).is_some() => {
                     records.insert(id.to_string(), Record::Removed(id.to_string()));
