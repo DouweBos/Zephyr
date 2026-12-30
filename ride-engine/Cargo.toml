@@ -34,3 +34,6 @@ opt-level = 3
 
 [profile.dev.package.island]
 opt-level = 3
+
+[profile.dev.package.meshes]
+opt-level = 3

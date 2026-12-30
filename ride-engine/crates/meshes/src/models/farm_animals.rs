@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use crate::scenery::{Part, SceneryMeshes};
 use crate::simd::{cosf, cross, dot, length, normalize, V3};
 
-static BIN: &[u8] = include_bytes!("../../../../../app/Zephyr/Zephyr/Ride/World/Models/farm_animals.bin");
+static BIN: &[u8] = include_bytes!("farm_animals.bin");
 
 type Triangle = ([V3; 3], i64);
 

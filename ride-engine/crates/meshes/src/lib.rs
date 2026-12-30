@@ -41,9 +41,17 @@ impl World {
 
     /// Aeolia from its design's text and the bundled climbs' files.
     pub fn from_design(design: &str, climbs: &[Vec<u8>]) -> Result<Self, String> {
+        Self::with_islands(design, climbs, &[])
+    }
+
+    /// Aeolia with the imported islands (IslandBuilder files) moored off it in order, as the app's `WorldMap.moor`.
+    pub fn with_islands(design: &str, climbs: &[Vec<u8>], imported: &[Vec<u8>]) -> Result<Self, String> {
         let design = AeoliaDesign::parse(design).map_err(|e| format!("{e:?}"))?;
-        let climbs = climbs.iter().map(|b| ClimbData::read(b).ok_or("unreadable climb")).collect::<Result<Vec<_>, _>>()?;
-        Ok(Self::new(WorldMap::new(Arc::new(AeoliaLand::new(design)), climbs, vec![])))
+        let read = |files: &[Vec<u8>], what: &str| {
+            files.iter().map(|b| ClimbData::read(b).ok_or(format!("unreadable {what}"))).collect::<Result<Vec<_>, _>>()
+        };
+        let (climbs, imported) = (read(climbs, "climb")?, read(imported, "imported island")?);
+        Ok(Self::new(WorldMap::new(Arc::new(AeoliaLand::new(design)), climbs, imported)))
     }
 
     /// `key`'s value, built by `build` the first time it's asked for.

@@ -6,6 +6,10 @@ mod resolution;
 #[cfg(not(target_arch = "wasm32"))]
 mod still;
 pub mod route_json;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod world_source;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod world_stream;
 
 pub use live::{LiveRide, RideOptions, RideState};
 pub use resolution::DynamicResolution;
@@ -15,6 +19,8 @@ pub use assets;
 pub use render;
 pub use sim;
 pub use zwl;
+pub use meshes;
+pub use world;
 
 /// Picks the colour format to draw in: an sRGB one, or a plain format with an sRGB view of it (WebGPU canvases).
 pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> (wgpu::TextureFormat, wgpu::TextureFormat) {
@@ -43,6 +49,11 @@ pub struct Engine {
     pub ride: Option<LiveRide>,
     /// Each rider's frame size as their Rider message gave it, you first.
     pub frame_scales: Vec<f32>,
+    /// The world the engine builds itself round the camera, once `build_world` has started it.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub world: Option<world_stream::WorldStream>,
+    /// Whether a frame has placed the camera yet: until then there's nowhere to build round.
+    framed: bool,
 }
 
 impl Engine {
@@ -93,7 +104,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![] })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], #[cfg(not(target_arch = "wasm32"))] world: None, framed: false })
     }
 
 
@@ -114,6 +125,7 @@ impl Engine {
         while let Some(message) = self.reader.next() {
             match message {
                 Ok(m) => {
+                    self.framed |= matches!(m, zwl::Message::Frame(_));
                     if let zwl::Message::Rider(r) = &m {
                         let k = r.index as usize;
                         if self.frame_scales.len() <= k {
@@ -142,6 +154,38 @@ impl Engine {
         let height = |x: f32, z: f32| ground.sample(x, z).map_or(f32::NEG_INFINITY, |s| s.height);
         let frame = ride.frame(dt, &height);
         self.scene.apply(&self.device, &self.queue, zwl::Message::Frame(frame));
+        self.framed = true;
+    }
+
+    /// Builds the world from `source` from now on, off this thread, tiles following the camera each render.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn build_world(&mut self, source: world_source::WorldSource) {
+        if let Ok(hello) = zwl::decode(1, &meshes::link::hello()[5..], zwl::VERSION) {
+            self.scene.apply(&self.device, &self.queue, hello);
+        }
+        self.world = Some(world_stream::WorldStream::new(source));
+    }
+
+    /// Applies the tiles built since the last frame and asks for those the camera now wants (`render` does it too).
+    pub fn pump_world(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(stream) = &mut self.world {
+            let t = self.scene.camera.transform.w_axis;
+            let at = self.framed.then_some((t.x as f64, -t.z as f64));
+            // A loading card covers the first build, so it may take more of each frame.
+            let budget = std::time::Duration::from_millis(if stream.progress() < 1.0 { 12 } else { 4 });
+            let (device, queue, scene) = (&self.device, &self.queue, &mut self.scene);
+            stream.update(at, budget, &mut |m| scene.apply(device, queue, m));
+        }
+    }
+
+    /// How far the world round the camera has got, 0 to 1; 1 when the engine isn't building one.
+    pub fn world_progress(&self) -> f32 {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(stream) = &self.world {
+            return stream.progress();
+        }
+        1.0
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -157,6 +201,7 @@ impl Engine {
         if let (Some(r), Some(ms)) = (&mut self.resolution, interval_ms) {
             self.renderer.render_scale = r.update(ms);
         }
+        self.pump_world();
         let Some((surface, config)) = &self.surface else { return Err("no surface".into()) };
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,

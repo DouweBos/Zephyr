@@ -1223,6 +1223,7 @@ dependencies = [
  "glam",
  "image",
  "log",
+ "meshes",
  "render",
  "serde_json",
  "sim",

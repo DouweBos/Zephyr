@@ -12,7 +12,8 @@ typedef struct RideEngine RideEngine;
 /// An engine drawing into `metal_layer` (a CAMetalLayer *) at width by height pixels; NULL on failure.
 RideEngine *ride_engine_create(void *metal_layer, uint32_t width, uint32_t height);
 void ride_engine_destroy(RideEngine *engine);
-/// WorldLink bytes, as Zephyr streams them to Zephyr World today.
+/// WorldLink bytes the app still sends each frame: its camera and riders (Frame), the riders' looks and name tags,
+/// the atmosphere and an event's course. The world itself the engine builds (ride_engine_build_world).
 void ride_engine_feed(RideEngine *engine, const uint8_t *bytes, size_t length);
 void ride_engine_resize(RideEngine *engine, uint32_t width, uint32_t height);
 /// 0 when a frame was drawn, -1 when not (see ride_engine_last_error).
@@ -27,6 +28,22 @@ int32_t ride_engine_load_assets(RideEngine *engine, const char *directory);
 /// `path` as a JPEG. 0 when written, -1 when not (see ride_engine_last_error).
 int32_t ride_engine_still(RideEngine *engine, const float *transform, float field_of_view, uint32_t width,
                           uint32_t height, uint8_t quality, const char *path);
+
+// MARK: The world
+
+/// Aeolia's design (`design_path`, its aeolia.json) and the classic climbs' files in `climbs_directory`, for every
+/// engine's world from now on. 0 when both are there, -1 when not. Any thread.
+int32_t ride_engine_load_design(const char *design_path, const char *climbs_directory);
+/// Moors these imported islands (IslandBuilder files: `count` buffers of JSON, `lengths` bytes each) off Aeolia in
+/// this order, in place of those moored before; worlds built from now on carry them. -1 before ride_engine_load_design.
+int32_t ride_engine_moor_islands(const uint8_t *const *files, const size_t *lengths, size_t count);
+/// Builds this engine's world from the loaded design, off the calling thread: Aeolia, its climbs' islands and the
+/// moored imports, so a ride on any of them finds its island. Each render then applies what's built and asks for the
+/// tiles round the camera. Call after ride_engine_load_assets. 0 when started, -1 with no design loaded.
+int32_t ride_engine_build_world(RideEngine *engine);
+/// How far the world round the camera has got, 0 to 1 (1 for an engine not building one); -1 when it couldn't be
+/// built (see ride_engine_last_error).
+float ride_engine_world_progress(RideEngine *engine);
 
 // MARK: The ride
 

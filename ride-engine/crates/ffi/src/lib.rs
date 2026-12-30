@@ -1,7 +1,9 @@
 //! The engine's C interface for the Mac and iPhone apps (`apple/include/ride_engine.h`). The app hands it a
-//! CAMetalLayer and the WorldLink bytes it streams today; every call is on the thread that created the engine.
+//! CAMetalLayer, where the design is, and each frame's camera and riders; the engine builds the world itself. Every
+//! call but the design's is on the thread that created the engine.
 
 mod ride;
+mod world;
 #[cfg(test)]
 mod tests;
 

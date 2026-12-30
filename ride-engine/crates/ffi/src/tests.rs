@@ -50,3 +50,35 @@ fn a_ride_through_the_c_calls_moves_on_power_and_talks_to_a_trainer() {
         ride_engine_destroy(engine);
     }
 }
+
+#[test]
+fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
+    let repo = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+    let design = std::ffi::CString::new(format!("{repo}/Aeolia/aeolia.json")).unwrap();
+    let climbs = std::ffi::CString::new(format!("{repo}/Climbs")).unwrap();
+    unsafe {
+        let engine = ride_engine_create(std::ptr::null_mut(), 64, 64);
+        assert_eq!(crate::world::ride_engine_build_world(engine), -1, "no design yet");
+        assert_eq!(crate::world::ride_engine_load_design(design.as_ptr(), climbs.as_ptr()), 0);
+        assert_eq!(crate::world::ride_engine_build_world(engine), 0);
+        let json = route();
+        let options = RideEngineOptions { start_m: 3000.0, ftp: 250.0, kg: 72.0, threshold_hr: 170.0, day: 9130, unix: 1.8e9 };
+        assert_eq!(ride_engine_start_ride(engine, json.as_ptr(), json.len(), &options), 0);
+        let started = std::time::Instant::now();
+        while crate::world::ride_engine_world_progress(engine) < 1.0 {
+            assert!(crate::world::ride_engine_world_progress(engine) >= 0.0, "the world failed to build");
+            assert!(started.elapsed().as_secs() < 300, "the world never finished");
+            ride_engine_advance(engine, 1.0 / 60.0);
+            (*engine).engine.pump_world();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let scene = &(*engine).engine.scene;
+        assert!(!scene.models.is_empty() && scene.land_cover.is_some(), "the models and land cover came with it");
+        // The camera's own level 0 tile is in, and the ground under the rider is known.
+        let t = scene.camera.transform.w_axis;
+        let (i, j) = ((t.x / 256.0).floor() as i32, (-t.z / 256.0).floor() as i32);
+        assert!(scene.tiles.contains_key(&ride_core::zwl::TileKey { level: 0, x: i, y: j }), "{} tiles", scene.tiles.len());
+        assert!(scene.ground.sample(scene.focus.x, scene.focus.z).is_some());
+        ride_engine_destroy(engine);
+    }
+}

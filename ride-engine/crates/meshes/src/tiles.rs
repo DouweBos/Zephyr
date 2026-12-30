@@ -87,6 +87,38 @@ impl TileKey {
         }
         out
     }
+
+    /// `wanted` with level 0 along the way to `ahead` in place of the level 1 under it, so a fast rider arrives on
+    /// road that's already built. `ahead` stays within level 1's ring.
+    pub fn wanted_ahead(w: &World, x: f64, y: f64, ahead: (f64, f64)) -> BTreeSet<TileKey> {
+        let mut out = Self::wanted(w, x, y);
+        let reach = (ahead.0 - x, ahead.1 - y);
+        let steps = (reach.0.hypot(reach.1) / 128.0).ceil() as i64;
+        for s in 1..=steps {
+            let t = s as f64 / steps as f64;
+            let (i, j) = (((x + reach.0 * t) / 256.0).floor() as i64, ((y + reach.1 * t) / 256.0).floor() as i64);
+            for dx in -1..=1 {
+                for dy in -1..=1 {
+                    out.remove(&TileKey::new(1, i + dx, j + dy));
+                    out.insert(TileKey::new(0, i + dx, j + dy));
+                }
+            }
+        }
+        out
+    }
+
+    pub fn overlaps(&self, other: &TileKey) -> bool {
+        self.min_x() < other.min_x() + other.size()
+            && other.min_x() < self.min_x() + self.size()
+            && self.min_y() < other.min_y() + other.size()
+            && other.min_y() < self.min_y() + self.size()
+    }
+
+    /// Whether a tile no longer wanted can go: only once every wanted tile over its ground is in, so a rider
+    /// outrunning the near tiles never sees the sea through a hole.
+    pub fn can_drop(&self, wanted: &BTreeSet<TileKey>, delivered: &std::collections::HashSet<TileKey>) -> bool {
+        !wanted.contains(self) && wanted.iter().all(|k| !k.overlaps(self) || delivered.contains(k))
+    }
 }
 
 /// Every 4 km tile with land in it, Aeolia's and the climb islands'.
