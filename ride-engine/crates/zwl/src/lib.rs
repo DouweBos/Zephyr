@@ -160,7 +160,7 @@ pub struct Frame {
     /// Vertical, in degrees.
     pub field_of_view: f32,
     pub riders: Vec<FrameRider>,
-    /// RideCamera's index: chase, high, side, first, roadside, drone.
+    /// RideCamera's index in its allCases: chase, firstPerson, roadside, drone, high, side.
     pub view: u8,
 }
 

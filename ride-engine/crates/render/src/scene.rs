@@ -256,12 +256,13 @@ impl Scene {
         if let Some(piece) = f.riders.first().and_then(|r| r.pieces.first()) {
             self.focus = Vec3::from(piece.origin);
         }
-        for (rider, placed) in self.riders.iter_mut().zip(&f.riders) {
+        for (k, (rider, placed)) in self.riders.iter_mut().zip(&f.riders).enumerate() {
             let Some(rider) = rider else { continue };
             let mut at: Vec<Mat4> = placed.pieces.iter().map(|t| Mat4::from_cols_array_2d(&t.to_cols())).collect();
             if let Some(body) = &mut rider.dressed {
                 let (standing, sprint) = self.pose_override.unwrap_or((placed.standing, placed.sprint));
-                body.pose(queue, &mut at, standing.max(sprint), sprint);
+                // Frame view 1 is the rider's eye (RideCamera.allCases), which mustn't see inside your own head.
+                body.pose(queue, &mut at, standing.max(sprint), sprint, k == 0 && f.view == 1);
             }
             for (piece, m) in rider.pieces.iter().zip(&at) {
                 queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: m.to_cols_array_2d() }));
