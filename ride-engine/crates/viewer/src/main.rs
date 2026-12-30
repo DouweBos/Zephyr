@@ -38,6 +38,8 @@ struct Args {
     time: f32,
     look: Option<[f32; 6]>,
     sequence: Option<(usize, f32)>,
+    /// Others dressed and posed round you on a --route view.
+    riders: usize,
 }
 
 fn args() -> Result<Args, String> {
@@ -50,6 +52,7 @@ fn args() -> Result<Args, String> {
     let mut raise = 0.0;
     let (mut time, mut look, mut sequence) = (0.0, None, None);
     let (mut design, mut route, mut km) = (None, None, 0.0);
+    let mut riders = 0;
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -72,6 +75,7 @@ fn args() -> Result<Args, String> {
             "--route" => route = Some(rest.next().ok_or("--route needs a route id")?),
             "--km" => km = rest.next().and_then(|v| v.parse().ok()).ok_or("--km needs kilometres")?,
             "--crowd" => crowd = true,
+            "--riders" => riders = rest.next().and_then(|v| v.parse().ok()).ok_or("--riders needs a count")?,
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
             "--time" => time = rest.next().and_then(|v| v.parse().ok()).ok_or("--time needs seconds")?,
             "--look" => {
@@ -93,7 +97,7 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s] [--riders n]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
@@ -103,7 +107,7 @@ fn args() -> Result<Args, String> {
     for l in &lights {
         light::atmosphere(l)?;
     }
-    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, time, look, sequence })
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, time, look, sequence, riders })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -116,10 +120,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let started = Instant::now();
     let recorded = args.recording.as_ref().map(|p| zwl::read_recording(p)).transpose()?;
-    let bytes = match &args.design {
+    let world = args.design.as_ref().map(|d| built::world(d)).transpose()?;
+    let bytes = match &world {
         None => recorded.clone().ok_or("no recording")?,
-        Some(design) => {
-            let w = built::world(design)?;
+        Some(w) => {
             match (&args.route, &recorded) {
                 (Some((id, km)), None) => {
                     let at = built::position(&w, id, *km)?;
@@ -157,6 +161,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         scene.apply(device, queue, message);
         count += 1;
+    }
+    if let (Some(w), Some((id, km)), true) = (&world, &args.route, args.riders > 0) {
+        viewer::riders::add(&mut scene, device, queue, w, id, *km, args.riders)?;
     }
     eprintln!(
         "{count} messages, {} tiles, {} models in {:.2?}",

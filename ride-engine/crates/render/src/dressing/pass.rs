@@ -166,6 +166,7 @@ impl Pass {
 
     fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, sees: Sees) {
         pass.set_pipeline(pipeline);
+        let eye = scene.camera.transform.w_axis.truncate();
         for rider in scene.riders.iter().flatten() {
             let Some(body) = &rider.dressed else { continue };
             let c = body.centre;
@@ -173,11 +174,13 @@ impl Pass {
                 continue;
             }
             pass.set_bind_group(2, &body.joints_group, &[]);
+            let distance = (c - eye).length();
             for part in &body.parts {
+                let (indices, count) = part.level(distance);
                 pass.set_bind_group(1, &part.material.bind_group, &[]);
                 pass.set_vertex_buffer(0, part.vertices.slice(..));
-                pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..part.count, 0, 0..1);
+                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..count, 0, 0..1);
             }
         }
     }

@@ -64,6 +64,8 @@ pub struct Textures {
     pub white: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     loaded: HashMap<String, wgpu::TextureView>,
+    /// Each build's body parts' coarser levels, shared by every rider of that build.
+    pub body_lods: HashMap<(usize, usize), Vec<crate::lod::Lod>>,
     queue: wgpu::Queue,
     device: wgpu::Device,
 }
@@ -116,7 +118,7 @@ impl Dressing {
         let trees = trees::load(device, queue, &library, &layouts, &sampler, &white);
         let bodies = rider::Bodies::load(&library);
         let bike = bike::available(&library);
-        let textures = Textures { white, sampler, loaded: HashMap::new(), queue: queue.clone(), device: device.clone() };
+        let textures = Textures { white, sampler, loaded: HashMap::new(), body_lods: HashMap::new(), queue: queue.clone(), device: device.clone() };
         Dressing { library, layouts, textures, trees, bodies, bike, looks: HashMap::new(), bikes: HashMap::new() }
     }
 

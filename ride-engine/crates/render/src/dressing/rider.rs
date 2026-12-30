@@ -153,7 +153,15 @@ pub struct BodyPart {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
     pub count: u32,
+    pub lods: Vec<crate::lod::Lod>,
     pub material: MaterialGpu,
+}
+
+impl BodyPart {
+    /// The indices to draw at `distance` metres: a crowd of riders far down the road costs little.
+    pub fn level(&self, distance: f32) -> (&wgpu::Buffer, u32) {
+        self.lods.iter().rev().find(|l| distance >= l.from).map_or((&self.indices, self.count), |l| (&l.indices, l.count))
+    }
 }
 
 pub struct DressedRider {
@@ -342,7 +350,7 @@ pub fn dress(
         }
     };
     let mut parts = Vec::new();
-    for p in model.merged() {
+    for (k, p) in model.merged().into_iter().enumerate() {
         if p.joints.is_empty() || p.indices.is_empty() {
             continue;
         }
@@ -369,6 +377,7 @@ pub fn dress(
                 usage: wgpu::BufferUsages::INDEX,
             }),
             count: p.indices.len() as u32,
+            lods: textures.body_lods.entry((build, k)).or_insert_with(|| crate::lod::upload(device, &crate::lod::simplify(&p.positions, &p.indices))).clone(),
             material: material::material(device, layouts, &textures.sampler, params, &t0, &t1),
         });
     }

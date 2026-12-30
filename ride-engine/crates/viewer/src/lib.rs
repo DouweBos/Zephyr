@@ -3,4 +3,5 @@
 pub mod built;
 pub mod gpu;
 pub mod light;
+pub mod riders;
 pub mod stage;

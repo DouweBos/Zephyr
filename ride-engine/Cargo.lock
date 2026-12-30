@@ -1509,6 +1509,7 @@ dependencies = [
  "pollster",
  "rayon",
  "render",
+ "ride_core",
  "wgpu",
  "world",
  "zwl",

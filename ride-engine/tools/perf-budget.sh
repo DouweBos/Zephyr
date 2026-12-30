@@ -7,12 +7,14 @@
 #
 #   ride-engine/tools/perf-budget.sh ["alpe-dhuez:11.5 harbour-crit:1.5"] ["midday cloudy"]
 #
-# BUDGET_MS, ROUNDS (5) and OUT override; run it with nothing else rendering, and compare changes back to back.
+# RIDERS poses that many others round you (the app draws up to 45). BUDGET_MS, ROUNDS (5) and OUT override; run it
+# with nothing else rendering, and compare changes back to back.
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
 repo="$here/.."
 budget=${BUDGET_MS:-14.5}
 rounds=${ROUNDS:-5}
+riders=${RIDERS:-0}
 views=${1:-"alpe-dhuez:11.5 harbour-crit:1.5 stelvio-prato:31 ventoux-bedoin:6.5 newland-ring:6.25 north-coast:23.5"}
 lights=$(echo "${2:-midday cloudy}" | tr ' ' ',')
 out=${OUT:-$(mktemp -d)}
@@ -24,7 +26,7 @@ for view in $views; do
   route=${view%%:*}
   km=${view##*:}
   result=$("$here/target/release/ride-viewer" --design "$repo/Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json" \
-    --route "$route" --km "$km" --assets "$repo/world/assets" --size 1920x1080 --perf "$rounds" --light "$lights" \
+    --route "$route" --km "$km" --assets "$repo/world/assets" --size 1920x1080 --riders "$riders" --perf "$rounds" --light "$lights" \
     "$out/$route-$km.png" 2>"$out/$route-$km.log")
   if [ -z "$result" ]; then
     printf "%-24s %-10s %s\n" "$route $km" "" "failed: $(tail -1 "$out/$route-$km.log")"
