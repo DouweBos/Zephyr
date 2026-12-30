@@ -29,6 +29,10 @@ pub struct Tile {
     pub life: std::sync::Arc<Vec<zwl::Instance>>,
     /// Where the windmills' sails stand, in their group's order, for the frame to turn them.
     pub turning: Vec<Mat4>,
+    /// Each surface's triangles by the 256 m cell they lie in, so a coarse tile hides where finer tiles are in.
+    pub clips: Vec<crate::batch::Clip>,
+    /// The 256 m cells its terrain covers.
+    pub cover: Vec<(i32, i32)>,
 }
 
 pub struct RiderPiece {
@@ -214,15 +218,25 @@ impl Scene {
         };
         let key = zwl::TileKey { level: u8::MAX, x: 0, y: 0 };
         let surfaces = GpuMesh::new(device, &plane, [255, 255, 255], Material::Water).into_iter().collect();
-        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new(), life: Default::default(), turning: Vec::new() });
+        self.tiles.insert(key, Tile { key, surfaces, groups: Vec::new(), trees: Vec::new(), life: Default::default(), turning: Vec::new(), clips: Vec::new(), cover: Vec::new() });
     }
 
     fn add_tile(&mut self, device: &wgpu::Device, mut t: zwl::Tile) {
         let mut surfaces = Vec::new();
-        surfaces.extend(GpuMesh::new(device, &t.terrain, [255, 255, 255], Material::Terrain));
-        surfaces.extend(GpuMesh::new(device, &t.road, [92, 92, 96], Material::Road));
+        let mut clips = Vec::new();
         // Red below full marks inland water (ditches, canals, lakes) for water.wgsl; the sea plane stays white.
-        surfaces.extend(GpuMesh::new(device, &t.water, [200, 255, 255], Material::Water));
+        for (mesh, color, material) in [(&t.terrain, [255, 255, 255], Material::Terrain), (&t.road, [92, 92, 96], Material::Road), (&t.water, [200, 255, 255], Material::Water)] {
+            if let Some(gpu) = GpuMesh::new(device, mesh, color, material) {
+                surfaces.push(gpu);
+                // Level 0 ground is never trimmed: its tile is one cell, as a level 1 tile is.
+                clips.push(if t.key.level == 0 { Default::default() } else { crate::batch::Clip::of(mesh) });
+            }
+        }
+        let cover = match t.key.level {
+            _ if t.terrain.is_empty() => Vec::new(),
+            0 | 1 => vec![(t.key.x, t.key.y)],
+            _ => crate::batch::Clip::of(&t.terrain).covered(),
+        };
         let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| d.take_trees(device, &mut t.instances));
         let life = self.dressing.as_ref().map_or_else(Default::default, |d| crate::life::take(&d.library, &mut t.instances));
         let turning = t.instances.iter().filter(|i| (i.kind, i.variant) == crate::dressing::modelled::SAILS).map(|i| Mat4::from_cols_array_2d(&i.transform.to_cols())).collect();
@@ -235,7 +249,7 @@ impl Scene {
             .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
             .collect();
         groups.sort_by_key(|g| g.model);
-        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life, turning });
+        self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life, turning, clips, cover });
     }
 
     fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {

@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use wgpu::util::DeviceExt;
+
 use crate::dressing::modelled::{sails_turn, SAILS};
 use crate::mesh::{GpuMesh, Instance, Material, Vertex};
 use crate::scene::Scene;
@@ -64,11 +66,39 @@ impl Batches {
         let mut tiles: Vec<_> = scene.tiles.values().collect();
         tiles.sort_by_key(|t| (t.key.level, t.key.y, t.key.x));
 
-        let mut by_material: HashMap<Material, Vec<&GpuMesh>> = HashMap::new();
-        for tile in &tiles {
-            for s in &tile.surfaces {
-                by_material.entry(s.material).or_default().push(s);
+        // A coarse tile kept while its finer replacements stream in leaves out the cells they already cover, so the
+        // two grounds never overlap and fight for the same pixels.
+        let mut finest: HashMap<(i32, i32), u8> = HashMap::new();
+        for tile in tiles.iter().filter(|t| t.key.level != u8::MAX) {
+            for &cell in &tile.cover {
+                let f = finest.entry(cell).or_insert(tile.key.level);
+                *f = (*f).min(tile.key.level);
             }
+        }
+        let mut trimmed: Vec<Option<(wgpu::Buffer, u32)>> = Vec::new();
+        let mut surfaces: Vec<(&GpuMesh, usize)> = Vec::new();
+        for tile in &tiles {
+            for (k, s) in tile.surfaces.iter().enumerate() {
+                let level = tile.key.level;
+                let kept = tile.clips.get(k).filter(|_| level != 0 && level != u8::MAX).and_then(|c| c.kept(|cell| finest.get(&cell).is_some_and(|&f| f < level)));
+                match kept {
+                    Some(indices) if indices.is_empty() => continue,
+                    Some(indices) => {
+                        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("trimmed ground"),
+                            contents: bytemuck::cast_slice(&indices),
+                            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_SRC,
+                        });
+                        trimmed.push(Some((buffer, indices.len() as u32)));
+                    }
+                    None => trimmed.push(None),
+                }
+                surfaces.push((s, trimmed.len() - 1));
+            }
+        }
+        let mut by_material: HashMap<Material, Vec<(&GpuMesh, Option<&(wgpu::Buffer, u32)>)>> = HashMap::new();
+        for &(s, t) in &surfaces {
+            by_material.entry(s.material).or_default().push((s, trimmed[t].as_ref()));
         }
         let mut ground: Vec<Ground> = by_material.into_iter().map(|(m, meshes)| pack_ground(device, encoder, m, &meshes)).collect();
         ground.sort_by_key(|g| g.material);
@@ -126,9 +156,51 @@ impl Batches {
     }
 }
 
-fn pack_ground(device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, material: Material, meshes: &[&GpuMesh]) -> Ground {
-    let vertex_bytes: u64 = meshes.iter().map(|m| m.vertices.size()).sum();
-    let index_bytes: u64 = meshes.iter().map(|m| m.indices.size()).sum();
+/// A surface's index list beside the 256 m cell each triangle's middle lies in.
+#[derive(Default)]
+pub struct Clip {
+    indices: Vec<u32>,
+    cells: Vec<(i32, i32)>,
+}
+
+/// The side of the cells a coarse tile is trimmed by: level 0 and 1 tiles' size, on which coarser tiles' cells line up.
+const CELL_M: f32 = 256.0;
+
+impl Clip {
+    pub fn of(mesh: &zwl::Mesh) -> Self {
+        let cells = mesh
+            .indices
+            .chunks_exact(3)
+            .map(|t| {
+                let p = |i: u32| mesh.positions.get(i as usize).copied().unwrap_or_default();
+                let (a, b, c) = (p(t[0]), p(t[1]), p(t[2]));
+                let (x, z) = ((a[0] + b[0] + c[0]) / 3.0, (a[2] + b[2] + c[2]) / 3.0);
+                ((x / CELL_M).floor() as i32, (-z / CELL_M).floor() as i32)
+            })
+            .collect();
+        Clip { indices: mesh.indices.clone(), cells }
+    }
+
+    /// The cells it has triangles in.
+    pub fn covered(&self) -> Vec<(i32, i32)> {
+        let mut cells = self.cells.clone();
+        cells.sort_unstable();
+        cells.dedup();
+        cells
+    }
+
+    /// The index list without the triangles in `hidden` cells, or None when it hides none.
+    pub fn kept(&self, hidden: impl Fn((i32, i32)) -> bool) -> Option<Vec<u32>> {
+        if !self.cells.iter().any(|&c| hidden(c)) {
+            return None;
+        }
+        Some(self.indices.chunks_exact(3).zip(&self.cells).filter(|(_, c)| !hidden(**c)).flat_map(|(t, _)| t.iter().copied()).collect())
+    }
+}
+
+fn pack_ground(device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, material: Material, meshes: &[(&GpuMesh, Option<&(wgpu::Buffer, u32)>)]) -> Ground {
+    let vertex_bytes: u64 = meshes.iter().map(|(m, _)| m.vertices.size()).sum();
+    let index_bytes: u64 = meshes.iter().map(|(m, t)| t.map_or(m.indices.size(), |t| t.0.size())).sum();
     let buffer = |label, size: u64, usage| {
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
@@ -142,12 +214,13 @@ fn pack_ground(device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, materi
     let (mut v, mut i) = (0u64, 0u64);
     let items = meshes
         .iter()
-        .map(|m| {
+        .map(|(m, trimmed)| {
+            let (source, count) = trimmed.map_or((&m.indices, m.count), |t| (&t.0, t.1));
             encoder.copy_buffer_to_buffer(&m.vertices, 0, &vertices, v, m.vertices.size());
-            encoder.copy_buffer_to_buffer(&m.indices, 0, &indices, i, m.indices.size());
-            let item = Item { first: (i / 4) as u32, count: m.count, base_vertex: (v / VERTEX) as i32, min: m.min, max: m.max };
+            encoder.copy_buffer_to_buffer(source, 0, &indices, i, source.size());
+            let item = Item { first: (i / 4) as u32, count, base_vertex: (v / VERTEX) as i32, min: m.min, max: m.max };
             v += m.vertices.size();
-            i += m.indices.size();
+            i += source.size();
             item
         })
         .collect();
@@ -187,5 +260,19 @@ mod tests {
         let mut draws = Vec::new();
         visible_runs(&runs, |r| r.min[0] == 0.0, |a, b| draws.push((a, b)));
         assert_eq!(draws, [(0, 5), (9, 10)]);
+    }
+
+    #[test]
+    fn a_coarse_tile_leaves_out_the_cells_finer_tiles_cover() {
+        // Two 64 m quads of a level 2 tile, one in the cell at map (0, 0), one in the cell east of it.
+        let quad = |x: f32| [[x, 0.0, -10.0], [x + 64.0, 0.0, -10.0], [x + 64.0, 0.0, -74.0], [x, 0.0, -74.0]];
+        let positions: Vec<[f32; 3]> = quad(10.0).into_iter().chain(quad(300.0)).collect();
+        let indices = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+        let mesh = zwl::Mesh { normals: vec![[0.0, 1.0, 0.0]; 8], uvs: vec![], positions, indices };
+        let clip = Clip::of(&mesh);
+        assert_eq!(clip.covered(), [(0, 0), (1, 0)]);
+        assert_eq!(clip.kept(|_| false), None, "nothing finer in: drawn whole");
+        assert_eq!(clip.kept(|c| c == (0, 0)), Some(vec![4, 5, 6, 4, 6, 7]));
+        assert_eq!(clip.kept(|_| true), Some(vec![]));
     }
 }
