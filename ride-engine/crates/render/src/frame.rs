@@ -268,7 +268,7 @@ impl Renderer {
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
-            jitter: [jitter.0, jitter.1, 0.0, 0.0],
+            jitter: [jitter.0, jitter.1, look.weather.z, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
         self.post.run(device, queue, &mut encoder, targets, reflection, self.current, uniform, view, self.timer.as_ref());

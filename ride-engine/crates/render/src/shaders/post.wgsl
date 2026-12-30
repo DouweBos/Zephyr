@@ -6,7 +6,7 @@ struct Post {
     sizes: vec4<f32>,
     // x history weight (0 on a cut), y exposure, z bloom strength, w bloom threshold
     params: vec4<f32>,
-    // xy this frame's jitter in render pixels
+    // xy this frame's jitter in render pixels, z cloud cover
     jitter: vec4<f32>,
     // x rain, y daylight, z time in seconds, w the wind across the view
     weather: vec4<f32>,
@@ -177,21 +177,24 @@ fn tonemap(c: vec3<f32>) -> vec3<f32> {
     return clamp(aces(c * 1.8) / white, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-// Zephyr World's grade (stylized.gd `graded`), in display space after the tonemap.
-fn grade(c: vec3<f32>) -> vec3<f32> {
+// Zephyr World's grade, in display space after the tonemap: slightly cool shadows, a gentle S-curve and restrained
+// saturation, so roads stay grey and grass green; cloud cover (0-1) mutes and cools it.
+fn grade(c: vec3<f32>, cloud: f32) -> vec3<f32> {
     let l0 = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let gain = mix(vec3<f32>(1.02, 1.01, 0.94), vec3<f32>(1.0), smoothstep(0.55, 0.95, l0));
+    let gain = mix(vec3<f32>(0.985, 1.0, 1.03), vec3<f32>(1.0), smoothstep(0.55, 0.95, l0));
     var v = clamp(c * gain, vec3<f32>(0.0), vec3<f32>(1.0));
     v = mix(v, v * v * (3.0 - 2.0 * v), 0.32);
     v += vec3<f32>(0.0, 0.004, 0.016) * (1.0 - v);
     let l = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
     let chroma = max(v.x, max(v.y, v.z)) - min(v.x, min(v.y, v.z));
     let muted = smoothstep(0.03, 0.14, chroma) * (1.0 - smoothstep(0.14, 0.6, chroma));
-    let sat = 1.06 + 0.42 * muted * smoothstep(0.04, 0.3, l) * (1.0 - smoothstep(0.7, 0.95, l));
+    let sat = (1.04 + 0.1 * muted * smoothstep(0.04, 0.3, l) * (1.0 - smoothstep(0.7, 0.95, l))) * (1.0 - 0.2 * cloud);
     v = clamp(mix(vec3<f32>(l), v, sat), vec3<f32>(0.0), vec3<f32>(1.0));
+    // Deep foliage leans a little toward a cool green rather than going black-green.
     let green = smoothstep(0.45, 0.8, (v.y - v.z) / max(v.y, 1e-3)) * smoothstep(0.9, 1.05, v.y / max(v.x, 1e-3));
-    let olive = green * (1.0 - smoothstep(0.16, 0.46, l)) * 0.75;
-    return clamp(mix(v, l * vec3<f32>(1.02, 1.18, 0.84), olive), vec3<f32>(0.0), vec3<f32>(1.0));
+    let deep = green * (1.0 - smoothstep(0.16, 0.46, l)) * 0.3;
+    v = mix(v, l * vec3<f32>(0.94, 1.15, 0.92), deep);
+    return clamp(v * mix(vec3<f32>(1.0), vec3<f32>(0.97, 0.99, 1.03), cloud), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 @group(0) @binding(5) var bloom: texture_2d<f32>;
@@ -232,7 +235,7 @@ fn fs_output(in: Screen) -> @location(0) vec4<f32> {
         let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
         c = mix(c, streak, rain_streaks(in.uv) * 0.035 * clamp(post.weather.x, 0.0, 1.0));
     }
-    c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y))));
+    c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y)), post.jitter.z));
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
     c *= mix(1.0, 0.79, smoothstep(0.55, 1.0, r));

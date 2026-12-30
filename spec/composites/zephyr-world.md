@@ -171,6 +171,8 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - The dykes run above a polder ditch at their foot, as the polder roads do.
   - Red cycle lanes on the dykes and a fietspad along Sluice Road (Rules).
   - The red is tinted asphalt, not paint: the carriageway's own grain, patches, roller streaks and normal detail under a muted brick red (`lane_red`, sRGB 0.46, 0.255, 0.25), its hue drifting a little, darker along the tyre lines, dirtier toward its edges and a touch rougher, with the dashed line kept crisp; boulevards' cycle lanes too. It measures about sRGB 162, 60, 48 at midday in the polder view (it was 248, 113, 63, an orange JOIN's brick red sits well below).
+- **Tenth pass (observed), the art review's quick wins against JOIN's and Zwift's clean look:**
+  - The grade (`post.wgsl` `grade`) is cleaner: shadows lean slightly cool (gain 0.985, 1.0, 1.03, easing off toward white) where they were warmed brown, the muted-colour boost tops out at about 1.14 (it was 1.48), and the olive push on deep greens is down to a 0.3 share toward a cool green, so roads read grey and shade slightly blue. Cloud cover mutes saturation by up to a fifth and cools the frame, so a cloudy day reads clearly apart from a sunny one.
 
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by `ride-viewer` stills of the built world (`--light`) and `ride-engine/tools/perf-budget.sh`
 
