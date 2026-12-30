@@ -63,7 +63,8 @@ impl Engine {
         let pose = route.rider_pose(distance, 0.0, 0.0, 0.0);
         let (position, _) = crate::live::pose::placement(pose);
         let heading = pose.heading as f32;
-        let a = heading + angle;
+        // Turning `angle` from straight ahead towards the rider's right, as the Garage's turntable always went.
+        let a = heading - angle;
         let from = position + Vec3::new(a.cos(), 0.0, -a.sin()) * radius + Vec3::Y * height;
         let camera: Mat4 = avatar::looking(from, position + Vec3::Y * aim, Vec3::Y);
         let poser = self.poser();

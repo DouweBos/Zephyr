@@ -210,3 +210,20 @@ fn shake(surface: sim::surface::RoadSurface, speed: f64, time: f32) -> Vec3 {
     let buzz = (time * tau * 17.0).sin() * 0.5 + (time * tau * 23.7 + 1.3).sin() * 0.3 + (time * tau * 31.1 + 2.1).sin() * 0.2;
     UP * (buzz * 0.006 * strength)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::shake;
+    use sim::surface::RoadSurface;
+
+    #[test]
+    fn rough_roads_shake_the_camera_and_bike() {
+        let times: Vec<f32> = (0..60).map(|k| k as f32 / 60.0).collect();
+        let peak = |s: RoadSurface, speed: f64| times.iter().map(|&t| shake(s, speed, t).y.abs()).fold(0.0f32, f32::max);
+        assert_eq!(peak(RoadSurface::Asphalt, 10.0), 0.0);
+        let cobbles = peak(RoadSurface::Cobbles, 10.0);
+        assert!(cobbles > 0.003 && cobbles <= 0.0061, "{cobbles}");
+        assert!(peak(RoadSurface::Gravel, 10.0) < cobbles);
+        assert_eq!(peak(RoadSurface::Cobbles, 0.0), 0.0);
+    }
+}

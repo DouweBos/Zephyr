@@ -3,7 +3,7 @@ use crate::*;
 use ride_core::RideState;
 
 fn route() -> Vec<u8> {
-    std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/routes/polder-loop.json")).unwrap()
+    std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/polder-loop.json")).unwrap()
 }
 
 #[test]

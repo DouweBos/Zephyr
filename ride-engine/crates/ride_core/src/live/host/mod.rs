@@ -4,6 +4,8 @@
 //! hands in time, the trainer link and the rider's controls; it reads back numbers, status, events and the summary.
 
 mod announcer;
+#[cfg(test)]
+mod announcer_tests;
 mod checkpoint;
 pub mod commands;
 pub mod gallery;
@@ -87,7 +89,8 @@ pub struct RideHost {
 impl RideHost {
     pub fn new(setup: Setup) -> Result<Self, String> {
         let restore = setup.restore.clone();
-        let session = RideSession::new(setup.ride_setup()?);
+        let mut session = RideSession::new(setup.ride_setup()?);
+        session.indoor = setup.indoor;
         let scenery = setup.scenery.clone();
         let world_ready = setup.world_ready;
         let mut host = Self {
@@ -187,6 +190,7 @@ impl RideHost {
     /// Into the pen: its clock counts down (on the ride's clock, once the world is in), then the ride goes.
     pub fn open_pen(&mut self, seconds: f64, unix: f64) {
         if seconds <= 0.0 {
+            self.pen_seconds = None;
             return self.start(unix);
         }
         self.pen_seconds = Some(seconds);
@@ -214,6 +218,8 @@ impl RideHost {
         if self.session.phase != Phase::Riding {
             self.since_tick = 0.0;
         }
+        // A control between ticks reaches the trainer at once, as `advance(0)` after a command asks.
+        self.apply_commands(link, trainer_now);
     }
 
     /// The trainer told what the ride decided, and power match paused through short ERG intervals.
@@ -235,6 +241,7 @@ impl RideHost {
             self.start(unix);
         } else {
             self.pen_seconds = Some(left);
+            self.changed();
         }
     }
 
@@ -265,6 +272,9 @@ impl RideHost {
                 self.events.push(Event::Cue("intervalChange"));
             }
             self.second();
+        }
+        if self.setup.indoor && self.session.phase == Phase::Riding && self.session.player.as_ref().is_some_and(|p| p.is_finished()) {
+            self.finish();
         }
         self.changed();
     }

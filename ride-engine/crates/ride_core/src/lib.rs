@@ -2,6 +2,7 @@
 //! The engine every front end drives the same way: feed it WorldLink bytes, tell it the view's size, render.
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
+mod dress;
 mod hosted;
 pub mod live;
 mod resolution;

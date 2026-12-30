@@ -65,6 +65,22 @@ pub fn compliance(c: &WorkoutCompliance) -> Value {
 }
 
 impl RideHost {
+    /// The recording's seconds from `from` on, for the HUD's graph and averages.
+    pub fn recording_json(&self, from: usize) -> Value {
+        let r = &self.session.recorder;
+        let tail = |v: &Vec<f64>| v.get(from.min(v.len())..).unwrap_or_default().to_vec();
+        json!({
+            "from": from,
+            "time": r.time.get(from.min(r.time.len())..).unwrap_or_default(),
+            "power": tail(&r.power),
+            "heartRate": tail(&r.heart_rate),
+            "cadence": tail(&r.cadence),
+            "distance": tail(&r.distance),
+            "altitude": tail(&r.altitude),
+            "start": r.start,
+        })
+    }
+
     pub fn status_json(&self) -> Value {
         let s = &self.session;
         let group = &s.group;
@@ -72,6 +88,8 @@ impl RideHost {
             json!({ "segment": l.segment, "elapsed": l.elapsed, "metresToGo": l.metres_to_go, "fraction": l.fraction, "field": l.field })
         });
         let drawn: Vec<Value> = group.drawn().iter().map(|b| json!({ "id": b.id, "name": b.name, "wattsPerKg": b.watts_per_kg() })).collect();
+        // The pace partner's place among the riders drawn (you are 0), to dress them in their pace's kit.
+        let partner_rider = group.drawn().iter().position(|b| b.partner_pace.is_some()).map(|k| json!({ "index": k + 1, "pace": group.drawn()[k].partner_pace }));
         let rival_ids = group.rival_ids();
         let rival_distances: Vec<f64> = group.riders.iter().filter(|r| rival_ids.contains(&r.id) && r.is_on_road).map(|r| r.distance).collect();
         let partners: Vec<PacePartner> = PacePartner::partners(s.ftp, s.kg);
@@ -96,6 +114,7 @@ impl RideHost {
             "canChangePartner": s.can_change_partner(),
             "partners": partners,
             "player": s.player.as_ref().map(player),
+            "intervalAverage": s.player.as_ref().and_then(|p| p.current_index()).and_then(|i| s.tracker.average_watts(i as i64)),
             "workoutPart": s.workout_part.as_ref().map(|p| json!({ "id": p.workout.id, "name": p.workout.name, "sessionID": p.workout.session_id, "startSec": p.start_sec, "endSec": p.end_sec })),
             "isRidingWorkout": s.is_riding_workout(),
             "isErg": s.is_erg(),
@@ -115,12 +134,29 @@ impl RideHost {
             "fence": self.fence,
             "catchUp": self.catch_up,
             "eventFinishedSec": s.event_finished_sec,
+            "eventResult": s.event_finished_sec.and(s.event.as_ref())
+                .and_then(|e| group.event_result(&e.id, Some(group.riders.len() as i64), 10)),
             "eventLeftSec": s.event_left_sec,
             "rivalIDs": rival_ids,
             "rivalPicks": group.rival_picks(8),
             "rivalDistances": rival_distances,
             "riders": drawn,
+            "partnerRider": partner_rider,
+            "course": group.run.as_ref().map(|run| {
+                let layout = sim::events::layout::EventCourseLayout::new(run, &s.route, group.riders.len() as i64);
+                let arch = |a: sim::events::layout::Arch| match a {
+                    sim::events::layout::Arch::Start => "start",
+                    sim::events::layout::Arch::Finish => "finish",
+                    sim::events::layout::Arch::StartFinish => "startFinish",
+                };
+                json!({
+                    "gates": layout.gates.iter().map(|g| json!({ "arch": arch(g.arch), "metres": g.metres })).collect::<Vec<_>>(),
+                    "pen": layout.pen.map(|(a, b)| vec![a, b]),
+                })
+            }),
             "riderCount": group.riders.len(),
+            "packDistances": group.bots().iter().filter(|b| b.is_on_road).map(|b| b.distance).collect::<Vec<_>>(),
+            "category": group.you().category,
             "canWatch": self.can_watch(),
             "isWatching": self.is_watching(),
             "watchedRiderID": self.watch.as_ref().and_then(|w| w.rider_id),

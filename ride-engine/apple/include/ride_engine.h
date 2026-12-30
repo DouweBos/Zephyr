@@ -154,6 +154,8 @@ int32_t ride_session_command(RideSession *session, const char *json, double unix
 const char *ride_session_status(RideSession *session);
 /// What happened since the last call, as a JSON array: started, cue, shifted, still, checkpoint, finished.
 const char *ride_session_take_events(RideSession *session);
+/// The recording's seconds from `from` on, as JSON: time, power, heartRate, cadence, distance, altitude, start.
+const char *ride_session_recording(RideSession *session, size_t from);
 /// The ride as it stands, as JSON for ride_session_create's `restore`.
 const char *ride_session_checkpoint(RideSession *session);
 /// The saved ride as a FIT file in `*bytes`; its length, 0 before the ride is saved.
@@ -167,6 +169,15 @@ int32_t ride_engine_snap(RideEngine *engine, const char *moment_json, uint32_t w
 /// The Garage: the rider stood `distance` m along `route_json`, the camera `angle` radians round them.
 int32_t ride_engine_showcase(RideEngine *engine, const char *route_json, double distance, float angle, float radius,
                              float height, float aim, float field_of_view);
+/// Dresses the riders in `kits_json` (an array: index, build, frameScale, each part's colour, an optional Garage look).
+/// 0 when dressed, -1 when not (see ride_engine_last_error).
+/// How far ahead of your place in a race's pen of `count` riders its start line stands, metres.
+double ride_event_pen_ahead_m(int64_t count);
+
+int32_t ride_engine_dress(RideEngine *engine, const char *kits_json);
+/// Lights the world for `atmosphere_json` (hour, sun, moon, keyStrength, keyIsMoon, daylight, lights, clouds, fog, rain,
+/// wetness, windSpeed, windFrom). 0 when lit, -1 when not.
+int32_t ride_engine_atmosphere(RideEngine *engine, const char *atmosphere_json);
 
 /// A trainer link: the app's Bluetooth carries its bytes. `uses_power_meter` credits a paired meter with power.
 RideTrainer *ride_trainer_create(uint8_t uses_power_meter);
@@ -205,6 +216,37 @@ void ride_trainer_command(RideTrainer *trainer, const char *json, double now);
 const char *ride_trainer_status(RideTrainer *trainer, double now);
 /// What the trainer was told since the last call (erg, sim, draft, roadFeel, matched), as a JSON array.
 const char *ride_trainer_take_changes(RideTrainer *trainer);
+
+// MARK: The ride's other devices: the smart fan, a KICKR Headwind, a Zwift Click or Play, shifter buttons.
+
+typedef struct RideFan RideFan;
+/// A fan director following `settings_json` (FanSettings; the standard ones when it doesn't parse).
+RideFan *ride_fan_create(const char *settings_json);
+void ride_fan_destroy(RideFan *fan);
+void ride_fan_use(RideFan *fan, const char *settings_json);
+/// A ride second (or a pause): the percent to write now, or -1 for nothing. `heart_rate` NaN when there's none.
+int32_t ride_fan_update(RideFan *fan, double speed_kph, double heart_rate, double threshold_heart_rate, uint8_t paused,
+                        double time);
+/// The ride is over: the percent to write (off), or -1 when the fan never ran.
+int32_t ride_fan_end(RideFan *fan);
+/// A Headwind's commands to run at `percent` from raw mode `current` (0 unknown), 4 bytes each; the bytes written.
+size_t ride_headwind_commands(int32_t percent, uint8_t current, uint8_t *out, size_t capacity);
+/// The command for raw mode `mode` (4 manual).
+size_t ride_headwind_mode(uint8_t mode, uint8_t *out, size_t capacity);
+/// A state report: 0 with its percent and raw mode (0 unknown), -1 when the bytes aren't one.
+int32_t ride_headwind_state(const uint8_t *bytes, size_t length, int32_t *percent, uint8_t *mode);
+/// 1 when an advertised name is a Headwind's.
+uint8_t ride_headwind_is(const char *name);
+/// Which controller manufacturer data says: 0 Click, 1 Play left, 2 Play right, -1 none.
+int32_t ride_zwift_kind(const uint8_t *bytes, size_t length);
+uint8_t ride_zwift_is_handshake_reply(const uint8_t *bytes, size_t length);
+size_t ride_zwift_handshake(uint8_t *out, size_t capacity);
+/// The shift buzz for `side` (0 left, 1 right, 2 both).
+size_t ride_zwift_vibrate(uint8_t side, uint8_t *out, size_t capacity);
+/// The buttons held, as a mask over ControllerButton's order (right shoulder first); -1 when not a buttons message.
+int64_t ride_zwift_buttons(const uint8_t *bytes, size_t length);
+/// The buttons that went down between two held masks.
+uint32_t ride_buttons_pressed(uint32_t before, uint32_t now);
 
 #ifdef __cplusplus
 }
