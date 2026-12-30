@@ -1462,9 +1462,12 @@ dependencies = [
  "env_logger",
  "glam",
  "image",
+ "meshes",
  "pollster",
+ "rayon",
  "render",
  "wgpu",
+ "world",
  "zwl",
 ]
 
