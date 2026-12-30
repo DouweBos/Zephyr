@@ -12,9 +12,9 @@ struct SoundscapeTests {
 
   /// RMS of each channel over `seconds` of the synth playing `levels`, after a second to settle.
   private func loudness(_ levels: SoundLevels, seconds: Double = 1, cue: SoundCue? = nil, volume: Double = 1,
-                        peak: UnsafeMutablePointer<Float>? = nil) -> (left: Double, right: Double) {
+                        mode: SoundMode = .on, peak: UnsafeMutablePointer<Float>? = nil) -> (left: Double, right: Double) {
     let synth = SoundSynth(sampleRate: 48_000)
-    synth.setVolume(volume)
+    synth.setVolume(volume, mode: mode)
     synth.set(levels)
     let block = 512
     let left = UnsafeMutablePointer<Float>.allocate(capacity: block), right = UnsafeMutablePointer<Float>.allocate(capacity: block)
@@ -88,6 +88,27 @@ struct SoundscapeTests {
     let bed = Soundscape.levels(input())
     let full = loudness(bed).left, half = loudness(bed, volume: 0.3).left
     #expect(half < full * 0.5 && loudness(bed, volume: 0).left < 1e-6)
+  }
+
+  @Test func chimesOnlyRingsTheBellsAndSilencesTheRest() {
+    var everything = Soundscape.levels(input(speed: 14, surface: .cobbles, ambience: .coast, crowd: 1, townSquare: 1))
+    everything.rain = 1
+    everything.gusts = 1
+    // The bike, wind, country, weather and crowds go silent; they play in full with sound on.
+    #expect(loudness(everything, mode: .chimesOnly).left < 1e-6)
+    #expect(loudness(everything, mode: .on).left > 0.05)
+    // Each chime still rings, as loud as with sound on.
+    var quiet = SoundLevels()
+    quiet.ambienceLevel = 0
+    for cue in [SoundCue.intervalChange, .segmentStart, .segmentFinish] {
+      let chimes = loudness(quiet, seconds: 0.4, cue: cue, volume: 0.7, mode: .chimesOnly).left
+      let on = loudness(quiet, seconds: 0.4, cue: cue, volume: 0.7, mode: .on).left
+      #expect(chimes > 0.01 && abs(chimes - on) < on * 0.01, "\(cue)")
+      #expect(loudness(quiet, seconds: 0.4, cue: cue, volume: 0.7, mode: .off).left < 1e-6, "\(cue)")
+    }
+    // The volume scales the chimes in chimes only too.
+    #expect(loudness(quiet, seconds: 0.4, cue: .intervalChange, volume: 0.3, mode: .chimesOnly).left
+      < loudness(quiet, seconds: 0.4, cue: .intervalChange, volume: 1, mode: .chimesOnly).left * 0.5)
   }
 
   @Test func theAlpesHairpinCrowdsAreHeard() throws {

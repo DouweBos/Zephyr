@@ -44,6 +44,7 @@ struct RideScreen: View {
         .focusEffectDisabled()
         .onAppear { focused = true }
         .rideSound(ride)
+        .rideSoundNote(ride.conditions)
         .onKeyPress(.space) {
             if ride.phase == .ready { ride.start() } else { ride.togglePause() }
             return .handled
@@ -69,6 +70,7 @@ struct RideScreen: View {
         }
         .onKeyPress("l") { ride.markLap(); return .handled }
         .onKeyPress("v") { layout = layout.toggled; return .handled }
+        .onKeyPress("m") { app.perform(.toggleRideSound); return .handled }
         .onKeyPress("e") { ride.extendInterval(); return .handled }
         .onKeyPress(.upArrow) { ride.adjustIntensity(up: true); return .handled }
         .onKeyPress(.downArrow) { ride.adjustIntensity(up: false); return .handled }

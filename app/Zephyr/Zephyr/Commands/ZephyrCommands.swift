@@ -44,6 +44,11 @@ struct ZephyrCommands: Commands {
                                  question: today == nil ? "What should I do today?" : nil)
             }
         }
+        CommandMenu("Ride") {
+            // M mutes in the ride itself; a bare key here would swallow typing elsewhere.
+            Button(app.zephyrRide?.conditions.isMuted == true ? "Unmute Sound" : "Mute Sound") { app.perform(.toggleRideSound) }
+                .disabled(app.zephyrRide == nil)
+        }
         CommandGroup(after: .sidebar) {
             ForEach(Array(AppTab.tabs(signedIn: app.isSignedIn).enumerated()), id: \.element) { index, tab in
                 Button(tab.title) { app.select(tab) }

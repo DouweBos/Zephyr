@@ -10,6 +10,7 @@ nonisolated public final class SoundSynth: Sendable {
     var levels = SoundLevels()
     var cues: [SoundCue] = []
     var volume = Float(0.8)
+    var chimes = Float(0.8)
   }
 
   private let inbox = Mutex(Inbox())
@@ -25,9 +26,18 @@ nonisolated public final class SoundSynth: Sendable {
     inbox.withLock { $0.levels = levels }
   }
 
-  /// 0 silent to 1 full.
+  /// 0 silent to 1 full, the chimes with everything else.
   public func setVolume(_ volume: Double) {
-    inbox.withLock { $0.volume = Float(min(max(volume, 0), 1)) }
+    setVolume(volume, mode: .on)
+  }
+
+  /// The volume as `mode` shares it out: chimes only rings the bells at `volume` and silences the rest.
+  public func setVolume(_ volume: Double, mode: SoundMode) {
+    let v = Float(min(max(volume, 0), 1))
+    inbox.withLock {
+      $0.volume = v * Float(mode.worldGain)
+      $0.chimes = v * Float(mode.chimeGain)
+    }
   }
 
   /// Hands over a decoded recording; from then on it plays in place of (or under) that layer's synthesized voice.
@@ -42,10 +52,10 @@ nonisolated public final class SoundSynth: Sendable {
 
   /// Fills `frames` samples of each channel. Called on the audio thread.
   public func render(frames: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
-    let (levels, cues, volume) = inbox.withLock { box -> (SoundLevels, [SoundCue], Float) in
-      guard !box.cues.isEmpty else { return (box.levels, [], box.volume) }
+    let (levels, cues, volume, chimes) = inbox.withLock { box -> (SoundLevels, [SoundCue], Float, Float) in
+      guard !box.cues.isEmpty else { return (box.levels, [], box.volume, box.chimes) }
       defer { box.cues = [] }
-      return (box.levels, box.cues, box.volume)
+      return (box.levels, box.cues, box.volume, box.chimes)
     }
     state.withLock { synth in
       for cue in cues { synth.ring(cue) }
@@ -53,7 +63,7 @@ nonisolated public final class SoundSynth: Sendable {
       var done = 0
       while done < frames {
         let n = min(SynthState.maxBlock, frames - done)
-        synth.render(frames: n, levels: levels, volume: volume, left: left + done, right: right + done)
+        synth.render(frames: n, levels: levels, volume: volume, chimes: chimes, left: left + done, right: right + done)
         done += n
       }
     }
@@ -67,7 +77,7 @@ nonisolated struct SynthState {
   var recorded: Recordings
   var noise = Noise32(seed: 0x5EED)
   // Gains, eased so changes never click.
-  var freewheelGain, drivetrainGain, tyreGain, windGain, rainGain, gustGain, crowdGain, masterGain: Smoothed
+  var freewheelGain, drivetrainGain, tyreGain, windGain, rainGain, gustGain, crowdGain, masterGain, chimeGain: Smoothed
   var surfaceMix: [Smoothed]
   var ambienceMix: [Smoothed]
   var nightGain: Smoothed
@@ -101,7 +111,7 @@ nonisolated struct SynthState {
     func filter(_ hz: Float, _ q: Float) -> SVF { SVF(cutoff: hz, q: q, sampleRate: sampleRate) }
     func strike(_ s: Float) -> Strike { Strike(seconds: s, sampleRate: sampleRate) }
     freewheelGain = ease(0.08); drivetrainGain = ease(0.15); tyreGain = ease(0.1); windGain = ease(0.3)
-    rainGain = ease(1.5); gustGain = ease(2); crowdGain = ease(0.8); masterGain = ease(0.05)
+    rainGain = ease(1.5); gustGain = ease(2); crowdGain = ease(0.8); masterGain = ease(0.05); chimeGain = ease(0.05)
     surfaceMix = (0..<RoadSurface.allCases.count).map { _ in ease(0.25) }
     ambienceMix = (0..<Ambience.allCases.count).map { _ in ease(3) }
     nightGain = ease(5)
@@ -134,7 +144,7 @@ nonisolated struct SynthState {
     for (i, hz) in notes.enumerated() { bells[free[i]].strike(hz: hz, after: 1 + i * gap) }
   }
 
-  mutating func render(frames: Int, levels l: SoundLevels, volume: Float,
+  mutating func render(frames: Int, levels l: SoundLevels, volume: Float, chimes: Float,
                        left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
     let speed = Float(l.speed)
     // Pitches follow the speed; filters retune once a block.
@@ -154,7 +164,7 @@ nonisolated struct SynthState {
       let fw = freewheelGain.toward(Float(l.freewheel)), dt = drivetrainGain.toward(Float(l.drivetrain))
       let ty = tyreGain.toward(Float(l.tyres)), wi = windGain.toward(Float(l.wind))
       let rn = rainGain.toward(Float(l.rain)), gu = gustGain.toward(Float(l.gusts)), cr = crowdGain.toward(Float(l.crowd))
-      let master = masterGain.toward(volume)
+      let master = masterGain.toward(volume), chimeMaster = chimeGain.toward(chimes)
       let night = nightGain.toward(daylight < 0.35 ? 1 : 0)
       var mono = Float(0), sideL = Float(0), sideR = Float(0)
 
@@ -334,14 +344,14 @@ nonisolated struct SynthState {
         sideL += (talkL * 0.35 + hum) * mu
         sideR += (talkR * 0.35 + hum) * mu
       }
-      // Cues ring over everything.
+      // Cues ring over everything, at their own volume so chimes only can keep them.
       var bell = Float(0)
       for b in bells.indices where bells[b].isRinging { bell += bells[b].next(sampleRate: rate) }
-      mono += bell * 0.18
+      let chime = bell * 0.18 * chimeMaster
       counter &+= 1
       // A soft clip keeps a pile-up of layers from ever overloading.
-      left[i] = Self.clip((mono + sideL) * master)
-      right[i] = Self.clip((mono + sideR) * master)
+      left[i] = Self.clip((mono + sideL) * master + chime)
+      right[i] = Self.clip((mono + sideR) * master + chime)
     }
   }
 

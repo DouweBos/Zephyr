@@ -20,7 +20,10 @@ enum ZephyrAction: String, CaseIterable {
     case signOut
     /// Shows or hides the assistant beside the screen (Mac).
     case toggleAssistant
+    /// Mutes the ride under way, or brings its sound back (M, Ride › Mute Sound, the speaker button).
+    case toggleRideSound
 
-    /// Everything but signing out touches the rider's own plan, rides or location, so it needs an account.
-    var isPersonal: Bool { self != .signOut }
+    /// Everything but signing out and the ride's sound touches the rider's own plan, rides or location, so it needs
+    /// an account.
+    var isPersonal: Bool { self != .signOut && self != .toggleRideSound }
 }

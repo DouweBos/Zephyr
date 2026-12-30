@@ -21,23 +21,26 @@ struct RideConditionsMenu: View {
             }
             .pickerStyle(.menu)
             Section("Sound") {
-                Toggle(isOn: Binding(get: { conditions.isMuted }, set: { _ in conditions.toggleMute() })) {
-                    Label("Mute", systemImage: "speaker.slash")
+                Picker("Sound", selection: Binding(get: { conditions.sound }, set: { conditions.setSound($0) })) {
+                    ForEach(SoundMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
                 Picker("Volume", selection: Binding(get: { Self.step(conditions.volume) }, set: { conditions.setVolume($0) })) {
                     ForEach(Self.volumes, id: \.1) { Text($0.0).tag($0.1) }
                 }
                 .pickerStyle(.menu)
+                .disabled(conditions.isMuted)
             }
         } label: {
-            GlassIcon(symbol: conditions.isMuted ? "speaker.slash" : conditions.weather.symbol, tint: nil, isOn: false, size: 44)
+            GlassIcon(symbol: conditions.weather.symbol, tint: nil, isOn: false, size: 44)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Time of day, weather and sound")
-        .accessibilityValue("\(conditions.clock.title), \(conditions.weather.title)\(conditions.isMuted ? ", muted" : "")")
+        .accessibilityValue("\(conditions.clock.title), \(conditions.weather.title), sound \(conditions.sound.title.lowercased())")
     }
 
     static let volumes: [(String, Double)] = [("Quiet", 0.35), ("Medium", 0.7), ("Full", 1)]
@@ -49,7 +52,13 @@ struct RideConditionsMenu: View {
 }
 
 #Preview("Ride conditions menu") {
-    RideConditionsMenu(conditions: RideConditions(defaults: UserDefaults(suiteName: "preview") ?? .standard))
-        .padding()
-        .background(Theme.World.cover)
+    let conditions = RideConditions(defaults: UserDefaults(suiteName: "preview") ?? .standard)
+    conditions.setSound(.chimesOnly)
+    return HStack(spacing: Theme.Spacing.md) {
+        RideSoundButton(conditions: conditions)
+        RideConditionsMenu(conditions: conditions)
+    }
+    .padding()
+    .environment(AppSession.preview())
+    .background(Theme.World.cover)
 }

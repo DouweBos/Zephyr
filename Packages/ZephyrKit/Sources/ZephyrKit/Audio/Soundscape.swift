@@ -22,6 +22,27 @@ nonisolated public enum SoundCue: UInt8, Sendable {
   case intervalChange, segmentStart, segmentFinish
 }
 
+/// What the ride plays: everything, only the interval, segment and finish chimes (the rest silent, so a workout's
+/// changes aren't missed under the TV), or nothing.
+nonisolated public enum SoundMode: String, Sendable, CaseIterable, Identifiable {
+  case on, chimesOnly, off
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .on: "On"
+    case .chimesOnly: "Chimes only"
+    case .off: "Off"
+    }
+  }
+
+  /// What the bike, wind, country and crowds play at, beside the volume.
+  public var worldGain: Double { self == .on ? 1 : 0 }
+  /// What the chimes play at, beside the volume.
+  public var chimeGain: Double { self == .off ? 0 : 1 }
+}
+
 /// What the ride sounds like at a moment: each layer's loudness (0–1) and what drives its pitch or rhythm. The app's
 /// audio engine renders it with `SoundSynth`; it's computed from the ride, so tests can check it without a speaker.
 nonisolated public struct SoundLevels: Hashable, Sendable {

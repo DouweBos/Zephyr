@@ -283,7 +283,8 @@ final class AppSession {
             show(message)
             connections.dismissMessage()
         }
-        await keepDestinationsInStep()
+        // Muting the ride leaves the plan alone.
+        if action != .toggleRideSound { await keepDestinationsInStep() }
     }
 
     /// The Zwift folder follows the plan after anything that may have changed it; the backend sends connected
@@ -322,6 +323,8 @@ final class AppSession {
             #if os(macOS)
             assistant.togglePanel()
             #endif
+        case .toggleRideSound:
+            zephyrRide?.conditions.toggleMute()
         }
     }
 

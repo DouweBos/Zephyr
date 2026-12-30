@@ -155,7 +155,7 @@ enum ZephyrPreferences {
         static let worldClock = "ZephyrWorldClock"
         static let worldWeather = "ZephyrWorldWeather"
         static let rideVolume = "ZephyrRideVolume"
-        static let rideMuted = "ZephyrRideMuted"
+        static let rideSound = "ZephyrRideSound"
         /// The trainer feel (`TrainerFeel`), kept between rides on this Mac; also launch flags, e.g. `-ZephyrTrainerDifficulty 1`.
         static let trainerDifficulty = "ZephyrTrainerDifficulty"
         static let descentFeel = "ZephyrDescentFeel"

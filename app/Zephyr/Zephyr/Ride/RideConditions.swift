@@ -13,15 +13,21 @@ import ZephyrKit
 final class RideConditions {
     private(set) var clock: WorldClock
     private(set) var weather: WorldWeather
-    /// 0 to 1, and muted on top of it.
+    /// 0 to 1, shared out by the sound mode.
     private(set) var volume: Double
-    private(set) var isMuted: Bool
+    private(set) var sound: SoundMode
+    /// "Sound off" or "Sound on" for a moment after muting or unmuting.
+    private(set) var soundNote: String?
+    /// What unmuting goes back to.
+    @ObservationIgnored private var audible: SoundMode
+    @ObservationIgnored private var noteTask: Task<Void, Never>?
     @ObservationIgnored private var director: AtmosphereDirector
     @ObservationIgnored private let defaults: UserDefaults
 
     static let defaultClock = WorldClock.cycle
     static let defaultWeather = WorldWeather.clear
     static let defaultVolume = 0.7
+    static let defaultSound = SoundMode.on
 
     /// `forecast` is the hour of today's forecast nearest now, for Today's weather.
     init(forecast: HourlyForecast? = nil, defaults: UserDefaults = .standard) {
@@ -31,13 +37,14 @@ final class RideConditions {
         self.clock = clock
         self.weather = weather
         volume = defaults.object(forKey: ZephyrPreferences.Key.rideVolume) as? Double ?? Self.defaultVolume
-        isMuted = defaults.bool(forKey: ZephyrPreferences.Key.rideMuted)
+        let sound = defaults.string(forKey: ZephyrPreferences.Key.rideSound).flatMap(SoundMode.init) ?? Self.defaultSound
+        self.sound = sound
+        audible = sound == .off ? .on : sound
         director = AtmosphereDirector(clock: clock, weather: weather, forecast: forecast)
     }
 
     var atmosphere: Atmosphere { director.atmosphere(at: .now) }
-    /// What the speakers play at: nothing while muted.
-    var loudness: Double { isMuted ? 0 : volume }
+    var isMuted: Bool { sound == .off }
 
     func step(dt: Double) {
         director.step(dt: dt)
@@ -60,8 +67,23 @@ final class RideConditions {
         defaults.set(self.volume, forKey: ZephyrPreferences.Key.rideVolume)
     }
 
-    func toggleMute() {
-        isMuted.toggle()
-        defaults.set(isMuted, forKey: ZephyrPreferences.Key.rideMuted)
+    func setSound(_ sound: SoundMode) {
+        self.sound = sound
+        if sound != .off { audible = sound }
+        defaults.set(sound.rawValue, forKey: ZephyrPreferences.Key.rideSound)
     }
+
+    /// Off, or back to what played before (On or Chimes only), with a short note over the ride.
+    func toggleMute() {
+        setSound(isMuted ? audible : .off)
+        soundNote = isMuted ? "Sound off" : "Sound on"
+        noteTask?.cancel()
+        noteTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.noteSeconds))
+            guard !Task.isCancelled else { return }
+            self?.soundNote = nil
+        }
+    }
+
+    static let noteSeconds = 1.5
 }

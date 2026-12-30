@@ -164,7 +164,7 @@ private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.worldClock) private var clock = RideConditions.defaultClock
     @AppStorage(ZephyrPreferences.Key.worldWeather) private var weather = RideConditions.defaultWeather
     @AppStorage(ZephyrPreferences.Key.rideVolume) private var volume = RideConditions.defaultVolume
-    @AppStorage(ZephyrPreferences.Key.rideMuted) private var muted = false
+    @AppStorage(ZephyrPreferences.Key.rideSound) private var sound = RideConditions.defaultSound
 
     var body: some View {
         Section {
@@ -184,7 +184,9 @@ private struct RideSection: View {
             Picker("Weather", selection: $weather) {
                 ForEach(WorldWeather.allCases) { Text($0.title).tag($0) }
             }
-            Toggle("Ride sound", isOn: Binding(get: { !muted }, set: { muted = !$0 }))
+            Picker("Ride sound", selection: $sound) {
+                ForEach(SoundMode.allCases) { Text($0.title).tag($0) }
+            }
             Slider(value: $volume, in: 0...1) {
                 Text("Volume")
             } minimumValueLabel: {
@@ -192,7 +194,7 @@ private struct RideSection: View {
             } maximumValueLabel: {
                 Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
             }
-            .disabled(muted)
+            .disabled(sound == .off)
             .accessibilityLabel("Ride sound volume")
         } header: {
             Text("Zephyr Ride")
@@ -204,7 +206,8 @@ private struct RideSection: View {
                 + "Day cycle starts every ride mid-morning and turns a day every two hours, with a short night; "
                 + "Today's weather follows the forecast where you are. The time "
                 + "and weather are scenery: they never change the resistance or your speed. Change them mid-ride from the "
-                + "ride's controls.")
+                + "ride's controls. Chimes only keeps the interval, segment and finish bells and silences the rest; "
+                + "M mutes mid-ride.")
         }
     }
 }

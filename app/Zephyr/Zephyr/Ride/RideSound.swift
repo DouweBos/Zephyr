@@ -74,7 +74,7 @@ final class RideSound {
                                      atmosphere: ride.atmosphere, crowd: Soundscape.crowd(on: ride.route, at: ride.distance),
                                      townSquare: WorldLife.townSquare(x: here.x, y: here.y), paused: !riding)
         synth.set(Soundscape.levels(input))
-        synth.setVolume(ride.conditions.loudness)
+        synth.setVolume(ride.conditions.volume, mode: ride.conditions.sound)
         for cue in ride.takeCues() { synth.cue(cue) }
     }
 }
