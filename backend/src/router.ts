@@ -21,7 +21,7 @@ import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
-import { getEvents, getWorldEvents, getWorldRoutes, postEventSignup } from "./world";
+import { getEvents, getLobby, getWorldEvents, getWorldRoutes, postEventSignup, postKudos } from "./world";
 import {
   deleteActivity,
   getActivity,
@@ -59,6 +59,9 @@ const HOOKS: [string, Limit] = ["webhook", LIMITS.webhookPerIp];
 export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/config$/, handler: config, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/catalog$/, handler: getCatalog, auth: false, ipLimit: PUBLIC },
+  // Aeolia's lobby: who rides now, and thumbs-ups between riders (spec/engine/ride-simulation.md).
+  { method: "GET", pattern: /^\/api\/world\/lobby$/, handler: getLobby, auth: false, ipLimit: PUBLIC },
+  { method: "POST", pattern: /^\/api\/world\/kudos$/, handler: postKudos, auth: true },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
   // Zephyr Ride's world as its server answers it: routes and the day's events for everyone, sign-ups per rider.
   { method: "GET", pattern: /^\/api\/world\/routes$/, handler: getWorldRoutes, auth: false, ipLimit: PUBLIC },

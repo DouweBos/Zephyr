@@ -90,3 +90,5 @@ export * from "./planning/suggester";
 export * from "./planning/weekPlanner";
 export * from "./weather/forecast";
 export * from "./weather/swaps";
+export * from "./world/people";
+export * from "./world/lobby";

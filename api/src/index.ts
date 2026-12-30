@@ -532,4 +532,42 @@ export type EventSignupAnswer = z.infer<typeof EventSignupAnswer>;
 
 export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);
 export type ProgressRange = z.infer<typeof ProgressRange>;
+/** `GET /api/world/lobby`: who rides on Aeolia right now, the same for everyone asking at the same moment. */
+export const LobbyRider = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  country: z.string(),
+  kg: z.number(),
+  wattsPerKg: z.number(),
+  build: z.number().int(),
+  kit: z.number().int(),
+  habit: z.enum(["steady", "sitsUp", "sprinter", "hanger", "hammer"]),
+  routeID: z.string(),
+  onAt: z.number().int(),
+  offAt: z.number().int(),
+  startFraction: z.number(),
+  leader: z.number().int().nullable(),
+});
+export type LobbyRider = z.infer<typeof LobbyRider>;
+export const LobbyPacer = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  country: z.string(),
+  wattsPerKg: z.number(),
+  routeID: z.string(),
+  look: z.number().int(),
+});
+export const Lobby = z.object({
+  at: z.number().int(),
+  riding: z.number().int(),
+  pacers: z.array(LobbyPacer),
+  riders: z.array(LobbyRider),
+});
+export type Lobby = z.infer<typeof Lobby>;
+
+/** `POST /api/world/kudos`: a thumbs-up to a rider; now and then they give one back a few seconds later. */
+export const KudosRequest = z.object({ to: z.number().int() });
+export const KudosAnswer = z.object({ back: z.object({ id: z.number().int(), inSeconds: z.number().int() }).nullable() });
+export type KudosAnswer = z.infer<typeof KudosAnswer>;
+
 export type * from "./views";

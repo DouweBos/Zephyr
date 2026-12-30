@@ -1,4 +1,4 @@
-import { CalendarEvent, EventDayAnswer, EventSignupAnswer, WorldEvents, WorldRoutes } from "@zephyr/api";
+import { CalendarEvent, EventDayAnswer, EventSignupAnswer, KudosAnswer, Lobby, WorldEvents, WorldRoutes } from "@zephyr/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeService } from "./helpers";
 
@@ -62,5 +62,38 @@ describe("zephyr ride's world", () => {
     const closed = day.events.find((e) => Date.parse(e.closes) <= NOW.getTime())!;
     expect((await svc.call("POST", `/api/events/${closed.id}/signup`, { token })).status).toBe(409);
     expect((await svc.call("POST", "/api/events/nope/signup", { token })).status).toBe(404);
+  });
+});
+
+describe("Aeolia's lobby", () => {
+  it("is public, the same for everyone at the same moment, and briefly cached", async () => {
+    const svc = makeService();
+    const a = await svc.call("GET", "/api/world/lobby");
+    expect(a.status).toBe(200);
+    expect(a.headers.get("cache-control")).toBe("public, max-age=30");
+    const lobby = Lobby.parse(a.json);
+    expect(lobby.pacers.map((p) => p.wattsPerKg)).toEqual([1.5, 2.2, 2.8, 3.3, 3.8, 4.3]);
+    expect(lobby.riding).toBe(6 + lobby.riders.length);
+    const b = Lobby.parse((await svc.call("GET", "/api/world/lobby")).json);
+    if (b.at === lobby.at) expect(b).toEqual(lobby);
+  });
+
+  it("takes a thumbs-up from a signed-in rider and now and then gives one back", async () => {
+    const svc = makeService();
+    const lobby = Lobby.parse((await svc.call("GET", "/api/world/lobby")).json);
+    expect((await svc.call("POST", "/api/world/kudos", { body: { to: lobby.riders[0]!.id } })).status).toBe(401);
+    const answers = [];
+    for (const r of lobby.riders.slice(0, 30)) {
+      const res = await svc.call("POST", "/api/world/kudos", { token: svc.token(), body: { to: r.id } });
+      expect(res.status).toBe(200);
+      answers.push(KudosAnswer.parse(res.json));
+    }
+    const back = answers.filter((a) => a.back !== null);
+    expect(back.length).toBeGreaterThan(0);
+    expect(back.length).toBeLessThan(answers.length);
+    expect(back.every((a) => a.back!.inSeconds >= 4 && a.back!.inSeconds <= 40)).toBe(true);
+    const nobody = await svc.call("POST", "/api/world/kudos", { token: svc.token(), body: { to: 1 } });
+    expect(KudosAnswer.parse(nobody.json).back).toBeNull();
+    expect((await svc.call("POST", "/api/world/kudos", { token: svc.token(), body: { to: "x" } })).status).toBe(400);
   });
 });

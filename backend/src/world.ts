@@ -1,19 +1,22 @@
-// Zephyr Ride's server side: the routes everyone rides, the day's events from the engine's calendar, and sign-ups.
-// The calendar is the same for every rider; a signed-in rider's answer adds how each event fits their plan.
-import { EventsQuery } from "@zephyr/api";
+// Zephyr Ride's server side: the routes everyone rides, the day's events from the engine's calendar, sign-ups, who's
+// riding (the lobby) and thumbs-ups. The calendar and lobby are the same for every rider; a signed-in rider's events
+// answer adds how each event fits their plan.
+import { EventsQuery, KudosRequest } from "@zephyr/api";
 import {
   aeolia,
   type CalendarEvent,
   type EngineContext,
   eventDay,
   isRideKind,
+  kudosBack,
+  lobbyAt,
   publicEventDay,
   TrainingCalendar,
   templateIdOf,
 } from "@zephyr/engine";
 import world from "../../engine/catalog/world.json";
 import type { Ctx } from "./context";
-import { HttpError, json } from "./http";
+import { HttpError, json, readJson } from "./http";
 import { derive, engineContext, loadRider, validZone } from "./planning/state";
 
 const REFERENCE_DATE_MS = Date.UTC(2001, 0, 1);
@@ -101,4 +104,19 @@ export async function postEventSignup(ctx: Ctx): Promise<Response> {
   // The engine draws a field from the ride's day, so everyone signed up rides with the same riders.
   const fieldSeed = Math.floor((Date.parse(event.start) - REFERENCE_DATE_MS) / 86_400_000);
   return json({ event, fieldSeed });
+}
+
+/** `GET /api/world/lobby`: who rides on Aeolia now, public and the same for everyone; a client asks once a minute. */
+export async function getLobby(ctx: Ctx): Promise<Response> {
+  const at = Math.floor(ctx.now / 1000);
+  return new Response(JSON.stringify(lobbyAt(at)), {
+    headers: { "content-type": "application/json", "cache-control": "public, max-age=30" },
+  });
+}
+
+/** `POST /api/world/kudos` `{ to }`: a thumbs-up to a rider riding now; now and then one comes back. */
+export async function postKudos(ctx: Ctx): Promise<Response> {
+  const body = KudosRequest.safeParse(await readJson(ctx.request, 1024));
+  if (!body.success) throw new HttpError("bad_request");
+  return json({ back: kudosBack(ctx.userId, body.data.to, Math.floor(ctx.now / 1000)) });
 }

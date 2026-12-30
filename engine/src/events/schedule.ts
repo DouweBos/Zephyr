@@ -107,6 +107,25 @@ export class SeededRandom {
   below(count: number): number {
     return Number(this.nextBelow(BigInt(count)));
   }
+  /** `Double.random(in: low...high, using:)`. */
+  doubleClosed(low: number, high: number): number {
+    const max = 1n << 53n;
+    const r = this.nextBelow(max + 1n);
+    if (r === max) return high;
+    return (high - low) * (Number(r) * (Number.EPSILON / 2)) + low;
+  }
+  /** `Double.random(in: low..<high, using:)`: Swift masks the low 53 bits rather than drawing below a bound. */
+  doubleHalfOpen(low: number, high: number): number {
+    for (;;) {
+      const r = this.next() & ((1n << 53n) - 1n);
+      const v = (high - low) * (Number(r) * (Number.EPSILON / 2)) + low;
+      if (v !== high) return v;
+    }
+  }
+  /** `randomElement(using:)`. */
+  pick<T>(items: readonly T[]): T | undefined {
+    return items.length === 0 ? undefined : items[this.below(items.length)];
+  }
 }
 
 const REFERENCE_DATE_MS = Date.UTC(2001, 0, 1);
