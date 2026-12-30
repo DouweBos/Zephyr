@@ -52,6 +52,16 @@ describe("planning api", () => {
     expect(raw.status).toBe(400);
   });
 
+  it("forgets every Health summary when the rider turns Health off", async () => {
+    const svc = makeService();
+    const token = svc.token();
+    const day = { date: "2026-12-29", hrvMs: 61, restingHr: 48, sleepS: 27000 };
+    await svc.call("PUT", "/api/health/days", { token, body: { days: [day] } });
+    expect((await svc.call("DELETE", "/api/health/days", { token })).json).toEqual({ ok: true });
+    const { results } = await svc.env.DB.prepare("SELECT day FROM health_days").all();
+    expect(results).toEqual([]);
+  });
+
   it("lists what changed after a cursor, per rider", async () => {
     const svc = makeService();
     const a = svc.token("a");

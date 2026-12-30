@@ -33,11 +33,12 @@ import {
   postOnboarding,
   postPlanOps,
   putActivity,
+  deleteHealthDays,
   putHealthDays,
   putStrength,
 } from "./planning/routes";
 import { getAchievements, getProgress, getSamplePlans, getToday } from "./planning/views";
-import { deleteWorkout, getWorkout, importWorkoutFile, listWorkouts, previewDraft, putWorkout } from "./planning/workouts";
+import { deleteWorkout, getWorkout, importWorkoutFile, listWorkouts, previewDraft, previewSwap, putWorkout } from "./planning/workouts";
 
 export type Handler = (ctx: Ctx) => Promise<Response>;
 
@@ -64,6 +65,7 @@ export const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/api\/onboarding$/, handler: postOnboarding, auth: true },
   { method: "GET", pattern: /^\/api\/plan$/, handler: getPlan, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/ops$/, handler: postPlanOps, auth: true },
+  { method: "POST", pattern: /^\/api\/plan\/preview$/, handler: previewSwap, auth: true },
   { method: "GET", pattern: /^\/api\/today$/, handler: getToday, auth: true },
   { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
   { method: "GET", pattern: /^\/api\/progress$/, handler: getProgress, auth: true },
@@ -81,6 +83,7 @@ export const ROUTES: Route[] = [
   { method: "PUT", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: putWorkout, auth: true },
   { method: "DELETE", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: deleteWorkout, auth: true },
   { method: "PUT", pattern: /^\/api\/health\/days$/, handler: putHealthDays, auth: true },
+  { method: "DELETE", pattern: /^\/api\/health\/days$/, handler: deleteHealthDays, auth: true },
   { method: "GET", pattern: /^\/api\/changes$/, handler: getChanges, auth: true },
   { method: "PUT", pattern: /^\/api\/fit\/([^/]+)$/, handler: putFit, auth: true },
   { method: "GET", pattern: /^\/api\/fit\/([^/]+)$/, handler: getFit, auth: true },

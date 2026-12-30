@@ -27,7 +27,12 @@ export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Field-level last write wins: each field carries the time the client set it. */
 export const ProfileField = z.object({ value: z.unknown(), updatedAt: z.number() });
-export const Profile = z.object({ fields: z.record(z.string(), ProfileField) });
+export const Profile = z.object({
+  fields: z.record(z.string(), ProfileField),
+  /** The engine's whole AthleteProfile, defaults, check-ins and health included, as the apps cache it. */
+  profile: z.unknown(),
+  onboarded: z.boolean(),
+});
 export type Profile = z.infer<typeof Profile>;
 
 export const PlannedSession = z.object({
@@ -161,6 +166,8 @@ export const ReplanAnswer = z.object({
   changed: z.array(z.string()),
   plan: Plan.optional(),
   activity: z.unknown().optional(),
+  /** Rides an import or upload added to the history (not replaced or already there). */
+  added: z.number().int().optional(),
 });
 
 /** Pulls a connected provider's rides since `after` (epoch seconds) into the history, and replans. */
@@ -222,6 +229,9 @@ export const WorkoutPreviewRequest = z.object({
   notation: z.string().min(1).max(20_000),
   variant: z.enum(["indoor", "outdoor"]).default("indoor"),
 });
+
+/** A library or custom workout in for a planned session, previewed (`POST /api/plan/preview`); warnings come as sentences. */
+export const SwapPreviewRequest = z.object({ sessionId: z.string(), workoutId: z.string() });
 
 /** A provider as `/api/config` lists it; `configured` is false until its OAuth app is registered and its id set. */
 export const ProviderInfo = z.object({

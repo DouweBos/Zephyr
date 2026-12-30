@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
+import { loadRider } from "./state";
 import { changeStatement, latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
@@ -17,9 +18,11 @@ export async function getProfile(ctx: Ctx): Promise<Response> {
   const { results } = await ctx.env.DB.prepare("SELECT field, value, updated_at FROM profile_fields WHERE user_id = ?")
     .bind(ctx.userId)
     .all<{ field: string; value: string; updated_at: number }>();
-  const profile: Profile = { fields: {} };
-  for (const r of results) profile.fields[r.field] = { value: JSON.parse(r.value), updatedAt: r.updated_at };
-  return json(profile);
+  const fields: Profile["fields"] = {};
+  for (const r of results) fields[r.field] = { value: JSON.parse(r.value), updatedAt: r.updated_at };
+  // The whole engine profile too (defaults, check-ins and health filled in), as the apps cache it.
+  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  return json({ fields, profile: rider.state.profile, onboarded: rider.state.onboarded } satisfies Profile);
 }
 
 /** Field-level last write wins: a field older than the stored one is ignored. */
@@ -88,6 +91,15 @@ export async function putHealthDays(ctx: Ctx): Promise<Response> {
   );
   await ctx.env.DB.batch([...writes, changeStatement(ctx.env, ctx.userId, "health", "days", ctx.now)]);
   return json({ accepted: days.length });
+}
+
+/** Health turned off: every summary the rider sent goes, and readiness stops reading them. */
+export async function deleteHealthDays(ctx: Ctx): Promise<Response> {
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("DELETE FROM health_days WHERE user_id = ?").bind(ctx.userId),
+    changeStatement(ctx.env, ctx.userId, "health", "days", ctx.now),
+  ]);
+  return json({ ok: true });
 }
 
 const CHANGES_PAGE = 500;

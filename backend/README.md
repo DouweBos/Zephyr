@@ -6,7 +6,7 @@ through one `RiderLock` Durable Object per rider, and runs the TypeScript engine
 stores FIT files and route islands in R2, runs provider OAuth and holds provider tokens (KV), and receives webhooks.
 Everything outside `/api` is the site: `web/`'s build, a landing page at `/` and Zephyr for web at `/app`.
 
-The apps still plan on-device and sync records through `/api/sync` until they switch to these routes; then that route goes.
+The Mac, iPhone and web ask these routes and the apps cache what they answer; nothing plans on a device.
 
 ## Develop
 
@@ -19,6 +19,7 @@ npm run db:migrate:local
 npm run dev                      # http://localhost:8787, after building web/ (wrangler's [build])
 npm test
 npm run typecheck
+npm run build:mock               # rebundles mock/ after a backend change (a test fails while it's stale)
 ```
 
 On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own session JWTs instead of Clerk's.
@@ -29,7 +30,8 @@ On localhost, `ZEPHYR_DEV_ISSUER` + `ZEPHYR_DEV_JWKS` let you sign your own sess
 - `src/router.ts`: route table, auth, per-user / per-IP rate limits
 - `src/planning/`: the planning model on the engine. `routes.ts` (profile, plan, ops, check-ins, onboarding, strength, Health days, activities, changes), `views.ts` (Today, Progress, achievements, sample plans, computed per request), `workouts.ts` (custom workouts, import, preview), `ops.ts` and `actions.ts` (the writes that replan, run in the rider's lock), `state.ts` (a rider's engine inputs from D1 and the new revision back: `plan_state` keeps the whole plan, `plan_sessions` its days), `weather.ts` (Open-Meteo for the rider's coarse `trainingArea`, cached an hour per area in KV; none when it fails)
 - `src/riderLock.ts`: the `RiderLock` Durable Object, one per rider, serializing plan writes (`/ops`, and `/action` for onboarding, check-ins and strength logs); the data stays in D1
-- `src/sync.ts`, `src/fit.ts`: `/api/sync`, `/api/fit/:id`
+- `src/fit.ts`: `/api/fit/:id`
+- `mock/`: the Worker's routes, engine and SQL on sql.js and in-memory bindings, bundled into `zephyr-mock-backend.js`, which the apps' `-ZephyrMock` runs in JavaScriptCore with no network
 - `src/importedRoutes.ts`: `/api/routes` (the rider's imported routes, tombstones too), `PUT|GET|DELETE /api/routes/:id?updatedAt=` (an island file in R2 beside the FIT files, last write wins), so routes built on one Mac reach the rider's others
 - `src/providers/provider.ts`: the `Provider` interface and registry. A new provider is one module plus one registry line
 - `src/providers/routes.ts`: the generic authorize / callback / activities / workouts / webhook routes

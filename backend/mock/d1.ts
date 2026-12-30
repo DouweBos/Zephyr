@@ -44,10 +44,15 @@ class Statement {
   }
 }
 
-export function sqlD1(SQL: any, migrations: string[]): D1Database {
-  const db = new SQL.Database();
-  for (const m of migrations) db.exec(m);
+/** A fresh database with the migrations applied, or a copy of `from` (an exported one). */
+export type MockD1 = D1Database & { export(): Uint8Array; close(): void };
+
+export function sqlD1(SQL: any, migrations: string[], from?: Uint8Array): MockD1 {
+  const db = from ? new SQL.Database(from) : new SQL.Database();
+  if (!from) for (const m of migrations) db.exec(m);
   return {
+    export: () => db.export(),
+    close: () => db.close(),
     prepare: (sql: string) => new Statement(db, sql),
     async batch(statements: Statement[]) {
       db.exec("BEGIN");
@@ -60,5 +65,5 @@ export function sqlD1(SQL: any, migrations: string[]): D1Database {
         throw err;
       }
     },
-  } as unknown as D1Database;
+  } as unknown as MockD1;
 }

@@ -164,7 +164,9 @@ async function addCheckInsAndHealth(env: Env, userId: string, ctx: EngineContext
     if (r.sleep_s !== null) readings.sleep.push({ date: start, asleep: r.sleep_s });
   }
   const markers = healthMarkers(ctx, readings, ctx.now, new Set(breakDays(ctx, profile, ctx.now)));
+  // Only from the days on record: none left (Health turned off) means none in the profile.
   if (markers.length > 0) profile.health = { [cal.day(today)]: markers };
+  else delete profile.health;
 }
 
 export function derive(rider: Rider): Derived {

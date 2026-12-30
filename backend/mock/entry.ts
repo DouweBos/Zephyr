@@ -7,7 +7,7 @@ import { installPolyfills } from "./polyfills";
 const log = (level: string, text: string) => (globalThis as any).zephyrLog?.(level, text);
 installPolyfills(log);
 
-import initSqlJs from "sql.js/dist/sql-asm.js";
+import initSqlJs from "sql.js/dist/sql-asm-memory-growth.js";
 import { type Activity, type AthleteProfile, defaultProfile, extendPlan, type HourlyForecast, replan, type TrainingPlan, updatePlan } from "@zephyr/engine";
 import m1 from "../migrations/0001_init.sql";
 import m2 from "../migrations/0002_custom_workouts.sql";
@@ -70,8 +70,11 @@ Date.now = () => clock ?? realNow();
   throw new Error(`the mock has no network: ${input}`);
 };
 
-function makeEnv(): Env {
-  const env = { DB: sqlD1(SQL, MIGRATIONS), KV: new MemoryKV(), CLERK_PUBLISHABLE_KEY: "" } as unknown as Env;
+// Seeded databases by name, so each mock session after the first copies its rider instead of planning their history again.
+const templates = new Map<string, Uint8Array>();
+
+function makeEnv(from?: Uint8Array): Env {
+  const env = { DB: sqlD1(SQL, MIGRATIONS, from), KV: new MemoryKV(), CLERK_PUBLISHABLE_KEY: "" } as unknown as Env;
   const locks = new Map<string, RiderLock>();
   env.RIDER_LOCK = {
     idFromName: (name: string) => name,
@@ -169,7 +172,7 @@ async function route(env: Env, req: MockRequest): Promise<{ status: number; body
 
 type Done = (result: string) => void;
 
-/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "request", …}`, answered through `done` as JSON. */
+/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "drop", …}`, answered through `done` as JSON. */
 async function call(json: string): Promise<unknown> {
   const msg = JSON.parse(json);
   switch (msg.op) {
@@ -178,15 +181,25 @@ async function call(json: string): Promise<unknown> {
       forecast = msg.forecast ?? [];
       return { ok: true };
     case "create": {
+      // `template`: start from that seeded database when there is one; `seeded` says whether it was.
+      const from = msg.template ? templates.get(msg.template) : undefined;
       const id = nextId++;
-      backends.set(id, makeEnv());
-      return { id };
+      backends.set(id, makeEnv(from));
+      return { id, seeded: from !== undefined };
     }
+    case "save":
+      templates.set(msg.template, (backends.get(msg.id)!.DB as unknown as { export(): Uint8Array }).export());
+      return { ok: true };
     case "seed":
       await seed(backends.get(msg.id)!, msg.rider, msg.now ?? realNow());
       return { ok: true };
     case "request":
       return route(backends.get(msg.id)!, msg.request);
+    case "drop":
+      // Every database lives in sql.js's one heap: a session's goes when the session does.
+      (backends.get(msg.id)?.DB as unknown as { close(): void } | undefined)?.close();
+      backends.delete(msg.id);
+      return { ok: true };
     default:
       throw new Error(`unknown op ${msg.op}`);
   }
