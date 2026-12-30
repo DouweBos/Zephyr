@@ -110,7 +110,7 @@ pub unsafe extern "C" fn ride_free_ride_route(ride: *const RideFreeRide) -> *con
     hand_out(ride_core::route_json::route_to_json(&r.ride.route))
 }
 
-/// Where the ride is `distance_m` in, as JSON: `junction` ({id, name} or null) and `toJunctionM` ahead, the `turn`
+/// Where the ride is `distance_m` in, as JSON: `junction` ({id, name, x, y, elevationM} or null) and `toJunctionM` ahead, the `turn`
 /// (left, straight, right), the `traversals` so far, the `spot` to carry on from next time ({road, forward, metres,
 /// roadName}), and `turnRoad`, the first samples `[x, y, elevation]` of the road the turn takes, for the minimap.
 ///
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn ride_free_ride_status(ride: *const RideFreeRide, distan
     };
     hand_out(
         json!({
-            "junction": r.ride.next_junction(map).map(|j| json!({"id": j.id, "name": j.name})),
+            "junction": r.ride.next_junction(map).map(|j| json!({"id": j.id, "name": j.name, "x": j.x, "y": j.y, "elevationM": j.elevation_m})),
             "toJunctionM": r.ride.metres_to_junction(distance_m),
             "turn": turn,
             "traversals": r.ride.traversals.iter().map(|t| json!([t.road, t.forward])).collect::<Vec<_>>(),

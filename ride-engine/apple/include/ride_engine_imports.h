@@ -39,9 +39,12 @@ uint64_t ride_imports_build_drawn(const RideImports *imports, const RideRouteBui
 /// An island file's {id, name, side, isLoop, origin: [lat, lon] | null, plan: {points, shape, name} | null}; NULL
 /// when the bytes aren't an imported island's file. Any thread.
 const char *ride_imports_island(const uint8_t *file, size_t length);
-/// The moored islands' routes in mooring order, a JSON array of routes as ride_engine_route gives them; the first
-/// call after mooring builds the world with them (seconds). NULL with no design loaded. Any thread.
-const char *ride_engine_imported_routes(void);
+/// The map and terrain data's credits as a JSON array of lines, shown beside imported routes and the builder's map.
+const char *ride_imports_attribution(void);
+/// These islands' routes in order, a JSON array of routes as ride_engine_route gives them, from the loaded design with
+/// them moored (the first call for a set builds its world, seconds). Global state untouched. NULL with no design loaded.
+/// Any thread.
+const char *ride_engine_imported_routes(const uint8_t *const *files, const size_t *lengths, size_t count);
 
 // MARK: The route builder
 
@@ -58,7 +61,7 @@ const char *ride_builder_state(const RideRouteBuilder *builder);
 uint64_t ride_builder_edit(const RideRouteBuilder *builder, const char *op_json);
 /// The drawing's heights every 10 m, a job: done with {heights, lapGainM, profile} (a route, or null).
 uint64_t ride_builder_heights(const RideRouteBuilder *builder);
-/// A map tile ready to paint, a job: done with {sea, shapes, places}; shapes in order, {fill, rings} or
+/// A map tile ready to paint, a job: done with {sea, zoom, shapes, places}; shapes in order, {fill, rings} or
 /// {line, width, dashed, runs}, paths flat [u, v, …] over the tile's unit square (v down), width in points at zoom
 /// 14; places {name, rank, u, v}. Failed with kind tooManyTiles once the session's budget is spent.
 uint64_t ride_builder_map_tile(const RideRouteBuilder *builder, int32_t z, int32_t x, int32_t y);
@@ -79,7 +82,7 @@ void ride_free_ride_set_turn(RideFreeRide *ride, uint8_t turn);
 uint8_t ride_free_ride_extend(RideFreeRide *ride, double distance_m);
 /// The road so far, as ride_engine_route gives a route.
 const char *ride_free_ride_route(const RideFreeRide *ride);
-/// {junction: {id, name} | null, toJunctionM, turn, traversals, spot: {road, forward, metres, roadName}, turnRoad}
+/// {junction: {id, name, x, y, elevationM} | null, toJunctionM, turn, traversals, spot: {road, forward, metres, roadName}, turnRoad}
 /// `distance_m` in.
 const char *ride_free_ride_status(const RideFreeRide *ride, double distance_m);
 /// Market Square's spot, as the status's spot. NULL with no design loaded.

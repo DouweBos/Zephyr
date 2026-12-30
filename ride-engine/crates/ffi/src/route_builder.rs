@@ -207,7 +207,7 @@ pub unsafe extern "C" fn ride_builder_heights(builder: *const RideRouteBuilder) 
     })
 }
 
-/// A tile of the builder's map ready to paint, a job: done with `{sea, shapes, places}`. Shapes in drawing order:
+/// A tile of the builder's map ready to paint, a job: done with `{sea, zoom, shapes, places}`. Shapes in drawing order:
 /// `{fill: paint, rings}` or `{line: paint, width, dashed, runs}`, paths as flat `[u, v, …]` over the tile's unit
 /// square (v down) and `width` in points at zoom 14; places `{name, rank, u, v}` (rank 0 for cities, 3 for hamlets).
 /// Paints: land, field, wood, park, rock, sand, snow, water, wetland, town, building, road, motorway, cycleway.
@@ -283,7 +283,7 @@ fn lines(layer: Option<&Layer>, out: &mut Vec<Value>, style: impl Fn(&str) -> Op
 /// Land, fields and woods, towns, water, then the roads by class (cycleways in the cycle lane's red, motorways, which
 /// aren't ridden, in asphalt grey); a tile the server doesn't have is open sea.
 pub(crate) fn paint(tile: Option<&VectorTile>, zoom: i64) -> Value {
-    let Some(tile) = tile else { return json!({"sea": true, "shapes": [], "places": []}) };
+    let Some(tile) = tile else { return json!({"sea": true, "zoom": zoom, "shapes": [], "places": []}) };
     let layer = |name: &str| tile.layers.get(name);
     let mut shapes = vec![];
     fills(layer("landcover"), &mut shapes, |c| match c {
@@ -315,7 +315,7 @@ pub(crate) fn paint(tile: Option<&VectorTile>, zoom: i64) -> Value {
         "path" => Some(("cycleway", 1.0, true)),
         _ => None,
     });
-    json!({"sea": false, "shapes": shapes, "places": places(layer("place"), zoom)})
+    json!({"sea": false, "zoom": zoom, "shapes": shapes, "places": places(layer("place"), zoom)})
 }
 
 /// Villages from zoom 11, hamlets and suburbs from 13, so the map isn't buried in names.

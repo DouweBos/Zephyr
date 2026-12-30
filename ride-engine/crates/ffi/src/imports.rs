@@ -300,15 +300,31 @@ pub unsafe extern "C" fn ride_imports_island(file: *const u8, length: usize) -> 
     )
 }
 
-/// The moored islands' routes in mooring order, as a JSON array of ride_core route objects (as `ride_engine_route`
-/// gives them); building the world with them takes seconds the first time. NULL with no design loaded. Lives as
-/// `ride_imports_island`'s string does. Any thread.
+/// These islands' routes in order, as a JSON array of ride_core route objects (as `ride_engine_route` gives them), from
+/// the loaded design with them moored; the moored set's world is the ride's, so it's built once. NULL with no design
+/// loaded. Lives as `ride_imports_island`'s string does. Any thread.
+///
+/// # Safety
+/// `files` and `lengths` hold `count` entries, each file `lengths[k]` bytes long.
 #[unsafe(no_mangle)]
-pub extern "C" fn ride_engine_imported_routes() -> *const c_char {
-    let Some(source) = crate::world::SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+pub unsafe extern "C" fn ride_engine_imported_routes(files: *const *const u8, lengths: *const usize, count: usize) -> *const c_char {
+    let Some(mut source) = crate::world::SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
         return std::ptr::null();
     };
+    source.islands = (0..count)
+        .filter_map(|k| unsafe {
+            let (bytes, length) = (*files.add(k), *lengths.add(k));
+            (!bytes.is_null()).then(|| std::slice::from_raw_parts(bytes, length).to_vec())
+        })
+        .collect();
     let Ok(world) = source.world() else { return std::ptr::null() };
     let routes: Vec<String> = route_library::imported(&world.map).iter().map(ride_core::route_json::route_to_json).collect();
     hand_out(format!("[{}]", routes.join(",")))
+}
+
+/// The map and terrain data's credits, which their licences require shown beside imported routes and the builder's
+/// map, as a JSON array of lines. Lives as `ride_imports_island`'s string does. Any thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn ride_imports_attribution() -> *const c_char {
+    hand_out(json!(ride_core::world::import::source::ATTRIBUTION).to_string())
 }
