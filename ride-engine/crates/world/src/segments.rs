@@ -6,8 +6,10 @@ use crate::road::{Road, RoadSample, Traversal};
 use crate::route::{Climb, SPACING};
 use crate::surface::RoadSurface;
 use crate::swift::{smax, smin};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum SegmentKind {
     Sprint,
     Climb,
@@ -20,7 +22,8 @@ impl SegmentKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Segment {
     pub id: String,
     pub name: String,
@@ -52,11 +55,22 @@ impl Segment {
 }
 
 /// A segment where a route rides it, in route metres from the start of a lap.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RouteSegment {
     pub segment: Segment,
     pub start_m: f64,
     pub end_m: f64,
+}
+
+impl RouteSegment {
+    pub fn id(&self) -> &str {
+        &self.segment.id
+    }
+
+    pub fn length_m(&self) -> f64 {
+        self.end_m - self.start_m
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

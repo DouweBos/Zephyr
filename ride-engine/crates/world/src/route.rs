@@ -4,6 +4,7 @@ use crate::road::{RoadSample, Traversal};
 use crate::segments::RouteSegment;
 use crate::surface::SurfaceStretch;
 use crate::swift::{remainder, smax, smin};
+use serde::{Deserialize, Serialize};
 
 pub const SPACING: f64 = 10.0;
 /// A climb averages at least this (`RouteWorkout.climbGrade`).
@@ -11,8 +12,9 @@ pub const CLIMB_GRADE: f64 = 0.03;
 pub const STEADY_MIN_M: f64 = 1000.0;
 pub const STEADY_BAND: f64 = 0.03;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum RouteStyle {
+    #[default]
     Flats,
     Coast,
     Hills,
@@ -26,7 +28,8 @@ impl RouteStyle {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Climb {
     pub start_m: f64,
     pub length_m: f64,
@@ -38,19 +41,34 @@ impl Climb {
     pub fn end_m(&self) -> f64 {
         self.start_m + self.length_m
     }
+
+    pub fn gain_m(&self) -> f64 {
+        self.length_m * self.average_grade
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RoutePoint {
     pub distance_m: f64,
     pub x: f64,
     pub y: f64,
     pub elevation_m: f64,
+    /// Rise over run to the next point.
     pub grade: f64,
     pub heading: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// An interpolated place on a route.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoutePosition {
+    pub x: f64,
+    pub y: f64,
+    pub elevation_m: f64,
+    pub heading: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Route {
     pub id: String,
     pub name: String,
@@ -94,21 +112,14 @@ impl Route {
                 }
             })
             .collect();
+        Self::from_points(id, name, style, points, is_loop)
+    }
+
+    /// A route from points already every `SPACING` metres; climbs and steady stretches are found from them.
+    pub fn from_points(id: &str, name: &str, style: RouteStyle, points: Vec<RoutePoint>, is_loop: bool) -> Self {
         let climbs = climbs(&points, is_loop);
         let steady_sections = steady_sections(&points, &climbs, is_loop);
-        Self {
-            id: id.into(),
-            name: name.into(),
-            style,
-            is_loop,
-            points,
-            climbs,
-            steady_sections,
-            traversals: vec![],
-            surfaces: vec![],
-            segments: vec![],
-            junctions_m: vec![],
-        }
+        Self { id: id.into(), name: name.into(), style, is_loop, points, climbs, steady_sections, ..Default::default() }
     }
 
     pub fn length_m(&self) -> f64 {
@@ -128,7 +139,8 @@ impl Route {
         (d % length + length) % length
     }
 
-    pub fn position(&self, distance_m: f64) -> (f64, f64, f64, f64) {
+    /// Interpolated position and height, so the rider and the camera glide rather than step.
+    pub fn position(&self, distance_m: f64) -> RoutePosition {
         let d = self.wrap(distance_m) / SPACING;
         let n = self.points.len();
         let i = (n - 1).min(d as usize);
@@ -136,7 +148,12 @@ impl Route {
         let a = self.points[i];
         let b = self.points[if self.is_loop { (i + 1) % n } else { (n - 1).min(i + 1) }];
         let turn = remainder(b.heading - a.heading, 2.0 * std::f64::consts::PI);
-        (a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.elevation_m + (b.elevation_m - a.elevation_m) * f, a.heading + turn * f)
+        RoutePosition {
+            x: a.x + (b.x - a.x) * f,
+            y: a.y + (b.y - a.y) * f,
+            elevation_m: a.elevation_m + (b.elevation_m - a.elevation_m) * f,
+            heading: a.heading + turn * f,
+        }
     }
 }
 

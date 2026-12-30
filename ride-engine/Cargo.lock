@@ -1299,6 +1299,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "world",
 ]
 
 [[package]]

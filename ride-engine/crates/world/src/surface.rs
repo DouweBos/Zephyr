@@ -3,11 +3,14 @@
 use crate::design::{Centre, RoadPlan};
 use crate::road::{Road, ROAD_HALF_WIDTH};
 use crate::swift::SeededRandom;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[repr(u8)]
 pub enum RoadSurface {
+    #[default]
     Asphalt = 0,
     Worn,
     Cobbles,
@@ -17,6 +20,20 @@ pub enum RoadSurface {
 }
 
 impl RoadSurface {
+    pub const ALL: [RoadSurface; 6] = [Self::Asphalt, Self::Worn, Self::Cobbles, Self::Gravel, Self::Bricks, Self::Boardwalk];
+
+    pub fn from_raw(raw: u8) -> Option<Self> {
+        Self::ALL.get(raw as usize).copied()
+    }
+
+    /// The share of `crr` lost to vibration: everything a rough surface adds over asphalt.
+    pub fn vibration_crr(self) -> f64 {
+        match self {
+            Self::Asphalt | Self::Boardwalk => 0.0,
+            _ => self.crr() - Self::Asphalt.crr(),
+        }
+    }
+
     pub fn named(s: &str) -> Option<Self> {
         Some(match s {
             "cobbles" => Self::Cobbles,
@@ -76,13 +93,20 @@ impl RoadSurface {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SurfaceStretch {
     pub start_m: f64,
     pub end_m: f64,
     pub surface: RoadSurface,
+    #[serde(default)]
     pub name: Option<String>,
+    #[serde(default = "main_half_width")]
     pub half_width: f64,
+}
+
+fn main_half_width() -> f64 {
+    ROAD_HALF_WIDTH
 }
 
 impl SurfaceStretch {

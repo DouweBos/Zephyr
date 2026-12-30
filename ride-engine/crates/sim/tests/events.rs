@@ -9,7 +9,7 @@ use sim::events::result::points_for_place;
 use sim::events::schedule::{ScheduleSource, ScheduleWorkout, lay_out, ride_planned};
 use sim::events::{Availability, EventKind, Finish, RaceCategory, RideEvent};
 use sim::group::GroupRide;
-use sim::route::{Route, RoutePoint};
+use sim::route::{Route, RoutePoint, RouteStyle};
 use sim::surface::{RouteSegment, Segment, SegmentKind};
 use std::collections::BTreeMap;
 
@@ -47,7 +47,7 @@ fn source() -> Source {
                     RoutePoint { distance_m: i as f64 * 10.0, x: 0.0, y: 0.0, elevation_m, grade: (next - elevation_m) / 10.0, heading: 0.0 }
                 })
                 .collect();
-            let mut route = Route::from_points(id, id, points, is_loop);
+            let mut route = Route::from_points(id, id, RouteStyle::default(), points, is_loop);
             if let Some(summit) = r["summitM"].as_f64() {
                 let segment = Segment {
                     id: "summit".into(),

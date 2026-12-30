@@ -55,7 +55,7 @@ pub fn same(case: &str, path: &str, got: &Value, want: &Value, tol: f64) {
 
 /// A route as `SimJSON.route` writes it.
 pub fn route(v: &Value) -> sim::route::Route {
-    use sim::route::{Route, RoutePoint};
+    use sim::route::{Route, RoutePoint, RouteStyle};
     let points = v["points"]
         .as_array()
         .unwrap()
@@ -68,6 +68,7 @@ pub fn route(v: &Value) -> sim::route::Route {
     let mut r = Route::from_points(
         v["id"].as_str().unwrap(),
         v["name"].as_str().unwrap(),
+        RouteStyle::default(),
         points,
         v["isLoop"].as_bool().unwrap(),
     );

@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use serde_json::{Value, json};
-use sim::route::{RoadSample, Route};
+use sim::route::{RoadSample, Route, RouteStyle};
 
 #[test]
 fn routes_answer_as_swift() {
@@ -48,7 +48,7 @@ fn samples_resample_as_swift() {
                 RoadSample { x: s[0], y: s[1], elevation_m: s[2] }
             })
             .collect();
-        let r = Route::new(&name, &name, &samples, input["isLoop"].as_bool().unwrap());
+        let r = Route::new(&name, &name, RouteStyle::default(), &samples, input["isLoop"].as_bool().unwrap());
         let points: Vec<Value> =
             r.points.iter().map(|p| json!([p.distance_m, p.x, p.y, p.elevation_m, p.grade, p.heading])).collect();
         same(&name, "points", &Value::Array(points), &output["points"], 0.0);
