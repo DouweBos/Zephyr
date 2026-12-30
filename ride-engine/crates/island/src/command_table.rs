@@ -260,15 +260,15 @@ fn assets() -> Vec<Command> {
                 "Vet assets against the world's budgets: triangles and vertices per level, textures, missing levels, scale, pivot.",
                 vec![p("id", String, "One asset (every asset if unset).")]),
         command("assets-snapshot", A,
-                "Render an asset alone in Zephyr World (its shaders and light) as a PNG; MCP returns the image. Needs Godot.", vec![
-            req("id", String, "A model file's id, or a code model's <kind>-<variant> (house-2, from a models recording kept from before every model was a file)."),
+                "Render an asset alone in the ride engine (its shaders and light) as a PNG; MCP returns the image.", vec![
+            req("id", String, "A model file's id, or the <kind>-<variant> a model file stands in for (house-2)."),
             p("compare", String, "Another model file to stand beside it."),
             p("variant", String, "A variant by name: a spectator's gesture, an animal's pose, a rider's kit-<colour>."),
             p("angle", one_of(&ANGLES), "Where the camera looks from (three-quarter if unset)."),
             p("levels", one_of(&LEVEL_VIEWS), "Levels of detail to show side by side, or one (all if unset)."),
             p("time", one_of(&TIMES), "Time of day (midday if unset)."),
             p("weather", one_of(&WEATHERS), "Weather (clear if unset)."),
-            p("wireframe", Boolean, "Draw the triangles' edges."),
+            p("wireframe", Boolean, "Not drawn by the ride engine: refused if set."),
             p("backdrop", one_of(&["ground", "plain"]), "Stand it on grass or against the sky alone."),
             p("size", String, "Pixels as WIDTHxHEIGHT (960x640 if unset)."),
             p("out", String, "PNG path to write (a temporary file if unset)."),

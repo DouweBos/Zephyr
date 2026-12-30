@@ -16,7 +16,6 @@ fn checkout() -> PathBuf {
     for f in ["animals", "props"] {
         std::fs::create_dir_all(models.join(f)).unwrap();
     }
-    std::fs::write(root.join("world/project.godot"), b"").unwrap();
     std::fs::copy(golden().join("goat.glb"), models.join("animals/goat.glb")).unwrap();
     std::fs::copy(golden().join("crate.glb"), models.join("props/crate.glb")).unwrap();
     std::fs::copy(golden().join("aeolia.json"), root.join("aeolia.json")).unwrap();

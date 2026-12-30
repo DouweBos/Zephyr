@@ -175,3 +175,25 @@ pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImag
     gpu.wait();
     gpu.read_back(&target, still.size)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tree_files_name_the_kind_and_variant_the_world_places() {
+        assert_eq!(tree("broadleaf_2"), Some((0, 2)));
+        assert_eq!(tree("poplar_1"), Some((3, 1)));
+        assert_eq!(tree("shrub_0_mid"), None);
+    }
+
+    #[test]
+    fn life_files_name_the_kind_and_variant_the_world_places() {
+        assert_eq!(life("cow", None), Some((38, 0)));
+        assert_eq!(life("sheep_lying", None), Some((39, 4)));
+        assert_eq!(life("person_3", Some("flag")), Some((37, 3 * 8 + 3)));
+        assert_eq!(life("person_2_film", None), Some((37, 5 * 8 + 2)));
+        assert_eq!(life("person_runner", None), Some((37, 8 * 8)));
+        assert_eq!(life("yacht_moored", None), None);
+    }
+}

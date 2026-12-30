@@ -1,7 +1,7 @@
 # Builds Zephyr World's boats to assets/generated/life/: a fishing boat and a yacht moored in the harbours, and the
 # yacht under sail offshore. Hulls are lofted from stations (curved sections from keel to sheer, a raked stem and a
 # transom), with wheelhouse or coachroof, mast, booms and rigging. Each corner's uvs carry its colour code (u) and how
-# much it flutters in the wind (v, as glTF stores it, flipped), for shaders/life/boat.gdshader.
+# much it flutters in the wind (v, as glTF stores it, flipped), for the boats' flutter in the wind.
 # Run: blender -b --disable-autoexec -P world/tools/make_boats.py
 import math
 import os
@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "generated", "life")
-# Colour codes, as boat.gdshader paints them.
+# Colour codes the boats' materials carry.
 HULL, WHITE, ANTIFOUL, WOOD, METAL, DARK, ROPE, SAIL = range(8)
 
 

@@ -1,8 +1,0 @@
-[configuration]
-
-entry_symbol = "zephyr_world_host_init"
-compatibility_minimum = "4.4"
-
-[libraries]
-
-macos = "res://bin/libzephyr_world_host.dylib"

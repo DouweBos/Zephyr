@@ -16,7 +16,7 @@ Status: observed
 - **Animals:** Quaternius's Farm Animals (CC0 1.0, `world/assets/generated/life/CREDITS.md`, fetched by `world/tools/fetch_animals.py`): a Holstein cow, a sheep with a dark face and a horse, each posed and baked by `world/tools/make_animals.py` standing with its head down grazing and lying with its legs folded under (a horse's forelegs tucked under its chest and hind legs folded forward under its belly), for Zephyr World; smooth-shaded, split only along sharp creases, and in Zephyr World lit by the normals of the pose they're in, with a hide of soft hair drifts, lighter along the back.
 - **Boats:** `world/tools/make_boats.py` lofts the hulls from stations (curved sections from keel to sheer, a raked stem, a transom, antifouling under a white boot stripe): a 9 m fishing boat with its wheelhouse, mast, derrick, stern gantry, fish boxes, net and tyre fenders, and a 10 m yacht with coachroof, sprayhood, fin keel, mast, spreaders, shrouds, stays and guard wires, moored with its main under a cover and its jib rolled, or under main and jib offshore.
 - **Spectators:** MakeHuman bodies (CC0) in eight builds, men and women, a child, young and old, slight and heavy, dressed by `world/tools/make_people.py`: garments as shells over the body ending in straight, turned hems (T-shirts and vests, jackets with long sleeves, a cycling jersey with bib shorts; shorts, trousers and jeans), MakeHuman's hair made solid (crops, bobs, a ponytail; grey on the old), eyes with irises and brows, a cap, a sun hat and a beanie of which each fan wears one or none, a daypack on some, and shoes. Skin from fair to deep (mostly fair to olive), clothes from everyday palettes, jerseys in team colours with a chest band and side panels. Each adult also comes with arms crossed, filming on a phone and shouting through cupped hands; a parent carries a child on its shoulders; a runner in kit.
-- **Zephyr World:** the spectators, flags, bunting and birds built in `life_meshes.gd`; instanced, animated in their shaders (`world/shaders/life/`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture in `people.gdshader`), near and far models by distance.
+- **The ride engine** (Zephyr World's Godot project until 2026-12-30, which it ports): the spectators, animals, flags and bunting instanced and animated in their shader (`ride-engine/crates/render/src/shaders/life.wgsl`) without a skeleton (a spectator's arm posed from its shoulder and elbow, a table of joint angles per gesture), the flags' and bunting's cloth built in `ride-engine/crates/render/src/life/meshes.rs`, near and far models by distance.
 
 ## States
 
@@ -82,7 +82,7 @@ Status: observed
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
-| Mac | Leads | Zephyr World animates it all and town squares murmur |
+| Mac | Drift | The ride engine animates the fans, animals, flags and bunting; the birds and the boats' rocking and sails were Zephyr World's Godot life and went with it (step 5): the boats stand still as modelled files, and there are no birds |
 | iPhone   | Not applicable | The ride companion |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
@@ -96,14 +96,9 @@ Status: observed
 - Mac: `Packages/ZephyrKit/Sources/ZephyrKit/World/LifeAnimals.swift`
 - Mac: `ride-engine/crates/meshes/src/place/life.rs`
 - Mac: `world/tools/make_scenery.py`
-- Mac: `world/scripts/life/life.gd`
-- Mac: `world/scripts/life/life_birds.gd`
-- Mac: `world/scripts/life/life_meshes.gd`
-- Mac: `world/shaders/life/people.gdshader`
-- Mac: `world/shaders/life/animal.gdshader`
-- Mac: `world/shaders/life/cloth.gdshader`
-- Mac: `world/shaders/life/bird.gdshader`
-- Mac: `world/shaders/life/boat.gdshader`
+- Mac: `ride-engine/crates/render/src/life.rs`
+- Mac: `ride-engine/crates/render/src/life/meshes.rs`
+- Mac: `ride-engine/crates/render/src/shaders/life.wgsl`
 - Mac: `world/tools/make_boats.py`
 - Mac: `world/tools/make_people.py`
 - Mac: `world/tools/people_dress.py`
