@@ -194,6 +194,8 @@ final class AppSession {
 
     /// `launch` is the app's first session: it also runs the launch flags. A rider switched to later only loads.
     func start(launch: Bool = true) async {
+        // ZephyrKit's RouteBook stays empty until the engine's library is installed (routes built on first read).
+        EngineRoutes.install()
         reminders.onOpen = { [weak self] url in Task { await self?.handleOpenURL(url) } }
         shifters.start()
         fan.device.reconnectRemembered()
