@@ -90,7 +90,7 @@ nonisolated public enum AssetChecks {
     // Riders and bike parts are posed in the bike's own space, so they stand where the bike puts them.
     guard asset.category != .riders, asset.category != .bikes else { return out }
     let tolerance = Swift.max(0.05, size.y * groundTolerance)
-    if !asset.afloat, near.min[1] > tolerance || near.min[1] < -(tolerance + budget.sink) {
+    if !asset.afloat, near.min[1] > tolerance || near.min[1] < -(tolerance + Swift.max(budget.sink, asset.foundation)) {
       add(.error, "pivot-off-ground", "its base is \(format(near.min[1])) m from its pivot; models stand on y = 0")
     }
     let centre = SIMD2((near.min[0] + near.max[0]) / 2, (near.min[2] + near.max[2]) / 2)

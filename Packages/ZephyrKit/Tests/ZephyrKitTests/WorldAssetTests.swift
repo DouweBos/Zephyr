@@ -63,10 +63,10 @@ import Testing
     try Self.glb(size: [6, 7, 8], triangles: 900).write(to: houses.appendingPathComponent("house_2.glb"))
     try Self.glb(size: [6, 7, 8], triangles: 60).write(to: houses.appendingPathComponent("house_2_far.glb"))
     try Self.glb(size: [6, 7, 8], triangles: 900).write(to: houses.appendingPathComponent("house_2_snowy.glb"))
-    try Data(#"{"name": "Modelled house", "replaces": "house-2"}"#.utf8).write(to: houses.appendingPathComponent("house_2.json"))
+    try Data(#"{"name": "Modelled house", "replaces": "house-2", "foundation": 1}"#.utf8).write(to: houses.appendingPathComponent("house_2.json"))
     let catalog = AssetCatalog(world: world)
     let file = try #require(catalog.asset("buildings/house_2"))
-    #expect(file.name == "Modelled house" && file.replaces == "house-2")
+    #expect(file.name == "Modelled house" && file.replaces == "house-2" && file.foundation == 1)
     #expect(file.levels.map(\.name) == ["near", "far"])
     #expect(file.variants.map(\.name) == ["snowy"])
     #expect(catalog.filtered(category: .buildings, search: "modelled").map(\.id) == ["buildings/house_2"])
@@ -117,6 +117,11 @@ import Testing
     var boat = asset(.props, levels: [level(min: [-1, -0.8, -3], max: [1, 1.5, 3])])
     boat.afloat = true
     #expect(AssetChecks.check(boat).isEmpty)
+    // A house's plinth reaches a metre down over a slope only when its sidecar says its foundations do.
+    var house = asset(.buildings, levels: [level(min: [-4, -1, -5], max: [4, 9, 5]), level("far")])
+    #expect(AssetChecks.check(house).map(\.code) == ["pivot-off-ground"])
+    house.foundation = 1
+    #expect(AssetChecks.check(house).isEmpty)
   }
 
   @Test func theViewerSpecNamesEachLevelAndVariant() throws {

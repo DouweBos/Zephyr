@@ -27,6 +27,10 @@ public enum EventSchedule {
     Series(name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45),
     Series(name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60),
     Series(name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75),
+    // Two laps of the New Polder's outer dyke or the Old Isle, the Westgate Sprint's points every lap.
+    Series(name: "Westgate Points Race", routes: ["outer-dyke", "old-isle"], minutes: 75),
+    // Once round the Isle Circuit, the line at the top of Isle Hill.
+    Series(name: "Isle Hill Classic", routes: ["isle-circuit"], minutes: 0, finish: .summit),
   ]
   /// Up the classic climbs and the Col du Vent with the line at the top, one pass however long the climb: the races at
   /// 11:00 and 20:00, so one comes round before lunch and one after work.
@@ -34,17 +38,22 @@ public enum EventSchedule {
                                                                    "col-du-vent", "the-long-road"], minutes: 0, finish: .summit)
   static let summitHours = [11, 20]
   /// The day's long race, at 12:30.
-  static let longRace = Series(name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia"], minutes: 120)
+  static let longRace = Series(name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia", "grand-tour"], minutes: 120)
   static let groupRides = [
-    Series(name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop"], minutes: 45, band: 1.5...2.0),
-    Series(name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit"], minutes: 75, band: 2.0...2.5),
+    Series(name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], minutes: 45, band: 1.5...2.0),
+    Series(name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], minutes: 75, band: 2.0...2.5),
     Series(name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast"], minutes: 60, band: 1.8...2.3),
-    Series(name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices"], minutes: 50, band: 2.8...3.3),
+    Series(name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], minutes: 50, band: 2.8...3.3),
     Series(name: "Climbers' Club", routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"], minutes: 70,
            band: 2.3...2.8),
   ]
+  /// The weekend's long ride, at 09:00 on Saturday and Sunday: once round the Grand Tour at endurance pace, about three
+  /// hours, where the plan puts its long ride.
+  static let weekendRide = Series(name: "Grand Tour Weekender", routes: ["grand-tour"], minutes: 180, band: 2.0...2.5)
+  static let weekendRideHour = 9
   /// Group workouts ride flat loops, so the field stays together while ERG sets everyone's resistance.
-  static let workoutRoutes = ["polder-ring", "polder-loop", "windmill-run", "mills-and-marsh", "dyke-and-saltpans"]
+  static let workoutRoutes = ["polder-ring", "polder-loop", "windmill-run", "mills-and-marsh", "dyke-and-saltpans", "newland-ring",
+                              "outer-dyke"]
   /// The categories group workouts turn through, so each comes round twice a day.
   static let workoutCategories: [WorkoutCategory] = [.endurance, .sweetSpot, .threshold, .vo2max, .tempo, .recovery]
   static let fieldSizes: [RideEvent.Kind: ClosedRange<Int>] = [.groupRide: 15...40, .race: 18...40, .groupWorkout: 12...35]
@@ -80,6 +89,7 @@ public enum EventSchedule {
     var random = SeededRandom(seed: UInt64(bitPattern: Int64(days)) &* 0x9E37_79B9_7F4A_7C15 ^ 0xE7E5)
     var events: [RideEvent] = []
     var workoutTurn = days % workoutCategories.count
+    let weekend = [1, 7].contains(calendar.component(.weekday, from: midnight))
     for slot in 0..<slots {
       guard let start = calendar.date(byAdding: .minute, value: firstHour * 60 + slot * slotMinutes, to: midnight) else { continue }
       let kind = kinds[slot % kinds.count]
@@ -95,7 +105,8 @@ public enum EventSchedule {
         events.append(RideEvent(id: id, kind: .race, name: series.name, start: start, routeID: route, laps: laps,
                                 fieldSize: field, finish: series.finish))
       case .groupRide:
-        let series = groupRides[Int.random(in: 0..<groupRides.count, using: &random)]
+        let series = weekend && firstHour * 60 + slot * slotMinutes == weekendRideHour * 60 ? weekendRide
+          : groupRides[Int.random(in: 0..<groupRides.count, using: &random)]
         let route = series.routes[Int.random(in: 0..<series.routes.count, using: &random)]
         let mid = series.band.map { ($0.lowerBound + $0.upperBound) / 2 } ?? 2
         events.append(RideEvent(id: id, kind: .groupRide, name: series.name, start: start, routeID: route,

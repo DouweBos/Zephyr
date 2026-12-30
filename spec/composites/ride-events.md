@@ -1,6 +1,6 @@
 # Ride events
 
-Zwift-style events in Zephyr Ride, for one rider and a field of bots: a calendar with something starting every half hour (group rides, group workouts, races), offered against today's plan, then the pen, the race, the finish and the results. The model behind it is [Events](../engine/events.md).
+Zwift-style events in Zephyr Ride, for one rider and a field of bots: a calendar with something starting every half hour (group rides, group workouts, races), offered against today's plan, then the pen, the race, the finish and the results. The model behind it is [Events](../engine/events.md), which lists the series and their routes: the New Polder and the Old Isle carry the Westgate Points Race, the Isle Hill Classic (a summit finish at the top of Isle Hill), the Grand Tour Weekender at 09:00 on weekends, and group rides and workouts on the Newland Ring and Outer Dyke (observed).
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -111,7 +111,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Calendar, joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; in the flat view the arches, lines and pen on its map |
+| Mac | Leads | Calendar (with the New Polder's and Old Isle's races, rides and workouts and the weekend's Grand Tour Weekender), joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; in the flat view the arches, lines and pen on its map |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event, and who the Mac is watching |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 

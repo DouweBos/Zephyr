@@ -47,6 +47,8 @@ nonisolated public struct WorldAsset: Sendable, Equatable, Identifiable {
   public var replaces: String?
   /// A boat sits in the water, not on the ground.
   public var afloat = false
+  /// How far its foundations reach below ground by design (its sidecar's), metres.
+  public var foundation = 0.0
 
   public struct Variant: Sendable, Equatable, Codable {
     public var name: String
