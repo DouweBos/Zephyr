@@ -22,13 +22,9 @@ final class AccountStore {
     private(set) var signingInWith: AccountSignInProvider?
     private(set) var lastSync: Date?
     private(set) var isSyncing = false
-    /// A plan here and another in the account at this device's first sync: sync waits for the rider to keep one.
-    private(set) var planChoice: PlanChoice?
-    @ObservationIgnored private var planAnswered = false
     @ObservationIgnored let auth: any AccountAuthenticating
     @ObservationIgnored private let api: ZephyrAPI
     var pushAPI: ZephyrAPI { api }
-    @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var syncAgain = false
     /// The imported routes this rider shares between their Macs, synced after the training data.
     @ObservationIgnored weak var routes: (any RouteSyncStore)?
@@ -45,18 +41,15 @@ final class AccountStore {
     @ObservationIgnored let riderID: String?
     @ObservationIgnored private let followsActiveAccount: Bool
 
-    /// Where sync keeps its cursors; nil (the mock) keeps them in memory, so sessions never read each other's.
-    @ObservationIgnored private let syncDefaults: UserDefaults?
     /// Where waiting FIT files live, so quitting before they're up loses nothing; nil keeps them in memory.
     @ObservationIgnored private let fitDirectory: URL?
 
-    init(auth: any AccountAuthenticating, api: ZephyrAPI, syncDefaults: UserDefaults? = .standard, fitDirectory: URL? = nil,
+    init(auth: any AccountAuthenticating, api: ZephyrAPI, fitDirectory: URL? = nil,
          riderID: String? = nil, followsActiveAccount: Bool = true) {
         self.auth = auth
         self.riderID = riderID
         self.followsActiveAccount = followsActiveAccount
         self.api = api
-        self.syncDefaults = syncDefaults
         self.fitDirectory = fitDirectory
         pendingFIT = Self.readPendingFIT(in: fitDirectory)
     }
@@ -169,55 +162,26 @@ final class AccountStore {
     /// Signs this rider out of this device; the other riders stay signed in.
     func signOut() async {
         try? await auth.signOut(accountID: riderID)
-        engine?.reset()
         refreshState()
     }
 
-    /// A sync asked for while one runs becomes one more pass, so a change made mid-sync isn't left behind.
-    func sync(_ store: SyncStore) async {
+    /// Takes the backend's latest answers into the training store (sending what waited first), then the FIT files and
+    /// routes. One asked for while one runs becomes one more pass, so a change made meanwhile isn't left behind.
+    func sync(_ training: TrainingStore) async {
         guard isSignedIn else { return }
         guard !isSyncing else { return syncAgain = true }
         isSyncing = true
         defer { isSyncing = false }
-        if engine == nil { engine = SyncEngine(api: api, defaults: syncDefaults) }
-        guard planChoice == nil, await planAgreed(store) else { return }
         repeat {
             syncAgain = false
-            do {
-                _ = try await engine?.sync(store)
-                lastSync = .now
-                error = nil
-            } catch {
-                self.error = error.localizedDescription
-                onError?(error, "sync")
-                return
-            }
+            await training.refresh()
+            guard !training.isOffline else { return }
+            lastSync = .now
+            error = nil
             await uploadPendingFIT()
             // Routes are big and optional: one that fails goes again with the next sync, holding nothing else up.
             if let routes { _ = try? await RouteSync.sync(routes, api: api) }
         } while syncAgain
-    }
-
-    /// Before the first sync, looks for a different plan in the account; finding one, asks rather than merging.
-    private func planAgreed(_ store: SyncStore) async -> Bool {
-        guard !planAnswered, let engine, !engine.hasSynced, let local = store.planOnThisDevice else { return true }
-        do {
-            planChoice = PlanChoice.needed(local: local, remote: try await engine.remoteRecords())
-        } catch {
-            self.error = error.localizedDescription
-            onError?(error, "sync")
-            return false
-        }
-        return planChoice == nil
-    }
-
-    /// The rider's answer to the plan question; the sync it held back runs.
-    func choosePlan(keepThisDevice: Bool, store: SyncStore) async {
-        guard planChoice != nil else { return }
-        store.keepPlan(fromThisDevice: keepThisDevice)
-        planAnswered = true
-        planChoice = nil
-        await sync(store)
     }
 
     /// A ride recorded in Zephyr goes up as FIT with the next sync: the Worker files it beside the ride's record.

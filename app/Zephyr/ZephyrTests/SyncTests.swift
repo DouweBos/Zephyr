@@ -3,90 +3,72 @@ import Testing
 import ZephyrKit
 @testable import Zephyr
 
+/// The apps ask the backend and cache its answers: rides wait offline, planning needs a connection.
 @MainActor
 struct SyncTests {
-    @Test func deletingAnActivityLeavesATombstone() throws {
+    @Test func aDeletedActivityStaysDeleted() async throws {
         let app = AppSession.mock()
         let ride = try #require(app.training.activities.last { $0.strength == nil })
-        app.deleteActivity(ride)
+        await app.deleteActivity(ride)
         #expect(app.training.activity(id: ride.id) == nil)
-        let record = try #require(app.training.records(changedSince: .distantPast).first { $0.id == ride.id })
-        #expect(record.kind == .workout)
-        #expect(record.deleted)
         // A provider re-import doesn't bring it back.
-        app.training.addActivities([ride])
+        await app.training.addActivities([ride])
+        await app.training.refresh()
         #expect(app.training.activity(id: ride.id) == nil)
     }
 
-    @Test func strengthTombstonesKeepTheirKind() throws {
-        let app = AppSession.mock()
-        let lift = try #require(app.training.activities.last { $0.strength != nil })
-        app.training.deleteActivity(id: lift.id)
-        let record = try #require(app.training.records(changedSince: .distantPast).first { $0.id == lift.id })
-        #expect(record.kind == .strength)
-        #expect(record.deleted)
-    }
-
-    @Test func pulledDeleteRemovesTheActivity() throws {
-        let app = AppSession.mock()
-        let ride = try #require(app.training.activities.last)
-        let kind: SyncRecord.Kind = ride.strength == nil ? .workout : .strength
-        app.training.apply([SyncRecord(kind: kind, id: ride.id, updatedAt: .now, deleted: true, payload: .null)])
-        #expect(app.training.activity(id: ride.id) == nil)
-        // Stamped with the record's time, so it isn't pushed straight back.
-        #expect(app.training.records(changedSince: .now.addingTimeInterval(1)).isEmpty)
-    }
-
-    @Test func newerLocalEditBeatsAPulledDelete() throws {
-        let app = AppSession.mock()
+    @Test func aRideRecordedOfflineWaitsThenGoesUp() async throws {
+        let network = FITTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        network.isOffline = true
         var ride = Fixtures.recordedRide(on: .now)
-        ride.id = "local-ride"
-        app.training.addActivities([ride])
+        ride.id = "offline-ride"
+        await app.training.addActivities([ride])
+        // Shown at once, kept for later.
         #expect(app.training.activity(id: ride.id) != nil)
-        let stale = Date.now.addingTimeInterval(-3_600)
-        app.training.apply([SyncRecord(kind: .workout, id: ride.id, updatedAt: stale, deleted: true, payload: .null)])
+        #expect(app.training.pending.count == 1)
+        #expect(app.training.isOffline)
+
+        network.isOffline = false
+        await app.training.refresh()
+        #expect(app.training.pending.isEmpty)
+        #expect(!app.training.isOffline)
+        #expect(network.putActivityIDs.contains(ride.id))
         #expect(app.training.activity(id: ride.id) != nil)
     }
 
-    @Test func pulledActivitiesAreNotEchoed() throws {
-        let app = AppSession.mock()
-        var ride = Fixtures.recordedRide(on: .now)
-        ride.id = "other-device-ride"
-        ride.streams = nil
-        // Whole seconds: records carry milliseconds.
-        let sent = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - 60).rounded())
-        try app.training.apply([SyncRecord(kind: .workout, id: ride.id, updatedAt: sent, payload: JSONValue(encoding: ride))])
-        #expect(app.training.activity(id: ride.id) != nil)
-        #expect(!app.training.records(changedSince: sent).contains { $0.id == ride.id })
+    @Test func planningOfflineNeedsAConnection() async throws {
+        let network = FITTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        let before = app.training.plan
+        network.isOffline = true
+        await app.training.replanTired()
+        #expect(app.training.lastRefusal == TrainingStore.needsConnection)
+        #expect(app.training.plan == before)
     }
 
     @Test func localChangesSyncAfterTheyCalmDown() async throws {
-        let transport = SyncTransport()
-        let app = AppSession.mock(signedIn: true, transport: transport)
+        let app = AppSession.mock(signedIn: true)
         let gate = SyncGate()
         app.settle = gate.wait
         await app.account.load()
-        app.training.replanTired()
-        app.training.dismissChanges()
-        let ride = try #require(app.training.activities.last)
-        app.deleteActivity(ride)
+        await app.training.replanTired()
         await Task.yield()
-        // Still settling: nothing goes up until the debounce lets go.
-        #expect(transport.pushes == 0)
+        // Still settling: nothing syncs until the debounce lets go.
+        #expect(app.account.lastSync == nil)
         gate.open()
         await app.autoSync?.value
-        #expect(transport.pushes == 1)
-        #expect(transport.pushedIDs.contains(ride.id))
+        #expect(app.account.lastSync != nil)
     }
 
-    @Test func signedOutChangesStayLocal() async throws {
-        let transport = SyncTransport()
-        let app = AppSession.mock(signedIn: false, transport: transport)
+    @Test func signedOutPlanningIsRefused() async throws {
+        let app = AppSession.mock(signedIn: false)
         app.settle = { _ in }
-        app.training.replanTired()
+        let before = app.training.plan
+        await app.training.replanTired()
+        #expect(app.training.lastRefusal == TrainingStore.needsConnection)
+        #expect(app.training.plan == before)
         #expect(app.autoSync == nil)
-        await app.autoSync?.value
-        #expect(transport.pushes == 0)
     }
 }
 
@@ -108,12 +90,14 @@ final class SyncGate {
     }
 }
 
-/// Serves `/api/sync`: accepts every push and pulls nothing.
-final class SyncTransport: HTTPTransport, @unchecked Sendable {
+/// Wraps the mock backend: keeps FIT uploads, notes rides sent, and drops off the network on request.
+final class FITTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
-    private var pushed: [[String]] = []
+    private var backend: (any HTTPTransport)?
     private var fits: [String: Data] = [:]
+    private var rides: [String] = []
     private var failing = false
+    private var offline = false
 
     /// FIT uploads answer 500 while set.
     var failsFIT: Bool {
@@ -121,12 +105,23 @@ final class SyncTransport: HTTPTransport, @unchecked Sendable {
         set { lock.withLock { failing = newValue } }
     }
 
-    var pushes: Int { lock.withLock { pushed.count } }
-    var pushedIDs: [String] { lock.withLock { pushed.flatMap(\.self) } }
+    /// Every request fails as with no network while set.
+    var isOffline: Bool {
+        get { lock.withLock { offline } }
+        set { lock.withLock { offline = newValue } }
+    }
+
     var uploadedFIT: [String: Data] { lock.withLock { fits } }
+    var putActivityIDs: [String] { lock.withLock { rides } }
+
+    func forwarding(_ backend: any HTTPTransport) -> FITTransport {
+        lock.withLock { self.backend = backend }
+        return self
+    }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
+        if isOffline { throw URLError(.notConnectedToInternet) }
         if url.path.contains("/api/fit/"), request.httpMethod == "PUT" {
             if failsFIT {
                 return (Data("{\"error\":\"unavailable\"}".utf8), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)
@@ -134,16 +129,10 @@ final class SyncTransport: HTTPTransport, @unchecked Sendable {
             lock.withLock { fits[url.lastPathComponent] = request.httpBody ?? Data() }
             return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
-        guard url.path.hasSuffix("/api/sync") else { throw URLError(.notConnectedToInternet) }
-        let body: Data
-        if request.httpMethod == "PUT" {
-            struct Push: Decodable { var records: [SyncRecord] }
-            let records = try JSONDecoder.zephyr.decode(Push.self, from: request.httpBody ?? Data()).records
-            lock.withLock { pushed.append(records.map(\.id)) }
-            body = try JSONSerialization.data(withJSONObject: ["accepted": records.count])
-        } else {
-            body = try JSONSerialization.data(withJSONObject: ["records": [], "now": Date.now.timeIntervalSince1970 * 1000])
+        if url.path.hasPrefix("/api/activities/"), request.httpMethod == "PUT" {
+            lock.withLock { rides.append(url.lastPathComponent) }
         }
-        return (body, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        guard let backend = lock.withLock({ backend }) else { throw URLError(.notConnectedToInternet) }
+        return try await backend.send(request)
     }
 }

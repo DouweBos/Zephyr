@@ -34,7 +34,7 @@ import { changeStatement, latestRevision } from "./store";
 import type { TrainingArea } from "./weather";
 
 /** Derived from their own tables on every read, so never kept as profile fields. */
-const DERIVED_FIELDS = new Set(["checkIns", "soreness", "health", "updatedAt"]);
+export const DERIVED_FIELDS = new Set(["checkIns", "soreness", "health", "updatedAt"]);
 export const PROFILE_KEYS = new Set(Object.keys(defaultProfile({ now: "2001-01-01T00:00:00Z" } as EngineContext)).concat([
   "trainingTimes", "sex", "ftpOverride", "ftpSetAt", "plansTests", "thresholdHeartRateOverride", "fatigueDays", "breaks",
   "comebackBreak", "ftpPredictions", "maxSustainableFamilies", "rpeCalibration", "look", "trainingBias", "trainsLimiter",
@@ -164,7 +164,9 @@ async function addCheckInsAndHealth(env: Env, userId: string, ctx: EngineContext
     if (r.sleep_s !== null) readings.sleep.push({ date: start, asleep: r.sleep_s });
   }
   const markers = healthMarkers(ctx, readings, ctx.now, new Set(breakDays(ctx, profile, ctx.now)));
+  // Only from the days on record: none left (Health turned off) means none in the profile.
   if (markers.length > 0) profile.health = { [cal.day(today)]: markers };
+  else delete profile.health;
 }
 
 export function derive(rider: Rider): Derived {

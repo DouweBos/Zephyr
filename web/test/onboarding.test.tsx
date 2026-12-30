@@ -9,7 +9,7 @@ describe("onboarding", () => {
   it("walks the steps from a sample plan's focus and hours, and builds the plan on the backend", async () => {
     window.history.replaceState(null, "", "/app/onboarding?focus=climbing&hours=12");
     useSession.setState({ status: "signedIn", account: { name: "Sam", email: null }, config: { clerkPublishableKey: "", providers: [] } });
-    useProfile.setState({ profile: { fields: {} } });
+    useProfile.setState({ profile: { fields: {}, profile: {}, onboarded: false } });
     const calls = mockApi({
       "POST /api/onboarding": { plan: { revision: 1 }, changed: [] },
       "GET /api/profile": { fields: { onboarded: { value: true, updatedAt: 1 } } },

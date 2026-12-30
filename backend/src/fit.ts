@@ -19,9 +19,12 @@ export async function putFit(ctx: Ctx): Promise<Response> {
   if (body.byteLength > MAX_FIT_BYTES) throw new HttpError("too_large");
   if (body.byteLength === 0) throw new HttpError("bad_request");
   await ctx.env.FIT.put(key, body, { httpMetadata: { contentType: "application/vnd.ant.fit" } });
-  // Links the file to the synced workout when it already exists; harmless otherwise.
-  await ctx.env.DB.prepare("UPDATE completed_workouts SET fit_key = ? WHERE user_id = ? AND id = ?")
-    .bind(key, ctx.userId, activityId)
+  // Links the file to the ride in the history, whichever of the two arrives first.
+  await ctx.env.DB.prepare(
+    `INSERT INTO activities (user_id, id, fit_key, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id, id) DO UPDATE SET fit_key = excluded.fit_key`,
+  )
+    .bind(ctx.userId, activityId, key, ctx.now)
     .run();
   return json({ key, uploads: await forwardRide(ctx, activityId, body) });
 }

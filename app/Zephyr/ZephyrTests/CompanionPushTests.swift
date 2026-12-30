@@ -33,7 +33,7 @@ struct CompanionPushAppTests {
 
     @Test func withThePhoneAwayTheMacPushesItsRideUntilTheTokenIsGone() async throws {
         let transport = PushTransport()
-        let app = AppSession.mock(signedIn: true, transport: transport)
+        let app = AppSession.mock(signedIn: true) { _ in transport }
         app.account.readSession()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: AppSession.freeRideStart.route)

@@ -18,7 +18,7 @@ struct ProgressionAppTests {
         #expect(app.training.plan.weeks.contains { $0.start < Calendar.training.startOfWeek(for: .now) })
     }
 
-    @Test func aSavedRideComesBackWithItsXPAndBadge() throws {
+    @Test func aSavedRideComesBackWithItsXPAndBadge() async throws {
         let app = AppSession.mock()
         let route = try #require(RouteLibrary.route(id: "harbour-loop"))
         let before = app.training.progression
@@ -31,6 +31,7 @@ struct ProgressionAppTests {
                             distanceM: route.lengthM + 10, tss: 45)
         ride.routeID = route.id
         app.finishRide(ride)
+        await app.rideUpload?.value
         let moment = try #require(app.lastRideProgress)
         #expect(moment.xp == 500)
         #expect(moment.bonus == .none)

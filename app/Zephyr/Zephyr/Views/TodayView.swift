@@ -32,10 +32,12 @@ struct TodayView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     header
                     if !training.lastChanges.isEmpty { changesBanner }
-                    ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling, onCheckIn: app.checkIn,
-                                  soreness: training.todaysSoreness, onSoreness: app.recordSoreness,
-                                  onOpenHealth: healthLink, spell: training.ongoingBreak, onBreak: app.startBreak,
-                                  onBack: app.endBreak, onHealth: showHealthSettings)
+                    ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling,
+                                  onCheckIn: { feeling in Task { await app.checkIn(feeling) } },
+                                  soreness: training.todaysSoreness, onSoreness: { soreness in Task { await app.recordSoreness(soreness) } },
+                                  onOpenHealth: healthLink, spell: training.ongoingBreak,
+                                  onBreak: { reason in Task { await app.startBreak(reason) } },
+                                  onBack: { Task { await app.endBreak() } }, onHealth: showHealthSettings)
                     SectionHeader(title: "Today's workout")
                     if let bias = training.activeBias {
                         NavigationLink { ShapeTrainingView() } label: { ActiveNudgeLine(bias: bias) }
@@ -106,7 +108,7 @@ struct TodayView: View {
 
     private var changesBanner: some View {
         Banner(symbol: "arrow.triangle.2.circlepath",
-               message: training.lastChanges.map(\.message).joined(separator: "\n"),
+               message: training.lastChanges.joined(separator: "\n"),
                tone: .positive,
                onDismiss: { training.dismissChanges() })
     }
@@ -169,16 +171,16 @@ struct TodayView: View {
 
     /// Another workout like it, and what readiness suggests: a move on a low day, a longer ride on a great one.
     @ViewBuilder private func suggestionRow(_ session: PlannedSession) -> some View {
-        if let move = training.readinessMove, move.session.id == session.id {
+        if let move = training.readinessMove, move.sessionId == session.id {
             Banner(symbol: "gauge.with.dots.needle.0percent", message: move.message, tone: .caution,
                    actionTitle: move.day == nil ? "Make it easier" : "Move it", action: { app.perform(.replanTired) })
         }
-        if let added = training.addedLoad, added.session.id == session.id {
+        if let added = training.addedLoad, added.sessionId == session.id {
             Banner(symbol: "bolt.heart", message: added.message, tone: .positive, actionTitle: "Make it longer",
-                   action: { app.acceptAddedLoad(added) }, onDismiss: { app.declineAddedLoad() })
+                   action: { Task { await app.acceptAddedLoad(added) } }, onDismiss: { app.declineAddedLoad() })
         }
         if session.rideTemplate?.test == nil {
-            Button { app.shuffle(session) } label: {
+            Button { Task { await app.shuffle(session) } } label: {
                 Label("Another workout like this", systemImage: "shuffle").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
@@ -188,7 +190,7 @@ struct TodayView: View {
     @ViewBuilder private var recentSection: some View {
         let recent = Array(training.activities.suffix(3).reversed())
         if !recent.isEmpty {
-            ActivityList(title: "Recent activities", activities: recent, onDelete: { app.deleteActivity($0) },
+            ActivityList(title: "Recent activities", activities: recent, onDelete: { activity in Task { await app.deleteActivity(activity) } },
                          footer: { NavigationLink("All activities") { AllActivitiesView() } })
         }
     }
@@ -199,13 +201,9 @@ struct TodayView: View {
         if !flagged.isEmpty {
             SectionHeader(title: "Weather", detail: app.weather.placeName)
             ForEach(flagged, id: \.0.id) { session, verdict in
-                if let week = training.week(containing: session) {
-                    WeatherSwapCard(
-                        session: session, verdict: verdict,
-                        options: SwapAdvisor.options(for: session, in: week, profile: training.profile,
-                                                     forecast: app.weather.forecast, today: .now)
-                    ) { option in
-                        training.swap(option, session: session, reason: verdict.issues.first?.title ?? "weather")
+                WeatherSwapCard(session: session, verdict: verdict, options: training.swapOptions(for: session)) { option in
+                    Task {
+                        await training.swap(option, session: session, reason: verdict.issues.first?.title ?? "weather")
                         app.show("Swapped. Undo it from the session.")
                     }
                 }

@@ -18,6 +18,8 @@ final class WeatherStore {
     private(set) var forecast: [HourlyForecast] = []
     private(set) var phase: Phase = .idle
     private(set) var placeName: String?
+    /// Where the forecast is for: the training area the backend plans weather swaps for.
+    private(set) var place: Place?
     @ObservationIgnored private let provider: any WeatherProviding
     @ObservationIgnored private let location: any LocationProviding
 
@@ -30,6 +32,7 @@ final class WeatherStore {
         phase = .loading
         do {
             let place = try await location.currentLocation()
+            self.place = place
             placeName = place.name
             forecast = try await provider.hourlyForecast(
                 latitude: place.latitude, longitude: place.longitude, from: .now, to: .now.addingTimeInterval(10 * 86_400))

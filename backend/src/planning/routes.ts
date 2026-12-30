@@ -1,9 +1,10 @@
-import { Checkin, Day, HealthDays, Onboarding, PlanOpRequest, type Profile, ProfileField, StrengthUpload } from "@zephyr/api";
+import { ActivityRating, ActivityUpload, Checkin, Day, HealthDays, Onboarding, PlanOpRequest, type Profile, ProfileField, StrengthUpload } from "@zephyr/api";
 import { z } from "zod";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
-import { changeStatement, latestRevision, sessionsBetween, weeksBetween } from "./store";
+import { loadRider } from "./state";
+import { changeStatement, latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
 
 const ProfilePatch = z.object({ fields: z.record(z.string().min(1).max(64), ProfileField) });
 
@@ -17,9 +18,11 @@ export async function getProfile(ctx: Ctx): Promise<Response> {
   const { results } = await ctx.env.DB.prepare("SELECT field, value, updated_at FROM profile_fields WHERE user_id = ?")
     .bind(ctx.userId)
     .all<{ field: string; value: string; updated_at: number }>();
-  const profile: Profile = { fields: {} };
-  for (const r of results) profile.fields[r.field] = { value: JSON.parse(r.value), updatedAt: r.updated_at };
-  return json(profile);
+  const fields: Profile["fields"] = {};
+  for (const r of results) fields[r.field] = { value: JSON.parse(r.value), updatedAt: r.updated_at };
+  // The whole engine profile too (defaults, check-ins and health filled in), as the apps cache it.
+  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  return json({ fields, profile: rider.state.profile, onboarded: rider.state.onboarded } satisfies Profile);
 }
 
 /** Field-level last write wins: a field older than the stored one is ignored. */
@@ -44,11 +47,12 @@ export async function getPlan(ctx: Ctx): Promise<Response> {
   const latest = await latestRevision(ctx.env, ctx.userId);
   const tag = `"rev-${latest.revision}-${from.data}-${to.data}"`;
   if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
-  const [weeks, sessions] = await Promise.all([
+  const [plan, weeks, sessions] = await Promise.all([
+    planState(ctx.env, ctx.userId),
     weeksBetween(ctx.env, ctx.userId, from.data, to.data),
     sessionsBetween(ctx.env, ctx.userId, from.data, to.data),
   ]);
-  const res = json({ ...latest, weeks, sessions });
+  const res = json({ ...latest, plan, weeks, sessions });
   res.headers.set("etag", tag);
   return res;
 }
@@ -89,6 +93,15 @@ export async function putHealthDays(ctx: Ctx): Promise<Response> {
   return json({ accepted: days.length });
 }
 
+/** Health turned off: every summary the rider sent goes, and readiness stops reading them. */
+export async function deleteHealthDays(ctx: Ctx): Promise<Response> {
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("DELETE FROM health_days WHERE user_id = ?").bind(ctx.userId),
+    changeStatement(ctx.env, ctx.userId, "health", "days", ctx.now),
+  ]);
+  return json({ ok: true });
+}
+
 const CHANGES_PAGE = 500;
 
 export async function getChanges(ctx: Ctx): Promise<Response> {
@@ -102,41 +115,54 @@ export async function getChanges(ctx: Ctx): Promise<Response> {
   return json({ changes: results, cursor: results.at(-1)?.seq ?? since });
 }
 
-interface ActivityRow {
-  id: string;
-  started_at: string | null;
-  source: string | null;
-  summary: string | null;
+const ACTIVITY_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
+function activityId(ctx: Ctx): string {
+  const id = decodeURIComponent(ctx.params[0]);
+  if (!ACTIVITY_ID.test(id)) throw new HttpError("bad_request");
+  return id;
 }
 
-const activity = (r: ActivityRow) => ({
-  id: r.id,
-  startedAt: r.started_at,
-  source: r.source,
-  summary: r.summary ? JSON.parse(r.summary) : null,
-});
-
+/** The history without per-second streams, newest first; deleted ones are left out. */
 export async function listActivities(ctx: Ctx): Promise<Response> {
   const { results } = await ctx.env.DB.prepare(
-    "SELECT id, started_at, source, summary FROM activities WHERE user_id = ? ORDER BY started_at DESC LIMIT 200",
+    "SELECT summary FROM activities WHERE user_id = ? AND summary IS NOT NULL ORDER BY started_at DESC LIMIT 500",
   )
     .bind(ctx.userId)
-    .all<ActivityRow>();
-  return json({ activities: results.map(activity) });
+    .all<{ summary: string }>();
+  return json({
+    activities: results.map((r) => {
+      const { streams: _, ...brief } = JSON.parse(r.summary) as Record<string, unknown>;
+      return brief;
+    }),
+  });
 }
 
+/** One activity with the streams kept for it. */
 export async function getActivity(ctx: Ctx): Promise<Response> {
-  const row = await ctx.env.DB.prepare("SELECT id, started_at, source, summary FROM activities WHERE user_id = ? AND id = ?")
-    .bind(ctx.userId, ctx.params[0])
-    .first<ActivityRow>();
+  const row = await ctx.env.DB.prepare("SELECT summary FROM activities WHERE user_id = ? AND id = ? AND summary IS NOT NULL")
+    .bind(ctx.userId, activityId(ctx))
+    .first<{ summary: string }>();
   if (!row) throw new HttpError("not_found");
-  return json(activity(row));
+  return json(JSON.parse(row.summary));
+}
+
+const MAX_ACTIVITY_BYTES = 8 * 1024 * 1024;
+
+/** A ride recorded on a device, scored again here and replanned around. */
+export async function putActivity(ctx: Ctx): Promise<Response> {
+  const id = activityId(ctx);
+  const parsed = ActivityUpload.safeParse(await readJson(ctx.request, MAX_ACTIVITY_BYTES));
+  if (!parsed.success || parsed.data.activity.id !== id) throw new HttpError("bad_request");
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "activity", body: parsed.data }, "action");
+}
+
+export async function rateActivity(ctx: Ctx): Promise<Response> {
+  const id = activityId(ctx);
+  const { sessionRPE } = await body(ctx, ActivityRating);
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "rate", id, sessionRPE }, "action");
 }
 
 export async function deleteActivity(ctx: Ctx): Promise<Response> {
-  await ctx.env.DB.batch([
-    ctx.env.DB.prepare("DELETE FROM activities WHERE user_id = ? AND id = ?").bind(ctx.userId, ctx.params[0]),
-    changeStatement(ctx.env, ctx.userId, "activity", ctx.params[0], ctx.now),
-  ]);
-  return json({ ok: true });
+  return sendToRiderLock(ctx.env, ctx.userId, { kind: "deleteActivity", id: activityId(ctx) }, "action");
 }

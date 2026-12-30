@@ -1,44 +1,48 @@
 // Utilities/LocalStore.swift
 // Zephyr
 //
-// The on-device copy of everything: offline-first, synced through the Worker when signed in.
+// The on-device cache of the backend's answers: Zephyr opens and rides offline, and plans when it can ask.
 
 import Foundation
 import ZephyrKit
 
-/// What's saved between launches.
+/// The backend's latest answers for this rider, kept so Zephyr opens and rides offline, and what waits to go up.
 struct LocalSnapshot: Codable {
     var profile: AthleteProfile
     var onboarded: Bool
     var plan: TrainingPlan?
+    var revision: Int = 0
     var activities: [Activity]
-    /// When each synced record last changed here, keyed `kind:id`.
-    var changes: [String: Date]
     var customWorkouts: [CustomWorkout] = []
+    var today: TodayAnswer?
+    /// When the backend last answered.
+    var refreshedAt: Date?
+    /// Rides, strength logs and check-ins made offline, sent in order once the backend is reachable.
+    var pending: [PendingWrite] = []
 
-    init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, activities: [Activity], changes: [String: Date],
-         customWorkouts: [CustomWorkout] = []) {
+    init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, revision: Int = 0, activities: [Activity],
+         customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = []) {
         self.profile = profile
         self.onboarded = onboarded
         self.plan = plan
+        self.revision = revision
         self.activities = activities
-        self.changes = changes
         self.customWorkouts = customWorkouts
+        self.today = today
+        self.refreshedAt = refreshedAt
+        self.pending = pending
     }
 
-    private enum CodingKeys: String, CodingKey { case profile, onboarded, plan, activities, changes, customWorkouts }
+    static let empty = LocalSnapshot(profile: AthleteProfile(), onboarded: false, plan: nil, activities: [])
+}
 
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        profile = try container.decode(AthleteProfile.self, forKey: .profile)
-        onboarded = try container.decode(Bool.self, forKey: .onboarded)
-        plan = try container.decodeIfPresent(TrainingPlan.self, forKey: .plan)
-        activities = try container.decode([Activity].self, forKey: .activities)
-        changes = try container.decode([String: Date].self, forKey: .changes)
-        customWorkouts = try container.decodeIfPresent([CustomWorkout].self, forKey: .customWorkouts) ?? []
-    }
-
-    static let empty = LocalSnapshot(profile: AthleteProfile(), onboarded: false, plan: nil, activities: [], changes: [:])
+/// A write that doesn't need an answer to be useful at once, so it can wait for a connection.
+enum PendingWrite: Codable, Hashable {
+    case activity(Activity)
+    case strength(StrengthLog, sessionID: String?)
+    case checkIn(day: Date, feeling: Feeling?, soreness: Soreness?)
+    case health([HealthDay])
+    case clearHealth
 }
 
 @MainActor

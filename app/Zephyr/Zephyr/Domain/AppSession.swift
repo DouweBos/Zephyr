@@ -72,7 +72,9 @@ final class AppSession {
     @ObservationIgnored let checkpoints: any RideCheckpointStoring
     var unfinishedRide: RideCheckpoint?
     /// What the plan changed because of the last ride saved, for its summary.
-    private(set) var lastRideChanges: [ReplanChange] = []
+    private(set) var lastRideChanges: [String] = []
+    /// The finished ride going up; tests wait on it.
+    @ObservationIgnored private(set) var rideUpload: Task<Void, Never>?
     /// Power bests the last ride set against every earlier ride.
     private(set) var lastRideRecords: [PowerRecord] = []
     /// The XP, level-up and badges the last ride earned.
@@ -166,14 +168,16 @@ final class AppSession {
         self.shifters = shifters ?? HardwareShifters(defaults: isMock ? nil : .standard)
         self.freeRideMemory = FreeRideMemory(defaults: isMock && preferences == nil ? nil : self.preferences)
         self.shifters.perform = { [weak self] action in self?.performShifter(action) }
-        training.onLocalChange = { [weak self] in self?.scheduleSync() }
+        training.api = account.pushAPI
+        training.canAsk = { [weak account] in account?.isSignedIn == true }
+        training.onNotice = { [weak self] message in self?.show(message) }
+        training.onChange = { [weak self] in self?.scheduleSync() }
         #if os(macOS)
         // Routes are ridden on the Mac only, so only Macs share them.
         account.routes = self.importedRoutes
         self.importedRoutes.onChange = { [weak self] in self?.scheduleSync() }
         #endif
         account.onSignedInChange = { [weak self] _ in self?.accountChanged() }
-        catalog.onChange = { [weak training] in training?.catalogDidChange() }
         rideRemoteClient.rideChanged = { [weak self] id in self?.companionRideChanged(to: id) }
         rideRemoteClient.statusChanged = { [weak self] status in self?.companionActivity.show(status) }
         companionActivity.onPushToken = { [weak self] token in self?.companionPushTokenIssued(token) }
@@ -300,12 +304,12 @@ final class AppSession {
         case .startStrength:
             startStrength(training.todaysSessions.first { $0.kind.isStrength })
         case .replanTired:
-            training.replanTired()
+            guard await training.ask(.ease) != nil else { return }
             show("Eased the next days. Your form comes first.")
         case .applyNudges, .clearNudges:
-            reshape(clearing: action == .clearNudges)
+            await reshape(clearing: action == .clearNudges)
         case .shuffleToday:
-            shuffleToday()
+            await shuffleToday()
         case .importActivities:
             await connections.importActivities()
         case .syncNow:
@@ -325,8 +329,9 @@ final class AppSession {
     }
 
     /// Nudges re-plan from today, like a settings change.
-    private func reshape(clearing: Bool) {
-        if clearing { shaping.clear(training) } else { shaping.apply(to: training) }
+    private func reshape(clearing: Bool) async {
+        let applied = clearing ? await shaping.clear(training) : await shaping.apply(to: training)
+        guard applied else { return }
         show(clearing ? "Your plan is back to its focus." : "Reshaped your plan from today.")
     }
 
@@ -337,14 +342,6 @@ final class AppSession {
     func openSession(_ id: String?) { openSessionID = id }
 
     func signInDismissed() { addingRider = false }
-
-    /// The plan question at the first sync: keep this device's plan or take the account's, then sync.
-    func choosePlan(keepThisDevice: Bool) {
-        Task {
-            await account.choosePlan(keepThisDevice: keepThisDevice, store: training)
-            await connections.syncCalendars()
-        }
-    }
 
     func select(_ tab: AppTab) { selectedTab = tab }
 
@@ -396,8 +393,8 @@ final class AppSession {
         let ride = RideViewModel(session: session, template: template, ftp: training.ftp, profile: training.profile, trainer: trainer)
         ride.onFinish = { [weak self] activity in self?.finishRide(activity) }
         ride.onStart = { [weak self] in self?.rideStarted(kind: .indoor, planned: session != nil) }
-        ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
-        ride.onAcceptThresholdHR = { [weak self] bpm in self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } }
+        ride.onAcceptFTP = { [weak self] ftp in Task { await self?.setFTP(ftp) } }
+        ride.onAcceptThresholdHR = { [weak self] bpm in Task { await self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } } }
         self.ride = ride
     }
 
@@ -407,59 +404,27 @@ final class AppSession {
         ride = nil
     }
 
+    /// Kept here at once, so the summary shows offline; the backend scores it and replans behind it (`rideUpload`).
     func finishRide(_ activity: Activity) {
         rideEnded(kind: telemetryKind(of: activity), saved: true, seconds: activity.durationSec)
         account.queueFIT(for: activity)
-        let before = training.lastChanges
         let progressBefore = training.progression
-        _ = training.addActivities([activity])
+        training.keepLocally(activity)
+        lastRideChanges = []
+        rideUpload = Task {
+            let before = training.lastChanges
+            await training.send(.activity(activity))
+            lastRideChanges = training.lastChanges != before ? training.lastChanges : []
+        }
         lastRideProgress = training.progression.moment(since: progressBefore, activityID: activity.id)
         if let ride = zephyrRide, ride.savedActivity?.id == activity.id {
             ride.gallery.keep(for: activity.id)
             if let progress = lastRideProgress { ride.galleryProgress(progress) }
         }
-        lastRideChanges = training.lastChanges != before ? training.lastChanges : []
         lastRideRecords = TrainingSummary.records(training.activities.filter { $0.id == activity.id || $0.endDate <= activity.startDate },
                                                   since: activity.startDate)
         Haptics.play(.success)
         show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
-    }
-
-    /// From a test result: the rider's FTP becomes a fixed value, which they can hand back to the estimate in Settings.
-    func setFTP(_ watts: Double) {
-        training.updateProfile { $0.ftpOverride = watts.rounded() }
-        telemetry.capture(.ftpAccepted)
-        show("FTP set to \(Int(watts.rounded())) W.")
-    }
-
-    func checkIn(_ feeling: Feeling) {
-        training.checkIn(feeling)
-        Haptics.play(.tap)
-    }
-
-    func recordSoreness(_ soreness: Soreness) {
-        training.recordSoreness(soreness)
-        Haptics.play(.tap)
-    }
-
-    private func shuffleToday() {
-        guard let session = training.todaysSessions.first(where: { $0.kind.isRide && $0.status == .planned }) else { return }
-        shuffle(session)
-    }
-
-    func shuffle(_ session: PlannedSession) {
-        let next = training.shuffle(session)
-        telemetry.capture(.sessionShuffled(found: next != nil))
-        if let next {
-            show("Swapped for \(next.name).")
-        } else {
-            show("Nothing similar fits this day.")
-        }
-    }
-
-    func deleteActivity(_ activity: Activity) {
-        training.deleteActivity(id: activity.id)
-        show("Deleted \(activity.name).")
     }
 
     func startStrength(_ session: PlannedSession?) {
@@ -472,8 +437,8 @@ final class AppSession {
 
     func closeStrength() { strength = nil }
 
-    func logStrength(_ log: StrengthLog) {
-        let activity = training.logStrength(log, sessionID: strength?.session?.id)
+    func logStrength(_ log: StrengthLog) async {
+        let activity = await training.logStrength(log, sessionID: strength?.session?.id)
         telemetry.capture(.strengthLogged(planned: strength?.session != nil))
         if let reminder = RatingReminder.after(activity, finishedAt: training.now()) { reminders.schedule(reminder) }
         strength = nil
@@ -481,14 +446,9 @@ final class AppSession {
         show("Strength logged. \(Int(activity.tss ?? 0)) TSS.")
     }
 
-    func rateActivity(id: String, rpe: Int) {
-        training.rateActivity(id: id, rpe: rpe)
-        telemetry.capture(.activityRated)
-        reminders.cancel(id: RatingReminder.id(for: id))
-    }
-
-    func completeOnboarding(_ profile: AthleteProfile) {
-        training.completeOnboarding(profile)
+    func completeOnboarding(_ profile: AthleteProfile) async {
+        let place = weather.place
+        guard await training.completeOnboarding(profile, latitude: place?.latitude, longitude: place?.longitude) else { return }
         telemetry.capture(.onboardingCompleted(fromSample: pendingSample != nil))
         pendingSample = nil
         showsOnboarding = false
@@ -503,9 +463,4 @@ final class AppSession {
     }
 
     func dismissToast() { toast = nil }
-}
-
-/// Every request fails as offline: the mock never touches the network.
-struct OfflineTransport: HTTPTransport {
-    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.notConnectedToInternet) }
 }

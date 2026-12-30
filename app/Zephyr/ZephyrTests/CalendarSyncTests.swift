@@ -73,7 +73,7 @@ struct CalendarSyncTests {
         let otherTemplate = try #require(WorkoutLibrary.all.first { $0.id != session.kind.templateID })
         week.sessions[index].kind = .ride(templateID: otherTemplate.id, variant: .indoor)
         week.sessions[index].date = Calendar.training.date(byAdding: .day, value: 1, to: session.date) ?? session.date
-        app.training.update(week)
+        await app.training.restore([week])
         let writes = calendar.writes
         await app.calendarSync.sync()
 
@@ -98,7 +98,7 @@ struct CalendarSyncTests {
             } else if let index = week.sessions.firstIndex(where: { $0.id == session.id }) {
                 week.sessions[index].status = .skipped
             }
-            app.training.update(week)
+            await app.training.restore([week])
         }
         await app.calendarSync.sync()
         #expect(record(calendar, skipped.id) == nil && record(calendar, dropped.id) == nil)
@@ -160,7 +160,7 @@ struct CalendarSyncTests {
         let session = try #require(ahead(app).first { $0.date > today && $0.status == .planned })
         var week = try #require(app.training.week(containing: session))
         week.sessions.removeAll { $0.id == session.id }
-        app.training.update(week)
+        await app.training.restore([week])
         for _ in 0..<100 where record(calendar, session.id) != nil {
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -198,7 +198,7 @@ struct CalendarSyncTests {
         await app.calendarSync.turnOff(deletingCalendar: true)
         #expect(calendar.records.isEmpty && !calendar.calendarExists)
         // Off, plan changes write nothing.
-        app.training.replanTired()
+        await app.training.replanTired()
         await app.calendarSync.sync()
         #expect(calendar.records.isEmpty)
     }

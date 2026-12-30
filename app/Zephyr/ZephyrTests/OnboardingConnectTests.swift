@@ -37,7 +37,7 @@ struct OnboardingConnectTests {
         #expect(app.connections.provider(.strava)?.status.isConnected == true)
         #expect(app.training.activities.count > rides, "the import ran before Build my plan")
         try BatchSnapshots.render(step(app), name: "onboarding-connect-connected", size: CGSize(width: 560, height: 520))
-        app.completeOnboarding(AthleteProfile())
+        await app.completeOnboarding(AthleteProfile())
         #expect(app.training.onboarded)
     }
 

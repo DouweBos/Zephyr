@@ -45,9 +45,11 @@ struct WorkoutImportSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let workout = model.workout
-                        app.training.saveCustomWorkout(workout)
-                        onSave(workout)
-                        dismiss()
+                        Task {
+                            await app.training.saveCustomWorkout(workout)
+                            onSave(workout)
+                            dismiss()
+                        }
                     }
                     .disabled(!model.canSave)
                 }

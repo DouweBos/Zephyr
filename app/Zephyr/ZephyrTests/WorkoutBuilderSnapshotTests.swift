@@ -40,13 +40,13 @@ struct WorkoutBuilderSnapshotTests {
         try Self.render(WorkoutBuilderView(model: sets).environment(app), name: "builder-set-iphone", size: CGSize(width: 390, height: 1700))
     }
 
-    @Test func theSwapComparisonRenders() throws {
+    @Test func theSwapComparisonRenders() async throws {
         let app = AppSession.mock()
         let vo2 = CustomWorkout(name: "VO2 fives", notation: "wu10 5x(5@112, 4@50) cd8")
-        app.training.saveCustomWorkout(vo2)
+        await app.training.saveCustomWorkout(vo2)
         let session = try #require(app.training.upcoming.first { $0.kind.isRide && !$0.isKey })
         let template = try #require(vo2.template)
-        let preview = try #require(app.training.swapPreview(template, for: session))
+        let preview = try #require(await app.training.swapPreview(template, for: session))
         try Self.render(ScrollView { SwapComparisonCard(preview: preview).padding() }.background(Theme.background),
                         name: "swap-comparison-iphone", size: CGSize(width: 390, height: 700))
         try Self.render(CustomSwapSheet(session: session, selectedID: vo2.id).environment(app), name: "swap-sheet-mac",

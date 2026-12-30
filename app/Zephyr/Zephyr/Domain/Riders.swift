@@ -167,7 +167,7 @@ final class Riders {
         guard !(wasActive && isRiding) else { return session.show("Finish your ride before signing out.") }
         try? await device.auth.signOut(accountID: rider.id)
         storage(rider).remove()
-        device.mockStores[rider.id] = nil
+        device.mockRiders[rider.id] = nil
         roster.remove(rider.id)
         guard wasActive else { return save() }
         let next = roster.lastRider

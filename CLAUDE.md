@@ -2,7 +2,7 @@
 
 A Mac-first cycling coach built with SwiftUI, with an iPhone app for planning and as the ride's companion: continuous, goal-free pro-style training plans with strength work and weather-aware swaps, indoor ERG rides over Bluetooth, and a Garmin Edge as a remote on the Mac.
 
-**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network). It reads the catalog from `engine/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts (Claude included), run the real Claude CLI, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
+**Agent brief.** One multiplatform target (macOS 15, iOS 18; iPhone only, no iPad). Zephyr World (Godot, `world/`) is the only 3D renderer, on the Mac; the iPhone never renders the world, it shows a Mac ride as the companion. Build and test with the commands below, always with `-derivedDataPath build`. Drive the app headlessly with `-ZephyrMock YES` (fixture rider, history, forecast, mock providers and mock sign-in; no network): it runs the backend itself in JavaScriptCore, from `backend/mock/zephyr-mock-backend.js` (`npm run build:mock` after a backend change; `-ZephyrMockBackend <path>` for another copy). It reads the catalog from `engine/catalog/catalog.json` in any configuration (`-ZephyrMockCatalog <path>` for a build moved away from the repository). Never sign in to real accounts (Claude included), run the real Claude CLI, connect real Strava/Garmin/Zwift accounts, write to a real Worker, or touch the user's `~/Documents/Zwift` while testing: use the mock, and a scratch dir under `/tmp` for files (`-ZephyrZwiftFolder /tmp/...`).
 
 ## Repository layout
 
@@ -27,7 +27,7 @@ swift build && swift test                              # ZephyrKit, from the rep
 swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves clerk-ios)
 npx tsx scripts/check-specs.ts                         # specs, from the repository root
 npm install && npm test && npm run typecheck           # the TypeScript workspace (api, engine, backend, web), from the root
-scripts/write-goldens.sh [SuiteName]                   # rewrites engine/test/golden/ from ZephyrKit (TZ=Europe/Amsterdam), for the engine's parity tests
+scripts/write-goldens.sh [SuiteName]                   # rewrites engine/test/golden/ from ZephyrKit's remaining Swift (TZ=Europe/Amsterdam); planning goldens are frozen
 npm run build:web                                      # the landing page and /app into web/dist
 npm run dev:backend                                    # the Worker with the site on :8787 (builds web/ first)
 npm run dev:web                                        # Vite on :5173, /api proxied to :8787
@@ -51,12 +51,12 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 - ViewModels use `@Observable` and `@MainActor`. `AppSession` owns the stores (`TrainingStore`, `ConnectionsStore`, `WeatherStore`, `AccountStore`, the ride and the Edge remote); menus and `-ZephyrAction` go through `AppSession.handle(_:)`.
 - Never move toolbar items out of `.toolbar {}` into the view hierarchy.
 - One multiplatform target (macOS 15, iOS 18). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges: app shell, commands and menus, Sparkle, the Edge remote (CoreBluetooth peripheral, AppleScript), the Zwift folder, the companion's Live Activity (ActivityKit; its iOS-only `ZephyrWidgets` extension shares `Theme.swift` and the asset catalog). Domain code, ViewModels, the design system and the packages stay platform-neutral. Sparkle is macOS only. No platform frameworks in packages, no platform colors in views.
-- Backend plus frontends: the backend (`backend/`, with the engine in `engine/`) plans for every client and holds the training data in D1; the Mac, iPhone and web ask it and the apps cache what it answers, so rides work offline. Until each engine spec is ported, the apps still plan on-device in ZephyrKit and sync records through `/api/sync`; when they switch, the Swift planning code and `/api/sync` go in the same change (`spec/composites/backend.md`). Keep `api/`, the backend's routes and `ZephyrAPI` in step.
+- Backend plus frontends: the backend (`backend/`, with the engine in `engine/`) plans for every client and holds the training data in D1; the Mac, iPhone and web ask it and the apps cache what it answers, so rides work offline. Nothing plans on a device: plan changes are ops, rides and check-ins are uploads that queue offline (`spec/composites/backend.md`). Keep `api/`, the backend's routes and `ZephyrAPI` in step.
 - The API lives under `/api` with no version: Zephyr has never been live, so a route changes in place, with no compatibility layer. Nothing is migrated.
 
 ## ZephyrKit
 
-`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`. Its planning, metrics, library and progress code moves to `engine/` spec by spec; what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) stays.
+`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`. Its planner is gone to `engine/`, and the metrics, library and progress code the dashboards still read follow; what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) stays.
 
 - No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
 - All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.

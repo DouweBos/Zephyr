@@ -13,7 +13,7 @@ describe("planning api", () => {
     const token = svc.token();
     const res = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", { token });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ revision: 0, engineVersion: null, weeks: [], sessions: [] });
+    expect(res.json).toEqual({ revision: 0, engineVersion: null, plan: null, weeks: [], sessions: [] });
     const again = await svc.call("GET", "/api/plan?from=2026-12-28&to=2027-01-24", {
       token,
       headers: { "if-none-match": res.headers.get("etag")! },
@@ -50,6 +50,16 @@ describe("planning api", () => {
     expect((await svc.call("PUT", "/api/health/days", { token, body: { days: [day] } })).json).toEqual({ accepted: 1 });
     const raw = await svc.call("PUT", "/api/health/days", { token, body: { days: [{ ...day, samples: [{ t: 1, hrv: 60 }] }] } });
     expect(raw.status).toBe(400);
+  });
+
+  it("forgets every Health summary when the rider turns Health off", async () => {
+    const svc = makeService();
+    const token = svc.token();
+    const day = { date: "2026-12-29", hrvMs: 61, restingHr: 48, sleepS: 27000 };
+    await svc.call("PUT", "/api/health/days", { token, body: { days: [day] } });
+    expect((await svc.call("DELETE", "/api/health/days", { token })).json).toEqual({ ok: true });
+    const { results } = await svc.env.DB.prepare("SELECT day FROM health_days").all();
+    expect(results).toEqual([]);
   });
 
   it("lists what changed after a cursor, per rider", async () => {

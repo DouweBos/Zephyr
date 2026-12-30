@@ -80,7 +80,7 @@ struct WeatherSwapCard: View {
     let week = app.training.currentWeek!
     let session = week.sessions.first { $0.isOutdoorRide } ?? week.sessions[0]
     let verdict = WeatherVerdict(issues: [.rain(chance: 0.8), .wind(kph: 38)], hours: [])
-    let options = SwapAdvisor.options(for: session, in: week, profile: app.training.profile, forecast: Fixtures.forecast(), today: .now)
+    let options = app.training.todayAnswer?.weather.first?.options ?? []
     WeatherSwapCard(session: session, verdict: verdict, options: options.isEmpty ? [.indoor] : options) { _ in }
         .padding()
         .background(Theme.background)

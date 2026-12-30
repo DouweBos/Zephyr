@@ -43,7 +43,7 @@ struct GarageView: View {
     private func change(_ edit: (inout RiderLook) -> Void) {
         var new = look
         edit(&new)
-        app.training.updateLook(new)
+        Task { await app.training.updateLook(new) }
     }
 }
 

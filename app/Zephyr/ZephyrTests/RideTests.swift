@@ -68,7 +68,7 @@ struct RideTests {
         ride.discard()
     }
 
-    @Test func testRideOffersItsFTPAndSetsItWhenAccepted() throws {
+    @Test func testRideOffersItsFTPAndSetsItWhenAccepted() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startRide(template: try #require(WorkoutLibrary.template(id: "test-ftp20")))
@@ -81,6 +81,7 @@ struct RideTests {
         #expect(ride.testResults.first?.label == "FTP")
         #expect(ride.suggestionIsNoise == !FitnessTest.isRealChange(279, from: ride.ftp))
         ride.acceptSuggestedFTP()
+        await eventually { app.training.profile.ftpOverride == 279 }
         #expect(app.training.profile.ftpOverride == 279)
         #expect(ride.acceptedFTP)
         // The mock strap reads 150 bpm throughout, so the test's last 20 minutes set threshold HR to it.

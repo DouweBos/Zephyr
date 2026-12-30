@@ -83,10 +83,10 @@ struct EventDetailView: View {
             }
             switch fit.verdict {
             case .ridesSession(let session):
-                Label("This is \(Replanner.name(of: session)), today's session: it counts in your plan.", systemImage: "checkmark.circle.fill")
+                Label("This is \(SessionReview.name(of: session)), today's session: it counts in your plan.", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Theme.success)
             case .standsIn(let session):
-                Label("Close enough to \(Replanner.name(of: session)) in load and intensity to stand in for it.",
+                Label("Close enough to \(SessionReview.name(of: session)) in load and intensity to stand in for it.",
                       systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Theme.success)
             case .offPlan:

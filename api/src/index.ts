@@ -27,7 +27,12 @@ export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Field-level last write wins: each field carries the time the client set it. */
 export const ProfileField = z.object({ value: z.unknown(), updatedAt: z.number() });
-export const Profile = z.object({ fields: z.record(z.string(), ProfileField) });
+export const Profile = z.object({
+  fields: z.record(z.string(), ProfileField),
+  /** The engine's whole AthleteProfile, defaults, check-ins and health included, as the apps cache it. */
+  profile: z.unknown(),
+  onboarded: z.boolean(),
+});
 export type Profile = z.infer<typeof Profile>;
 
 export const PlannedSession = z.object({
@@ -55,6 +60,8 @@ export const Plan = z.object({
   engineVersion: z.string().nullable(),
   /** The weeks overlapping the range asked, oldest first. */
   weeks: z.array(PlanWeek),
+  /** The engine's whole TrainingPlan (weeks, phases, targets, nudge notes), as the apps cache and ride it. */
+  plan: z.unknown(),
   sessions: z.array(PlannedSession),
 });
 export type Plan = z.infer<typeof Plan>;
@@ -62,7 +69,8 @@ export type Plan = z.infer<typeof Plan>;
 /** One rider intent; the backend applies it to its latest revision under the rider's lock. */
 export const PlanOp = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("move"), sessionId: z.string(), to: Day }),
-  z.object({ kind: z.literal("swap"), sessionId: z.string(), option: z.string() }),
+  /** A swap option by its id (`indoor`, `strength-<id>`, `move-<day>`), as Today's weather card and the Edge offer them. */
+  z.object({ kind: z.literal("swap"), sessionId: z.string(), option: z.string(), reason: z.string().max(200).optional() }),
   z.object({ kind: z.literal("undoSwap"), sessionId: z.string() }),
   z.object({ kind: z.literal("anotherLikeThis"), sessionId: z.string() }),
   z.object({ kind: z.literal("ease") }),
@@ -74,7 +82,16 @@ export const PlanOp = z.discriminatedUnion("kind", [
   /** The engine's TrainingBias (nudges per focus); null clears it. */
   z.object({ kind: z.literal("shape"), bias: z.object({ nudges: z.record(z.string(), z.unknown()) }).nullable() }),
   z.object({ kind: z.literal("replanFromRides") }),
-  z.object({ kind: z.literal("swapForCustom"), sessionId: z.string(), workoutId: z.string() }),
+  /** A workout from the library or the rider's own in for a planned session. */
+  z.object({ kind: z.literal("swapWorkout"), sessionId: z.string(), workoutId: z.string() }),
+  z.object({ kind: z.literal("schedule"), workoutId: z.string(), day: Day }),
+  z.object({ kind: z.literal("setVariant"), sessionId: z.string(), variant: z.enum(["indoor", "outdoor"]) }),
+  /** Undo: puts back weeks an earlier answer held (the engine's TrainingWeek). */
+  z.object({ kind: z.literal("restore"), weeks: z.array(z.record(z.string(), z.unknown())).min(1).max(8) }),
+  /** A settings change: the engine's AthleteProfile fields it sets (null clears one); the rest of this week replans. */
+  z.object({ kind: z.literal("settings"), fields: z.record(z.string().min(1).max(64), z.unknown()) }),
+  /** "Train my limiter" on (for the rest of this block, at the rider profile's limiter) or off. */
+  z.object({ kind: z.literal("limiter"), on: z.boolean() }),
 ]);
 export type PlanOp = z.infer<typeof PlanOp>;
 
@@ -87,7 +104,20 @@ export const PlanOpRequest = z.object({
 export type PlanOpRequest = z.infer<typeof PlanOpRequest>;
 
 export const PlanOpResult = z.union([
-  z.object({ applied: z.literal(true), plan: Plan, changed: z.array(z.string()) }),
+  z.object({
+    applied: z.literal(true),
+    plan: Plan,
+    changed: z.array(z.string()),
+    /** What the replan said it changed (the engine's ReplanChange messages), shown once on Today. */
+    messages: z.array(z.string()),
+    /** The planner's warnings about the result (a swap's, a schedule's, nudges a safety rule limited). */
+    warnings: z.array(z.string()),
+    /** The session the op made or changed, and the workout it now rides, when there is one. */
+    sessionId: z.string().optional(),
+    workoutId: z.string().optional(),
+    /** "Shape my training": the days it rewrote (the engine's PlanDayChange). */
+    days: z.array(z.unknown()).optional(),
+  }),
   z.object({ applied: z.literal(false), reason: z.string() }),
 ]);
 export type PlanOpResult = z.infer<typeof PlanOpResult>;
@@ -116,15 +146,32 @@ export type Change = z.infer<typeof Change>;
 export const Changes = z.object({ changes: z.array(Change), cursor: z.number().int() });
 export type Changes = z.infer<typeof Changes>;
 
-export const Activity = z.object({
-  id: z.string(),
-  startedAt: z.string().nullable(),
-  source: z.string().nullable(),
-  /** Recomputed by the backend from the FIT; the device's own figures are discarded. */
-  summary: z.unknown(),
+/** The engine's Activity; lists leave out its per-second streams. */
+export const Activities = z.object({ activities: z.array(z.record(z.string(), z.unknown())) });
+
+/**
+ * A ride recorded on a device (the engine's Activity, streams included). The backend scores it again from its streams,
+ * so the device's own load figures are discarded, and replans.
+ */
+export const ActivityUpload = z.object({
+  activity: z.object({ id: z.string(), startDate: z.string(), durationSec: z.number() }).catchall(z.unknown()),
 });
-export type Activity = z.infer<typeof Activity>;
-export const Activities = z.object({ activities: z.array(Activity) });
+export type ActivityUpload = z.infer<typeof ActivityUpload>;
+
+/** The rider's effort rating for an activity, 1 to 10. */
+export const ActivityRating = z.object({ sessionRPE: z.number().int().min(1).max(10) });
+
+/** What a write that replans answers: the plan when it changed, and the activity it stored. */
+export const ReplanAnswer = z.object({
+  changed: z.array(z.string()),
+  plan: Plan.optional(),
+  activity: z.unknown().optional(),
+  /** Rides an import or upload added to the history (not replaced or already there). */
+  added: z.number().int().optional(),
+});
+
+/** Pulls a connected provider's rides since `after` (epoch seconds) into the history, and replans. */
+export const ProviderImport = z.object({ after: z.number().int().nonnegative() });
 
 /** Onboarding: the engine's AthleteProfile fields the rider set (defaults fill the rest), where they train and their time zone. */
 export const Onboarding = z.object({
@@ -183,6 +230,9 @@ export const WorkoutPreviewRequest = z.object({
   variant: z.enum(["indoor", "outdoor"]).default("indoor"),
 });
 
+/** A library or custom workout in for a planned session, previewed (`POST /api/plan/preview`); warnings come as sentences. */
+export const SwapPreviewRequest = z.object({ sessionId: z.string(), workoutId: z.string() });
+
 /** A provider as `/api/config` lists it; `configured` is false until its OAuth app is registered and its id set. */
 export const ProviderInfo = z.object({
   id: z.string(),
@@ -193,6 +243,9 @@ export const ProviderInfo = z.object({
 export type ProviderInfo = z.infer<typeof ProviderInfo>;
 export const Config = z.object({ clerkPublishableKey: z.string(), providers: z.array(ProviderInfo) });
 export type Config = z.infer<typeof Config>;
+
+/** `POST /api/providers/:id/authorize`'s optional body: "web" makes the callback return to `/app/connections` on this origin. */
+export const OAuthAuthorize = z.object({ client: z.enum(["app", "web"]).optional() });
 
 /** The rider's link to a provider, from `GET /api/providers`. */
 export const ProviderLink = z.object({

@@ -1,15 +1,24 @@
-import type { PlanOp, PlanOpRequest, PlanOpResult } from "@zephyr/api";
+import type { Plan, PlanOp, PlanOpRequest, PlanOpResult } from "@zephyr/api";
 import {
   acceptAddedLoad,
   addedLoad,
   applyTrainingBias,
+  assessRiderProfile,
   currentWeek,
+  DIMENSION_INFO,
   endPlanBreak,
   evaluateSession,
   moveSession,
+  type NudgeFocus,
   PlanEditError,
+  type PlanDayChange,
   refreshPlan,
+  restoreWeeks,
   revertSessionSwap,
+  scheduleWorkout,
+  sessionName,
+  setSessionVariant,
+  setTrainsLimiter,
   shuffleSession,
   skipSession,
   startPlanBreak,
@@ -17,19 +26,34 @@ import {
   swapOptionId,
   swapOptions,
   swapSession,
+  swapWarningMessage,
   type TrainingBias,
   type TrainingState,
+  type TrainingWeek,
   updatePlan,
+  updateProfile,
   weatherSwapReason,
+  weekContaining,
 } from "@zephyr/engine";
 import type { Env } from "../env";
 import { HttpError } from "../http";
-import { changedSessions, derive, loadRider, profileWrites, replanInputs, revisionWrites, type Rider } from "./state";
-import { latestRevision, sessionsBetween, weeksBetween } from "./store";
+import {
+  changedSessions,
+  DERIVED_FIELDS,
+  type Derived,
+  derive,
+  loadRider,
+  PROFILE_KEYS,
+  profileWrites,
+  replanInputs,
+  revisionWrites,
+  type Rider,
+} from "./state";
+import { latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
 import { forecastFor } from "./weather";
 
 /** A refusal the rider sees as a toast, as the apps' plan commands give it. */
-class Refusal extends Error {}
+export class Refusal extends Error {}
 
 function weekOf(state: TrainingState, sessionId: string) {
   const week = state.plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
@@ -38,8 +62,28 @@ function weekOf(state: TrainingState, sessionId: string) {
   return { week, session };
 }
 
-/** One op on the rider's state, as AppSession's plan commands run it. */
-async function run(env: Env, rider: Rider, op: PlanOp): Promise<TrainingState> {
+/** An op's new state and what the apps say about it. */
+export interface OpOutcome {
+  state: TrainingState;
+  messages?: string[];
+  warnings?: string[];
+  sessionId?: string;
+  workoutId?: string;
+  days?: PlanDayChange[];
+}
+
+/** The rider profile's limiter as a nudge focus, as "Train my limiter" follows it. */
+export function limiterFocus(rider: Rider, d: Derived): NudgeFocus | undefined {
+  const { ctx, state, activities } = rider;
+  const p = state.profile;
+  const handSet = p.ftpOverride && p.ftpSetAt ? { watts: p.ftpOverride, date: p.ftpSetAt } : undefined;
+  const known = p.ftpOverride ?? (d.eFTP > 0 ? d.eFTP : undefined);
+  const limiter = assessRiderProfile(activities, p.weightKg, known, ctx.now, p.sex, handSet).limiter;
+  return limiter ? DIMENSION_INFO[limiter].focus : undefined;
+}
+
+/** One op on the rider's state, as AppSession's plan commands ran it on the device. */
+async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
   const { ctx, state } = rider;
   const d = derive(rider);
   const inputs = replanInputs(rider, d);
@@ -47,55 +91,106 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<TrainingState> {
     case "move": {
       const { week } = weekOf(state, op.sessionId);
       const next = moveSession(ctx, op.sessionId, ctx.cal.dayStart(op.to), week, state.profile, ctx.now, "Moved by you");
-      return { ...state, plan: updatePlan(ctx, state.plan, next) };
+      return { state: { ...state, plan: updatePlan(ctx, state.plan, next) }, sessionId: op.sessionId };
     }
     case "skip": {
       const { week } = weekOf(state, op.sessionId);
-      return { ...state, plan: updatePlan(ctx, state.plan, skipSession(ctx, op.sessionId, week, "")) };
+      return { state: { ...state, plan: updatePlan(ctx, state.plan, skipSession(ctx, op.sessionId, week, "")) }, sessionId: op.sessionId };
     }
     case "swap": {
       const { week, session } = weekOf(state, op.sessionId);
-      const forecast = await forecastFor(env, rider.area);
+      const forecast = op.option.startsWith("move-") ? await forecastFor(env, rider.area) : [];
       const options = swapOptions(ctx, session, week, state.profile, forecast, ctx.now);
       const option = options.find((o) => swapOptionId(ctx, o) === op.option);
       if (!option) throw new Refusal("That swap isn't on offer any more.");
       const verdict = evaluateSession(ctx, session, forecast, state.profile.weather);
-      const reason = verdict.issues.length > 0 ? weatherSwapReason(verdict) : "Asked to ride indoors";
-      return swapSession(ctx, state, option, op.sessionId, reason);
+      const reason = verdict.issues.length > 0 ? weatherSwapReason(verdict) : op.reason ?? "Asked to ride indoors";
+      return { state: swapSession(ctx, state, option, op.sessionId, reason), sessionId: op.sessionId };
     }
     case "undoSwap":
       weekOf(state, op.sessionId);
-      return revertSessionSwap(ctx, state, op.sessionId);
+      return { state: revertSessionSwap(ctx, state, op.sessionId), sessionId: op.sessionId };
     case "anotherLikeThis": {
       weekOf(state, op.sessionId);
       const shuffled = shuffleSession(ctx, state, op.sessionId);
-      if (!shuffled.next) throw new Refusal("There's no other workout like this one for that day.");
-      return shuffled.state;
+      if (!shuffled.next) throw new Refusal("Nothing similar fits that day.");
+      return { state: shuffled.state, sessionId: op.sessionId, workoutId: shuffled.next.id };
     }
     case "ease":
-    case "moveForReadiness":
+    case "moveForReadiness": {
       // "Ease the next days" and readiness's move are the tired replan, which moves today's quality session.
-      return refreshPlan(ctx, state, inputs, true).state;
+      const { state: next, changes } = refreshPlan(ctx, state, inputs, true);
+      return { state: next, messages: changes.map((c) => c.message) };
+    }
     case "makeLonger": {
       const week = currentWeek(ctx, state.plan);
       const added = week ? addedLoad(ctx, week, ctx.now, d.feeling, d.readiness?.level, state.profile) : undefined;
       if (!added || added.session.id !== op.sessionId) throw new Refusal("Today's ride can't get longer.");
-      return acceptAddedLoad(ctx, state, added);
+      return { state: acceptAddedLoad(ctx, state, added), sessionId: op.sessionId };
     }
-    case "break":
-      return startPlanBreak(ctx, state, op.reason, inputs).state;
-    case "endBreak":
-      return endPlanBreak(ctx, state, inputs).state;
-    case "shape":
-      return applyTrainingBias(ctx, state, (op.bias ?? undefined) as TrainingBias | undefined, inputs.fitness).state;
-    case "replanFromRides":
-      return refreshPlan(ctx, state, inputs).state;
-    case "swapForCustom": {
+    case "break": {
+      const { state: next, changes } = startPlanBreak(ctx, state, op.reason, inputs);
+      return { state: next, messages: changes.map((c) => c.message) };
+    }
+    case "endBreak": {
+      const { state: next, changes } = endPlanBreak(ctx, state, inputs);
+      return { state: next, messages: changes.map((c) => c.message) };
+    }
+    case "shape": {
+      const shaped = applyTrainingBias(ctx, state, (op.bias ?? undefined) as TrainingBias | undefined, inputs.fitness);
+      return { state: shaped.state, warnings: shaped.notes, days: shaped.days };
+    }
+    case "replanFromRides": {
+      const { state: next, changes } = refreshPlan(ctx, state, inputs);
+      return { state: next, messages: changes.map((c) => c.message) };
+    }
+    case "swapWorkout": {
       const { session } = weekOf(state, op.sessionId);
       const template = ctx.lib.template(op.workoutId);
       if (!template) throw new PlanEditError({ kind: "unknownWorkout" });
-      if (session.status !== "planned") throw new Refusal("That session isn't planned any more.");
-      return swapForWorkout(ctx, state, op.sessionId, template).state;
+      if (session.status !== "planned") throw new PlanEditError({ kind: "notPlanned", name: sessionName(ctx, session) });
+      const swapped = swapForWorkout(ctx, state, op.sessionId, template);
+      return { state: swapped.state, warnings: swapped.warnings.map(swapWarningMessage), sessionId: op.sessionId, workoutId: template.id };
+    }
+    case "schedule": {
+      const template = ctx.lib.template(op.workoutId);
+      if (!template) throw new PlanEditError({ kind: "unknownWorkout" });
+      const day = ctx.cal.dayStart(op.day);
+      const week = weekContaining(ctx, state.plan, day);
+      if (!week) throw new PlanEditError({ kind: "notThisWeek" });
+      const result = scheduleWorkout(ctx, template, day, week, state.profile, ctx.now);
+      return {
+        state: { ...state, plan: updatePlan(ctx, state.plan, result.week) },
+        warnings: result.warnings.map(swapWarningMessage),
+        sessionId: result.sessionID,
+        workoutId: template.id,
+      };
+    }
+    case "setVariant": {
+      weekOf(state, op.sessionId);
+      return { state: setSessionVariant(ctx, state, op.sessionId, op.variant), sessionId: op.sessionId };
+    }
+    case "restore": {
+      const weeks = op.weeks as unknown as TrainingWeek[];
+      if (weeks.some((w) => typeof w.start !== "string" || !Array.isArray(w.sessions))) throw new HttpError("bad_request");
+      return { state: restoreWeeks(ctx, state, weeks) };
+    }
+    case "settings": {
+      const fields = Object.entries(op.fields);
+      if (fields.some(([k]) => !PROFILE_KEYS.has(k) || DERIVED_FIELDS.has(k))) throw new HttpError("bad_request");
+      const next = updateProfile(ctx, state, (p) => {
+        const out = p as unknown as Record<string, unknown>;
+        for (const [k, v] of fields) {
+          if (v === null) delete out[k];
+          else out[k] = v;
+        }
+        return p;
+      }, inputs.fitness);
+      return { state: next };
+    }
+    case "limiter": {
+      const focus = op.on ? limiterFocus(rider, d) : undefined;
+      return { state: setTrainsLimiter(ctx, state, op.on, focus, inputs.fitness) };
     }
   }
 }
@@ -121,13 +216,14 @@ export async function commit(
   return { revision, changed };
 }
 
-export async function planAt(env: Env, userId: string) {
-  const latest = await latestRevision(env, userId);
-  const [weeks, sessions] = await Promise.all([
+export async function planAt(env: Env, userId: string): Promise<Plan> {
+  const [latest, plan, weeks, sessions] = await Promise.all([
+    latestRevision(env, userId),
+    planState(env, userId),
     weeksBetween(env, userId, "0000-01-01", "9999-12-31"),
     sessionsBetween(env, userId, "0000-01-01", "9999-12-31"),
   ]);
-  return { ...latest, weeks, sessions };
+  return { ...latest, plan, weeks, sessions };
 }
 
 /**
@@ -146,9 +242,18 @@ export async function applyPlanOp(env: Env, userId: string, req: PlanOpRequest, 
     result = { applied: false, reason: "Finish onboarding first: there's no plan to change yet." };
   } else {
     try {
-      const next = await run(env, rider, req.op);
-      const { changed } = await commit(env, rider, next, `op:${req.op.kind}`, nowMs);
-      result = { applied: true, plan: await planAt(env, userId), changed };
+      const outcome = await run(env, rider, req.op);
+      const { changed } = await commit(env, rider, outcome.state, `op:${req.op.kind}`, nowMs);
+      result = {
+        applied: true,
+        plan: await planAt(env, userId),
+        changed,
+        messages: outcome.messages ?? [],
+        warnings: outcome.warnings ?? [],
+        ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+        ...(outcome.workoutId ? { workoutId: outcome.workoutId } : {}),
+        ...(outcome.days ? { days: outcome.days } : {}),
+      };
     } catch (err) {
       if (!(err instanceof Refusal || err instanceof PlanEditError)) throw err;
       result = { applied: false, reason: err.message };

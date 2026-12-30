@@ -53,7 +53,7 @@ Status: observed
 - [Mac] Given a workout's detail, when the user clicks Start in Zephyr Ride, then Zephyr Ride opens with it ready to match to a route. test `ZephyrRideTests.swift#aWorkoutOpensZephyrRideWithoutAnAccount`
 - [Mac] [iPhone] Given a workout in several lengths, when the user picks a length, then the numbers and profile switch to that length and Ride it now rides it. preview `Workout template`
 - [Mac] [iPhone] Given a chip, when the user taps it, then the list filters to that category. preview `Library`
-- [Mac] [iPhone] Given signed in, when the user taps New workout, then the workout builder opens; a saved workout lists under Your workouts. test `WorkoutBuilderTests.swift#aSavedWorkoutSyncsAndComesBackFromAnotherDevice`
+- [Mac] [iPhone] Given signed in, when the user taps New workout, then the workout builder opens; a saved workout lists under Your workouts. test `WorkoutBuilderTests.swift#aSavedWorkoutIsKeptByTheBackend`
 - [Mac] [iPhone] Given signed in, when the user imports a workout file and saves its preview, then it lists under Your workouts. test `WorkoutImportTests.swift#anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne`
 
 ## Platform notes

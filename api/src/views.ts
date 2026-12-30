@@ -8,6 +8,9 @@ import type {
   CriticalPowerEstimate,
   CustomWorkout as EngineCustomWorkout,
   FitnessPoint,
+  FitnessTrend,
+  PlanBreak,
+  TrainingBias,
   FormState,
   FTPPrediction,
   Level,
@@ -58,6 +61,13 @@ export interface TodayView {
   streak: number;
   comingUp: PlannedSession[];
   recent: ActivityBrief[];
+  /** Fitness over the last four weeks, for the dashboard's line. */
+  trend: FitnessTrend | null;
+  /** Shape your training's nudges in force this week. */
+  activeBias: TrainingBias | null;
+  nudgeNotes: string[];
+  ongoingBreak: PlanBreak | null;
+  breakDays: string[];
 }
 
 /** `GET /api/progress?range=`. */
@@ -65,15 +75,30 @@ export interface ProgressView {
   range: ProgressRange;
   fitness: FitnessPoint[];
   forecast: FitnessPoint[];
+  trend: FitnessTrend | null;
+  fatigueDays: number;
+  /** The fatigue constant fitted to the rider's history, when there's enough of it. */
+  fittedFatigueDays: number | null;
   powerCurve: PowerCurve;
+  powerCurve90: PowerCurve;
+  powerCurveAllTime: PowerCurve;
   riderProfile: RiderProfile;
   ftp: number;
   estimate: CriticalPowerEstimate;
+  ftpHistory: { date: string; eftp: number }[];
   prediction: FTPPrediction | null;
+  /** Twelve weeks: nine done, this one and two ahead. */
   weeklyLoad: { start: string; tss: number; plannedTSS: number }[];
+  /** Weeks in a row ridden to at least three quarters of their plan. */
+  weekStreak: number;
   totals: ActivityTotals;
+  /** The dashboard's fixed windows, by days: 7, 28 and 365. */
+  totalsByDays: Record<string, ActivityTotals>;
   zones: ZoneSeconds;
+  zones28: ZoneSeconds;
+  heartRateZones28: ZoneSeconds;
   bests: PowerRecord[];
+  records28: PowerRecord[];
 }
 
 /** `GET /api/sample-plans`. */

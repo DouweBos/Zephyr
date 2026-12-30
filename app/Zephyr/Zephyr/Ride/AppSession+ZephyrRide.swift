@@ -98,8 +98,8 @@ extension AppSession {
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }
         }
-        ride.onAcceptFTP = { [weak self] ftp in self?.setFTP(ftp) }
-        ride.onAcceptThresholdHR = { [weak self] bpm in self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } }
+        ride.onAcceptFTP = { [weak self] ftp in Task { await self?.setFTP(ftp) } }
+        ride.onAcceptThresholdHR = { [weak self] bpm in Task { await self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } } }
         ride.timeScale = LaunchOptions.rideSpeed
         let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
         ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,

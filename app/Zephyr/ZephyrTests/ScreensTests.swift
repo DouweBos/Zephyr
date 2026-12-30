@@ -22,19 +22,19 @@ struct ScreensTests {
     }
 
     /// This week with one easy 30-minute ride today, so moves don't depend on the weekday the tests run on.
-    private func weekWithARideToday(_ app: AppSession) throws -> (TrainingWeek, PlannedSession) {
+    private func weekWithARideToday(_ app: AppSession) async throws -> (TrainingWeek, PlannedSession) {
         var week = try #require(app.training.currentWeek)
         let ride = PlannedSession(id: "today-ride", date: calendar.startOfDay(for: .now), kind: .ride(templateID: "end-60", variant: .indoor),
                                   plannedTSS: 30, durationMinutes: 30, isKey: false)
         week.sessions = week.sessions.filter { !calendar.isDateInToday($0.date) } + [ride]
         week.sessions.sort { $0.date < $1.date }
-        app.training.update(week)
+        await app.training.restore([week])
         return (week, ride)
     }
 
     @Test func movingASessionGoesThroughThePlannerAndTodayFollows() async throws {
         let app = AppSession.mock()
-        let (week, ride) = try weekWithARideToday(app)
+        let (week, ride) = try await weekWithARideToday(app)
         #expect(app.training.todaysSessions.contains { $0.id == ride.id })
         let today = calendar.startOfDay(for: .now)
         let profile = app.training.profile
@@ -47,19 +47,19 @@ struct ScreensTests {
             #expect(!app.training.todaysSessions.contains { $0.id == ride.id })
             #expect(app.toast?.hasPrefix("Moved") == true)
             // A later re-plan keeps the move rather than putting the session back on today.
-            app.training.refreshPlan()
+            await app.training.refreshPlan()
             #expect(!app.training.todaysSessions.contains { $0.id == ride.id })
             #expect(SessionDetailView.swapMessage(try #require(moved.swap)) == "Moved by you from \(today.formatted(.dateTime.weekday(.wide))).")
         }
         let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
         await app.moveSession(ride.id, to: yesterday)
-        let refusal = week.contains(yesterday) ? PlanEditError.inThePast : PlanEditError.notThisWeek
-        #expect(app.toast == refusal.localizedDescription)
+        let refusal = week.contains(yesterday) ? "That day has gone." : "A session moves within its own week; the weeks after it are planned afresh."
+        #expect(app.toast == refusal)
     }
 
     @Test func theAssistantsMoveLeavesTodayToo() async throws {
         let app = AppSession.mock()
-        let (week, ride) = try weekWithARideToday(app)
+        let (week, ride) = try await weekWithARideToday(app)
         let today = calendar.startOfDay(for: .now)
         guard let later = week.days.first(where: { $0 > today && app.training.profile.minutes(on: Weekday(date: $0)) >= 30
             && !week.sessions(on: $0).contains { $0.isKey } }) else { return }
@@ -68,13 +68,13 @@ struct ScreensTests {
         #expect(!app.training.todaysSessions.contains { $0.id == ride.id })
     }
 
-    @Test func aDoneSessionShowsItsRideOnToday() throws {
+    @Test func aDoneSessionShowsItsRideOnToday() async throws {
         let app = AppSession.mock()
-        let (_, ride) = try weekWithARideToday(app)
+        let (_, ride) = try await weekWithARideToday(app)
         var activity = Fixtures.recordedRide(on: .now)
         activity.id = "done-today"
         activity.plannedSessionID = ride.id
-        app.training.addActivities([activity])
+        await app.training.addActivities([activity])
         let done = try #require(app.training.session(id: ride.id))
         #expect(done.status == .completed)
         #expect(app.training.activity(id: done.activityID)?.normalizedPower != nil)
@@ -96,7 +96,7 @@ struct ScreensTests {
                         name: "block-milestone", size: CGSize(width: 520, height: 300))
     }
 
-    @Test func anImportedStravaRideIsScoredAgainstItsSession() throws {
+    @Test func anImportedStravaRideIsScoredAgainstItsSession() async throws {
         let app = AppSession.mock()
         let session = try #require(app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.status == .planned
             && $0.rideTemplate.map { WorkoutPlayer(template: $0, ftp: 250).intervals.contains { $0.kind == .interval } } == true })
@@ -110,7 +110,7 @@ struct ScreensTests {
         let ride = Activity(id: "strava-scored", source: .strava, externalId: "42", name: "Morning Ride", sport: .ride, startDate: start,
                             durationSec: power.count, streams: ActivityStreams(time: Array(power.indices), power: power),
                             plannedSessionID: session.id)
-        app.training.addActivities([ride])
+        await app.training.addActivities([ride])
         let done = try #require(app.training.session(id: session.id))
         let activity = try #require(app.training.activity(id: done.activityID))
         #expect(activity.compliance == nil)
@@ -125,7 +125,7 @@ struct ScreensTests {
         var session = try #require(app.training.plan.weeks.flatMap(\.sessions).first {
             $0.kind.isRide && $0.status == .planned && $0.date >= calendar.startOfDay(for: .now) })
         if !session.isOutdoorRide {
-            app.training.setVariant(.outdoor, for: session)
+            await app.training.setVariant(.outdoor, for: session)
             session = try #require(app.training.session(id: session.id))
         }
         #expect(app.canSendToGarmin(session))
@@ -134,18 +134,18 @@ struct ScreensTests {
         #expect(garmin.sent.count == 1)
         #expect(garmin.sent.first?.id == session.id && garmin.sent.first?.date == ISO8601.day(session.date))
         #expect(app.toast?.hasPrefix("Sent ") == true)
-        app.training.setVariant(.indoor, for: session)
+        await app.training.setVariant(.indoor, for: session)
         #expect(!app.canSendToGarmin(try #require(app.training.session(id: session.id))))
     }
 
-    @Test func anActivityOpensWithItsStreamsAndAStravaLink() throws {
+    @Test func anActivityOpensWithItsStreamsAndAStravaLink() async throws {
         let app = AppSession.mock()
         var ride = Fixtures.recordedRide(on: .now.addingTimeInterval(-86_400))
         ride.id = "strava-detail"
         ride.source = .strava
         ride.externalId = "16000000001"
         ride.name = "Evening Ride"
-        app.training.addActivities([ride])
+        await app.training.addActivities([ride])
         let activity = try #require(app.training.activity(id: ride.id))
         #expect(activity.stravaURL?.absoluteString == "https://www.strava.com/activities/16000000001")
         #expect(ActivitySeries.kinds(in: activity.streams).contains(.power))

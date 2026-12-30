@@ -24,7 +24,7 @@ export function SwapForOwnSheet({ sessionId, onClose }: { sessionId: string; onC
             className="form-row choice"
             style={{ border: 0, borderRadius: 0 }}
             onClick={async () => {
-              if (await run({ kind: "swapForCustom", sessionId, workoutId: w.id })) onClose();
+              if (await run({ kind: "swapWorkout", sessionId, workoutId: w.id })) onClose();
             }}
           >
             <span className="grow">{w.name}</span>

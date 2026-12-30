@@ -17,13 +17,14 @@ const plan = (revision: number, day = today()) => ({
   revision,
   engineVersion: "0.1.0",
   weeks,
+  plan: null,
   sessions: [{ id: "s1", date: day, session: session("s1", "end-60") }],
 });
 
 beforeEach(() => {
   useFixtureCatalog();
   usePlan.setState({ plan: null, error: null, busy: null, loading: false });
-  useProfile.setState({ profile: { fields: {} } });
+  useProfile.setState({ profile: { fields: {}, profile: {}, onboarded: false } });
   useToday.setState({ data: todayView(), error: null, loading: false });
   useToast.setState({ toast: null });
 });

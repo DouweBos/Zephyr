@@ -38,7 +38,7 @@ export const useAchievements = create<Store<Progression>>((set) => ({
   reset: () => set(idle),
 }));
 
-export const useActivities = create<Store<{ activities: { id: string; startedAt: string | null; source: string | null; summary: ActivityBrief | null }[] }>>(
+export const useActivities = create<Store<{ activities: ActivityBrief[] }>>(
   (set) => ({
     ...idle,
     load: loader(set, () => "/activities"),

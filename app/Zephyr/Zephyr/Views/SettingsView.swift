@@ -14,7 +14,7 @@ struct SettingsView: View {
     @State private var showsSensors = LaunchOptions.settingsPage == "sensors"
 
     private var profile: Binding<AthleteProfile> {
-        Binding(get: { app.training.profile }, set: { new in app.training.updateProfile { $0 = new } })
+        Binding(get: { app.training.profile }, set: { new in app.training.editProfile(new) })
     }
 
     var body: some View {

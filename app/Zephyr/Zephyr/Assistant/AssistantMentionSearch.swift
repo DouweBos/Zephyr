@@ -16,7 +16,7 @@ enum AssistantMentionSearch {
         let window = start.addingTimeInterval(-7 * 86_400)..<start.addingTimeInterval(14 * 86_400)
         let sessions = training.plan.weeks.filter { window.contains($0.start) }
             .flatMap(\.sessions).sorted { abs($0.date.timeIntervalSince(now)) < abs($1.date.timeIntervalSince(now)) }
-            .map { AssistantMention(link: .session(id: $0.id), title: Replanner.name(of: $0),
+            .map { AssistantMention(link: .session(id: $0.id), title: SessionReview.name(of: $0),
                                     detail: "\(Format.relativeDay($0.date, now: now)) · \(Format.tss($0.plannedTSS))") }
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !needle.isEmpty else { return Array(sessions.prefix(limit)) }

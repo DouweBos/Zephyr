@@ -45,7 +45,7 @@ Status: observed
 - [Mac] [iPhone] Given a hand-set FTP, when the user sets or changes it (or a test sets it), then Zephyr records when, so the rider profile reads it only while it's newer than the 20-minute best. test `RiderProfileAppTests.swift#aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given Set threshold heart rate, when the user turns it on, then it starts at 90% of max HR. preview `Profile fields`
 - [Mac] [iPhone] Given Fatigue fades over, when the user changes it, then form and readiness are recomputed with the new constant. test `DashboardAppTests.swift#fatigueConstantReshapesForm`
-- [Mac] [iPhone] Given Plan fitness tests (on by default), when the user turns it off, then the plan schedules no tests from the next re-plan. test `PlanningVarietyTests.swift#testsAreScheduledAndCanBeTurnedOff`
+- [Mac] [iPhone] Given Plan fitness tests (on by default), when the user turns it off, then the plan schedules no tests from the next re-plan. test `planning.test.ts#testsAreScheduledAndCanBeTurnedOff`
 
 ## Platform notes
 

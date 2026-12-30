@@ -13,7 +13,7 @@ struct WorkoutImportTests {
     static let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("../../../Packages/ZephyrKit/Tests/Fixtures/WorkoutImport").standardized
 
-    @Test func anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne() throws {
+    @Test func anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne() async throws {
         let app = AppSession.mock()
         let model = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
         #expect(model.name == "FIT over-unders" && model.canSave && !model.imported.notes.isEmpty)
@@ -21,7 +21,7 @@ struct WorkoutImportTests {
         #expect(!model.canSave)
         model.rename("Saturday over-unders")
         model.setNotes("From my coach")
-        app.training.saveCustomWorkout(model.workout)
+        await app.training.saveCustomWorkout(model.workout)
 
         let saved = try #require(app.training.customWorkout(id: model.id))
         #expect(saved.name == "Saturday over-unders" && saved.notes == "From my coach")
@@ -33,7 +33,7 @@ struct WorkoutImportTests {
         #expect(builder.template?.durationSec(for: .indoor) == saved.template?.durationSec(for: .indoor))
 
         let zwift = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
-        app.training.saveCustomWorkout(zwift.workout)
+        await app.training.saveCustomWorkout(zwift.workout)
         let sets = WorkoutBuilderModel(editing: try #require(app.training.customWorkout(id: zwift.id)))
         #expect(sets.blocks.contains { $0.kind == .intervals && $0.repeats == 5 && $0.offDurationSec == 60 })
     }
@@ -49,11 +49,11 @@ struct WorkoutImportTests {
         #expect(UTType.workoutFiles.map { $0.preferredFilenameExtension } == ["zwo", "erg", "mrc", "fit"])
     }
 
-    @Test func savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted() throws {
+    @Test func savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted() async throws {
         let app = AppSession.mock()
         // intervals.fit has a step until lap, given 5 min: the builder opens on the saved workout to set it.
         let fit = WorkoutImportModel(try app.training.importWorkout(from: Self.fixtures.appendingPathComponent("intervals.fit")))
-        app.training.saveCustomWorkout(fit.workout)
+        await app.training.saveCustomWorkout(fit.workout)
         let builder = try #require(fit.builderAfterSave(fit.workout))
         #expect(builder.id == fit.id && !builder.isNew)
         // A Zwift file is all timed: saving is the end of it, though some of it wasn't kept as written.

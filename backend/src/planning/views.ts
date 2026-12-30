@@ -29,6 +29,19 @@ import {
   swapOptions,
   timeInZones,
   type TrainingFocus,
+  activeBias,
+  addSeconds,
+  biasIsNeutral,
+  breakDays,
+  fitFatigueDays,
+  fitnessTrend,
+  type HourlyForecast,
+  type Instant,
+  nudgeNotesAhead,
+  ongoingBreak,
+  planStreak,
+  thresholdHeartRate,
+  timeInHeartRateZones,
   weatherSwapReason,
   weekPlannedMinutes,
   weekPlannedTSS,
@@ -40,7 +53,7 @@ import {
 } from "@zephyr/engine";
 import type { Ctx } from "../context";
 import { HttpError, json } from "../http";
-import { derive, engineContext, loadRider } from "./state";
+import { derive, engineContext, loadRider, type Rider } from "./state";
 import { forecastFor } from "./weather";
 
 const RECENT = 5;
@@ -55,13 +68,18 @@ function brief(a: Activity): Omit<Activity, "streams"> {
 
 export async function getToday(ctx: Ctx): Promise<Response> {
   const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  const forecast = rider.state.onboarded ? await forecastFor(ctx.env, rider.area) : [];
+  return json(todayView(rider, forecast));
+}
+
+/** Today: readiness and its advice, the day's sessions, weather swaps, the block, the week, form and what's coming. */
+export function todayView(rider: Rider, forecast: HourlyForecast[]) {
   const { ctx: engine, state } = rider;
   const cal = engine.cal;
   const today = cal.startOfDay(engine.now);
   const d = derive(rider);
   const week = currentWeek(engine, state.plan);
   const sessions = state.plan.weeks.flatMap((w) => w.sessions);
-  const forecast = state.onboarded ? await forecastFor(ctx.env, rider.area) : [];
   const weather = flaggedSessions(engine, sessions, forecast, state.profile.weather).map(({ session, verdict }) => {
     const home = state.plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id))!;
     const options = swapOptions(engine, session, home, state.profile, forecast, engine.now);
@@ -75,7 +93,8 @@ export async function getToday(ctx: Ctx): Promise<Response> {
   const move = week ? readinessMove(engine, week, engine.now, d.readiness?.level, state.profile) : undefined;
   const added = week ? addedLoad(engine, week, engine.now, d.feeling, d.readiness?.level, state.profile) : undefined;
   const progression = computeProgression(engine, rider.activities, state.plan, engine.now);
-  return json({
+  const bias = state.profile.trainingBias ? activeBias(state.profile.trainingBias, cal.startOfWeek(engine.now)) : undefined;
+  return {
     date: cal.day(today),
     onboarded: state.onboarded,
     readiness: d.readiness
@@ -101,57 +120,92 @@ export async function getToday(ctx: Ctx): Promise<Response> {
     streak: progression.streak,
     comingUp: sessions.filter((s) => s.date >= cal.addDays(today, 1) && s.status === "planned").slice(0, COMING_UP),
     recent: rider.activities.slice(-RECENT).reverse().map(brief),
-  } satisfies TodayView);
+    trend: fitnessTrend(d.series) ?? null,
+    activeBias: bias && !biasIsNeutral(bias) ? bias : null,
+    nudgeNotes: nudgeNotesAhead(engine, state.plan),
+    ongoingBreak: ongoingBreak(state.profile) ?? null,
+    breakDays: breakDays(engine, state.profile, engine.now),
+  } satisfies TodayView;
 }
 
 const RANGE_DAYS: Record<ProgressRange, number | undefined> = { "4w": 28, "12w": 84, "1y": 365, all: undefined };
+const ZONE_DAYS = 28;
+const RECORD_DAYS = 28;
+const TOTAL_DAYS = [7, 28, 365];
+const FTP_HISTORY_WEEKS = 52;
 
+/** Done and planned load per week from nine weeks back to two ahead, as the weekly load chart draws it. */
+function weeklyLoad(rider: Rider, weeks = 12) {
+  const { ctx, activities, state } = rider;
+  const cal = ctx.cal;
+  const current = cal.startOfWeek(ctx.now);
+  const out: { start: Instant; done: number; planned: number }[] = [];
+  for (let offset = -(weeks - 3); offset <= 2; offset++) {
+    const start = cal.addDays(current, 7 * offset);
+    const end = cal.addDays(start, 7);
+    const done = activities.filter((a) => a.startDate >= start && a.startDate < end).reduce((t, a) => t + (a.tss ?? 0), 0);
+    const week = state.plan.weeks.find((w) => cal.isSameDay(w.start, start));
+    out.push({ start, done, planned: week ? weekPlannedTSS(week) : 0 });
+  }
+  return out;
+}
+
+/** Everything Progress and the apps' dashboard show: windowed by `range` where it says so, the rest fixed. */
 export async function getProgress(ctx: Ctx): Promise<Response> {
   const range = ProgressRange.safeParse(ctx.url.searchParams.get("range") ?? "12w");
   if (!range.success) throw new HttpError("bad_request");
-  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  return json(progressView(await loadRider(ctx.env, ctx.userId, ctx.now), range.data));
+}
+
+export function progressView(rider: Rider, range: ProgressRange) {
   const { ctx: engine, state, activities } = rider;
   const cal = engine.cal;
   const d = derive(rider);
-  const days = RANGE_DAYS[range.data];
-  const start = days === undefined ? (activities[0]?.startDate ?? engine.now) : cal.addDays(cal.startOfDay(engine.now), -days);
+  const days = RANGE_DAYS[range];
+  const today = cal.startOfDay(engine.now);
+  const start = days === undefined ? (activities[0]?.startDate ?? engine.now) : cal.addDays(today, -days);
+  const since = (n: number) => addSeconds(engine.now, -n * 86_400);
   const inRange = activities.filter((a) => a.startDate >= start);
   const forecast = d.today ? fitnessForecast(engine, d.today, state.plan, undefined, d.fatigueDays) : [];
   const profile = state.profile;
   const handSet = profile.ftpOverride && profile.ftpSetAt ? { watts: profile.ftpOverride, date: profile.ftpSetAt } : undefined;
-  const weeks = new Map<string, { start: string; tss: number; plannedTSS: number }>();
-  for (const a of inRange) {
-    const w = cal.startOfWeek(a.startDate);
-    const row = weeks.get(w) ?? { start: cal.day(w), tss: 0, plannedTSS: 0 };
-    row.tss += a.tss ?? 0;
-    weeks.set(w, row);
-  }
-  for (const w of state.plan.weeks) {
-    if (w.start < cal.startOfWeek(start)) continue;
-    const row = weeks.get(w.start) ?? { start: cal.day(w.start), tss: 0, plannedTSS: 0 };
-    row.plannedTSS = weekPlannedTSS(w);
-    weeks.set(w.start, row);
-  }
-  return json({
-    range: range.data,
+  const known = profile.ftpOverride ?? (d.eFTP > 0 ? d.eFTP : undefined);
+  const plannedSteps = (a: Activity) => {
+    const session = a.plannedSessionID ? sessionById(state.plan, a.plannedSessionID) : undefined;
+    const template = session && isRideKind(session.kind) ? engine.lib.template(templateIdOf(session.kind)) : undefined;
+    return template ? stepsFor(template, "indoor") : undefined;
+  };
+  const weeks = weeklyLoad(rider);
+  const thisWeek = cal.startOfWeek(engine.now);
+  const streakWeeks = weeklyLoad(rider, 26).filter((w) => w.start < thisWeek);
+  const ftpHistory = eftpHistory(engine, activities, FTP_HISTORY_WEEKS, engine.now);
+  return {
+    range,
     fitness: d.series.filter((p) => p.date >= start),
     forecast,
+    trend: fitnessTrend(d.series) ?? null,
+    fatigueDays: d.fatigueDays,
+    fittedFatigueDays: fitFatigueDays(engine, activities) ?? null,
     powerCurve: curveSince(activities, start),
-    riderProfile: assessRiderProfile(activities, profile.weightKg, d.ftp, engine.now, profile.sex, handSet),
+    powerCurve90: curveSince(activities, since(90)),
+    powerCurveAllTime: curveSince(activities, "0001-01-01T00:00:00Z"),
+    riderProfile: assessRiderProfile(activities, profile.weightKg, known, engine.now, profile.sex, handSet),
     ftp: d.ftp,
     estimate: estimateCriticalPowerFrom(engine, activities),
+    ftpHistory: ftpHistory.map(([date, eftp]) => ({ date, eftp })),
     prediction:
       predictFTP(engine, d.ftp, eftpHistory(engine, activities, 16, engine.now), d.series, forecast, predictionTuning(profile.ftpPredictions ?? [])) ??
       null,
-    weeklyLoad: [...weeks.values()].sort((a, b) => (a.start < b.start ? -1 : 1)),
+    weeklyLoad: weeks.map((w) => ({ start: engine.cal.day(w.start), tss: w.done, plannedTSS: w.planned })),
+    weekStreak: planStreak(streakWeeks),
     totals: summaryTotals(activities, start, engine.now),
-    zones: timeInZones(inRange, d.ftp, (a) => {
-      const session = a.plannedSessionID ? sessionById(state.plan, a.plannedSessionID) : undefined;
-      const template = session && isRideKind(session.kind) ? engine.lib.template(templateIdOf(session.kind)) : undefined;
-      return template ? stepsFor(template, "indoor") : undefined;
-    }),
+    totalsByDays: Object.fromEntries(TOTAL_DAYS.map((n) => [String(n), summaryTotals(activities, since(n), addSeconds(engine.now, 1))])),
+    zones: timeInZones(inRange, d.ftp, plannedSteps),
+    zones28: timeInZones(activities.filter((a) => a.startDate >= since(ZONE_DAYS)), d.ftp, plannedSteps),
+    heartRateZones28: timeInHeartRateZones(activities.filter((a) => a.startDate >= since(ZONE_DAYS)), thresholdHeartRate(profile)),
     bests: powerRecords(activities, start),
-  } satisfies ProgressView);
+    records28: powerRecords(activities, since(RECORD_DAYS)),
+  } satisfies ProgressView;
 }
 
 export async function getAchievements(ctx: Ctx): Promise<Response> {

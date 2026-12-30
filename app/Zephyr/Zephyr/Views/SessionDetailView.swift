@@ -23,7 +23,7 @@ struct SessionDetailView: View {
                         if let activity = training.activity(id: session.activityID) {
                             CompletedActivityCard(activity: activity)
                             if let compliance = training.compliance(of: activity, for: session) {
-                                SessionComplianceCard(compliance: compliance, verdict: Replanner.verdict(activity, for: session))
+                                SessionComplianceCard(compliance: compliance, verdict: SessionReview.verdict(activity, for: session))
                                 if !compliance.timeInZone.isEmpty {
                                     TimeInZonesCard(seconds: compliance.timeInZone, period: "This workout")
                                 }
@@ -80,8 +80,8 @@ struct SessionDetailView: View {
     private func swapBanner(_ session: PlannedSession, _ swap: SessionSwap) -> some View {
         Banner(symbol: "arrow.triangle.swap", message: Self.swapMessage(swap),
                tone: .caution, actionTitle: "Undo", action: {
-                   training.revertSwap(session: session)
                    Haptics.play(.tap)
+                   Task { await training.revertSwap(session: session) }
                })
     }
 
@@ -200,7 +200,11 @@ struct StrengthPlanList: View {
     let session = app.training.plan.weeks.flatMap(\.sessions).first {
         $0.status == .planned && $0.rideTemplate?.offersMaxSustainableEffort == true
     }
-    if let template = session?.rideTemplate { app.training.setMaxSustainableEffort(true, for: template) }
+    if let template = session?.rideTemplate {
+        var profile = app.training.profile
+        profile.setMaxSustainableEffort(true, for: template.family)
+        app.training.editProfile(profile)
+    }
     return NavigationStack { SessionDetailView(sessionID: session?.id ?? "") }.environment(app)
 }
 

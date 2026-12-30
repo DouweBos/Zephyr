@@ -26,7 +26,7 @@ struct SwapComparisonCard: View {
                 .font(.monoCaption)
                 .foregroundStyle(Theme.textSecondary)
             ForEach(preview.warnings, id: \.self) { warning in
-                Banner(symbol: "exclamationmark.triangle", message: warning.message, tone: .caution)
+                Banner(symbol: "exclamationmark.triangle", message: warning, tone: .caution)
             }
         }
         .card()
@@ -90,15 +90,17 @@ struct SwapComparisonCard: View {
 }
 
 #Preview("Swap comparison") {
-    let app = AppSession.preview()
-    let workout = CustomWorkout(name: "VO2 fives", notation: "wu10 5x(5@112, 4@50) cd8")
-    app.training.saveCustomWorkout(workout)
-    let session = app.training.upcoming.first { $0.kind.isRide && !$0.isKey } ?? app.training.upcoming[0]
+    // As the backend previews VO2 fives in for an easy hour the day after a key session.
+    let json = """
+    {"planned": {"name": "Endurance", "tss": 48, "minutes": 60, "isKey": false, "zoneSeconds": [900, 2700, 0, 0, 0, 0, 0]},
+     "replacement": {"name": "VO2 fives", "tss": 82, "minutes": 63, "isKey": true, "zoneSeconds": [1680, 0, 0, 0, 1500, 0, 0]},
+     "weekTSSBefore": 420, "weekTSSAfter": 454, "weekTarget": 430,
+     "warnings": ["Sweet spot 2x20 is the day before: the plan never puts two hard days back to back."]}
+    """
+    let preview = try? JSONDecoder().decode(CustomSwapPreview.self, from: Data(json.utf8))
     return ScrollView {
-        if let template = workout.template, let preview = app.training.swapPreview(template, for: session) {
-            SwapComparisonCard(preview: preview).padding()
-        }
+        if let preview { SwapComparisonCard(preview: preview).padding() }
     }
     .background(Theme.background)
-    .environment(app)
+    .environment(AppSession.preview())
 }

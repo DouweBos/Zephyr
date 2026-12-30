@@ -28,7 +28,7 @@ extension ZephyrTools {
             let id = try required(args, "session_id")
             guard let session = app.training.session(id: id) else { throw ToolInputError("There's no session \(id); get_plan lists them.") }
             if let ask = changes.confirmationNeeded(tool: name, args: args, token: string(args, "confirmation"),
-                                                    question: "Skip \(Replanner.name(of: session)) on "
+                                                    question: "Skip \(SessionReview.name(of: session)) on "
                                                         + "\(session.date.formatted(.dateTime.weekday(.wide)))?") {
                 return MCPToolResult(text: ask)
             }

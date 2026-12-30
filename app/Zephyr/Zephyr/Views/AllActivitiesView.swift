@@ -28,7 +28,7 @@ struct AllActivitiesView: View {
                 ForEach(months, id: \.start) { month in
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         SectionHeader(title: month.start.formatted(.dateTime.month(.wide).year()), detail: summary(month.activities))
-                        ActivityList(activities: month.activities, onDelete: { app.deleteActivity($0) })
+                        ActivityList(activities: month.activities, onDelete: { activity in Task { await app.deleteActivity(activity) } })
                     }
                 }
             }

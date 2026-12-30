@@ -138,11 +138,12 @@ struct ZephyrRideTests {
         #expect(trainer.target == nil && trainer.simulationWrites == 1)
     }
 
-    @Test func aHeavierRiderClimbsSlowerByTheirProfileWeight() throws {
+    @Test func aHeavierRiderClimbsSlowerByTheirProfileWeight() async throws {
         // Up the Alpe's hairpins at 250 W for a minute: 60 kg against 90 kg on the rider's profile.
-        let climbed = try [60.0, 90.0].map { kg in
+        var climbed: [Double] = []
+        for kg in [60.0, 90.0] {
             let app = AppSession.mock()
-            app.training.updateProfile { $0.weightKg = kg }
+            await app.training.updateProfile { $0.weightKg = kg }
             let trainer = try #require(app.trainer as? MockTrainer)
             app.startZephyrRide(route: try #require(RouteLibrary.route(id: "alpe-dhuez")), startM: 12_000)
             let ride = try #require(app.zephyrRide)
@@ -152,7 +153,7 @@ struct ZephyrRideTests {
             ride.start()
             let start = Date.now
             for k in 1...600 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
-            return ride.ridden
+            climbed.append(ride.ridden)
         }
         #expect(climbed[1] < climbed[0] * 0.85)
     }
@@ -284,6 +285,8 @@ struct ZephyrRideTests {
         let start = Date.now
         for k in 1...9000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
         ride.finish()
+        // The backend completes the session from the uploaded ride.
+        await app.rideUpload?.value
         let activity = try #require(ride.savedActivity)
         #expect(activity.plannedSessionID == session.id)
         #expect(ride.compliance != nil)

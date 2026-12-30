@@ -11,7 +11,7 @@ Status: observed
 
 - **Written like the catalog:** a custom workout is a name, notes and a [Workout library](workout-library.md) notation string, so it rides, exports and loads exactly as a catalog workout does. The builder's blocks are Zwift's: warm-up and cool-down ramps between two percentages (`wu10@45-70`, `cd8@65-40`), steady blocks with an optional cadence, interval sets (`4x(4@105, 3@50)`), multi-step sets of three to eight steps such as over-unders (`3x(2@95, 1@105, 4@50)`, one set block in the builder; a nested repeat, ramp or free ride inside opens step by step), general ramps (`ramp5@70-100`), free rides (`10@~60`, the trainer released and the number only the expected effort for load), all-out steps (`15s@!200`) and text cues on any step (`{Stay seated}`, or `{30s:Hold it}` 30 s in). Targets are shares of FTP, so the workout follows FTP as it changes (convention: Coggan zones, [Power zones](power-zones.md)).
 - **Imported from files:** Zwift, ERG, MRC and FIT workout files read into the same notation, with what couldn't be kept as written named ([Workout import](workout-import.md)).
-- **Stored per rider:** custom workouts sync as their own record kind, last write wins with tombstones on delete, like plans (convention: Zephyr). They're found by id wherever a workout is, but the planner never picks one and the library lists them apart.
+- **Stored per rider:** the backend keeps custom workouts (`/api/workouts`), last write wins, a deleted one marked so it stays deleted (convention: Zephyr); the apps cache them. They're found by id wherever a workout is, but the planner never picks one and the library lists them apart.
 - **Ridden as written:** the indoor trim of long endurance blocks doesn't apply; the outdoor ±3% band does (convention: Zephyr).
 - **Load:** TSS and IF from the targets as a perfect execution, as for the catalog ([Workout library](workout-library.md)); free rides and all-out steps count at their expected effort. Free riding isn't scored for compliance: nothing was asked.
 - **Named by its goal:** a custom workout takes the category of its hardest intensity ridden for long enough, the session-goal approach, which classifies a session by its intended hardest intensity rather than minute by minute [E1]: sprint (≥ 150% FTP, or all out up to 30 s) from 30 s in total, anaerobic (121–150%, or all out beyond 30 s) from 2 min, VO2max (106–120%) from 6 min, threshold (95–105%) from 10 min, torque (80–105% at 70 rpm or less) from 10 min, sweet spot (84–94%) from 15 min, tempo (76–83%) from 15 min, each also needing a third of the time above endurance so a few over-efforts don't rename threshold work. An effective VO2max session spends at least several minutes near VO2max [E2] and studied short-rep sessions reach far more [E3]; hard low-cadence work helped at 60–70 rpm and threshold intensity but not at 40 rpm and moderate intensity [E4] [E5]; the exact minimums and the third are convention: Zephyr. Warm-ups, cool-downs and free riding don't count; a general ramp counts second by second in the band it passes through. Below all of them it's endurance, or recovery under IF 0.60, a little above the 56% top of Coggan's recovery zone to allow for warm-ups ([Power zones](power-zones.md); convention: Zephyr, stricter than the 0.75 TrainingPeaks gives for recovery rides [E6]). The category decides whether it's a hard day (every category but recovery and endurance).
@@ -51,10 +51,10 @@ Status: observed
 - [Engine] Given a custom workout, when it's ridden indoors, then it isn't trimmed, it's found by id but never planned, and its watts follow FTP. test `CustomWorkoutTests.swift#aCustomWorkoutRidesAsWrittenAndFollowsFTP`, test `workouts.test.ts#aCustomWorkoutRidesAsWrittenAndFollowsFTP`
 - [Engine] Given a free ride with cues, when it's ridden or exported, then the trainer is released, each cue shows for 10 s from its offset, and the .zwo carries a FreeRide and text events. test `CustomWorkoutTests.swift#freeRidesReleaseTheTrainerAndShowCues`, test `workouts.test.ts#freeRidesReleaseTheTrainerAndShowCues`
 - [Engine] Given a free ride, when compliance is scored, then it doesn't count. test `CustomWorkoutTests.swift#freeRidingIsNotScoredForCompliance`
-- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `CustomWorkoutTests.swift#aSwapShowsTheLoadAndZoneDifference`, test `replanning.test.ts#aSwapShowsTheLoadAndZoneDifference`
-- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `CustomWorkoutTests.swift#aSwapWarnsWhenItBreaksTheWeeksIntent`, test `replanning.test.ts#aSwapWarnsWhenItBreaksTheWeeksIntent`
-- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`, test `replanning.test.ts#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
-- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `CustomWorkoutTests.swift#aHarderSwapRiddenAsWrittenEasesTomorrow`, test `replanning.test.ts#aHarderSwapRiddenAsWrittenEasesTomorrow`
+- [Engine] Given a swap, when it's previewed, then it shows the load, zone and week difference. test `replanning.test.ts#aSwapShowsTheLoadAndZoneDifference`
+- [Engine] Given a swap that puts hard days together, follows strength, overfills a recovery week or will ease tomorrow, when it's previewed, then it says so; an easy swap on a free day warns of nothing. test `replanning.test.ts#aSwapWarnsWhenItBreaksTheWeeksIntent`
+- [Engine] Given a swap, when it's applied and undone, then the session carries the custom workout's load and hard-day flag, and the undo restores the original. test `replanning.test.ts#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
+- [Engine] Given a harder custom workout swapped in, when it's ridden as written, then the replan eases tomorrow. test `replanning.test.ts#aHarderSwapRiddenAsWrittenEasesTomorrow`
 
 ## Evidence
 
@@ -89,11 +89,9 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutNotation.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/ShortReps.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/CustomSwap.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
-- `backend/src/sync.ts`
 - `engine/src/library/preview.ts`
 - `engine/src/delivery/plannedWorkout.ts`
 - `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/WorkoutFilesGoldenTests.swift`)
 - `engine/src/planning/customSwap.ts`
 - `engine/test/replanning.test.ts`
-- `engine/test/edits.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanEditsGoldenTests.swift`)
+- `engine/test/edits.golden.test.ts` (against goldens ZephyrKit wrote before the apps switched, kept frozen)

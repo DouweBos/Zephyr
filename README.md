@@ -75,9 +75,9 @@ Zephyr/
 
 ### Key patterns
 
-- **Engine in ZephyrKit**: everything that can be computed is, in a platform-neutral package with tests. The app only adds UI and platform services.
+- **Planning on the backend**: the Worker's TypeScript engine plans for every client; ZephyrKit keeps what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) and the metrics the dashboards read. The app only adds UI and platform services.
 - **Protocol-driven**: views and stores depend on `AccountAuthenticating`, `ConnectionProvider`/`ActivitySource`/`WorkoutDestination`, `WeatherProviding`, `TrainerControlling`, each with a mock.
-- **Offline-first**: `LocalStore` keeps the profile, plan, activities and strength logs on disk; `SyncEngine` pushes and pulls them through the Worker, last write wins.
+- **Ask and cache**: `TrainingStore` asks the backend (`ZephyrAPI`) and `LocalStore` keeps its latest answers on disk, so rides work offline; rides, strength logs and check-ins queue until the connection returns, and planner actions need one.
 - **The planner never knows the source**: every provider maps to one normalized `Activity` (power, HR, cadence, GPS, laps).
 
 ### Data flow
@@ -85,8 +85,8 @@ Zephyr/
 ```
 Strava / Garmin / Zwift ─▶ Worker ─▶ ZephyrAPI ─▶ ConnectionsStore ─▶ TrainingStore ─▶ Views
 Trainer (FTMS) ─▶ RideViewModel ─▶ RideRecorder ─────────────────────▶ TrainingStore
-TrainingStore: activities → TSS → fitness/fatigue/form, power curve → eFTP → plan (PlanGenerator + Replanner)
-WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / revert
+TrainingStore ⇄ ZephyrAPI ⇄ Worker (engine: plan, replans, weather swaps, Today) ; cached by LocalStore
+TrainingStore: cached activities → fitness/fatigue/form, power curve → eFTP for the dashboards
 ```
 
 ## Releasing
@@ -119,3 +119,4 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 - [ ] Island editor app: `cd ride-engine && web/build.sh && cargo run --release -p island -- serve --open` opens a browser editor with Map (edit the design), World (the modelled island in the Rust engine, ride a route, whole-island view) and Models (every model and model file with its levels and checks). Should it also open as a window in the Mac app? Model files show their glTF colours, not Zephyr World's foliage shaders; spectators show in bind pose.
 - [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.
 - [ ] Modelled buildings (112): fourteen buildings and landmarks are now glTF files in `world/assets/models/`, built by `world/tools/make_buildings.py`; town houses, farms and most climb props stay in Swift. Each modelled building's roof now keeps one clay shade, picked by where it stands. The town houses still built in Swift keep the 9 m grid.
+- [ ] Deploy backend phase 3: main's Worker and apps need migration 0006, which drops the old sync tables and adds `activities.deleted`. Auto mode blocked it, so the live Worker is still the old one with /api/sync. From `backend/`: `npx wrangler d1 migrations apply zephyr --remote && npx wrangler deploy`, then GET /api/config and /api/sample-plans.

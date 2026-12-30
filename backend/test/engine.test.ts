@@ -170,10 +170,10 @@ describe("engine routes", () => {
     const put = await svc.call("PUT", "/api/workouts/custom-1", { token, body: { name: "Over-unders", notation: "wu10 3x(2@95, 1@105) cd10" } });
     expect(put.status).toBe(200);
     const ride = plan.sessions.find((s: { date: string; session: { kind: { ride?: unknown }; status: string } }) => s.date > "2027-01-08" && s.session.kind.ride && s.session.status === "planned");
-    const res = await svc.call("POST", "/api/plan/ops", { token, body: op("c", { kind: "swapForCustom", sessionId: ride.id, workoutId: "custom-1" }) });
+    const res = await svc.call("POST", "/api/plan/ops", { token, body: op("c", { kind: "swapWorkout", sessionId: ride.id, workoutId: "custom-1" }) });
     expect(res.json.applied).toBe(true);
     expect(res.json.plan.sessions.find((s: { id: string }) => s.id === ride.id).session.kind.ride.templateID).toBe("custom-1");
-    const unknown = await svc.call("POST", "/api/plan/ops", { token, body: op("d", { kind: "swapForCustom", sessionId: ride.id, workoutId: "custom-nope" }, 2) });
+    const unknown = await svc.call("POST", "/api/plan/ops", { token, body: op("d", { kind: "swapWorkout", sessionId: ride.id, workoutId: "custom-nope" }, 2) });
     expect(unknown.json).toEqual({ applied: false, reason: "There's no workout with that id in the library or your workouts." });
   });
 
@@ -203,7 +203,7 @@ describe("engine routes", () => {
     const { token } = await onboarded(svc);
     seedRides(svc);
     const res = await svc.call("POST", "/api/checkins", { token, body: { date: "2027-01-08", answers: { feeling: 2, soreness: 3 } } });
-    expect(res.json.ok).toBe(true);
+    expect(res.json.changed).toEqual([]);
     const today = await svc.call("GET", "/api/today", { token });
     expect(today.json.readiness.feeling).toBe(2);
     expect(today.json.readiness.soreness).toBe(3);

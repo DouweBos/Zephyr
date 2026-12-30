@@ -139,8 +139,8 @@ function SwapBanner({ session, busy, onUndo }: { session: PlannedSession; busy: 
 function DoneCard({ activityId }: { activityId: string }) {
   const [activity, setActivity] = useState<ActivityBrief | null>(null);
   useEffect(() => {
-    api<{ summary: ActivityBrief | null }>(`/activities/${encodeURIComponent(activityId)}`)
-      .then((a) => setActivity(a.summary))
+    api<ActivityBrief>(`/activities/${encodeURIComponent(activityId)}`)
+      .then(setActivity)
       .catch(() => setActivity(null));
   }, [activityId]);
   return (

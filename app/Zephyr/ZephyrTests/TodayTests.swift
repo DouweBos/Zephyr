@@ -20,18 +20,13 @@ struct TodayTests {
 
     @Test func weatherSwapAppliesAndUndoes() async throws {
         let app = AppSession.mock()
-        await app.weather.refresh()
-        let candidates = app.training.todaysSessions + app.training.upcoming
-        // A week ahead always reaches the fixture's wet weekend ride, whatever weekday the tests run on.
-        let flagged = app.weather.flagged(in: candidates, thresholds: app.training.profile.weather, days: 7)
-        let (session, _) = try #require(flagged.first)
-        let week = try #require(app.training.week(containing: session))
-        let options = SwapAdvisor.options(for: session, in: week, profile: app.training.profile,
-                                          forecast: app.weather.forecast, today: .now)
-        let indoor = try #require(options.first)
-        app.training.swap(indoor, session: session, reason: "rain")
+        // The backend flags the fixture forecast's wet ride and offers swaps for it.
+        let flagged = try #require(app.training.todayAnswer?.weather.first)
+        let session = try #require(app.training.session(id: flagged.sessionId))
+        let indoor = try #require(app.training.swapOptions(for: session).first)
+        await app.training.swap(indoor, session: session, reason: "rain")
         #expect(app.training.session(id: session.id)?.swap != nil)
-        app.training.revertSwap(session: session)
+        await app.training.revertSwap(session: session)
         let reverted = try #require(app.training.session(id: session.id))
         #expect(reverted.swap == nil)
         #expect(reverted.kind == session.kind)

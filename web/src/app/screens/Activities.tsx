@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Activity } from "@zephyr/api";
+import type { ActivityBrief } from "@zephyr/api";
 import { Bike, ChevronRight } from "lucide-react";
 import { api, failureText } from "../lib/api";
 import { dayOfInstant, longDate, relativeDay } from "../lib/dates";
@@ -16,21 +16,21 @@ export function Activities() {
     void load();
   }, [load]);
   if (!data) return <Page title="Activities">{error ? <Failure message={error} retry={() => void load()} /> : <Skeleton height={64} count={6} />}</Page>;
-  const list = data.activities.filter((a) => a.summary);
+  const list = data.activities;
   return (
     <Page title="Activities">
       {list.length === 0 ? (
         <Empty icon={<Bike size={28} className="secondary" aria-hidden="true" />} title="No rides yet" />
       ) : (
         <div className="panel">
-          {list.map(({ id, summary: a }) => (
-            <Link key={id} to={`/activities/${encodeURIComponent(id)}`} className="form-row card-link">
+          {list.map((a) => (
+            <Link key={a.id} to={`/activities/${encodeURIComponent(a.id)}`} className="form-row card-link">
               <span className="grow">
-                <strong>{a!.name}</strong>
+                <strong>{a.name}</strong>
                 <div className="secondary small mono">
-                  {relativeDay(dayOfInstant(a!.startDate))} · {hours(a!.durationSec)}
-                  {a!.distanceM ? ` · ${km(a!.distanceM)}` : ""}
-                  {a!.tss ? ` · ${Math.round(a!.tss)} TSS` : ""}
+                  {relativeDay(dayOfInstant(a.startDate))} · {hours(a.durationSec)}
+                  {a.distanceM ? ` · ${km(a.distanceM)}` : ""}
+                  {a.tss ? ` · ${Math.round(a.tss)} TSS` : ""}
                 </div>
               </span>
               <ChevronRight size={18} className="secondary" aria-hidden="true" />
@@ -44,16 +44,16 @@ export function Activities() {
 
 export function ActivityDetail() {
   const { params } = useRoute();
-  const [activity, setActivity] = useState<Activity["summary"] | null>(null);
+  const [activity, setActivity] = useState<ActivityBrief | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fetchIt = () => {
     setError(null);
-    api<Activity>(`/activities/${encodeURIComponent(params.id!)}`)
-      .then((a) => setActivity(a.summary))
+    api<ActivityBrief>(`/activities/${encodeURIComponent(params.id!)}`)
+      .then(setActivity)
       .catch((err) => setError(failureText(err)));
   };
   useEffect(fetchIt, [params.id]);
-  const a = activity as { name: string; startDate: string; durationSec: number; distanceM?: number; elevationM?: number; tss?: number; normalizedPower?: number; avgPower?: number; avgHeartRate?: number; avgCadence?: number } | null;
+  const a = activity;
   if (!a) return <Page title="Activity">{error ? <Failure message={error} retry={fetchIt} /> : <Skeleton count={2} />}</Page>;
   return (
     <Page title={a.name} subtitle={longDate(dayOfInstant(a.startDate))}>

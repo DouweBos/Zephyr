@@ -16,6 +16,7 @@ import type { Env } from "../env";
 import { HttpError, isRecord, json } from "../http";
 import { expiresAtFrom, getJson, postForm } from "./oauth";
 import type { Provider, TokenSet } from "./provider";
+import { ingestRides } from "./ingest";
 import { disconnectExternal, storeActivity, storedActivities, userForExternal, validToken } from "./tokens";
 
 const AUTHORIZE_URL = "https://connect.garmin.com/oauth2Confirm";
@@ -174,6 +175,7 @@ async function mergeAndStore(env: Env, userId: string, activity: Activity, now: 
     if (existing?.streams) activity = { ...activity, streams: existing.streams, laps: existing.laps };
   }
   await storeActivity(env, userId, "garmin", activity, now);
+  await ingestRides(env, userId, [activity]);
 }
 
 const ACTIVITY_KEYS = ["activities", "activityDetails", "manuallyUpdatedActivities"];

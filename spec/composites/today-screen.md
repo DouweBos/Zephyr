@@ -42,6 +42,7 @@ Status: observed
 | Nudges active | Their one line above today's sessions |
 | Sick, injured or travelling | Today's sessions skipped, noted "Paused while you're sick" |
 | Fitness test today | No "Another workout like this" |
+| Offline | The cached day: sessions, weather swaps and advice as the backend last answered; riding and check-ins work and queue, planner actions say "Needs a connection" ([Zephyr backend](backend.md)) (observed) |
 | No activities | No Recent activities section |
 
 ## Rules
@@ -63,8 +64,8 @@ Status: observed
 
 - [Mac] [iPhone] Given a session card, when the user taps it, then the session detail opens (zooming out of the card on iPhone). preview `Today`
 - [Mac] [iPhone] Given a planned ride today, when the user taps Another workout like this (or Training › Another Workout Today on the Mac), then it becomes a different workout of the same kind and about the same length, and a toast names it; tapping again moves on to the next. test `DashboardAppTests.swift#shuffleSwapsTodaysRideForASimilarOne`
-- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Move it (or Make it easier), then the session moves to the day the banner named and today eases, as with the tired button; nothing moves until then. preview `Today`, test `ReadinessAdviceTests.swift#lowReadinessSuggestsAMoveAndNeverMovesUnasked` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a great day, when the user taps Make it longer, then today's ride becomes its next length up; dismissed, it isn't offered again that day; nothing changes until then. test `ReadinessAdviceTests.swift#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Move it (or Make it easier), then the session moves to the day the banner named and today eases, as with the tired button; nothing moves until then. preview `Today` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a great day, when the user taps Make it longer, then today's ride becomes its next length up; dismissed, it isn't offered again that day; nothing changes until then. test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given Recent activities, when the user taps All activities, then every activity shows by month. preview `All activities`
 - [Mac] [iPhone] Given the tired button, when the user taps it, then the next days get easier and a toast confirms. test `TodayTests.swift#tiredReplanReportsChangesOrKeepsAnEasyWeek`
 - [Mac] [iPhone] Given connected services, when the user taps Import rides (or pulls to refresh on iPhone), then new rides arrive once, without duplicates. test `TodayTests.swift#importAddsNewRidesOnce`

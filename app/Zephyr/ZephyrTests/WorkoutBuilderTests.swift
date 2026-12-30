@@ -7,11 +7,11 @@ import ZephyrKit
 /// The workout builder in the app: saving and syncing a workout, swapping it into the plan, riding and sending it.
 @MainActor
 struct WorkoutBuilderTests {
-    private func vo2(_ app: AppSession) -> CustomWorkout {
+    private func vo2(_ app: AppSession) async -> CustomWorkout {
         let model = WorkoutBuilderModel()
         model.rename("VO2 fives")
         model.update(model.blocks[1].id) { $0.durationSec = 300; $0.power = 1.12; $0.repeats = 5; $0.cue = "Seated, smooth" }
-        app.training.saveCustomWorkout(model.workout)
+        await app.training.saveCustomWorkout(model.workout)
         return model.workout
     }
 
@@ -53,47 +53,42 @@ struct WorkoutBuilderTests {
         #expect(WorkoutBuilderModel(editing: saved).blocks.map(\.kind) == [.warmup, .set, .cooldown])
     }
 
-    @Test func aSavedWorkoutSyncsAndComesBackFromAnotherDevice() throws {
+    @Test func aSavedWorkoutIsKeptByTheBackend() async throws {
         let app = AppSession.mock()
-        let workout = vo2(app)
+        let workout = await vo2(app)
         #expect(app.training.customTemplates.first?.category == .vo2max)
         #expect(WorkoutLibrary.template(id: workout.id)?.name == "VO2 fives")
-        let record = try #require(app.training.records(changedSince: .distantPast).first { $0.id == workout.id })
-        #expect(record.kind == .customWorkout && !record.deleted)
-        // Another device: the record arrives, then its tombstone.
-        let other = AppSession.mock()
-        let sent = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 - 30).rounded())
-        try other.training.apply([SyncRecord(kind: .customWorkout, id: workout.id, updatedAt: sent, payload: JSONValue(encoding: workout))])
-        #expect(other.training.customWorkout(id: workout.id)?.notation == workout.notation)
-        #expect(!other.training.records(changedSince: sent).contains { $0.id == workout.id }, "not echoed back")
-        other.training.apply([SyncRecord(kind: .customWorkout, id: workout.id, updatedAt: .now, deleted: true, payload: .null)])
-        #expect(other.training.customWorkout(id: workout.id) == nil)
+        await app.training.refresh()
+        #expect(app.training.customWorkout(id: workout.id)?.notation == workout.notation)
+        await app.training.deleteCustomWorkout(id: workout.id)
+        await app.training.refresh()
+        #expect(app.training.customWorkout(id: workout.id) == nil)
     }
 
-    @Test func swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack() throws {
+    @Test func swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack() async throws {
         let app = AppSession.mock()
-        let workout = vo2(app)
+        let workout = await vo2(app)
         let template = try #require(workout.template)
         let session = try #require(app.training.upcoming.first { $0.kind.isRide && !$0.isKey })
-        let preview = try #require(app.training.swapPreview(template, for: session))
+        let preview = try #require(await app.training.swapPreview(template, for: session))
         #expect(preview.planned.tss == session.plannedTSS && preview.replacement.isKey)
-        app.training.swap(session, for: template)
+        await app.training.swap(session, for: template)
         let swapped = try #require(app.training.session(id: session.id))
         #expect(swapped.rideTemplate == template && swapped.swap?.kind == .custom && swapped.isKey)
         #expect(swapped.plannedTSS == template.tss(for: session.kind.variant ?? .indoor))
         // Editing it re-scores the session; deleting it puts the planned ride back.
         let model = WorkoutBuilderModel(editing: workout)
         model.update(model.blocks[1].id) { $0.repeats = 6 }
-        app.training.saveCustomWorkout(model.workout)
+        await app.training.saveCustomWorkout(model.workout)
         #expect((app.training.session(id: session.id)?.plannedTSS ?? 0) > swapped.plannedTSS)
-        app.training.deleteCustomWorkout(id: workout.id)
+        await app.training.deleteCustomWorkout(id: workout.id)
         let back = try #require(app.training.session(id: session.id))
         #expect(back.kind == session.kind && back.plannedTSS == session.plannedTSS && back.swap == nil)
     }
 
-    @Test func aCustomWorkoutRidesInTheWorldOnAnyRoute() throws {
+    @Test func aCustomWorkoutRidesInTheWorldOnAnyRoute() async throws {
         let app = AppSession.mock()
-        let template = try #require(vo2(app).template)
+        let template = try #require(await vo2(app).template)
         let route = try #require(RouteLibrary.route(id: "polder-loop"))
         app.openZephyrRide(template: template)
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics, route: route,
@@ -113,7 +108,7 @@ struct WorkoutBuilderTests {
         let app = AppSession.mock()
         let training = app.training
         let connections = ConnectionsStore(providers: app.connections.providers, training: training, zwiftDirectory: { folder })
-        let template = try #require(vo2(app).template)
+        let template = try #require(await vo2(app).template)
         let url = try #require(connections.saveToZwiftFolder(template))
         #expect(url.path == folder.appending(path: "Custom-VO2-fives.zwo").path)
         let xml = try String(contentsOf: url, encoding: .utf8)

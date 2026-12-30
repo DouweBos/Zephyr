@@ -61,20 +61,26 @@ final class ShapeTrainingModel {
     }
 
     /// Applies the draft from today forward: "this block" ends with the current four-week block.
-    func apply(to training: TrainingStore) {
+    @discardableResult
+    func apply(to training: TrainingStore) async -> Bool {
         var bias = draft
         bias.setUntil(duration == .block ? TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()) : nil)
         draft = bias
-        changes = training.applyBias(bias)
-        notes = training.nudgeNotes
+        guard let shaped = await training.applyBias(bias) else { return false }
+        changes = shaped.days
+        notes = shaped.notes
         isDirty = false
+        return true
     }
 
-    func clear(_ training: TrainingStore) {
+    @discardableResult
+    func clear(_ training: TrainingStore) async -> Bool {
         draft = TrainingBias()
-        changes = training.applyBias(nil)
+        guard let shaped = await training.applyBias(nil) else { return false }
+        changes = shaped.days
         notes = []
         isDirty = false
+        return true
     }
 
     /// "More threshold and sweet spot, easier VO2max", or nil when nothing is nudged.
