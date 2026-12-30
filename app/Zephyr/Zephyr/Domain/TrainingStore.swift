@@ -309,7 +309,7 @@ final class TrainingStore {
                 case .clearHealth: try await api.deleteHealthDays(); answer = nil
                 }
                 if let plan = answer?.plan { take(plan) }
-                if let changed = answer?.changed, !changed.isEmpty { lastChanges = changed }
+                if let messages = answer?.messages, !messages.isEmpty { lastChanges = messages }
                 pending.removeFirst()
                 persist()
             } catch let error as APIError {

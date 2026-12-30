@@ -201,7 +201,7 @@ export async function importProviderRides(ctx: Ctx): Promise<Response> {
   const rides = await pullActivities(ctx, p, afterParam(body.data.after));
   // Oldest first, so the replan sees them in the order they were ridden.
   const res = await ingestRides(ctx.env, ctx.userId, rides.reverse());
-  return res ?? json({ changed: [], added: 0 });
+  return res ?? json({ changed: [], messages: [], added: 0 });
 }
 
 export async function pushWorkouts(ctx: Ctx): Promise<Response> {

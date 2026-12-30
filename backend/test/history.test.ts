@@ -28,7 +28,14 @@ function ride(id: string, start = "2027-01-07T17:00:00Z", source = "zephyr") {
     laps: [],
     tss: 999,
     normalizedPower: 400,
-    streams: { time: power.map((_, i) => i), power, heartRate: null, cadence: null, latlng: [[52, 5]] },
+    streams: {
+      time: power.map((_, i) => i),
+      power,
+      heartRate: null,
+      cadence: null,
+      latlng: power.map((_, i) => [52 + i * 1e-5, 5.123456]),
+      distance: power.map((_, i) => i * 9.87),
+    },
   };
 }
 
@@ -43,7 +50,7 @@ describe("the history", () => {
     vi.unstubAllGlobals();
   });
 
-  it("scores a device's ride again from its streams, keeps it without its route, and replans", async () => {
+  it("scores a device's ride again from its streams, keeps its route only thinned for a map, and replans", async () => {
     const svc = makeService();
     const { token } = await onboarded(svc);
     const res = await svc.call("PUT", "/api/activities/zephyr-1", { token, body: { activity: ride("zephyr-1") } });
@@ -51,10 +58,14 @@ describe("the history", () => {
     expect(res.json.activity.normalizedPower).toBe(250);
     expect(res.json.activity.tss).toBeCloseTo(100, 0);
     expect(res.json.activity.streams.latlng).toBeUndefined();
+    expect(res.json.activity.streams.distance[2]).toBe(20);
+    expect(res.json.activity.track.length).toBeLessThanOrEqual(401);
+    expect(res.json.activity.track.at(-1)).toEqual([52.03599, 5.12346]);
     expect(res.json.plan.revision).toBeGreaterThanOrEqual(1);
     const list = await svc.call("GET", "/api/activities", { token });
     expect(list.json.activities).toHaveLength(1);
     expect(list.json.activities[0].streams).toBeUndefined();
+    expect(list.json.activities[0].track).toBeUndefined();
     expect((await svc.call("GET", "/api/activities/zephyr-1", { token })).json.streams.power).toHaveLength(3600);
     expect((await svc.call("PUT", "/api/activities/other", { token, body: { activity: ride("zephyr-1") } })).status).toBe(400);
   });
@@ -80,6 +91,31 @@ describe("the history", () => {
     expect((await svc.call("GET", "/api/activities", { token })).json.activities).toEqual([]);
     await svc.call("PUT", "/api/activities/zephyr-3", { token, body: { activity: ride("zephyr-3") } });
     expect((await svc.call("GET", "/api/activities", { token })).json.activities).toEqual([]);
+  });
+
+  it("reviews an imported ride against the session it rode: compliance scored from its power and the week's verdict", async () => {
+    const svc = makeService();
+    const { token } = await onboarded(svc);
+    const sat = await svc.call("POST", "/api/plan/ops", { token, body: op("r", { kind: "schedule", workoutId: "vo2-5x4", day: "2027-01-08" }) });
+    const sessionId = sat.json.sessionId as string;
+    const steps = (await import("@zephyr/engine")).bundledLibrary().template("vo2-5x4")!.steps;
+    const power = [...new Array(600).fill(140), ...steps.flatMap((s) => new Array(s.durationSec).fill(((s.powerLow + s.powerHigh) / 2) * 250))];
+    const strava = {
+      ...ride("strava-5", "2027-01-08T05:00:00Z", "strava"),
+      durationSec: power.length,
+      plannedSessionID: sessionId,
+      streams: { time: power.map((_, i) => i), power },
+    };
+    const put = await svc.call("PUT", "/api/activities/strava-5", { token, body: { activity: strava } });
+    expect(put.json.messages).toBeInstanceOf(Array);
+    const detail = (await svc.call("GET", "/api/activities/strava-5", { token })).json;
+    expect(detail.review.sessionId).toBe(sessionId);
+    expect(["asPlanned", "overdone", "cutShort"]).toContain(detail.review.verdict);
+    expect(detail.review.compliance.intervals.length).toBe(5);
+    expect(detail.review.compliance.intervals.every((i: { averageWatts: number; targetWatts: number }) => Math.abs(i.averageWatts / i.targetWatts - 1) < 0.1)).toBe(true);
+    await svc.call("PUT", "/api/activities/zephyr-6", { token, body: { activity: ride("zephyr-6") } });
+    // A Zephyr ride carries the compliance the app saved, so the backend doesn't score it again.
+    expect((await svc.call("GET", "/api/activities/zephyr-6", { token })).json.review?.compliance ?? null).toBeNull();
   });
 
   it("schedules, switches indoors, puts weeks back and changes settings through ops", async () => {

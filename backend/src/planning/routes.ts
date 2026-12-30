@@ -1,8 +1,10 @@
-import { ActivityRating, ActivityUpload, Checkin, Day, HealthDays, Onboarding, PlanOpRequest, type Profile, ProfileField, StrengthUpload } from "@zephyr/api";
+import { type ActivityDetail, ActivityRating, ActivityUpload, Checkin, Day, HealthDays, Onboarding, PlanOpRequest, type Profile, ProfileField, StrengthUpload } from "@zephyr/api";
 import { z } from "zod";
 import type { Ctx } from "../context";
 import { HttpError, json, readJson } from "../http";
 import { sendToRiderLock } from "../riderLock";
+import type { Activity } from "@zephyr/engine";
+import { sessionReview } from "./review";
 import { loadRider } from "./state";
 import { changeStatement, latestRevision, planState, sessionsBetween, weeksBetween } from "./store";
 
@@ -123,7 +125,7 @@ function activityId(ctx: Ctx): string {
   return id;
 }
 
-/** The history without per-second streams, newest first; deleted ones are left out. */
+/** The history without per-second streams or tracks, newest first; deleted ones are left out. */
 export async function listActivities(ctx: Ctx): Promise<Response> {
   const { results } = await ctx.env.DB.prepare(
     "SELECT summary FROM activities WHERE user_id = ? AND summary IS NOT NULL ORDER BY started_at DESC LIMIT 500",
@@ -132,19 +134,21 @@ export async function listActivities(ctx: Ctx): Promise<Response> {
     .all<{ summary: string }>();
   return json({
     activities: results.map((r) => {
-      const { streams: _, ...brief } = JSON.parse(r.summary) as Record<string, unknown>;
+      const { streams: _, track: _t, ...brief } = JSON.parse(r.summary) as Record<string, unknown>;
       return brief;
     }),
   });
 }
 
-/** One activity with the streams kept for it. */
+/** One activity with the streams kept for it, and how its planned session went when it rode one. */
 export async function getActivity(ctx: Ctx): Promise<Response> {
   const row = await ctx.env.DB.prepare("SELECT summary FROM activities WHERE user_id = ? AND id = ? AND summary IS NOT NULL")
     .bind(ctx.userId, activityId(ctx))
     .first<{ summary: string }>();
   if (!row) throw new HttpError("not_found");
-  return json(JSON.parse(row.summary));
+  const activity = JSON.parse(row.summary) as Activity;
+  const review = sessionReview(await loadRider(ctx.env, ctx.userId, ctx.now), activity);
+  return json({ ...activity, review } satisfies ActivityDetail);
 }
 
 const MAX_ACTIVITY_BYTES = 8 * 1024 * 1024;

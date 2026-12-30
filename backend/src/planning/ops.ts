@@ -70,6 +70,7 @@ export interface OpOutcome {
   sessionId?: string;
   workoutId?: string;
   days?: PlanDayChange[];
+  heldBack?: string[];
 }
 
 /** The rider profile's limiter as a nudge focus, as "Train my limiter" follows it. */
@@ -138,7 +139,7 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
     }
     case "shape": {
       const shaped = applyTrainingBias(ctx, state, (op.bias ?? undefined) as TrainingBias | undefined, inputs.fitness);
-      return { state: shaped.state, warnings: shaped.notes, days: shaped.days };
+      return { state: shaped.state, heldBack: shaped.notes, days: shaped.days };
     }
     case "replanFromRides": {
       const { state: next, changes } = refreshPlan(ctx, state, inputs);
@@ -253,6 +254,7 @@ export async function applyPlanOp(env: Env, userId: string, req: PlanOpRequest, 
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         ...(outcome.workoutId ? { workoutId: outcome.workoutId } : {}),
         ...(outcome.days ? { days: outcome.days } : {}),
+        ...(outcome.heldBack ? { heldBack: outcome.heldBack } : {}),
       };
     } catch (err) {
       if (!(err instanceof Refusal || err instanceof PlanEditError)) throw err;

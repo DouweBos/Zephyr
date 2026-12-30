@@ -36,9 +36,10 @@ export type LockAction =
   | { kind: "deleteActivity"; id: string }
   | { kind: "import"; activities: Activity[] };
 
-/** What every write that replans answers: the sessions it changed and the plan after it. */
+/** What every write that replans answers: the sessions it changed, what the replan said about them, and the plan after it. */
 export interface ReplanAnswer {
   changed: string[];
+  messages: string[];
   plan: Plan;
   activity?: Activity;
   added?: number;
@@ -66,7 +67,7 @@ async function onboard(env: Env, userId: string, body: Onboarding, nowMs: number
   ];
   // Every field is written above, so the commit only adds the revision.
   const { changed } = await commit(env, { ...rider, state: { ...rider.state, profile: next.profile } }, next, "onboarding", nowMs, fields);
-  return { plan: await planAt(env, userId), changed };
+  return { plan: await planAt(env, userId), changed, messages: [] };
 }
 
 /** The morning check-in; a tired one replans when this week holds a harder-nudged session to pause. */
@@ -81,12 +82,12 @@ async function checkin(env: Env, userId: string, body: Checkin, nowMs: number): 
   const rider = await loadRider(env, userId, nowMs);
   const feeling = body.answers.feeling as Feeling | undefined;
   if (!rider.state.onboarded || feeling === undefined || body.date !== rider.ctx.cal.day(rider.ctx.now)) {
-    return { changed: [], plan: await planAt(env, userId) };
+    return { changed: [], messages: [], plan: await planAt(env, userId) };
   }
   const d = derive(rider);
-  const { state } = recordCheckIn(rider.ctx, rider.state, feeling, replanInputs(rider, d));
+  const { state, changes } = recordCheckIn(rider.ctx, rider.state, feeling, replanInputs(rider, d));
   const { changed } = await commit(env, rider, state, "checkin", nowMs);
-  return { changed, plan: await planAt(env, userId) };
+  return { changed, messages: changes.map((c) => c.message), plan: await planAt(env, userId) };
 }
 
 const byStart = (a: Activity, b: Activity) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0);
@@ -101,11 +102,34 @@ function sameRide(a: Activity, b: Activity): boolean {
   );
 }
 
-/** The per-second channels kept with the summary: enough to score and zone it; the FIT in R2 keeps the rest. */
+/** At most this many points of a GPS track are kept, enough to draw its map. */
+export const TRACK_POINTS = 400;
+
+/** Every nth point of the track, its last kept, rounded to about a metre. */
+export function thinTrack(latlng: number[][]): number[][] {
+  const points = latlng.filter((p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  if (points.length < 2) return [];
+  const step = Math.ceil(points.length / TRACK_POINTS);
+  const out = points.filter((_, k) => k % step === 0);
+  if (out.at(-1) !== points.at(-1)) out.push(points.at(-1)!);
+  return out.map(([lat, lon]) => [Math.round(lat! * 1e5) / 1e5, Math.round(lon! * 1e5) / 1e5]);
+}
+
+const round = (values: unknown, places: number) =>
+  Array.isArray(values) ? values.map((v) => (typeof v === "number" ? Math.round(v * 10 ** places) / 10 ** places : v)) : values;
+
+/**
+ * The per-second channels kept with the summary: enough to score, zone and chart it, with the GPS track thinned for a
+ * map; the FIT in R2 keeps the rest.
+ */
 function stored(a: Activity): Activity {
   if (!a.streams) return a;
-  const { latlng: _l, distance: _d, altitude: _a, ...streams } = a.streams as unknown as Record<string, unknown>;
-  return { ...a, streams: streams as unknown as Activity["streams"] };
+  const { latlng, distance, altitude, ...streams } = a.streams as unknown as Record<string, unknown>;
+  const kept: Record<string, unknown> = { ...streams };
+  if (Array.isArray(distance)) kept.distance = round(distance, 0);
+  if (Array.isArray(altitude)) kept.altitude = round(altitude, 1);
+  const track = Array.isArray(latlng) ? thinTrack(latlng as number[][]) : [];
+  return { ...a, streams: kept as unknown as Activity["streams"], ...(track.length > 1 ? { track } : {}) };
 }
 
 /**
@@ -177,11 +201,12 @@ function tombstoneWrite(env: Env, userId: string, id: string, nowMs: number): D1
 }
 
 /** New rides replan the week and move "Train my limiter" with the rider profile, as the apps' store did. */
-function replanWith(rider: Rider, activities: Activity[]): TrainingState {
+function replanWith(rider: Rider, activities: Activity[]): { state: TrainingState; messages: string[] } {
   const withRides: Rider = { ...rider, activities };
-  if (!rider.state.onboarded) return rider.state;
+  if (!rider.state.onboarded) return { state: rider.state, messages: [] };
   const d = derive(withRides);
-  let state = refreshPlan(rider.ctx, rider.state, replanInputs(withRides, d)).state;
+  const refreshed = refreshPlan(rider.ctx, rider.state, replanInputs(withRides, d));
+  let state = refreshed.state;
   if (state.profile.trainsLimiter === true) {
     const focus = limiterFocus({ ...withRides, state }, d);
     if (focus !== state.profile.limiterFocus) {
@@ -191,7 +216,7 @@ function replanWith(rider: Rider, activities: Activity[]): TrainingState {
       }, d.today?.fitness ?? 0);
     }
   }
-  return state;
+  return { state, messages: refreshed.changes.map((c) => c.message) };
 }
 
 /**
@@ -202,17 +227,17 @@ async function addRides(env: Env, userId: string, incoming: Activity[], reason: 
   const rider = await loadRider(env, userId, nowMs);
   const d = derive(rider);
   const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp);
-  if (writes.length === 0) return { changed: [], plan: await planAt(env, userId), added: 0 };
+  if (writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId), added: 0 };
   const extra = [
     ...removed.map((id) => tombstoneWrite(env, userId, id, nowMs)),
     ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
     ...writes.map((a) => changeStatement(env, userId, "activity", a.id, nowMs)),
   ];
-  const state = replanWith(rider, activities);
+  const { state, messages } = replanWith(rider, activities);
   const { changed } = await commit(env, rider, state, reason, nowMs, extra);
   await announce(env, rider, activities, state, writes);
   const last = writes.at(-1);
-  return { changed, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
+  return { changed, messages, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
 }
 
 /** A level or badge from the newest of the rides, as the Mac's toast says it. Push isn't configured: nothing to send. */
@@ -273,13 +298,13 @@ async function rate(env: Env, userId: string, id: string, rpe: number, nowMs: nu
   const rescored = activities.map((a) => (a.strength ? scoreActivity(rider.ctx, a, d.ftp, profile).activity : a));
   const writes = rescored.filter((a, i) => a.strength || i === index);
   const calibrated: Rider = { ...rider, state: { ...rider.state, profile } };
-  const state = replanWith(calibrated, rescored);
+  const { state, messages } = replanWith(calibrated, rescored);
   const extra = [
     ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
     changeStatement(env, userId, "activity", id, nowMs),
   ];
   const { changed } = await commit(env, rider, state, "rating", nowMs, extra);
-  return { changed, plan: await planAt(env, userId), activity: rescored[index] };
+  return { changed, messages, plan: await planAt(env, userId), activity: rescored[index] };
 }
 
 /** Gone from the history for good, and the week replans without it. */
@@ -287,9 +312,9 @@ async function deleteActivity(env: Env, userId: string, id: string, nowMs: numbe
   const rider = await loadRider(env, userId, nowMs);
   const activities = rider.activities.filter((a) => a.id !== id);
   const extra = [tombstoneWrite(env, userId, id, nowMs), changeStatement(env, userId, "activity", id, nowMs)];
-  const state = activities.length === rider.activities.length ? rider.state : replanWith(rider, activities);
+  const { state, messages } = activities.length === rider.activities.length ? { state: rider.state, messages: [] } : replanWith(rider, activities);
   const { changed } = await commit(env, rider, state, "delete activity", nowMs, extra);
-  return { changed, plan: await planAt(env, userId) };
+  return { changed, messages, plan: await planAt(env, userId) };
 }
 
 export function runAction(env: Env, userId: string, action: LockAction, nowMs: number): Promise<ReplanAnswer> {

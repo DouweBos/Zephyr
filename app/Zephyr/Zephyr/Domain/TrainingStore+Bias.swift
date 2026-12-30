@@ -11,7 +11,7 @@ extension TrainingStore {
     /// where a safety rule limited them, or nil when the backend couldn't be asked.
     func applyBias(_ bias: TrainingBias?) async -> (days: [PlanDayChange], notes: [String])? {
         guard let applied = await ask(.shape(bias?.isNeutral == false ? bias : nil)) else { return nil }
-        return (applied.days ?? [], applied.warnings)
+        return (applied.days ?? [], applied.heldBack ?? [])
     }
 
     /// The nudges this week plans with, for Today's one line; nil with none.

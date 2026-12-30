@@ -24,13 +24,25 @@ import type {
   TrainingFocus,
   TrainingPlan,
   TrainingWeek,
+  Verdict,
   WeatherVerdict,
+  WorkoutCompliance,
   WorkoutPreview,
   ZoneSeconds,
 } from "@zephyr/engine";
 import type { ProgressRange } from "./index";
 
-export type { Achievement, Activity, FitnessPoint, PlannedSession as EngineSession, Progression, TrainingFocus, WorkoutPreview };
+export type { Achievement, Activity, Verdict, WorkoutCompliance, FitnessPoint, PlannedSession as EngineSession, Progression, TrainingFocus, WorkoutPreview };
+
+/** How a ridden session went: compliance when the ride had power to judge, and what the week does about it. */
+export interface SessionReviewView {
+  sessionId: string;
+  verdict: Verdict;
+  compliance: WorkoutCompliance | null;
+}
+
+/** `GET /api/activities/:id`: the activity with its streams, and its session's review when it rode one. */
+export type ActivityDetail = Activity & { review: SessionReviewView | null };
 
 /** An activity without its per-second streams, as lists carry it. */
 export type ActivityBrief = Omit<Activity, "streams">;

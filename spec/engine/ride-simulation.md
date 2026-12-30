@@ -219,7 +219,7 @@ Status: observed
 - [Engine] Given intervals on target, 10% under and 10% over, when the score is read, then each misses by its share weighted by its length, and the stored compliance reads back the same. test `WorkoutComplianceTests.swift#theScoreWeighsEachIntervalsMissByItsLengthAndSurvivesStorage` (observed)
 - [Engine] Given a workout's power, when time in zone is counted, then every second with power counts once in its zone. test `WorkoutComplianceTests.swift#timeInZonesCountsEachSecondOnce` (observed)
 - [Engine] Given an all-out step, when it's ridden above its expected effort, then it's hit. test `WorkoutComplianceTests.swift#allOutStepsCountAgainstTheirExpectedEffort`
-- [Engine] Given an imported ride with a power stream that completed a planned session, when it's scored, then the workout is found inside the ride and judged interval by interval as a ride in Zephyr; without power, under half the workout's length or already scored, it isn't. test `ImportedComplianceTests.swift#anImportedRideIsFoundInsideTheRideAndScoredLikeAZephyrRide`, test `ImportedComplianceTests.swift#aFadedIntervalShowsAsMissed`, test `ImportedComplianceTests.swift#ridesWithoutPowerTooShortOrAlreadyScoredArent`
+- [Engine] Given an imported ride with a power stream that completed a planned session, when it's scored, then the workout is found inside the ride and judged interval by interval as a ride in Zephyr; without power, under half the workout's length or already scored, it isn't. test `ImportedComplianceTests.swift#anImportedRideIsFoundInsideTheRideAndScoredLikeAZephyrRide`, test `ImportedComplianceTests.swift#aFadedIntervalShowsAsMissed`, test `ImportedComplianceTests.swift#ridesWithoutPowerTooShortOrAlreadyScoredArent`, test `compliance.test.ts#finds the workout inside an imported ride and scores it like a ride in Zephyr`, test `compliance.test.ts#shows a faded last interval as missed`, test `compliance.test.ts#doesn't score a ride without power, one under half the workout, or one already scored`
 - [Engine] Given a grade, when the trainer is sent it, then it's an FTMS indoor bike simulation command. test `RideTests.swift#simulationCommandEncodesFTMS`
 - [Engine] Given every road, when its surfaces are read, then they cover it end to end with no gaps, the same every time. test `RoadSurfaceTests.swift#everyRoadIsSurfacedEndToEnd`
 - [Engine] Given the island, when its surfaces are counted, then it has every surface, and the Cobbler's Wall is cobbled and climbs more than 4%. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
@@ -356,6 +356,7 @@ Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/TrainerFeel.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutCompliance.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/ImportedCompliance.swift`
+- `engine/src/library/importedCompliance.ts` (the backend scores imported rides for the activity detail's review; observed)
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutPlayer.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SaddlePosture.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/CorneringLean.swift`

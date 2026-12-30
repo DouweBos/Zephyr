@@ -87,6 +87,8 @@ public enum PlanOpAnswer: Decodable, Hashable, Sendable {
     public var sessionId: String?
     public var workoutId: String?
     public var days: [PlanDayChange]?
+    /// "Shape my training": each reason a plan rule held a nudge back.
+    public var heldBack: [String]?
   }
 
   private enum CodingKeys: String, CodingKey { case applied, reason }
@@ -103,7 +105,10 @@ public enum PlanOpAnswer: Decodable, Hashable, Sendable {
 
 /// What a write that replans answers: the plan when it changed, and the activity it stored.
 public struct ReplanAnswer: Decodable, Sendable {
+  /// The sessions the replan changed, by id.
   public var changed: [String]
+  /// What the replan said it changed, for the re-plan banner.
+  public var messages: [String]
   public var plan: PlanAnswer?
   public var activity: Activity?
   /// Rides an import or upload added to the history.

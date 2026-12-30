@@ -103,6 +103,14 @@ export const PlanOpRequest = z.object({
 });
 export type PlanOpRequest = z.infer<typeof PlanOpRequest>;
 
+/** A day "Shape my training" rewrote (the engine's PlanDayChange); `sessionID` is its first session after. */
+export const PlanDayChange = z.object({
+  date: z.string(),
+  before: z.array(z.string()),
+  after: z.array(z.string()),
+  sessionID: z.string().optional(),
+});
+
 export const PlanOpResult = z.union([
   z.object({
     applied: z.literal(true),
@@ -110,13 +118,15 @@ export const PlanOpResult = z.union([
     changed: z.array(z.string()),
     /** What the replan said it changed (the engine's ReplanChange messages), shown once on Today. */
     messages: z.array(z.string()),
-    /** The planner's warnings about the result (a swap's, a schedule's, nudges a safety rule limited). */
+    /** The planner's warnings about the result (a swap's, a schedule's). */
     warnings: z.array(z.string()),
     /** The session the op made or changed, and the workout it now rides, when there is one. */
     sessionId: z.string().optional(),
     workoutId: z.string().optional(),
-    /** "Shape my training": the days it rewrote (the engine's PlanDayChange). */
-    days: z.array(z.unknown()).optional(),
+    /** "Shape my training": each day of the next two weeks it rewrote, its sessions' names before and after. */
+    days: z.array(PlanDayChange).optional(),
+    /** "Shape my training": each reason a plan rule (weekly load, rest days, recovery weeks) held a nudge back. */
+    heldBack: z.array(z.string()).optional(),
   }),
   z.object({ applied: z.literal(false), reason: z.string() }),
 ]);
@@ -164,6 +174,8 @@ export const ActivityRating = z.object({ sessionRPE: z.number().int().min(1).max
 /** What a write that replans answers: the plan when it changed, and the activity it stored. */
 export const ReplanAnswer = z.object({
   changed: z.array(z.string()),
+  /** What the replan said it changed (the engine's ReplanChange messages), for the re-plan banner. */
+  messages: z.array(z.string()),
   plan: Plan.optional(),
   activity: z.unknown().optional(),
   /** Rides an import or upload added to the history (not replaced or already there). */

@@ -396,6 +396,8 @@ export interface Activity {
   powerSource?: string;
   devices?: unknown[];
   sessionRPE?: number;
+  /** The GPS track thinned to a few hundred [lat, lon] points, kept by the backend for maps in place of `latlng`. */
+  track?: number[][];
 }
 
 export function hasPower(activity: Activity): boolean {

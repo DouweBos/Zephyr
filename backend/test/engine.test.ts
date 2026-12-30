@@ -148,7 +148,7 @@ describe("engine routes", () => {
     expect(today.json.level.number).toBe(1);
   });
 
-  it("starts and ends a break, shapes training and shuffles a workout", async () => {
+  it("starts and ends a break, shapes training with what the rules held back, and shuffles a workout", async () => {
     const svc = makeService();
     const { token, plan } = await onboarded(svc);
     const brk = await svc.call("POST", "/api/plan/ops", { token, body: op("b", { kind: "break", reason: "sick" }) });
@@ -159,6 +159,11 @@ describe("engine routes", () => {
     expect(end.json.applied).toBe(true);
     const shape = await svc.call("POST", "/api/plan/ops", { token, body: op("s", { kind: "shape", bias: { nudges: { endurance: { amount: 1, intensity: 0 } } } }, 3) });
     expect(shape.json.applied).toBe(true);
+    expect(shape.json.days).toBeInstanceOf(Array);
+    expect(shape.json.warnings).toEqual([]);
+    const harder = await svc.call("POST", "/api/plan/ops", { token, body: op("h", { kind: "shape", bias: { nudges: { vo2max: { amount: 2, intensity: 0 } } } }, 4) });
+    expect(harder.json.heldBack).toContain("More VO2max, not much more, until your fitness is higher: newer riders do as well on a more mixed week.");
+    expect(harder.json.days[0]).toMatchObject({ before: expect.any(Array), after: expect.any(Array) });
     const ride = plan.sessions.find((s: { date: string; session: { kind: { ride?: unknown }; status: string } }) => s.date > "2027-01-08" && s.session.kind.ride && s.session.status === "planned");
     const shuffle = await svc.call("POST", "/api/plan/ops", { token, body: op("x", { kind: "anotherLikeThis", sessionId: ride.id }, 3) });
     expect(typeof shuffle.json.applied).toBe("boolean");
