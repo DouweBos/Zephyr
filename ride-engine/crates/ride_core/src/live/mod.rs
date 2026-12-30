@@ -13,8 +13,9 @@ mod tests;
 #[cfg(test)]
 mod trainer_tests;
 
+use sim::route::RiderPose;
 use avatar::{look_at, transform, Avatar};
-use camera::{right_of, world, CameraMode, CameraRig, Ground, Shot, Subject};
+use camera::{right_of, CameraMode, CameraRig, Ground, Shot, Subject};
 use glam::{Mat4, Vec3};
 use posture::{curvature, CorneringLean, SaddlePosture};
 use sim::ride::{Metrics, RideSession, RideSetup, TICK_RATE};
@@ -163,11 +164,11 @@ impl LiveRide {
         let distance = self.shown_distance();
         let (speed, power) = (self.session.speed, self.session.metrics.power);
         let cadence = self.session.metrics.cadence.unwrap_or(0.0);
-        let you_lane = self.session.group.you().lane;
-        let lane = (you_lane - route.lane_shift(distance)) as f32;
+        let (you_lane, you_lane_speed) = (self.session.group.you().lane, self.session.group.you().lane_speed);
         let here = route.position(distance);
         let (forward, right) = (Vec3::new(here.heading.cos() as f32, 0.0, -here.heading.sin() as f32), right_of(here.heading));
-        let position = world(here, 0.08) + right * lane;
+        let (position, _) = placement(route.rider_pose(distance, you_lane, you_lane_speed, speed));
+        let lane = across(position, &here);
         // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
         self.shake_clock += dt;
         let shake = shake(route.surface(distance), speed, self.shake_clock);
@@ -176,7 +177,7 @@ impl LiveRide {
         you.lean.update(speed, curvature(route, distance, 6.0), dt as f64);
         you.avatar.pedal(cadence, speed, dt);
         you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
-        let mut riders = vec![rider(route, distance, you_lane, you, shake)];
+        let mut riders = vec![rider(route.rider_pose(distance, you_lane, you_lane_speed, speed), you, shake)];
         let bots = self.session.group.drawn();
         for (k, motion) in self.pack.iter_mut().enumerate() {
             let Some(bot) = bots.get(k).filter(|b| b.is_on_road) else {
@@ -188,7 +189,7 @@ impl LiveRide {
             motion.lean.update(bot.speed, curvature(route, d, 6.0), dt as f64);
             motion.avatar.pedal(bot.cadence(), bot.speed, dt);
             motion.posture.update(route.smoothed_grade(d, 30.0), bot.cadence(), Some(bot.power), Some(bot.ftp), dt as f64);
-            riders.push(rider(route, d, bot.lane, motion, Vec3::ZERO));
+            riders.push(rider(route.rider_pose(d, bot.lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
         }
         let subject = Subject {
             route,
@@ -218,12 +219,20 @@ impl LiveRide {
     }
 }
 
-/// A rider at `distance` in `lane` metres right of the centre line, leaned and pedalling, -z down the road.
-fn rider(route: &Route, distance: f64, lane: f64, motion: &Motion, shake: Vec3) -> zwl::FrameRider {
-    let lane = (lane - route.lane_shift(distance)) as f32;
-    let (here, ahead) = (route.position(distance), route.position(distance + 2.5));
-    let position = world(here, 0.08) + right_of(here.heading) * lane;
-    let target = world(ahead, 0.08) + right_of(ahead.heading) * lane;
+/// A rider's place on the road (y up, z south) and a point 2.5 m ahead they face, as the app's `WorldScene.placement`.
+fn placement(pose: RiderPose) -> (Vec3, Vec3) {
+    let position = Vec3::new(pose.x as f32, pose.elevation_m as f32 + 0.08, -pose.y as f32);
+    (position, position + Vec3::new(pose.heading.cos() as f32, 0.0, -pose.heading.sin() as f32) * 2.5)
+}
+
+/// How far right of the road's middle `position` is, for the cameras that frame the rider from the road.
+fn across(position: Vec3, here: &sim::route::RoutePosition) -> f32 {
+    ((position.x as f64 - here.x) * here.heading.sin() + (-position.z as f64 - here.y) * -here.heading.cos()) as f32
+}
+
+/// A rider posed on the road's drawn curve and tarmac, leaned and pedalling.
+fn rider(pose: RiderPose, motion: &Motion, shake: Vec3) -> zwl::FrameRider {
+    let (position, target) = placement(pose);
     let root = look_at(position + shake, target + shake * 0.5) * Mat4::from_rotation_z(motion.lean.angle as f32);
     let pieces = motion.avatar.pieces(root).into_iter().map(transform).collect();
     zwl::FrameRider { pieces, standing: motion.posture.standing as f32, sprint: motion.posture.sprint as f32 }

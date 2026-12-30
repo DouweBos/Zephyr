@@ -3,3 +3,4 @@
 
 pub use world::road::RoadSample;
 pub use world::route::{CLIMB_GRADE, Climb, Route, RoutePoint, RoutePosition, RouteStyle};
+pub use world::rider_pose::RiderPose;

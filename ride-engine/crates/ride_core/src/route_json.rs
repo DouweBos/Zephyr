@@ -27,6 +27,12 @@ pub fn route_from_json(text: &str) -> Result<Route, String> {
     route.segments = serde_json::from_value(field("segments")).map_err(|e| format!("segments: {e}"))?;
     route.traversals = serde_json::from_value(field("traversals")).map_err(|e| format!("traversals: {e}"))?;
     route.junctions_m = serde_json::from_value(field("junctionsM")).map_err(|e| format!("junctionsM: {e}"))?;
+    // The 1 m track, turnarounds and room, when the sender built the route (a route without them runs on its chords).
+    let floats = |k: &str| -> Result<Vec<f32>, String> { serde_json::from_value(field(k)).map_err(|e| format!("{k}: {e}")) };
+    route.track = floats("track")?.chunks_exact(2).map(|p| [p[0], p[1]]).collect();
+    route.turnarounds_m = serde_json::from_value(field("turnaroundsM")).map_err(|e| format!("turnaroundsM: {e}"))?;
+    route.room_right = floats("roomRight")?;
+    route.room_left = floats("roomLeft")?;
     Ok(route)
 }
 
@@ -41,6 +47,10 @@ pub fn route_to_json(route: &Route) -> String {
         "segments": route.segments,
         "traversals": route.traversals,
         "junctionsM": route.junctions_m,
+        "track": route.track.iter().flatten().collect::<Vec<_>>(),
+        "turnaroundsM": route.turnarounds_m,
+        "roomRight": route.room_right,
+        "roomLeft": route.room_left,
     })
     .to_string()
 }
