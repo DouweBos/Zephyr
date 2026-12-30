@@ -1,8 +1,7 @@
 //! Indexed, smooth-shaded triangles with a uv each, and the shapes the world is modelled from (app
 //! `Ride/World/WorldMesh.swift`). Arithmetic follows the Swift expression by expression so the floats match.
 
-use crate::simd::{cosf, cross, dot, length, normalize, sinf, smaxf, v2, v3, M3, M4, V2, V3};
-use std::f32::consts::PI;
+use crate::simd::{PI, cosf, cross, dot, length, normalize, sinf, smaxf, v2, v3, M3, M4, V2, V3};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WorldMesh {

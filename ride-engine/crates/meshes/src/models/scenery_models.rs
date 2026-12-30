@@ -8,7 +8,7 @@ crate::models!(conifers, Vec::new());
 crate::model!(poplar, SceneryMeshes::default());
 crate::models!(rocks, Vec::new());
 crate::models!(houses, Vec::new());
-crate::model!(windmill, SceneryMeshes::default());
+crate::model!(windmill, crate::models::windmill::make_windmill());
 crate::model!(lighthouse, SceneryMeshes::default());
 crate::model!(lamp_post, SceneryMeshes::default());
 crate::model!(stone_wall, SceneryMeshes::default());

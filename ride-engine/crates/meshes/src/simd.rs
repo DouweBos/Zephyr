@@ -95,6 +95,9 @@ impl IndexMut<usize> for V3 {
     }
 }
 
+/// Swift's `Float.pi`, rounded toward zero (one ulp under Rust's `f32::consts::PI`).
+pub const PI: f32 = f32::from_bits(0x4049_0FDA);
+
 fn fma(a: f32, b: f32, c: f32) -> f32 {
     a.mul_add(b, c)
 }
@@ -222,16 +225,17 @@ impl M3 {
     /// libsystem_m's `__invert_f3`, instruction for instruction.
     pub fn inverse(self) -> Self {
         let [a, b, c] = self.cols;
+        // FNMUL is the rounded product negated; FNMADD(n, m, a) is fma(-n, m, -a), which differs from -fma for zeros.
         let s17 = fma(c.z, b.y, -(c.y * b.z));
         let s18 = -(c.y * a.z);
-        let s19 = -fma(a.y, c.z, s18);
+        let s19 = fma(-a.y, c.z, -s18);
         let s18 = fma(c.z, a.y, s18);
         let s20 = fma(b.z, a.y, -(b.y * a.z));
-        let s16 = -fma(b.x, c.z, -(c.x * b.z));
+        let s16 = fma(-b.x, c.z, c.x * b.z);
         let s21 = fma(a.x, c.z, -(c.x * a.z));
-        let s4 = -fma(a.x, b.z, -(b.x * a.z));
+        let s4 = fma(-a.x, b.z, b.x * a.z);
         let s5 = fma(b.x, c.y, -(c.x * b.y));
-        let s6 = -fma(a.x, c.y, -(c.x * a.y));
+        let s6 = fma(-a.x, c.y, c.x * a.y);
         let s3 = fma(a.x, b.y, -(b.x * a.y));
         let det = fma(c.x, s20, fma(a.x, s17, -(s18 * b.x)));
         let r = 1.0 / det;
