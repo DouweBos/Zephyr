@@ -1,0 +1,79 @@
+//! The world's meshes and scenery, built from its design as the app's `Ride/World/` builds them, encoded as the
+//! WorldLink messages the app streams to its renderer: the models once, then each tile's ground, road, water and
+//! placements. Floats follow the Swift expression by expression (see `simd`), so the bytes can match.
+
+pub mod drawn_ground;
+pub mod glaciers;
+pub mod ground;
+pub mod land_cover;
+pub mod link;
+pub mod mesh;
+pub mod models;
+pub mod num;
+pub mod place;
+pub mod random;
+pub mod road_profile;
+pub mod scenery;
+pub mod simd;
+pub mod tiles;
+pub mod water;
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use world::climb_data::ClimbData;
+use world::landmarks::Landmark;
+use world::{AeoliaDesign, AeoliaLand, WorldMap};
+
+pub use tiles::TileKey;
+
+/// A world to build from: its map, and what Swift keeps in static memos (landmarks, life, settlements), worked out
+/// once per world here.
+pub struct World {
+    pub map: WorldMap,
+    memo: Mutex<HashMap<&'static str, Arc<dyn Any + Send + Sync>>>,
+}
+
+impl World {
+    pub fn new(map: WorldMap) -> Self {
+        Self { map, memo: Mutex::new(HashMap::new()) }
+    }
+
+    /// Aeolia from its design's text and the bundled climbs' files.
+    pub fn from_design(design: &str, climbs: &[Vec<u8>]) -> Result<Self, String> {
+        let design = AeoliaDesign::parse(design).map_err(|e| format!("{e:?}"))?;
+        let climbs = climbs.iter().map(|b| ClimbData::read(b).ok_or("unreadable climb")).collect::<Result<Vec<_>, _>>()?;
+        Ok(Self::new(WorldMap::new(Arc::new(AeoliaLand::new(design)), climbs, vec![])))
+    }
+
+    /// `key`'s value, built by `build` the first time it's asked for.
+    pub fn memo<T: Any + Send + Sync>(&self, key: &'static str, build: impl FnOnce(&World) -> T) -> Arc<T> {
+        if let Some(v) = self.memo.lock().unwrap().get(key) {
+            return v.clone().downcast().expect("memo type");
+        }
+        let built: Arc<dyn Any + Send + Sync> = Arc::new(build(self));
+        self.memo.lock().unwrap().entry(key).or_insert(built).clone().downcast().expect("memo type")
+    }
+
+    /// `Landmark.aeolia`.
+    pub fn landmarks(&self) -> Arc<Vec<Landmark>> {
+        self.memo("landmarks", |w| world::landmarks::place(&w.map))
+    }
+
+    /// On a landmark's ground, kept clear of houses.
+    pub fn near_landmark(&self, x: f64, y: f64) -> bool {
+        self.landmarks().iter().any(|m| {
+            let f = m.kind.footprint_m();
+            f > 0.0 && (m.x - x).abs() < f + 9.0 && (m.y - y).abs() < f + 9.0
+        })
+    }
+
+    /// In the glade round a landmark, kept clear of trees; the lighthouse's headland is open out to its cliff.
+    pub fn in_glade(&self, x: f64, y: f64) -> bool {
+        self.landmarks().iter().any(|m| {
+            let f = m.kind.footprint_m();
+            let reach = if m.kind == world::landmarks::LandmarkKind::Lighthouse { 75.0 } else { f * 2.0 + 25.0 };
+            f > 0.0 && (m.x - x).hypot(m.y - y) < reach
+        })
+    }
+}
