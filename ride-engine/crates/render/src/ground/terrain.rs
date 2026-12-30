@@ -287,17 +287,20 @@ impl Grid {
 /// 20 per surface and 160 per class; -1 for a road that's hard all across).
 pub fn edge(packing: f32, u: f32) -> f32 {
     let surface = ((packing + 10.0) / 20.0).floor();
-    let across = (u - 20.0 * surface).abs();
+    let x = u - 20.0 * surface;
+    let across = x.abs();
     let class = ((surface + 0.5) / 8.0).floor() as i32;
     let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
-    let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 1.9][class.clamp(0, 5) as usize];
-    if class == 0 || kind == 5 || (class == 1 && (kind == 2 || kind == 4)) {
+    let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0][class.clamp(0, 6) as usize];
+    if class == 0 || kind == 5 || ((class == 1 || class == 6) && (kind == 2 || kind == 4)) {
         return -1.0;
     }
     if kind == 3 {
         return across - 2.4;
     }
-    across - hw - if class == 3 || class == 4 { 1.1 } else { 0.04 }
+    let edge = across - hw - if class == 3 || class == 4 { 1.1 } else { 0.04 };
+    // A polder road's fietspad, 5.5 to 8 m to its right (RoadClass::POLDER_PATH_M), is hard too.
+    if class == 6 && x > 0.0 { edge.min((5.5 - x).max(x - 8.0)) } else { edge }
 }
 
 #[cfg(test)]
@@ -336,6 +339,28 @@ mod tests {
                 assert!((h - (x - 2.0 * z)).abs() < 1e-3, "{cells} cells at {x}, {z}: {h}");
             }
         }
+    }
+
+    /// uv.x as the road mesh packs it (meshes `road_profile::packed_u`): asphalt, class `class`.
+    fn packed(offset: f32, class: i32) -> f32 {
+        offset + 160.0 * class as f32
+    }
+
+    #[test]
+    fn the_grass_starts_at_each_tarmac_class_edge() {
+        // Country 3.0, pass 2.9, dyke 2.9, polder 3.0: the carriageway's half width as the road profile lays it.
+        for (class, hw) in [(1, 3.0), (3, 2.9 + 1.1), (5, 2.9), (6, 3.0)] {
+            for side in [-1.0, 1.0] {
+                let inside = side * (hw - 0.3);
+                let outside = side * (hw + 0.3);
+                assert!(edge(packed(inside, class), packed(inside, class)) < 0.0, "class {class} at {inside}");
+                assert!(edge(packed(outside, class), packed(outside, class)) > 0.0, "class {class} at {outside}");
+            }
+        }
+        // A polder road's fietspad on its right is hard; the verge between is not.
+        assert!(edge(packed(6.5, 6), packed(6.5, 6)) < 0.0);
+        assert!(edge(packed(4.5, 6), packed(4.5, 6)) > 0.0);
+        assert!(edge(packed(-6.5, 6), packed(-6.5, 6)) > 0.0);
     }
 
     #[test]
