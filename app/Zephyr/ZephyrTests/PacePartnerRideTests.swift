@@ -1,10 +1,9 @@
 import Foundation
-import RealityKit
 import Testing
 import ZephyrKit
 @testable import Zephyr
 
-/// Pace partners in Zephyr Ride, and the riders the world draws as the group comes and goes.
+/// Pace partners in Zephyr Ride, and the kit the world dresses them in.
 @MainActor
 struct PacePartnerRideTests {
     private func steadySession(_ app: AppSession) throws -> WorkoutTemplate {
@@ -27,13 +26,10 @@ struct PacePartnerRideTests {
         ride.worldLoading(.ready)
         trainer.simulate(power: partner.wattsPerKg * app.training.profile.weightKg)
         ride.start()
-        let start = Date.now
-        for k in 1...1200 { ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05)) }
+        for _ in 1...1200 { ride.tick(dt: 0.05) }
         #expect(!ride.isErg)
         #expect(trainer.target == nil && trainer.grade != nil)
-        #expect(ride.group.pacePartner?.name == partner.name)
-        #expect(!ride.group.ridesYourWorkout)
-        #expect(ride.partner?.name == partner.name)
+        #expect(ride.partner?.name == partner.name && ride.partnerRider != nil)
         #expect(ride.standings.contains { $0.isPacePartner })
     }
 
@@ -44,29 +40,13 @@ struct PacePartnerRideTests {
         #expect(partners.map(\.pace) == PacePartner.Pace.allCases)
         app.choosePacePartner(partners[1])
         app.startZephyrRide(route: route)
-        #expect(app.zephyrRide?.group.pacePartner?.name == partners[1].name)
+        #expect(app.zephyrRide?.partner?.name == partners[1].name)
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
         #expect(app.pacePartners(for: template).isEmpty)
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                    route: route, startM: 0)
         app.startZephyrRide(route: route, workout: matched, template: template)
-        #expect(app.zephyrRide?.group.pacePartner == nil)
-        #expect(app.zephyrRide?.group.ridesYourWorkout == true)
-    }
-
-    @Test func ridersOffTheRoadAreHiddenFromZephyrWorld() throws {
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
-        let group = GroupRide(seed: 3, yourKg: 72, yourFTP: 250, at: 3000)
-        #expect(group.bots.contains { !$0.isOnRoad })
-        let scene = WorldScene()
-        scene.update(route: route, distance: 3000, cadence: 85, speed: 8, group: group, dt: 1)
-        #expect(scene.pack.riders.count == GroupRide.maxBots)
-        for (k, rider) in scene.pack.riders.enumerated() {
-            let onRoad = k < group.bots.count && Array(group.bots)[k].isOnRoad
-            #expect(rider.avatar.root.isEnabled == onRoad)
-            // Zephyr World draws every rider it's sent, so those off the road go far under the ground.
-            #expect((rider.avatar.root.position(relativeTo: nil).y < -1000) == !onRoad)
-        }
+        #expect(app.zephyrRide?.partner == nil && app.zephyrRide?.partnerRider == nil)
     }
 
     @Test func thePartnerChangesMidRideAndWearsTheirPacesKit() throws {
@@ -77,19 +57,15 @@ struct PacePartnerRideTests {
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()
-        let scene = WorldScene()
-        scene.update(route: route, distance: ride.distance, cadence: 85, speed: 8, group: ride.group, dt: 0.1)
-        let slot = try #require(ride.group.pacePartner).id - 1
-        #expect(scene.pack.riders[slot].avatar.look == .pacePartner(.endurance))
-        let dressed = scene.pack.revision
+        #expect(ride.partnerRider?.pace == .endurance)
         #expect(ride.canChangePartner)
         ride.changePartner(to: .tempo)
         #expect(ride.partner?.name == ride.partnersOnOffer.first { $0.pace == .tempo }?.name)
         #expect(ride.remoteStatus.partner?.name == ride.partner?.name)
-        scene.update(route: route, distance: ride.distance, cadence: 85, speed: 8, group: ride.group, dt: 0.1)
-        #expect(scene.pack.riders[slot].avatar.look == .pacePartner(.tempo))
-        // Zephyr World is sent the re-dressed riders.
-        #expect(scene.pack.revision == dressed + 1)
+        // Zephyr World dresses the new partner in their pace's kit.
+        #expect(ride.partnerRider?.pace == .tempo)
+        let kits = RiderKits.all(look: RiderLook(), partner: ride.partnerRider)
+        #expect(kits.contains("\"look\""))
         // Riding a steady session on its target partner, the partner stays.
         let template = try steadySession(app)
         app.choosePacePartner(try #require(app.pacePartners(for: template).first))
@@ -108,7 +84,7 @@ struct PacePartnerRideTests {
         ride.start()
         #expect(ride.partner == nil)
         ride.changePartner(to: .recovery)
-        #expect(ride.group.pacePartner?.partnerPace == .recovery)
+        #expect(ride.partner?.pace == .recovery)
         #expect(ride.standings.contains { $0.isPacePartner })
     }
 }

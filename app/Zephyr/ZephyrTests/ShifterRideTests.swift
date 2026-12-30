@@ -10,7 +10,7 @@ struct ShifterRideTests {
     private func ride(seconds: Int, _ ride: ZephyrRideSession, from clock: inout Date) {
         for _ in 0..<(seconds * 10) {
             clock = clock.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: clock)
+            ride.tick(dt: 0.1)
         }
     }
 
@@ -33,21 +33,21 @@ struct ShifterRideTests {
         app.shifters.press(.rightShoulder)
         app.shifters.press(.rightShoulder)
         app.shifters.press(.dpadDown)
-        #expect(ride.gears.gear == VirtualGears.neutral + 1)
+        #expect(ride.gear == VirtualGears.neutral + 1)
         app.shifters.press(.dpadLeft)
-        #expect(ride.gears.gear == VirtualGears.neutral + 1, "an unbound button does nothing")
+        #expect(ride.gear == VirtualGears.neutral + 1, "an unbound button does nothing")
         let camera = ride.camera
         app.shifters.press(.x)
         #expect(ride.camera == camera.next, "X changes the camera")
         ride.setCamera(camera)
         self.ride(seconds: 5, ride, from: &clock)
         app.shifters.press(.a)
-        #expect(ride.lapMarks.count == 1)
+        #expect(ride.lapCount == 2)
         // In ERG the workout sets the power: the gear stays.
         app.startWorkoutInRide(try #require(WorkoutLibrary.template(id: "vo2-5x4")))
         self.ride(seconds: 2, ride, from: &clock)
         app.shifters.press(.rightShoulder)
-        #expect(ride.gears.gear == VirtualGears.neutral + 1 && !ride.canShift)
+        #expect(ride.gear == VirtualGears.neutral + 1 && !ride.canShift)
     }
 
     @Test func theScriptPressesAShifterButton() {

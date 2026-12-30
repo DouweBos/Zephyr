@@ -5,6 +5,7 @@
 // joining one, into its pen or straight into the field.
 
 import Foundation
+import RideEngineC
 import ZephyrKit
 
 extension AppSession {
@@ -51,7 +52,7 @@ extension AppSession {
         zephyrRideWorkout = template.map { ($0, fit.session) }
         select(.zephyrRide)
         // A race's pen stands behind the route's start, so the line, and a summit finish, fall where the route puts them.
-        let pen = event.kind == .race ? GroupRide.penAheadM(count: event.fieldSize) : 0
+        let pen = event.kind == .race ? ride_event_pen_ahead_m(Int64(event.fieldSize)) : 0
         startZephyrRide(route: route, workout: workout, template: template, session: fit.session, startM: -pen, event: event)
         let toStart = event.start.timeIntervalSince(.now)
         zephyrRide?.openPen(seconds: penSeconds ?? max(0, toStart), session: event.kind == .groupWorkout ? nil : fit.session)

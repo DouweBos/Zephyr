@@ -15,7 +15,12 @@ use super::{Event, RideHost};
 #[serde(tag = "do", rename_all = "camelCase")]
 pub enum Command {
     Start,
-    Pen { seconds: f64 },
+    /// The event's pen, and the planned session the event stands in for.
+    Pen {
+        seconds: f64,
+        #[serde(default, rename = "sessionID")]
+        session_id: Option<String>,
+    },
     WorldLoaded,
     Pause,
     Erg,
@@ -49,7 +54,10 @@ impl RideHost {
         let s = &mut self.session;
         match command {
             Command::Start => self.start(unix),
-            Command::Pen { seconds } => self.open_pen(seconds, unix),
+            Command::Pen { seconds, session_id } => {
+                s.event_session_id = session_id;
+                self.open_pen(seconds, unix)
+            }
             Command::WorldLoaded => self.world_loaded(unix),
             Command::Pause => s.toggle_pause(),
             Command::Erg => s.toggle_erg(),
@@ -69,6 +77,7 @@ impl RideHost {
             Command::Partner { pace } => s.change_partner(pace),
             Command::Bottle => {
                 s.take_bottle();
+                self.catch_up = self.session.group.catch_up_status();
             }
             Command::Rival { id } => s.toggle_rival(id),
             Command::Watch { target } => self.watch_race(target),

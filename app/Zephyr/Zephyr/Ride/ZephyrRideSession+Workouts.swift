@@ -2,7 +2,7 @@
 // Zephyr
 //
 // Switching mid-ride: a workout started part-way through a free ride, a workout dropped back to free riding, and laps.
-// The trainer eases across either way; the ride records both parts and the plan counts the workout's.
+// The engine eases the trainer across either way and records both parts; the plan counts the workout's.
 
 import Foundation
 import ZephyrKit
@@ -16,50 +16,34 @@ struct WorkoutPart: Equatable {
 }
 
 extension ZephyrRideSession {
-    /// A workout is on and not yet done.
-    var isRidingWorkout: Bool { player.map { !$0.isFinished } ?? false }
-
     /// Starts `template` from here, in ERG, easing the trainer from the road onto its first target. The workout counts
     /// as `session` in the plan; any workout before it stops counting.
     func startWorkout(_ template: WorkoutTemplate, session: PlannedSession? = nil) {
         guard phase != .finished, !isRidingWorkout else { return }
         let template = profile.asRidden(template)
-        let at = recorder.seconds
-        if phase == .riding, at > 0 { lapMarks.append(at) }
-        handOver()
         self.template = template
-        workoutPart = WorkoutPart(template: template, session: session, startSec: at)
+        workoutPart = WorkoutPart(template: template, session: session, startSec: seconds)
         // Laid along a named route from here so the minimap and profile show its efforts; a free ride's road isn't there yet.
         workout = freeRide == nil
-            ? RouteWorkout(steps: template.steps(for: .indoor), ftp: ftp, physics: physics, route: route, startM: distance) : nil
-        player = WorkoutPlayer(template: template, ftp: ftp, variant: .indoor)
-        tracker = ComplianceTracker()
+            ? RouteWorkout(steps: template.steps(for: .indoor), ftp: ftp, physics: RidePhysics(riderKg: profile.weightKg), route: route,
+                           startM: distance) : nil
         compliance = nil
-        group.ridesYourWorkout = group.pacePartner == nil
+        command(["do": "startWorkout", "workout": Self.workout(template, session: session)])
         cue(.intervalChange)
-        pushTrainer()
     }
 
     /// Back to riding the road: the workout so far is kept as the session's part, the trainer eases onto the gradient.
     func dropWorkout() {
         guard isRidingWorkout else { return }
-        let at = recorder.seconds
-        if at > 0 { lapMarks.append(at) }
-        handOver()
-        workoutPart?.endSec = at
-        player = nil
+        workoutPart?.endSec = seconds
         template = nil
         workout = nil
-        group.ridesYourWorkout = false
-        pushTrainer()
+        command(["do": "dropWorkout"])
     }
 
     /// A new lap from now, as a head unit's lap button: it shows in the saved ride's laps.
     func markLap() {
-        guard phase == .riding, recorder.seconds > 0, lapMarks.last != recorder.seconds else { return }
-        lapMarks.append(recorder.seconds)
+        guard phase == .riding else { return }
+        command(["do": "lap"])
     }
-
-    /// Laps pressed or made by switching, counting the one under way.
-    var lapCount: Int { lapMarks.count + 1 }
 }

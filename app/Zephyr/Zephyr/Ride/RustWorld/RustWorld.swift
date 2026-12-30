@@ -2,10 +2,9 @@
 // Zephyr
 //
 // The ride drawn by the Rust ride engine (ride-engine/, linked as RideEngineC) in Zephyr's own process. The engine
-// builds the world from Aeolia's design round its camera; the app sends each frame's camera and riders, and a frame
-// is drawn into a Metal layer on every display refresh.
+// builds the world from Aeolia's design round its camera and poses the ride's riders and camera itself; the app hands
+// it the riders' kits and the light, and a frame is drawn into a Metal layer on every display refresh.
 
-#if os(macOS)
 import Foundation
 import Metal
 import os
@@ -30,7 +29,10 @@ final class RustWorld {
     let surface = RustWorldLayerView()
     var onSnapped: (UInt32, Bool) -> Void = { _, _ in }
     private var engine: OpaquePointer?
-    private var streamer: WorldLinkStreamer?
+    /// The kits and light last handed in, so each goes again only when it changes.
+    private var kits: String?
+    private var lit: String?
+    private var litAt = Date.distantPast
     private var lastFrame: CFTimeInterval?
     private var started = ContinuousClock.now
     private var progress: Float = 0
@@ -85,12 +87,9 @@ final class RustWorld {
         if let assets = Self.assetsDirectory {
             dressed = ride_engine_load_assets(created, assets.path) == 1
         } else {
-            log.info("No world assets: riders and trees stay the app's own")
+            log.info("No world assets: the riders aren't drawn")
         }
         ride_engine_build_world(created)
-        let streamer = WorldLinkStreamer { [weak self] data in self?.send(data) }
-        streamer.dresses(dressed)
-        self.streamer = streamer
         started = .now
         surface.resized = { [weak self] width, height in
             guard let self, let engine = self.engine else { return }
@@ -103,22 +102,54 @@ final class RustWorld {
         log.info("The ride engine started at \(width)×\(height), dressed: \(dressed)")
     }
 
-    /// The scene's riders go again (a new look), without rebuilding the world round them.
-    func redress() {
-        streamer?.redress()
+    /// Dresses the riders in `kits` (RiderKits' JSON), in place: a new look or a partner's kit swaps them. False until
+    /// the engine is there to dress them.
+    @discardableResult
+    func dress(_ kits: String) -> Bool {
+        guard let engine else { return false }
+        guard kits != self.kits else { return true }
+        self.kits = kits
+        if ride_engine_dress(engine, kits) != 0, let message = ride_engine_last_error(engine) {
+            log.error("The riders weren't dressed: \(String(cString: message), privacy: .public)")
+        }
+        return true
+    }
+
+    /// Lights the world for the hour and weather, when they change, at most four times a second.
+    func light(_ atmosphere: Atmosphere) {
+        guard let engine, Date.now.timeIntervalSince(litAt) >= 0.25 else { return }
+        let json = RiderKits.atmosphere(atmosphere)
+        guard json != lit else { return }
+        lit = json
+        litAt = .now
+        ride_engine_atmosphere(engine, json)
+    }
+
+    /// Poses the ride's riders and camera `dt` after the last frame, and draws.
+    func pose(_ ride: EngineRide, dt: Float, camera: RideCamera) {
+        guard let engine else { return }
+        ride_engine_pose(engine, ride.handle, dt, UInt8(RideCamera.allCases.firstIndex(of: camera) ?? 0))
+        render()
+    }
+
+    /// The Garage's stage: you stood on `route` at `distance`, the camera `angle` radians round you, and draws.
+    func showcase(_ route: String, distance: Double, angle: Float, radius: Float, height: Float, aim: Float) {
+        guard let engine else { return }
+        ride_engine_showcase(engine, route, distance, angle, radius, height, aim, 30)
+        render()
     }
 
     func stop() {
         if let engine { ride_engine_destroy(engine) }
         engine = nil
-        streamer = nil
+        kits = nil
+        lit = nil
         surface.resized = nil
         phase = .gone
     }
 
-    func feed(_ scene: WorldScene) {
+    private func render() {
         guard let engine else { return }
-        streamer?.update(scene)
         let now = CACurrentMediaTime()
         let interval = lastFrame.map { Float((now - $0) * 1000) } ?? 0
         lastFrame = now
@@ -155,28 +186,15 @@ final class RustWorld {
         timing = (0, 0, 0)
     }
 
-    /// A gallery still, drawn offscreen through the engine.
-    func snap(_ id: UInt32, camera: WorldLink.StillCamera, to file: URL) {
-        guard let engine else { return onSnapped(id, false) }
-        let m = camera.transform
-        let columns = [m.columns.0, m.columns.1, m.columns.2, m.columns.3]
-        let floats = columns.flatMap { [$0.x, $0.y, $0.z, $0.w] }
-        let written = floats.withUnsafeBufferPointer { transform in
-            ride_engine_still(engine, transform.baseAddress, camera.fieldOfView, UInt32(RideGallery.size.width),
-                              UInt32(RideGallery.size.height), UInt8(RideGallery.quality), file.path) == 0
-        }
+    /// A gallery still of `moment`, drawn offscreen through the engine from the camera the moment calls for.
+    func snap(_ id: UInt32, moment: RideMoment, to file: URL) {
+        guard let engine, let data = try? JSONEncoder().encode(moment) else { return onSnapped(id, false) }
+        let written = ride_engine_snap(engine, String(decoding: data, as: UTF8.self), UInt32(RideGallery.size.width),
+                                       UInt32(RideGallery.size.height), UInt8(RideGallery.quality), file.path) == 0
         if !written, let message = ride_engine_last_error(engine) {
             log.error("A gallery still wasn't written to \(file.path, privacy: .public): \(String(cString: message), privacy: .public)")
         }
         onSnapped(id, written)
-    }
-
-    private func send(_ data: Data) {
-        guard let engine else { return }
-        data.withUnsafeBytes { raw in
-            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
-            ride_engine_feed(engine, base, raw.count)
-        }
     }
 
     private static var designLoaded = false
@@ -204,4 +222,3 @@ final class RustWorld {
         }
     }
 }
-#endif

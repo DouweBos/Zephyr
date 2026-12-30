@@ -7,55 +7,60 @@
 import Foundation
 import ZephyrKit
 
-/// Everything a ride needs to carry on where it stopped.
+/// Everything a ride needs to carry on where it stopped: what only the app knows (the road, the planned sessions, the
+/// devices, the event) beside the engine's own checkpoint of the ride (`engine`, its JSON).
 struct RideCheckpoint: Codable, Equatable {
     var savedAt: Date
     var name: String
     var routeID: String
     /// A free ride's road so far; nil on a named route.
     var freeRide: [Traversal]?
-    var startM: Double
-    var distance: Double
-    var climbed: Double
     var ftp: Double
-    var recorder: RideRecorder
     /// The workout under way (or the one ridden for the plan) and where it was laid along the route.
     var template: WorkoutTemplate?
     var workoutSession: PlannedSession?
-    var workoutStartSec: Int?
-    var workoutEndSec: Int?
     var workoutStartM: Double?
-    var player: WorkoutPlayer?
-    var tracker: ComplianceTracker
-    var lapMarks: [Int]
-    var gears: VirtualGears
-    var gearChanges: [GearChange]
-    var feel: TrainerFeel
     var usesPowerMeter: Bool
     var devices: [TrainerDevice]
-    var efforts: [SegmentEffort]
     var partner: PacePartner?
     var event: RideEvent?
     var eventSession: PlannedSession?
-    var eventLapsMarked: Int
-    var eventFinishedSec: Int?
-    var eventLeftSec: Int?
-    var rivalIDs: [Int]
-    var groupTime: Double
+    var feel: TrainerFeel
+    var engine: String
 
-    static func == (a: Self, b: Self) -> Bool {
-        a.savedAt == b.savedAt && a.recorder.seconds == b.recorder.seconds && a.distance == b.distance
+    /// The engine checkpoint's numbers the card and the resume read.
+    struct Numbers: Decodable {
+        struct Recorder: Decodable { var power: [Double]; var start: Double }
+        struct Player: Decodable { var intervals: [ResolvedInterval]; var position: Int }
+        var startM: Double
+        var distance: Double
+        var climbed: Double
+        var lapMarks: [Int]
+        var recorder: Recorder
+        var player: Player?
     }
+
+    var numbers: Numbers? { try? JSONDecoder().decode(Numbers.self, from: Data(engine.utf8)) }
+    var seconds: Int { numbers?.recorder.power.count ?? 0 }
+    var startDate: Date { numbers.map { Date(timeIntervalSince1970: $0.recorder.start) } ?? savedAt }
+    /// Whether the workout was still under way when the ride stopped.
+    var isRidingWorkout: Bool {
+        guard let player = numbers?.player, let last = player.intervals.last else { return false }
+        return player.position < last.startSec + last.durationSec
+    }
+
+    static func == (a: Self, b: Self) -> Bool { a.savedAt == b.savedAt && a.engine == b.engine }
 
     /// A race rode on without you, so it can only be saved; a group ride or workout takes you back into its field.
     var canResume: Bool { event?.kind != .race }
 
     var summary: UnfinishedRideSummary {
-        let step: String? = player.flatMap { player in
-            guard let index = player.currentIndex, !player.isFinished else { return nil }
+        let n = numbers
+        let step: String? = n?.player.flatMap { player in
+            guard let index = player.intervals.lastIndex(where: { $0.startSec <= player.position }), isRidingWorkout else { return nil }
             return "Interval \(index + 1) of \(player.intervals.count)"
         }
-        return UnfinishedRideSummary(name: name, seconds: recorder.seconds, distanceM: distance - startM, stoppedAt: savedAt,
+        return UnfinishedRideSummary(name: name, seconds: seconds, distanceM: (n?.distance ?? 0) - (n?.startM ?? 0), stoppedAt: savedAt,
                                      step: step, isRace: !canResume)
     }
 }

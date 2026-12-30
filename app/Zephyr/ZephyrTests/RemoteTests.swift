@@ -78,7 +78,7 @@ struct RemoteTests {
         await hub.receive("A|0|gear_up")
         await hub.receive("A|0|gear_up")
         await hub.receive("A|0|gear_down")
-        #expect(ride.gears.gear == VirtualGears.neutral + 1)
+        #expect(ride.gear == VirtualGears.neutral + 1)
         ride.discard()
     }
 

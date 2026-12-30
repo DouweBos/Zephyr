@@ -62,60 +62,6 @@ struct SegmentTests {
     }
   }
 
-  @Test func aSteadyRiderIsTimedOverTheSegment() throws {
-    let route = try #require(RouteLibrary.route(id: "harbour-crit"))
-    let sprint = try #require(route.segments.first { $0.id == "havenmouth-sprint" })
-    var timer = SegmentTimer()
-    let speed = 10.0, dt = 0.05
-    var d = 0.0
-    var finished: [SegmentEffort] = []
-    while d < route.lengthM * 2 + 10 {
-      d += speed * dt
-      finished += timer.step(route: route, riders: [.init(id: 0, name: "You", distance: d, power: 250)], dt: dt)
-    }
-    let efforts = finished.filter { $0.segmentID == sprint.id }
-    #expect(efforts.count == 2, "once a lap")
-    let effort = try #require(efforts.first)
-    #expect(abs(effort.seconds - sprint.lengthM / speed) < 0.06)
-    #expect(abs((effort.avgPower ?? 0) - 250) < 5)
-    #expect(effort.splits.count == 11 && effort.splits == effort.splits.sorted())
-    #expect(abs(effort.splits[5] - effort.seconds / 2) < 0.1)
-  }
-
-  @Test func aPassStartedBeforeTheRideIsntTimed() throws {
-    let route = try #require(RouteLibrary.route(id: "harbour-crit"))
-    let sprint = try #require(route.segments.first { $0.id == "havenmouth-sprint" })
-    var timer = SegmentTimer()
-    var d = (sprint.startM + sprint.endM) / 2
-    var finished: [SegmentEffort] = []
-    for _ in 0..<400 {
-      d += 1
-      finished += timer.step(route: route, riders: [.init(id: 0, name: "You", distance: d, power: 200)], dt: 0.1)
-    }
-    #expect(!finished.contains { $0.segmentID == sprint.id })
-  }
-
-  @Test func theGroupIsRankedAgainstYouAndErgIsFlagged() throws {
-    let route = try #require(RouteLibrary.route(id: "harbour-crit"))
-    let sprint = try #require(route.segments.first { $0.id == "havenmouth-sprint" })
-    var timer = SegmentTimer()
-    // A faster rider ahead finishes first; a slower one behind finishes after you and still joins your field.
-    var you = sprint.startM - 20, fast = sprint.startM - 10, slow = sprint.startM - 30
-    var live: SegmentTimer.Live?
-    for _ in 0..<2000 {
-      you += 0.5; fast += 0.6; slow += 0.4
-      timer.step(route: route, riders: [.init(id: 0, name: "You", distance: you, power: 300),
-                                        .init(id: 1, name: "Mara", distance: fast, power: 300),
-                                        .init(id: 2, name: "Joost", distance: slow, power: 300)], dt: 0.05, erg: true)
-      if live == nil, let now = timer.live(distance: you), now.fraction > 0.5 { live = now }
-    }
-    let effort = try #require(timer.efforts.first { $0.segmentID == sprint.id })
-    #expect(effort.field.map(\.name) == ["Mara", "Joost"])
-    #expect(effort.rank == 2 && effort.fieldSize == 3)
-    #expect(effort.erg)
-    #expect(live?.segment.id == sprint.id && live?.metresToGo ?? 0 > 0)
-  }
-
   @Test func theGhostSaysHowFarAheadYouAre() {
     let splits = (0...10).map { Double($0) * 6 }
     #expect(SegmentEffort.ghostDelta(elapsed: 27, fraction: 0.5, splits: splits) == -3)

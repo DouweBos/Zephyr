@@ -16,7 +16,7 @@ extension ZephyrRideSession {
         let interval = player.flatMap { player in
             player.current.map { current in
                 let asked = player.askedWatts ?? 0
-                let average = tracker.averageWatts(in: current.index).flatMap { asked > 0 ? Int(($0 / asked * 100).rounded()) : nil }
+                let average = intervalAverage.flatMap { asked > 0 ? Int(($0 / asked * 100).rounded()) : nil }
                 return RideRemoteStatus.Interval(label: current.label, targetWatts: player.targetWatts,
                                                  secondsLeft: player.timeLeftInInterval, next: player.next?.label,
                                                  zone: PowerZones.zone(forFraction: asked / ftp).index, averagePercent: average,
@@ -44,12 +44,12 @@ extension ZephyrRideSession {
         status.rideID = id.uuidString
         status.setupKey = RideRemoteSetup.key(route: route, workout: workout, steps: remoteSteps, partners: remotePartners)
         status.position = distance
-        status.pack = group.bots.filter(\.isOnRoad).map(\.distance)
+        status.pack = packDistances
         status.workoutSec = player?.position
         status.canChangePartner = canChangePartner
         status.event = event.map {
             var event = RideRemoteStatus.EventStatus(name: $0.name, kind: $0.kind, distanceM: $0.distanceM, penSeconds: penSeconds,
-                                                     position: racePosition, line: lineBanner, finish: showsFinishCard ? eventResult() : nil)
+                                                     position: racePosition, line: lineBanner, finish: showsFinishCard ? eventResult : nil)
             event.fence = fence
             event.leftEvent = showsLeftCard ? true : nil
             event.catchUp = catchUp

@@ -13,6 +13,8 @@ mod rivals;
 mod roster;
 mod spacing;
 mod steering;
+#[cfg(test)]
+mod band_tests;
 
 pub use bottle::CatchUpStatus;
 pub use event::{EventRun, LineResult, PEN_ROW_M, Scorer, pen_ahead_m};

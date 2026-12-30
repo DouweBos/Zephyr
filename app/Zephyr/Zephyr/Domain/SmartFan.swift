@@ -2,7 +2,7 @@
 // Zephyr
 //
 // A smart fan beside the trainer (Wahoo's KICKR Headwind): found, connected and set to a percent; what it follows in a
-// ride is ZephyrKit's `FanDirector`, kept per rider by `FanStore` (BluetoothFan, MockFan).
+// ride is the ride engine's (`FanDirector`), kept per rider by `FanStore` (BluetoothFan, MockFan).
 
 import Foundation
 

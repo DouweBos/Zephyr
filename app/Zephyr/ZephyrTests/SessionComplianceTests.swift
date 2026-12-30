@@ -19,7 +19,7 @@ struct SessionComplianceTests {
         func pedal(seconds: Int) {
             for _ in 0..<(seconds * 10) {
                 clock = clock.addingTimeInterval(0.1)
-                ride.tick(dt: 0.1, now: clock)
+                ride.tick(dt: 0.1)
             }
         }
         pedal(seconds: 60)

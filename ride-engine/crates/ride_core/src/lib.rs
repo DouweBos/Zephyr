@@ -2,6 +2,7 @@
 //! The engine every front end drives the same way: feed it WorldLink bytes, tell it the view's size, render.
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
+mod dress;
 mod hosted;
 pub mod live;
 mod resolution;
@@ -82,7 +83,8 @@ impl Engine {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("ride"),
-                required_limits: limits.using_resolution(adapter.limits()),
+                // Clamped to the adapter: the iOS simulator's Metal falls short of wgpu's defaults (15 inter-stage variables).
+                required_limits: limits.using_resolution(adapter.limits()).or_worse_values_from(&adapter.limits()),
                 ..Default::default()
             })
             .await

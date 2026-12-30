@@ -92,24 +92,22 @@ struct CustomWorkoutTests {
 
   @Test func freeRidesReleaseTheTrainerAndShowCues() throws {
     let template = try custom("5@~60{Spin easy} 5@90{Settle in}{60s:Halfway}")
-    var player = WorkoutPlayer(template: template, ftp: 250)
+    let player = WorkoutPlayer(template: template, ftp: 250)
     #expect(player.targetWatts == nil && player.ergWatts == nil && player.ergStatus == .freeRide && player.askedWatts == nil)
     #expect(player.cue == "Spin easy")
-    player.advance(by: WorkoutPlayer.cueSeconds)
-    #expect(player.cue == nil)
-    player.advance(by: 300 - WorkoutPlayer.cueSeconds)
-    #expect(player.targetWatts == 225 && player.cue == "Settle in")
-    player.advance(by: 60)
-    #expect(player.cue == "Halfway")
+    #expect(player.previewing(interval: 0, seconds: WorkoutPlayer.cueSeconds).cue == nil)
+    let settling = player.previewing(interval: 1)
+    #expect(settling.targetWatts == 225 && settling.cue == "Settle in")
+    #expect(player.previewing(interval: 1, seconds: 60).cue == "Halfway")
   }
 
   @Test func freeRidingIsNotScoredForCompliance() throws {
     let template = try custom("5@~60 5@90")
-    var player = WorkoutPlayer(template: template, ftp: 200)
+    let start = WorkoutPlayer(template: template, ftp: 200)
     var tracker = ComplianceTracker()
-    for _ in 0..<600 {
+    for second in 0..<600 {
+      let player = start.previewing(interval: 0, seconds: second)
       tracker.record(power: 150, interval: player.current, target: player.askedWatts)
-      player.advance()
     }
     let compliance = tracker.compliance(actualTSS: nil, plannedTSS: nil)
     #expect(compliance.intervals.count == 1 && compliance.intervals[0].index == 1)

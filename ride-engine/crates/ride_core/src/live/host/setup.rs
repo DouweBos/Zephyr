@@ -88,6 +88,9 @@ pub struct Setup {
     /// Pedalling doesn't start the ride; only a start does (tests).
     #[serde(default)]
     pub waits_for_start: bool,
+    /// The indoor ride with no road: off ERG the trainer is released, and the ride ends with its workout.
+    #[serde(default)]
+    pub indoor: bool,
     #[serde(default)]
     pub restore: Option<Box<Checkpoint>>,
 }

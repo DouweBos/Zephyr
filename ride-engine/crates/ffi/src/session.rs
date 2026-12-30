@@ -19,6 +19,10 @@ fn set_error(message: impl Into<String>) {
     ERROR.with(|e| *e.borrow_mut() = CString::new(message.into().replace('\0', " ")).unwrap_or_default());
 }
 
+pub(crate) fn text_of<'a>(p: *const c_char) -> Option<std::borrow::Cow<'a, str>> {
+    text(p)
+}
+
 fn text<'a>(p: *const c_char) -> Option<std::borrow::Cow<'a, str>> {
     (!p.is_null()).then(|| unsafe { CStr::from_ptr(p) }.to_string_lossy())
 }
@@ -172,6 +176,17 @@ pub unsafe extern "C" fn ride_session_take_events(session: *mut RideSession) -> 
     s.out.as_ptr()
 }
 
+/// The recording's seconds from `from` on (time, power, heartRate, cadence, distance, altitude), as JSON.
+///
+/// # Safety
+/// `session` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_session_recording(session: *mut RideSession, from: usize) -> *const c_char {
+    let Some(s) = (unsafe { session.as_mut() }) else { return std::ptr::null() };
+    s.out = cstring(s.host.recording_json(from).to_string());
+    s.out.as_ptr()
+}
+
 /// The ride as it stands, as JSON to keep for a resume.
 ///
 /// # Safety
@@ -234,13 +249,51 @@ pub unsafe extern "C" fn ride_engine_snap(engine: *mut RideEngine, moment_json: 
 pub unsafe extern "C" fn ride_engine_showcase(engine: *mut RideEngine, route_json: *const c_char, distance: f64, angle: f32, radius: f32, height: f32, aim: f32, field_of_view: f32) -> i32 {
     let Some(e) = (unsafe { engine.as_mut() }) else { return -1 };
     let Some(json) = text(route_json) else { return e.fail("no route") };
-    match ride_core::route_json::route_from_json(&json) {
-        Ok(route) => {
-            e.engine.showcase(&route, distance, angle, radius, height, aim, field_of_view);
-            0
+    if e.showcase.as_ref().is_none_or(|(cached, _)| *cached != *json) {
+        match ride_core::route_json::route_from_json(&json) {
+            Ok(route) => e.showcase = Some((json.into_owned(), route)),
+            Err(err) => return e.fail(err),
         }
-        Err(err) => e.fail(err),
     }
+    let route = &e.showcase.as_ref().expect("parsed").1;
+    e.engine.showcase(route, distance, angle, radius, height, aim, field_of_view);
+    0
+}
+
+/// Dresses the riders in `kits_json` (an array of kits: index, build, frameScale, each part's colour, a Garage look),
+/// which Zephyr World's bodies and bikes are painted from. 0 when dressed, -1 when not (see ride_engine_last_error).
+///
+/// # Safety
+/// `engine` must be live and `kits_json` NUL-terminated.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_dress(engine: *mut RideEngine, kits_json: *const c_char) -> i32 {
+    let Some(e) = (unsafe { engine.as_mut() }) else { return -1 };
+    let Some(json) = text(kits_json) else { return e.fail("no kits") };
+    match e.engine.dress_riders(&json) {
+        Ok(()) => 0,
+        Err(err) => e.fail(format!("kits: {err}")),
+    }
+}
+
+/// Lights the world for `atmosphere_json` (hour, sun, moon, keyStrength, keyIsMoon, daylight, lights, clouds, fog,
+/// rain, wetness, windSpeed, windFrom). 0 when lit, -1 when not.
+///
+/// # Safety
+/// `engine` must be live and `atmosphere_json` NUL-terminated.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_atmosphere(engine: *mut RideEngine, atmosphere_json: *const c_char) -> i32 {
+    let Some(e) = (unsafe { engine.as_mut() }) else { return -1 };
+    let Some(json) = text(atmosphere_json) else { return e.fail("no atmosphere") };
+    match e.engine.set_atmosphere(&json) {
+        Ok(()) => 0,
+        Err(err) => e.fail(format!("atmosphere: {err}")),
+    }
+}
+
+/// How far ahead of your place in a race's pen of `count` riders its start line stands, metres.
+#[unsafe(no_mangle)]
+pub extern "C" fn ride_event_pen_ahead_m(count: i64) -> f64 {
+    sim::group::pen_ahead_m(count)
 }
 
 // MARK: The trainer link
@@ -449,6 +502,11 @@ pub unsafe extern "C" fn ride_trainer_status(trainer: *mut RideTrainer, now: f64
         "cadence": m.cadence,
         "heartRate": m.heart_rate,
         "speedKph": l.speed_kph,
+        "cadenceSource": l.cadence_source(now).map(|c| match c {
+            sim::trainer::ride_sensors::Sensor::CadenceSensor => "cadenceSensor",
+            sim::trainer::ride_sensors::Sensor::PowerMeter => "powerMeter",
+            sim::trainer::ride_sensors::Sensor::Trainer => "trainer",
+        }),
         "source": m.source,
         "devices": m.devices,
         "names": l.names,
@@ -456,6 +514,7 @@ pub unsafe extern "C" fn ride_trainer_status(trainer: *mut RideTrainer, now: f64
         "supportsRoadFeel": l.supports_road_feel(),
         "powerMatch": l.power_match(now),
         "usesPowerMeter": l.sensors.uses_power_meter,
+        "matchPaused": l.sensors.match_paused,
         "calibration": calibration(l.calibration),
     });
     t.out = cstring(status.to_string());

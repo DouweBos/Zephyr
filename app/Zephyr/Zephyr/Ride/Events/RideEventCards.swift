@@ -227,7 +227,7 @@ struct RideEventSide: View {
 
     var body: some View {
         if let event = ride.event, !ride.isInPen {
-            if ride.showsFinishCard, let result = ride.eventResult() {
+            if ride.showsFinishCard, let result = ride.eventResult {
                 EventFinishCard(result: result)
             } else if let position = ride.racePosition {
                 RacePositionCard(position: position, distanceM: event.distanceM, ride: ride)
@@ -243,7 +243,7 @@ extension View {
     func rideEventOverlays(_ ride: ZephyrRideSession) -> some View {
         overlay {
             if let event = ride.event, let seconds = ride.penSeconds, seconds > 0 {
-                EventPenCard(event: event, seconds: seconds, riders: ride.group.riders.count, category: ride.group.you.category, ride: ride)
+                EventPenCard(event: event, seconds: seconds, riders: ride.riderCount, category: ride.category, ride: ride)
             }
         }
         .overlay(alignment: .top) {

@@ -37,12 +37,12 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a percent, when it's sent to a Headwind not in manual mode, then manual mode goes first and the speed after it; one already in manual gets only the speed; 0 turns it off; the state report and the fan's name are read. test `SmartFanTests.swift#headwindCommandsEnterManualModeBeforeASpeedAndOffTurnsItOff`
+- [Engine] Given a percent, when it's sent to a Headwind not in manual mode, then manual mode goes first and the speed after it; one already in manual gets only the speed; 0 turns it off; the state report and the fan's name are read. test `fan_rules.rs#headwind_commands_enter_manual_mode_before_a_speed_and_off_turns_it_off`
 - [Engine] Given follow speed, when the speed is under the start, at it, between, or past the full speed, then the fan is off, at its lowest, on the line between, or at 100%, and a running fan stays on through the band under the start. test `SmartFanTests.swift#followSpeedIsOffBelowTheStartAndFullAtTheTop`
 - [Engine] Given follow heart rate, when the heart rate is in each zone of the threshold, then the fan runs at that zone's percent, and off without a reading. test `SmartFanTests.swift#followHeartRateGivesEachZoneItsPercent`
-- [Engine] Given a ride's speed, when it holds, wobbles a little, rises or falls, then nothing more is written, the wobble is ignored, the fan steps up within a few seconds and never twice in 2 s, and steps down only after 10 s. test `SmartFanTests.swift#theDirectorStepsUpPromptlyHoldsBeforeSteppingDownAndIgnoresSmallChanges`
-- [Engine] Given a running fan, when the ride pauses, then the pause percent goes at once; when it ends, the fan goes off. test `SmartFanTests.swift#pauseGoesLowAtOnceAndTheEndTurnsTheFanOff`
-- [Engine] Given a new mode, when the next second comes, then it takes effect without waiting out the smoothing. test `SmartFanTests.swift#aNewModeTakesEffectAtOnce`
+- [Engine] Given a ride's speed, when it holds, wobbles a little, rises or falls, then nothing more is written, the wobble is ignored, the fan steps up within a few seconds and never twice in 2 s, and steps down only after 10 s. test `fan_rules.rs#the_director_steps_up_promptly_holds_before_stepping_down_and_ignores_small_changes`
+- [Engine] Given a running fan, when the ride pauses, then the pause percent goes at once; when it ends, the fan goes off. test `fan_rules.rs#pause_goes_low_at_once_and_the_end_turns_the_fan_off`
+- [Engine] Given a new mode, when the next second comes, then it takes effect without waiting out the smoothing. test `fan_rules.rs#a_new_mode_takes_effect_at_once`
 
 ## Evidence
 
@@ -67,7 +67,10 @@ Disagreements and gaps: the implementations differ on padding (some send 2 or 3 
 
 ## Implementations
 
-Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The fan director and the Headwind's commands now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/SmartFan.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/Headwind.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/SmartFan.swift` (the settings)
+- `ride-engine/crates/sim/src/trainer/fan.rs`
+- `ride-engine/crates/sim/src/trainer/headwind.rs`
+- `ride-engine/crates/ffi/src/devices.rs`
+- `app/Zephyr/Zephyr/Domain/RideDevices.swift`

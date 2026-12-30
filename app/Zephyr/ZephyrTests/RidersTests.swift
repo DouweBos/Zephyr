@@ -161,8 +161,7 @@ struct RidersTests {
         ride.worldLoading(.ready)
         ride.start()
         trainer.simulate(power: 200)
-        let start = Date.now
-        for k in 1...(75 * 20) { ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05)) }
+        for _ in 1...(75 * 20) { ride.tick(dt: 0.05) }
         #expect(sam.checkpoints.load() != nil)
         // The app quits mid-ride, as a crash would.
         sam.zephyrRide = nil

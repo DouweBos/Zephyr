@@ -18,6 +18,12 @@ mod tests;
 mod host_tests;
 #[cfg(test)]
 mod trainer_tests;
+#[cfg(test)]
+mod camera_tests;
+#[cfg(test)]
+mod posture_tests;
+#[cfg(test)]
+mod link_tests;
 
 use camera::{CameraMode, Ground};
 use pose::Poser;

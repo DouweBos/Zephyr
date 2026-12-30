@@ -13,7 +13,7 @@ struct RideCompanionTests {
     private func tick(_ ride: ZephyrRideSession, seconds: Int, from start: inout Date) {
         for _ in 0..<(seconds * 10) {
             start = start.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: start)
+            ride.tick(dt: 0.1)
         }
     }
 
@@ -64,7 +64,7 @@ struct RideCompanionTests {
         #expect(course.route.lengthM == ride.route.lengthM)
         let here = course.route.position(at: course.local(status.position ?? 0)), there = ride.route.position(at: ride.distance)
         #expect(hypot(here.x - there.x, here.y - there.y) < 1)
-        #expect(status.pack?.count == ride.group.bots.filter(\.isOnRoad).count)
+        #expect(status.pack?.count == ride.packDistances.count)
         // Closed, it stays closed for this ride; it goes when the Mac's ride does.
         phone.closeRideRemote()
         client.receive(mac.rideRemoteMessage)
@@ -237,14 +237,14 @@ struct RideCompanionTests {
         var clock = Date.now
         tick(ride, seconds: 240, from: &clock)
         let racing = ride.remoteStatus.event
-        #expect(racing?.penSeconds == 0 && racing?.position != nil && racing?.position == ride.racePosition && racing?.finish == nil)
+        #expect((racing?.penSeconds ?? 0) == 0 && racing?.position != nil && racing?.position == ride.racePosition && racing?.finish == nil)
         #expect(racing?.position?.ahead != nil && racing?.position?.rivals?.map(\.id) == [pick.id])
         #expect(ride.remoteStatus.rivals?.count == 1)
         try render(app, ride, name: "companion-race")
-        while ride.eventFinishedSec == nil, ride.recorder.seconds < 1_200 { tick(ride, seconds: 1, from: &clock) }
+        while ride.eventFinishedSec == nil, ride.seconds < 1_200 { tick(ride, seconds: 1, from: &clock) }
         tick(ride, seconds: 3, from: &clock)
         // Over the line the phone shows your finish, as the Mac's HUD does, then the result in the summary.
-        #expect(ride.remoteStatus.event?.finish == ride.eventResult() && ride.remoteStatus.event?.finish != nil)
+        #expect(ride.remoteStatus.event?.finish == ride.eventResult && ride.remoteStatus.event?.finish != nil)
         ride.finish()
         guard case .status(let done) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(done.summary?.eventResult != nil && done.summary?.eventResult == ride.savedActivity?.eventResult)
@@ -266,14 +266,14 @@ struct RideCompanionTests {
         tick(ride, seconds: 120, from: &clock)
         // Sat up off the back: the bottle on the phone, taken from it.
         trainer.simulate(power: 70)
-        while ride.remoteStatus.event?.catchUp == nil, ride.recorder.seconds < 400 { tick(ride, seconds: 1, from: &clock) }
+        while ride.remoteStatus.event?.catchUp == nil, ride.seconds < 400 { tick(ride, seconds: 1, from: &clock) }
         #expect(ride.remoteStatus.event?.catchUp?.isReady == true)
         try render(app, ride, name: "companion-group-ride-dropped")
         ride.perform(.stickyBottle)
         #expect(ride.remoteStatus.event?.catchUp?.isTowing == true)
         // Off the front: the fence's countdown on the phone.
         trainer.simulate(power: 520)
-        while ride.remoteStatus.event?.fence == nil, ride.recorder.seconds < 900 { tick(ride, seconds: 1, from: &clock) }
+        while ride.remoteStatus.event?.fence == nil, ride.seconds < 900 { tick(ride, seconds: 1, from: &clock) }
         #expect(ride.remoteStatus.event?.fence != nil)
         try render(app, ride, name: "companion-group-ride-fence")
         app.closeZephyrRide()
@@ -281,7 +281,8 @@ struct RideCompanionTests {
 
     /// A gallery still as Zephyr World would write it: sky over sea over land.
     private func still(_ ride: ZephyrRideSession, _ kind: RideMoment.Kind, _ caption: String) throws {
-        #expect(ride.gallery.request(RideMoment(kind: kind, caption: caption, second: ride.recorder.seconds, distance: ride.distance)))
+        let moment = RideMoment(kind: kind, caption: caption, second: ride.seconds, distance: ride.distance)
+        ride.gallery.take(moment, keeping: ride.gallery.stills.map(\.moment) + [moment])
         let context = try #require(CGContext(data: nil, width: 320, height: 180, bitsPerComponent: 8, bytesPerRow: 0,
                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         for (k, color) in [(0, CGColor(red: 0.45, green: 0.7, blue: 0.35, alpha: 1)), (60, CGColor(red: 0.2, green: 0.45, blue: 0.7, alpha: 1)),

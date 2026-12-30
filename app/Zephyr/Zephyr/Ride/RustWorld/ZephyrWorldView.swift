@@ -1,8 +1,8 @@
 // Ride/RustWorld/ZephyrWorldView.swift
 // Zephyr
 //
-// The ride drawn in the ride engine: starts it with the ride, poses the scene on every display refresh and sends it,
-// and shows the engine's layer (a dark cover until then). Says when the engine has gone.
+// The ride drawn in the ride engine: starts it with the ride, has it pose the riders and camera on every display
+// refresh, and shows the engine's layer (a dark cover until then). Says when the engine has gone.
 
 #if os(macOS)
 import AppKit
@@ -11,26 +11,10 @@ import SwiftUI
 import ZephyrKit
 
 struct ZephyrWorldView: View {
-    /// The road being ridden and where on it, read every frame: a free ride's road grows as it goes.
-    let route: () -> Route
-    let distance: () -> Double
-    let cadence: () -> Double
-    let speed: () -> Double
-    /// The rider's power and FTP, so the riders get out of the saddle to sprint when they do.
-    var power: () -> Double? = { nil }
-    var ftp: Double?
-    var group: () -> GroupRide? = { nil }
-    /// The rider the camera follows when it isn't you (a race watched after your line); the tiles stream round them.
-    var watching: () -> Int? = { nil }
-    /// The hour and weather, read every frame.
-    var atmosphere: () -> Atmosphere = { .afternoon }
-    /// The ride's camera, read every frame.
-    var camera: () -> RideCamera = { .chase }
+    /// The ride the engine poses, with its camera, light, gallery and pace partner.
+    let ride: ZephyrRideSession
     /// The rider's Garage look.
     var look: RiderLook?
-    var showsNameTags = true
-    /// The ride's gallery, whose stills it asks the renderer for.
-    var gallery: RideGallery?
     /// The rider's imported islands' files, moored off Aeolia in the engine's world as in ZephyrKit's.
     var islands: [Data] = []
     var title = "Zephyr Ride"
@@ -59,7 +43,6 @@ struct ZephyrWorldView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .onChange(of: showsNameTags) { driver?.scene.showsNameTags = showsNameTags }
         .onChange(of: driver?.phase) { if driver?.phase == .gone { onGone() } }
         .onAppear(perform: start)
         .onDisappear {
@@ -71,40 +54,30 @@ struct ZephyrWorldView: View {
 
     private func start() {
         guard driver == nil else { return }
-        let scene = WorldScene(look: look)
-        scene.ftp = ftp
-        scene.showsNameTags = showsNameTags
-        let driver = WorldDriver(scene: scene) { scene, dt in
-            scene.atmosphere = atmosphere()
-            scene.cameraMode = camera()
-            scene.update(route: route(), distance: distance(), cadence: cadence(), speed: speed(), power: power(),
-                         group: group(), watching: watching(), dt: dt)
-        }
+        let driver = WorldDriver(ride: ride, look: look)
         driver.onLoad = onLoad
-        driver.gallery = gallery
-        driver.world.onSnapped = { [weak gallery] id, ok in gallery?.written(id, ok: ok) }
+        driver.world.onSnapped = { [weak gallery = ride.gallery] id, ok in gallery?.written(id, ok: ok) }
         driver.start(islands: islands)
         self.driver = driver
     }
 }
 
-/// Poses the scene and feeds the engine once per display refresh, for as long as the ride screen shows.
+/// Has the engine pose the ride and draw once per display refresh, for as long as the ride screen shows.
 @MainActor
 @Observable
 final class WorldDriver: NSObject {
-    @ObservationIgnored let scene: WorldScene
     @ObservationIgnored let world = RustWorld()
     private(set) var phase = RustWorld.Phase.starting
     @ObservationIgnored var onLoad: (WorldLoad) -> Void = { _ in }
-    @ObservationIgnored var gallery: RideGallery?
-    @ObservationIgnored private let pose: (WorldScene, Float) -> Void
+    @ObservationIgnored private let ride: ZephyrRideSession
+    @ObservationIgnored private let look: RiderLook?
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval?
     @ObservationIgnored private var load: WorldLoad?
 
-    init(scene: WorldScene, pose: @escaping (WorldScene, Float) -> Void) {
-        self.scene = scene
-        self.pose = pose
+    init(ride: ZephyrRideSession, look: RiderLook?) {
+        self.ride = ride
+        self.look = look
     }
 
     func start(islands: [Data]) {
@@ -120,18 +93,21 @@ final class WorldDriver: NSObject {
         world.stop()
     }
 
+    /// Who the riders were last dressed for; kits go to the engine only when that changes.
+    @ObservationIgnored private var dressed: (look: RiderLook?, partner: String?)?
+
     @objc private func frame(_ link: CADisplayLink) {
         let dt = Float(min(0.1, last.map { link.timestamp - $0 } ?? 1 / 60))
         last = link.timestamp
-        pose(scene, dt)
-        world.feed(scene)
+        let partner = ride.partnerRider.map { "\($0.index)-\($0.pace.rawValue)" }
+        if dressed?.look != look || dressed?.partner != partner, world.dress(RiderKits.all(look: look, partner: ride.partnerRider)) {
+            dressed = (look, partner)
+        }
+        world.light(ride.atmosphere)
+        world.pose(ride.engine, dt: dt, camera: ride.worldCamera)
         // Asked once the renderer is there to draw them; until then they wait.
-        for request in world.isConnected ? gallery?.takeRequests() ?? [] : [] {
-            guard let still = scene.stillCamera(for: request.moment) else {
-                gallery?.written(request.id, ok: false)
-                continue
-            }
-            world.snap(request.id, camera: still, to: request.file)
+        for request in world.isConnected ? ride.gallery.takeRequests() : [] {
+            world.snap(request.id, moment: request.moment, to: request.file)
         }
         if world.phase != phase { phase = world.phase }
         let rounded = world.load.rounded

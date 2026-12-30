@@ -74,7 +74,7 @@ Status: observed
 - [Mac] Given an event's pen while Zephyr World loads, when the countdown ticks, then it holds until the world is ready. test `RideEventTests.swift#thePensCountdownWaitsForTheWorld`, preview `Loading Aeolia, pen held`
 - [Mac] Given a race joined, when its pen fills, then you're in the middle of the field. test `RideEventTests.swift#thePenStartsInTheMiddleOfTheField`
 - [Mac] Given a race under way, when the HUD refreshes, then the race card shows your place, the gaps, the groups and your points. preview `Race position`
-- [Mac] Given a race under way, when the race card refreshes, then it names the riders just ahead and behind you in race order with their gaps, timed over the line once crossed, and the time to the finish at your pace since the gun. test `EventRaceCardTests.swift#theRidersEitherSideAndTheTimeToTheLine`, preview `Race position` (observed)
+- [Mac] Given a race under way, when the race card refreshes, then it names the riders just ahead and behind you in race order with their gaps, timed over the line once crossed, and the time to the finish at your pace since the gun. test `event_race_rules.rs#the_riders_either_side_and_the_time_to_the_line`, preview `Race position` (observed)
 - [Mac] Given a sprint or KOM line crossed, when its points are given, then the line banner shows them for 8 s, once. preview `Line and finish`, test `RideEventTests.swift#aLinesBannerShowsOnceAndGoes`
 - [Mac] Given a race ridden over the line, when the ride is saved, then the activity carries the event's name and result and laps for the roll-out and the race, and the FIT file has them. test `RideEventTests.swift#aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps`, preview `Event result`
 - [Mac] Given a race or group ride standing in for a planned session, when it's saved, then it counts as that session. test `RideEventTests.swift#aStandInRideCountsAsItsPlannedSession`
@@ -87,7 +87,7 @@ Status: observed
 - [Mac] Given watching after your line, when you pedal on, then nothing more is recorded (the activity ends at the line, however long after it you started watching), the trainer holds a flat spin with no draft, pause does nothing, and the rider's eye isn't offered. test `RaceWatchAppTests.swift#theRecordingStopsAtTheLineAndTheTrainerSpinsEasy` (observed)
 - [Mac] Given watching, when you pick the leader, a rival, the next in or a name in the results, or step with the arrows, then the camera follows that rider in Zephyr World, the riders drawn gathered round them. test `RaceWatchAppTests.swift#theCameraFollowsWhoYouPickAndTheFieldDrawnGathersRoundThem`, preview `Watching the race` (observed)
 - [Mac] Given watching, when the last rider is in, then the watch ends and the summary's result has the whole field's times. test `RaceWatchAppTests.swift#theLastRiderInEndsTheWatchWithTheWholeResult` (observed)
-- [Mac] Given an event ridden in the [flat ride view](flat-ride-view.md), when it shows, then its arches, lines and pen show there too, on the map where Zephyr World stands them. test `FlatRideTests.swift#anEventsArchLinesAndPenShowInTheFlatView`, test `EventRaceTests.swift#archesStandAtTheStartAndFinishWithARacesPenBehindTheStart`; it renders to `build/snapshots/world/flat-ride-race-pen.png` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given an event ridden in the [flat ride view](flat-ride-view.md), when it shows, then its arches, lines and pen show there too, on the map where Zephyr World stands them. test `FlatRideTests.swift#anEventsArchLinesAndPenShowInTheFlatView`, test `event_race_rules.rs#arches_stand_at_the_start_and_finish_with_a_races_pen_behind_the_start`; it renders to `build/snapshots/world/flat-ride-race-pen.png` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -111,7 +111,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Calendar (with Aeolia's west's races, rides and workouts and the weekend's Grand Tour Weekender), joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; in the flat view the arches, lines and pen on its map |
+| Mac | Drift | Since the move to the Rust engine the world draws no arches, lines or barriers at the pen and finish (the layout reaches only the flat view and minimap) (2026-12-30). Calendar (with Aeolia's west's races, rides and workouts and the weekend's Grand Tour Weekender), joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; in the flat view the arches, lines and pen on its map |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event, and who the Mac is watching |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
@@ -122,5 +122,6 @@ Status: observed
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/Events/GroupRideCards.swift`, `app/Zephyr/Zephyr/Ride/Events/RivalViews.swift`, `app/Zephyr/Zephyr/Ride/Events/EventCalendarSection.swift`, `app/Zephyr/Zephyr/Ride/Events/EventDetailView.swift`, `app/Zephyr/Zephyr/Ride/Events/RideEventCards.swift`, `app/Zephyr/Zephyr/Ride/Events/EventResultCard.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Event.swift`, `app/Zephyr/Zephyr/Ride/Events/ZephyrRideSession+Watch.swift`, `app/Zephyr/Zephyr/Ride/Events/RaceWatchViews.swift`, `app/Zephyr/Zephyr/Ride/Events/AppSession+Events.swift`
-- Mac: `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventCourseLayout.swift`, `app/Zephyr/Zephyr/Ride/World/EventCourse.swift`, `app/Zephyr/Zephyr/Components/RideMinimap+Course.swift`
+- Mac: `ride-engine/crates/sim/src/events/layout.rs`, `ride-engine/crates/ride_core/src/live/host/status.rs`, `app/Zephyr/Zephyr/Ride/Engine/EngineRide.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Events/EventCourseLayout.swift`, `app/Zephyr/Zephyr/Components/RideMinimap+Course.swift`, `app/Zephyr/Zephyr/Ride/FlatRideView.swift`
+- Mac: `ride-engine/crates/sim/src/group/` (event.rs, race.rs, results.rs, fence.rs, bottle.rs, rivals.rs), `ride-engine/crates/sim/src/race_watch.rs`
 - iPhone: `app/Zephyr/Zephyr/Ride/Events/TodayEventsCard.swift`, `app/Zephyr/Zephyr/Ride/Remote/CompanionEventCard.swift`

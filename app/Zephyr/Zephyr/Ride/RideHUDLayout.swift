@@ -28,7 +28,7 @@ struct RideAverages: Equatable {
 
     /// Power counts every second (coasting too, as a head unit's average does); heart rate and cadence skip a strap's
     /// or sensor's silence.
-    init(recorder: RideRecorder, ridden: Double) {
+    init(recorder: RideStreams, ridden: Double) {
         let seconds = recorder.seconds
         guard seconds > 0 else { return }
         func mean(_ values: [Double]) -> Int? {

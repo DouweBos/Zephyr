@@ -189,4 +189,59 @@ mod tests {
         assert!(g.taken.iter().all(|t| t.kind != MomentKind::Scenic));
         assert!(!g.consider(&m(MomentKind::Sprint, "Line", 2030, 0.0)), "the same line within a minute");
     }
+
+    #[test]
+    fn scenic_stills_are_few_and_spread_out() {
+        let mut g = GalleryPlanner::default();
+        assert!(g.consider(&m(MomentKind::Scenic, "Seven Mills", 100, 1000.0)));
+        assert!(!g.consider(&m(MomentKind::Scenic, "Lighthouse", 130, 4000.0)), "too soon after the last still");
+        assert!(!g.consider(&m(MomentKind::Scenic, "Lighthouse", 200, 2500.0)), "too close to the last scenic one");
+        assert!(g.consider(&m(MomentKind::Scenic, "Lighthouse", 200, 4000.0)));
+        assert!(g.consider(&m(MomentKind::Scenic, "Belfry", 400, 8000.0)));
+        assert!(!g.consider(&m(MomentKind::Scenic, "Fort", 800, 14000.0)), "three a ride");
+    }
+
+    #[test]
+    fn milestones_are_taken_once_and_never_twice_in_a_minute() {
+        let mut g = GalleryPlanner::default();
+        assert!(g.consider(&m(MomentKind::Summit, "Beacon Hill", 600, 0.0)));
+        assert!(!g.consider(&m(MomentKind::Summit, "Beacon Hill", 630, 0.0)));
+        assert!(g.consider(&m(MomentKind::Sprint, "Havenmouth Sprint", 631, 0.0)), "another moment straight after");
+        assert!(g.consider(&m(MomentKind::Summit, "Beacon Hill", 1800, 0.0)), "the next lap's");
+    }
+
+    #[test]
+    fn a_full_gallery_gives_up_scenes_then_shots_for_milestones() {
+        let mut g = GalleryPlanner::default();
+        g.consider(&m(MomentKind::Scenic, "Seven Mills", 10, 1000.0));
+        g.consider(&m(MomentKind::Manual, "Your shot", 20, 0.0));
+        for k in 0..6 {
+            g.consider(&m(MomentKind::Summit, &format!("Climb {k}"), 100 + k * 100, 0.0));
+        }
+        assert_eq!(g.taken.len(), MAX_STILLS);
+        assert!(g.consider(&m(MomentKind::Finish, "Harbour Crit", 2000, 0.0)));
+        assert!(g.taken.iter().all(|t| t.kind != MomentKind::Scenic));
+        assert!(g.consider(&m(MomentKind::LevelUp, "Level 12", 2001, 0.0)));
+        assert!(g.taken.iter().all(|t| t.kind != MomentKind::Manual));
+        assert!(!g.consider(&m(MomentKind::Badge, "Mill Run", 2002, 0.0)), "only milestones left");
+        assert!(!g.consider(&m(MomentKind::Manual, "Your shot", 2003, 0.0)));
+        assert_eq!(g.taken.len(), MAX_STILLS);
+    }
+
+    #[test]
+    fn shots_come_at_most_every_two_seconds() {
+        let mut g = GalleryPlanner::default();
+        assert!(g.consider(&m(MomentKind::Manual, "Your shot", 10, 0.0)));
+        assert!(!g.consider(&m(MomentKind::Manual, "Your shot", 11, 0.0)));
+        assert!(g.consider(&m(MomentKind::Manual, "Your shot 2", 12, 0.0)));
+    }
+
+    #[test]
+    fn scenic_landmarks_are_near_and_not_behind() {
+        let s = |name: &str, x: f64, y: f64| Scenic { name: name.into(), x, y };
+        let marks = [s("Seven Mills", 80.0, 10.0), s("Lighthouse", -60.0, 0.0), s("Fort", 400.0, 0.0)];
+        assert_eq!(scenic_landmark(0.0, 0.0, 0.0, &marks).map(|l| l.name.as_str()), Some("Seven Mills"));
+        assert_eq!(scenic_landmark(0.0, 0.0, std::f64::consts::PI, &marks).map(|l| l.name.as_str()), Some("Lighthouse"), "riding the other way");
+        assert!(scenic_landmark(200.0, 0.0, 0.0, &marks).is_none());
+    }
 }

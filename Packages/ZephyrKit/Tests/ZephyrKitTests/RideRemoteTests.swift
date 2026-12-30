@@ -175,19 +175,6 @@ struct RideRemoteTests {
     #expect(wrapped.segment.id == first.id)
     #expect(abs(wrapped.metres - (route.lengthM - last.startM - 1 + first.startM)) < 0.001)
   }
-
-  @Test func extendingAnIntervalHoldsItAMinuteLongerAndMovesTheRestBack() throws {
-    TestCatalog.load()
-    var player = WorkoutPlayer(template: try #require(WorkoutLibrary.template(id: "vo2-5x4")), ftp: 300)
-    player.skipInterval()
-    let index = try #require(player.currentIndex), total = player.totalSec
-    let left = player.timeLeftInInterval, nextStart = player.intervals[index + 1].startSec
-    player.extendInterval()
-    #expect(player.currentIndex == index)
-    #expect(player.timeLeftInInterval == left + WorkoutPlayer.extendSeconds)
-    #expect(player.intervals[index + 1].startSec == nextStart + WorkoutPlayer.extendSeconds)
-    #expect(player.totalSec == total + WorkoutPlayer.extendSeconds)
-  }
 }
 
 struct RideRemoteControllerTests {

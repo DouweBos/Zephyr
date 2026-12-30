@@ -1,12 +1,14 @@
 // Ride/ZephyrRideSession.swift
 // Zephyr
 //
-// One Zephyr Ride: moves the rider along a route or freely round the island from their power, tells the trainer the
-// road's gradient and surface or the workout's target (ERG), shakes the bike for the surface where the trainer can,
-// records, and saves an activity with the distance and climbing.
+// One Zephyr Ride as the app shows it. The ride engine runs it (`EngineRide`): physics, the bunch, drafting, the
+// workout, segments, the event, race watch, the trainer's commands and the recording. This view model hands it time,
+// the trainer link and the rider's controls, and shows what it says.
 
 import Foundation
+import RideEngineC
 import Observation
+import os
 import ZephyrKit
 
 /// How far the world a ride draws has got: Zephyr World starting, then building the tiles round the rider (flat: at once).
@@ -35,134 +37,109 @@ final class ZephyrRideSession {
     let ftp: Double
     private(set) var phase: Phase = .ready
     private(set) var isPaused = false
-    /// The ride waits for its world: the clock, the recording and the trainer start once it's in.
     private(set) var world: WorldLoad
-    /// Start was asked for while the world loaded: it starts the moment the world is in.
     private(set) var startsWhenReady = false
-    // The world reads these every frame; views refresh with the once-a-second readout, so the HUD doesn't re-render at 20 Hz.
-    /// Metres ridden since the start, laps included.
+    // The world reads these every frame; views refresh with the once-a-second status, so the HUD doesn't re-render at 20 Hz.
     @ObservationIgnored private(set) var distance: Double
-    @ObservationIgnored private(set) var speed = 0.0 // m/s
+    @ObservationIgnored private(set) var speed = 0.0
     @ObservationIgnored private(set) var climbed = 0.0
-    /// The riders round you, moved every tick; the world reads them every frame.
-    @ObservationIgnored var group: GroupRide
-    /// The rider list and your draft (its average over the last second), for the HUD once a second.
     var standings: [GroupStanding] = []
     private(set) var draft = 0.0
-    /// Riding with a pace partner: who, at what W/kg, and how far off they are, once a second.
+    private(set) var draftWatts = 0.0
     var partner: PacePartnerStatus?
-    /// Riding a steady session on a partner at its target (not a zone partner), who stays for the ride.
     @ObservationIgnored let partnerIsSessionTarget: Bool
+    private(set) var canChangePartner = true
+    private(set) var partnersOnOffer: [PacePartner] = []
     var player: WorkoutPlayer?
-    var recorder = RideRecorder()
+    /// The watts ridden so far in the workout's current interval.
+    var intervalAverage: Double?
+    /// The seconds ridden and their streams, copied from the engine's recording as it goes.
+    private(set) var seconds = 0
+    private(set) var recorder = RideStreams()
     private(set) var displayPower: Int?
-    private(set) var savedActivity: Activity?
-    /// Each second's power against the interval it was ridden in; how the workout went once it's saved.
-    var tracker = ComplianceTracker()
+    internal(set) var savedActivity: Activity?
     var compliance: WorkoutCompliance?
-    /// A fitness test's numbers from its part of the ride, and the FTP it points to, for the summary.
-    private(set) var testResults: [TestResult] = []
-    private(set) var suggestedFTP: Double?
+    internal(set) var testResults: [TestResult] = []
+    internal(set) var suggestedFTP: Double?
     private(set) var acceptedFTP = false
     @ObservationIgnored var onAcceptFTP: (Double) -> Void = { _ in }
-    /// A 20-minute test with heart rate measures threshold HR too, set with its FTP.
     @ObservationIgnored var onAcceptThresholdHR: (Int) -> Void = { _ in }
-    private var suggestedThresholdHR: Int?
-    /// You and the group timed over the route's segments; your records from earlier rides.
-    @ObservationIgnored var segments = SegmentTimer()
+    @ObservationIgnored var suggestedThresholdHR: Int?
     let history: SegmentHistory
-    /// Your pass under way and your last finished effort, refreshed once a second.
     var liveSegment: SegmentTimer.Live?
     var segmentResult: SegmentEffort?
-    @ObservationIgnored var resultShownAt = 0.0
-    /// How the trainer feels the road in SIM (difficulty, descents, steady climb, virtual shifting); never the world.
+    private(set) var efforts: [SegmentEffort] = []
     var feel: TrainerFeel
-    var gears = VirtualGears()
-    /// The cadence the gear is reckoned at, averaged so the trainer doesn't hunt.
-    @ObservationIgnored var gearCadence = CadenceAverage()
-    /// Each second the gear setting the trainer changed, for the saved ride and its FIT.
-    @ObservationIgnored var gearChanges: [GearChange] = []
+    private(set) var gear = VirtualGears.neutral
+    private(set) var shownGear: Int?
+    private(set) var canShift = false
+    private(set) var ridesTheRoad = true
+    private(set) var isErg = false
+    private(set) var isRidingWorkout = false
+    private(set) var lapCount = 1
     @ObservationIgnored var onFeelChange: (TrainerFeel) -> Void = { _ in }
-    /// A virtual gear changed, harder (true) or easier: a Zwift Play buzzes.
     @ObservationIgnored var onShift: (Bool) -> Void = { _ in }
     @ObservationIgnored let trainer: any TrainerControlling
-    /// The smart fan, following the ride's speed or heart rate as the rider chose.
     @ObservationIgnored var fan: FanStore?
-    @ObservationIgnored let physics: RidePhysics
     @ObservationIgnored let profile: AthleteProfile
-    @ObservationIgnored private let startDistance: Double
+    @ObservationIgnored let engine: EngineRide
     @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var lastSecond = Date.now
-    @ObservationIgnored private var director = TrainerDirector()
-    /// Easing the trainer between the road and a workout's target after the rider switched.
-    @ObservationIgnored var handover: TrainerHandover?
-    /// Seconds into the ride where a lap starts: a lap pressed, or a workout started or dropped.
-    @ObservationIgnored var lapMarks: [Int] = []
-    /// What the race round you is doing in a free ride, one calm line at a time.
-    @ObservationIgnored var announcer = RideAnnouncer()
+    @ObservationIgnored private var revision = -1
     var announcement: RideAnnouncement?
-    /// What the ride earns as it goes (a level, a badge), said through the announcer.
     @ObservationIgnored var progressWatch: RideProgressWatch?
-    @ObservationIgnored private var recent: [Double] = []
-    @ObservationIgnored private var draftSum = 0.0
-    @ObservationIgnored private var draftTicks = 0
     @ObservationIgnored var onFinish: (Activity) -> Void = { _ in }
     @ObservationIgnored var onStart: () -> Void = {}
     /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
     @ObservationIgnored var onCheckpoint: (RideCheckpoint?) -> Void = { _ in }
-    /// Restored from a checkpoint: the next start carries on its recording after the gap.
     @ObservationIgnored var resumes = false
-    /// The pace partner ridden with now, for the checkpoint.
     @ObservationIgnored var partnerChoice: PacePartner?
-    /// The world's hour, weather and sound; scenery only, never resistance or speed.
     let conditions: RideConditions
-    /// The event this ride is (its pen, field and results), and the planned session a race or group ride stands in for.
     let event: RideEvent?
     @ObservationIgnored var eventSession: PlannedSession?
-    /// Seconds left in the pen before the gun; nil outside one.
     var penSeconds: Double?
-    /// Your race position and the last sprint or KOM line's points, once a second.
     var racePosition: RacePosition?
     var lineBanner: LineResult?
-    @ObservationIgnored var lineShownAt = 0.0
-    @ObservationIgnored var lineShownKey: String?
-    @ObservationIgnored var eventLapsMarked = 0
-    /// When you crossed the event's line, on the ride's clock.
     var eventFinishedSec: Int?
-    /// Off the front of a group ride: the fence's countdown, once a second; and when you left the event for it.
+    var eventResult: EventResult?
     var fence: FenceStatus?
     var eventLeftSec: Int?
-    /// Dropped from a group ride: the gap to the group and the sticky bottle, once a second.
     var catchUp: CatchUpStatus?
-    /// The race's riders you picked as rivals.
     var rivalIDs: Set<Int> = []
-    /// Watching the rest of the race after your line, and what it shows, once a second; the ride as it stood at the line.
-    @ObservationIgnored var watch: RaceWatch?
+    private(set) var rivalPicks: RivalPicks?
+    private(set) var rivalDistances: [Double] = []
+    /// The bunch round you: who's drawn, their places on the road, how many ride and your category.
+    private(set) var riders: [RideStatus.Bot] = []
+    /// The pace partner's place among the riders drawn, dressed in their pace's kit.
+    @ObservationIgnored private(set) var partnerRider: (index: Int, pace: PacePartner.Pace)?
+    private(set) var packDistances: [Double] = []
+    /// An event's arches and pen along the route, for the minimap.
+    private(set) var course: EventCourseLayout?
+    private(set) var riderCount = 1
+    private(set) var category: RaceCategory?
     var watchStatus: RaceWatchStatus?
-    @ObservationIgnored var atFinish: RideCheckpoint?
-    @ObservationIgnored var watchSeconds = 0
-    /// The camera Zephyr World shows the ride through, kept for the next ride.
+    private(set) var isWatching = false
+    private(set) var canWatch = false
+    private(set) var watchedRiderID: Int?
+    @ObservationIgnored private(set) var scriptSecond = 0
     var camera = ZephyrPreferences.rideCamera()
-    /// The clean view: every panel and the controls hidden over the world; and when it last came on, for its hint.
     var isCleanView = false
     var cleanViewSince: Date?
-    /// The stills Zephyr World takes of the ride.
     let gallery = RideGallery()
-    /// Chimes due (an interval changing, a segment starting or finishing), taken by the ride's sound.
     @ObservationIgnored private(set) var cues: [SoundCue] = []
 
     static let tickRate = 20.0
-    static let checkpointSeconds = 10
     /// Ride seconds per real second: 1, unless sped up for testing (`-ZephyrRideSpeed`).
     @ObservationIgnored var timeScale = 1
+    private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "ZephyrRide")
 
     init(route: Route, freeRide: FreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
          world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
-         event: RideEvent? = nil, feel: TrainerFeel = .standard) {
+         event: RideEvent? = nil, feel: TrainerFeel = .standard, restore: String? = nil) {
         let template = template.map { profile.asRidden($0) }
-        self.route = freeRide?.route ?? route
+        let road = freeRide?.route ?? route
+        self.route = road
         self.feel = feel
         self.freeRide = freeRide
         self.workout = workout
@@ -174,23 +151,20 @@ final class ZephyrRideSession {
         self.history = history
         self.world = world
         self.conditions = conditions ?? RideConditions()
+        self.event = event
         partnerIsSessionTarget = partner?.isWorkoutTarget == true
         partnerChoice = partner
-        physics = RidePhysics(riderKg: profile.weightKg)
-        startDistance = startM ?? workout?.startM ?? 0
-        distance = startDistance
-        let road = freeRide?.route ?? route
-        self.event = event
-        let kg = profile.weightKg, from = startDistance
-        group = event.map { GroupRide(event: $0, route: road, yourKg: kg, yourFTP: ftp, at: from, seed: Self.seed(for: $0.id, on: day)) }
-            ?? GroupRide(seed: Self.seed(for: road.id, on: day), yourKg: profile.weightKg, yourFTP: ftp, at: startDistance,
-                         isLoop: road.isLoop, partner: partner)
-        // On a pace partner the workout is ridden on their wheel over the road (SIM), not held in ERG.
-        group.ridesYourWorkout = template != nil && partner == nil
-        standings = group.standings()
-        self.partner = group.partnerStatus
-        player = template.map { WorkoutPlayer(template: $0, ftp: ftp, variant: .indoor) }
-        if partner != nil { player?.toggleErg() }
+        distance = startM ?? workout?.startM ?? 0
+        let setup = Self.setup(route: road, startM: distance, ftp: ftp, profile: profile, template: template, session: session,
+                               partner: partner, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore)
+        guard let engine = EngineRide(setup: setup) ?? EngineRide(setup: Self.setup(route: road, startM: distance, ftp: ftp,
+                                                                                     profile: profile, day: day)) else {
+            fatalError("The ride engine refused a plain ride: \(EngineRide.lastError)")
+        }
+        self.engine = engine
+        if restore != nil { resumes = true }
+        sync()
+        startTicking()
     }
 
     var metrics: TrainerMetrics { trainer.metrics }
@@ -198,33 +172,32 @@ final class ZephyrRideSession {
         if case .connected = trainer.state { return true }
         return false
     }
+    @ObservationIgnored private(set) var startDistance = 0.0
     var ridden: Double { distance - startDistance }
     var lap: Int { route.isLoop ? Int(distance / route.lengthM) - Int(startDistance / route.lengthM) + 1 : 1 }
-    /// The next junction and how far off it is, when riding free.
     var junctionAhead: (name: String, metres: Double)? {
         guard let freeRide, let junction = freeRide.nextJunction() else { return nil }
         return (junction.name, freeRide.metresToJunction(from: distance))
     }
     var grade: Double { route.smoothedGrade(at: distance) }
-    /// The stretch of road under the rider: its surface and, for a named sector, its name.
     var stretch: SurfaceStretch? { route.stretch(at: distance) }
     var surface: RoadSurface { stretch?.surface ?? .asphalt }
     var upcomingClimb: Climb? { route.climb(near: distance) }
-    /// The kilometre of a climb under way, as the boards beside the road read it.
     var climbKilometre: ClimbKilometre? { route.climbKilometre(at: distance) }
     var title: String { template?.name ?? route.name }
-    /// The rider has ERG on (it may still let go for an all-out step or a collapsing cadence); off, the trainer rides the road.
-    var isErg: Bool { player.map { !$0.isErgPaused && !$0.isPaused } ?? false }
-
     var isWorldReady: Bool { world == .ready }
-    /// Ending asks first once the ride is long enough to save (a minute): a stray click shouldn't end an hour's ride.
-    var endNeedsConfirmation: Bool { phase == .riding && recorder.seconds >= 60 }
-    /// The hour and weather, with the Ventoux's summit wind: seen and heard only, as the trainer never gets wind.
+    var endNeedsConfirmation: Bool { phase == .riding && seconds >= 60 }
     var atmosphere: Atmosphere {
         var atmosphere = conditions.atmosphere
         let here = route.position(at: distance)
         atmosphere.weather.windSpeed += SummitWind.extra(x: here.x, y: here.y, elevationM: here.elevationM)
         return atmosphere
+    }
+
+    /// A rider round you by name, drawn or in the standings, for ride scripts.
+    func riderID(named name: String) -> Int? {
+        riders.first { $0.name.localizedCaseInsensitiveContains(name) }?.id
+            ?? standings.first { !$0.isYou && $0.name.localizedCaseInsensitiveContains(name) }?.id
     }
 
     func cue(_ cue: SoundCue) {
@@ -236,123 +209,63 @@ final class ZephyrRideSession {
         return cues
     }
 
-    /// The world's progress; once it's in, a start asked for while it loaded goes ahead.
+    /// The world's progress; once it's in, the engine lets a start asked for while it loaded go ahead.
     func worldLoading(_ load: WorldLoad) {
         guard load != world else { return }
         world = load
-        guard load == .ready, startsWhenReady else { return }
-        startsWhenReady = false
-        start()
+        if load == .ready { command(["do": "worldLoaded"]) }
     }
 
-    /// Once the world is in, turning the pedals starts the ride, as setting off on the road does.
-    func noticePedalling() {
-        guard phase == .ready, isWorldReady, (metrics.power ?? 0) > 0 || (metrics.cadence ?? 0) > 0 else { return }
-        start()
-    }
+    /// The engine starts the ride at the first pedal stroke once the world is in; kept for the controls' Start.
+    func noticePedalling() {}
 
     func start() {
-        // An event goes at the gun, not at the first pedal stroke.
-        guard phase == .ready, (penSeconds ?? 0) <= 0 else { return }
-        guard isWorldReady else {
-            startsWhenReady = true
-            return
-        }
-        if resumes { recorder.resume(at: .now) } else { recorder = RideRecorder(startDate: .now) }
-        resumes = false
-        phase = .riding
-        onStart()
-        lastSecond = .now
-        pushTrainer()
-        let speed = timeScale, dt = 1 / Self.tickRate
+        command(["do": "start"])
+        startsWhenReady = phase == .ready && !isWorldReady
+    }
+
+    /// 20 Hz on the main actor, from the moment the ride exists: the engine waits for the world and the gun itself.
+    private func startTicking() {
+        let dt = 1 / Self.tickRate
         ticker = Task { [weak self] in
-            var clock = Date.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(Int(1000 / Self.tickRate)))
-                guard speed > 1 else {
-                    self?.tick(dt: dt)
-                    continue
-                }
-                // Sped up for testing: several ticks per wake on a clock of their own, so the ride's seconds keep pace.
-                for _ in 0..<speed {
-                    clock += dt
-                    self?.tick(dt: dt, now: clock)
-                }
+                guard let self else { return }
+                self.tick(dt: dt * Double(self.timeScale))
             }
         }
     }
 
-    /// Physics every tick; the workout, recording and trainer once a second.
-    func tick(dt: Double, now: Date = .now) {
-        guard phase == .riding, !isPaused else { return }
-        let before = route.elevation(at: distance), power = metrics.power ?? 0
-        conditions.step(dt: dt)
-        // The surface under the wheels sets the rolling resistance and the vibration loss.
-        var physics = physics
-        physics.roll(on: surface)
-        group.step(route: route, distance: distance, speed: speed, power: power, dt: dt)
-        // The sticky bottle moves you, never your power or the trainer.
-        speed = group.towed(physics.advance(speed: speed, power: power, grade: grade, draft: group.you.draft, dt: dt))
-        draftSum += group.you.draft
-        draftTicks += 1
-        distance += speed * dt
+    /// The engine `dt` ride seconds on with the trainer's readings; then the trainer told, and the ride shown.
+    func tick(dt: Double) {
+        guard phase != .finished else { return }
+        // The hour and weather move only while riding, as the ride's clock does.
+        if phase == .riding, !isPaused { conditions.step(dt: dt) }
+        engine.advance(dt: dt, link: trainer.link, trainerNow: trainer.linkNow, unix: Date.now.timeIntervalSince1970)
+        trainer.linkAdvanced()
         growRoad()
-        // Past the line while watching, nothing more is yours to time.
-        if watch == nil { timeSegments(power: power, dt: dt) }
-        climbed += max(0, route.elevation(at: distance) - before)
-        // A hair under a second, so a sped-up clock's rounding never stretches a ride second to 21 ticks.
-        guard now.timeIntervalSince(lastSecond) >= 0.999 else { return }
-        lastSecond = now
-        second()
+        sync()
     }
 
-    func second() {
-        if watch != nil { return watchSecond() }
-        recorder.record(metrics)
-        recorder.record(distanceM: ridden, altitudeM: route.elevation(at: distance))
-        recordGear()
-        recent = (recent + [metrics.power ?? 0]).suffix(3)
-        displayPower = Int((recent.reduce(0, +) / Double(recent.count)).rounded())
-        draft = draftTicks > 0 ? draftSum / Double(draftTicks) : group.you.draft
-        draftSum = 0
-        draftTicks = 0
-        standings = group.standings()
-        partner = group.partnerStatus
-        refreshSegments()
-        refreshEvent()
-        watchGallery()
-        announce()
-        // A finished workout rides on as a free ride on the road until the rider ends it, as after a cool-down outside.
-        if var player, !player.isFinished {
-            tracker.record(power: metrics.power, interval: player.current, target: player.askedWatts)
-            player.observe(power: metrics.power, cadence: metrics.cadence)
-            let interval = player.currentIndex
-            player.advance()
-            if player.currentIndex != interval { cue(.intervalChange) }
-            if player.isFinished { workoutPart?.endSec = recorder.seconds }
-            self.player = player
+    /// Reads the engine: the frame's numbers always, the status when it changed, then what happened.
+    func sync() {
+        let n = engine.numbers
+        distance = n.distance
+        speed = n.speed
+        climbed = n.climbed
+        scriptSecond = Int(n.script_second)
+        if Int(n.revision) != revision {
+            revision = Int(n.revision)
+            if let status = engine.status() { apply(status, numbers: n) }
         }
-        handover?.step()
-        if handover?.isDone == true { handover = nil }
-        gearCadence.add(metrics.cadence)
-        pushTrainer()
-        driveFan()
-        if recorder.seconds >= 60, recorder.seconds % Self.checkpointSeconds == 0 { onCheckpoint(checkpoint()) }
+        handle(engine.takeEvents())
     }
 
-    /// Puts back what a checkpoint recorded; the rest (the workout, laps, the event) follows in `restore(_:)`.
-    func restoreRecording(_ checkpoint: RideCheckpoint) {
-        recorder = checkpoint.recorder
-        distance = checkpoint.distance
-        climbed = checkpoint.climbed
-        resumes = true
-    }
-
-    /// Saves a checkpointed ride as it stood, without riding on.
-    func saveAsRidden() {
-        guard phase == .ready, resumes else { return }
-        phase = .riding
-        finish()
+    private func growRoad() {
+        guard var ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
+        freeRide = ride
+        route = ride.route
+        command(["do": "route", "route": ride.route.engineJSON])
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.
@@ -363,91 +276,20 @@ final class ZephyrRideSession {
 
     var nextTurn: Turn? { freeRide?.turn }
 
-    private func growRoad() {
-        guard var ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
-        freeRide = ride
-        route = ride.route
-    }
-
     func togglePause() {
-        guard phase == .riding, watch == nil else { return }
-        isPaused.toggle()
-        player?.togglePause()
-        if isPaused { speed = 0 }
-        pushTrainer()
+        guard phase == .riding, !isWatching else { return }
+        command(["do": "pause"])
         driveFan()
     }
 
-    func toggleErg() {
-        handOver()
-        player?.toggleErg()
-        pushTrainer()
-    }
-
-    /// The rider switched between the road and a target: the trainer eases across from the power they're riding.
-    func handOver() {
-        guard phase == .riding else { return }
-        handover = TrainerHandover(fromWatts: Double(displayPower ?? Int(metrics.power ?? 0)))
-    }
-
-    func adjustIntensity(up: Bool) {
-        player?.adjustIntensity(by: up ? 0.05 : -0.05)
-        pushTrainer()
-    }
-
-    func skipInterval() {
-        player?.skipInterval()
-        pushTrainer()
-    }
-
-    /// The interval under way a minute longer; the rest of the workout moves back.
-    func extendInterval() {
-        player?.extendInterval()
-        pushTrainer()
-    }
-
-    func finish() {
-        guard phase == .riding else { return }
-        ticker?.cancel()
-        release()
-        setCleanView(false)
-        phase = .finished
-        onCheckpoint(nil)
-        guard recorder.seconds >= 60 else { return }
-        var activity = recorder.activity(name: event?.name ?? workoutPart?.template.name ?? route.name,
-                                         sessionID: plannedSession?.id ?? eventSession?.id, ftp: ftp, profile: profile)
-        activity.eventResult = eventResult()
-        // Watched on from the line, the activity is the ride to it.
-        activity.distanceM = watch != nil ? atFinish.map { $0.distance - $0.startM } ?? ridden : ridden
-        activity.elevationM = watch != nil ? atFinish?.climbed ?? climbed : climbed
-        if freeRide == nil { activity.routeID = route.id }
-        activity.workoutID = workoutPart?.template.id
-        activity.laps = lapMarks.isEmpty ? [] : recorder.laps(at: lapMarks)
-        if !segments.efforts.isEmpty { activity.segmentEfforts = segments.efforts }
-        if !gearChanges.isEmpty { activity.gearChanges = gearChanges }
-        // A stand-in left at the fence is judged on the event part; the free ride after it counts toward fitness.
-        if let left = eventLeftSec, eventSession != nil, workoutPart == nil {
-            activity.sessionTSS = recorder.load(over: 0..<left, ftp: ftp, profile: profile)
-        }
-        if let part = workoutPart {
-            let span = part.startSec..<(part.endSec ?? recorder.seconds)
-            // Free riding round the workout counts toward fitness; the plan judges the session on the workout alone.
-            if span != 0..<recorder.seconds { activity.sessionTSS = recorder.load(over: span, ftp: ftp, profile: profile) }
-            let power = recorder.power[span.clamped(to: 0..<recorder.power.count)]
-            if let test = part.template.test {
-                let heart = Array(recorder.heartRate[span.clamped(to: 0..<recorder.heartRate.count)])
-                testResults = test.results(from: Array(power), weightKg: profile.weightKg, heartRate: heart)
-                suggestedFTP = test.ftp(from: Array(power))
-                suggestedThresholdHR = test.thresholdHeartRate(power: Array(power), heartRate: heart)
-            }
-            compliance = tracker.compliance(actualTSS: activity.sessionTSS ?? activity.tss,
-                                            plannedTSS: part.session?.plannedTSS ?? part.template.tss(for: .indoor),
-                                            timeInZone: TrainingSummary.timeInZones(power: power, ftp: ftp))
-            if part.session != nil { activity.compliance = compliance }
-        }
-        savedActivity = activity
-        onFinish(activity)
-    }
+    func toggleErg() { command(["do": "erg"]) }
+    func handOver() { command(["do": "handOver"]) }
+    func adjustIntensity(up: Bool) { command(["do": "intensity", "up": up]) }
+    func skipInterval() { command(["do": "skip"]) }
+    func extendInterval() { command(["do": "extend"]) }
+    func finish() { command(["do": "finish"]) }
+    func discard() { command(["do": "discard"]) }
+    func saveAsRidden() { command(["do": "saveAsRidden"]) }
 
     func acceptSuggestedFTP() {
         guard let suggestedFTP, !acceptedFTP else { return }
@@ -456,45 +298,103 @@ final class ZephyrRideSession {
         suggestedThresholdHR.map(onAcceptThresholdHR)
     }
 
-    func discard() {
+    /// One control into the engine, the ride shown again at once.
+    func command(_ command: [String: Any]) {
+        if !engine.command(command) {
+            Self.log.error("The ride engine refused \(command, privacy: .public): \(EngineRide.lastError, privacy: .public)")
+        }
+        engine.advance(dt: 0, link: trainer.link, trainerNow: trainer.linkNow, unix: Date.now.timeIntervalSince1970)
+        trainer.linkAdvanced()
+        sync()
+    }
+
+    /// Stops the ticker once the ride is over and its summary is in.
+    func stopTicking() {
         ticker?.cancel()
-        release()
-        phase = .finished
-        onCheckpoint(nil)
     }
 
-    private func release() {
-        apply(director.commands(for: .released, feel: .off))
-        fan?.rideEnded()
+    /// The recording since the last second the app has, for the HUD's graph and averages.
+    func refreshStreams() {
+        guard seconds > recorder.seconds, let more = engine.recording(from: recorder.seconds) else { return }
+        recorder.append(more)
     }
 
-    /// ERG holds the workout's target and never hears the road; off ERG, on an all-out step or with the cadence
-    /// collapsed the trainer rides the road (gradient, surface and draft). The road feel plays either way.
-    func pushTrainer() {
-        if watch != nil { return apply(director.commands(for: Self.watchingResistance, feel: .off)) }
-        let road = TrainerDirector.Road(grade: feel.roadGrade(on: route, at: distance), crr: surface.crr, draft: draft, feel: feel,
-                                        gear: gears.gear, cadence: gearCadence.value ?? metrics.cadence, massKg: physics.massKg)
-        let wanted = TrainerDirector.control(player: player, road: road, paused: isPaused)
-        let control = handover?.shape(wanted) ?? wanted
-        trainer.pausePowerMatch(player?.pausesPowerMatch ?? false)
-        apply(director.commands(for: control, feel: isPaused ? .off : feel.roadFeel(on: surface, speed: speed)))
-    }
-
-    func apply(_ commands: [TrainerCommand]) {
-        for command in commands {
-            switch command {
-            case .targetPower(let watts): trainer.setTargetPower(watts)
-            case .simulation(let grade, let crr): trainer.setSimulation(grade: grade, crr: crr)
-            case .draft(let share): trainer.setDraft(share)
-            case .roadFeel(let feel): trainer.setRoadFeel(feel)
+    /// The phase, workout and bunch as the engine's status says.
+    private func apply(_ s: RideStatus, numbers n: RideSessionNumbers) {
+        phase = s.phase == "riding" ? .riding : s.phase == "finished" ? .finished : .ready
+        if phase != .ready { startsWhenReady = false }
+        isPaused = s.isPaused
+        penSeconds = s.penSeconds
+        seconds = Int(n.seconds)
+        startDistance = s.startDistance
+        draft = n.draft
+        draftWatts = s.draftWatts
+        displayPower = n.display_power.isNaN ? nil : Int(n.display_power)
+        standings = s.standings
+        partner = s.partner
+        canChangePartner = s.canChangePartner
+        player = s.player
+        intervalAverage = s.intervalAverage
+        isRidingWorkout = s.isRidingWorkout
+        isErg = s.isErg
+        if s.feel != feel { feel = s.feel }
+        gear = s.gear
+        shownGear = s.shownGear
+        canShift = s.canShift
+        ridesTheRoad = s.ridesTheRoad
+        lapCount = s.lapCount
+        if let end = s.workoutPart?.endSec, workoutPart?.endSec != end { workoutPart?.endSec = end }
+        liveSegment = s.liveSegment.flatMap { live in
+            route.segments.first { $0.segment.id == live.segment.id }.map {
+                SegmentTimer.Live(segment: $0.segment, elapsed: live.elapsed, metresToGo: live.metresToGo, fraction: live.fraction,
+                                  field: live.field)
             }
         }
+        segmentResult = s.segmentResult
+        efforts = s.efforts
+        let said = s.announcement.flatMap { a in
+            RideAnnouncement.Kind(rawValue: a.kind).map { RideAnnouncement(kind: $0, message: a.message, level: a.level, unlock: a.unlock) }
+        }
+        if said != announcement { announcement = said }
+        racePosition = s.racePosition
+        lineBanner = s.lineBanner
+        fence = s.fence
+        catchUp = s.catchUp
+        eventFinishedSec = s.eventFinishedSec
+        eventResult = s.eventResult
+        eventLeftSec = s.eventLeftSec
+        rivalIDs = Set(s.rivalIDs)
+        rivalPicks = s.rivalPicks
+        rivalDistances = s.rivalDistances
+        riders = s.riders
+        partnerRider = s.partnerRider.map { ($0.index, $0.pace) }
+        packDistances = s.packDistances
+        if s.course != course { course = s.course }
+        riderCount = s.riderCount
+        category = s.category
+        canWatch = s.canWatch
+        isWatching = s.isWatching
+        watchedRiderID = s.watchedRiderID
+        watchStatus = s.watchStatus
+        partnersOnOffer = s.partners
+        if phase == .riding, Int(n.seconds) != recorder.seconds { refreshStreams() }
+        if phase == .riding { everySecond() }
     }
 
-    /// A route's group is the same all day and changes from one day to the next (FNV-1a of its id and the day; Swift's
-    /// own hashes change per launch).
-    static func seed(for id: String, on day: Date) -> UInt64 {
-        let days = Int(day.timeIntervalSinceReferenceDate / 86400)
-        return "\(id)|\(days)".utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
+    /// Once a status, while riding: what only the app does (the fan, the rider's progress lines).
+    private func everySecond() {
+        driveFan()
+        guard var watch = progressWatch else { return }
+        let lines = watch.update(seconds: seconds, riddenM: ridden, climbedM: climbed, segmentIDs: efforts.map(\.segmentID))
+        progressWatch = watch
+        for line in lines { post(line) }
+    }
+
+    /// A line from outside the race (a new level, a badge), queued by the engine's announcer so lines never stack.
+    func post(_ line: RideAnnouncement) {
+        var said: [String: Any] = ["kind": line.kind.rawValue, "message": line.message]
+        if let level = line.level { said["level"] = level }
+        if let unlock = line.unlock { said["unlock"] = unlock }
+        command(["do": "post", "announcement": said])
     }
 }

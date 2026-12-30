@@ -27,12 +27,13 @@ ZEPHYR_POSTHOG_HOST = https:$(SLASH)$(SLASH)eu.i.posthog.com
 ZEPHYR_IOS_DEBUG_ENTITLEMENTS = Config/Zephyr-iOS-Dev.entitlements
 ZEPHYR_MAC_ENTITLEMENTS = Config/Zephyr-macOS.entitlements
 
-// The Rust ride engine (ride-engine/) the Mac renders the ride with: built by the "Build Ride Engine" phase into
-// RIDE_ENGINE_LIB_DIR, imported as RideEngineC (its module map links libride_ffi).
-RIDE_ENGINE_LIB_DIR = $(PROJECT_TEMP_DIR)/RideEngine
+// The Rust ride engine (ride-engine/) that runs the ride and the trainer link on both platforms and renders the Mac's
+// ride and both Garages: built by the "Build Ride Engine" phase into RIDE_ENGINE_LIB_DIR for the platform being built,
+// imported as RideEngineC (its module map links libride_ffi).
+RIDE_ENGINE_LIB_DIR = $(PROJECT_TEMP_DIR)/RideEngine-$(PLATFORM_NAME)
 SWIFT_INCLUDE_PATHS = $(inherited) $(SRCROOT)/../../ride-engine/apple/include
-LIBRARY_SEARCH_PATHS[sdk=macosx*] = $(inherited) $(RIDE_ENGINE_LIB_DIR)
-OTHER_LDFLAGS[sdk=macosx*] = $(inherited) -framework Metal -framework QuartzCore
+LIBRARY_SEARCH_PATHS = $(inherited) $(RIDE_ENGINE_LIB_DIR)
+OTHER_LDFLAGS = $(inherited) -framework Metal -framework QuartzCore
 
 // A gitignored `Zephyr.local.xcconfig` beside this file wins, included last so
 // its values override the defaults above.

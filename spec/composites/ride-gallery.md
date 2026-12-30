@@ -39,13 +39,13 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given a ride, when moments pass, then at most 8 stills are kept: milestones (tops, sprints, finishes, levels, badges) each once and never two of a kind within a minute, at most 3 landmarks at least 45 s and 2 km apart, the rider's shots at most one every 2 s, milestones and shots taking the place of landmarks when it's full. test `RideGalleryTests.swift#aFullGalleryGivesUpScenesForMilestonesAndShots`, test `RideGalleryTests.swift#milestonesAreTakenOnceAndNeverTwiceInAMinute`, test `RideGalleryTests.swift#scenicStillsAreFewAndSpreadOut`, test `RideGalleryTests.swift#shotsComeAtMostEveryTwoSeconds`
-- [Mac] Given a landmark, when it is within about 110 m ahead of the rider, then it's a moment for a still; landmarks behind or far off aren't. test `RideGalleryTests.swift#scenicLandmarksAreNearAndNotBehind`
+- [Mac] Given a ride, when moments pass, then at most 8 stills are kept: milestones (tops, sprints, finishes, levels, badges) each once and never two of a kind within a minute, at most 3 landmarks at least 45 s and 2 km apart, the rider's shots at most one every 2 s, milestones and shots taking the place of landmarks when it's full. test `gallery.rs#a_full_gallery_gives_up_scenes_then_shots_for_milestones`, test `gallery.rs#milestones_are_taken_once_and_never_twice_in_a_minute`, test `gallery.rs#scenic_stills_are_few_and_spread_out`, test `gallery.rs#shots_come_at_most_every_two_seconds`
+- [Mac] Given a landmark, when it is within about 110 m ahead of the rider, then it's a moment for a still; landmarks behind or far off aren't. test `gallery.rs#scenic_landmarks_are_near_and_not_behind`
 - [Mac] Given a still asked for, when the engine writes it, then it joins the gallery with its thumbnails; one that gave way to a later moment while it was drawn is deleted. test `RideGalleryStoreTests.swift#aStillThatGaveWayWhileDrawnIsDeleted`
 - [Mac] Given a saved ride, when it's kept, then its stills stay in a folder with a manifest naming its activity, found again by the activity, and only the newest 100 rides' galleries are kept. test `RideGalleryStoreTests.swift#aSavedRidesGalleryIsFoundByItsActivity`, test `RideGalleryStoreTests.swift#onlyTheNewestGalleriesAreKept`
 - [Mac] Given a still asked for, when the ride engine draws it, then it renders the still camera offscreen at the gallery's size (through the rider's eye or not) and writes the JPEG to the still's file, telling the gallery whether it was written. no coverage: needs the engine on a GPU; checked with `-ZephyrRideScript "20 snap" -ZephyrGalleryFolder <dir>`
 - [Mac] Given stills, when the ride's summary shows, then the gallery strip shows them. preview `Ride gallery strip`
-- [Mac] Given the camera's frame, when a still is framed, then it's over the ground and clear of the hillside. no coverage: the camera rig's lift is proved for the ride's cameras (`RideCameraTests.swift#noCameraGoesUnderTheGroundOrBehindAHill`); stills share it (observed)
+- [Mac] Given the camera's frame, when a still is framed, then it's over the ground and clear of the hillside. no coverage: the camera rig's lift is proved for the ride's cameras (`camera_tests.rs#no_camera_goes_under_the_ground_or_behind_a_hill`, test `tests.rs#every_camera_keeps_over_the_ground_it_knows`); stills share it (observed)
 - [iPhone] Given stills on the Mac, when the ride's summary reaches the companion, then it shows their thumbnails, within the stream's size limit. test `RideGalleryTests.swift#thumbnailsCrossToThePhoneWithinTheStreamsLimit`, preview `Companion gallery`
 - Stills are kept on the Mac in Application Support, beside the activity; they don't sync or upload to Strava.
 - [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. test `RideGalleryStoreTests.swift#progressShowsTheNewestSavedRidesStills`, preview `Progress gallery` (confirmed by Douwe, 2026-12-29)
@@ -88,6 +88,6 @@ None.
 ## Implementations
 
 - Mac: `app/Zephyr/Zephyr/Ride/RideGallery.swift`, `app/Zephyr/Zephyr/Ride/RideGalleryStore.swift`, `app/Zephyr/Zephyr/Ride/ZephyrRideSession+Gallery.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/World/RideCameraRig+Stills.swift`, `app/Zephyr/Zephyr/Components/RideGalleryViews.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
+- Mac: `ride-engine/crates/ride_core/src/live/host/gallery.rs`, `app/Zephyr/Zephyr/Components/RideGalleryViews.swift`, `app/Zephyr/Zephyr/Components/ProgressGalleryCard.swift`
 - Mac: `ride-engine/crates/ride_core/src/still.rs`
 - Shared: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RideGallery.swift`

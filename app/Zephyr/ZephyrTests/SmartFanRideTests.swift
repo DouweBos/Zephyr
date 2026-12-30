@@ -17,7 +17,7 @@ struct SmartFanRideTests {
             trainer.step()
             for _ in 0..<10 {
                 clock = clock.addingTimeInterval(0.1)
-                ride.tick(dt: 0.1, now: clock)
+                ride.tick(dt: 0.1)
             }
         }
     }
@@ -42,7 +42,7 @@ struct SmartFanRideTests {
         try riding(app, seconds: 40, clock: &clock)
         let riding = try #require(fan.percent)
         let expected = FanSettings.standard.percent(speedKph: ride.speed * 3.6)
-        #expect(riding > 0 && abs(riding - expected) <= FanDirector.deadbandPercent, "\(riding)% at \(ride.speed * 3.6) km/h")
+        #expect(riding > 0 && abs(riding - expected) <= 5, "\(riding)% at \(ride.speed * 3.6) km/h")
         #expect(fan.history.count < 15, "smoothed: \(fan.history)")
         ride.togglePause()
         #expect(fan.percent == FanSettings.standard.pausePercent)
@@ -108,15 +108,15 @@ struct SmartFanRideTests {
         ]
         for (index, step) in steps.enumerated() {
             step.2()
-            lines.append(String(format: "%4d s  -- %@", ride.recorder.seconds, step.1))
+            lines.append(String(format: "%4d s  -- %@", ride.seconds, step.1))
             let until = index + 1 < steps.count ? steps[index + 1].0 : step.0
             repeat {
                 for percent in fan.history.dropFirst(seen) {
-                    lines.append(String(format: "%4d s  fan %@  (%.1f km/h, %d bpm)", ride.recorder.seconds,
+                    lines.append(String(format: "%4d s  fan %@  (%.1f km/h, %d bpm)", ride.seconds,
                                         percent > 0 ? "\(percent)%" : "off", ride.speed * 3.6, Int(trainer.metrics.heartRate ?? 0)))
                 }
                 seen = fan.history.count
-                guard ride.phase == .riding, !ride.isPaused, ride.recorder.seconds < until else { break }
+                guard ride.phase == .riding, !ride.isPaused, ride.seconds < until else { break }
                 try riding(app, seconds: 1, clock: &clock)
             } while true
         }

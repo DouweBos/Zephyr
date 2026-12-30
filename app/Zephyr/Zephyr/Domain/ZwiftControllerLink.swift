@@ -93,7 +93,7 @@ final class ZwiftControllerLink: NSObject {
             controlPoints[id] = pendingControlPoints[id]
             return
         }
-        guard case .buttons(let held) = ZwiftController.parse(data) else { return }
+        guard let held = ZwiftController.held(data) else { return }
         var state = presses[id, default: ButtonPresses()]
         let down = state.update(held: held)
         presses[id] = state

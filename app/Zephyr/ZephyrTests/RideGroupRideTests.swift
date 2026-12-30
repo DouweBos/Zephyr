@@ -13,7 +13,7 @@ struct RideGroupRideTests {
         trainer.simulate(power: watts)
         for _ in 0..<(seconds * 20) {
             clock = clock.addingTimeInterval(0.05)
-            ride.tick(dt: 0.05, now: clock)
+            ride.tick(dt: 0.05)
         }
     }
 

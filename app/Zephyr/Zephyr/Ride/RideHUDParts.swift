@@ -97,7 +97,7 @@ struct RideWorkoutSection: View {
                 .rideSurface(in: Capsule())
         } else if let player = ride.player, let template = ride.template {
             RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
-                            intervalAverage: player.currentIndex.flatMap { ride.tracker.averageWatts(in: $0) })
+                            intervalAverage: ride.intervalAverage)
         }
     }
 }

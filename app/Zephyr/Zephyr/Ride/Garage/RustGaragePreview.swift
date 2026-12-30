@@ -1,14 +1,10 @@
 // Ride/Garage/RustGaragePreview.swift
 // Zephyr
 //
-// The Garage's stage on the Mac, drawn by the Rust ride engine: the rider standing on Polder Loop in their look, the
+// The Garage's stage on the Mac and iPhone, drawn by the Rust ride engine: the rider standing on Polder Loop in their look, the
 // camera circling them slowly as a turntable would, dragged round by the rider. A new look re-dresses them in place.
 
-#if os(macOS)
-import AppKit
 import QuartzCore
-import RealityKit
-import simd
 import SwiftUI
 import ZephyrKit
 
@@ -51,29 +47,35 @@ struct RustGaragePreview: View {
 final class GarageDriver: NSObject {
     @ObservationIgnored let world = RustWorld()
     private(set) var isDrawing = false
-    @ObservationIgnored private var scene: WorldScene
+    @ObservationIgnored private var look: RiderLook
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval?
     /// Radians the camera has circled from its three-quarter start.
     @ObservationIgnored private var angle: Float = 0
     @ObservationIgnored private let route = RouteLibrary.route(id: GarageDriver.routeID)
+        .flatMap { try? JSONSerialization.data(withJSONObject: $0.engineJSON) }
+        .map { String(decoding: $0, as: UTF8.self) }
 
     /// A quiet stretch of the polder by the water, as the Garage's recordings use.
     static let routeID = "polder-loop"
     static let distance = 3000.0
-    /// The camera's distance from the rider and height over the road, as the RealityKit stage frames them.
+    /// The camera's distance from the rider and height over the road, as the stage always framed them.
     static let orbitRadius: Float = 4.5
     static let orbitHeight: Float = 1.45
     static let aimHeight: Float = 0.75
 
     init(look: RiderLook) {
-        scene = WorldScene(look: look)
+        self.look = look
     }
 
     func start(islands: [Data]) {
         world.start(islands: islands)
         isDrawing = world.phase == .engine
+        #if os(macOS)
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
+        #else
+        let link: CADisplayLink? = CADisplayLink(target: self, selector: #selector(frame(_:)))
+        #endif
         link?.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -85,8 +87,7 @@ final class GarageDriver: NSObject {
     }
 
     func dress(_ look: RiderLook) {
-        scene = WorldScene(look: look)
-        world.redress()
+        self.look = look
     }
 
     func turn(by radians: Float) {
@@ -98,24 +99,9 @@ final class GarageDriver: NSObject {
         let dt = Float(min(0.1, last.map { link.timestamp - $0 } ?? 1 / 60))
         last = link.timestamp
         angle += dt * 0.3
-        scene.update(route: route, distance: Self.distance, cadence: 0, speed: 0, dt: dt)
-        let here = route.position(at: Self.distance)
-        let rider = scene.avatar.root.position(relativeTo: nil)
-        let forward = SIMD3(Float(cos(here.heading)), 0, Float(-sin(here.heading)))
-        let right = SIMD3(Float(sin(here.heading)), 0, Float(cos(here.heading)))
+        world.dress(RiderKits.you(look: look))
         // Starts at the front three-quarter, as the stage's camera did.
-        let around = angle + 0.7
-        let eye = rider + (forward * cos(around) + right * sin(around)) * Self.orbitRadius + [0, Self.orbitHeight, 0]
-        scene.cameraOverride = Self.lookAt(from: eye, to: rider + [0, Self.aimHeight, 0])
-        world.feed(scene)
-    }
-
-    /// Camera-to-world for a camera at `eye` looking at `target` (−z forward, y up), as RealityKit's look(at:) gives.
-    static func lookAt(from eye: SIMD3<Float>, to target: SIMD3<Float>) -> simd_float4x4 {
-        let back = simd_normalize(eye - target)
-        let right = simd_normalize(simd_cross([0, 1, 0], back))
-        let up = simd_cross(back, right)
-        return simd_float4x4(SIMD4(right, 0), SIMD4(up, 0), SIMD4(back, 0), SIMD4(eye, 1))
+        world.showcase(route, distance: Self.distance, angle: angle + 0.7, radius: Self.orbitRadius, height: Self.orbitHeight,
+                       aim: Self.aimHeight)
     }
 }
-#endif

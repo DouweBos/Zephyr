@@ -19,7 +19,7 @@ struct FreeRideStartTests {
         var clock = Date.now
         for _ in 0..<3_000 {
             clock = clock.addingTimeInterval(0.1)
-            first.tick(dt: 0.1, now: clock)
+            first.tick(dt: 0.1)
         }
         let ended = first.route.point(at: first.distance)
         first.finish()

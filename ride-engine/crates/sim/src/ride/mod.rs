@@ -113,6 +113,8 @@ pub struct RideSession {
     pub event_left_sec: Option<i64>,
     /// Watching the rest of a race past your line: nothing is timed or recorded, and the trainer spins easy.
     pub watching: bool,
+    /// The indoor ride: no road for the trainer to ride, so off ERG it's released.
+    pub indoor: bool,
     /// The sensors' latest reading, as the trainer's `metrics` reads in the apps.
     pub metrics: Metrics,
     director: TrainerDirector,
@@ -181,6 +183,7 @@ impl RideSession {
             event_finished_sec: None,
             event_left_sec: None,
             watching: false,
+            indoor: false,
             metrics: Metrics::default(),
             director: TrainerDirector::new(),
             last_second: 0.0,
@@ -397,7 +400,7 @@ impl RideSession {
             cadence: self.gear_cadence.value().or(self.metrics.cadence),
             mass_kg: self.physics.mass_kg(),
         };
-        let wanted = TrainerDirector::control(self.player.as_ref(), Some(road), self.is_paused);
+        let wanted = TrainerDirector::control(self.player.as_ref(), (!self.indoor).then_some(road), self.is_paused);
         let control = match self.handover.as_mut() {
             Some(h) => h.shape(wanted),
             None => wanted,

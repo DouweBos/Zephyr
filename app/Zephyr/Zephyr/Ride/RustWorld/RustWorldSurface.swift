@@ -1,12 +1,13 @@
 // Ride/RustWorld/RustWorldSurface.swift
 // Zephyr
 //
-// The Metal layer the ride engine draws into, in Zephyr's window under the ride's HUD.
+// The Metal layer the ride engine draws into: in Zephyr's window under the ride's HUD on the Mac, and the Garage's stage
+// on both platforms.
 
-#if os(macOS)
-import AppKit
 import QuartzCore
 import SwiftUI
+#if os(macOS)
+import AppKit
 
 final class RustWorldLayerView: NSView {
     let metalLayer = CAMetalLayer()
@@ -18,9 +19,7 @@ final class RustWorldLayerView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        metalLayer.pixelFormat = .bgra8Unorm_srgb
-        metalLayer.framebufferOnly = true
-        metalLayer.isOpaque = true
+        Self.configure(metalLayer)
         layer = metalLayer
     }
 
@@ -29,18 +28,13 @@ final class RustWorldLayerView: NSView {
 
     override func makeBackingLayer() -> CALayer { metalLayer }
 
-    var pixelSize: (UInt32, UInt32) {
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let size = bounds.size == .zero ? CGSize(width: 1280, height: 720) : bounds.size
-        return (UInt32(max(1, size.width * scale)), UInt32(max(1, size.height * scale)))
-    }
+    private var scale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
 
     // The world takes no clicks: the HUD's controls and the ride screen's keys stay Zephyr's.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        metalLayer.contentsScale = window?.backingScaleFactor ?? 2
         report()
     }
 
@@ -51,14 +45,7 @@ final class RustWorldLayerView: NSView {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        metalLayer.contentsScale = window?.backingScaleFactor ?? 2
         report()
-    }
-
-    private func report() {
-        let (width, height) = pixelSize
-        metalLayer.drawableSize = CGSize(width: Double(width), height: Double(height))
-        resized?(width, height)
     }
 }
 
@@ -68,4 +55,64 @@ struct RustWorldSurface: NSViewRepresentable {
     func makeNSView(context: Context) -> RustWorldLayerView { view }
     func updateNSView(_ view: RustWorldLayerView, context: Context) {}
 }
+#else
+import UIKit
+
+final class RustWorldLayerView: UIView {
+    override static var layerClass: AnyClass { CAMetalLayer.self }
+    // swiftlint:disable:next force_cast
+    var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
+    /// The drawable's new size in pixels.
+    var resized: ((UInt32, UInt32) -> Void)?
+
+    convenience init() { self.init(frame: .zero) }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        Self.configure(metalLayer)
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private var scale: CGFloat { window?.screen.scale ?? traitCollection.displayScale }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        report()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        report()
+    }
+}
+
+struct RustWorldSurface: UIViewRepresentable {
+    let view: RustWorldLayerView
+
+    func makeUIView(context: Context) -> RustWorldLayerView { view }
+    func updateUIView(_ view: RustWorldLayerView, context: Context) {}
+}
 #endif
+
+extension RustWorldLayerView {
+    fileprivate static func configure(_ layer: CAMetalLayer) {
+        layer.pixelFormat = .bgra8Unorm_srgb
+        layer.framebufferOnly = true
+        layer.isOpaque = true
+    }
+
+    var pixelSize: (UInt32, UInt32) {
+        let size = bounds.size == .zero ? CGSize(width: 1280, height: 720) : bounds.size
+        return (UInt32(max(1, size.width * scale)), UInt32(max(1, size.height * scale)))
+    }
+
+    fileprivate func report() {
+        metalLayer.contentsScale = scale
+        let (width, height) = pixelSize
+        metalLayer.drawableSize = CGSize(width: Double(width), height: Double(height))
+        resized?(width, height)
+    }
+}

@@ -49,13 +49,13 @@ Status: observed
 
 - [Mac] Given virtual shifting on and the trainer riding the road, when a shift-up or shift-down button goes down, then the gear changes once; in ERG, paused or finished it doesn't, as with the on-screen shifter (see [Zephyr Ride](../composites/zephyr-ride.md)). test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`
 - [Mac] Given a ride, when a Lap, Skip interval or Pause button goes down, then the ride does that, in ERG too. test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`
-- [Mac] Given a ride in Zephyr World, when the Change camera button (X by default) goes down, then the ride changes to its next camera; unbound buttons do nothing. test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`, test `ShifterTests.swift#standardBindingsShiftOnTheShouldersAndTheDpad` (observed)
-- [Mac] [iPhone] Given a held button, when the controller keeps reporting it, then it acts once, when it went down. test `ShifterTests.swift#aHeldButtonActsOnceWhenItGoesDown`
-- [Mac] [iPhone] Given a Zwift Click or Play, when it sends its buttons, then they read as the table says. test `ShifterTests.swift#zwiftPlayNotificationsReadEachSidesButtons`, test `ShifterTests.swift#zwiftClickNotificationsReadPlusAndMinus`
+- [Mac] Given a ride in Zephyr World, when the Change camera button (X by default) goes down, then the ride changes to its next camera; unbound buttons do nothing. test `ShifterRideTests.swift#shifterButtonsShiftInSimAndMarkLaps`, test `shifter_rules.rs#standard_bindings_shift_on_the_shoulders_and_the_dpad` (observed)
+- [Mac] [iPhone] Given a held button, when the controller keeps reporting it, then it acts once, when it went down. test `shifter_rules.rs#a_held_button_acts_once_when_it_goes_down`
+- [Mac] [iPhone] Given a Zwift Click or Play, when it sends its buttons, then they read as the table says. test `shifter_rules.rs#zwift_play_notifications_read_each_sides_buttons`, test `shifter_rules.rs#zwift_click_notifications_read_plus_and_minus`
 - [Mac] [iPhone] Given Settings, when the Shifters card shows, then it lists what's connected and a menu per action. preview `Shifter settings`
 - [iPhone] Given the companion following the Mac's ride, when a shifter button goes down on the iPhone, then the Mac's ride gets the same command the companion's buttons send. no coverage: needs a Mac hosting a ride on the local network
 - [Mac] Given a Zwift Play (or Click v2, Zwift Ride) that doesn't answer the plain handshake, when it pairs, then Zephyr speaks the encrypted handshake and reads its buttons; low priority. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
-- [Mac] Given a Zwift Play, when the gear changes, then the controller gives a short haptic buzz (confirmed by Douwe, 2026-12-29): the side that shifts that way (right harder, left easier, the other when one is alone) gets op code 0x12 with a four-step wave, as the open implementations send it; a shift at the end of the gears changes nothing and buzzes nothing. test `TrainerDevicesTests.swift#aShiftBuzzesTheZwiftPlayAndAKeyFromARemoteShifts`, test `ShifterTests.swift#aPlayBuzzesWithAShortWave`; the buzz itself needs a Play
+- [Mac] Given a Zwift Play, when the gear changes, then the controller gives a short haptic buzz (confirmed by Douwe, 2026-12-29): the side that shifts that way (right harder, left easier, the other when one is alone) gets op code 0x12 with a four-step wave, as the open implementations send it; a shift at the end of the gears changes nothing and buzzes nothing. test `TrainerDevicesTests.swift#aShiftBuzzesTheZwiftPlayAndAKeyFromARemoteShifts`, test `shifter_rules.rs#a_play_buzzes_with_a_short_wave`; the buzz itself needs a Play
 
 ## Interactions
 
@@ -90,5 +90,5 @@ Status: observed
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Components/ShifterSettingsView.swift`, `app/Zephyr/Zephyr/Domain/HardwareShifters.swift`, `app/Zephyr/Zephyr/Domain/ZwiftControllerLink.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Shifters.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/Shifters.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/ZwiftController.swift`
+- Mac: `app/Zephyr/Zephyr/Components/ShifterSettingsView.swift`, `app/Zephyr/Zephyr/Domain/HardwareShifters.swift`, `app/Zephyr/Zephyr/Domain/ZwiftControllerLink.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Shifters.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/Shifters.swift`, `app/Zephyr/Zephyr/Domain/RideDevices.swift`, `ride-engine/crates/sim/src/trainer/shifters.rs`, `ride-engine/crates/sim/src/trainer/zwift.rs`, `ride-engine/crates/ffi/src/devices.rs`
 - iPhone: `app/Zephyr/Zephyr/Components/ShifterSettingsView.swift`, `app/Zephyr/Zephyr/Domain/HardwareShifters.swift`, `app/Zephyr/Zephyr/Domain/AppSession+Shifters.swift`

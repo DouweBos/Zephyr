@@ -2,6 +2,7 @@
 //! CAMetalLayer, where the design is, and each frame's camera and riders; the engine builds the world itself. Every
 //! call but the design's is on the thread that created the engine.
 
+mod devices;
 mod ride;
 mod session;
 mod world;
@@ -19,6 +20,8 @@ pub struct RideEngine {
     last_error: CString,
     /// The trainer link's writes not yet handed out by `ride_engine_ble_next_write`.
     writes: VecDeque<Write>,
+    /// The Garage's route, parsed once from the JSON it came as.
+    showcase: Option<(String, sim::route::Route)>,
 }
 
 impl RideEngine {
@@ -45,14 +48,16 @@ pub unsafe extern "C" fn ride_engine_create(metal_layer: *mut c_void, width: u32
             Ok(s) => Some(s),
             Err(e) => {
                 log::error!("ride engine surface: {e}");
+                eprintln!("ride engine surface: {e}");
                 return std::ptr::null_mut();
             }
         }
     };
     match pollster::block_on(Engine::new(&instance, surface, (width, height))) {
-        Ok(engine) => Box::into_raw(Box::new(RideEngine { engine, last_error: CString::default(), writes: VecDeque::new() })),
+        Ok(engine) => Box::into_raw(Box::new(RideEngine { engine, last_error: CString::default(), writes: VecDeque::new(), showcase: None })),
         Err(e) => {
             log::error!("ride engine: {e}");
+            eprintln!("ride engine: {e}");
             std::ptr::null_mut()
         }
     }

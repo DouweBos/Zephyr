@@ -19,7 +19,7 @@ struct RideAnnouncementTests {
         var clock = Date.now, said: RideAnnouncement?
         for _ in 0..<1200 where said == nil {
             clock = clock.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: clock)
+            ride.tick(dt: 0.1)
             if ride.announcement?.kind == .kom { said = ride.announcement }
         }
         #expect(said?.message.hasSuffix(climb.segment.name) == true)

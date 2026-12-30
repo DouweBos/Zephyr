@@ -28,7 +28,8 @@ struct RideGalleryStoreTests {
         defer { try? FileManager.default.removeItem(at: store.root) }
         let gallery = RideGallery()
         gallery.store = store
-        #expect(gallery.request(RideMoment(kind: .summit, caption: "Col de Brise", second: 600, distance: 8000)))
+        let summit = RideMoment(kind: .summit, caption: "Col de Brise", second: 600, distance: 8000)
+        gallery.take(summit, keeping: [summit])
         for request in gallery.takeRequests() {
             try write(request)
             gallery.written(request.id, ok: true)
@@ -47,20 +48,26 @@ struct RideGalleryStoreTests {
         defer { try? FileManager.default.removeItem(at: store.root) }
         let gallery = RideGallery()
         gallery.store = store
-        // Fill the gallery with landmarks and shots, then a milestone takes a landmark's place before it's drawn.
-        for k in 0..<3 { gallery.request(RideMoment(kind: .scenic, caption: "Mill \(k)", second: k * 100, distance: Double(k) * 3000)) }
-        for k in 0..<5 { gallery.request(RideMoment(kind: .manual, caption: "Shot \(k)", second: 400 + k * 10, distance: 10000)) }
+        // The engine takes landmarks and shots, then a milestone takes a landmark's place before it's drawn.
+        var kept: [RideMoment] = []
+        let moments = (0..<3).map { RideMoment(kind: .scenic, caption: "Mill \($0)", second: $0 * 100, distance: Double($0) * 3000) } +
+            (0..<5).map { RideMoment(kind: .manual, caption: "Shot \($0)", second: 400 + $0 * 10, distance: 10000) }
+        for moment in moments {
+            kept.append(moment)
+            gallery.take(moment, keeping: kept)
+        }
         let drawing = gallery.takeRequests()
-        #expect(drawing.count == RideGalleryPlanner.maxStills)
-        #expect(gallery.request(RideMoment(kind: .finish, caption: "Harbour race", second: 900, distance: 20000)))
+        #expect(drawing.count == 8)
+        let finish = RideMoment(kind: .finish, caption: "Harbour race", second: 900, distance: 20000)
+        gallery.take(finish, keeping: Array(kept.dropFirst()) + [finish])
         for request in drawing + gallery.takeRequests() {
             try write(request)
             gallery.written(request.id, ok: true)
         }
-        #expect(gallery.stills.count == RideGalleryPlanner.maxStills)
+        #expect(gallery.stills.count == 8)
         #expect(gallery.stills.contains { $0.moment.kind == .finish })
         let files = try FileManager.default.contentsOfDirectory(atPath: gallery.folder.path).filter { $0.hasSuffix(".jpg") }
-        #expect(files.count == RideGalleryPlanner.maxStills, "the landmark that gave way is deleted")
+        #expect(files.count == 8, "the landmark that gave way is deleted")
         gallery.discard()
         #expect(!FileManager.default.fileExists(atPath: gallery.folder.path))
     }
