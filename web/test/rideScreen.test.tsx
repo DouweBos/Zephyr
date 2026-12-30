@@ -4,7 +4,9 @@ import { RideControls } from "../src/app/ride/RideControls";
 import { RideHud } from "../src/app/ride/RideHud";
 import { RideRoutes } from "../src/app/ride/RideRoutes";
 import { RideScreen, setRideOpener } from "../src/app/ride/RideScreen";
+import { useWorldRoutes } from "../src/app/ride/catalog";
 import { useRide } from "../src/app/ride/store";
+import WORLD from "../../engine/catalog/world.json";
 import { usePlan } from "../src/app/stores/plan";
 import { useProfile } from "../src/app/stores/profile";
 import { useToday } from "../src/app/stores/views";
@@ -34,6 +36,15 @@ describe("Zephyr Ride on the web", () => {
     expect(screen.getByRole("img", { name: "Alpe d'Huez's elevation profile" })).toBeTruthy();
     fireEvent.click(alpe);
     expect(window.location.pathname).toBe("/app/ride/alpe-dhuez");
+  });
+
+  it("asks the server for the routes, without the engine", async () => {
+    useWorldRoutes.setState({ routes: null, error: null, loading: false });
+    const calls = mockApi({ "GET /api/world/routes": { routes: WORLD.routes.slice(0, 2) } });
+    at("/app/ride");
+    render(<RideRoutes />);
+    expect(await screen.findByRole("link", { name: /^Ride Polder Ring/ })).toBeTruthy();
+    expect(calls.map((c) => c.path)).toEqual(["/api/world/routes"]);
   });
 
   it("offers today's workout from Today and opens the ride list with it", () => {

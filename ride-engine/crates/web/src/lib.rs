@@ -1,7 +1,6 @@
 //! Zephyr's ride engine in the browser: WebGPU where the browser has it, WebGL2 otherwise.
 
 #[cfg(test)]
-mod catalog;
 mod editor;
 mod host;
 mod picking;

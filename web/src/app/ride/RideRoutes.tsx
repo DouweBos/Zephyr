@@ -1,13 +1,13 @@
 // Zephyr Ride's route list (`/ride`): the workout a link carried, the styles, and a card per route.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bluetooth, BluetoothOff, Mountain, Play } from "lucide-react";
 import { durationSec, stepsFor } from "../lib/engine";
 import { km, minutes } from "../lib/format";
 import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
-import { Page, Skeleton } from "../shell/states";
+import { Failure, Page, Skeleton } from "../shell/states";
 import { WorkoutProfile } from "../ui/WorkoutProfile";
-import { ROUTES, routeById, STYLES, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
+import { routeById, STYLES, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
 import { useRideWorkout, workoutQuery } from "./context";
 import { RouteProfile } from "./RouteProfile";
 
@@ -18,8 +18,10 @@ export function RideRoutes() {
   const [style, setStyle] = useState<RouteStyle | "all">("all");
   const { loading, workout } = useRideWorkout(query);
   const carry = workoutQuery(query);
-  const shown = ROUTES.filter((r) => style === "all" || r.style === style);
-  const suggested = routeById(WORKOUT_ROUTE);
+  const world = useWorldRoutes();
+  useEffect(() => void useWorldRoutes.getState().load(), []);
+  const shown = (world.routes ?? []).filter((r) => style === "all" || r.style === style);
+  const suggested = routeById(world.routes, WORKOUT_ROUTE);
   const bluetooth = hasWebBluetooth();
 
   return (
@@ -59,6 +61,8 @@ export function RideRoutes() {
           </button>
         ))}
       </div>
+      {world.routes === null && !world.error ? <Skeleton height={120} count={3} /> : null}
+      {world.error ? <Failure message={world.error} retry={() => void useWorldRoutes.getState().load()} /> : null}
       <div className="route-grid">
         {shown.map((r) => (
           <Link key={r.id} to={`/ride/${r.id}${carry}`} className="card route-card card-link" aria-label={`Ride ${r.name}, ${km(r.lengthM)}, ${Math.round(r.gainM)} metres climbing`}>

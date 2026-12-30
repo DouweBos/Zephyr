@@ -21,7 +21,7 @@ Status: proposed
 4. A toast over the bottom edge (above the tab bar on a phone) for three seconds after an action.
 5. Sheets for sign-in, Shape your training, the workout builder and import: a bottom sheet on a phone, a centred dialog from 900 px.
 6. In Settings, a line "Ride with Zephyr for Mac or the iPhone app", linking the Mac download and the App Store.
-8. **Zephyr Ride** ([Zephyr Ride](zephyr-ride.md)): the route list at `/ride` in the shell, and the ride itself at `/ride/:routeId` filling the window over the shell, with no sidebar or tab bar; on a phone the list is reached from Today and Plan's session cards (Ride it) rather than a tab. (observed; awaits Douwe's confirmation)
+8. **Zephyr Ride** ([Zephyr Ride](zephyr-ride.md)): the route list at `/ride` in the shell (from the backend's `/api/world/routes`, a skeleton while it loads; the engine loads only once a ride opens, observed), and the ride itself at `/ride/:routeId` filling the window over the shell, with no sidebar or tab bar; on a phone the list is reached from Today and Plan's session cards (Ride it) rather than a tab. (observed; awaits Douwe's confirmation)
 7. Onboarding runs on the web too: a rider without a Mac or iPhone can build their first plan here, since the backend plans. (confirmed by @DouweBos (owner), 2026-12-29)
 
 ### Sign-in

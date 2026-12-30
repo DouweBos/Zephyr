@@ -2,6 +2,8 @@ import type { TodayView } from "@zephyr/api";
 import { dayString } from "../src/app/lib/dates";
 import { Library } from "../src/app/lib/engine";
 import { useCatalog } from "../src/app/stores/catalog";
+import { useWorldRoutes } from "../src/app/ride/catalog";
+import WORLD from "../../engine/catalog/world.json";
 
 export const CATALOG = {
   version: "1",
@@ -15,6 +17,7 @@ export const CATALOG = {
 
 export function useFixtureCatalog() {
   useCatalog.setState({ library: new Library(CATALOG as never), error: null, loading: false });
+  useWorldRoutes.setState({ routes: WORLD.routes as never, error: null, loading: false });
 }
 
 const TODAY = dayString(new Date());

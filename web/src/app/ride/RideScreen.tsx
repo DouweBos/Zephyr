@@ -5,7 +5,7 @@ import { MonitorX, X } from "lucide-react";
 import { clock, km } from "../lib/format";
 import { Link } from "../lib/Link";
 import { navigate, useRoute } from "../lib/router";
-import { routeById } from "./catalog";
+import { routeById, useWorldRoutes } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
 import type { RideDriver } from "./driver";
 import { openEngineRide } from "./engine";
@@ -34,7 +34,9 @@ export function setRideOpener(next: RideOpener | null): void {
 
 export function RideScreen() {
   const { params, query } = useRoute();
-  const route = routeById(params.routeId!);
+  const routes = useWorldRoutes((s) => s.routes);
+  useEffect(() => void useWorldRoutes.getState().load(), []);
+  const route = routeById(routes, params.routeId!);
   const rider = useRider();
   const { loading, workout } = useRideWorkout(query);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,6 +100,16 @@ export function RideScreen() {
     useRide.getState().close();
     navigate(workout?.sessionId ? "/today" : back);
   };
+
+  if (!route && routes === null) {
+    return (
+      <main className="ride-screen ride-message" aria-busy="true">
+        <section className="card state-card">
+          <h2>Loading the route</h2>
+        </section>
+      </main>
+    );
+  }
 
   if (!route) {
     return (
