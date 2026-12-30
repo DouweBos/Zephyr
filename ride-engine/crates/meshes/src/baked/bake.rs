@@ -127,13 +127,14 @@ fn single(list: &[SceneryInstance], level: u8, x: i64, y: i64) -> Vec<Placement>
         .collect()
 }
 
-/// The level tiles the world spans: every far tile's sixteen.
+/// The level tiles the world spans: every far tile's sixteen, and the row past its east and north edges, whose
+/// points the far tile's last vertices stand on.
 pub fn bounds(w: &World) -> [i64; 4] {
     let far = tiles::far_tiles(w);
     let per = (4096.0 / TILE_M) as i64;
     let mut b = [i64::MAX, i64::MAX, i64::MIN, i64::MIN];
     for k in far.iter() {
-        b = [b[0].min(k.x * per), b[1].min(k.y * per), b[2].max(k.x * per + per - 1), b[3].max(k.y * per + per - 1)];
+        b = [b[0].min(k.x * per), b[1].min(k.y * per), b[2].max(k.x * per + per), b[3].max(k.y * per + per)];
     }
     b
 }

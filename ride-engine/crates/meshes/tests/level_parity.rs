@@ -149,6 +149,13 @@ fn a_level_alone_builds_the_world_the_design_does() {
     assert_eq!(alone.map.islands.iter().map(|i| (&i.id, i.min_x, i.max_y)).collect::<Vec<_>>(), w.map.islands.iter().map(|i| (&i.id, i.min_x, i.max_y)).collect::<Vec<_>>());
     assert_eq!(*alone.landmarks(), *w.landmarks());
     assert_eq!(*tiles::far_tiles(&alone), *tiles::far_tiles(w));
+    // Every far tile's vertices, its east and north edges included, stand on the level's ground.
+    let repo_level = Baked::open(&repo().join("world/level/aeolia")).unwrap();
+    for k in tiles::far_tiles(w).iter() {
+        let (ground, n) = (repo_level.ground(*k), (k.size() / k.step()) as i64);
+        let held = (0..=n).all(|j| (0..=n).all(|i| ground.point(k.min_x() + i as f64 * k.step(), k.min_y() + j as f64 * k.step()).is_some()));
+        assert!(held, "{k:?} reaches past the level");
+    }
     assert!(link::land_cover(&meshes::land_cover::aeolia(&alone)) == link::land_cover(&meshes::land_cover::aeolia(w)), "the land cover");
     let mut failures = vec![];
     let mut compared = 0;
