@@ -52,9 +52,9 @@ impl Class {
         "alpine", "rock", "woodland",
     ];
 
-    /// The class a stored byte holds, its keep-clear bit ignored.
+    /// The class a stored byte holds, its keep-clear and painted bits ignored.
     pub fn from_byte(b: u8) -> Class {
-        Class::ALL.get((b & !KEEP_CLEAR) as usize).copied().unwrap_or(Class::Grass)
+        Class::ALL.get((b & !(KEEP_CLEAR | PAINTED)) as usize).copied().unwrap_or(Class::Grass)
     }
     pub fn name(self) -> &'static str {
         Class::NAMES[self as usize]
@@ -70,6 +70,8 @@ impl Class {
 
 /// A class byte's bit for "scatter nothing here", set where the author keeps the ground clear.
 pub const KEEP_CLEAR: u8 = 0x80;
+/// A class byte's bit for a class the author painted, which a bake keeps rather than the generator's.
+pub const PAINTED: u8 = 0x40;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoverTile {
@@ -107,11 +109,11 @@ impl CoverTile {
         self.class[j * N + i]
     }
 
-    /// Paints point `(i, j)`: its class, and the shader's blend from it.
+    /// Paints point `(i, j)`: its class, marked painted, and the shader's blend from it.
     pub fn paint(&mut self, i: usize, j: usize, class: Class) {
         let k = j * N + i;
         let (polder, forest) = class.blend();
-        self.class[k] = class as u8 | (self.class[k] & KEEP_CLEAR);
+        self.class[k] = class as u8 | PAINTED | (self.class[k] & KEEP_CLEAR);
         self.polder[k] = polder;
         self.forest[k] = forest;
         self.fine.remove(&(k as u32));
@@ -121,6 +123,23 @@ impl CoverTile {
     pub fn keep_clear(&mut self, i: usize, j: usize, clear: bool) {
         let k = j * N + i;
         self.class[k] = if clear { self.class[k] | KEEP_CLEAR } else { self.class[k] & !KEEP_CLEAR };
+    }
+
+    /// This tile as baked again over `earlier`: the points the author painted keep their class and blend (and their
+    /// cell's 2 m shares go back to the grid's), and every point kept clear stays so.
+    pub fn keeping_authored(mut self, earlier: &CoverTile) -> Self {
+        for k in 0..N * N {
+            let old = earlier.class[k];
+            if old & PAINTED != 0 {
+                self.class[k] = old;
+                self.polder[k] = earlier.polder[k];
+                self.forest[k] = earlier.forest[k];
+                self.fine.remove(&(k as u32));
+            } else if old & KEEP_CLEAR != 0 {
+                self.class[k] |= KEEP_CLEAR;
+            }
+        }
+        self
     }
 
     /// The tile's 2 m polder shares for cell `(i, j)`, refined or between its grid points (clamped at the edge).

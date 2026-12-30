@@ -267,3 +267,23 @@ fn scattered_clutter_is_removed_kept_clear_and_undone_exactly() {
     assert_eq!(moved["instance"]["source"], "hand");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn painted_cover_outlives_a_rebake_of_its_tile() {
+    let (dir, mut t) = scratch("painted");
+    let class_at = |t: &mut Tool, x: f64, y: f64| ok(t, "cover-at", json!({ "x": x, "y": y }));
+    let (x, y) = (-3.5, 0.5);
+    let generated = class_at(&mut t, x, y)["class"].as_str().unwrap().to_string();
+    let painted = if generated == "heath" { "dunes" } else { "heath" };
+    ok(&mut t, "paint-cover", json!({ "x": x, "y": y, "radius": 12, "class": painted }));
+    ok(&mut t, "paint-cover", json!({ "x": x + 0.1, "y": y, "radius": 12, "keepClear": true }));
+    let beside = class_at(&mut t, x + 0.05, y);
+
+    meshes::baked::bake::bake(&plain_world(&dir.join("aeolia.json")), &LevelDir::new(dir.join("level")), "aeolia", Some(&[FIELDS])).unwrap();
+    let mut t = Tool::new(&dir.join("aeolia.json"), false, true).unwrap();
+    t.set_level(Some(dir.join("level")));
+    assert_eq!(class_at(&mut t, x, y)["class"], painted, "the painted class outlives the bake");
+    assert_eq!(class_at(&mut t, x + 0.1, y)["keepClear"], true, "the ground kept clear stays clear");
+    assert_eq!(class_at(&mut t, x + 0.05, y), beside, "the generator's cover between them is baked as before");
+    let _ = std::fs::remove_dir_all(&dir);
+}

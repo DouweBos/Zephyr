@@ -284,8 +284,15 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
     let todo: Vec<(i64, i64)> = all.iter().copied().filter(|t| wanted.contains(t)).collect();
     let grounds = par_map(&todo, |&(x, y)| {
         let (class, ground) = ground(w, x, y);
-        let written = match &ground {
-            Some((t, c)) => dir.write_terrain(t).and_then(|_| dir.write_cover(c)).map(|_| ()),
+        let written = match ground {
+            Some((t, c)) => {
+                // What the author painted and kept clear outlives the bake.
+                let c = match dir.cover(x, y) {
+                    Ok(Some(earlier)) => c.keeping_authored(&earlier),
+                    _ => c,
+                };
+                dir.write_terrain(&t).and_then(|_| dir.write_cover(&c)).map(|_| ())
+            }
             None => dir
                 .remove(&level::dir::terrain_path(x, y))
                 .and_then(|_| dir.remove(&level::dir::cover_path(x, y)))

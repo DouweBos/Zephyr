@@ -18,7 +18,7 @@ pub mod roads;
 pub mod routes;
 pub mod terrain;
 
-pub use cover::{Class, CoverTile, KEEP_CLEAR};
+pub use cover::{Class, CoverTile, KEEP_CLEAR, PAINTED};
 pub use dir::{LevelDir, LevelStore, MemoryStore};
 pub use instances::{Instance, InstanceTile, Source};
 pub use ditches::{DitchTile, NearDitches};
