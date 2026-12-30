@@ -115,7 +115,7 @@ Status: proposed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Partial | The Mac app renders the ride in the Rust engine (`Ride/RustWorld/`, `ride_ffi` fed the app's WorldLink stream; Zephyr World behind `-ZephyrRenderer godot`). The world builder (`meshes`) matches Swift byte for byte; `sim`, `world` and `island` are ported; the app still runs the ride and builds the world in Swift. Gallery stills aren't drawn by the engine yet |
+| Mac | Missing | The Mac app renders the ride in the Rust engine (`Ride/RustWorld/`, `ride_ffi` fed the app's WorldLink stream; Zephyr World behind `-ZephyrRenderer godot`). The world builder (`meshes`) matches Swift byte for byte; `sim`, `world` and `island` are ported; the app still runs the ride and builds the world in Swift. Gallery stills aren't drawn by the engine yet |
 | iPhone | Missing | The C interface with the ride's calls builds for `aarch64-apple-ios`; no app hosts it yet, and the iPhone is the companion today |
 | Web | Missing | In progress: the engine's own page (`ride-engine/web`, `?ride=1`) rides a recording's route with the HUD, manual power and Web Bluetooth trainers and sensors; not in `/app`, no world of its own until mesh building lands, no workouts or events in the ride yet |
 
