@@ -28,8 +28,26 @@ pub unsafe extern "C" fn ride_engine_load_design(design_path: *const c_char, cli
         return -1;
     }
     let mut source = SOURCE.lock().unwrap_or_else(|e| e.into_inner());
-    let islands = source.take().map(|s| s.islands).unwrap_or_default();
-    *source = Some(WorldSource { design, climbs, islands });
+    let (islands, level) = source.take().map(|s| (s.islands, s.level)).unwrap_or_default();
+    *source = Some(WorldSource { design, climbs, islands, level });
+    0
+}
+
+/// Aeolia's baked level (`level_directory`, holding level.json), whose files every engine's world from now on draws
+/// its tiles' ground and placements from where it holds them; NULL goes back to building all from the design. 0 when
+/// set, -1 when there's no level there or no design loaded yet (nothing changes).
+///
+/// # Safety
+/// `level_directory` must be NULL or a NUL-terminated path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_load_level(level_directory: *const c_char) -> i32 {
+    let mut source = SOURCE.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(source) = source.as_mut() else { return -1 };
+    match path(level_directory) {
+        None => source.level = None,
+        Some(dir) if level::LevelDir::exists(&dir) => source.level = Some(dir),
+        Some(_) => return -1,
+    }
     0
 }
 

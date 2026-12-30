@@ -10,6 +10,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 ride_core.workspace = true
+level = { path = "../level" }
 wgpu.workspace = true
 pollster.workspace = true
 log.workspace = true

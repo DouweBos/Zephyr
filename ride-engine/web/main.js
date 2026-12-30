@@ -20,7 +20,7 @@ function fit() {
 }
 
 // The world's workers start at once, building while the engine and its assets load.
-const world = recording ? null : new World({ base: params.get("design") ?? "design/", workers: params.has("workers") ? Number(params.get("workers")) : undefined });
+const world = recording ? null : new World({ base: params.get("design") ?? "design/", workers: params.has("workers") ? Number(params.get("workers")) : undefined, useLevel: params.get("world") !== "design" });
 window.world = world;
 
 window.step = "init";

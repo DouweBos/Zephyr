@@ -22,14 +22,14 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 ### The level's files
 
-Under `world/level/aeolia/`, text where people and agents diff it, compact binary where it's bulk, all in 1 km tiles on the island's grid so an edit touches only the tiles it changes:
+Under `world/level/aeolia/`, text where people and agents diff it, compact binary where it's bulk, all in 1 km tiles on the island's grid so an edit touches only the tiles it changes. As built in step 1 (observed, `ride-engine/crates/level`): tiles are 1024 m (four of the engine's 256 m tiles, one of its 1 km ones), named `<x>_<y>` by their index from the island's origin; writing an unchanged file writes nothing.
 
-- **`level.json`:** the manifest: format version, tile size, bounds, sea level, the islands (Aeolia and the climb islands) and their tiles, the light and weather defaults, and the files below.
-- **`roads.json`:** the road graph. Nodes are junctions and road ends; each road is a spline of points (position, height, bank) with its width, class and surface stretches, its cuttings and banks, and its named sectors. Each junction names its piece and the piece's parameters; each road change names its piece too.
-- **`routes.json`:** the route library: each route's stops through the road graph, name, style, segments and start. Routes come from the road splines, so riders ride exactly what's drawn.
-- **`terrain/<x>_<y>.bin`:** the ground's height on a 4 m grid for each land or shore tile, compressed. Sea tiles hold none.
-- **`cover/<x>_<y>.bin`:** the ground cover class on the same grid (grass, crops by kind, heath, sand, rock, mud, paved yard…), painted.
-- **`instances/<x>_<y>.jsonl`:** every placed model in the tile, one per line: a stable id, the model (an asset id from `world/assets/`), position, yaw, scale, variant, its source (`hand`, `bake` or `brush:<name>`) and whether it's locked.
+- **`level.json`:** the manifest: format version, tile size, bounds, sea level, the islands (Aeolia and the climb islands) and their tiles, the light and weather defaults, and the files below. As built: the tiles are a map of rows, one character a tile (`#` the level's terrain, `.` open sea at the seabed's depth with no terrain file, `g` generated for now); the light is the sun's direction, and no weather defaults yet.
+- **`roads.json`:** the road graph. Nodes are junctions and road ends; each road is a spline of points (position, height, bank) with its width, class and surface stretches, its cuttings and banks, and its named sectors. Each junction names its piece and the piece's parameters; each road change names its piece too. As built in step 1: the junctions, and each road's samples every 10 m (x, y, height), class, width, reach, surface stretches, bridges and deck, as the world holds them; banks, sectors and pieces come with step 3.
+- **`routes.json`:** the route library: each route's stops through the road graph, name, style, segments and start. Routes come from the road splines, so riders ride exactly what's drawn. As built: id, name, style and stops (a classic climb's names its island); segments and starts are still worked out from the roads.
+- **`terrain/<x>_<y>.bin`:** the ground's height on a 4 m grid for each land or shore tile, compressed. Sea tiles hold none. As built: whole 1/1024 m (the engine draws heights rounded so, both from the level and from the design), less the plane through each point's west, south and south-west neighbours, as varints, deflated; plus the 2 m points of the cells near roads where level 0 draws 2 m ground.
+- **`cover/<x>_<y>.bin`:** the ground cover class on the same grid (grass, crops by kind, heath, sand, rock, mud, paved yard…), painted. As built in step 1: what the terrain's shader reads today, the polder share in 255ths and the far ground's woodland in ninths, with the 2 m points refined where they differ from the grid's; the classes come with painting (step 4).
+- **`instances/<x>_<y>.jsonl`:** every placed model in the tile, one per line: a stable id, the model (an asset id from `world/assets/`), position, yaw, scale, variant, its source (`hand`, `bake` or `brush:<name>`) and whether it's locked. As built: the model is its kind as the assets' sidecars name it (`broadleaf`, `house`); the engine levels that draw it (0 and 1 near, left out, 2 and 3 far) and its height in level 1 where that differs; the full basis where yaw and scale can't rebuild it exactly; and for baked ones the engine tile that placed them and their place in its list, which orders them as the generator did. Lines are ordered by that, then by id.
 - **Scatter stays scatter:** grass, flowers, crop rows, stones and other ground clutter nobody looks at one by one are still scattered at runtime from the painted cover, with a fixed seed per tile, so the files stay small. Anything a rider notices on its own (trees, hedges, houses, walls, fences, lamps, signs, props, landmarks, boats at their berths) is an instance.
 
 ### Pieces
@@ -59,7 +59,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 | State | What shows |
 | ----- | ---------- |
-| Baking (step 1) | The generator writes the level; the engine can load either the level or the design, and both build identical tiles |
+| Baking (step 1) | The generator writes the level (`zephyr-island bake`, `scripts/bake-level.sh`); the engine can load either the level or the design, and both build identical tiles. Built 2026-12-30: terrain, cover and placements come from the level; roads, water, routes and the climb islands still from the design |
 | Editing in 3D (step 2) | The editor's World view picks, moves, adds and deletes instances, and saves them to the level |
 | Pieces (step 3) | Junctions and road changes are pieces; road points and pieces are edited in the 3D view |
 | Painting (step 4) | Terrain and ground cover are painted in the editor |
@@ -70,7 +70,9 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 Status: confirmed by @DouweBos (owner), 2026-12-30
 
-- [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. no coverage: not built yet (step 1)
+- [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. test `level_parity.rs#tiles_from_the_level_match_the_generators_byte_for_byte`
+- [Mac] [Web] Given a tile the level doesn't hold (a climb island's, still generated, or past its bounds), when the engine builds it, then the generator builds it from the design as before. test `level_parity.rs#tiles_from_the_level_match_the_generators_byte_for_byte` (observed)
+- [Mac] [Web] Given a level present (`world/level/aeolia`, served as `design/level/` on the web), when a ride's world is built, then its tiles are drawn from it; `-ZephyrDesignWorld YES` on the Mac and `?world=design` on the web keep to the design alone. no coverage: checked in the app and the browser (observed)
 - [Mac] [iPhone] [Web] Given a ride, when the engine loads Aeolia, then everything it places comes from the level's files and the scatter seeded from its cover, and nothing is generated from the design. no coverage: not built yet (step 6)
 - [Mac] Given an edit made in the editor, through the CLI or over MCP, when it's saved, then only the files of the tiles it touched change, and undo restores them exactly. no coverage: not built yet (step 2)
 - [Mac] Given a brush run on an area, when it saves, then no locked or hand-placed instance is moved, removed or covered, and its own earlier unlocked output there is replaced. no coverage: not built yet (step 5)
@@ -99,18 +101,21 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac      | Leads  | Not built: the engine builds the world from `aeolia.json` at launch (2026-12-30) |
+| Mac      | Leads  | Step 1 (2026-12-30): the engine draws Aeolia's terrain, cover and placements from the baked level when one is there (`ride_engine_load_level`), the rest from `aeolia.json`; the level isn't in git yet, so a checkout bakes it with `scripts/bake-level.sh` |
 | iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
-| Web      | Drift  | Not built; the browser builds the world from `aeolia.json` in Web Workers |
+| Web      | Drift  | Step 1: the workers fetch the level's tiles from `design/level/` when served, the rest from `aeolia.json` |
 
 ## Open questions
 
 - Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: Douwe.
+  - Measured 2026-12-30: 647 land tiles, 1064 open sea, 993 generated. Terrain 36 MB, cover 3.6 MB, roads.json 2.6 MB, instances 331 MB (2.22 million: tussocks 0.99 M, shrubs 0.71 M, broadleaves 0.20 M, vine rows 0.17 M, rocks 40 k), about 373 MB in all, 99 MB as a tar.gz. Terrain and cover would sit in git as they are; the instances can't, so `world/level/` is ignored and baked by `scripts/bake-level.sh` for now. Proposal: tussocks, vine rows, shrubs and stones are the ground clutter the Anatomy keeps as scatter; once cover carries classes (step 4) they scatter from it again, leaving about 300 k instances (about 45 MB), and the level goes into git, with Git LFS only for terrain and cover's binaries if their churn grows.
 - The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: Douwe.
 - Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: Douwe.
 - The backend's events schedule and route distances read routes; they read `routes.json` once the level is the source. Owner: Douwe.
 
 ## Implementations
 
-- Mac: `ride-engine/crates/meshes/src/tiles.rs`
+- Format and edits: `ride-engine/crates/level/`
+- Bake and load: `ride-engine/crates/meshes/src/baked/`, `ride-engine/crates/island/src/bake.rs`
+- Mac: `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/ride_core/src/world_source.rs`, `ride-engine/crates/ffi/src/world.rs`
 - Web: `ride-engine/web/world/worker.js`

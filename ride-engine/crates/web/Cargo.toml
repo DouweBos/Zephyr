@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 ride_core = { path = "../ride_core" }
+level = { path = "../level" }
 wgpu = { workspace = true, features = ["webgl"] }
 log.workspace = true
 glam.workspace = true
