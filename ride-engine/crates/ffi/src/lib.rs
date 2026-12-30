@@ -1,13 +1,21 @@
 //! The engine's C interface for the Mac and iPhone apps (`apple/include/ride_engine.h`). The app hands it a
 //! CAMetalLayer and the WorldLink bytes it streams today; every call is on the thread that created the engine.
 
+mod ride;
+#[cfg(test)]
+mod tests;
+
+use std::collections::VecDeque;
 use std::ffi::{c_char, c_void, CString};
 
+use ride_core::live::trainer::Write;
 use ride_core::Engine;
 
 pub struct RideEngine {
     engine: Engine,
     last_error: CString,
+    /// The trainer link's writes not yet handed out by `ride_engine_ble_next_write`.
+    writes: VecDeque<Write>,
 }
 
 impl RideEngine {
@@ -39,7 +47,7 @@ pub unsafe extern "C" fn ride_engine_create(metal_layer: *mut c_void, width: u32
         }
     };
     match pollster::block_on(Engine::new(&instance, surface, (width, height))) {
-        Ok(engine) => Box::into_raw(Box::new(RideEngine { engine, last_error: CString::default() })),
+        Ok(engine) => Box::into_raw(Box::new(RideEngine { engine, last_error: CString::default(), writes: VecDeque::new() })),
         Err(e) => {
             log::error!("ride engine: {e}");
             std::ptr::null_mut()

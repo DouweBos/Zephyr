@@ -21,6 +21,74 @@ int32_t ride_engine_render(RideEngine *engine, float interval_ms);
 uint32_t ride_engine_tile_count(const RideEngine *engine);
 const char *ride_engine_last_error(const RideEngine *engine);
 
+// MARK: The ride
+
+/// Who rides and where they start. `day`: whole days since 2001-01-01 UTC, which seeds the bunch.
+typedef struct {
+    double start_m;
+    double ftp;
+    double kg;
+    double threshold_hr;
+    int64_t day;
+    double unix;
+} RideEngineOptions;
+
+/// The ride's numbers for the HUD; NaN where there's no reading (no strap, no ERG target).
+typedef struct {
+    double power_w;
+    double cadence_rpm;
+    double heart_rate_bpm;
+    double speed_kph;
+    double distance_m;
+    double route_m;
+    double route_length_m;
+    double grade;
+    double elevation_m;
+    double climbed_m;
+    double elapsed_s;
+    double draft;
+    double erg_target_w;
+    uint32_t lap;
+    /// Bits by role (1 trainer, 2 power meter, 4 cadence, 8 heart rate); 16 once the trainer has granted control.
+    uint32_t devices;
+    uint32_t riders;
+    uint32_t manual;
+} RideEngineState;
+
+/// Device roles for the Bluetooth calls.
+enum { RIDE_ENGINE_TRAINER = 0, RIDE_ENGINE_POWER_METER = 1, RIDE_ENGINE_CADENCE = 2, RIDE_ENGINE_HEART_RATE = 3 };
+
+/// A characteristic write to make with response.
+typedef struct {
+    uint8_t role;
+    uint16_t characteristic;
+    uint8_t length;
+    uint8_t bytes[20];
+} RideEngineWrite;
+
+/// Rides `route_json` (ride_core's route format, `length` bytes of UTF-8) with the riders the stream has sent.
+/// 0 on success, -1 on failure (see ride_engine_last_error).
+int32_t ride_engine_start_ride(RideEngine *engine, const uint8_t *route_json, size_t length, const RideEngineOptions *options);
+/// Runs the ride `dt` seconds on and poses the riders and camera for the next render; call once a frame.
+void ride_engine_advance(RideEngine *engine, float dt);
+/// Rides on this power and cadence in place of the sensors; ride_engine_clear_power goes back to them.
+void ride_engine_set_power(RideEngine *engine, double watts, double rpm);
+void ride_engine_clear_power(RideEngine *engine);
+/// RideCamera's order: 0 chase, 1 the rider's eye, 2 roadside, 3 drone, 4 high, 5 side.
+void ride_engine_set_camera(RideEngine *engine, uint8_t mode);
+/// 0 with `out` filled, -1 before a ride has started.
+int32_t ride_engine_ride_state(RideEngine *engine, RideEngineState *out);
+
+/// The 16-bit characteristic UUIDs to subscribe to on a device of `role`; returns how many (up to `capacity` written).
+size_t ride_engine_ble_notifications(uint8_t role, uint16_t *out, size_t capacity);
+/// A device connected, offering these characteristics; an FTMS trainer is asked for control at once.
+void ride_engine_ble_connected(RideEngine *engine, uint8_t role, const char *name, const uint16_t *characteristics, size_t count);
+void ride_engine_ble_disconnected(RideEngine *engine, uint8_t role);
+/// A notification's or indication's value.
+void ride_engine_ble_notify(RideEngine *engine, uint8_t role, uint16_t characteristic, const uint8_t *bytes, size_t length);
+/// 1 with the next queued write in `out`, 0 when there are none; make them in order, one at a time.
+int32_t ride_engine_ble_next_write(RideEngine *engine, RideEngineWrite *out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -20,10 +20,10 @@ pub struct RideState {
     pub elevation_m: f64,
     pub climbed_m: f64,
     pub elapsed_s: f64,
-    pub lap: u32,
     /// The share of air drag the riders ahead take off you.
     pub draft: f64,
     pub erg_target_w: f64,
+    pub lap: u32,
     /// Bits by `Role`: which devices are connected; bit 4 set once the trainer has granted control.
     pub devices: u32,
     pub riders: u32,
