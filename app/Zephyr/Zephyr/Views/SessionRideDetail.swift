@@ -22,6 +22,7 @@ struct SessionRideDetail: View {
                     ForEach(RideVariant.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .plannerAction(app.training.canPlan)
                 .accessibilityLabel("Indoor or outdoor")
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {

@@ -1,50 +1,38 @@
 // Domain/TrainingStore+Dashboard.swift
 // Zephyr
 //
-// What the athlete dashboard reads: readiness, trend, totals, time in zones, records and the on-plan streak.
+// What the athlete dashboard reads, as the backend computed it: readiness, trend, totals, time in zones, records and the
+// on-plan streak.
 
 import Foundation
 import ZephyrKit
 
 extension TrainingStore {
+    /// Today's readiness from the backend; nil once its answer is from another day.
     var readiness: Readiness? {
-        Readiness.assess(fitnessSeries, feeling: todaysFeeling, soreness: todaysSoreness, health: todaysHealth)
+        guard let answer = todayAnswer, answer.date == ISO8601.day(now()) else { return nil }
+        return answer.readiness
     }
-    /// From the iPhone through the backend, so the Mac scores the same day the same way.
+    /// From the iPhone through the backend, so the Mac shows the same day's markers.
     var todaysHealth: [HealthMarker] { profile.healthMarkers(on: now()) }
     var todaysFeeling: Feeling? { profile.feeling(on: now()) }
     var todaysSoreness: Soreness? { profile.soreness(on: now()) }
-    var fitnessTrend: FitnessTrend? { TrainingSummary.trend(fitnessSeries) }
+    var fitnessTrend: FitnessTrend? { progress?.trend }
     /// The block's next landmark for the block card: the coming recovery week or the next test.
     var nextMilestone: BlockMilestone? { todayAnswer?.block }
 
-    func totals(days: Int) -> ActivityTotals {
-        let end = now()
-        return TrainingSummary.totals(activities, from: end.addingTimeInterval(-Double(days) * 86_400), to: end.addingTimeInterval(1))
-    }
+    /// The last 7, 28 or 365 days.
+    func totals(days: Int) -> ActivityTotals { progress?.totalsByDays[String(days)] ?? ActivityTotals() }
 
-    /// Rides without power count by the workout they were planned as, when they matched one.
-    func timeInZones(days: Int) -> [Int: Int] {
-        let since = now().addingTimeInterval(-Double(days) * 86_400)
-        return TrainingSummary.timeInZones(activities.filter { $0.startDate >= since }, ftp: ftp) { [plan] activity in
-            activity.plannedSessionID.flatMap { plan.session(id: $0) }.flatMap(\.rideTemplate).map { $0.steps(for: .indoor) }
-        }
-    }
+    /// The last 28 days; rides without power count by the workout they were planned as, when they matched one.
+    var timeInZones: [Int: Int] { (progress?.zones28 ?? [:]).mapValues { Int($0.rounded()) } }
 
-    /// Rides with heart rate, against the rider's threshold HR; rides without power count here alone.
-    func heartRateTimeInZones(days: Int) -> [Int: Int] {
-        let since = now().addingTimeInterval(-Double(days) * 86_400)
-        return TrainingSummary.timeInHeartRateZones(activities.filter { $0.startDate >= since },
-                                                    thresholdHR: profile.thresholdHeartRate)
-    }
+    /// The last 28 days of rides with heart rate, against the rider's threshold HR.
+    var heartRateTimeInZones: [Int: Int] { (progress?.heartRateZones28 ?? [:]).mapValues { Int($0.rounded()) } }
 
-    func records(days: Int = 28) -> [PowerRecord] {
-        TrainingSummary.records(activities, since: now().addingTimeInterval(-Double(days) * 86_400))
-    }
+    /// Durations whose best of the last 28 days beats everything before.
+    var records: [PowerRecord] { progress?.records28 ?? [] }
 
     /// Weeks in a row on plan, not counting the week in progress.
-    var weekStreak: Int {
-        let current = Calendar.training.startOfWeek(for: now())
-        return TrainingSummary.streak(weeklyLoad(weeks: 26).filter { $0.start < current }.map { ($0.planned, $0.done) })
-    }
+    var weekStreak: Int { progress?.weekStreak ?? 0 }
 }

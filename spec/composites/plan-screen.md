@@ -28,7 +28,7 @@ Status: observed
 | Skipped session | Card at half opacity |
 | Base / build / recovery week | Phase line in accent / warning / success |
 | Nudges set | The Shaped banner above the weeks (observed) |
-| Offline | The cached plan; a planner action (move, swap, ease, shape, another like this, make longer) leaves it as it is and a toast says "Needs a connection" ([Zephyr backend](backend.md)) (observed) |
+| Offline | The cached plan with "Needs a connection to change your plan" and Try again at the top; the plan actions menu's re-plan, ease and shape items, Change on the shaped banner, and a session's undo swap, swap and indoor or outdoor show disabled, and sessions can't be dragged or moved ([Zephyr backend](backend.md)) (observed) |
 
 ## Rules
 

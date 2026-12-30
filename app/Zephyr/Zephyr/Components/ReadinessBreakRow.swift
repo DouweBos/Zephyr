@@ -12,6 +12,8 @@ struct ReadinessBreakRow: View {
     var today: Date = .now
     var onBreak: (BreakReason) -> Void = { _ in }
     var onBack: () -> Void = {}
+    /// A break replans, so it needs the backend.
+    var canPlan = true
 
     var body: some View {
         if let spell { away(spell) } else { menu }
@@ -30,6 +32,7 @@ struct ReadinessBreakRow: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .fixedSize()
+        .plannerAction(canPlan)
         .accessibilityLabel("Can't train")
         .accessibilityHint("Pauses your plan while you're sick, injured or travelling")
     }
@@ -56,6 +59,7 @@ struct ReadinessBreakRow: View {
                 Text(days == 0 ? "I can train today" : "I'm better, ease me back in").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .plannerAction(canPlan)
             .accessibilityHint(days == 0 ? "Resumes your plan as it was" : "Resumes your plan with a gentler return")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

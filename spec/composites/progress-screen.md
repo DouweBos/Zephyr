@@ -46,6 +46,7 @@ Status: observed
 | Recent all-out effort at all four profile durations | Rider type, explanation, confidence, strengths and limiter (observed) |
 | A profile duration missing or not all-out | No type. Missing bars are dashed and read "No recent effort" or "not all-out", and a note names the efforts that would complete the profile (observed) |
 | Scores within 6 points | "No limiter stands out". Train my limiter waits for a limiter (observed) |
+| Offline | The numbers the backend last computed (`/api/progress`, `/api/achievements`), with "Updated 2 hours ago" under the range picker; Train my limiter disabled with "Needs a connection" ([Zephyr backend](backend.md)) (observed) |
 
 ## Rules
 
@@ -61,8 +62,8 @@ Status: observed
 - [Mac] [iPhone] Given VoiceOver, when the prediction is focused, then it reads the date, the range in watts and what it rests on. preview `eFTP` (observed)
 - [Mac] [iPhone] Given history and a plan, when the weekly load card shows, then it covers twelve weeks with the next three planned. test `ProgressTests.swift#weeklyLoadCoversTwelveWeeks`
 - [Mac] [iPhone] Given history, when Progress shows, then all cards show. preview `Progress`
-- [Mac] [iPhone] Given a period, when the totals card shows, then it counts activities, time, distance, climbing and load in it, and the streak counts finished weeks in a row at 75% of planned load or more. test `DashboardTests.swift#streakCountsWeeksOnPlan`
-- [Mac] [iPhone] Given rides in the last four weeks, when time in zones shows, then power streams count by the second, rides without one by their planned workout, else by their intensity. test `DashboardTests.swift#totalsAndTimeInZones`
+- [Mac] [iPhone] Given a period, when the totals card shows, then it counts activities, time, distance, climbing and load in it, and the streak counts finished weeks in a row at 75% of planned load or more. test `metrics-profile.test.ts#totalsAndTimeInZones`, test `metrics-profile.test.ts#streakCountsWeeksOnPlan`
+- [Mac] [iPhone] Given rides in the last four weeks, when time in zones shows, then power streams count by the second, rides without one by their planned workout, else by their intensity. test `metrics-profile.test.ts#totalsAndTimeInZones`, test `metrics-profile.test.ts#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone`
 - [Mac] [iPhone] Given the last four weeks, when new bests show, then only durations that beat every earlier ride are listed. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`
 
 ## Interactions
@@ -78,6 +79,7 @@ Status: observed
 - [Mac] [iPhone] Given the range picker, when the user picks a range, then the fitness chart and eFTP history follow it. preview `Progress`
 - [Mac] [iPhone] Given a recent activity, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then it leaves history and load, and a provider import doesn't bring it back. test `SyncTests.swift#aDeletedActivityStaysDeleted`
 - [Mac] [iPhone] Given an activity deleted on another device, when this one refreshes, then it's removed here too: the history comes from the backend, which keeps the deletion. test `SyncTests.swift#aDeletedActivityStaysDeleted` (confirmed by @DouweBos)
+- [Mac] [iPhone] Given Progress, when it shows, then its fitness, power curve, rider profile, eFTP, weekly load, totals, zones and bests are the backend's, cached for offline. test `SyncTests.swift#progressAndAchievementsComeFromTheBackendAndStayOffline` (observed)
 - [Mac] [iPhone] Given a ride recorded offline, when this device refreshes, then it stays in the history while it waits to go up, and goes up first. test `SyncTests.swift#aRideRecordedOfflineWaitsThenGoesUp` (observed)
 - [Mac] [iPhone] Given an activity, when the rider opens it, then a detail shows its streams (power, heart rate, cadence, speed, elevation). test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink`, test `ActivitySeriesTests.swift#everyStreamBecomesABoundedChartLine`, preview `Activity detail` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given a strength session or ride, when the rider rates it in its detail, then a strength rating sets its load and ride ratings with power count towards calibrating RPE to load, the card saying how many of 20 there are ([Strength load](../engine/strength-load.md)). test `EffortRatingTests.swift#ratedRidesWithPowerCalibrateStrengthLoad`, preview `Effort rating` (confirmed by Douwe, 2026-12-29)

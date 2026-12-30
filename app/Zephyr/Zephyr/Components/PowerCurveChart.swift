@@ -90,7 +90,12 @@ struct PowerCurveChart: View {
 #Preview("Power curve, old efforts") {
     let training = AppSession.preview().training
     // Six weeks on with no hard rides: the same curve, its confidence lowered.
-    let later = CriticalPower.estimate(activities: training.activities, now: .now.addingTimeInterval(45 * 86_400))
+    let later = {
+        var aged = training.estimate
+        aged.lastHardEffortDaysAgo = 45
+        aged.confidence = .lowered
+        return aged
+    }()
     PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime, estimate: later)
         .padding()
         .background(Theme.background)

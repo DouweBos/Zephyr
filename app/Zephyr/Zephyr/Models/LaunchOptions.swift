@@ -114,6 +114,8 @@ enum LaunchOptions {
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.
     static var mockCatalog: URL? { defaults.string(forKey: "ZephyrMockCatalog").map { URL(fileURLWithPath: $0) } }
+    /// `-ZephyrMockOffline YES`: the mock fills its first cache, then every request fails as offline.
+    static var mockOffline: Bool { defaults.bool(forKey: "ZephyrMockOffline") }
     /// `-ZephyrMockBackend <path to zephyr-mock-backend.js>` for the mock when the build has moved away from its repository.
     static var mockBackend: URL? { defaults.string(forKey: "ZephyrMockBackend").map { URL(fileURLWithPath: $0) } }
     /// Where the mock keeps a ride's checkpoint, and what to do with one found at launch (`resume`, `save`, `discard`).

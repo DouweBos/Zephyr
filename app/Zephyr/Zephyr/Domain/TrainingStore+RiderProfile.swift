@@ -7,12 +7,7 @@ import Foundation
 import ZephyrKit
 
 extension TrainingStore {
-    var riderProfile: RiderProfile {
-        let knownFTP = profile.ftpOverride ?? (estimate.eFTP > 0 ? estimate.eFTP : nil)
-        let handSet = profile.ftpOverride.flatMap { ftp in profile.ftpSetAt.map { (watts: ftp, date: $0) } }
-        return RiderProfile.assess(activities: activities, weightKg: profile.weightKg, ftp: knownFTP, sex: profile.sex,
-                                   handSetFTP: handSet, now: now())
-    }
+    var riderProfile: RiderProfile { progress?.riderProfile ?? .empty }
 
     var trainsLimiter: Bool { profile.trainsLimiter == true }
     /// "Train my limiter" switched itself off at the end of its block; the toggle says so until it's touched.

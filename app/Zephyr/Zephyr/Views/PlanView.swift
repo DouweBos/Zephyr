@@ -20,9 +20,11 @@ struct PlanView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    if app.training.isOffline { NeedsConnectionNote { Task { await app.training.refresh() } } }
                     if let shaped = ShapeTrainingModel.summary(of: app.training.profile.trainingBias) {
                         Banner(symbol: "slider.horizontal.3", message: "Shaped: \(shaped).", tone: .positive,
                                actionTitle: "Change", action: { showsShaping = true })
+                            .plannerAction(app.training.canPlan)
                     }
                     if weeks.isEmpty {
                         EmptyStateView(systemImage: "calendar", title: "No plan yet",
@@ -50,11 +52,14 @@ struct PlanView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }
-                        Button { Task { await app.training.refreshPlan() } } label: {
-                            Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath")
+                        Group {
+                            Button { Task { await app.training.refreshPlan() } } label: {
+                                Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
+                            Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
                         }
-                        Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
-                        Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
+                        .plannerAction(app.training.canPlan)
                     } label: {
                         Label("Plan actions", systemImage: "ellipsis.circle")
                     }
@@ -159,7 +164,7 @@ private struct DayRow: View {
         .padding(Theme.Spacing.md)
         .background(isTargeted ? Theme.selectionFill : isToday ? Theme.selectionFill.opacity(0.5) : .clear)
         .dropDestination(for: String.self) { ids, _ in
-            guard let id = ids.first, !days.isEmpty else { return false }
+            guard let id = ids.first, !days.isEmpty, app.training.canPlan else { return false }
             Task { await app.moveSession(id, to: day) }
             Haptics.play(.tap)
             return true
@@ -173,7 +178,7 @@ private struct DayRow: View {
         .buttonStyle(.plain)
         .zoomSource(session.id, in: zoom)
         .opacity(session.status == .skipped ? 0.5 : 1)
-        if session.status == .planned, !targets(for: session).isEmpty {
+        if session.status == .planned, app.training.canPlan, !targets(for: session).isEmpty {
             button
                 .draggable(session.id) { SessionCard(session: session, style: .compact).frame(width: 280) }
                 .contextMenu { moveMenu(session) }

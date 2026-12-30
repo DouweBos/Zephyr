@@ -7,12 +7,20 @@ struct RideProgressWatchTests {
   init() { TestCatalog.load() }
 
   let base = ProgressionTests()
-  let world = AchievementTests().world
+  let world = ProgressionWorld(
+    routes: [.init(id: "polder-ring", name: "Polder Ring", lengthM: 10_000, isClassicClimb: false),
+             .init(id: "ventoux-bedoin", name: "Mont Ventoux", lengthM: 40_000, isClassicClimb: true)],
+    climbs: [.init(segmentID: "ventoux-bedoin", name: "Mont Ventoux")], segmentIDs: ["ventoux-bedoin", "harbour-sprint"])
 
+  /// A rider whose only ride was `minutes` long and climbed `elevationM`, as the backend would answer them.
   func progression(minutes: Int, elevationM: Double = 0) -> Progression {
-    var ride = base.ride("h", on: base.day(0), minutes: minutes, tss: 50)
-    ride.elevationM = elevationM
-    return Progression.compute(activities: [ride], plan: TrainingPlan(anchor: base.monday, weeks: []), now: base.day(1), world: world)
+    let xp = minutes * XPRules.perMinute
+    let everest = Achievement(id: "everest", title: "Everest", detail: "", symbol: "mountain.2.fill", group: .challenges, earned: [],
+                              progress: elevationM / AchievementRules.everestM)
+    return Progression(awards: [XPAward(activityID: "h", date: base.day(0), base: xp, bonus: .none, bonusXP: 0)], level: Level(xp: xp),
+                       achievements: [everest],
+                       routeBadges: world.routes.map { RouteBadge(id: $0.id, name: $0.name, isClassicClimb: $0.isClassicClimb, completions: []) },
+                       streak: 0, bestStreak: 0)
   }
 
   @Test func aLevelIsSaidOnceTheTimeRiddenReachesIt() {

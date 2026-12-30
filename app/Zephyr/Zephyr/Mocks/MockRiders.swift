@@ -57,7 +57,10 @@ final class MockRider {
         }
         return LocalSnapshot(profile: profile.profile, onboarded: profile.onboarded, plan: plan.plan, revision: plan.revision,
                              activities: activities, customWorkouts: try transport.get("api/workouts", as: Workouts.self).workouts,
-                             today: try? transport.get("api/today", as: TodayAnswer.self), refreshedAt: .now)
+                             today: try? transport.get("api/today", as: TodayAnswer.self), refreshedAt: .now,
+                             progress: try transport.get("api/progress?range=all", as: ProgressAnswer.self),
+                             progression: try transport.get("api/achievements", as: Progression.self),
+                             changesCursor: try transport.get("api/changes", as: ChangesAnswer.self).cursor)
     }
 
     private static func json(_ value: some Encodable) throws -> Any {

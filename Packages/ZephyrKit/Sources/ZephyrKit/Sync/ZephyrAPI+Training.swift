@@ -128,12 +128,16 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
   }
 
   public var date: String
+  /// From the rider's load, today's check-in and the Health summaries the iPhone synced.
+  public var readiness: Readiness?
   public var advice: Advice
   public var weather: [WeatherSwap]
   public var block: BlockMilestone?
 
-  public init(date: String, advice: Advice = Advice(), weather: [WeatherSwap] = [], block: BlockMilestone? = nil) {
+  public init(date: String, readiness: Readiness? = nil, advice: Advice = Advice(), weather: [WeatherSwap] = [],
+              block: BlockMilestone? = nil) {
     self.date = date
+    self.readiness = readiness
     self.advice = advice
     self.weather = weather
     self.block = block
@@ -278,6 +282,13 @@ extension AthleteProfile {
       changed[key] = after[key] ?? .null
     }
     return changed
+  }
+
+  /// This profile with a settings op's fields applied, as the backend applies them; `.null` clears one.
+  public func applying(_ fields: [String: JSONValue]) throws -> AthleteProfile {
+    guard case .object(var all) = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder.zephyr.encode(self)) else { return self }
+    for (key, value) in fields { all[key] = value == .null ? nil : value }
+    return try JSONDecoder.zephyr.decode(AthleteProfile.self, from: JSONEncoder.zephyr.encode(JSONValue.object(all)))
   }
 }
 

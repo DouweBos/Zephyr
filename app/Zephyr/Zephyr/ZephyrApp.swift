@@ -22,10 +22,7 @@ struct ZephyrApp: App {
     init() {
         // The island and its routes take seconds to build: start now, off the main thread, before a screen asks for them.
         RouteWarmUp.shared.start()
-        // The test host's own session waits for them too, so its window doesn't freeze; the tests' stores still compute at once.
-        TrainingStore.waitsForRoutes = true
         let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
-        TrainingStore.waitsForRoutes = !LaunchOptions.isSandboxed
         _riders = State(initialValue: riders)
         // The launch heartbeat; a mock or test-hosting Mac's client has nowhere to send it.
         riders.device.telemetry.start()

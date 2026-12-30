@@ -42,7 +42,7 @@ Status: observed
 | Nudges active | Their one line above today's sessions |
 | Sick, injured or travelling | Today's sessions skipped, noted "Paused while you're sick" |
 | Fitness test today | No "Another workout like this" |
-| Offline | The cached day: sessions, weather swaps and advice as the backend last answered; riding and check-ins work and queue, planner actions say "Needs a connection" ([Zephyr backend](backend.md)) (observed) |
+| Offline | The cached day: sessions, weather swaps and advice as the backend last answered; riding and check-ins work and queue; "Needs a connection to change your plan" with Try again at the top, and planner actions (Another workout like this, Move it, Make it longer, weather swaps, Ease the next days, a break) show disabled ([Zephyr backend](backend.md)) (observed) |
 | No activities | No Recent activities section |
 
 ## Rules

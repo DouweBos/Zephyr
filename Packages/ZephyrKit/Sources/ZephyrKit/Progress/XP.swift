@@ -48,42 +48,4 @@ public enum XPRules {
   public static let nailedCompliance = 0.95
   /// Share of the base added for finishing an event that fit the plan (or rode on a day with nothing planned).
   public static let eventBonus = 0.25
-
-  /// Every activity's award, oldest first. `session` finds the planned session an activity completed.
-  public static func awards(
-    for activities: [Activity], session: (Activity) -> PlannedSession?, calendar: Calendar = .training
-  ) -> [XPAward] {
-    var minutesByDay: [String: Int] = [:]
-    return activities.sorted { $0.startDate < $1.startDate }.compactMap { activity in
-      guard activity.sport.isRide || activity.sport == .strength else { return nil }
-      let day = ISO8601.day(activity.startDate, calendar: calendar)
-      let minutes = (activity.movingSec ?? activity.durationSec) / 60
-      let counted = max(0, min(minutes, dailyMinutesCap - minutesByDay[day, default: 0]))
-      minutesByDay[day, default: 0] += minutes
-      let base = counted * perMinute
-      let bonus = bonus(activity, session: session(activity))
-      let share = switch bonus {
-      case .none: 0.0
-      case .onPlan: onPlanBonus
-      case .nailed: nailedBonus
-      }
-      let planned = session(activity)
-      let event = activity.eventResult != nil && (planned == nil || bonus != .none)
-      return XPAward(activityID: activity.id, date: activity.startDate, base: base, bonus: bonus,
-                     bonusXP: Int((Double(base) * share).rounded()), eventXP: event ? Int((Double(base) * eventBonus).rounded()) : 0)
-    }
-  }
-
-  /// A planned session earns its bonus when it was done as planned: strength by being done, a ride within 80–120% of
-  /// its planned load (its own part of a longer ride) and, ridden in Zephyr, with its intervals on target.
-  public static func bonus(_ activity: Activity, session: PlannedSession?) -> XPAward.Bonus {
-    guard let session, session.status == .completed else { return .none }
-    if session.kind.isStrength { return activity.sport == .strength ? .onPlan : .none }
-    guard activity.sport.isRide, session.plannedTSS > 0 else { return .none }
-    let tss = activity.sessionTSS ?? activity.tss ?? 0
-    guard WorkoutCompliance.loadBand.contains(tss / session.plannedTSS) else { return .none }
-    guard let score = activity.compliance?.score else { return .onPlan }
-    if score >= nailedCompliance { return .nailed }
-    return score >= onPlanCompliance ? .onPlan : .none
-  }
 }

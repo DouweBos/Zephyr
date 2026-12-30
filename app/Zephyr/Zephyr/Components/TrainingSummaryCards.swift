@@ -155,7 +155,7 @@ struct RecordsCard: View {
 #Preview("Time in zones") {
     let app = AppSession.preview()
     VStack {
-        TimeInZonesCard(seconds: app.training.timeInZones(days: 28), heartRate: app.training.heartRateTimeInZones(days: 28))
+        TimeInZonesCard(seconds: app.training.timeInZones, heartRate: app.training.heartRateTimeInZones)
         TimeInZonesCard(seconds: [:], heartRate: [1: 1200, 2: 3600, 3: 900, 4: 300], period: "This ride")
         TimeInZonesCard(seconds: [:])
     }

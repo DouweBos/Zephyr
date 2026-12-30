@@ -1,8 +1,8 @@
 import Foundation
 
-/// The rider's XP, level, achievements, route badges and plan streak, all derived from activities and the plan, so
-/// it's the same on every device and never drifts from what was ridden. Nothing of it is stored or synced.
-nonisolated public struct Progression: Hashable, Sendable {
+/// The rider's XP, level, achievements, route badges and plan streak, as the backend's engine derives them from
+/// activities and the plan (`GET /api/achievements`), so it's the same on every device.
+nonisolated public struct Progression: Codable, Hashable, Sendable {
   public let awards: [XPAward]
   public let level: Level
   public let achievements: [Achievement]
@@ -28,27 +28,6 @@ nonisolated public struct Progression: Hashable, Sendable {
 
   /// A ride completes a route's badge when it was ridden on that route for at least a full lap.
   public static let routeCompletionShare = 0.99
-
-  @MainActor
-  public static func compute(activities: [Activity], plan: TrainingPlan, now: Date, world: ProgressionWorld = .aeolia,
-                             calendar: Calendar = .training) -> Progression {
-    let past = activities.filter { $0.startDate <= now }
-    var sessions: [String: PlannedSession] = [:]
-    for session in plan.weeks.flatMap(\.sessions) { if let id = session.activityID { sessions[id] = session } }
-    let session: (Activity) -> PlannedSession? = { sessions[$0.id] }
-    let awards = XPRules.awards(for: past, session: session, calendar: calendar)
-    let routeBadges = world.routes.map { route in
-      RouteBadge(id: route.id, name: route.name, isClassicClimb: route.isClassicClimb,
-                 completions: past.filter { $0.routeID == route.id && ($0.distanceM ?? 0) >= route.lengthM * routeCompletionShare }
-                   .map(\.startDate).sorted())
-    }
-    let days = PlanStreak.days(plan: plan, activities: past, now: now, calendar: calendar)
-    let context = AchievementRules.Context(activities: past, plan: plan, session: session, streakDays: days, now: now, calendar: calendar)
-    return Progression(awards: awards, level: Level(xp: awards.reduce(0) { $0 + $1.total }),
-                       achievements: AchievementRules.evaluate(context, world: world, routeBadges: routeBadges),
-                       routeBadges: routeBadges, streak: PlanStreak.current(days, calendar: calendar),
-                       bestStreak: PlanStreak.best(days, calendar: calendar))
-  }
 
   /// What changed since `earlier`: the XP the new activity earned, a level-up and what it unlocked, and any badges.
   public func moment(since earlier: Progression, activityID: String) -> ProgressMoment {

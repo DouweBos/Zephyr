@@ -411,15 +411,18 @@ final class AppSession {
         let progressBefore = training.progression
         training.keepLocally(activity)
         lastRideChanges = []
+        lastRideProgress = nil
+        let ride = zephyrRide.flatMap { $0.savedActivity?.id == activity.id ? $0 : nil }
+        ride?.gallery.keep(for: activity.id)
+        // XP, levels and badges come from the backend once it has the ride; offline the summary shows them later.
         rideUpload = Task {
             let before = training.lastChanges
-            await training.send(.activity(activity))
+            let sent = await training.send(.activity(activity))
             lastRideChanges = training.lastChanges != before ? training.lastChanges : []
-        }
-        lastRideProgress = training.progression.moment(since: progressBefore, activityID: activity.id)
-        if let ride = zephyrRide, ride.savedActivity?.id == activity.id {
-            ride.gallery.keep(for: activity.id)
-            if let progress = lastRideProgress { ride.galleryProgress(progress) }
+            guard sent else { return }
+            let progress = training.progression.moment(since: progressBefore, activityID: activity.id)
+            lastRideProgress = progress
+            ride?.galleryProgress(progress)
         }
         lastRideRecords = TrainingSummary.records(training.activities.filter { $0.id == activity.id || $0.endDate <= activity.startDate },
                                                   since: activity.startDate)

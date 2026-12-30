@@ -25,51 +25,6 @@ struct HealthReadinessTests {
     return result
   }
 
-  func rested() -> [FitnessPoint] {
-    let start = calendar.date(byAdding: .day, value: -43, to: today)!
-    let activities = (0..<40).map { n in
-      Activity(id: "d\(n)", source: .zephyr, name: "Ride", sport: .ride,
-               startDate: start.addingTimeInterval(Double(n) * 86_400 + 3600), durationSec: 3600, tss: 50)
-    }
-    return FitnessModel.series(activities: activities, from: start, through: today, initialFitness: 50, initialFatigue: 50)
-  }
-
-  @Test func aLowHRVWeekLowersReadiness() throws {
-    let markers = HealthBaseline.markers(Fixtures.healthReadings(endingAt: today), on: today)
-    let hrv = try #require(markers.first { $0.kind == .hrv })
-    #expect(hrv.status == .low && hrv.value < hrv.normalLow)
-    let without = try #require(Readiness.assess(rested()))
-    let with = try #require(Readiness.assess(rested(), health: markers))
-    #expect(with.score == without.score + Readiness.lowHRV)
-    #expect(with.factors.contains { $0.title == "HRV" && $0.points == Readiness.lowHRV && $0.detail.contains("normal") })
-    #expect(with.source == "From your training load and Health")
-  }
-
-  @Test func markersInTheirNormalRangeShowButAddNothing() throws {
-    let markers = HealthBaseline.markers(readings(), on: today)
-    #expect(Set(markers.map(\.kind)) == Set(HealthMarker.Kind.allCases))
-    #expect(markers.allSatisfy { $0.status == .normal })
-    let without = try #require(Readiness.assess(rested(), feeling: .good))
-    let with = try #require(Readiness.assess(rested(), feeling: .good, health: markers))
-    #expect(with.score == without.score)
-    #expect(with.factors.filter { $0.points == 0 }.map(\.title).sorted() == ["HRV", "Resting HR", "Sleep"])
-    #expect(with.source == "From your training load, how you feel and Health")
-  }
-
-  @Test func onlyTheStrainSideOfNormalCounts() throws {
-    let strained = HealthBaseline.markers(readings(recent: (40, 56, 5.5)), on: today)
-    #expect(strained.map(\.status) == [.low, .high, .low])
-    let base = try #require(Readiness.assess(rested()))
-    let all = try #require(Readiness.assess(rested(), health: strained))
-    #expect(all.score == base.score + Readiness.lowHRV + Readiness.raisedRestingHR + Readiness.shortSleep)
-    // Objective markers together never outweigh feeling awful.
-    #expect(-(Readiness.lowHRV + Readiness.raisedRestingHR + Readiness.shortSleep) < -Feeling.awful.points)
-
-    let fresh = HealthBaseline.markers(readings(recent: (80, 44, 9.5)), on: today)
-    #expect(fresh.map(\.status) == [.high, .low, .high])
-    #expect(try #require(Readiness.assess(rested(), health: fresh)).score == base.score)
-  }
-
   @Test func aMarkerWaitsForTwoWeeksOfBaselineAndRecentReadings() throws {
     let short = HealthBaseline.assess(readings(days: 12), on: today)
     #expect(short[.hrv] == .learning(days: 12) && short[.sleep] == .learning(days: 12))
@@ -81,14 +36,6 @@ struct HealthReadinessTests {
     let assessed = HealthBaseline.assess(stale, on: today)
     #expect(assessed[.hrv] == .notRecent && assessed[.sleep] == .notRecent)
     #expect(assessed[.restingHeartRate]?.marker != nil)
-  }
-
-  @Test func withoutHealthDataReadinessIsTheCheckInAlone() throws {
-    let assessed = HealthBaseline.assess(.empty, on: today)
-    #expect(HealthMarker.Kind.allCases.allSatisfy { assessed[$0] == .noData })
-    let alone = try #require(Readiness.assess(rested(), feeling: .tired))
-    let empty = try #require(Readiness.assess(rested(), feeling: .tired, health: HealthBaseline.markers(.empty, on: today)))
-    #expect(alone == empty && alone.source == "From your training load and how you feel")
   }
 
   @Test func hrvPrefersTheNightAndMorningOverDaytimeReadings() throws {

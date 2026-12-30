@@ -1,7 +1,7 @@
 import Foundation
 
 /// Totals for a stretch of time.
-public struct ActivityTotals: Hashable, Sendable {
+public struct ActivityTotals: Codable, Hashable, Sendable {
   public var activities = 0
   public var seconds = 0
   public var distanceM = 0.0
@@ -12,8 +12,8 @@ public struct ActivityTotals: Hashable, Sendable {
 }
 
 /// Where fitness is heading over the last few weeks.
-public struct FitnessTrend: Hashable, Sendable {
-  public enum Direction: String, Sendable { case improving, holding, dropping }
+public struct FitnessTrend: Codable, Hashable, Sendable {
+  public enum Direction: String, Codable, Sendable { case improving, holding, dropping }
 
   public let direction: Direction
   /// Fitness points gained (or lost) over the window.
@@ -29,7 +29,7 @@ public struct FitnessTrend: Hashable, Sendable {
 }
 
 /// A duration where the recent best beats everything before it.
-public struct PowerRecord: Hashable, Sendable, Identifiable {
+public struct PowerRecord: Codable, Hashable, Sendable, Identifiable {
   public let seconds: Int
   public let watts: Double
   public let previous: Double
@@ -43,18 +43,8 @@ public struct PowerRecord: Hashable, Sendable, Identifiable {
   public var id: Int { seconds }
 }
 
-/// The numbers an athlete dashboard shows besides fitness and form.
+/// What a ride and its summary count live: time in zones and new bests.
 public enum TrainingSummary {
-  public static func totals(_ activities: [Activity], from start: Date, to end: Date) -> ActivityTotals {
-    activities.filter { $0.startDate >= start && $0.startDate < end }.reduce(into: ActivityTotals()) { totals, activity in
-      totals.activities += 1
-      totals.seconds += activity.movingSec ?? activity.durationSec
-      totals.distanceM += activity.distanceM ?? 0
-      totals.elevationM += activity.elevationM ?? 0
-      totals.tss += activity.tss ?? 0
-    }
-  }
-
   /// Seconds per power zone (1–7). Power streams count second by second; a ride without one counts by its planned
   /// workout's steps when it has one and no heart rate (with heart rate it counts in the heart-rate zones alone), else
   /// wholly in the zone of its intensity factor.
@@ -110,14 +100,6 @@ public enum TrainingSummary {
     return zones
   }
 
-  /// Change in fitness over `days`; within ±2 points is holding.
-  public static func trend(_ points: [FitnessPoint], days: Int = 28) -> FitnessTrend? {
-    guard points.count > days, let last = points.last else { return nil }
-    let change = last.fitness - points[points.count - 1 - days].fitness
-    let direction: FitnessTrend.Direction = change > 2 ? .improving : change < -2 ? .dropping : .holding
-    return FitnessTrend(direction: direction, change: change)
-  }
-
   public static let recordDurations = [5, 60, 300, 1200, 3600]
 
   /// Durations where the best since `since` beats every earlier ride; needs earlier history to compare with.
@@ -130,10 +112,6 @@ public enum TrainingSummary {
     }
   }
 
-  /// Finished weeks in a row, counting back from last week, that reached at least 75% of their planned load.
-  public static func streak(_ weeks: [(planned: Double, done: Double)]) -> Int {
-    weeks.reversed().prefix { $0.planned > 0 && $0.done >= $0.planned * 0.75 }.count
-  }
 }
 
 extension Activity {

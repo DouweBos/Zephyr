@@ -19,9 +19,15 @@ struct LocalSnapshot: Codable {
     var refreshedAt: Date?
     /// Rides, strength logs and check-ins made offline, sent in order once the backend is reachable.
     var pending: [PendingWrite] = []
+    /// Progress and achievements as the backend last computed them, shown offline with their age.
+    var progress: ProgressAnswer?
+    var progression: Progression?
+    /// The backend's changes cursor at the last refresh.
+    var changesCursor: Int?
 
     init(profile: AthleteProfile, onboarded: Bool, plan: TrainingPlan?, revision: Int = 0, activities: [Activity],
-         customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = []) {
+         customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = [],
+         progress: ProgressAnswer? = nil, progression: Progression? = nil, changesCursor: Int? = nil) {
         self.profile = profile
         self.onboarded = onboarded
         self.plan = plan
@@ -31,6 +37,9 @@ struct LocalSnapshot: Codable {
         self.today = today
         self.refreshedAt = refreshedAt
         self.pending = pending
+        self.progress = progress
+        self.progression = progression
+        self.changesCursor = changesCursor
     }
 
     static let empty = LocalSnapshot(profile: AthleteProfile(), onboarded: false, plan: nil, activities: [])

@@ -118,36 +118,6 @@ struct ReadinessGoldenTests {
                         shortNights: kind == .sleep && rng.chance(0.5) ? rng.int(1...7) : nil)
   }
 
-  @Test func readiness() throws {
-    var cases: [Golden.Case] = []
-    var rng = Golden.Seeded(state: 0x2EAD)
-    let start = M.day(2026, 3, 1)
-    for i in 0..<220 {
-      let count = rng.int(10...50)
-      let baseLoad = Double(rng.int(0...120))
-      let activities = (0..<count).compactMap { d -> Activity? in
-        rng.chance(0.25) ? nil : Activity(id: "d\(d)", source: .zephyr, name: "Ride", sport: .ride,
-                                          startDate: start.addingTimeInterval(Double(d) * 86_400 + 3600), durationSec: 3600,
-                                          tss: (baseLoad * (0.3 + 1.4 * rng.unit())).rounded())
-      }
-      let initial = Double(rng.int(0...80))
-      let series = FitnessModel.series(activities: activities, from: start, through: start.addingTimeInterval(Double(count - 1) * 86_400),
-                                       initialFitness: initial, initialFatigue: initial + Double(rng.int(-20...30)))
-      let feeling = rng.chance(0.6) ? Feeling(rawValue: rng.int(1...5)) : nil
-      let soreness = rng.chance(0.5) ? Soreness(rawValue: rng.int(1...4)) : nil
-      let health = HealthMarker.Kind.allCases.filter { _ in rng.chance(0.45) }.map { Self.marker(&rng, kind: $0) }
-      let points = series.map(PointJSON.init)
-      cases.append(Golden.Case("seeded-\(i)", input: goldenObject([
-        "points": points, "feeling": feeling, "soreness": soreness, "health": health,
-      ]), output: goldenObject([
-        "readiness": Readiness.assess(series, feeling: feeling, soreness: soreness, health: health).map(ReadinessJSON.init),
-        "healthFactors": Readiness.healthFactors(health, feeling: feeling, soreness: soreness).map(FactorJSON.init),
-        "facts": health.map(MarkerFacts.init),
-      ])))
-    }
-    try Golden.check("metrics/readiness", cases)
-  }
-
   struct Step: Encodable {
     let op: String, date: Date, value: Int?, markers: [HealthMarker]?
   }

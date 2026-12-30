@@ -18,6 +18,7 @@ struct ReadinessCard: View {
     var spell: PlanBreak?
     var onBreak: (BreakReason) -> Void = { _ in }
     var onBack: () -> Void = {}
+    var canPlan = true
     /// Opens Health's settings from the Health chips.
     var onHealth: (() -> Void)?
 
@@ -124,7 +125,7 @@ struct ReadinessCard: View {
     }
 
     private var breakRow: some View {
-        ReadinessBreakRow(spell: spell, onBreak: onBreak, onBack: onBack)
+        ReadinessBreakRow(spell: spell, onBreak: onBreak, onBack: onBack, canPlan: canPlan)
     }
 
     private func chip(_ factor: Readiness.Factor) -> some View {
@@ -179,8 +180,10 @@ struct ReadinessCard: View {
     VStack {
         ReadinessCard(readiness: app.training.readiness)
         ReadinessCard(readiness: app.training.readiness, feeling: .tired)
-        ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .okay, soreness: .sore),
-                      feeling: .okay, soreness: .sore)
+        ReadinessCard(readiness: Readiness(score: 62, level: .steady, factors: [
+            .init(title: "Form", detail: "-6 TSB", points: -7), .init(title: "Feeling", detail: "OK", points: 0),
+            .init(title: "Soreness", detail: "Sore", points: -6)
+        ], feeling: .okay, soreness: .sore), feeling: .okay, soreness: .sore)
         ReadinessCard(readiness: nil)
         ReadinessCard(readiness: app.training.readiness, onOpenHealth: {})
         ReadinessCard(readiness: app.training.readiness,
@@ -191,10 +194,11 @@ struct ReadinessCard: View {
 }
 
 #Preview("Readiness with Health") {
-    let app = AppSession.preview()
     let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
+    let factors = [Readiness.Factor(title: "Form", detail: "+4 TSB", points: 5), .init(title: "Feeling", detail: "Good", points: 5)]
+        + markers.map { Readiness.Factor(title: $0.kind.title, detail: $0.detail, points: $0.isStrain ? -5 : 0) }
     VStack {
-        ReadinessCard(readiness: Readiness.assess(app.training.fitnessSeries, feeling: .good, health: markers), feeling: .good,
+        ReadinessCard(readiness: Readiness(score: 80, level: .ready, factors: factors, feeling: .good, health: markers), feeling: .good,
                       onHealth: {})
     }
     .padding()

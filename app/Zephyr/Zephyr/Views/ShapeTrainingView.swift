@@ -18,6 +18,7 @@ struct ShapeTrainingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                if app.training.isOffline { NeedsConnectionNote { Task { await app.training.refresh() } } }
                 Text("Ask for more or less of a kind of training. Zephyr keeps your weekly load, rest days and recovery weeks, "
                      + "and tells you when a rule holds a nudge back.")
                     .font(.callout)
@@ -48,11 +49,13 @@ struct ShapeTrainingView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Apply") { app.perform(.applyNudges) }
                     .disabled(!model.isDirty)
+                    .plannerAction(app.training.canPlan)
                     .accessibilityHint("Re-plans from today with these nudges")
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button { app.perform(.clearNudges) } label: { Label("Back to my focus", systemImage: "arrow.uturn.backward") }
                     .disabled(app.training.profile.trainingBias == nil)
+                    .plannerAction(app.training.canPlan)
             }
         }
         .onAppear { model.load(app.training.profile) }
@@ -62,6 +65,7 @@ struct ShapeTrainingView: View {
     private var limiterCard: some View {
         TrainMyLimiterToggle(limiter: app.training.riderProfile.limiter, isOn: app.training.trainsLimiter,
                              ended: app.training.limiterEnded) { on in Task { await app.training.setTrainsLimiter(on) } }
+            .plannerAction(app.training.canPlan)
             .card()
     }
 

@@ -169,21 +169,37 @@ private struct DimensionBar: View {
 }
 
 extension RiderProfile {
-    /// A profile from W/kg at 5 s, 1 min, 5 min and 20 min, for previews and snapshots.
-    static func preview(_ perKg: [Double], kg: Double = 70, sex: Sex? = nil, now: Date = .now) -> RiderProfile {
-        let curve = Dictionary(uniqueKeysWithValues: zip([5, 60, 300, 1200], perKg.map { $0 * kg }))
-        let ride = Activity(id: "preview", source: .zephyr, name: "Ride", sport: .ride,
-                            startDate: now.addingTimeInterval(-86_400 * 5), durationSec: 3_600, meanMax: curve)
-        return assess(activities: [ride], weightKg: kg, ftp: nil, sex: sex, now: now)
+    /// A profile from W/kg at 5 s, 1 min, 5 min and 20 min with the backend's scores for them, for previews and snapshots.
+    static func preview(_ perKg: [Double], scores raw: [Double], kg: Double = 70, type: RiderType?,
+                        confidence: ProfileConfidence?, strengths: [PowerDimension] = [], limiter: PowerDimension?,
+                        missing: [PowerDimension] = [], sex: Sex = .male) -> RiderProfile {
+        let date = Date.now.addingTimeInterval(-86_400 * 5)
+        // Threshold is 93% of the 20-minute best.
+        let ftp = perKg[3] * kg * 0.93
+        let scores = PowerDimension.allCases.enumerated().map { index, dimension in
+            let watts = dimension == .ftp ? ftp : perKg[index] * kg
+            return DimensionScore(dimension: dimension, watts: watts, wattsPerKg: watts / kg, ratioToFTP: watts / ftp,
+                                  rawScore: raw[index], date: date)
+        }
+        return RiderProfile(scores: scores, missing: missing, type: type, confidence: confidence, strengths: strengths,
+                            limiter: limiter, sex: sex)
     }
 
-    static let previewSprinter = preview([22.1, 8.9, 4.7, 4.1])
-    static let previewPuncheur = preview([15.7, 9.7, 5.7, 4.3])
-    static let previewClimber = preview([15.5, 8.6, 5.7, 5.1], kg: 58)
-    static let previewTimeTrialist = preview([13.4, 7.3, 5.0, 4.6], kg: 82)
-    static let previewAllrounder = preview([18.2, 8.8, 5.2, 4.7])
-    static let previewIncomplete = preview([8.0, 8.6, 5.0, 4.4])
-    static let previewWoman = preview([13.9, 7.0, 4.6, 3.9], kg: 58, sex: .female)
+    static let previewSprinter = preview([22.1, 8.9, 4.7, 4.1], scores: [77.9, 51.9, 40.3, 36.4], type: .sprinter,
+                                         confidence: .high, strengths: [.neuromuscular], limiter: .ftp)
+    static let previewPuncheur = preview([15.7, 9.7, 5.7, 4.3], scores: [31.9, 66.7, 60.9, 40.6], type: .puncheur,
+                                         confidence: .high, strengths: [.anaerobic, .map], limiter: .neuromuscular)
+    static let previewClimber = preview([15.5, 8.6, 5.7, 5.1], scores: [30.5, 46.3, 60.9, 57.6], kg: 58, type: .climber,
+                                        confidence: .high, strengths: [.map, .ftp], limiter: .neuromuscular)
+    static let previewTimeTrialist = preview([13.4, 7.3, 5.0, 4.6], scores: [15.4, 22.2, 46.5, 47.0], kg: 82,
+                                             type: .timeTrialist, confidence: .high, strengths: [.ftp, .map],
+                                             limiter: .neuromuscular)
+    static let previewAllrounder = preview([18.2, 8.8, 5.2, 4.7], scores: [49.9, 50.0, 50.6, 49.1], type: .allrounder,
+                                           confidence: .high, limiter: nil)
+    static let previewIncomplete = preview([8.0, 8.6, 5.0, 4.4], scores: [-23.4, 46.3, 46.5, 42.7], type: nil,
+                                           confidence: nil, limiter: nil, missing: [.neuromuscular])
+    static let previewWoman = preview([13.9, 7.0, 4.6, 3.9], scores: [45.5, 46.2, 52.2, 46.6], kg: 58, type: .allrounder,
+                                      confidence: .moderate, limiter: .neuromuscular, sex: .female)
 }
 
 #Preview("Rider profile") {

@@ -79,14 +79,6 @@ extension TrainingStore {
         await send(.clearHealth)
     }
 
-    /// Logs this week's FTP prediction and checks those whose day has come; kept in the profile.
-    func refreshPredictionLog() async {
-        var log = profile.ftpPredictions ?? []
-        guard FTPPredictionLog.update(&log, prediction: ftpPrediction, currentFTP: ftp, eFTP: estimate.eFTP, today: now()),
-              let value = try? JSONValue(encoding: log) else { return }
-        await patch(["ftpPredictions": value])
-    }
-
     // MARK: - Plan
 
     /// Extends the plan ahead and reconciles this week with what was actually done.

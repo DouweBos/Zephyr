@@ -1,8 +1,8 @@
 import Foundation
 
 /// A badge for training well: following the plan, keeping rest days, getting fitter, or a challenge on the island.
-nonisolated public struct Achievement: Hashable, Sendable, Identifiable {
-  public enum Group: String, CaseIterable, Sendable, Identifiable {
+nonisolated public struct Achievement: Codable, Hashable, Sendable, Identifiable {
+  public enum Group: String, Codable, CaseIterable, Sendable, Identifiable {
     case training, consistency, challenges, events
 
     public var id: String { rawValue }
@@ -46,7 +46,7 @@ nonisolated public struct Achievement: Hashable, Sendable, Identifiable {
 }
 
 /// A route's badge: earned by riding all of it, a whole lap, in Zephyr Ride.
-nonisolated public struct RouteBadge: Hashable, Sendable, Identifiable {
+nonisolated public struct RouteBadge: Codable, Hashable, Sendable, Identifiable {
   public let id: String
   public let name: String
   public let isClassicClimb: Bool

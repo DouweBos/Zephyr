@@ -62,10 +62,6 @@ struct ProgressGoldenTests {
              .init(id: "ventoux-bedoin", name: "Mont Ventoux", lengthM: 40_000, isClassicClimb: true)],
     climbs: [.init(segmentID: "ventoux-bedoin", name: "Mont Ventoux")], segmentIDs: ["ventoux-bedoin", "harbour-sprint", "dune-kom"])
 
-  static func compute(_ activities: [Activity], _ plan: TrainingPlan, _ now: Date, _ world: ProgressionWorld) -> Progression {
-    Progression.compute(activities: activities, plan: plan, now: now, world: world, calendar: calendar)
-  }
-
   @Test func rules() throws {
     var cases: [Golden.Case] = []
     var rng = Golden.Seeded(state: 0x1E7E1)
@@ -203,72 +199,4 @@ struct ProgressGoldenTests {
       ? AnyEncodable("aeolia") : AnyEncodable(WorldFacts(world))
   }
 
-  static func streakFacts(_ plan: TrainingPlan, _ activities: [Activity], _ now: Date) -> [String: AnyEncodable] {
-    let days = PlanStreak.days(plan: plan, activities: activities.filter { $0.startDate <= now }, now: now, calendar: calendar)
-    return goldenObject([
-      "days": days.map { DayFacts(date: $0.date, kept: $0.kept) },
-      "current": PlanStreak.current(days, calendar: calendar), "best": PlanStreak.best(days, calendar: calendar),
-      "milestones": Dictionary(uniqueKeysWithValues: AchievementRules.streakLengths.map {
-        ("\($0)", PlanStreak.milestones(days, length: $0, calendar: calendar))
-      }),
-    ])
-  }
-
-  @Test func progressions() throws {
-    var cases: [Golden.Case] = []
-    var rng = Golden.Seeded(state: 0x9E0_6E55)
-    let starts = [(2026, 1, 5), (2026, 3, 2), (2026, 9, 28), (2027, 2, 15), (2026, 6, 1)]
-    for seed in 0..<36 {
-      let (y, m, d) = starts[seed % starts.count]
-      let start = Self.calendar.date(from: DateComponents(year: y, month: m, day: d))!
-      let world = seed % 3 == 0 ? ProgressionWorld.aeolia : Self.small
-      let weeks = rng.int(2...14)
-      let (plan, activities) = Self.history(&rng, seed: seed, start: start, weeks: weeks, world: world)
-      var nows = (0..<4).map { _ in
-        start.addingTimeInterval(Double(rng.int(0...(weeks * 7 + 3))) * 86_400 + Double(rng.int(0...23)) * 3600)
-      }
-      nows.append(start.addingTimeInterval(Double(weeks * 7 + 10) * 86_400))
-      let outputs = nows.map { now -> [String: AnyEncodable] in
-        let progression = Self.compute(activities, plan, now, world)
-        let last = activities.filter { $0.startDate <= now }.max { $0.startDate < $1.startDate }
-        let moment = last.map { last in
-          progression.moment(since: Self.compute(activities.filter { $0.id != last.id }, plan, now, world), activityID: last.id)
-        }
-        return goldenObject(["momentFor": last?.id, "progression": ProgressionFacts(progression),
-                             "streak": Self.streakFacts(plan, activities, now), "moment": moment])
-      }
-      cases.append(Golden.Case("seed \(seed)", input: goldenObject([
-        "plan": plan, "activities": activities, "nows": nows.map(iso), "world": Self.worldInput(world),
-      ]), output: outputs))
-    }
-    try Golden.check("progress/progressions", cases)
-  }
-
-  /// The fixture rider's histories against a plan that took each ride as its session, and against no plan.
-  @Test func fixtures() throws {
-    var cases: [Golden.Case] = []
-    for (name, end) in MetricsGolden.fixtureEnds {
-      let activities = MetricsGolden.activities(name)
-      let monday = Self.calendar.startOfWeek(for: activities.map(\.startDate).min()!)
-      let weekCount = Self.calendar.dateComponents([.day], from: monday, to: end).day! / 7 + 2
-      let weeks = (0..<weekCount).map { w -> TrainingWeek in
-        let start = Self.calendar.date(byAdding: .day, value: 7 * w, to: monday)!
-        let sessions = activities.filter { $0.sport.isRide && Self.calendar.dateComponents([.day], from: start, to: $0.startDate).day.map { (0..<7).contains($0) } == true }
-          .enumerated().map { k, a in
-            PlannedSession(id: "f-\(a.id)", date: Self.calendar.startOfDay(for: a.startDate),
-                           kind: .ride(templateID: k % 3 == 0 ? "vo2-5x4" : "rec-60", variant: .indoor),
-                           plannedTSS: (a.tss ?? 50).rounded(), durationMinutes: 60, status: .completed, isKey: k % 3 == 0,
-                           activityID: a.id)
-          }
-        return TrainingWeek(start: start, phase: .base, cycle: w / 4 + 1, weekInCycle: w % 4 + 1, targetTSS: 300, sessions: sessions)
-      }
-      let plan = TrainingPlan(anchor: monday, weeks: weeks, updatedAt: monday)
-      for (label, p) in [("planned", plan), ("unplanned", TrainingPlan(anchor: monday, weeks: [], updatedAt: monday))] {
-        cases.append(Golden.Case("fixture \(name) \(label)", input: goldenObject([
-          "fixture": "activities-\(name)", "plan": p, "now": iso(end), "world": "aeolia",
-        ]), output: ProgressionFacts(Self.compute(activities, p, end, .aeolia))))
-      }
-    }
-    try Golden.check("progress/fixtures", cases)
-  }
 }

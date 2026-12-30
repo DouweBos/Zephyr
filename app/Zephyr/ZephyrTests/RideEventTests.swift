@@ -60,7 +60,7 @@ struct RideEventTests {
         app.closeZephyrRide()
     }
 
-    @Test func aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps() throws {
+    @Test func aRaceRiddenToTheLineSavesItsResultInTheActivityAndTheFITLaps() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.joinEvent(race(), penSeconds: 0)
@@ -80,7 +80,8 @@ struct RideEventTests {
         let decoded = try JSONDecoder.zephyr.decode(Activity.self, from: JSONEncoder.zephyr.encode(activity))
         #expect(decoded.eventResult == result)
         #expect(!FITEncoder.encode(activity).isEmpty)
-        // A first race finished is an achievement of its own.
+        // A first race finished is an achievement of its own, once the backend has the ride.
+        await app.rideUpload?.value
         #expect(app.training.progression.achievements.first { $0.id == "first-race" }?.isEarned == true)
     }
 

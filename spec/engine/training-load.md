@@ -48,12 +48,12 @@ Status: observed
 - [Engine] Given variable power with the same average, when it's scored, then NP is above average power. test `MetricsTests.swift#variablePowerHasHigherNormalizedThanAverage`, test `metrics-load.test.ts#variablePowerHasHigherNormalizedThanAverage`
 - [Engine] Given a ride with heart rate and no power, when it's scored, then TSS comes from heart rate. test `MetricsTests.swift#heartRateFallbackWhenNoPower`, test `metrics-load.test.ts#heartRateFallbackWhenNoPower`
 - [Engine] Given a rider's fatigue constant and threshold HR, when they're read, then the constant is clamped to 4–12 days and a measured threshold HR replaces 90% of max. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`, test `metrics-load.test.ts#fatigueConstantAndThresholdHeartRateAreTheRiders`
-- [Engine] Given hard days, when the series runs, then fitness rises and form drops. test `MetricsTests.swift#fitnessRisesWithLoadAndFormDropsAfterHardDays`, test `metrics-load.test.ts#fitnessRisesWithLoadAndFormDropsAfterHardDays`
-- [Engine] Given today's point and a plan, when the forecast runs, then it starts at today's point and ends on the plan's last day. test `FitnessForecastTests.swift#forecastStartsAtTodaysPoint`, test `metrics-load.test.ts#forecastStartsAtTodaysPoint` (observed)
-- [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `FitnessForecastTests.swift#forecastMatchesTheSeriesOnceThePlanIsRidden`, test `metrics-load.test.ts#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
-- [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `FitnessForecastTests.swift#forecastFollowsThePlanWhenItChanges`, test `metrics-load.test.ts#forecastFollowsThePlanWhenItChanges` (observed)
-- [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `FitnessForecastTests.swift#strengthCountsAndSkippedOrPastSessionsDont`, test `metrics-load.test.ts#strengthCountsAndSkippedOrPastSessionsDont`, test `FitnessForecastTests.swift#noPlanAheadMeansNoForecast`, test `metrics-load.test.ts#noPlanAheadMeansNoForecast` (observed)
-- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `FatigueFitTests.swift#aYearOfDataFitsTheRidersFatigueConstant`, test `metrics-prediction.test.ts#aYearOfDataFitsTheRidersFatigueConstant`, test `FatigueFitTests.swift#underAYearItStaysOff`, test `metrics-prediction.test.ts#underAYearItStaysOff`, test `FatigueFitTests.swift#aRiderWhoFitsTheDefaultKeepsIt`, test `metrics-prediction.test.ts#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given hard days, when the series runs, then fitness rises and form drops. test `metrics-load.test.ts#fitnessRisesWithLoadAndFormDropsAfterHardDays`
+- [Engine] Given today's point and a plan, when the forecast runs, then it starts at today's point and ends on the plan's last day. test `metrics-load.test.ts#forecastStartsAtTodaysPoint` (observed)
+- [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `metrics-load.test.ts#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
+- [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `metrics-load.test.ts#forecastFollowsThePlanWhenItChanges` (observed)
+- [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `metrics-load.test.ts#strengthCountsAndSkippedOrPastSessionsDont`, test `metrics-load.test.ts#noPlanAheadMeansNoForecast` (observed)
+- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `metrics-prediction.test.ts#aYearOfDataFitsTheRidersFatigueConstant`, test `metrics-prediction.test.ts#underAYearItStaysOff`, test `metrics-prediction.test.ts#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR`, test `metrics-load.test.ts#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -95,12 +95,10 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingLoad.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessModel.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessForecast.swift`
 - `engine/src/metrics/load.ts`
 - `engine/src/metrics/fitness.ts`
 - `engine/test/metrics-load.test.ts`
 - `engine/test/metrics-load.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/LoadGoldenTests.swift`)
-- `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FatigueFit.swift`
 - `engine/src/metrics/fatigueFit.ts`
 - `engine/test/metrics-prediction.test.ts`
 - `engine/test/metrics-prediction.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PredictionGoldenTests.swift`)

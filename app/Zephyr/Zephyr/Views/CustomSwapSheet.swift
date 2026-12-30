@@ -73,6 +73,7 @@ struct CustomSwapSheet: View {
                         }
                     }
                     .disabled(selected == nil || swapping)
+                    .plannerAction(app.training.canPlan)
                 }
             }
             .task(id: selectedID) {

@@ -83,6 +83,7 @@ struct SessionDetailView: View {
                    Haptics.play(.tap)
                    Task { await training.revertSwap(session: session) }
                })
+        .plannerAction(training.canPlan)
     }
 
     /// A move the rider or Claude made reads as theirs ("Moved by you from Tuesday."), a weather move by its reason.
@@ -137,6 +138,7 @@ struct SessionDetailView: View {
                 Button { swapping = session } label: {
                     Label("Swap for a custom workout", systemImage: "rectangle.2.swap")
                 }
+                .plannerAction(training.canPlan)
             }
         }
         if app.canSendToGarmin(session) {

@@ -29,6 +29,11 @@ struct ProgressScreen: View {
                         Text("6 months").tag(180)
                     }
                     .pickerStyle(.segmented)
+                    if training.isOffline, let refreshed = training.refreshedAt {
+                        Label("Updated \(refreshed.formatted(.relative(presentation: .named)))", systemImage: "clock")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                     if training.activities.isEmpty {
                         EmptyStateView(systemImage: "chart.xyaxis.line", title: "No rides yet",
                                        subtitle: "Connect Strava, Garmin or Zwift, or ride indoors, and your progress builds here.",
@@ -40,12 +45,13 @@ struct ProgressScreen: View {
                                         estimate: training.estimate)
                         RiderProfileCard(profile: training.riderProfile, trainsLimiter: training.trainsLimiter,
                                          limiterEnded: training.limiterEnded, onTrainLimiter: { on in Task { await training.setTrainsLimiter(on) } })
+                            .plannerAction(training.canPlan)
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
                         TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
-                        TimeInZonesCard(seconds: training.timeInZones(days: 28), heartRate: training.heartRateTimeInZones(days: 28))
-                        RecordsCard(records: training.records())
+                        TimeInZonesCard(seconds: training.timeInZones, heartRate: training.heartRateTimeInZones)
+                        RecordsCard(records: training.records)
                         if !gallery.isEmpty { ProgressGalleryCard(stills: gallery) }
                         ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),
                                      onDelete: { activity in Task { await app.deleteActivity(activity) } },

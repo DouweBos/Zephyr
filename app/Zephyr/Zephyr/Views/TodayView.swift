@@ -31,13 +31,14 @@ struct TodayView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     header
+                    if training.isOffline { NeedsConnectionNote { Task { await training.refresh() } } }
                     if !training.lastChanges.isEmpty { changesBanner }
                     ReadinessCard(readiness: training.readiness, feeling: training.todaysFeeling,
                                   onCheckIn: { feeling in Task { await app.checkIn(feeling) } },
                                   soreness: training.todaysSoreness, onSoreness: { soreness in Task { await app.recordSoreness(soreness) } },
                                   onOpenHealth: healthLink, spell: training.ongoingBreak,
                                   onBreak: { reason in Task { await app.startBreak(reason) } },
-                                  onBack: { Task { await app.endBreak() } }, onHealth: showHealthSettings)
+                                  onBack: { Task { await app.endBreak() } }, canPlan: training.canPlan, onHealth: showHealthSettings)
                     SectionHeader(title: "Today's workout")
                     if let bias = training.activeBias {
                         NavigationLink { ShapeTrainingView() } label: { ActiveNudgeLine(bias: bias) }
@@ -174,16 +175,19 @@ struct TodayView: View {
         if let move = training.readinessMove, move.sessionId == session.id {
             Banner(symbol: "gauge.with.dots.needle.0percent", message: move.message, tone: .caution,
                    actionTitle: move.day == nil ? "Make it easier" : "Move it", action: { app.perform(.replanTired) })
+                .plannerAction(training.canPlan)
         }
         if let added = training.addedLoad, added.sessionId == session.id {
             Banner(symbol: "bolt.heart", message: added.message, tone: .positive, actionTitle: "Make it longer",
                    action: { Task { await app.acceptAddedLoad(added) } }, onDismiss: { app.declineAddedLoad() })
+                .plannerAction(training.canPlan)
         }
         if session.rideTemplate?.test == nil {
             Button { Task { await app.shuffle(session) } } label: {
                 Label("Another workout like this", systemImage: "shuffle").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+            .plannerAction(training.canPlan)
         }
     }
 
@@ -207,6 +211,7 @@ struct TodayView: View {
                         app.show("Swapped. Undo it from the session.")
                     }
                 }
+                .plannerAction(training.canPlan)
             }
         }
     }
@@ -237,6 +242,7 @@ struct TodayView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
+        .plannerAction(training.canPlan)
     }
 }
 

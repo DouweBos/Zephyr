@@ -11,7 +11,7 @@ struct DashboardAppTests {
         #expect((0...100).contains(readiness.score))
         #expect(app.training.fitnessTrend != nil)
         #expect(app.training.totals(days: 28).activities > 0)
-        #expect(!app.training.timeInZones(days: 28).isEmpty)
+        #expect(!app.training.timeInZones.isEmpty)
     }
 
     @Test func shuffleSwapsTodaysRideForASimilarOne() async throws {

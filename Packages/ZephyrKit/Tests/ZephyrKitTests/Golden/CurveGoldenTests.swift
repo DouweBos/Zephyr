@@ -47,58 +47,6 @@ struct CurveGoldenTests {
     })
   }
 
-  @Test func criticalPower() throws {
-    var cases: [Golden.Case] = []
-    let model = { (cp: Double, w: Double, ds: [Int]) in Dictionary(uniqueKeysWithValues: ds.map { ($0, cp + w / Double($0)) }) }
-    let named: [(String, [Int: Double])] = [
-      ("recovers", model(280, 20_000, [180, 300, 600, 900, 1200])),
-      ("twenty-only", [1200: 300]), ("empty", [:]),
-      ("no-twelve", model(280, 18_000, [180, 240, 300, 420, 600])),
-      ("with-twelve", model(280, 18_000, [180, 300, 720])),
-      ("absurd", [180: 300, 300: 299, 1200: 298]), ("flat-variance", [720: 300]),
-      ("negative-cp", [180: 100, 720: 10, 1200: 5]),
-    ]
-    for (name, curve) in named {
-      cases.append(Golden.Case(name, input: goldenObject(["curve": curve]), output: EstimateJSON(CriticalPower.estimate(curve: curve))))
-    }
-    var rng = Golden.Seeded(state: 0xC9)
-    for i in 0..<150 {
-      let curve = Self.modelCurve(&rng)
-      cases.append(Golden.Case("seeded-\(i)", input: goldenObject(["curve": curve]), output: EstimateJSON(CriticalPower.estimate(curve: curve))))
-    }
-    try Golden.check("metrics/critical-power", cases)
-  }
-
-  @Test func eftp() throws {
-    var cases: [Golden.Case] = []
-    for (name, end) in M.fixtureEnds {
-      let activities = M.activities(name)
-      cases.append(Golden.Case("fixture-\(name)", input: goldenObject(["fixture": "activities-\(name)", "now": end, "weeks": 16]),
-                               output: goldenObject([
-                                 "estimate": EstimateJSON(CriticalPower.estimate(activities: activities, now: end)),
-                                 "history": CriticalPower.history(activities: activities, weeks: 16, endingAt: end).map(DatedWatts.init),
-                               ])))
-    }
-    var rng = Golden.Seeded(state: 0xEF7)
-    let now = M.day(2026, 4, 1, hour: 10)
-    for i in 0..<70 {
-      let activities = (0..<rng.int(0...8)).map { n -> Activity in
-        var curve = Self.modelCurve(&rng)
-        if rng.chance(0.4) { curve = curve.mapValues { $0 * 0.75 } }
-        return Activity(id: "r\(n)", source: .zephyr, name: "Ride", sport: .ride,
-                        startDate: now.addingTimeInterval(-Double(rng.int(-5 * 24...140 * 24)) * 3600), durationSec: 3600,
-                        meanMax: rng.chance(0.1) ? nil : curve)
-      }
-      let weeks = rng.int(0...20)
-      cases.append(Golden.Case("seeded-\(i)", input: goldenObject(["activities": activities, "now": now, "weeks": weeks]),
-                               output: goldenObject([
-                                 "estimate": EstimateJSON(CriticalPower.estimate(activities: activities, now: now)),
-                                 "history": CriticalPower.history(activities: activities, weeks: weeks, endingAt: now).map(DatedWatts.init),
-                               ])))
-    }
-    try Golden.check("metrics/eftp", cases)
-  }
-
   struct TestFacts: Encodable {
     let ftp: Double?, thresholdHeartRate: Int?, results: [TestResultJSON], resultsWithWeight: [TestResultJSON]
   }

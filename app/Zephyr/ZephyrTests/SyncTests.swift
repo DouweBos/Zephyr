@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -45,6 +46,55 @@ struct SyncTests {
         await app.training.replanTired()
         #expect(app.training.lastRefusal == TrainingStore.needsConnection)
         #expect(app.training.plan == before)
+        // From then on the actions show disabled with the reason, rather than answering a tap.
+        #expect(!app.training.canPlan)
+        try ScreensTests.render(NavigationStack { TodayView() }.environment(app), name: "today-offline", size: CGSize(width: 760, height: 1100))
+        try ScreensTests.render(NavigationStack { PlanView() }.environment(app), name: "plan-offline", size: CGSize(width: 900, height: 1100))
+        network.isOffline = false
+        await app.training.refresh()
+        #expect(app.training.canPlan)
+    }
+
+    @Test func progressAndAchievementsComeFromTheBackendAndStayOffline() async throws {
+        let network = FITTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        let progress = try #require(app.training.progress)
+        #expect(app.training.estimate.eFTP > 0)
+        #expect(!app.training.fitnessSeries.isEmpty && !app.training.powerCurve90.isEmpty)
+        #expect(app.training.progression.level.number > 1)
+        #expect(app.training.readiness != nil)
+        network.isOffline = true
+        await app.training.refresh()
+        #expect(app.training.isOffline)
+        #expect(app.training.progress == progress)
+        #expect(app.training.progression.level.number > 1)
+        try ScreensTests.render(NavigationStack { ProgressScreen() }.environment(app), name: "progress-offline",
+                                size: CGSize(width: 900, height: 1400))
+    }
+
+    @Test func aRefreshAsksOnlyForWhatChanged() async throws {
+        let network = FITTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        await app.training.refresh()
+        network.clearPaths()
+        await app.training.refresh()
+        #expect(Set(network.paths) == ["/api/changes", "/api/today"])
+        await app.training.checkIn(.tired)
+        network.clearPaths()
+        await app.training.refresh()
+        #expect(network.paths.contains("/api/profile") && network.paths.contains("/api/progress"))
+        #expect(!network.paths.contains("/api/workouts") && !network.paths.contains("/api/activities"))
+    }
+
+    @Test func deletingARideOpensItsSessionAgain() async throws {
+        let app = AppSession.mock(signedIn: true)
+        let week = try #require(app.training.currentWeek)
+        guard let session = week.sessions.first(where: { $0.status == .completed && $0.activityID != nil }),
+              let ride = app.training.activity(id: session.activityID) else { return }
+        await app.deleteActivity(ride)
+        let after = try #require(app.training.session(id: session.id))
+        #expect(after.status != .completed)
+        #expect(after.activityID == nil)
     }
 
     @Test func localChangesSyncAfterTheyCalmDown() async throws {
@@ -96,6 +146,7 @@ final class FITTransport: HTTPTransport, @unchecked Sendable {
     private var backend: (any HTTPTransport)?
     private var fits: [String: Data] = [:]
     private var rides: [String] = []
+    private var requested: [String] = []
     private var failing = false
     private var offline = false
 
@@ -113,6 +164,9 @@ final class FITTransport: HTTPTransport, @unchecked Sendable {
 
     var uploadedFIT: [String: Data] { lock.withLock { fits } }
     var putActivityIDs: [String] { lock.withLock { rides } }
+    /// Every path asked while online, in order.
+    var paths: [String] { lock.withLock { requested } }
+    func clearPaths() { lock.withLock { requested = [] } }
 
     func forwarding(_ backend: any HTTPTransport) -> FITTransport {
         lock.withLock { self.backend = backend }
@@ -122,6 +176,7 @@ final class FITTransport: HTTPTransport, @unchecked Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
         if isOffline { throw URLError(.notConnectedToInternet) }
+        lock.withLock { requested.append(url.path) }
         if url.path.contains("/api/fit/"), request.httpMethod == "PUT" {
             if failsFIT {
                 return (Data("{\"error\":\"unavailable\"}".utf8), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)

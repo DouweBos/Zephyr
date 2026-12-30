@@ -106,7 +106,8 @@ struct MockBackendTransport: HTTPTransport {
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        try sendNow(request)
+        if LaunchOptions.mockOffline { throw URLError(.notConnectedToInternet) }
+        return try sendNow(request)
     }
 
     /// The same call, answered before it returns: the mock fills its first cache this way, so screens open with data.
@@ -123,7 +124,8 @@ struct MockBackendTransport: HTTPTransport {
 
     /// GETs `path` and decodes it, at once.
     func get<T: Decodable>(_ path: String, as type: T.Type = T.self) throws -> T {
-        var request = URLRequest(url: AppSession.mockBaseURL.appendingPathComponent(path))
+        guard let url = URL(string: path, relativeTo: AppSession.mockBaseURL) else { throw APIError.badResponse }
+        var request = URLRequest(url: url)
         request.httpMethod = "GET"
         let (data, response) = try sendNow(request)
         guard (200..<300).contains(response.statusCode) else { throw APIError.server(status: response.statusCode, code: "mock") }

@@ -39,7 +39,7 @@ struct ProgressionAppTests {
         #expect(app.training.progression.xp == before.xp + 500)
     }
 
-    @Test func theFinishedRidesProgressGoesToThePhone() throws {
+    @Test func theFinishedRidesProgressGoesToThePhone() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         trainer.connect(MockTrainer.kickr)
@@ -51,34 +51,12 @@ struct ProgressionAppTests {
         let start = Date.now
         for k in 1...750 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
         ride.finish()
+        // The ride's XP comes back with the backend's answer.
+        await app.rideUpload?.value
         guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(status.phase == .finished)
         #expect(status.progress == app.lastRideProgress)
         #expect((status.progress?.xp ?? 0) > 0)
-    }
-
-    @Test func aLevelUpIsSaidDuringAWorkoutAsARideToast() async throws {
-        let app = AppSession.mock()
-        let trainer = try #require(app.trainer as? MockTrainer)
-        let session = try #require(app.plannedRideThisWeek)
-        await app.rideWorkoutNow(template: try #require(session.rideTemplate), session: session)
-        let ride = try #require(app.zephyrRide)
-        let history = Activity(id: "h", source: .zephyr, name: "Ride", sport: .virtualRide, startDate: .now.addingTimeInterval(-86_400 * 3),
-                               durationSec: 99 * 60, tss: 60)
-        let almost = Progression.compute(activities: [history], plan: TrainingPlan(anchor: .now, weeks: []), now: .now,
-                                         world: ProgressionWorld(routes: [], climbs: [], segmentIDs: []))
-        ride.progressWatch = RideProgressWatch(progression: almost, minutesToday: 0, routeID: nil)
-        ride.worldLoading(.ready)
-        trainer.simulate(power: 200)
-        ride.start()
-        let start = Date.now
-        var said: [RideAnnouncement] = []
-        for k in 1...700 {
-            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
-            if let line = ride.announcement, said.last != line { said.append(line) }
-        }
-        #expect(ride.isInWorkout)
-        #expect(said.contains { $0.kind == .levelUp && $0.message.hasPrefix("Level 2") && $0.level == 2 })
     }
 
     @Test func levelsLockGarageChoicesUntilTheyreReached() {

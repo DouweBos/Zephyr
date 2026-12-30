@@ -117,17 +117,4 @@ struct EventPlanTests {
     #expect(offers.allSatisfy { $0.session?.id == session.id })
   }
 
-  @Test func anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan() throws {
-    let week = try buildWeek()
-    let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
-    var done = key
-    done.status = .completed
-    let fitting = race(minutes: 60, on: key.date, session: key.id, tss: key.plannedTSS)
-    let free = race(minutes: 60, on: key.date.addingTimeInterval(86400), tss: 90)
-    let overdone = race(minutes: 60, on: key.date.addingTimeInterval(2 * 86400), session: key.id, tss: key.plannedTSS * 3)
-    let awards = XPRules.awards(for: [fitting, free, overdone]) { $0.id == "race" && $0.startDate == fitting.startDate || $0.plannedSessionID != nil ? done : nil }
-    #expect(awards[0].eventXP == 150 && awards[0].total == 600 + 300 + 150)
-    #expect(awards[1].eventXP == 150)
-    #expect(awards[2].eventXP == 0)
-  }
 }
