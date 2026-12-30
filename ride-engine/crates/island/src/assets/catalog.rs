@@ -45,6 +45,9 @@ pub struct Asset {
     pub afloat: bool,
     /// How far its foundations reach below ground by design (its sidecar's), metres.
     pub foundation: f64,
+    /// Where its origin is when that isn't its foot (its sidecar's): `hub` for sails turned about it, `free` for
+    /// glyphs placed on a sign's face.
+    pub pivot: Option<String>,
 }
 
 #[derive(Default)]
@@ -84,6 +87,7 @@ struct Sidecar {
     replaces: Option<String>,
     afloat: Option<bool>,
     foundation: Option<f64>,
+    pivot: Option<String>,
     levels: BTreeMap<String, String>,
     variants: BTreeMap<String, String>,
 }
@@ -102,6 +106,7 @@ fn sidecar(path: &Path) -> Option<Sidecar> {
         replaces: s("replaces"),
         afloat: v.get("afloat").and_then(|b| b.as_bool()),
         foundation: v.get("foundation").and_then(|f| f.as_f64()),
+        pivot: s("pivot"),
         levels: map("levels"),
         variants: map("variants"),
     })
@@ -173,6 +178,8 @@ impl Catalog {
                     variants.push(Variant { name: word, file: Some(path(&format!("{other}.glb"))) });
                 }
             }
+            // Nearest first, as the levels draw: sorted stems put `_far` before `_mid`.
+            level_files.sort_by_key(|(n, _)| if n == "near" { 0 } else { 1 + LEVEL_SUFFIXES.iter().position(|w| w == n).unwrap_or(9) });
             if let Some(s) = &side {
                 for (name, file) in &s.levels {
                     if !level_files.iter().any(|(n, _)| n == name) {
@@ -221,6 +228,7 @@ impl Catalog {
             }
             let afloat = side.as_ref().and_then(|s| s.afloat).unwrap_or(["boat", "yacht"].iter().any(|b| stem.contains(b)));
             let foundation = side.as_ref().and_then(|s| s.foundation).unwrap_or(0.0);
+            let pivot = side.as_ref().and_then(|s| s.pivot.clone());
             self.assets.push(Asset {
                 id: format!("{category}/{stem}"),
                 name: side.as_ref().and_then(|s| s.name.clone()).unwrap_or(stem.clone()),
@@ -231,6 +239,7 @@ impl Catalog {
                 replaces: side.and_then(|s| s.replaces),
                 afloat,
                 foundation,
+                pivot,
             });
         }
     }

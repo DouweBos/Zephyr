@@ -93,8 +93,9 @@ fn placement(asset: &Asset, near: &Level, budget: &Budget) -> Vec<Finding> {
         let range = format!("{}–{} m", format(budget.height.0), format(budget.height.1));
         add(true, "scale", format!("it stands {} m tall; {} stand {range} (modelled in metres?)", format(size[1]), asset.category));
     }
-    // Riders and bike parts are posed in the bike's own space, so they stand where the bike puts them.
-    if asset.category == "riders" || asset.category == "bikes" {
+    // Riders and bike parts are posed in the bike's own space, and a model with its own pivot (sails on their hub,
+    // a sign's glyphs) stands where its placement puts that.
+    if asset.category == "riders" || asset.category == "bikes" || asset.pivot.is_some() {
         return out;
     }
     let tolerance = 0.05f64.max(size[1] * GROUND_TOLERANCE);
