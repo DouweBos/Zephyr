@@ -26,9 +26,15 @@ struct DashboardAppTests {
 
     @Test func shuffleNeverTouchesTests() async throws {
         let app = AppSession.mock()
-        var session = try #require(app.training.upcoming.first { $0.kind.isRide })
-        session.kind = .ride(templateID: "test-ramp", variant: .indoor)
-        #expect(await app.training.shuffle(session) == nil)
+        let ride = try #require(app.training.upcoming.first { $0.kind.isRide && $0.status == .planned })
+        var week = try #require(app.training.week(containing: ride))
+        let index = try #require(week.sessions.firstIndex { $0.id == ride.id })
+        week.sessions[index].kind = .ride(templateID: "test-ramp", variant: .indoor)
+        await app.putWeeks([week])
+        // The backend's actions refuse it, and so does the op.
+        let test = try #require(app.training.session(id: ride.id))
+        #expect(app.training.actions(for: test)?.anotherLikeThis.allowed == false)
+        #expect(await app.training.shuffle(test) == nil)
     }
 
     @Test func checkInMovesReadinessWithoutReplanning() async throws {
