@@ -1,7 +1,10 @@
 // Workout files' and custom workouts' rules (spec/engine/workout-import.md, custom-workouts.md), ported from
 // WorkoutImportTests, WorkoutSetsAndRampsTests, CustomWorkoutTests and DeliveryLedgerTests. Assertions on the workout
 // player (ride-time, stays Swift) are left out.
+import { readFileSync } from "node:fs";
+import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { SERVED_CATALOG_FIXTURE } from "./support/servedCatalogFixture";
 import {
   intensityFactor,
   RPE_BY_ZONE,
@@ -420,5 +423,12 @@ describe("served workouts", () => {
     expect(catalog.workouts).toHaveLength(lib.all.length);
     expect(catalog.families).toHaveLength(lib.families.length);
     expect(catalog.zones.map((z) => z.rpe)).toEqual(RPE_BY_ZONE);
+  });
+});
+
+describe("ZephyrKit's served catalog fixture", () => {
+  it("is the catalog the backend serves (npx tsx engine/scripts/write-served-catalog.ts)", () => {
+    const stored = JSON.parse(inflateRawSync(readFileSync(SERVED_CATALOG_FIXTURE)).toString("utf8"));
+    expect(stored).toEqual(JSON.parse(JSON.stringify(servedCatalog(bundledLibrary()))));
   });
 });

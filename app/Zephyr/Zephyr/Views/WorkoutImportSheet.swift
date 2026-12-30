@@ -158,26 +158,39 @@ extension View {
 }
 
 extension WorkoutImport {
+    /// A catalog workout stands in for the backend's read of a preview's file, so it shows a profile and numbers.
+    private static func read(_ workout: CustomWorkout, like id: String) -> WorkoutPreview? {
+        WorkoutLibrary.template(id: id).map { WorkoutPreview(notation: workout.notation, blocks: [], workout: $0) }
+    }
+
     /// Stand-ins for previews: a Zwift file that came across whole and a FIT file with targets ridden differently.
-    static let previewZwift = WorkoutImport(format: .zwo, fileName: "Over-unders.zwo", notes: [], workout: CustomWorkout(
-        id: "custom-preview-zwift", name: "Over-unders",
-        notation: "wu10@25-75 5@~60{Spin it up} 3x(8@95{Settle in}, 2@108, 4@55) cd8@65-40",
-        notes: "Three sets of 8/2 over-unders."))
-    static let previewFIT = WorkoutImport(
-        format: .fit, fileName: "FIT over-unders.fit",
-        notes: ["Step 6 runs until you press lap; it's 5 min here.",
-                "Step 7 has a heart-rate target; it's a free ride at an expected 65%."],
-        adjustedOpenSteps: true,
-        workout: CustomWorkout(
+    static var previewZwift: WorkoutImport {
+        let workout = CustomWorkout(
+            id: "custom-preview-zwift", name: "Over-unders",
+            notation: "wu10@25-75 5@~60{Spin it up} 3x(8@95{Settle in}, 2@108, 4@55) cd8@65-40",
+            notes: "Three sets of 8/2 over-unders.")
+        return WorkoutImport(format: .zwo, fileName: "Over-unders.zwo", notes: [], workout: workout, preview: read(workout, like: "ss-3x12"))
+    }
+
+    static var previewFIT: WorkoutImport {
+        let workout = CustomWorkout(
             id: "custom-preview-fit", name: "FIT over-unders",
             notation: "10@56-75 5@88-92r90{Tempo. Smooth} 4x(4@120-124{Over}, 3@~50) 5@~60r100 10@~65{Heart rate zone 2} 5@40-60",
-            notes: "Tempo, then by feel and heart rate."))
+            notes: "Tempo, then by feel and heart rate.")
+        return WorkoutImport(
+            format: .fit, fileName: "FIT over-unders.fit",
+            notes: ["Step 6 runs until you press lap; it's 5 min here.",
+                    "Step 7 has a heart-rate target; it's a free ride at an expected 65%."],
+            adjustedOpenSteps: true, workout: workout, preview: read(workout, like: "vo2-5x4"))
+    }
 }
 
 #Preview("Workout import, Zwift") {
-    WorkoutImportSheet(model: WorkoutImportModel(.previewZwift)).environment(AppSession.preview())
+    let app = AppSession.preview()
+    WorkoutImportSheet(model: WorkoutImportModel(.previewZwift)).environment(app)
 }
 
 #Preview("Workout import, FIT with notes") {
-    WorkoutImportSheet(model: WorkoutImportModel(.previewFIT)).environment(AppSession.preview())
+    let app = AppSession.preview()
+    WorkoutImportSheet(model: WorkoutImportModel(.previewFIT)).environment(app)
 }

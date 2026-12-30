@@ -1,7 +1,8 @@
 import Foundation
 
 /// A workout as the rider reads it before riding: blocks of steps, repeats folded into "4 ×", each step with its zone,
-/// how hard it should feel and, when the rider's numbers are known, its watts and heart rate.
+/// how hard it should feel and, when the rider's numbers are known, its watts and heart rate. The backend folds the
+/// blocks and zones the steps; this only lays them out.
 public struct WorkoutBreakdown: Hashable, Sendable {
   public struct Step: Hashable, Sendable {
     public let kind: StepKind
@@ -37,50 +38,32 @@ public struct WorkoutBreakdown: Hashable, Sendable {
   }
 
   public let blocks: [Block]
-
-  public init(steps: [WorkoutStep]) {
-    blocks = Self.fold(steps.map(Self.describe))
-  }
+  /// The work the session is about, at most four, as the backend picked it.
+  public let efforts: [Block]
 
   public init(template: WorkoutTemplate, variant: RideVariant = .indoor) {
-    self.init(steps: template.steps(for: variant))
+    let expansion = template.expansion(for: variant)
+    let steps = expansion.steps.map(Self.describe)
+    var blocks: [Block] = []
+    var index = 0
+    for pair in expansion.blocks where pair.count == 2 {
+      let (repeats, count) = (pair[0], pair[1])
+      guard index + count <= steps.count else { break }
+      blocks.append(Block(repeats: repeats, steps: Array(steps[index..<index + count])))
+      index += repeats * count
+    }
+    self.blocks = blocks
+    efforts = expansion.efforts.compactMap { pair in
+      guard pair.count == 2, steps.indices.contains(pair[1]) else { return nil }
+      return Block(repeats: pair[0], steps: [steps[pair[1]]])
+    }
   }
-
-  /// RPE per Coggan power zone, Z1 to Z7 (convention: Coggan's zone descriptions mapped onto Borg CR10).
-  public static let rpeByZone: [ClosedRange<Int>] = [1...2, 3...4, 5...6, 7...7, 8...9, 9...10, 10...10]
-
-  /// Heart rate per power zone as Friel's threshold-HR bands; none above VO2max, where efforts end before HR settles.
-  public static let heartRateByZone: [ClosedRange<Double>?] = [
-    0.65...0.81, 0.81...0.89, 0.90...0.93, 0.94...0.99, 1.00...1.06, nil, nil,
-  ]
 
   static func describe(_ step: WorkoutStep) -> Step {
-    // Ramps read by where they end up; all-out steps are maximal whatever their written target.
-    let fraction = step.allOut ? 2.0 : step.isRamp ? max(step.powerLow, step.powerHigh) : step.target
-    let zone = PowerZones.zone(forFraction: fraction)
+    let zone = WorkoutLibrary.zone(step.zone ?? 1)
     return Step(kind: step.kind, durationSec: step.durationSec, powerLow: step.powerLow, powerHigh: step.powerHigh,
-                cadence: step.cadence, allOut: step.allOut, freeRide: step.freeRide, cues: step.cues, zone: zone, rpe: rpeByZone[zone.index - 1],
-                heartRate: heartRateByZone[zone.index - 1])
-  }
-
-  /// Folds back-to-back repeats of a 1–3 step pattern into one block, so "on, off, on, off, on, off" reads "3 ×".
-  static func fold(_ steps: [Step]) -> [Block] {
-    var blocks: [Block] = []
-    var i = 0
-    while i < steps.count {
-      var best = (length: 1, repeats: 1)
-      for length in 1...3 where i + length * 2 <= steps.count {
-        let pattern = Array(steps[i..<i + length])
-        var repeats = 1
-        while i + (repeats + 1) * length <= steps.count,
-              Array(steps[i + repeats * length..<i + (repeats + 1) * length]) == pattern {
-          repeats += 1
-        }
-        if repeats > 1, repeats * length > best.length * best.repeats { best = (length, repeats) }
-      }
-      blocks.append(Block(repeats: best.repeats, steps: Array(steps[i..<i + best.length])))
-      i += best.length * best.repeats
-    }
-    return blocks
+                cadence: step.cadence, allOut: step.allOut, freeRide: step.freeRide, cues: step.cues,
+                zone: Zone(index: zone.index, name: zone.name, lower: zone.lower, upper: zone.upper),
+                rpe: zone.rpe[0]...zone.rpe[1], heartRate: zone.heartRate.map { $0[0]...$0[1] })
   }
 }

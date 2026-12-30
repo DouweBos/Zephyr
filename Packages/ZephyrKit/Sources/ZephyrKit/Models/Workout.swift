@@ -109,10 +109,14 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
   /// Ridden at the rider's maximal sustainable effort with the trainer released; the power is only a guide.
   public var maxSustainable: Bool
   public var cues: [WorkoutCue]
+  /// Power zone, 1–7, as the backend reads the step.
+  public var zone: Int?
+  /// A VO2max rep the rider may choose to ride at maximal sustainable effort, as the backend flags it.
+  public var byFeel: Bool
 
   public init(
     kind: StepKind, durationSec: Int, powerLow: Double, powerHigh: Double? = nil, cadence: Int? = nil, allOut: Bool = false,
-    freeRide: Bool = false, maxSustainable: Bool = false, cues: [WorkoutCue] = []
+    freeRide: Bool = false, maxSustainable: Bool = false, cues: [WorkoutCue] = [], zone: Int? = nil, byFeel: Bool = false
   ) {
     self.kind = kind
     self.durationSec = durationSec
@@ -123,9 +127,13 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     self.freeRide = freeRide
     self.maxSustainable = maxSustainable
     self.cues = cues
+    self.zone = zone
+    self.byFeel = byFeel
   }
 
-  private enum CodingKeys: String, CodingKey { case kind, durationSec, powerLow, powerHigh, cadence, allOut, freeRide, maxSustainable, cues }
+  private enum CodingKeys: String, CodingKey {
+    case kind, durationSec, powerLow, powerHigh, cadence, allOut, freeRide, maxSustainable, cues, zone, byFeel
+  }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -138,6 +146,8 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
     freeRide = try container.decodeIfPresent(Bool.self, forKey: .freeRide) ?? false
     maxSustainable = try container.decodeIfPresent(Bool.self, forKey: .maxSustainable) ?? false
     cues = try container.decodeIfPresent([WorkoutCue].self, forKey: .cues) ?? []
+    zone = try container.decodeIfPresent(Int.self, forKey: .zone)
+    byFeel = try container.decodeIfPresent(Bool.self, forKey: .byFeel) ?? false
   }
 
   /// No ERG target: the trainer is released for an all-out effort, a free ride or a maximal sustainable rep.
@@ -149,112 +159,86 @@ public struct WorkoutStep: Codable, Hashable, Sendable {
   public var target: Double { (powerLow + powerHigh) / 2 }
 }
 
-/// A structured ride from the library. The same template yields the indoor and the outdoor variant.
+/// A structured ride from the library or the rider's own, as the backend serves it: both variants already expanded, with
+/// their length, load and zones. Nothing on the device parses notation or scores a workout.
 public struct WorkoutTemplate: Codable, Hashable, Sendable, Identifiable {
+  /// One variant as ridden.
+  public struct Expansion: Codable, Hashable, Sendable {
+    public var steps: [WorkoutStep]
+    public var durationSec: Int
+    public var intensityFactor: Double
+    public var tss: Double
+    /// Seconds in each power zone, Z1 to Z7.
+    public var zoneSeconds: [Int]
+    /// The steps in order with back-to-back repeats folded: `[repeats, steps in the pattern]`.
+    public var blocks: [[Int]]
+    /// The work the session is about, at most four: `[repeats, index of its step]`.
+    public var efforts: [[Int]]
+
+    public init(steps: [WorkoutStep], durationSec: Int, intensityFactor: Double, tss: Double, zoneSeconds: [Int],
+                blocks: [[Int]] = [], efforts: [[Int]] = []) {
+      self.steps = steps
+      self.durationSec = durationSec
+      self.intensityFactor = intensityFactor
+      self.tss = tss
+      self.zoneSeconds = zoneSeconds
+      self.blocks = blocks
+      self.efforts = efforts
+    }
+  }
+
   public var id: String
   public var name: String
   public var category: WorkoutCategory
+  /// The category, with a short-rep set's work-to-rest pattern.
+  public var kindTitle: String
   public var summary: String
-  public var steps: [WorkoutStep]
   /// The workout every length of it shares; the library shows one card per family.
   public var family: String
   /// Set for fitness tests: how the ride turns into a result.
   public var test: FitnessTest?
   /// A long ride with its efforts placed for fatigue resistance; the planner may use it as the week's long ride.
   public var isLongRide: Bool
+  /// The notation the builder copies or edits.
+  public var notation: String
+  /// Peak target as a fraction of FTP, for the session card's intensity bar.
+  public var peakTarget: Double
+  /// A VO2max session whose reps the rider may ride at maximal sustainable effort.
+  public var offersMaxSustainableEffort: Bool
+  public var indoor: Expansion
+  public var outdoor: Expansion
 
   public init(
-    id: String, name: String, category: WorkoutCategory, summary: String, steps: [WorkoutStep],
-    family: String? = nil, test: FitnessTest? = nil, isLongRide: Bool = false
+    id: String, name: String, category: WorkoutCategory, kindTitle: String? = nil, summary: String, family: String? = nil,
+    test: FitnessTest? = nil, isLongRide: Bool = false, notation: String = "", peakTarget: Double = 0,
+    offersMaxSustainableEffort: Bool = false, indoor: Expansion, outdoor: Expansion
   ) {
     self.id = id
     self.name = name
     self.category = category
+    self.kindTitle = kindTitle ?? category.title
     self.summary = summary
-    self.steps = steps
     self.family = family ?? id
     self.test = test
     self.isLongRide = isLongRide
+    self.notation = notation
+    self.peakTarget = peakTarget
+    self.offersMaxSustainableEffort = offersMaxSustainableEffort
+    self.indoor = indoor
+    self.outdoor = outdoor
   }
 
   /// The rider's own workout from the builder, not the catalog's.
   public var isCustom: Bool { CustomWorkout.isCustom(id) }
 
-  /// Indoor endurance is denser than outdoor (no coasting), so long steady blocks are trimmed by a quarter; a custom
-  /// workout is ridden as the rider wrote it.
-  public func steps(for variant: RideVariant) -> [WorkoutStep] {
-    switch variant {
-    case .indoor:
-      guard category == .endurance || category == .recovery, !isCustom else { return steps }
-      return steps.map { step in
-        guard step.kind == .steady, step.durationSec >= 20 * 60 else { return step }
-        var trimmed = step
-        trimmed.durationSec = max(15 * 60, Int((Double(step.durationSec) * 0.75 / 60).rounded(.down)) * 60)
-        return trimmed
-      }
-    case .outdoor:
-      // Outdoors nobody holds a single number: give every steady block a ±3% band.
-      return steps.map { step in
-        guard !step.isRamp, step.powerLow == step.powerHigh else { return step }
-        var banded = step
-        banded.powerLow = step.powerLow - 0.03
-        banded.powerHigh = step.powerHigh + 0.03
-        return banded
-      }
-    }
-  }
+  public func expansion(for variant: RideVariant) -> Expansion { variant == .indoor ? indoor : outdoor }
 
-  public func durationSec(for variant: RideVariant = .outdoor) -> Int {
-    steps(for: variant).reduce(0) { $0 + $1.durationSec }
-  }
-
+  public func steps(for variant: RideVariant) -> [WorkoutStep] { expansion(for: variant).steps }
+  /// The indoor steps, as profile thumbnails draw a workout.
+  public var steps: [WorkoutStep] { indoor.steps }
+  public func durationSec(for variant: RideVariant = .outdoor) -> Int { expansion(for: variant).durationSec }
   public func durationMinutes(for variant: RideVariant = .outdoor) -> Int { durationSec(for: variant) / 60 }
-
-  /// Normalized-power intensity factor: fourth-power mean of the targets, as NP would see a perfect execution. Sprints
-  /// are smoothed over 30 s first, as NP smooths them, so a few seconds at 180% don't score as minutes of it.
-  public func intensityFactor(for variant: RideVariant = .outdoor) -> Double {
-    let steps = steps(for: variant)
-    let total = Double(steps.reduce(0) { $0 + $1.durationSec })
-    guard total > 0 else { return 0 }
-    if Self.isSprintHeavy(steps) { return Self.smoothedIntensity(steps) }
-    let fourth = steps.reduce(0.0) { $0 + pow($1.target, 4) * Double($1.durationSec) }
-    return pow(fourth / total, 0.25)
-  }
-
-  /// Sprint efforts are under the 30 s NP window and far above threshold.
-  static let sprintSeconds = 30
-  static let sprintTarget = 1.5
-
-  static func isSprintHeavy(_ steps: [WorkoutStep]) -> Bool {
-    steps.contains { $0.durationSec < sprintSeconds && $0.target >= sprintTarget }
-  }
-
-  /// NP's way: targets second by second (ramps interpolated), a 30 s rolling mean, then the fourth-power mean.
-  static func smoothedIntensity(_ steps: [WorkoutStep]) -> Double {
-    var series: [Double] = []
-    for step in steps {
-      let n = step.durationSec
-      for i in 0..<n {
-        series.append(step.isRamp && n > 1 ? step.powerLow + (step.powerHigh - step.powerLow) * Double(i) / Double(n - 1)
-                                           : step.target)
-      }
-    }
-    let window = sprintSeconds
-    guard series.count >= window else { return pow(series.map { pow($0, 4) }.reduce(0, +) / Double(max(series.count, 1)), 0.25) }
-    var sum = series[0..<window].reduce(0, +)
-    var fourth = pow(sum / Double(window), 4)
-    for i in window..<series.count {
-      sum += series[i] - series[i - window]
-      fourth += pow(sum / Double(window), 4)
-    }
-    return pow(fourth / Double(series.count - window + 1), 0.25)
-  }
-
-  public func tss(for variant: RideVariant = .outdoor) -> Double {
-    let intensity = intensityFactor(for: variant)
-    return Double(durationSec(for: variant)) / 3600 * intensity * intensity * 100
-  }
-
-  /// Peak target as a fraction of FTP, for the session card's intensity bar.
-  public var peakTarget: Double { steps.map(\.powerHigh).max() ?? 0 }
+  public func intensityFactor(for variant: RideVariant = .outdoor) -> Double { expansion(for: variant).intensityFactor }
+  public func tss(for variant: RideVariant = .outdoor) -> Double { expansion(for: variant).tss }
+  public func zoneSeconds(for variant: RideVariant = .indoor) -> [Int] { expansion(for: variant).zoneSeconds }
 }

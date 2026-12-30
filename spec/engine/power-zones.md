@@ -29,8 +29,8 @@ Status: observed
 Status: observed
 
 - [Engine] Given the zones, when they're laid out, then they're contiguous from 0 with an open top. test `MetricsTests.swift#powerZonesAreContiguous`, test `metrics-load.test.ts#powerZonesAreContiguous`
-- [Engine] Given a workout, when it's broken down for reading, then back-to-back repeats fold into one block and the blocks add up to the whole workout. test `WorkoutBreakdownTests.swift#repeatsFoldIntoOneBlock`
-- [Engine] Given a step, when it's described, then it carries its zone's RPE, its watts at the rider's FTP and its heart-rate band, with no watts or heart rate for all-out efforts. test `WorkoutBreakdownTests.swift#stepsCarryEffortWattsAndHeartRate`
+- [Engine] Given a workout, when it's broken down for reading, then the backend folds back-to-back repeats into one block, the blocks add up to the whole workout and each step carries its zone. test `workouts.test.ts#folds repeats into blocks covering every step, and names the main efforts`, test `WorkoutBreakdownTests.swift#repeatsFoldIntoOneBlock`
+- [Engine] Given a step, when it's described, then it carries its zone's RPE and heart-rate band from the catalog's zone table, and its watts at the rider's FTP, with no watts or heart rate for all-out efforts. test `WorkoutBreakdownTests.swift#stepsCarryEffortWattsAndHeartRate`, test `workouts.test.ts#serves every length of the library and its zone table`
 
 ### Decided
 
@@ -66,9 +66,10 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine becomes authoritative for zones and FTP, and the devices keep only the zone lookup a live ride needs, fed by the zones the backend sends ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine becomes authoritative for zones and FTP, and the devices keep only the zone lookup a live ride needs, fed by the zones the backend sends. A workout's steps already come zoned and folded by the backend, with each zone's RPE and heart-rate band in the catalog's table ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Zones.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutBreakdown.swift`
 - `engine/src/metrics/zones.ts`
+- `engine/src/library/served.ts`
 - `engine/test/metrics-load.test.ts`

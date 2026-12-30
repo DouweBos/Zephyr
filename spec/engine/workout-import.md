@@ -56,7 +56,7 @@ Status: observed
 - [Engine] Given any imported workout, when it's saved, then it opens in the builder at the same length and rides with a load like a built one. test `workouts.test.ts#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`
 - [Engine] Given broken, empty, damaged, cut-short, running, activity and unknown files, when they're imported, then each is refused with its own sentence. test `workouts.test.ts#badFilesSayWhatsWrong`
 - [Engine] Given a file without a telling extension, when it's imported, then its first bytes say what it is. test `workouts.test.ts#filesAreKnownByContentWhenTheExtensionSaysNothing`
-- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `WorkoutSetsAndRampsTests.swift#aRampMidWorkoutIsAGeneralRampCountedForTheCategory`, test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given FIT steps until lap and files that are all timed, when they're imported, then only the former is marked adjusted. test `workouts.test.ts#onlyStepsGivenAnOpenLengthMarkTheImportAdjusted`
 
 ### Decided
@@ -95,4 +95,4 @@ Runs: on the backend (POST /api/workouts/import) for every platform; the apps se
 - `engine/src/library/fitDecoder.ts`
 - `engine/src/library/text.ts`
 - `engine/src/delivery/plannedWorkout.ts`
-- `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/WorkoutFilesGoldenTests.swift`)
+- `engine/test/workouts.test.ts`, `engine/test/workouts.golden.test.ts` (goldens frozen from the deleted Swift)

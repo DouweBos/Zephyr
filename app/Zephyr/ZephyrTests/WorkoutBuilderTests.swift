@@ -11,12 +11,15 @@ struct WorkoutBuilderTests {
         let model = WorkoutBuilderModel()
         model.rename("VO2 fives")
         model.update(model.blocks[1].id) { $0.durationSec = 300; $0.power = 1.12; $0.repeats = 5; $0.cue = "Seated, smooth" }
+        await model.refreshPreview(app.training)
         await app.training.saveCustomWorkout(model.workout)
         return model.workout
     }
 
-    @Test func theBuilderEditsBlocksAndKeepsTheirOrder() throws {
+    @Test func theBuilderEditsBlocksAndKeepsTheirOrder() async throws {
+        let app = AppSession.mock()
         let model = WorkoutBuilderModel()
+        await model.refreshPreview(app.training)
         #expect(!model.canSave, "a workout needs a name")
         model.rename("Mine")
         #expect(model.canSave)
@@ -27,13 +30,17 @@ struct WorkoutBuilderTests {
         #expect(model.blocks[1].id == free && !model.canMove(model.blocks[0].id, by: -1))
         model.update(model.blocks[2].id) { $0.power = 9; $0.repeats = 0 }
         #expect(model.blocks[2].power == 3.0 && model.blocks[2].repeats == 1, "steppers can't make a block unrideable")
+        #expect(!model.canSave, "saves only what the backend has read")
         model.remove(free)
+        await model.refreshPreview(app.training)
+        #expect(model.canSave)
         #expect(model.notation.hasPrefix("wu10@45-70 1x(") == false && model.blocks.count == 3)
         #expect(WorkoutBuilderModel.durationStep(55, up: true) == 60 && WorkoutBuilderModel.durationStep(60, up: false) == 55)
         #expect(WorkoutBuilderModel.durationStep(300, up: true) == 360 && WorkoutBuilderModel.durationStep(300, up: false) == 285)
     }
 
-    @Test func aSetBlockAddsAndRemovesStepsAndARampIsABlock() throws {
+    @Test func aSetBlockAddsAndRemovesStepsAndARampIsABlock() async throws {
+        let app = AppSession.mock()
         let model = WorkoutBuilderModel()
         model.add(.set)
         model.add(.ramp)
@@ -47,10 +54,14 @@ struct WorkoutBuilderTests {
         #expect(model.blocks[2].steps.count == 2, "a set keeps two steps")
         model.update(set) { $0.steps[0].power = 9; $0.steps[1].durationSec = 0 }
         #expect(model.blocks[2].steps[0].power == 3.0 && model.blocks[2].steps[1].durationSec == 5)
+        await model.refreshPreview(app.training)
         #expect(model.notation.contains("ramp5@70-100"))
-        // Over-unders saved and opened again come back as one set block.
+        // Over-unders saved and opened again come back as one set block, read by the backend.
         let saved = CustomWorkout(name: "Over-unders", notation: "wu10 3x(2@95, 1@105, 2@95, 1@105, 4@50) cd8")
-        #expect(WorkoutBuilderModel(editing: saved).blocks.map(\.kind) == [.warmup, .set, .cooldown])
+        let editing = WorkoutBuilderModel(editing: saved)
+        #expect(editing.isReading && editing.blocks.isEmpty)
+        await editing.refreshPreview(app.training)
+        #expect(editing.blocks.map(\.kind) == [.warmup, .set, .cooldown] && !editing.isReading)
     }
 
     @Test func aSavedWorkoutIsKeptByTheBackend() async throws {
@@ -78,7 +89,9 @@ struct WorkoutBuilderTests {
         #expect(swapped.plannedTSS == template.tss(for: session.kind.variant ?? .indoor))
         // Editing it re-scores the session; deleting it puts the planned ride back.
         let model = WorkoutBuilderModel(editing: workout)
+        await model.refreshPreview(app.training)
         model.update(model.blocks[1].id) { $0.repeats = 6 }
+        await model.refreshPreview(app.training)
         await app.training.saveCustomWorkout(model.workout)
         #expect((app.training.session(id: session.id)?.plannedTSS ?? 0) > swapped.plannedTSS)
         await app.training.deleteCustomWorkout(id: workout.id)

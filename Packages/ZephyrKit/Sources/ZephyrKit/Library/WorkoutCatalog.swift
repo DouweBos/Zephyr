@@ -1,50 +1,34 @@
 import Foundation
 
-/// The workouts, exercises and strength sessions Zephyr plans from, as the Worker serves them at `/api/catalog`.
-/// Lengths, load and plans are derived on the device; the catalog only holds what's written.
+/// The workouts, exercises and strength sessions Zephyr plans from, as the Worker serves them at `/api/catalog`: every
+/// workout at every length, both variants already expanded with their load and zones.
 public struct WorkoutCatalog: Codable, Hashable, Sendable {
-  public struct Workout: Codable, Hashable, Sendable {
-    public var id: String
+  /// A power zone with how it should feel: Borg CR10 and the share of threshold heart rate, none above VO2max.
+  public struct ZoneFeel: Codable, Hashable, Sendable {
+    public var index: Int
     public var name: String
-    public var category: WorkoutCategory
-    public var notation: String
-    public var summary: String
-    public var family: String?
-    public var test: FitnessTest?
-    public var longRide: Bool?
-    /// Whether extra lengths are derived; nil picks the default for the category.
-    public var scales: Bool?
-
-    public init(
-      id: String, name: String, category: WorkoutCategory, notation: String, summary: String, family: String? = nil,
-      test: FitnessTest? = nil, longRide: Bool? = nil, scales: Bool? = nil
-    ) {
-      self.id = id
-      self.name = name
-      self.category = category
-      self.notation = notation
-      self.summary = summary
-      self.family = family
-      self.test = test
-      self.longRide = longRide
-      self.scales = scales
-    }
-
-    var derivesLengths: Bool {
-      scales ?? (family == nil && test == nil && longRide != true && ![.recovery, .endurance, .test].contains(category))
-    }
+    public var lower: Double
+    public var upper: Double?
+    public var rpe: [Int]
+    public var heartRate: [Double]?
   }
 
   public var version: String
-  public var workouts: [Workout]
+  public var workouts: [WorkoutTemplate]
+  /// One workout per family, the length closest to an hour, in library order.
+  public var families: [String]
   public var exercises: [Exercise]
   public var strengthSessions: [StrengthSessionTemplate]
+  public var zones: [ZoneFeel]
 
-  public init(version: String, workouts: [Workout], exercises: [Exercise], strengthSessions: [StrengthSessionTemplate]) {
+  public init(version: String, workouts: [WorkoutTemplate], families: [String] = [], exercises: [Exercise],
+              strengthSessions: [StrengthSessionTemplate], zones: [ZoneFeel] = []) {
     self.version = version
     self.workouts = workouts
+    self.families = families
     self.exercises = exercises
     self.strengthSessions = strengthSessions
+    self.zones = zones
   }
 
   public static let empty = WorkoutCatalog(version: "", workouts: [], exercises: [], strengthSessions: [])
@@ -55,7 +39,7 @@ public struct WorkoutCatalog: Codable, Hashable, Sendable {
 
   public func encoded() throws -> Data {
     let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     return try encoder.encode(self)
   }
 }

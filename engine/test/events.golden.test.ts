@@ -42,7 +42,8 @@ describe("events parity", () => {
     const file = loadGolden("events/schedule");
     const ctx = goldenContext(file);
     for (const c of file.cases) {
-      const planned = c.input.session ? { session: c.input.session, template: c.input.template } : undefined;
+      // The goldens carry the template as the app reads it, served; the engine takes its own by id.
+      const planned = c.input.session ? { session: c.input.session, template: ctx.lib.template(c.input.template.id)! } : undefined;
       expectParity(eventsOn(ctx, aeolia, c.input.day, planned), c);
     }
   });
@@ -75,7 +76,8 @@ describe("events parity", () => {
     const ctx = goldenContext(file);
     for (const c of file.cases) {
       const { now, sessions, tomorrow, planned, ftp, kg, limit } = c.input;
-      const events = eventsOn(ctx, aeolia, now, planned ?? undefined);
+      const ride = planned ? { session: planned.session, template: ctx.lib.template(planned.template.id)! } : undefined;
+      const events = eventsOn(ctx, aeolia, now, ride);
       expectParity(
         {
           fits: events.map((e) => fitFacts(fitEvent(ctx, aeolia, e, sessions, tomorrow, ftp, kg))),

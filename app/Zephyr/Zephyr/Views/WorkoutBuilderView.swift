@@ -1,7 +1,8 @@
 // Views/WorkoutBuilderView.swift
 // Zephyr
 //
-// The workout builder: Zwift-style blocks under a live profile with the load, IF and kind of workout they make.
+// The workout builder: Zwift-style blocks under a live profile with the load, IF and kind of workout the backend reads
+// them as.
 
 import SwiftUI
 import ZephyrKit
@@ -24,7 +25,9 @@ struct WorkoutBuilderView: View {
                         ForEach(model.blocks) { block in
                             WorkoutBlockEditor(block: block, model: model, ftp: app.training.ftp)
                         }
-                        if model.blocks.isEmpty {
+                        if model.isReading {
+                            ProgressView("Opening the workout").frame(maxWidth: .infinity)
+                        } else if model.blocks.isEmpty {
                             Text("Add a block to start.").font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                         addBar
@@ -36,6 +39,12 @@ struct WorkoutBuilderView: View {
             .frame(maxWidth: .infinity)
             .background(Theme.background)
             .navigationTitle(model.isNew ? "New workout" : "Edit workout")
+            // The backend reads the blocks a moment after the last change.
+            .task(id: model.blocks) {
+                if !model.isReading { try? await Task.sleep(for: .milliseconds(250)) }
+                guard !Task.isCancelled else { return }
+                await model.refreshPreview(app.training)
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

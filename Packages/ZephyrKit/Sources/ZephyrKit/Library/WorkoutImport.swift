@@ -29,26 +29,45 @@ public struct WorkoutImport: Decodable, Hashable, Sendable {
   public var adjustedOpenSteps: Bool
   /// The draft, not yet saved: its name, notation and the file's description as notes.
   public var workout: CustomWorkout
+  /// The draft as the backend expanded it; nil when it has no steps to ride.
+  public var preview: WorkoutPreview?
 
-  private enum CodingKeys: String, CodingKey { case format, notes, adjustedOpenSteps, workout }
+  private enum CodingKeys: String, CodingKey { case format, notes, adjustedOpenSteps, workout, preview }
 
-  public init(format: Format, fileName: String = "", notes: [String], adjustedOpenSteps: Bool = false, workout: CustomWorkout) {
+  public init(format: Format, fileName: String = "", notes: [String], adjustedOpenSteps: Bool = false, workout: CustomWorkout,
+              preview: WorkoutPreview? = nil) {
     self.format = format
     self.fileName = fileName
     self.notes = notes
     self.adjustedOpenSteps = adjustedOpenSteps
     self.workout = workout
+    self.preview = preview
   }
 
   public var name: String { workout.name }
   public var description: String { workout.notes }
   public var notation: String { workout.notation }
-  public var steps: [WorkoutStep] { (try? WorkoutNotation.parse(notation)) ?? [] }
+  public var template: WorkoutTemplate? { preview?.workout }
+  public var steps: [WorkoutStep] { template?.steps(for: .indoor) ?? [] }
 
   /// The workout as it will be saved, under the given name and description.
   public func customWorkout(id: String = CustomWorkout.idPrefix + UUID().uuidString.lowercased(), name: String? = nil,
                             notes: String? = nil) -> CustomWorkout {
     CustomWorkout(id: id, name: (name ?? self.name).trimmingCharacters(in: .whitespacesAndNewlines), notation: notation,
-                  notes: (notes ?? description).trimmingCharacters(in: .whitespacesAndNewlines))
+                  notes: (notes ?? description).trimmingCharacters(in: .whitespacesAndNewlines), template: template)
+  }
+}
+
+/// A draft in the builder as the backend read it (`POST /api/workouts/preview`): the notation it saves as, the
+/// builder's blocks read back from it, and the workout expanded.
+public struct WorkoutPreview: Decodable, Hashable, Sendable {
+  public var notation: String
+  public var blocks: [WorkoutBlock]
+  public var workout: WorkoutTemplate
+
+  public init(notation: String, blocks: [WorkoutBlock], workout: WorkoutTemplate) {
+    self.notation = notation
+    self.blocks = blocks
+    self.workout = workout
   }
 }

@@ -42,17 +42,19 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given the catalog, when it's encoded and decoded, then it round-trips and every workout parses. test `LibraryTests.swift#catalogRoundTripsAndReplacesTheLibrary`, test `library.test.ts#catalogRoundTripsAndReplacesTheLibrary`
+- [Engine] Given the catalog, when it's encoded and decoded, then it round-trips and every workout parses. test `library.test.ts#catalogRoundTripsAndReplacesTheLibrary`
 - [Engine] Given the API, when the catalog is fetched, then no token is sent and an unchanged copy is skipped. test `ConnectionTests.swift#catalogIsFetchedWithoutATokenAndSkippedWhenUnchanged`, test `catalog.test.ts#serves the workouts without an account, cached by content`
-- [Engine] Given the notation, when it's parsed, then repeats, ramps, cadence and all-out steps come out right and garbage is rejected. test `LibraryTests.swift#notationParsesRepeatsRampsAndCadence`, test `library.test.ts#notationParsesRepeatsRampsAndCadence`
-- [Engine] Given every workout and length, when it's checked, then it's at least 25 minutes, between 10 and 400 TSS, IF under 1.1, and indoor no longer than outdoor. test `LibraryTests.swift#everySessionHasSaneIndoorAndOutdoorVariants`, test `library.test.ts#everySessionHasSaneIndoorAndOutdoorVariants`
-- [Engine] Given a hard workout in several lengths, when they're compared, then the intervals are identical. test `LibraryTests.swift#hardWorkoutsComeInSeveralLengthsWithTheSameCore`, test `library.test.ts#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
-- [Engine] Given VO2max reps of different lengths, when targets are set, then shorter reps are harder. test `LibraryTests.swift#shortVO2EffortsAreRiddenHarder`, test `library.test.ts#shortVO2EffortsAreRiddenHarder`
-- [Engine] Given a sprint workout, when it's ridden, then every sprint releases the trainer and 30 s sprints get 8 minutes to recover. test `LibraryTests.swift#sprintsReleaseTheTrainerAndRecoverFully`, test `library.test.ts#sprintsReleaseTheTrainerAndRecoverFully`
-- [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `LibraryTests.swift#libraryCoversTorqueAndEveryTest`, test `library.test.ts#libraryCoversTorqueAndEveryTest`
-- [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `LibraryTests.swift#indoorEnduranceIsShorterAndOutdoorGetsABand`, test `library.test.ts#indoorEnduranceIsShorterAndOutdoorGetsABand`
-- [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. test `SprintLoadTests.swift#sprintHeavySessionsScoreWithAThirtySecondSmoothedIF`, test `library.test.ts#sprintHeavySessionsScoreWithAThirtySecondSmoothedIF` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the notation, when it's parsed, then repeats, ramps, cadence and all-out steps come out right and garbage is rejected. test `library.test.ts#notationParsesRepeatsRampsAndCadence`
+- [Engine] Given every workout and length, when it's checked, then it's at least 25 minutes, between 10 and 400 TSS, IF under 1.1, and indoor no longer than outdoor. test `library.test.ts#everySessionHasSaneIndoorAndOutdoorVariants`
+- [Engine] Given a hard workout in several lengths, when they're compared, then the intervals are identical. test `library.test.ts#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
+- [Engine] Given VO2max reps of different lengths, when targets are set, then shorter reps are harder. test `library.test.ts#shortVO2EffortsAreRiddenHarder`
+- [Engine] Given a sprint workout, when it's ridden, then every sprint releases the trainer and 30 s sprints get 8 minutes to recover. test `library.test.ts#sprintsReleaseTheTrainerAndRecoverFully`
+- [Engine] Given the library, when it's counted, then there are torque workouts, every test and long-ride workouts. test `library.test.ts#libraryCoversTorqueAndEveryTest`
+- [Engine] Given an endurance ride, when it's ridden indoors, then it's shorter and outdoors gets a band. test `library.test.ts#indoorEnduranceIsShorterAndOutdoorGetsABand`
+- [Engine] Given a sprint-heavy session, when its load is computed, then it uses a 30 s smoothed IF like NP. test `library.test.ts#sprintHeavySessionsScoreWithAThirtySecondSmoothedIF` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a VO2max short- or long-rep session, when the rider chooses maximal sustainable effort for it, then its reps ride RPE-led or with the trainer released, the % only a guide [E1] [E3]. test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased`, test `library.test.ts#chosenVO2RepsRideByFeelWithTheTrainerReleased` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the catalog, when the backend serves it, then every workout at every length comes with each variant's steps (each with its power zone, and the reps a rider may ride by feel flagged), length, TSS, IF, time in zones, folded blocks and main efforts, so no app, browser or ride parses notation or scores a workout. test `catalog.test.ts#serves every workout expanded, so no client parses notation or scores a workout`, test `workouts.test.ts#carries each variant's steps, length, load and zones as the engine scores them`, test `workouts.test.ts#folds repeats into blocks covering every step, and names the main efforts`
+- [Engine] Given a VO2max session that offers maximal sustainable effort, when it's served, then its reps that may ride by feel are flagged, and the device picks them for a rider who chose it. test `workouts.test.ts#flags the reps a rider may ride by feel, only on sessions that offer it`, test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased`
 - [Engine] Given the torque sessions, when the catalog is read, then they're at 60 rpm near threshold and the 70 rpm, 84% low-cadence tempo is gone [E7] [E8]. test `TorqueCatalogTests.swift#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo`, test `library.test.ts#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -95,9 +97,10 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the backend's TypeScript engine, which expands every workout for the catalog (GET /api/catalog) and the rider's own; the Mac, iPhone, web and the ride engine read what it served, cached for offline rides, and ZephyrKit only finds workouts by id and picks the reps a rider rides by feel ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). Its notation, lengths and load in Swift were deleted.
 
 - `engine/catalog/catalog.json`
+- `engine/src/library/served.ts`
 - `backend/src/catalog.ts`
 - `engine/src/library/library.ts`
 - `engine/src/library/notation.ts`
@@ -105,11 +108,9 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `engine/src/library/blocks.ts`
 - `engine/src/library/breakdown.ts`
 - `engine/src/library/classify.ts`
-- `engine/test/library.test.ts`, `engine/test/library.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/LibraryGoldenTests.swift`)
+- `engine/test/library.test.ts`, `engine/test/library.golden.test.ts` (goldens frozen from the deleted Swift library), `engine/test/workouts.test.ts`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutCatalog.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLibrary.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/MaxSustainableEffort.swift`
 - `app/Zephyr/Zephyr/Domain/CatalogStore.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutNotation.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLength.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Workout.swift`

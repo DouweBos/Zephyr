@@ -1,11 +1,18 @@
 // Domain/WorkoutBuilderModel.swift
 // Zephyr
 //
-// One workout being built: its blocks, written as notation as they change, with the live profile and load.
+// One workout being built: its blocks, read by the backend as they change into notation, the live profile and load.
 
 import Foundation
 import Observation
 import ZephyrKit
+
+/// Reads a draft into notation, blocks and the expanded workout (`POST /api/workouts/preview`); nil offline.
+@MainActor
+protocol WorkoutPreviewing {
+    func previewWorkout(name: String, blocks: [WorkoutBlock]) async -> WorkoutPreview?
+    func previewWorkout(name: String, notation: String) async -> WorkoutPreview?
+}
 
 @MainActor
 @Observable
@@ -30,7 +37,8 @@ final class WorkoutBuilderModel: Identifiable {
         isNew = false
         name = workout.name
         notes = workout.notes
-        blocks = (try? WorkoutBlock.blocks(from: workout.notation)) ?? []
+        blocks = []
+        source = workout.notation
     }
 
     /// A copy of any workout, catalog or custom, saved as a new one of the rider's own.
@@ -39,18 +47,57 @@ final class WorkoutBuilderModel: Identifiable {
         isNew = true
         name = "\(template.name) (copy)"
         notes = template.summary
-        blocks = template.steps.map(WorkoutBlock.block(from:))
-        if let catalog = WorkoutLibrary.catalog.workouts.first(where: { $0.id == template.id }),
-           let parsed = try? WorkoutBlock.blocks(from: catalog.notation) {
-            blocks = parsed
-        }
+        blocks = []
+        source = template.notation
     }
 
-    var notation: String { WorkoutBlock.notation(for: blocks) }
-    var workout: CustomWorkout { CustomWorkout(id: id, name: name.trimmingCharacters(in: .whitespaces), notation: notation, notes: notes) }
-    var template: WorkoutTemplate? { workout.template }
-    var steps: [WorkoutStep] { template?.steps ?? [] }
-    var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && template != nil }
+    /// Notation still to be read back into blocks by the backend before the first edit.
+    private var source: String?
+    /// The backend's read of the blocks as they were when it answered.
+    private(set) var preview: WorkoutPreview?
+    private var previewed: [WorkoutBlock]?
+
+    var isReading: Bool { source != nil }
+    var notation: String { preview?.notation ?? "" }
+    var workout: CustomWorkout {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        // The preview reads a nameless draft; the saved workout keeps this one's id and name.
+        let saved = template.map { draft in
+            var t = draft
+            t.id = id
+            t.family = id
+            t.name = name
+            return t
+        }
+        return CustomWorkout(id: id, name: name, notation: notation, notes: notes, template: saved)
+    }
+    var template: WorkoutTemplate? { preview?.workout }
+    var steps: [WorkoutStep] { template?.steps(for: .indoor) ?? [] }
+    /// Saves only what the backend has read as it stands.
+    var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && template != nil && previewed == blocks }
+
+    /// Asks the backend to read the workout: the notation it opened with, then the blocks after each change. An answer
+    /// for blocks that changed meanwhile is dropped.
+    func refreshPreview(_ reader: any WorkoutPreviewing) async {
+        if let source {
+            guard let read = await reader.previewWorkout(name: name, notation: source) else { return }
+            self.source = nil
+            blocks = read.blocks
+            preview = read
+            previewed = read.blocks
+            return
+        }
+        let asked = blocks
+        guard !asked.isEmpty else {
+            preview = nil
+            previewed = asked
+            return
+        }
+        let read = await reader.previewWorkout(name: name, blocks: asked)
+        guard blocks == asked else { return }
+        preview = read
+        previewed = read == nil ? nil : asked
+    }
 
     func rename(_ name: String) { self.name = name }
     func setNotes(_ notes: String) { self.notes = notes }

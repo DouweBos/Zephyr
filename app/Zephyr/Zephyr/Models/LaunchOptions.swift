@@ -108,8 +108,6 @@ enum LaunchOptions {
     /// `-ZephyrWorldAssets <path to world/assets>`: the models the ride engine dresses the world with, for a build
     /// that neither bundles them nor sits in its repository.
     static var worldAssets: URL? { defaults.string(forKey: "ZephyrWorldAssets").map { URL(fileURLWithPath: $0) } }
-    /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.
-    static var mockCatalog: URL? { defaults.string(forKey: "ZephyrMockCatalog").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockOffline YES`: the mock fills its first cache, then every request fails as offline.
     static var mockOffline: Bool { defaults.bool(forKey: "ZephyrMockOffline") }
     /// `-ZephyrMockBackend <path to zephyr-mock-backend.js>` for the mock when the build has moved away from its repository.

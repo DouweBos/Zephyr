@@ -162,7 +162,7 @@ extension AppSession {
 
     static func mockCatalog(api: ZephyrAPI) -> CatalogStore {
         guard let mockCatalog = MockCatalog.catalog else {
-            fatalError("The mock needs engine/catalog/catalog.json, not at \(MockCatalog.repositoryCopy.path): pass -ZephyrMockCatalog")
+            fatalError("The mock backend served no catalog: run npm run build:mock, or pass -ZephyrMockBackend")
         }
         return CatalogStore(api: api, cacheURL: nil, cached: mockCatalog)
     }

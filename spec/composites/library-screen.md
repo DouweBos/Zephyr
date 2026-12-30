@@ -38,7 +38,7 @@ Status: observed
 Status: observed
 
 - [Mac] [iPhone] Given the library, when it shows, then it holds at least 250 workouts across every category, hard ones in several lengths. test `PlanTests.swift#libraryHoldsWorkoutsInSeveralLengths`
-- [Mac] [iPhone] Given a hard workout, when it comes in several lengths, then every length keeps the same intervals and only the endurance around them changes. test `LibraryTests.swift#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
+- [Mac] [iPhone] Given a hard workout, when it comes in several lengths, then every length keeps the same intervals and only the endurance around them changes. test `library.test.ts#hardWorkoutsComeInSeveralLengthsWithTheSameCore`
 - [Mac] [iPhone] Given a workout, when its detail shows, then the indoor duration is shorter than outdoor for endurance work. preview `Workout template`
 
 ## Interactions

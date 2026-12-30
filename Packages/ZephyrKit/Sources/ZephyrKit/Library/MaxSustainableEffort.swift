@@ -1,33 +1,21 @@
 import Foundation
 
-/// VO2max reps ridden at the rider's maximal sustainable effort, RPE-led with the trainer released, the % only a guide:
-/// the session-RPE alternative to a fixed % of FTP for riders whose VO2max power sits off the usual ratio [E1] [E3].
+/// VO2max reps ridden at the rider's maximal sustainable effort, RPE-led with the trainer released, the % only a guide.
+/// The backend decides which sessions offer it and flags their reps (`byFeel`); the rider's choice picks them.
 extension WorkoutTemplate {
-  /// Reps from this target up are VO2max work; shorter reps than `minimumSeconds` stay on ERG (sprint-like bursts).
-  static let maxSustainableTarget = 1.05
-  static let maxSustainableMinimumSeconds = 30
-
-  /// A VO2max session (not a test) with at least one rep that can be ridden by feel.
-  public var offersMaxSustainableEffort: Bool {
-    category == .vo2max && test == nil && !isCustom && steps.contains(where: Self.ridesByFeel)
-  }
-
-  /// The same session with its VO2max reps at maximal sustainable effort; everything else as written.
+  /// The same session with its flagged reps at maximal sustainable effort; everything else as written.
   public func atMaxSustainableEffort() -> WorkoutTemplate {
     guard offersMaxSustainableEffort else { return self }
     var copy = self
-    copy.steps = steps.map { step in
-      guard Self.ridesByFeel(step) else { return step }
-      var rep = step
-      rep.maxSustainable = true
-      return rep
-    }
+    copy.indoor.steps = indoor.steps.map(Self.byFeel)
+    copy.outdoor.steps = outdoor.steps.map(Self.byFeel)
     return copy
   }
 
-  static func ridesByFeel(_ step: WorkoutStep) -> Bool {
-    !step.isRamp && !step.allOut && !step.freeRide && step.target >= maxSustainableTarget
-      && step.durationSec >= maxSustainableMinimumSeconds
+  private static func byFeel(_ step: WorkoutStep) -> WorkoutStep {
+    var rep = step
+    if step.byFeel { rep.maxSustainable = true }
+    return rep
   }
 }
 

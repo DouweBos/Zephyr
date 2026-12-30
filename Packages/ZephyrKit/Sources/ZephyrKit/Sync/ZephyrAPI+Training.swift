@@ -284,6 +284,17 @@ extension ZephyrAPI {
                           body: Body(name: workout.name, notation: workout.notation, notes: workout.notes))
   }
 
+  /// A draft in the builder, read and expanded by the backend: from the builder's blocks, or from notation to edit.
+  public func previewWorkout(name: String, blocks: [WorkoutBlock]) async throws -> WorkoutPreview {
+    struct Body: Encodable { var name: String; var blocks: [WorkoutBlock] }
+    return try await send("POST", "api/workouts/preview", body: Body(name: name.isEmpty ? "Draft" : name, blocks: blocks))
+  }
+
+  public func previewWorkout(name: String, notation: String) async throws -> WorkoutPreview {
+    struct Body: Encodable { var name: String; var notation: String }
+    return try await send("POST", "api/workouts/preview", body: Body(name: name.isEmpty ? "Draft" : name, notation: notation))
+  }
+
   public func deleteCustomWorkout(id: String) async throws {
     struct Done: Decodable {}
     let _: Done = try await send("DELETE", "api/workouts/\(Self.pathComponent(id))", body: Optional<Int>.none)

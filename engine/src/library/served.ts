@@ -74,10 +74,8 @@ export const SERVED_ZONES: readonly ServedZone[] = POWER_ZONES.map((z, i) => {
   return out;
 });
 
-const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
-
 function servedStep(step: WorkoutStep, zone: number, byFeel: boolean): ServedStep {
-  const out: ServedStep = { kind: step.kind, durationSec: step.durationSec, powerLow: round4(step.powerLow), powerHigh: round4(step.powerHigh), zone };
+  const out: ServedStep = { kind: step.kind, durationSec: step.durationSec, powerLow: step.powerLow, powerHigh: step.powerHigh, zone };
   if (step.cadence !== undefined) out.cadence = step.cadence;
   if (step.allOut) out.allOut = true;
   if (step.freeRide) out.freeRide = true;
@@ -108,9 +106,9 @@ function servedVariant(template: WorkoutTemplate, variant: RideVariant, offersBy
   return {
     steps: steps.map((s, i) => servedStep(s, zones[i]!, offersByFeel && ridesByFeel(s))),
     durationSec: seconds,
-    intensityFactor: round4(intensity),
+    intensityFactor: intensity,
     // tss()'s formula, without scoring the steps a second time.
-    tss: round4((seconds / 3600) * intensity * intensity * 100),
+    tss: (seconds / 3600) * intensity * intensity * 100,
     zoneSeconds: templateZoneSeconds(template, variant),
     blocks: folded,
     efforts,
@@ -129,7 +127,7 @@ export function servedWorkout(template: WorkoutTemplate, notation?: string): Ser
     family: template.family,
     isLongRide: template.isLongRide,
     notation: notation ?? blocksNotation(template.steps.map(blockFromStep)),
-    peakTarget: round4(peakTarget(template)),
+    peakTarget: peakTarget(template),
     offersMaxSustainableEffort: offers,
     indoor: servedVariant(template, "indoor", offers),
     outdoor: servedVariant(template, "outdoor", offers),

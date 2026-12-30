@@ -1,19 +1,15 @@
 // Mocks/MockCatalog.swift
 // Zephyr
 //
-// The mock plans from the Worker catalog on disk, read only when the mock runs: nothing is bundled for users.
+// The mock's catalog, as the mock backend serves it (every workout expanded by the engine), read at once so the
+// library is there before the first screen: nothing is bundled for users.
 
 import Foundation
 import ZephyrKit
 
 enum MockCatalog {
-    /// `-ZephyrMockCatalog <path>` if given, else the repository's copy next to these sources, in any configuration,
-    /// so a Release build made from the repository runs the mock too.
     static let catalog: WorkoutCatalog? = {
-        let url = LaunchOptions.mockCatalog ?? repositoryCopy
-        return (try? Data(contentsOf: url)).flatMap { try? WorkoutCatalog.decode($0) }
+        guard let answer = try? MockBackend.shared.call(["op": "catalog"]), let body = answer["body"] as? String else { return nil }
+        return try? WorkoutCatalog.decode(Data(body.utf8))
     }()
-
-    static let repositoryCopy = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../../../../engine/catalog/catalog.json").standardizedFileURL
 }

@@ -6,7 +6,17 @@
 import Foundation
 import ZephyrKit
 
-extension TrainingStore {
+extension TrainingStore: WorkoutPreviewing {
+    func previewWorkout(name: String, blocks: [WorkoutBlock]) async -> WorkoutPreview? {
+        guard let api, canAsk() else { return nil }
+        return try? await api.previewWorkout(name: name, blocks: blocks)
+    }
+
+    func previewWorkout(name: String, notation: String) async -> WorkoutPreview? {
+        guard let api, canAsk() else { return nil }
+        return try? await api.previewWorkout(name: name, notation: notation)
+    }
+
     func customWorkout(id: String) -> CustomWorkout? { customWorkouts.first { $0.id == id } }
 
     var customTemplates: [WorkoutTemplate] { customWorkouts.compactMap(\.template) }

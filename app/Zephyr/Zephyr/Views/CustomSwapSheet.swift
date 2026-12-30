@@ -115,7 +115,9 @@ struct CustomSwapSheet: View {
 
 #Preview("Custom swap") {
     let app = AppSession.preview()
-    let workout = CustomWorkout(name: "VO2 fives", notation: "wu10 5x(5@112, 4@50) cd8")
+    var template = WorkoutLibrary.templates(in: .vo2max)[0]
+    template.id = "custom-preview"
+    let workout = CustomWorkout(id: template.id, name: template.name, notation: template.notation, template: template)
     WorkoutLibrary.register([workout])
     let session = app.training.upcoming.first { $0.kind.isRide && !$0.isKey } ?? app.training.upcoming[0]
     return CustomSwapSheet(session: session, selectedID: workout.id).environment(app)

@@ -8,7 +8,7 @@ const log = (level: string, text: string) => (globalThis as any).zephyrLog?.(lev
 installPolyfills(log);
 
 import initSqlJs from "sql.js/dist/sql-asm-memory-growth.js";
-import { type Activity, type AthleteProfile, defaultProfile, extendPlan, type HourlyForecast, replan, type TrainingPlan, updatePlan } from "@zephyr/engine";
+import { type Activity, type AthleteProfile, bundledLibrary, defaultProfile, servedCatalog, extendPlan, type HourlyForecast, replan, type TrainingPlan, updatePlan } from "@zephyr/engine";
 import m1 from "../migrations/0001_init.sql";
 import m2 from "../migrations/0002_custom_workouts.sql";
 import m3 from "../migrations/0003_imported_routes.sql";
@@ -216,7 +216,7 @@ async function route(env: Env, req: MockRequest): Promise<{ status: number; body
 
 type Done = (result: string) => void;
 
-/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "providerLog" | "drop", …}`, answered through `done` as JSON. */
+/** One JSON call from Swift: `{op: "start" | "create" | "seed" | "save" | "request" | "providerLog" | "catalog" | "drop", …}`, answered through `done` as JSON. */
 async function call(json: string): Promise<unknown> {
   const msg = JSON.parse(json);
   switch (msg.op) {
@@ -243,6 +243,9 @@ async function call(json: string): Promise<unknown> {
       return { ok: true };
     case "request":
       return route(backends.get(msg.id)!, msg.request);
+    case "catalog":
+      // The served catalog, before any rider exists: the app's library and previews load it at once.
+      return { body: JSON.stringify(servedCatalog(bundledLibrary())) };
     case "drop":
       // Every database lives in sql.js's one heap: a session's goes when the session does.
       (backends.get(msg.id)?.DB as unknown as { close(): void } | undefined)?.close();

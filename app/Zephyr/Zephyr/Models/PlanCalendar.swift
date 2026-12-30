@@ -194,13 +194,10 @@ enum PlanCalendar {
         return parts.joined(separator: " · ")
     }
 
-    /// The work steps, repeats folded, with watts at the rider's FTP: at most four lines.
+    /// The work the backend picked as the session's main efforts, repeats folded, with watts at the rider's FTP.
     private static func mainEfforts(_ template: WorkoutTemplate, variant: RideVariant, ftp: Double) -> [String] {
-        let breakdown = WorkoutBreakdown(template: template, variant: variant)
-        var lines: [String] = []
-        for block in breakdown.blocks {
-            let work = block.steps.filter { $0.kind == .interval || ($0.kind == .steady && $0.zone.index >= 3) }
-            guard let step = work.first else { continue }
+        WorkoutBreakdown(template: template, variant: variant).efforts.compactMap { block in
+            guard let step = block.steps.first else { return nil }
             let target: String = if step.allOut {
                 "all out"
             } else if step.freeRide {
@@ -211,9 +208,8 @@ enum PlanCalendar {
                 step.zone.name
             }
             let length = Self.length(step.durationSec)
-            lines.append(block.repeats > 1 ? "\(block.repeats) × \(length) at \(target)" : "\(length) at \(target)")
+            return block.repeats > 1 ? "\(block.repeats) × \(length) at \(target)" : "\(length) at \(target)"
         }
-        return Array(lines.prefix(4))
     }
 
     private static func length(_ seconds: Int) -> String {

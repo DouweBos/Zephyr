@@ -29,12 +29,14 @@ struct WorkoutImportTests {
         #expect(WorkoutLibrary.template(id: model.id) != nil)
         // Its over-unders recover free (an open target), so the builder spells the set out rather than one block.
         let builder = WorkoutBuilderModel(editing: saved)
+        await builder.refreshPreview(app.training)
         #expect(!builder.isNew && builder.blocks.count == 15)
         #expect(builder.template?.durationSec(for: .indoor) == saved.template?.durationSec(for: .indoor))
 
         let zwift = WorkoutImportModel(try await app.training.importWorkout(from: Self.fixtures.appendingPathComponent("every-block.zwo")))
         await app.training.saveCustomWorkout(zwift.workout)
         let sets = WorkoutBuilderModel(editing: try #require(app.training.customWorkout(id: zwift.id)))
+        await sets.refreshPreview(app.training)
         #expect(sets.blocks.contains { $0.kind == .intervals && $0.repeats == 5 && $0.offDurationSec == 60 })
     }
 

@@ -15,10 +15,10 @@ struct MaxSustainableEffortTests {
     profile.setMaxSustainableEffort(true, for: short.family)
     for template in [long, short] {
       let ridden = profile.asRidden(template)
-      let reps = ridden.steps.filter(\.maxSustainable)
+      let reps = ridden.steps(for: .indoor).filter(\.maxSustainable)
       #expect(!reps.isEmpty)
       #expect(reps.allSatisfy { $0.releasesTrainer && $0.target >= 1.05 })
-      #expect(ridden.steps.filter { !$0.maxSustainable }.allSatisfy { $0.target < 1.05 || $0.isRamp })
+      #expect(ridden.steps(for: .indoor).filter { !$0.maxSustainable }.allSatisfy { $0.target < 1.05 || $0.isRamp })
       // The % stays as the guide, so load and the plan are unchanged.
       #expect(ridden.intensityFactor() == template.intensityFactor())
 

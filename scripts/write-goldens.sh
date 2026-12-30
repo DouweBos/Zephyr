@@ -1,8 +1,8 @@
 #!/bin/sh
-# Rewrites engine/test/golden/ from the Swift that remains (library, load scoring, power curves, rides' facts, compliance), and
+# Rewrites engine/test/golden/ from the Swift that remains (load scoring, power curves, rides' facts, compliance), and
 # ride-engine/tests/golden/sim's routes and random numbers, for the TypeScript engine's and the Rust ride engine's parity tests
-# (spec/composites/backend.md, spec/composites/ride-engine.md). Frozen, their Swift gone: the planning, metrics, readiness and
-# progression goldens; engine/test/golden/fit/activities.json; engine/test/golden/events/ (the Swift
+# (spec/composites/backend.md, spec/composites/ride-engine.md). Frozen, their Swift gone: the planning, metrics, readiness,
+# progression, library and workouts/preview goldens (the backend expands workouts now); engine/test/golden/fit/activities.json; engine/test/golden/events/ (the Swift
 # calendar, now the backend's, `npm test -w engine`); ride-engine/tests/golden/meshes/ (the app's world builders, now the
 # meshes crate's); ride-engine/tests/golden/island/ (the retired Swift zephyr-island's transcript, `cargo test -p island`);
 # ride-engine/tests/golden/world/'s import-*.json and free-rides.json (GPX import, tile fetches, the route builder and free rides,
