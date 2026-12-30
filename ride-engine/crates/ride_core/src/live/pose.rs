@@ -8,6 +8,7 @@ use sim::route::{Route, RiderPose, RoutePosition};
 use sim::trainer::RoadFeel;
 
 use super::avatar::{self, look_at, transform, Avatar};
+use super::glide::Glide;
 use super::lanes;
 use super::camera::{right_of, CameraMode, CameraRig, Ground, Shot, Subject, UP};
 use super::posture::{curvature, CorneringLean, SaddlePosture};
@@ -17,6 +18,8 @@ pub struct Motion {
     pub avatar: Avatar,
     pub posture: SaddlePosture,
     pub lean: CorneringLean,
+    /// Where they're drawn along the road, between the sim's ticks.
+    pub glide: Glide,
 }
 
 /// The app's WorldScene field of view, which the high and side cameras keep.
@@ -35,6 +38,8 @@ pub struct Poser {
     pub shot: Option<Shot>,
     pub subject: Option<StillSubject>,
     watched: Option<i64>,
+    /// The last frame's time into the sim's tick, to tell when it has ticked.
+    since_tick: Option<f64>,
 }
 
 /// Where the subject of the last frame stood, for a still taken from it.
@@ -49,15 +54,16 @@ impl Poser {
     /// `frame_scales` are the riders' frame sizes, you first.
     pub fn new(frame_scales: &[f32]) -> Self {
         let scale = |k: usize| frame_scales.get(k).copied().unwrap_or(1.0);
-        let you = Motion { avatar: Avatar::new(scale(0), 0.0), posture: SaddlePosture::new(0.0), lean: CorneringLean::default() };
+        let you = Motion { avatar: Avatar::new(scale(0), 0.0), posture: SaddlePosture::new(0.0), lean: CorneringLean::default(), glide: Glide::default() };
         let pack = (0..frame_scales.len().saturating_sub(1))
             .map(|k| Motion {
                 avatar: Avatar::new(scale(k + 1), k as f32 * 0.9),
                 posture: SaddlePosture::new(k as f64 * 7.3),
                 lean: CorneringLean::default(),
+                glide: Glide::default(),
             })
             .collect();
-        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None }
+        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, since_tick: None }
     }
 
     /// A new frame size for a rider (a pace partner re-dressed), keeping their stroke.
@@ -76,16 +82,20 @@ impl Poser {
         self.rig.set_mode(mode);
     }
 
-    /// Poses everyone `dt` after the last frame: the sim's distances carried on by `since_tick` of a tick so the
-    /// world glides, the camera on you or on the bot `watching`.
+    /// Poses everyone `dt` after the last frame, each drawn between their distances at the sim's last two ticks,
+    /// `since_tick` into the next, so the world glides; the camera on you or on the bot `watching`.
     pub fn frame(&mut self, s: &RideSession, since_tick: f64, watching: Option<i64>, dt: f32, ground: Ground) -> zwl::Frame {
         let route = &s.route;
         let paused = s.is_paused;
-        let distance = s.distance + s.speed * since_tick;
+        let step = 1.0 / sim::ride::TICK_RATE;
+        let ticked = self.since_tick.is_none_or(|was| since_tick < was + dt as f64 - 1e-6);
+        self.since_tick = Some(since_tick);
+        let into = since_tick / step;
+        let you_rider = s.group.you();
+        let distance = self.you.glide.step(you_rider.id, s.distance, into, ticked, s.speed > 0.0 && !paused);
         let speed = s.speed;
         let power = if paused { None } else { s.metrics.power };
         let cadence = if paused { 0.0 } else { s.metrics.cadence.unwrap_or(0.0) };
-        let you_rider = s.group.you();
         let here = route.position(distance);
         let (forward, right) = (forward_of(here.heading), right_of(here.heading));
         let (position, _) = placement(lanes::drawn_pose(route, distance, you_rider.lane, you_rider.lane_speed, speed));
@@ -103,11 +113,12 @@ impl Poser {
         let mut followed = None;
         for (k, motion) in self.pack.iter_mut().enumerate() {
             let Some(bot) = bots.get(k).filter(|b| b.is_on_road) else {
+                motion.glide = Glide::default();
                 let hidden = transform(Mat4::from_translation(HIDDEN));
                 riders.push(zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 });
                 continue;
             };
-            let d = bot.distance + bot.speed * since_tick;
+            let d = motion.glide.step(bot.id, bot.distance, into, ticked, bot.speed > 0.0);
             motion.lean.update(bot.speed, curvature(route, d, 6.0), dt as f64);
             motion.avatar.pedal(bot.cadence(), bot.speed, dt);
             motion.posture.update(route.smoothed_grade(d, 30.0), bot.cadence(), Some(bot.power), Some(bot.ftp), dt as f64);

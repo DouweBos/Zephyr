@@ -4,6 +4,7 @@
 
 pub mod avatar;
 pub mod camera;
+pub mod glide;
 pub mod host;
 pub mod lanes;
 pub mod pose;

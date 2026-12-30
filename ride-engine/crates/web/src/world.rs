@@ -110,5 +110,32 @@ mod tests {
         // On the narrow polder and dyke roads the bunch uses both halves, not one edge.
         assert!(left * 5 > left + right && right * 5 > left + right, "{left} left, {right} right");
     }
-}
 
+    #[test]
+    fn drawn_riders_never_go_back_down_the_road_at_steady_power() {
+        let w = world();
+        let route = route_library::by_id(&w.map, "polder-loop").unwrap();
+        let mut ride = ride_core::live::LiveRide::new(route, Default::default(), &[1.0; 16]);
+        ride.manual = Some((200.0, 88.0));
+        let flat = |_: f32, _: f32| f32::NEG_INFINITY;
+        let mut last: Vec<Option<glam::Vec3>> = vec![None; 16];
+        let mut checked = 0;
+        for t in 0..(144 * 180) {
+            // A browser's frames: mostly 144 Hz with the odd long one.
+            let dt = if t % 97 == 0 { 1.0 / 40.0 } else { 1.0 / 144.0 };
+            ride.tick(dt);
+            let f = ride.frame(dt as f32, &flat);
+            for (k, r) in f.riders.iter().enumerate() {
+                let at = glam::Vec3::from(r.pieces[0].origin);
+                let forward = -glam::Vec3::from(r.pieces[0].basis[2]);
+                if let (Some(was), true) = (last[k], at.y > -1000.0 && t > 144 * 10) {
+                    // Back down the road by more than a millimetre, from one frame to the next.
+                    assert!((at - was).dot(forward) > -1e-3, "rider {k} at {:.2} s went back {}", t as f64 / 144.0, (at - was).dot(forward));
+                    checked += 1;
+                }
+                last[k] = (at.y > -1000.0).then_some(at);
+            }
+        }
+        assert!(checked > 144 * 100 * 5, "{checked}");
+    }
+}
