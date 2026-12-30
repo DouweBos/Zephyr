@@ -13,7 +13,7 @@ Status: observed
 
 1. **The files** (`world/assets/models/<category>/`): each model as `<id>.glb` (near), `<id>_mid.glb` and `<id>_far.glb`, one mesh with its surfaces named by material, metre UVs (a roof's slopes: u along the ridge, v down from it), and plain matte PBR colours so any engine draws them undressed. Each keeps its code model's frame and footprint (y up, the ground at y = 0, the front where the app faces it), so the app's placements carry over.
 2. **The sidecar** (`<id>.json`): its name, the code model it replaced (`"replaces": "house-2"`, the app's `SceneryKind` and variant) and how far its foundations reach below ground by design (`foundation`, metres: plinths over a slope, the alpine chapel's terrace walled down one).
-3. **The materials by name:** `wall` (limewashed plaster, each house its own wash), `trim` (the plaster's white woodwork), `rock`, `roof` and `brick` (fired clay: tiles on slopes, courses on walls), `glass` (lit at night), `iron`, `timber`, `thatch`, `door`, `shutter`, `red` (the lighthouse's band and dome), `lantern` and `lamp` (glass lit from within), `paint` and `climbPaint`. Zephyr World dresses each in its own shader, the climbs' stone, timber and tiles in their island's palette.
+3. **The materials by name:** `wall` (limewashed plaster, each house its own wash), `trim` (the plaster's white woodwork), `rock`, `roof` and `brick` (fired clay: tiles on slopes, courses on walls, one shade per building picked by where it stands), `glass` (lit at night), `iron`, `timber`, `thatch`, `door`, `shutter`, `red` (the lighthouse's band and dome), `lantern` and `lamp` (glass lit from within), `paint` and `climbPaint`. Zephyr World dresses each in its own shader, the climbs' stone, timber and tiles in their island's palette.
 4. **The levels:** near cuts real reveals for windows and doors (frames, glazing bars, sills, shutters, panelled doors under fanlights) and lays roofs in stepped tile courses under bargeboards; mid keeps the openings as framed panes standing on the walls and the roofs as plain slopes; far is the walls, roof and panes alone. The lamp post has near and mid only.
 5. **The generator** (`world/tools/make_buildings.py`, run in Blender's Python): the models as code a person edits and reruns, writing every file and sidecar; its kit (`buildings_kit.py`, `buildings_parts.py`) cuts pockets with Blender's exact boolean.
 
@@ -90,7 +90,7 @@ Status: observed
 
 ## Open questions
 
-- Should the clay shader pick each roof's shade by the placement rather than a 9 m grid, so a long roof keeps one colour (as it didn't in code either)? Owner: Douwe.
+None.
 
 ## Implementations
 

@@ -121,7 +121,11 @@ static func material(key: String, name: String) -> Material:
 			return Atmos.glass(true)
 	if PAINT.has(name):
 		return Stylized.plaster(PAINT[name])
-	return Climbs.material(key, name)
+	var made := Climbs.material(key, name)
+	if made is ShaderMaterial and (made as ShaderMaterial).shader.resource_path.ends_with("clay.gdshader"):
+		made = made.duplicate()
+		made.set_shader_parameter("per_building", true)
+	return made
 
 
 ## A modelled model's placements in a tile: each level in the same cells (so one gives way to the next exactly), the
