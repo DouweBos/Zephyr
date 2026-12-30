@@ -198,7 +198,8 @@ enum ZephyrPreferences {
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.
-    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) as? Bool ?? true }
+    // bool(forKey:) also reads a launch argument, which arrives as the string "NO".
+    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) == nil || UserDefaults.standard.bool(forKey: Key.ridesFullScreen) }
     static func ridesFlat(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: Key.ridesFlat) }
 }
 
