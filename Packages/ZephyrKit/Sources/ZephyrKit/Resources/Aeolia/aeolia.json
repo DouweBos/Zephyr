@@ -12,11 +12,18 @@
     [1.7, -9.05, "cliff", 40], [1.35, -9.42, "cliff", 18], [1.05, -9.42, "flat"], [0.88, -9.2, "flat"],
     [0.58, -8.95, "flat"], [0.26, -8.7, "flat"], [-0.15, -8.72, "flat"], [-0.4, -9.05, "beach"], [-0.6, -9.38, "beach"],
     [-1.6, -9.3, "beach"], [-2.8, -9.1, "beach"], [-4.0, -8.8, "beach"], [-5.0, -8.4, "flat"], [-6.0, -8.2, "flat"],
-    [-7.2, -8.05, "flat"], [-8.3, -8.7, "flat"], [-9.6, -9.3, "flat"], [-11, -9.6, "dyke"], [-14, -9.75, "dyke"],
-    [-17, -9.75, "dyke"], [-20, -9.65, "dyke"], [-22.35, -9.7, "dyke"], [-22.25, -7, "dyke"], [-22.3, -3, "dyke"],
-    [-22.3, 1, "dyke"], [-22.2, 4.4, "dyke"], [-21.6, 5.8, "beach"], [-20.4, 6.7, "cliff", 14],
-    [-19, 7.25, "cliff", 22], [-17.4, 7.5, "cliff", 26], [-15.7, 7.2, "beach"], [-14, 6.6, "dyke"],
-    [-12.4, 6.35, "dyke"], [-11.3, 6.2, "dyke"]
+    [-7.2, -8.05, "flat"], [-8.3, -8.7, "flat"], [-9.6, -9.3, "flat"], [-11, -9.45, "dyke"], [-13.5, -9.55, "dyke"],
+    [-16, -9.55, "dyke"], [-17.55, -9.45, "dyke"], [-17.95, -9.1, "beach"], [-18.3, -8.45, "beach"],
+    [-18.65, -7.8, "beach"], [-19.2, -7.45, "flat"], [-19.75, -7.4, "flat"], [-20.25, -7.65, "beach"],
+    [-20.6, -8.3, "cliff", 28], [-20.9, -9.05, "cliff", 38], [-21.45, -9.45, "cliff", 46], [-22.1, -9, "cliff", 55],
+    [-22.6, -7.95, "cliff", 66], [-22.95, -6.7, "cliff", 80], [-23.15, -5.5, "cliff", 95], [-23.4, -4.45, "cliff", 115],
+    [-23.6, -3.35, "cliff", 145], [-23.75, -2.4, "cliff", 165], [-23.5, -1.5, "cliff", 150], [-23, -0.8, "cliff", 110],
+    [-22.6, -0.15, "cliff", 60], [-22, 0.25, "beach"], [-21.4, 0.45, "beach"], [-20.95, 0.95, "beach"],
+    [-21.15, 1.6, "beach"], [-21.8, 2.05, "dune"], [-22.45, 2.7, "dune"], [-22.55, 4.1, "dune"], [-22.15, 5.4, "dune"],
+    [-21.3, 6.4, "dune"], [-20.4, 7.2, "beach"], [-19.75, 7.95, "beach"], [-19.4, 7.8, "beach"], [-19.35, 7.25, "flat"],
+    [-18.9, 6.95, "flat"], [-18.2, 7.3, "cliff", 25], [-17.4, 7.85, "cliff", 40], [-16.6, 8.05, "cliff", 48],
+    [-15.9, 7.7, "cliff", 40], [-15.4, 7.15, "beach"], [-14.8, 7.2, "beach"], [-14.3, 7.55, "cliff", 30],
+    [-13.6, 7.3, "cliff", 25], [-12.9, 6.85, "dune"], [-11.8, 6.6, "dune"]
   ],
   "default": {"biome": "meadow", "base": 40, "relief": 35, "scale": 1.2, "forest": 0.12},
   "regions": [
@@ -133,27 +140,107 @@
       "polygon": [[3.4, 6.6], [4.6, 4.5], [6.4, 4.3], [8.4, 3.5], [10.3, 5.2], [9.8, 7.6], [7.0, 9.4], [3.6, 9.6]]
     },
     {
-      "name": "New Polder",
+      "name": "Newland Polder",
       "biome": "polder",
-      "base": 1.5,
+      "base": 1,
       "relief": 0.2,
       "scale": 0.8,
       "forest": 0,
       "weight": 1,
-      "polygon": [[-23, -10.4], [-23, 7.8], [-10.6, 6.9], [-11.6, 0.25], [-10.3, -6.5], [-9.6, -10.4]]
+      "polygon": [
+        [-17.7, -9.9], [-17.7, -4.3], [-15.6, -3.35], [-12.6, -2.95], [-10.6, -3.4], [-10.4, -6.5], [-10.6, -9.9]
+      ]
     },
     {
       "name": "Old Isle",
       "biome": "meadow",
-      "base": 18,
-      "relief": 34,
-      "scale": 0.6,
-      "forest": 0.28,
-      "weight": 4,
+      "base": 22,
+      "relief": 36,
+      "scale": 0.7,
+      "forest": 0.38,
+      "weight": 2,
       "polygon": [
-        [-20.6, 2.6], [-18.6, 1.7], [-15.6, 1.7], [-13.7, 2.7], [-13.3, 4.7], [-14.5, 6.5], [-17.2, 7.9], [-19.8, 7.4],
-        [-21.2, 5.4]
+        [-19.3, -1.6], [-16.5, -2.4], [-13, -1.9], [-11.7, -0.8], [-11.5, 2], [-11.9, 5.4], [-14, 6.7], [-17.5, 7.5],
+        [-19, 6.4], [-19.5, 3.4]
       ]
+    },
+    {
+      "name": "Gull Head",
+      "biome": "heath",
+      "base": 40,
+      "relief": 25,
+      "scale": 0.6,
+      "forest": 0.02,
+      "weight": 2,
+      "polygon": [
+        [-24.7, -6.6], [-24.7, -0.4], [-22.3, 0.1], [-20.7, -0.9], [-20.2, -3.2], [-20.9, -5.4], [-21, -7.6],
+        [-21.3, -9.7], [-22.9, -9]
+      ]
+    },
+    {
+      "name": "The High Dunes",
+      "biome": "dunes",
+      "base": 6,
+      "relief": 22,
+      "scale": 0.45,
+      "forest": 0.28,
+      "weight": 2,
+      "polygon": [
+        [-23, 0.7], [-23, 6], [-21.5, 7.1], [-20, 8.1], [-19.3, 6.7], [-19.9, 4.6], [-20.1, 2.1], [-20.9, 0.7]
+      ]
+    },
+    {
+      "name": "Cove Meadows",
+      "biome": "meadow",
+      "base": 4,
+      "relief": 8,
+      "scale": 0.6,
+      "forest": 0.08,
+      "weight": 2,
+      "polygon": [
+        [-17.8, -4.6], [-17.6, -7.6], [-18.4, -7.5], [-19.4, -7.3], [-20.5, -7.2], [-20.8, -5.6], [-20.1, -4],
+        [-18.7, -3.9]
+      ]
+    },
+    {
+      "name": "Cove Marsh",
+      "biome": "marsh",
+      "base": 1.2,
+      "relief": 0.3,
+      "scale": 0.4,
+      "forest": 0,
+      "weight": 3,
+      "polygon": [[-18.2, -9.3], [-17.6, -9.2], [-17.5, -7.9], [-18.2, -7.2], [-18.9, -7.4]]
+    },
+    {
+      "name": "Isle Wood",
+      "biome": "forest",
+      "base": 50,
+      "relief": 30,
+      "scale": 0.5,
+      "forest": 0.75,
+      "weight": 4,
+      "polygon": [[-19.2, 3.9], [-18.6, 3.2], [-17.5, 3.1], [-17, 3.7], [-17.6, 4.6], [-18.7, 5]]
+    },
+    {
+      "name": "Tern Isle",
+      "biome": "meadow",
+      "base": 6,
+      "relief": 12,
+      "scale": 0.4,
+      "forest": 0.05,
+      "weight": 3,
+      "polygon": [[-19.2, 9], [-18.6, 8.7], [-17.8, 9], [-17.8, 9.7], [-18.5, 9.9], [-19.2, 9.6]]
+    },
+    {
+      "name": "Tern Causeway",
+      "biome": "polder",
+      "base": 1.6,
+      "relief": 0,
+      "scale": 0.5,
+      "forest": 0,
+      "weight": 6,
+      "polygon": [[-19.75, 7.6], [-19.45, 7.6], [-18.55, 8.85], [-18.85, 9.05]]
     }
   ],
   "ridges": [
@@ -192,13 +279,23 @@
     },
     {
       "name": "Isle Hill",
-      "slope": 110,
-      "line": [[-17.6, 4, 40], [-18.15, 4.65, 72], [-18.6, 5.15, 96], [-19.4, 5.4, 80], [-20.3, 5.1, 45]]
+      "slope": 85,
+      "line": [[-16.9, 3.1, 95], [-17.6, 3.6, 150], [-18.3, 4.05, 172], [-18.9, 4.5, 135]]
     },
     {
       "name": "Isle spine",
-      "slope": 80,
-      "line": [[-16.6, 5.6, 55], [-15.4, 4.9, 48], [-14.4, 4, 36]]
+      "slope": 60,
+      "line": [[-15.6, 4.6, 70], [-14.4, 4, 60], [-13.2, 3, 45]]
+    },
+    {
+      "name": "Gull Head",
+      "slope": 120,
+      "line": [[-19.4, -3.4, 60], [-20.4, -3, 125], [-21.4, -2.6, 190], [-22.4, -2.35, 255], [-23.1, -2.1, 235]]
+    },
+    {
+      "name": "Great Dune",
+      "slope": 70,
+      "line": [[-21.8, 2.6, 28], [-21.9, 4, 42], [-21.4, 5.4, 38], [-20.6, 6.5, 22]]
     }
   ],
   "flats": [
@@ -207,7 +304,9 @@
     {"name": "Havenmouth Quay", "x": 0.85, "y": -9.1, "inner": 0.15, "outer": 0.4, "level": 3},
     {"name": "North Bay", "x": -1.0, "y": 7.75, "inner": 0.3, "outer": 0.8, "level": 3},
     {"name": "Saltpans", "x": -5.5, "y": -7.0, "inner": 0.5, "outer": 1.3, "level": 1.8},
-    {"name": "Mere End", "x": 1.2, "y": 0.55, "inner": 0.2, "outer": 0.5, "level": 64}
+    {"name": "Mere End", "x": 1.2, "y": 0.55, "inner": 0.2, "outer": 0.5, "level": 64},
+    {"name": "West Hook", "x": -19.7, "y": -7.15, "inner": 0.25, "outer": 0.7, "level": 3},
+    {"name": "Seal Bay", "x": -20.7, "y": 1, "inner": 0.15, "outer": 0.5, "level": 4}
   ],
   "rivers": [
     {
@@ -255,6 +354,11 @@
         [1.85, 0.95], [2.3, 0.85], [3.0, 1.15], [3.7, 1.6], [4.2, 2.2], [4.1, 2.55], [3.6, 2.45], [2.9, 2.0],
         [2.2, 1.55], [1.8, 1.25]
       ]
+    },
+    {
+      "name": "Isle Mere",
+      "level": 24,
+      "polygon": [[-14.2, 1.45], [-13.9, 1.75], [-13.3, 1.8], [-12.95, 1.5], [-13.2, 1.15], [-13.8, 1.1]]
     }
   ],
   "clearings": [[9.3, 1.2, 0.35], [7.3, -0.4, 0.25], [3.2, 0.5, 0.3], [5.0, 3.0, 0.25]],
@@ -280,13 +384,18 @@
     {"id": "lighthouse", "name": "Lighthouse Point", "x": 6.0, "y": -6.6},
     {"id": "vintners-cross", "name": "Vintner's Cross", "x": 4.3, "y": -4.9},
     {"id": "chapel-hill", "name": "Chapel Hill", "x": 1.9, "y": -4.2},
-    {"id": "newland", "name": "Newland", "x": -16.5, "y": -0.4},
-    {"id": "westgate", "name": "Westgate", "x": -21.95, "y": -0.4, "elevation": 7},
-    {"id": "south-cross", "name": "South Cross", "x": -16.5, "y": -5},
-    {"id": "hook-sluice", "name": "Hook Sluice", "x": -16.5, "y": -9.3, "elevation": 7},
-    {"id": "west-hook", "name": "West Hook", "x": -21.85, "y": -8.95, "elevation": 7},
-    {"id": "north-hook", "name": "North Hook", "x": -21.75, "y": 4.6, "elevation": 7},
-    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4}
+    {"id": "newland", "name": "Newland", "x": -14, "y": -5},
+    {"id": "westgate", "name": "Westgate", "x": -17.3, "y": -5, "elevation": 6},
+    {"id": "south-cross", "name": "South Cross", "x": -14, "y": -9.1, "elevation": 6},
+    {"id": "hook-sluice", "name": "Hook Sluice", "x": -17.3, "y": -9.05, "elevation": 6},
+    {"id": "west-hook", "name": "West Hook", "x": -19.6, "y": -7.15},
+    {"id": "north-hook", "name": "North Hook", "x": -19.7, "y": 7.05},
+    {"id": "isleby", "name": "Isleby", "x": -16, "y": 2},
+    {"id": "marsh-gate", "name": "Marsh Gate", "x": -10.95, "y": -9.05, "elevation": 5},
+    {"id": "gull-head", "name": "Gull Head", "x": -22.25, "y": -2.4, "elevation": 250},
+    {"id": "seal-bay", "name": "Seal Bay", "x": -20.65, "y": 1},
+    {"id": "westholt", "name": "Westholt", "x": -18.65, "y": -0.75},
+    {"id": "tern-isle", "name": "Tern Isle", "x": -18.45, "y": 9.2}
   ],
   "roads": [
     {
@@ -600,7 +709,7 @@
     {
       "name": "Newland Road",
       "class": "boulevard",
-      "from": "dyke-gate",
+      "from": "sea-sluice",
       "to": "newland",
       "path": [],
       "radius": 30,
@@ -618,21 +727,11 @@
       "reach": 6
     },
     {
-      "name": "Outer Dyke",
+      "name": "West Dyke",
       "class": "dyke",
       "from": "westgate",
-      "to": "west-hook",
-      "path": [[-21.95, -4.6]],
-      "radius": 400,
-      "lift": 4.5,
-      "reach": 8
-    },
-    {
-      "name": "North Outer Dyke",
-      "class": "dyke",
-      "from": "westgate",
-      "to": "north-hook",
-      "path": [[-21.95, 2.6]],
+      "to": "hook-sluice",
+      "path": [],
       "radius": 400,
       "lift": 4.5,
       "reach": 8
@@ -640,25 +739,45 @@
     {
       "name": "Hook Dyke",
       "class": "dyke",
-      "from": "west-hook",
-      "to": "hook-sluice",
-      "path": [[-19.2, -9.25]],
+      "from": "hook-sluice",
+      "to": "south-cross",
+      "path": [],
       "radius": 400,
       "lift": 4.5,
       "reach": 8
     },
     {
+      "name": "Sea Dyke",
+      "class": "dyke",
+      "from": "south-cross",
+      "to": "marsh-gate",
+      "path": [],
+      "radius": 400,
+      "lift": 4.5,
+      "reach": 8
+    },
+    {
+      "name": "Sluice Dyke",
+      "class": "dyke",
+      "from": "marsh-gate",
+      "to": "sea-sluice",
+      "path": [[-10.75, -7]],
+      "radius": 300,
+      "lift": 4,
+      "reach": 8
+    },
+    {
       "name": "Marsh Dyke",
       "class": "dyke",
-      "from": "hook-sluice",
+      "from": "marsh-gate",
       "to": "saltpans",
-      "path": [[-13.5, -9.3], [-11, -9.15], [-9.6, -8.85], [-8.1, -8.3], [-6.6, -7.6]],
+      "path": [[-9.6, -8.8], [-8.1, -8.3], [-6.6, -7.6]],
       "radius": 300,
       "lift": 3,
       "reach": 8
     },
     {
-      "name": "South Cross Road",
+      "name": "Hook Road",
       "class": "country",
       "from": "newland",
       "to": "south-cross",
@@ -668,23 +787,88 @@
       "reach": 6
     },
     {
-      "name": "Hook Road",
-      "class": "country",
-      "from": "south-cross",
-      "to": "hook-sluice",
-      "path": [],
-      "radius": 26,
-      "lift": 0.8,
-      "reach": 6
+      "name": "Cove Road",
+      "class": "coast",
+      "from": "hook-sluice",
+      "to": "west-hook",
+      "path": [[-17.75, -8.7], [-18, -7.85], [-18.6, -7.25]],
+      "radius": 220
     },
     {
-      "name": "Sluice Way",
+      "name": "Harbour Lane",
+      "class": "lane",
+      "from": "westgate",
+      "to": "west-hook",
+      "path": [[-17.55, -5.55], [-17.95, -6.3], [-18.55, -6.8], [-19.1, -6.95]],
+      "radius": 160,
+      "wiggle": 4
+    },
+    {
+      "name": "Gull Head Road",
+      "class": "pass",
+      "from": "west-hook",
+      "to": "gull-head",
+      "path": [
+        [-20.35, -6.7], [-20.95, -5.75], [-21.5, -4.75, 0, 80], [-21.1, -4.3, 26], [-21.8, -3.85, 24],
+        [-21.4, -3.35, 26], [-22, -2.9]
+      ],
+      "grade": "steady",
+      "radius": 180,
+      "reach": 40
+    },
+    {
+      "name": "Head Road",
+      "class": "lane",
+      "from": "gull-head",
+      "to": "seal-bay",
+      "path": [[-22.1, -1.5], [-21.7, -0.55], [-21.1, 0.2]],
+      "radius": 180,
+      "wiggle": 5
+    },
+    {
+      "name": "Saddle Road",
       "class": "country",
-      "from": "sea-sluice",
-      "to": "south-cross",
-      "path": [],
-      "radius": 26,
-      "lift": 0.8,
+      "from": "westgate",
+      "to": "westholt",
+      "path": [[-17.9, -4.3], [-18.45, -3.35], [-18.3, -2.3], [-18.55, -1.35]],
+      "radius": 240,
+      "wiggle": 6
+    },
+    {
+      "name": "Heath Road",
+      "class": "country",
+      "from": "westholt",
+      "to": "seal-bay",
+      "path": [[-19.2, -0.45], [-19.75, 0.15], [-20.2, 0.6]],
+      "radius": 220,
+      "wiggle": 6
+    },
+    {
+      "name": "Holt Lane",
+      "class": "lane",
+      "from": "westholt",
+      "to": "isleby",
+      "path": [[-17.7, -0.35], [-17.15, 0.45], [-16.85, 1.2], [-16.45, 1.6]],
+      "radius": 150,
+      "wiggle": 8
+    },
+    {
+      "name": "Dune Way",
+      "class": "country",
+      "from": "seal-bay",
+      "to": "north-hook",
+      "path": [[-20.6, 1.9], [-21, 3], [-21, 4.2], [-20.65, 5.3], [-20.15, 6.3]],
+      "radius": 240,
+      "wiggle": 10
+    },
+    {
+      "name": "Tern Causeway",
+      "class": "dyke",
+      "from": "north-hook",
+      "to": "tern-isle",
+      "path": [[-19.6, 7.65], [-18.7, 8.95]],
+      "radius": 120,
+      "lift": 2.5,
       "reach": 6
     },
     {
@@ -692,8 +876,26 @@
       "class": "lane",
       "from": "newland",
       "to": "isleby",
-      "path": [[-16.45, 0.5], [-16.15, 1.4], [-16.35, 2.2], [-16.8, 2.8]],
+      "path": [[-14, -3.7], [-14.6, -2.9], [-14.45, -2], [-15.1, -1.2], [-15, -0.3], [-15.6, 0.5], [-15.6, 1.3]],
       "radius": 140,
+      "wiggle": 8
+    },
+    {
+      "name": "Old Isle Road",
+      "class": "lane",
+      "from": "dyke-gate",
+      "to": "isleby",
+      "path": [[-11.8, -0.2], [-12.6, 0.45], [-13.4, 0.75], [-14.3, 0.95], [-15, 1.4]],
+      "radius": 170,
+      "wiggle": 8
+    },
+    {
+      "name": "Isle Lane",
+      "class": "lane",
+      "from": "isleby",
+      "to": "north-dyke",
+      "path": [[-15.2, 3], [-14.2, 3.9], [-13.1, 4.6], [-12, 5.1], [-11, 5.3]],
+      "radius": 170,
       "wiggle": 8
     },
     {
@@ -701,24 +903,39 @@
       "class": "lane",
       "from": "isleby",
       "to": "north-hook",
-      "path": [[-17.5, 3.9], [-18.1, 4.6], [-18.6, 5.15], [-19.3, 5.35], [-20.2, 5.1], [-21, 4.8]],
-      "radius": 130
+      "path": [
+        [-16.6, 2.5], [-17.25, 2.95, 0, 56], [-17, 3.45, 35], [-17.7, 3.75], [-18.3, 4.05, 0, 170], [-18.9, 4.6],
+        [-19.3, 5.6], [-19.55, 6.4]
+      ],
+      "grade": "steady",
+      "radius": 150,
+      "reach": 30
     },
     {
-      "name": "Isle Lane",
-      "class": "lane",
-      "from": "isleby",
+      "name": "Cliff Top Road",
+      "class": "coast",
+      "from": "north-hook",
       "to": "north-dyke",
-      "path": [[-16.2, 3.9], [-15.3, 4.5], [-14.3, 5.1], [-13.2, 5.4], [-12, 5.45], [-11, 5.35]],
-      "radius": 160,
-      "wiggle": 8
+      "path": [
+        [-18.75, 6.75], [-17.6, 7.3], [-16.6, 7.55], [-15.6, 7], [-14.6, 6.85], [-13.7, 6.75], [-12.6, 6.3],
+        [-11.3, 5.8]
+      ],
+      "radius": 300
+    },
+    {
+      "name": "Isle Loop",
+      "class": "lane",
+      "from": "tern-isle",
+      "to": "tern-isle",
+      "path": [[-18.1, 9.2], [-18.12, 9.52], [-18.55, 9.6], [-18.85, 9.38]],
+      "radius": 90
     }
   ],
   "centres": [
     ["market", "cobbles", 260], ["havenmouth", "cobbles", 220], ["windmill-corner", "bricks", 240],
     ["polder-cross", "bricks", 200], ["north-bay", "bricks", 180], ["vintners-cross", "cobbles", 160],
     ["fort-hill", "cobbles", 180], ["hawthorn", "bricks", 150], ["newland", "bricks", 220], ["isleby", "cobbles", 150],
-    ["westgate", "bricks", 140]
+    ["westgate", "bricks", 140], ["west-hook", "cobbles", 160]
   ],
   "towns": [
     ["havenmouth", "harbour"], ["quay", "harbour"], ["north-bay", "harbour"], ["market", "market"],
@@ -726,8 +943,9 @@
     ["vintners-cross", "village"], ["mere-end", "village"], ["hawthorn", "village"], ["fort-hill", "village"],
     ["east-cross", "hamlet"], ["ridge-foot", "hamlet"], ["east-bay", "hamlet"], ["chapel-hill", "hamlet"],
     ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"], ["newland", "village"], ["westgate", "village"],
-    ["isleby", "village"], ["hook-sluice", "hamlet"], ["south-cross", "hamlet"], ["west-hook", "hamlet"],
-    ["north-hook", "hamlet"]
+    ["isleby", "village"], ["hook-sluice", "hamlet"], ["south-cross", "hamlet"], ["west-hook", "harbour"],
+    ["north-hook", "hamlet"], ["marsh-gate", "hamlet"], ["seal-bay", "hamlet"], ["westholt", "hamlet"],
+    ["gull-head", "hamlet"], ["tern-isle", "hamlet"]
   ],
   "streets": [
     {"road": "The Promenade", "from": 0.0, "to": 1.0, "side": -1, "kind": "harbour"},
@@ -763,10 +981,17 @@
     {"kind": "boat", "name": "Havenmouth boat", "moored": [0.2, -9.15], "heading": 0.7},
     {"kind": "boat", "name": "North Bay boat", "moored": [-0.9, 8.35], "heading": 2.0},
     {"kind": "boat", "name": "North Bay boat", "moored": [-0.72, 8.5], "heading": 1.4},
-    {"kind": "windmill", "name": "Newland mill", "point": [-16.25, -0.15], "heading": 3.1416},
-    {"kind": "windmill", "name": "Hook Sluice mill", "point": [-16.75, -9.05], "heading": 0},
-    {"kind": "windmill", "name": "Westgate mill", "point": [-21.7, -0.65], "heading": 0},
-    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18}
+    {"kind": "windmill", "name": "Newland mill", "point": [-13.75, -4.78], "heading": 3.1416},
+    {"kind": "windmill", "name": "Westgate mill", "point": [-17.05, -4.78], "heading": 0},
+    {"kind": "windmill", "name": "Hook Sluice mill", "point": [-17.05, -8.82], "heading": 0},
+    {"kind": "windmill", "name": "South Cross mill", "point": [-13.75, -8.85], "heading": 1.57},
+    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18},
+    {"kind": "chapel", "name": "Tern Isle chapel", "point": [-18.25, 9.35], "heading": 0.6},
+    {"kind": "lighthouse", "name": "Gull Head light", "point": [-23.5, -2.25]},
+    {"kind": "fort", "name": "Gull Head battery", "point": [-22.55, -2.95]},
+    {"kind": "boat", "name": "West Hook boat", "moored": [-19.5, -7.45], "heading": 0.4},
+    {"kind": "boat", "name": "West Hook boat", "moored": [-19.8, -7.5], "heading": 2.2},
+    {"kind": "boat", "name": "West Hook boat", "moored": [-19.25, -7.6], "heading": 1.1}
   ],
   "bridges": [
     {"island": "ventoux-bedoin", "bridgehead": "east-bay", "kind": "viaduct", "name": "Vent Viaduct", "foot": [13.6, 7.0], "heading": 20},
@@ -785,6 +1010,57 @@
       "name": "Hook Causeway",
       "foot": [-19, -14.6],
       "heading": -115
+    }
+  ],
+  "islets": [
+    {
+      "name": "The Gannets",
+      "coast": [
+        [-23.93, -3.25, "cliff", 38], [-24.013, -3.015, "cliff", 38], [-24.199, -2.958, "cliff", 38],
+        [-24.348, -3.12, "cliff", 38], [-24.348, -3.38, "cliff", 38], [-24.199, -3.542, "cliff", 38],
+        [-24.013, -3.485, "cliff", 38]
+      ]
+    },
+    {
+      "name": "Little Gannet",
+      "coast": [
+        [-24.17, -2.35, "cliff", 26], [-24.235, -2.22, "cliff", 26], [-24.365, -2.22, "cliff", 26],
+        [-24.43, -2.35, "cliff", 26], [-24.365, -2.48, "cliff", 26], [-24.235, -2.48, "cliff", 26]
+      ]
+    },
+    {
+      "name": "Gannet Stack",
+      "coast": [
+        [-23.89, -1.35, "cliff", 30], [-23.97, -1.246, "cliff", 30], [-24.13, -1.246, "cliff", 30],
+        [-24.21, -1.35, "cliff", 30], [-24.13, -1.454, "cliff", 30], [-23.97, -1.454, "cliff", 30]
+      ]
+    },
+    {
+      "name": "Cove Rock",
+      "coast": [
+        [-19.95, -9.55, "cliff", 18], [-20.025, -9.433, "cliff", 18], [-20.195, -9.404, "cliff", 18],
+        [-20.33, -9.485, "cliff", 18], [-20.33, -9.615, "cliff", 18], [-20.195, -9.696, "cliff", 18],
+        [-20.025, -9.667, "cliff", 18]
+      ]
+    },
+    {
+      "name": "Seal Rocks",
+      "coast": [
+        [-21.95, 1.05, "cliff", 10], [-22.025, 1.145, "cliff", 10], [-22.175, 1.145, "cliff", 10],
+        [-22.25, 1.05, "cliff", 10], [-22.175, 0.955, "cliff", 10], [-22.025, 0.955, "cliff", 10]
+      ]
+    },
+    {
+      "name": "Tern Isle",
+      "coast": [
+        [-17.858, 9.442, "beach"], [-18.161, 9.725, "cliff", 18], [-18.633, 9.759, "cliff", 24],
+        [-18.998, 9.524, "cliff", 20], [-19.042, 9.158, "beach"], [-18.739, 8.875, "beach"], [-18.267, 8.841, "beach"],
+        [-17.902, 9.076, "beach"]
+      ]
+    },
+    {
+      "name": "Tern Causeway",
+      "coast": [[-19.661, 7.744, "dyke"], [-18.761, 8.994, "dyke"], [-18.639, 8.906, "dyke"], [-19.539, 7.656, "dyke"]]
     }
   ]
 }

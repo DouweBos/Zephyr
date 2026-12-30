@@ -13,14 +13,15 @@ Status: observed
 
 ### Size
 
-- Aeolia is about 33 by 19 km of land (about 536 km², grown from 22 by 19 km and 343 km² by decision 108) inside a 38.5 by 25 km sea, with about 275 km of road on 49 roads between 28 junctions, nearly three times Watopia's road (about 100 km). Climb islands off the coast add their own (see Climb islands and bridges). (observed)
-- **Grown west (observed):** the island grew beyond the old sea dyke, where the coast ran at x = -11 km: the New Polder reclaimed from the sea out to a new outer dyke at x = -22 km, with the Old Isle, a former island, rolling in its north. The old Long Dyke and South Dyke stand inland now, raised roads between the old polder and the new.
+- Aeolia is about 34 by 19 km of land (grown from 22 by 19 km by decision 108, its west reshaped round bays, a headland and islets) inside a 38.5 by 25 km sea, with about 307 km of road on 59 roads between 33 junctions, three times Watopia's road (about 100 km). Climb islands off the coast add their own (see Climb islands and bridges). (observed)
+- **Grown west (observed):** the island grew beyond the old sea dyke, where the coast ran at x = -11 km, out to Gull Head at x = -23.75 km. The west is country of its own kinds round an indented coast, as Watopia's regions are each a place, rather than one reclaimed slab: Newland Polder is its one flat piece, deliberately, beside the old polders; the Old Isle's moraine hills fill its middle; the Cove, Gull Head, Seal Bay, the High Dunes and North Hook make its coast, with islets off it. The old Long Dyke and South Dyke stand inland now, raised roads between the old polder and the new.
+- **The west's rules (observed):** only Newland Polder's sea dyke runs straight along the west's coast, the rest turning through bays and headlands; polder is about a third of its land at most; its longer routes start from the old island's junctions, so they link with it; landmarks stand at its junctions and headlands (mills on the polder corners, the church at Isleby, a chapel on Tern Isle, a light and a battery on Gull Head); roads off the polder curve with the land.
 
 ### Authored, not generated
 
 The island is written down as a design, `aeolia.json`, and the ground is built to fit it, where it used to be noise with roads laid on top. The design holds:
 
-- **The coast:** 68 points round the island, each with its kind: dykes (straight sea walls in the west), dunes, beaches, flat harbour fronts and cliffs with their heights.
+- **The coast:** 98 points round the island, each with its kind: dykes (straight sea walls in the west), dunes, beaches, flat harbour fronts and cliffs with their heights.
 - **Islets (observed):** rings of coast of their own off the island, each point with its kind as the coast's: sea stacks, rocky islets and tidal isles. The land is the union of the coast and every islet, each point shaped by the shore it lies deepest inside (or nearest, at sea), so an islet's strip laid over the shore is a causeway joined to the island.
 - **Regions:** polygons with a ground cover, a base height, how much it rolls and at what scale, and how wooded it is. Neighbouring regions blend over about 700 m, each by its weight (1 unless set; land cover painted in the editor takes 4, so it rules where it's laid).
 - **Ridges:** crest lines with heights (the Vent ridge with the col's notch, Mont Vent, the Ridgeway, the old land edge above the polders, knolls for Beacon Hill, Chapel Hill and Fort Hill).
@@ -47,8 +48,12 @@ West to east:
 8. **The Vineyards** (south-east hills): vine rows on south-facing slopes, Vintner's Cross, the Chapel Wall up to the chapel on Chapel Hill (153 m), and the Corniche and Cliff Road above the sea to Lighthouse Point.
 9. **Pinewood** (east): a wooded plateau at 150–250 m with gravel tracks; East Cross; the East Coast Road climbing the Vent Shoulder's flank to its top (330 m), where the Vent Viaduct leaves for the Ventoux.
 10. **The Vent Massif** (north-east, Mont Vent at 1,390 m): alpine meadow, then rock and snow, crossed by the Col du Vent (916 m) from three sides, the refuge at the col, cliffs to the sea.
-11. **The New Polder** (far west, at 1.5 m behind the outer dyke; observed): land reclaimed beyond the old sea dyke, a square grid of dead-straight roads kilometres long for pack riding and racing: Newland Road and Westgate Road (a 11 km straight from Dyke Gate to the sea, with the Westgate Sprint), the Outer Dyke along the west coast, the Hook Dyke and the Marsh Dyke along the south shore to the Saltpans, and South Cross Road, Hook Road and Sluice Way between. Newland, a brick village with its mill, Westgate on the outer dyke, the hamlets of South Cross, West Hook, North Hook and Hook Sluice, where the causeway leaves for the Koppenberg.
-12. **The Old Isle** (north-west, 20–100 m; observed): a former island the New Polder was drained round, rolling wooded meadows ending in low cliffs over the north shore; Isleby, its village and church, and Isle Hill (98 m), the climb over its top to North Hook; Isle Lane rolls east off it to North Dyke.
+11. **Newland Polder** (south-west, at 1 m behind its dykes; observed): the west's one reclaimed piece, kept flat and fast on purpose, a Watopia-style sprint loop: Newland Road and Westgate Road, a 7 km boulevard straight from the Sea Sluice through Newland to Westgate with the Westgate Sprint, the West Dyke, Hook Dyke and Sea Dyke along its sea walls, Hook Road through its middle, and the Sluice Dyke and Marsh Dyke home to the Sea Sluice and the Saltpans. Newland, a brick village with its mill, Westgate on the west dyke above the Cove, the hamlets of South Cross, Hook Sluice (where the causeway leaves for the Koppenberg) and Marsh Gate, a mill at each corner.
+12. **The Cove and West Hook** (south-west, at sea level; observed): a bay two kilometres deep behind Cove Point, Cove Rock in its mouth, a reed marsh at its head and low meadows round it; West Hook, a fishing harbour with its boats on the cove's north shore; the Cove Road along the beach (the Cove Sprint) and Harbour Lane up to Westgate.
+13. **Gull Head** (far west, up to 255 m; observed): a heath headland ending in 110–190 m sea cliffs, the Gannets, three sea stacks, off its point; the Gull Head Road climbs it from West Hook as a pass road, gently at first, then through three hairpins to the light and the old battery at the top (the Gull Head climb), and the Head Road drops to Seal Bay.
+14. **Seal Bay and the High Dunes** (west coast; observed): a sandy bay under the headland's north side with Seal Rocks off it and a hamlet at its head; behind the beach northwards, dunes up to 40 m with pinewood in their hollows, the Dune Way winding through them to North Hook.
+15. **North Hook and Tern Isle** (north-west; observed): a sand spit curling round a lagoon, the hamlet at its root, and a straight causeway out to Tern Isle, a low green isle with a chapel and cliffs on its seaward side; the Isle Loop round it past the chapel, ridden out and back over the causeway.
+16. **The Old Isle** (north-west and centre, 20–170 m; observed): rolling moraine hills, meadow and beech woods round Isle Mere, ending in 25–48 m cliffs over the north shore with a cove between their heads; Isleby, its village and church, at its middle, with lanes to Newland, Dyke Gate, Westholt and North Dyke; Isle Hill, about 2 km at 6% through two hairpins and Isle Wood after a gentle approach, over its top to North Hook; the Cliff Top Road along the north shore to North Dyke; Westholt, a hamlet on the heath road between Westgate and Seal Bay.
 
 Each region grows its own scenery in its own pattern, near the road (the 256 m tiles): marram tussocks across the dunes (drawn in Zephyr World within about 70 m of the camera, the ground's painted drifts beyond); in the saltmarsh, pools of still water fringed with reed, reed beds in patches and marsh grass between; heather mats, gorse and the odd birch on the Ridgeway's heath; vine rows 2.5 m apart across the Vineyards, each vine a bare stem under a head of leaves trained along posts and two wires, in blocks of 160 by 120 m, each planted across its slope with headlands between and one in eight lying fallow, drawn in Zephyr World within 160 m of the camera, the ground's painted rows carrying on beyond; fields of about 85 by 65 m hedged round on the Downs, a tree in the hedge here and there and a gap for the gate; and above 820 m scree fans of small stones on the steep ground with the odd boulder on the alpine meadow. Woods still grow where the region is wooded. Under it all the ground takes each region's own paint in Zephyr World, from a land cover Zephyr sends once (a texel per 40 m cell of the design's grid): pale sand on the dunes, dark peat and reed-green in the marsh, dark olive ling flowering muted mauve in drifts, moor grass, bracken and gorse on the heath, mottled bush by bush (never a flat pink wash), tilled soil with grassy alleys between the vine rows, and grey scree below the massif's crags; the grass thins where sand, peat, heather or soil shows through. The polder's fenced pastures are a lush grazed sward, deep green with drifts of white-flowering clover and the odd thistle, worn to mud only at the gate in the west fence and round the water trough.
 
@@ -60,7 +65,8 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 | Chapel Wall | about 900 m at 7%, up to 14%, cobbled to the chapel | Market Square to Chapel Hill |
 | Fort Street | cobbled, about 570 m at 8%, up to 12% | Havenmouth Quay to Fort Hill |
 | Beacon Hill | about 2.4 km at 6% | Beacon Road from Mere End |
-| Isle Hill | about 1.9 km at 4%, up to 5% (observed) | Isle Hill from Isleby over the Old Isle's top |
+| Isle Hill | about 2 km at 6% through two hairpins after a gentle approach (observed) | Isle Hill from Isleby over the Old Isle's top |
+| Gull Head | about 6.3 km at 4%, the top half at 5% through three hairpins (observed) | the Gull Head Road from West Hook's harbour to the light |
 | Col du Vent, south side | about 8.8 km at 9% through two stacks of hairpins of varied spacing and radius | Ridge Foot to the col |
 | Col du Vent, north side | about 10.7 km at 8.5% from sea level: along the coast shoulder, then four hairpins | North Bay to the col |
 | Col du Vent, east side | about 6.1 km at 9.5%: a traverse, then four hairpins | the Vent Shoulder to the col |
@@ -68,7 +74,8 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 | Mills Sprint | flat 300 m past the Seven Mills, both ways | Mill Dyke |
 | Saltpans Sprint | flat 300 m | Sluice Road |
 | North Bay Sprint | flat 300 m behind the dunes | Dune Road |
-| Westgate Sprint | flat 300 m on the New Polder's boulevard, both ways (observed) | Westgate Road |
+| Westgate Sprint | flat 300 m on Newland Polder's boulevard into Westgate, both ways (observed) | Westgate Road |
+| Cove Sprint | flat 300 m behind the Cove's beach into West Hook (observed) | Cove Road |
 
 ### Road character
 
@@ -99,7 +106,7 @@ Classic climbs are built as islands of their own in the sea off Aeolia, one cont
 | Vent Shoulder (id `east-bay`, on the cliffs at 330 m) | north-east | the Vent Viaduct, a high stone viaduct off the cliffs, about 7 km | Mont Ventoux from Bédoin: 21.7 km at 7.5%, real heights |
 | East Cross (about 210 m) | east | the Oisans Bridge, cable-stayed, about 7.4 km | Alpe d'Huez: 13.5 km at 8.3% through 21 hairpins |
 | North Bay (harbour, sea level) | north | the North Bay Bridge from the harbour mouth, about 6.4 km | Passo dello Stelvio from Prato: 25.1 km at 7.4% through 48 hairpins |
-| Hook Sluice (id `hook-sluice`, on the New Polder's south dyke; re-anchored from the Saltpans as the island grew, observed) | south-west | the Hook Causeway across the shallows, about 5.9 km | the Koppenberg: Flemish lanes, then 500 m of cobbles at 12.6% |
+| Hook Sluice (id `hook-sluice`, at Newland Polder's south-west corner; re-anchored from the Saltpans as the island grew, observed) | south-west | the Hook Causeway across the shallows, about 5.9 km | the Koppenberg: Flemish lanes, then 500 m of cobbles at 12.6% |
 
 Each island is the climb's real road and ground from OpenStreetMap and the Copernicus DEM, turned to set off away from Aeolia, fading to the seabed about 2 km from the road ([Ride simulation](../engine/ride-simulation.md), Climb islands).
 
@@ -109,7 +116,7 @@ The island ground, the sea between, the minimap and the route picker must all re
 
 ### Routes
 
-31 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+33 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
 ### Look
 
@@ -157,11 +164,11 @@ Every part of the world serves the training plan as well as the ride. The world 
 
 | Terrain | Where on Aeolia | Serves |
 | ------- | --------------- | ------ |
-| Flat and steady, no stops | the eight Flats routes, all under 4% everywhere and wall-free: the Polder Ring, Polder Loop, Windmill Run, Dyke and Saltpans, Saltpans and Sluices, Mills and Marsh, Newland Ring and Outer Dyke (the New Polder's long straights for pack riding and races) | recovery, endurance, tempo and sweet spot held at an even power |
-| Rolling | the Downs, Hedgerow Hills, Valley Circuit, Vineyard Lanes, the Old Isle and Isle Circuit | endurance with variety, unstructured over-unders |
+| Flat and steady, no stops | the eight Flats routes, all under 4% everywhere and wall-free: the Polder Ring, Polder Loop, Windmill Run, Dyke and Saltpans, Saltpans and Sluices, Mills and Marsh, Newland Ring and Outer Dyke (Newland Polder's straights and the Cove Road, for pack riding and races) | recovery, endurance, tempo and sweet spot held at an even power |
+| Rolling | the Downs, Hedgerow Hills, Valley Circuit, Vineyard Lanes, the Old Isle, Isle Circuit and Tern Isle | endurance with variety, unstructured over-unders |
 | Short steep walls, 0.5–1 km | Cobbler's Wall, Chapel Wall, Fort Street; the Harbour Crit and Three Walls | VO2max and anaerobic repeats, one wall per interval |
-| Sustained climbs, 2.4–11 km | Beacon Hill (2.4 km), the Col du Vent's east (6 km), south (9 km) and north (11 km) sides, the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
-| Flat sprints, about 300 m | the Havenmouth, Mills, Saltpans, North Bay and Westgate sprints | neuromuscular sprints |
+| Sustained climbs, 2–11 km | Isle Hill (2 km), Beacon Hill (2.4 km), Gull Head (6.3 km), the Col du Vent's east (6 km), south (9 km) and north (11 km) sides, the climb islands (13–25 km) | threshold, sweet spot and long climbing intervals |
+| Flat sprints, about 300 m | the Havenmouth, Mills, Saltpans, North Bay, Westgate and Cove sprints | neuromuscular sprints |
 
 - **Routes carry their terrain:** each route's style, length, climbs (`Route.climbs`) and surfaces are data in ZephyrKit, so a workout can be matched to a route by terrain character and duration. New routes keep a clear character rather than mixing everything.
 - **Banners mark the efforts:** every timed segment ([Segments](../engine/segments.md)) is marked in the world: arches at the start and finish of each sprint (green) and climb (white with red dots), classic climbs included, a white start line and a chequered finish line across the road, and 1000, 500 and 200 m boards before the finish (200 and 100 m on the sprints), so a rider can line an interval up with the terrain. (observed)
@@ -181,8 +188,8 @@ Status: observed
 | Dyke and Saltpans | Flats | about 25 km | the South Dyke out over the Marsh Boardwalk to the salt flats and back |
 | Saltpans and Sluices | Flats | about 25 km | from the Saltpans over the boardwalk, round the sluices and the Saltpans Sprint |
 | Mills and Marsh | Flats | about 39 km | the longest flat ride, mills to marsh, for endurance |
-| Newland Ring | Flats | about 21 km | out across the New Polder on Newland Road, home on Sluice Way and the old South Dyke: the flat 20 (observed) |
-| Outer Dyke | Flats | about 28 km | the New Polder's long straights: Westgate Road and its sprint, the Outer Dyke and the Hook Dyke, for pack riding and races (observed) |
+| Newland Ring | Flats | about 21 km | Newland Polder's ring: the boulevard out to Westgate and its sprint, the sea dykes round and the Sluice Dyke home (observed) |
+| Outer Dyke | Flats | about 24 km | through the polder on Hook Road, round the Cove on the beach road and its sprint, back along the boulevard and the Westgate Sprint, for pack riding and races (observed) |
 | Harbour Crit | Coast | about 4 km | a short crit round Havenmouth: the Promenade sprint and Fort Street each lap |
 | Harbour Loop | Coast | about 20 km | up the Salt Brook on the Salters' Pavé, home down the Vale on the Harbour Setts |
 | Cliffs and Vines | Coast | about 17 km | the Corniche to the lighthouse, back through the vines and over Fort Hill |
@@ -190,6 +197,7 @@ Status: observed
 | North Coast | Coast | about 24 km | the dunes to North Bay and its sprint, home over the Downs |
 | Two Bays | Coast | about 52 km | Havenmouth to North Bay along the west coast, home over Beacon Hill and down the Vale |
 | Polder Classic | Coast | about 29 km | a spring classic: the Cobbler's Wall, the Salters' Pavé and the boardwalk |
+| Tern Isle | Coast | about 34 km | up the Long Dyke and along the Old Isle's cliff tops to North Hook, out over the causeway, once round Tern Isle past its chapel and back, home over Isle Hill and past Isle Mere (observed) |
 | Hedgerow Hills | Hills | about 24 km | Downs lanes to North Bay and over Beacon Hill from the north |
 | Ridgeway | Hills | about 20 km | along the open ridge on its strade to Beacon Hill |
 | Valley Circuit | Hills | about 36 km | up the Vale to the lake, round the Ridgeway and back down |
@@ -198,13 +206,14 @@ Status: observed
 | Chapel Circuit | Hills | about 20 km | the Chapel Wall and the vineyard terraces, home on the Cross Island Road |
 | Vineyard Lanes | Hills | about 21 km | the Chapel Wall, the vines to the lighthouse, home along the cliffs |
 | Three Walls | Hills | about 40 km | the Cobbler's Wall, the Chapel Wall and Fort Street in one ride |
-| Old Isle | Hills | about 20 km | up onto the Old Isle and over Isle Hill, home along the outer dyke and Westgate Road (observed) |
-| Isle Circuit | Hills | about 43 km | the old polder to North Dyke, Isle Lane rolling onto the Old Isle, Isle Hill and the Westgate Sprint (observed) |
+| Old Isle | Hills | about 32 km | up onto the Old Isle, over Isle Hill to North Hook, through the High Dunes and over the heath home to Westgate's boulevard (observed) |
+| Isle Circuit | Hills | about 53 km | the old polder to North Dyke, Isle Lane rolling onto the Old Isle, Isle Hill, the dunes and the heath, the Westgate Sprint (observed) |
+| Gull Head | Hills | about 21 km | round the Cove to West Hook, up the Gull Head climb to the light, down to Seal Bay and home over the heath (observed) |
 | Col du Vent | Alpine | about 33 km | up the south side's hairpins, down the north to the sea, home over Beacon Hill |
 | High Passes | Alpine | about 27 km | up the south side, down the east and home on the Pinewood gravel |
 | The Long Road | Alpine | about 27 km | from sea level at North Bay up the north side, the island's biggest climb |
 | Island Tour | Alpine | about 74 km | the west coast, the col from the north, down the east side and home by the cliffs |
-| Grand Tour | Hills | about 85 km | west and back under 90 km: the Marsh Dyke, the outer dyke, Isle Hill, the dunes, Beacon Hill, the Ridgeway's strade and the Chapel Wall (observed) |
+| Grand Tour | Hills | about 84 km | west and back under 90 km: the Marsh Dyke, the sea dykes, the Cove, the Gull Head climb, the dunes, the Old Isle's cliff tops, Beacon Hill, the Ridgeway's strade and the Chapel Wall (observed) |
 | Tour of Aeolia | Alpine | about 93 km | every region in one ride, the epic |
 
 ### Build status
@@ -216,7 +225,7 @@ Status: observed
 | Ground fitted to the roads: cuttings, banks, valleys under river roads, bridges with clearance | built, with stone bridges drawn over every crossing |
 | The atlas: map, road and route profiles from the design | built |
 | The 26-route portfolio with four sprints and seven climbs re-keyed to the new roads | built |
-| The bigger island (decision 108): the New Polder and the Old Isle, five more routes, the Westgate Sprint and Isle Hill, the Koppenberg's causeway re-anchored | built (observed) |
+| The bigger island (decision 108): grown west, then reshaped round the Cove, Gull Head, Seal Bay, the High Dunes, North Hook and Tern Isle, with Newland Polder its one flat piece; seven western routes, the Westgate and Cove sprints, the Isle Hill and Gull Head climbs, the Koppenberg's causeway re-anchored | built (observed) |
 | Country lanes, narrow gravel tracks and a raised boardwalk with rails over marsh water | built |
 | Landmarks: the Seven Mills and three lone mills, lighthouse, belfry, market hall, chapel, beacon, fort, refuge, arches, boats | built: the lighthouse on the brink of its headland's sea cliff, on open turf with granite outcrops round its foot and boulders down the cliff to the surf |
 | Water in the renderers: rivers, canals and the lake at their own levels | built (flat water per tile over the ground, both renderers), with the polder ditches |
@@ -239,7 +248,11 @@ Status: observed
 - [Mac] [iPhone] Given a road with banks beside it, when its own ground is read, then the road and its verge stay where they were. test `RoadBanksTests.swift#theRoadAndItsShoulderStayWhereTheyAre`
 - [Mac] [iPhone] Given a junction or a town, when banks are built, then none rises within 20 m of a junction or in a town. test `RoadBanksTests.swift#banksKeepOffJunctionsAndTowns`
 - [Mac] [iPhone] Given the polder's roads, when the ground beside them is built, then stretches of them (more than a fifth, less than four fifths) run beside a ditch, and none off the polder (observed). test `RoadBanksTests.swift#polderRoadsRunBesideDitchesInStretches`
-- [Mac] [iPhone] Given the grown island, when it's sampled west of the old sea dyke, then the New Polder lies flat at about 1.5 m with the sea past the outer dyke, the Old Isle rises past 70 m at Isle Hill, the Newland Ring is about 20 km and flat, the Isle Circuit about 40 km and the Grand Tour between 80 and 90 km (observed). test `AeoliaDesignTests.swift#theIslandGrewWestIntoTheNewPolderAndTheOldIsle`
+- [Mac] [iPhone] Given the west, when its ground is read, then polder, heath, dunes, meadow, wood and marsh each hold their own part, the polder lies at about 1 m, Gull Head rises past 220 m and Isle Hill past 150 m (observed). test `AeoliaWestTests.swift#eachPartOfTheWestHasItsOwnGround`
+- [Mac] [iPhone] Given the land west of the old sea dyke, when it's sampled, then polder is under 35% of it (observed). test `AeoliaWestTests.swift#newlandPolderIsOnePieceNotTheWholeWest`
+- [Mac] [iPhone] Given the west's coast, when it's read, then the Cove, Seal Bay and the lagoon are sea, Gull Head stands high behind its cliffs, the Gannets rise out of the sea off it and Tern Isle off North Hook, joined only by its causeway (observed). test `AeoliaWestTests.swift#theWestCoastIsIndentedWithIsletsOffIt`
+- [Mac] [iPhone] Given the west's segments, when they're placed, then Gull Head climbs over 220 m in 6 km at nearly 4%, Isle Hill about 2 km at over 5%, the Westgate and Cove sprints are flat 300 m and Westgate Road runs straight and level for over 3 km (observed). test `AeoliaWestTests.swift#theWestsClimbsAndSprints`
+- [Mac] [iPhone] Given the west's routes, when they're built, then the Newland Ring (about 21 km) and Outer Dyke (about 24 km) are flat, Gull Head is under 25 km, the Old Isle over 25, the Isle Circuit over 45 and the Grand Tour 80–90 km, and the longer ones start from the old island's junctions (observed). test `AeoliaWestTests.swift#theWestsRoutesComeInEveryLength`
 - [Mac] [iPhone] Given the portfolio, when it's counted, then it has at least 22 routes, a crit, an epic, four per style and every signature road. test `AeoliaDesignTests.swift#thePortfolioHasARouteForEveryTaste`
 - [Mac] [iPhone] Given a recovery or endurance ride, when routes are matched, then at least three wall-free flat loops are offered. test `AeoliaDesignTests.swift#easyRidesHaveThreeFlatLoops`
 - [Mac] [iPhone] Given the harbour towns, when the ground is read, then they sit at sea level beside the water. test `AeoliaDesignTests.swift#harbourTownsSitOnTheSea`

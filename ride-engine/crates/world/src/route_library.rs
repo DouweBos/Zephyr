@@ -28,9 +28,14 @@ pub const PLANS: &[Plan] = &[
         style: F,
         stops: &["polder-cross", "windmill-corner", "north-dyke", "dyke-gate", "sea-sluice", "saltpans", "sea-sluice", "polder-cross"],
     },
-    // The New Polder beyond the old sea dyke: long straight roads for steady power and racing.
-    Plan { id: "newland-ring", name: "Newland Ring", style: F, stops: &["dyke-gate", "newland", "south-cross", "sea-sluice", "dyke-gate"] },
-    Plan { id: "outer-dyke", name: "Outer Dyke", style: F, stops: &["newland", "westgate", "west-hook", "hook-sluice", "south-cross", "newland"] },
+    // Newland Polder, the west's one reclaimed piece: straight dykes and a boulevard for steady power, packs and points.
+    Plan { id: "newland-ring", name: "Newland Ring", style: F, stops: &["sea-sluice", "newland", "westgate", "hook-sluice", "south-cross", "marsh-gate", "sea-sluice"] },
+    Plan {
+        id: "outer-dyke",
+        name: "Outer Dyke",
+        style: F,
+        stops: &["sea-sluice", "newland", "south-cross", "hook-sluice", "west-hook", "westgate", "newland", "sea-sluice"],
+    },
     Plan { id: "harbour-crit", name: "Harbour Crit", style: C, stops: &["havenmouth", "quay", "fort-hill", "havenmouth"] },
     Plan { id: "harbour-loop", name: "Harbour Loop", style: C, stops: &["havenmouth", "saltpans", "market", "havenmouth"] },
     Plan { id: "cliffs-and-vines", name: "Cliffs and Vines", style: C, stops: &["havenmouth", "quay", "lighthouse", "vintners-cross", "chapel-hill", "fort-hill", "havenmouth"] },
@@ -43,6 +48,13 @@ pub const PLANS: &[Plan] = &[
         stops: &["havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "north-bay", "beacon", "mere-end", "market", "havenmouth"],
     },
     Plan { id: "polder-classic", name: "Polder Classic", style: C, stops: &["polder-cross", "hawthorn", "market", "saltpans", "sea-sluice", "polder-cross"] },
+    // The north-west: the Old Isle's cliff tops, out along North Hook's causeway and once round Tern Isle, home over Isle Hill past Isle Mere.
+    Plan {
+        id: "tern-isle",
+        name: "Tern Isle",
+        style: C,
+        stops: &["dyke-gate", "north-dyke", "north-hook", "tern-isle", "tern-isle", "north-hook", "isleby", "dyke-gate"],
+    },
     Plan { id: "beech-hills", name: "Hedgerow Hills", style: H, stops: &["hawthorn", "windmill-corner", "north-bay", "beacon", "hawthorn"] },
     Plan { id: "ridgeway", name: "Ridgeway", style: H, stops: &["market", "hawthorn", "beacon", "mere-end", "market"] },
     Plan { id: "valley-circuit", name: "Valley Circuit", style: H, stops: &["havenmouth", "market", "mere-end", "ridge-foot", "beacon", "hawthorn", "market", "havenmouth"] },
@@ -59,14 +71,19 @@ pub const PLANS: &[Plan] = &[
             "polder-cross",
         ],
     },
-    // The Old Isle: a former island in the New Polder, rolling, with the Isle Hill climb.
-    Plan { id: "old-isle", name: "Old Isle", style: H, stops: &["newland", "isleby", "north-hook", "westgate", "newland"] },
+    // The Old Isle: moraine hills above the polders, over Isle Hill to North Hook and home through the dunes and the heath.
+    Plan { id: "old-isle", name: "Old Isle", style: H, stops: &["newland", "isleby", "north-hook", "seal-bay", "westholt", "westgate", "newland"] },
     Plan {
         id: "isle-circuit",
         name: "Isle Circuit",
         style: H,
-        stops: &["westgate", "newland", "dyke-gate", "polder-cross", "windmill-corner", "north-dyke", "isleby", "north-hook", "westgate"],
+        stops: &[
+            "newland", "sea-sluice", "dyke-gate", "polder-cross", "windmill-corner", "north-dyke", "isleby", "north-hook", "seal-bay", "westholt",
+            "westgate", "newland",
+        ],
     },
+    // Gull Head: round the Cove from West Hook's harbour up the headland's hairpins to the light, down to Seal Bay.
+    Plan { id: "gull-head", name: "Gull Head", style: H, stops: &["westgate", "west-hook", "gull-head", "seal-bay", "westholt", "westgate"] },
     Plan { id: "col-du-vent", name: "Col du Vent", style: A, stops: &["mere-end", "ridge-foot", "col", "north-bay", "beacon", "mere-end"] },
     Plan { id: "high-passes", name: "High Passes", style: A, stops: &["ridge-foot", "col", "east-bay", "east-cross", "ridge-foot"] },
     Plan { id: "the-long-road", name: "The Long Road", style: A, stops: &["north-bay", "col", "ridge-foot", "beacon", "north-bay"] },
@@ -76,14 +93,14 @@ pub const PLANS: &[Plan] = &[
         style: A,
         stops: &["havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "north-bay", "col", "east-bay", "east-cross", "lighthouse", "quay", "havenmouth"],
     },
-    // West and back: the marsh dykes, the Old Isle, the dunes, Beacon Hill, the Ridgeway and the Chapel Wall.
+    // West and back: the marsh dykes, the Cove, Gull Head, the dunes, the Old Isle's cliffs, Beacon Hill, the Ridgeway and the Chapel Wall.
     Plan {
         id: "grand-tour",
         name: "Grand Tour",
         style: H,
         stops: &[
-            "havenmouth", "saltpans", "hook-sluice", "west-hook", "westgate", "north-hook", "isleby", "north-dyke", "north-bay", "beacon", "hawthorn",
-            "market", "chapel-hill", "fort-hill", "havenmouth",
+            "havenmouth", "saltpans", "marsh-gate", "south-cross", "hook-sluice", "west-hook", "gull-head", "seal-bay", "north-hook", "north-dyke",
+            "north-bay", "beacon", "hawthorn", "market", "chapel-hill", "fort-hill", "havenmouth",
         ],
     },
     Plan {

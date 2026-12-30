@@ -27,8 +27,8 @@ public enum EventSchedule {
     Series(name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45),
     Series(name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60),
     Series(name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75),
-    // Two laps of the New Polder's outer dyke or the Old Isle, the Westgate Sprint's points every lap.
-    Series(name: "Westgate Points Race", routes: ["outer-dyke", "old-isle"], minutes: 75),
+    // Two laps of Newland Polder's flat loops, the Westgate Sprint's points every lap.
+    Series(name: "Westgate Points Race", routes: ["outer-dyke", "newland-ring"], minutes: 75),
     // Once round the Isle Circuit, the line at the top of Isle Hill.
     Series(name: "Isle Hill Classic", routes: ["isle-circuit"], minutes: 0, finish: .summit),
   ]
@@ -41,10 +41,10 @@ public enum EventSchedule {
   static let longRace = Series(name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia", "grand-tour"], minutes: 120)
   static let groupRides = [
     Series(name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], minutes: 45, band: 1.5...2.0),
-    Series(name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], minutes: 75, band: 2.0...2.5),
-    Series(name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast"], minutes: 60, band: 1.8...2.3),
+    Series(name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit", "old-isle"], minutes: 75, band: 2.0...2.5),
+    Series(name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast", "tern-isle"], minutes: 60, band: 1.8...2.3),
     Series(name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], minutes: 50, band: 2.8...3.3),
-    Series(name: "Climbers' Club", routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"], minutes: 70,
+    Series(name: "Climbers' Club", routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez", "gull-head"], minutes: 70,
            band: 2.3...2.8),
   ]
   /// The weekend's long ride, at 09:00 on Saturday and Sunday: once round the Grand Tour at endurance pace, about three

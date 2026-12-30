@@ -36,7 +36,7 @@ struct LandmarkTests {
   @Test func boatsFloatInTheHarbours() throws {
     for boat in Landmark.aeolia where boat.kind == .boat {
       #expect(world.terrain(x: boat.x, y: boat.y) < IslandTerrain.seaLevel - 1, "\(boat.name) is aground")
-      let town = try #require(["havenmouth", "quay", "north-bay"].compactMap(world.junction).map { hypot($0.x - boat.x, $0.y - boat.y) }.min())
+      let town = try #require(["havenmouth", "quay", "north-bay", "west-hook"].compactMap(world.junction).map { hypot($0.x - boat.x, $0.y - boat.y) }.min())
       #expect(town < 800, "\(boat.name) is out at sea")
     }
   }

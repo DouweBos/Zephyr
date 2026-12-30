@@ -36,8 +36,8 @@ const RACES: [Series; 8] = [
     race("Hill Masters", &["beacon-loop", "chapel-circuit", "ridgeway"], 45),
     race("Coast Road Race", &["harbour-loop", "lighthouse-loop", "north-coast"], 60),
     race("Col du Vent Challenge", &["col-du-vent", "high-passes"], 75),
-    // Two laps of the New Polder's outer dyke or the Old Isle, the Westgate Sprint's points every lap.
-    race("Westgate Points Race", &["outer-dyke", "old-isle"], 75),
+    // Two laps of Newland Polder's flat loops, the Westgate Sprint's points every lap.
+    race("Westgate Points Race", &["outer-dyke", "newland-ring"], 75),
     // Once round the Isle Circuit, the line at the top of Isle Hill.
     Series { name: "Isle Hill Classic", routes: &["isle-circuit"], minutes: 0, band: None, finish: Some(Finish::Summit) },
 ];
@@ -52,10 +52,10 @@ const SUMMIT_HOURS: [i64; 2] = [11, 20];
 const LONG_RACE: Series = race("Tour of Aeolia", &["island-tour", "tour-of-aeolia", "grand-tour"], 120);
 const GROUP_RIDES: [Series; 5] = [
     ride("Social Spin", &["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], 45, (1.5, 2.0)),
-    ride("Endurance Club", &["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], 75, (2.0, 2.5)),
-    ride("Coastal Coffee Ride", &["cliffs-and-vines", "lighthouse-loop", "north-coast"], 60, (1.8, 2.3)),
+    ride("Endurance Club", &["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit", "old-isle"], 75, (2.0, 2.5)),
+    ride("Coastal Coffee Ride", &["cliffs-and-vines", "lighthouse-loop", "north-coast", "tern-isle"], 60, (1.8, 2.3)),
     ride("Tempo Train", &["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], 50, (2.8, 3.3)),
-    ride("Climbers' Club", &["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"], 70, (2.3, 2.8)),
+    ride("Climbers' Club", &["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez", "gull-head"], 70, (2.3, 2.8)),
 ];
 /// The weekend's long ride at 09:00 on Saturday and Sunday: once round the Grand Tour at endurance pace.
 const WEEKEND_RIDE: Series = ride("Grand Tour Weekender", &["grand-tour"], 180, (2.0, 2.5));
