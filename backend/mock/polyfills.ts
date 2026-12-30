@@ -175,6 +175,28 @@ export function installPolyfills(log: (level: string, text: string) => void) {
   g.crypto ??= {};
   // Deterministic ids: the mock plans the same way on every run.
   g.crypto.randomUUID ??= () => `00000000-0000-4000-8000-${String(++uuidCounter).padStart(12, "0")}`;
+  g.crypto.getRandomValues ??= <T extends Uint8Array>(array: T) => {
+    for (let i = 0; i < array.length; i++) array[i] = (i * 31 + 7) & 0xff;
+    return array;
+  };
+  // The mock's provider tokens are fixtures in memory: "sealing" them leaves the bytes as they are.
+  g.crypto.subtle ??= {
+    importKey: async () => ({}),
+    encrypt: async (_algorithm: unknown, _key: unknown, data: Uint8Array) => data.slice().buffer,
+    decrypt: async (_algorithm: unknown, _key: unknown, data: Uint8Array) => (data instanceof ArrayBuffer ? data : data.slice().buffer),
+  };
+  g.btoa ??= (s: string) => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let out = "";
+    for (let i = 0; i < s.length; i += 3) {
+      const [a, b, c] = [s.charCodeAt(i), s.charCodeAt(i + 1), s.charCodeAt(i + 2)];
+      const n = (a << 16) | ((b || 0) << 8) | (c || 0);
+      out += chars[(n >> 18) & 63]! + chars[(n >> 12) & 63]!;
+      out += i + 1 < s.length ? chars[(n >> 6) & 63]! : "=";
+      out += i + 2 < s.length ? chars[n & 63]! : "=";
+    }
+    return out;
+  };
   g.atob ??= (s: string) => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let out = "";

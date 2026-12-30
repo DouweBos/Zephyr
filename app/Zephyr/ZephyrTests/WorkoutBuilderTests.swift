@@ -105,20 +105,19 @@ struct WorkoutBuilderTests {
     @Test func aCustomWorkoutExportsToAScratchZwiftFolderAndSendsThroughTheMock() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "zephyr-zwift-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let app = AppSession.mock()
-        let training = app.training
-        let connections = ConnectionsStore(providers: app.connections.providers, training: training, zwiftDirectory: { folder })
+        let backend = await BackendApp().loaded()
+        let app = backend.app
+        let connections = backend.connections(folder: folder)
         let template = try #require(await vo2(app).template)
-        let url = try #require(connections.saveToZwiftFolder(template))
+        let url = try #require(await connections.saveToZwiftFolder(template))
         #expect(url.path == folder.appending(path: "Custom-VO2-fives.zwo").path)
         let xml = try String(contentsOf: url, encoding: .utf8)
         #expect(xml.contains("<textevent timeoffset=\"0\" message=\"Seated, smooth\"/>"))
         // The plan's folder sync leaves it alone.
-        try ZwoFolderSync(directory: folder).sync(sessions: [], ftp: training.ftp)
+        try ZwoFolderSync(directory: folder).sync([])
         #expect(FileManager.default.fileExists(atPath: url.path))
         await connections.send(template, to: .garmin)
-        let garmin = try #require(connections.provider(.garmin) as? MockConnection)
-        #expect(garmin.sent.last?.name == "VO2 fives")
-        #expect(garmin.sent.last?.steps.count == template.steps.count)
+        #expect(try backend.sent(to: .garmin).last?.names == ["VO2 fives"])
+        #expect(connections.message == "Sent VO2 fives to Garmin Connect.")
     }
 }

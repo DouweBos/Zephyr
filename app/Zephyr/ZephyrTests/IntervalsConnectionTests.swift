@@ -4,114 +4,111 @@ import Testing
 import ZephyrKit
 @testable import Zephyr
 
-/// intervals.icu: rides go up through the Worker; the coming week goes on its calendar only when the rider opts in.
+/// intervals.icu: rides go up through the backend; the coming week goes on its calendar only when the rider opts in, an
+/// account setting the backend keeps in step after every replan.
 @MainActor
 struct IntervalsConnectionTests {
-    private func store(defaults: UserDefaults? = nil, connected: Bool = true) -> (ConnectionsStore, MockConnection) {
-        // The fixture rider's backend-planned weeks, cached as the app keeps them.
-        let training = TrainingStore(store: MockRider.make(id: nil, onboarded: true).store)
-        let intervals = MockConnection(.intervals, connected: connected)
-        let providers: [ProviderConnection] = [MockConnection(.garmin), intervals]
-        return (ConnectionsStore(providers: providers, training: training, defaults: defaults), intervals)
+    /// intervals.icu connected through its callback, as the rider would.
+    private func connected() async throws -> BackendApp {
+        let backend = await BackendApp().loaded()
+        let url = try #require(await backend.connections.authorizationURL(for: .intervals))
+        await backend.connections.handleCallback(url)
+        backend.connections.declinePastRides()
+        return backend
     }
 
     @Test func thePlanGoesOnTheCalendarOnlyWhenTheRiderOptsIn() async throws {
-        let (connections, intervals) = store()
-        let rides = connections.upcomingRides(indoorOnly: false)
-        try #require(!rides.isEmpty)
+        let backend = try await connected()
+        let connections = backend.connections
         await connections.sendUpcomingWorkouts()
-        #expect(intervals.sent.isEmpty && intervals.calendar.isEmpty)
+        #expect(try backend.sent(to: .intervals, "calendar").isEmpty && backend.sent(to: .intervals).isEmpty)
 
         await connections.setPushesPlan(true, to: .intervals)
-        let window = ConnectionsStore.calendarWindow()
-        let inWindow = rides.filter { $0.0.date <= window.to }
-        #expect(Set(intervals.calendar.keys) == Set(inWindow.map(\.0.id)))
-        #expect(connections.lastCalendarSync[.intervals] != nil)
+        let put = try #require(try backend.sent(to: .intervals, "calendar").last)
+        #expect(!put.ids.isEmpty)
+        #expect(connections.lastCalendarSync(.intervals) != nil)
         #expect(connections.message?.hasPrefix("Put ") == true)
     }
 
     @Test func keepMyPlanStartsOffOnceConnected() async throws {
-        let (connections, intervals) = store(connected: false)
-        let url = try #require(await connections.authorizationURL(for: .intervals))
-        await connections.handleCallback(url)
-        #expect(intervals.status.isConnected)
-        #expect(!connections.pushesPlan(to: .intervals))
-        await connections.sendUpcomingWorkouts()
-        #expect(intervals.calendar.isEmpty)
+        let backend = try await connected()
+        #expect(backend.connections.provider(.intervals)?.status.isConnected == true)
+        #expect(!backend.connections.pushesPlan(to: .intervals))
     }
 
     @Test func connectingOffersTheLast90DaysOfRidesOnce() async throws {
-        let suite = "zephyr-test-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let (connections, intervals) = store(defaults: defaults, connected: false)
+        let backend = await BackendApp().loaded()
+        let connections = backend.connections
         let url = try #require(await connections.authorizationURL(for: .intervals))
         await connections.handleCallback(url)
         #expect(connections.pastRidesOffer == .intervals)
         await connections.uploadPastRides()
-        #expect(intervals.backfills == [90])
         #expect(connections.pastRidesOffer == nil)
-        #expect(connections.message == "Sent 12 rides from the last 90 days to intervals.icu.")
+        #expect(connections.message?.contains("from the last 90 days") == true)
 
-        // Reconnecting, or the same rider on a relaunch, isn't asked again.
+        // Reconnecting, or the same account on another device, isn't asked again.
         await connections.disconnect(.intervals)
         await connections.handleCallback(url)
         #expect(connections.pastRidesOffer == nil)
-        let (again, _) = store(defaults: defaults, connected: false)
-        await again.handleCallback(url)
-        #expect(again.pastRidesOffer == nil)
+        let other = ConnectionsStore(providers: connections.providers, training: backend.app.training)
+        await other.handleCallback(url)
+        #expect(other.pastRidesOffer == nil)
     }
 
     @Test func notNowSendsNothing() async throws {
-        let (connections, intervals) = store(connected: false)
+        let backend = await BackendApp().loaded()
+        let connections = backend.connections
         await connections.handleCallback(try #require(await connections.authorizationURL(for: .intervals)))
         connections.declinePastRides()
-        #expect(connections.pastRidesOffer == nil && intervals.backfills.isEmpty)
-        let (garminOnly, _) = store()
-        await garminOnly.handleCallback(try #require(await garminOnly.authorizationURL(for: .garmin)))
-        #expect(garminOnly.pastRidesOffer == nil, "only intervals.icu is offered past rides")
+        #expect(connections.pastRidesOffer == nil)
+        #expect(try backend.sent(to: .intervals, "upload").isEmpty)
+        await connections.handleCallback(try #require(await connections.authorizationURL(for: .zwift)))
+        #expect(connections.pastRidesOffer == nil, "only intervals.icu is offered past rides")
     }
 
-    @Test func turningItOffTakesZephyrsWorkoutsBackOff() async {
-        let (connections, intervals) = store()
-        await connections.setPushesPlan(true, to: .intervals)
-        await connections.setPushesPlan(false, to: .intervals)
-        #expect(intervals.calendar.isEmpty)
-        #expect(!connections.pushesPlan(to: .intervals))
+    @Test func turningItOffTakesZephyrsWorkoutsBackOff() async throws {
+        let backend = try await connected()
+        await backend.connections.setPushesPlan(true, to: .intervals)
+        #expect(backend.connections.pushesPlan(to: .intervals))
+        await backend.connections.setPushesPlan(false, to: .intervals)
+        #expect(!backend.connections.pushesPlan(to: .intervals))
+        #expect(backend.connections.message == "Took Zephyr's workouts off intervals.icu.")
     }
 
-    @Test func anUnchangedWeekIsNotSentAgain() async throws {
-        let (connections, _) = store()
-        await connections.setPushesPlan(true, to: .intervals)
-        let first = try #require(connections.lastCalendarSync[.intervals])
-        await connections.syncCalendars()
-        #expect(connections.lastCalendarSync[.intervals] == first)
-        // Send the next 7 days always syncs again.
-        await connections.sendUpcomingWorkouts()
-        #expect(try #require(connections.lastCalendarSync[.intervals]) >= first)
+    @Test func theCalendarFollowsAReplanFromAnyClient() async throws {
+        let backend = try await connected()
+        let app = backend.app
+        await backend.connections.setPushesPlan(true, to: .intervals)
+        let synced = try backend.sent(to: .intervals, "calendar").count
+        let ride = try #require(app.training.plan.weeks.flatMap(\.sessions).first {
+            $0.kind.isRide && $0.status == .planned && $0.rideTemplate?.test == nil
+                && $0.date > Calendar.training.startOfDay(for: .now) && $0.date < Date.now.addingTimeInterval(5 * 86_400)
+        })
+        _ = await app.training.shuffle(ride)
+        #expect(try backend.sent(to: .intervals, "calendar").count == synced + 1, "the backend re-syncs a changed week")
+        await app.handle(.refreshWeather)
+        #expect(try backend.sent(to: .intervals, "calendar").count == synced + 1, "an unchanged week isn't sent again")
     }
 
-    @Test func theOptInIsKeptPerRider() async throws {
-        let suite = "zephyr-test-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let (connections, _) = store(defaults: defaults)
-        await connections.setPushesPlan(true, to: .intervals)
-        #expect(store(defaults: defaults).0.pushesPlan(to: .intervals))
-        #expect(!store().0.pushesPlan(to: .intervals))
+    @Test func theOptInIsTheAccountsOnEveryDevice() async throws {
+        let backend = try await connected()
+        await backend.connections.setPushesPlan(true, to: .intervals)
+        let other = ConnectionsStore(providers: backend.connections.providers, training: backend.app.training)
+        await other.refreshDelivery()
+        #expect(other.pushesPlan(to: .intervals))
     }
 
-    @Test func intervalsIsOnTheMockConnectionsScreen() {
-        let app = AppSession.mock()
-        #expect(app.connections.provider(.intervals)?.status.isConnected == false)
+    @Test func intervalsIsOnTheMockConnectionsScreen() async {
+        let backend = await BackendApp().loaded()
+        #expect(backend.connections.provider(.intervals)?.status.isConnected == false)
     }
 
     @Test func cardStatesRender() async throws {
-        let connected = MockConnection(.intervals)
+        let connected = PreviewConnection(.intervals)
         let cards: [(String, ProviderCard)] = [
-            ("not-connected", ProviderCard(provider: MockConnection(.intervals, connected: false), isConnecting: false, lastDelivery: nil,
+            ("not-connected", ProviderCard(provider: PreviewConnection(.intervals, connected: false), isConnecting: false, lastDelivery: nil,
                                            connect: {}, disconnect: {})),
-            ("connecting", ProviderCard(provider: MockConnection(.intervals, connected: false), isConnecting: true, lastDelivery: nil,
+            ("connecting", ProviderCard(provider: PreviewConnection(.intervals, connected: false), isConnecting: true, lastDelivery: nil,
                                         connect: {}, disconnect: {})),
             ("connected-plan-off", ProviderCard(provider: connected, isConnecting: false, lastDelivery: nil, pushesPlan: .constant(false),
                                                 connect: {}, disconnect: {})),

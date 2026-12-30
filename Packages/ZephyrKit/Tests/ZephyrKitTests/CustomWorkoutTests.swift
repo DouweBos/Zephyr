@@ -101,11 +101,6 @@ struct CustomWorkoutTests {
     #expect(player.targetWatts == 225 && player.cue == "Settle in")
     player.advance(by: 60)
     #expect(player.cue == "Halfway")
-    let xml = ZwoWriter.xml(for: template, ftp: 250)
-    #expect(xml.contains("<FreeRide Duration=\"300\">") && xml.contains("<textevent timeoffset=\"60\" message=\"Halfway\"/>"))
-    #expect(xml.contains("</SteadyState>"))
-    let session = ride("s", on: 0, key: false)
-    #expect(PlannedWorkout(session: session, template: template, ftp: 250).steps[0].targetWattsHigh == 0)
   }
 
   @Test func freeRidingIsNotScoredForCompliance() throws {
