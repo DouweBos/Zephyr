@@ -17,6 +17,9 @@ import {
   syncCalendar,
   webhook,
 } from "./providers/routes";
+import { planCalendar, sendPlan } from "./providers/delivery";
+import { searchPlaces } from "./planning/places";
+import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
@@ -66,11 +69,15 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/plan$/, handler: getPlan, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/ops$/, handler: postPlanOps, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/preview$/, handler: previewSwap, auth: true },
+  { method: "POST", pattern: /^\/api\/plan\/send$/, handler: sendPlan, auth: true },
+  { method: "PUT", pattern: /^\/api\/plan\/calendar\/([a-z]+)$/, handler: planCalendar, auth: true },
+  { method: "GET", pattern: /^\/api\/places$/, handler: searchPlaces, auth: true },
   { method: "GET", pattern: /^\/api\/today$/, handler: getToday, auth: true },
   { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
   { method: "GET", pattern: /^\/api\/progress$/, handler: getProgress, auth: true },
   { method: "GET", pattern: /^\/api\/achievements$/, handler: getAchievements, auth: true },
   { method: "GET", pattern: /^\/api\/activities$/, handler: listActivities, auth: true },
+  { method: "POST", pattern: /^\/api\/activities\/import$/, handler: importRideFile, auth: true },
   { method: "GET", pattern: /^\/api\/activities\/([^/]+)$/, handler: getActivity, auth: true },
   { method: "PUT", pattern: /^\/api\/activities\/([^/]+)$/, handler: putActivity, auth: true },
   { method: "PATCH", pattern: /^\/api\/activities\/([^/]+)$/, handler: rateActivity, auth: true },

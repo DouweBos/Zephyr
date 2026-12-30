@@ -181,6 +181,7 @@ export const ReplanAnswer = z.object({
   /** Rides an import or upload added to the history (not replaced or already there). */
   added: z.number().int().optional(),
 });
+export type ReplanAnswer = z.infer<typeof ReplanAnswer>;
 
 /**
  * What `PUT /api/fit/:id` answers: the file's key, the providers it went on to, and what reading it did: `scored` (the
@@ -279,6 +280,65 @@ export const ProviderLink = z.object({
   connectedAt: z.number().nullable(),
 });
 export type ProviderLink = z.infer<typeof ProviderLink>;
+
+/**
+ * `POST /api/plan/send`: the backend builds the rides (the next seven days', or the sessions named) at the rider's FTP and
+ * sends them to each connected workout destination, or only to `provider`. Zwift gets the indoor ones.
+ */
+export const PlanSend = z.object({
+  provider: z.string().min(1).max(32).optional(),
+  sessionIds: z.array(z.string().min(1).max(128)).min(1).max(50).optional(),
+});
+export type PlanSend = z.infer<typeof PlanSend>;
+export const WorkoutDelivery = z.object({
+  id: z.string(),
+  externalId: z.string().nullable(),
+  status: z.enum(["sent", "unsupported", "failed"]),
+  message: z.string().nullable(),
+});
+export const PlanSendAnswer = z.object({
+  deliveries: z.array(z.object({ provider: z.string(), sent: z.number().int(), failed: z.boolean(), results: z.array(WorkoutDelivery) })),
+});
+export type PlanSendAnswer = z.infer<typeof PlanSendAnswer>;
+
+/** `PUT /api/plan/calendar/:provider`: on puts today and the six days after on the provider's calendar, off takes Zephyr's entries off. */
+export const PlanCalendar = z.object({ on: z.boolean() });
+export const PlanCalendarAnswer = z.object({ sent: z.number().int(), removed: z.number().int() });
+export type PlanCalendarAnswer = z.infer<typeof PlanCalendarAnswer>;
+
+/** `POST /api/providers/:id/backfill`'s body and answer: the rider's stored Zephyr rides from the last `days` uploaded once. */
+export const RideBackfill = z.object({ days: z.number().int().min(1).max(90) });
+export const RideBackfillAnswer = z.object({
+  rides: z.number().int(),
+  sent: z.number().int(),
+  already: z.number().int(),
+  rejected: z.number().int(),
+  failed: z.number().int(),
+});
+export type RideBackfillAnswer = z.infer<typeof RideBackfillAnswer>;
+
+/** A place from `GET /api/places?q=`, its position rounded to about 10 km: a training area, never an address. */
+export const Place = z.object({
+  name: z.string(),
+  region: z.string().nullable(),
+  country: z.string().nullable(),
+  latitude: z.number(),
+  longitude: z.number(),
+});
+export type Place = z.infer<typeof Place>;
+export const Places = z.object({ places: z.array(Place) });
+
+/** The profile's `trainingArea` field: where weather swaps read the forecast, with the place's name when one was searched. */
+export const TrainingArea = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  name: z.string().max(200).optional(),
+});
+export type TrainingArea = z.infer<typeof TrainingArea>;
+
+/** `POST /api/activities/import?fileName=`: a ride file (.fit, .gpx or .tcx) read here into the history, and the replan. */
+export const RideImportAnswer = ReplanAnswer.extend({ format: z.enum(["fit", "gpx", "tcx"]) });
+export type RideImportAnswer = z.infer<typeof RideImportAnswer>;
 
 export const ProgressRange = z.enum(["4w", "12w", "1y", "all"]);
 export type ProgressRange = z.infer<typeof ProgressRange>;

@@ -41,8 +41,11 @@ export interface SessionReviewView {
   compliance: WorkoutCompliance | null;
 }
 
-/** `GET /api/activities/:id`: the activity with its streams, and its session's review when it rode one. */
-export type ActivityDetail = Activity & { review: SessionReviewView | null };
+/**
+ * `GET /api/activities/:id`: the activity with its streams, its session's review when it rode one, and its seconds per
+ * power zone (at the rider's FTP) and heart-rate zone (at their threshold), empty without the stream.
+ */
+export type ActivityDetail = Activity & { review: SessionReviewView | null; zones: { power: ZoneSeconds; heartRate: ZoneSeconds } };
 
 /** An activity without its per-second streams, as lists carry it. */
 export type ActivityBrief = Omit<Activity, "streams">;

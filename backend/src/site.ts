@@ -37,7 +37,8 @@ const HEADERS: Readonly<Record<string, string>> = {
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
   "cross-origin-opener-policy": "same-origin",
-  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  // Geolocation only for this origin: Settings' "Use my location" for the training area, rounded before it's sent.
+  "permissions-policy": "camera=(), microphone=(), geolocation=(self), payment=()",
 };
 
 /** The landing page at `/`, the web app under `/app/`, with security headers on every response. */
