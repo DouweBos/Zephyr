@@ -93,7 +93,7 @@ struct CalendarEventTests {
         let app = AppSession.mock(calendar: calendar)
         await app.calendarSync.turnOn()
         #expect(calendar.records.values.allSatisfy { $0.start == nil })
-        app.training.updateProfile { $0.trainingTimes = AvailabilityEditor.defaultTimes }
+        await app.training.updateProfile { $0.trainingTimes = AvailabilityEditor.defaultTimes }
         await app.calendarSync.sync()
         let today = Calendar.training.startOfDay(for: app.training.now())
         let timed = calendar.records.values.filter { record in

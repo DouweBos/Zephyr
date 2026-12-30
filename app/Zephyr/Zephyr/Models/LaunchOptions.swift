@@ -109,6 +109,8 @@ enum LaunchOptions {
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.
     static var mockCatalog: URL? { defaults.string(forKey: "ZephyrMockCatalog").map { URL(fileURLWithPath: $0) } }
+    /// `-ZephyrMockBackend <path to zephyr-mock-backend.js>` for the mock when the build has moved away from its repository.
+    static var mockBackend: URL? { defaults.string(forKey: "ZephyrMockBackend").map { URL(fileURLWithPath: $0) } }
     /// Where the mock keeps a ride's checkpoint, and what to do with one found at launch (`resume`, `save`, `discard`).
     static var checkpointFolder: URL? { defaults.string(forKey: "ZephyrCheckpointFolder").map { URL(fileURLWithPath: $0) } }
     static var unfinishedRide: String? { defaults.string(forKey: "ZephyrUnfinishedRide") }

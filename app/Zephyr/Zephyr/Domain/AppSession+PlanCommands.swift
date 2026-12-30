@@ -1,8 +1,8 @@
 // Domain/AppSession+PlanCommands.swift
 // Zephyr
 //
-// `handle(_:)` for plan commands: each goes through the planner (TrainingStore and ZephyrKit's PlanEdits) and says what
-// it changed and how to put it back.
+// `handle(_:)` for plan commands: each is an op the backend's planner applies; says what it changed and how to put it
+// back.
 
 import Foundation
 import ZephyrKit
@@ -14,7 +14,7 @@ extension AppSession {
             showsSignIn = true
             return .refused("Sign in to Zephyr first.")
         }
-        let outcome = run(command)
+        let outcome = await run(command)
         if case .done(let summary, _, _, _) = outcome, command.changesPlan { show(summary) }
         return outcome
     }
@@ -38,87 +38,72 @@ extension AppSession {
         session.isOutdoorRide && session.status == .planned && connections.workoutDestinations.contains { $0.providerID == .garmin }
     }
 
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
-    private func run(_ command: PlanCommand) -> PlanCommandOutcome {
+    // swiftlint:disable:next cyclomatic_complexity
+    private func run(_ command: PlanCommand) async -> PlanCommandOutcome {
         let training = training
+        let before = training.plan.weeks
         switch command {
         case .easeNextDays:
-            let before = training.plan.weeks
-            training.replanTired()
-            let changes = training.lastChanges.map(\.message)
+            guard await training.ask(.ease) != nil else { return refusal() }
+            let changes = training.lastChanges
             return done(changes.isEmpty ? "Eased the next days." : changes.joined(separator: " "), before: before)
         case .rideIndoors(let id):
             guard let session = training.session(id: id) else { return missing(id) }
             guard session.isOutdoorRide, session.status == .planned, training.profile.hasSmartTrainer else {
                 return .refused("Only a planned outdoor ride can go indoors, and only with a smart trainer.")
             }
-            let before = training.plan.weeks
-            training.swap(.indoor, session: session, reason: "Asked to ride indoors")
-            return done("\(Replanner.name(of: session)) goes indoors.", before: before, link: .session(id: id))
+            guard await training.ask(.swap(sessionID: id, option: SwapOption.indoor.id, reason: "Asked to ride indoors")) != nil
+            else { return refusal() }
+            return done("\(SessionReview.name(of: session)) goes indoors.", before: before, link: .session(id: id))
         case .shuffle(let id):
             guard let session = training.session(id: id) else { return missing(id) }
-            let before = training.plan.weeks
-            guard let next = training.shuffle(session) else { return .refused("Nothing similar fits that day.") }
-            return done("Swapped \(Replanner.name(of: session)) for \(next.name).", before: before, link: .session(id: id))
+            guard let next = await training.shuffle(session) else { return refusal("Nothing similar fits that day.") }
+            return done("Swapped \(SessionReview.name(of: session)) for \(next.name).", before: before, link: .session(id: id))
         case .swapWorkout(let id, let templateID):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard let template = WorkoutLibrary.template(id: templateID) else { return .refused(PlanEditError.unknownWorkout.localizedDescription) }
-            guard session.status == .planned else { return .refused(PlanEditError.notPlanned(Replanner.name(of: session)).localizedDescription) }
-            let warnings = training.swapPreview(template, for: session)?.warnings.map(\.message) ?? []
-            let before = training.plan.weeks
-            training.swap(session, for: template)
-            return done("\(template.name) replaces \(Replanner.name(of: session)).", before: before, link: .session(id: id), warnings: warnings)
-        case .skip(let id, let reason):
-            return edit(id) { week in try PlanEdits.skip(id, in: week, reason: reason) } summary: { "Skipped \($0)." }
-        case .move(let id, let day, let reason):
-            let profile = training.profile
-            let today = training.now()
-            return edit(id) { week in
-                try PlanEdits.move(id, to: day, in: week, profile: profile, today: today, reason: reason)
-            } summary: { "Moved \($0) to \(day.formatted(.dateTime.weekday(.wide)))." }
+            guard let template = WorkoutLibrary.template(id: templateID) else { return .refused("There's no workout by that id.") }
+            guard let applied = await training.swap(session, for: template) else { return refusal() }
+            return done("\(template.name) replaces \(SessionReview.name(of: session)).", before: before, link: .session(id: id),
+                        warnings: applied.warnings)
+        case .skip(let id, _):
+            guard let session = training.session(id: id) else { return missing(id) }
+            guard await training.skip(session) != nil else { return refusal() }
+            return done("Skipped \(SessionReview.name(of: session)).", before: before, link: .session(id: id))
+        case .move(let id, let day, _):
+            guard let session = training.session(id: id) else { return missing(id) }
+            guard await training.move(session, to: day) != nil else { return refusal() }
+            return done("Moved \(SessionReview.name(of: session)) to \(day.formatted(.dateTime.weekday(.wide))).", before: before,
+                        link: .session(id: id))
         case .schedule(let templateID, let day):
-            guard let template = WorkoutLibrary.template(id: templateID) else { return .refused(PlanEditError.unknownWorkout.localizedDescription) }
-            guard let week = training.plan.week(containing: day) else { return .refused(PlanEditError.notThisWeek.localizedDescription) }
-            do {
-                let before = training.plan.weeks
-                let result = try PlanEdits.schedule(template, on: day, in: week, profile: training.profile, today: training.now())
-                training.update(result.week)
-                return done("\(template.name) is on \(day.formatted(.dateTime.weekday(.wide).day().month())).", before: before,
-                            link: .session(id: result.sessionID), warnings: result.warnings.map(\.message))
-            } catch {
-                return .refused(error.localizedDescription)
-            }
+            guard let template = WorkoutLibrary.template(id: templateID) else { return .refused("There's no workout by that id.") }
+            guard let applied = await training.schedule(template, on: day) else { return refusal() }
+            return done("\(template.name) is on \(day.formatted(.dateTime.weekday(.wide).day().month())).", before: before,
+                        link: applied.sessionId.map { .session(id: $0) }, warnings: applied.warnings)
         case .restore(let weeks):
-            weeks.forEach(training.update)
+            await training.restore(weeks)
             return .done(summary: "Put the plan back.", link: nil, warnings: [], undo: nil)
         case .shapeTraining(let bias):
             let previous = training.profile.trainingBias
             let cleared = bias?.isNeutral ?? true
-            let days = training.applyBias(bias)
+            guard let shaped = await training.applyBias(bias) else { return refusal() }
             shaping.load(training.profile)
-            return .done(summary: cleared ? "Your plan is back to its focus." : "Reshaped your plan from today: \(days.count) days changed.",
-                         link: .screen("plan"), warnings: training.nudgeNotes, undo: .shapeTraining(previous))
+            return .done(summary: cleared ? "Your plan is back to its focus." : "Reshaped your plan from today: \(shaped.days.count) days changed.",
+                         link: .screen("plan"), warnings: shaped.notes, undo: .shapeTraining(previous))
         case .open(let link):
             open(link)
             return .done(summary: "Opened it.", link: link, warnings: [], undo: nil)
         }
     }
 
+    /// The backend refused (its reason already shown) or couldn't be reached.
+    private func refusal(_ reason: String? = nil) -> PlanCommandOutcome {
+        .refused(reason ?? training.lastRefusal ?? "Zephyr didn't change the plan.")
+    }
+
     /// Weeks are small, so undo puts back every week the change could have touched.
     private func done(_ summary: String, before: [TrainingWeek], link: ZephyrLink? = nil, warnings: [String] = []) -> PlanCommandOutcome {
         let changed = before.filter { old in training.plan.weeks.first { $0.id == old.id } != old }
         return .done(summary: summary, link: link, warnings: warnings, undo: changed.isEmpty ? nil : .restore(changed))
-    }
-
-    private func edit(_ id: String, _ change: (TrainingWeek) throws -> TrainingWeek, summary: (String) -> String) -> PlanCommandOutcome {
-        guard let session = training.session(id: id), let week = training.week(containing: session) else { return missing(id) }
-        do {
-            let before = training.plan.weeks
-            training.update(try change(week))
-            return done(summary(Replanner.name(of: session)), before: before, link: .session(id: id))
-        } catch {
-            return .refused(error.localizedDescription)
-        }
     }
 
     private func missing(_ id: String) -> PlanCommandOutcome { .refused("There's no session \(id) in the plan; get_plan lists them.") }

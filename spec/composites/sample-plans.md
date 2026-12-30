@@ -24,13 +24,15 @@ Status: observed
 | Catalog loading | "Loading workouts" with a spinner |
 | Catalog unavailable | "Workouts need a connection the first time" and Try again |
 | Ready | The six focus cards; a focus shows its cycle |
-| Hours changed | The cycle re-plans for the new hours |
+| Planning a focus | "Planning" with a spinner while the backend plans the cycle |
+| Offline | "Needs a connection": the backend plans samples, so none show without it |
+| Hours changed | The backend plans the cycle again for the new hours |
 
 ## Rules
 
 Status: observed
 
-- [Mac] [iPhone] Given a focus and weekly hours, when the sample shows, then it's one base-to-recovery cycle with quality sessions and strength, planned on the device from the catalog. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`, test `planning.test.ts#samplePlanIsOneCycleForATemplateRider`
+- [Mac] [iPhone] Given a focus and weekly hours, when the sample shows, then it's one base-to-recovery cycle with quality sessions and strength, planned by the backend (`GET /api/sample-plans`, no account needed). test `planning.test.ts#samplePlanIsOneCycleForATemplateRider`
 - [Mac] [iPhone] Given signed out, when the sample plans show, then every focus is browsable. preview `Sample plans`
 - [Mac] [iPhone] Given signed in, when the shell shows, then Sample plans stays reachable. test `AccessTests.swift#signedInRidersKeepSamplePlans`
 

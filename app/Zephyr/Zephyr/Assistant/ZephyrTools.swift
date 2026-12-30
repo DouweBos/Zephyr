@@ -70,7 +70,7 @@ final class ZephyrTools: MCPToolProvider {
         var json: [String: JSONValue] = [
             "id": .string(session.id), "day": .string(ISO8601.day(session.date)),
             "weekday": .string(session.date.formatted(.dateTime.weekday(.wide))),
-            "name": .string(Replanner.name(of: session)), "kind": .string(session.kind.isRide ? "ride" : "strength"),
+            "name": .string(SessionReview.name(of: session)), "kind": .string(session.kind.isRide ? "ride" : "strength"),
             "minutes": .number(Double(session.durationMinutes)), "tss": Self.number(session.plannedTSS),
             "key": .bool(session.isKey), "status": .string(session.status.rawValue),
             "link": .string(ZephyrLink.session(id: session.id).url.absoluteString)
@@ -80,7 +80,7 @@ final class ZephyrTools: MCPToolProvider {
         if let note = session.note { json["planner_note"] = .string(note) }
         if let swap = session.swap {
             json["changed"] = ["how": .string(swap.kind.title), "reason": .string(swap.reason),
-                               "was": .string(Replanner.name(of: PlannedSession(date: swap.originalDate, kind: swap.originalKind,
+                               "was": .string(SessionReview.name(of: PlannedSession(date: swap.originalDate, kind: swap.originalKind,
                                                                                 plannedTSS: swap.originalTSS, durationMinutes: swap.originalMinutes,
                                                                                 isKey: false))),
                                "was_day": .string(ISO8601.day(swap.originalDate))]

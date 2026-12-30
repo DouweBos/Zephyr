@@ -22,7 +22,7 @@ struct AutoSendTests {
         let index = try #require(plannedWeek.sessions.firstIndex { $0.id == ride.id })
         let otherTemplate = try #require(WorkoutLibrary.all.first { $0.id != ride.kind.templateID && $0.category == .endurance })
         plannedWeek.sessions[index].kind = .ride(templateID: otherTemplate.id, variant: ride.kind.variant ?? .outdoor)
-        app.training.update(plannedWeek)
+        await app.training.restore([plannedWeek])
         await app.handle(.refreshWeather)
         let resent = garmin.sent.dropFirst(week.count)
         #expect(resent.map(\.id) == [ride.id], "only the changed ride goes again")

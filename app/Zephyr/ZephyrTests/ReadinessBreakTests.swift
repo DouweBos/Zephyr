@@ -8,10 +8,10 @@ import ZephyrKit
 /// Checking in sick, injured or travelling from the readiness card, coming back, and what Today suggests and shows.
 @MainActor
 struct ReadinessBreakTests {
-    @Test func aSickCheckInPausesThePlanFromTodayAndMarksTheDay() throws {
+    @Test func aSickCheckInPausesThePlanFromTodayAndMarksTheDay() async throws {
         let app = AppSession.mock()
         let today = Calendar.training.startOfDay(for: .now)
-        app.startBreak(.sick)
+        await app.startBreak(.sick)
         #expect(app.training.ongoingBreak?.reason == .sick)
         let week = try #require(app.training.currentWeek)
         #expect(week.sessions.filter { $0.date >= today }.allSatisfy { $0.status != .planned })
@@ -19,18 +19,18 @@ struct ReadinessBreakTests {
         #expect(app.training.breakDays.contains(ISO8601.day(today)))
         #expect(app.toast != nil)
         // Back the same day: it was a slip, and the plan picks up as it was.
-        app.endBreak()
+        await app.endBreak()
         #expect(app.training.ongoingBreak == nil && app.training.profile.breaks == nil)
         #expect(app.training.currentWeek?.sessions.contains { $0.date >= today && $0.status == .planned } == true
             || app.training.currentWeek?.sessions.allSatisfy { $0.date < today } == true)
     }
 
-    @Test func comingBackAfterDaysOffEasesTheNextDays() throws {
+    @Test func comingBackAfterDaysOffEasesTheNextDays() async throws {
         let app = AppSession.mock()
         let today = Calendar.training.startOfDay(for: .now)
         let before = app.training.upcoming.reduce(0) { $0 + $1.plannedTSS }
-        app.training.updateProfile { $0.breaks = [PlanBreak(reason: .sick, start: today.addingTimeInterval(-6 * 86_400))] }
-        app.endBreak()
+        await app.training.updateProfile { $0.breaks = [PlanBreak(reason: .sick, start: today.addingTimeInterval(-6 * 86_400))] }
+        await app.endBreak()
         let ramp = try #require(app.training.profile.returnRamp())
         #expect(ramp.daysOff == 6)
         let eased = app.training.plan.weeks.flatMap(\.sessions).filter { $0.date >= today && ramp.share(on: $0.date) != nil }
@@ -39,12 +39,12 @@ struct ReadinessBreakTests {
         #expect(app.training.upcoming.reduce(0) { $0 + $1.plannedTSS } < before)
     }
 
-    @Test func anActiveNudgeShowsAsOneLineAndWhatChangedOpensTheDay() throws {
+    @Test func anActiveNudgeShowsAsOneLineAndWhatChangedOpensTheDay() async throws {
         let app = AppSession.mock()
         #expect(app.training.activeBias == nil)
         var bias = TrainingBias()
         bias.setAmount(1, for: .threshold)
-        _ = app.training.applyBias(bias)
+        _ = await app.training.applyBias(bias)
         #expect(app.training.activeBias?.summary == "More threshold and sweet spot")
         app.select(.settings)
         app.showSession("abc")

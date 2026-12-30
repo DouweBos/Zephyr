@@ -51,16 +51,16 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given cycles 1 and 2, when phases are laid out, then they roll base, base, build, recovery and base, build, build, recovery. test `PlanningTests.swift#cyclesRollBaseBuildRecovery`, test `planning.test.ts#cyclesRollBaseBuildRecovery`
-- [Engine] Given a cycle followed as planned, when fitness is projected, then it climbs, and the recovery week cuts 40–60% from the build week, under the hours cap. test `PlanningTests.swift#aCompletedCycleRaisesFitnessAndRecoveryCutsLoad`, test `planning.test.ts#aCompletedCycleRaisesFitnessAndRecoveryCutsLoad`
+- [Engine] Given cycles 1 and 2, when phases are laid out, then they roll base, base, build, recovery and base, build, build, recovery. test `planning.test.ts#cyclesRollBaseBuildRecovery`
+- [Engine] Given a cycle followed as planned, when fitness is projected, then it climbs, and the recovery week cuts 40–60% from the build week, under the hours cap. test `planning.test.ts#aCompletedCycleRaisesFitnessAndRecoveryCutsLoad`
 - [Engine] Given low and high fitness, when the ramp cap is set, then it's 4 and 8 points a week. test `DashboardTests.swift#fatigueConstantAndThresholdHeartRateAreTheRiders`, test `planning.test.ts#fatigueConstantAndThresholdHeartRateAreTheRiders`
-- [Engine] Given base weeks, when quality sessions rotate, then torque comes in. test `PlanningVarietyTests.swift#baseCyclesRotateTorqueIn`, test `planning.test.ts#baseCyclesRotateTorqueIn`
-- [Engine] Given a sprint focus in build, when quality sessions are picked, then they're anaerobic, sprint or VO2max. test `PlanningTests.swift#focusChangesTheQualitySessions`, test `planning.test.ts#focusChangesTheQualitySessions`
-- [Engine] Given the endurance focus in build, when categories are picked, then VO2max is among them. test `PlanningTests.swift#enduranceBuildIncludesVO2max`, test `planning.test.ts#enduranceBuildIncludesVO2max`
-- [Engine] Given a focus and weekly hours with no history, when a sample plan is made, then it's one base-to-recovery cycle starting from the starting load, with quality sessions and strength. test `PlanningTests.swift#samplePlanIsOneCycleForATemplateRider`, test `planning.test.ts#samplePlanIsOneCycleForATemplateRider`
-- [Engine] Given the on-ramps with no history, when a sample plan is made, then Get started starts below Get back into it, which starts below the other focuses, they plan 1, 1, 1, 1 and 1, 1, 2, 1 quality sessions, and no base quality session is threshold or harder. test `PlanningTests.swift#onRampsPlanFewerGentlerSessionsFromALowerLoad`, test `planning.test.ts#onRampsPlanFewerGentlerSessionsFromALowerLoad`
-- [Engine] Given Get started kept for two cycles, when the next cycle is planned, then it has two quality sessions a week [E23]. test `OnRampTests.swift#getStartedMovesToTwoQualitySessionsAfterTwoCycles`, test `planning.test.ts#getStartedMovesToTwoQualitySessionsAfterTwoCycles` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given Get back into it, when the comeback is planned, then the break's length shapes it: the longer the break, the lower it starts [E31] [E32]. test `OnRampTests.swift#theLongerTheComebackBreakTheLowerItStarts`, test `planning.test.ts#theLongerTheComebackBreakTheLowerItStarts` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given base weeks, when quality sessions rotate, then torque comes in. test `planning.test.ts#baseCyclesRotateTorqueIn`
+- [Engine] Given a sprint focus in build, when quality sessions are picked, then they're anaerobic, sprint or VO2max. test `planning.test.ts#focusChangesTheQualitySessions`
+- [Engine] Given the endurance focus in build, when categories are picked, then VO2max is among them. test `planning.test.ts#enduranceBuildIncludesVO2max`
+- [Engine] Given a focus and weekly hours with no history, when a sample plan is made, then it's one base-to-recovery cycle starting from the starting load, with quality sessions and strength. test `planning.test.ts#samplePlanIsOneCycleForATemplateRider`
+- [Engine] Given the on-ramps with no history, when a sample plan is made, then Get started starts below Get back into it, which starts below the other focuses, they plan 1, 1, 1, 1 and 1, 1, 2, 1 quality sessions, and no base quality session is threshold or harder. test `planning.test.ts#onRampsPlanFewerGentlerSessionsFromALowerLoad`
+- [Engine] Given Get started kept for two cycles, when the next cycle is planned, then it has two quality sessions a week [E23]. test `planning.test.ts#getStartedMovesToTwoQualitySessionsAfterTwoCycles` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given Get back into it, when the comeback is planned, then the break's length shapes it: the longer the break, the lower it starts [E31] [E32]. test `planning.test.ts#theLongerTheComebackBreakTheLowerItStarts` (confirmed by Douwe, 2026-12-29)
 
 ### Decided
 
@@ -138,11 +138,10 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the backend's TypeScript engine, which the Mac and iPhone ask and whose answers they cache; ZephyrKit's planner was deleted when the apps switched ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Periodization.swift`
 - `engine/src/planning/periodization.ts`
 - `engine/src/planning/generator.ts`
 - `engine/test/planning.test.ts`
-- `engine/test/planning.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanningGoldenTests.swift`)
-- `engine/test/generator.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanGeneratorGoldenTests.swift`)
+- `engine/test/planning.golden.test.ts` (against goldens ZephyrKit wrote before the apps switched, kept frozen)
+- `engine/test/generator.golden.test.ts` (against goldens ZephyrKit wrote before the apps switched, kept frozen)

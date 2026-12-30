@@ -14,52 +14,57 @@ struct RiderProfileAppTests {
         #expect(profile.scores.allSatisfy { (0...100).contains($0.score) })
     }
 
-    @Test func trainMyLimiterIsOffByDefaultAndFollowsTheLimiter() throws {
-        let training = AppSession.mock().training
+    @Test func trainMyLimiterIsOffByDefaultAndFollowsTheLimiter() async throws {
+        let app = AppSession.mock()
+        let training = app.training
         #expect(!training.trainsLimiter && training.profile.limiterFocus == nil)
-        training.setTrainsLimiter(true)
+        await training.setTrainsLimiter(true)
         #expect(training.trainsLimiter)
         #expect(training.profile.limiterFocus == training.riderProfile.limiter?.focus)
-        training.setTrainsLimiter(false)
+        await training.setTrainsLimiter(false)
         #expect(!training.trainsLimiter && training.profile.limiterFocus == nil)
     }
 
-    @Test func sexInTheProfilePicksTheWomensTable() {
-        let training = AppSession.mock().training
+    @Test func sexInTheProfilePicksTheWomensTable() async {
+        let app = AppSession.mock()
+        let training = app.training
         #expect(training.profile.sex == nil && training.riderProfile.sex == .male, "men's by default")
         let mens = training.riderProfile.score(.map)?.rawScore ?? 0
-        training.updateProfile { $0.sex = .female }
+        await training.updateProfile { $0.sex = .female }
         #expect(training.riderProfile.sex == .female)
         #expect((training.riderProfile.score(.map)?.rawScore ?? 0) > mens)
     }
 
-    @Test func aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest() throws {
-        let training = AppSession.mock().training
+    @Test func aHandSetFTPIsStampedAndReadWhenNewerThanTheTwentyMinuteBest() async throws {
+        let app = AppSession.mock()
+        let training = app.training
         #expect(training.riderProfile.score(.ftp)?.isHandSet == false)
         // The mock's clock is the real one, so the stamp falls between two reads of it.
         let before = training.now()
-        training.updateProfile { $0.ftpOverride = 333 }
+        await training.updateProfile { $0.ftpOverride = 333 }
         let stamp = try #require(training.profile.ftpSetAt)
-        #expect(stamp >= before && stamp <= training.now())
+        // Dates go to the backend and back in whole seconds.
+        #expect(stamp >= before.addingTimeInterval(-1) && stamp <= training.now())
         #expect(training.riderProfile.score(.ftp)?.watts == 333 && training.riderProfile.score(.ftp)?.isHandSet == true)
-        training.updateProfile { $0.ftpOverride = nil }
+        await training.updateProfile { $0.ftpOverride = nil }
         #expect(training.profile.ftpSetAt == nil && training.riderProfile.score(.ftp)?.isHandSet == false)
     }
 
-    @Test func trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote() {
-        let training = AppSession.mock().training
-        training.setTrainsLimiter(true)
+    @Test func trainMyLimiterRunsForTheBlockThenSwitchesOffWithANote() async {
+        let app = AppSession.mock()
+        let training = app.training
+        await training.setTrainsLimiter(true)
         #expect(training.profile.limiterUntil == TrainingBias.blockEnd(anchor: training.plan.anchor, today: training.now()))
-        training.updateProfile { $0.limiterUntil = training.now() }
-        training.refreshPlan()
+        await training.updateProfile { $0.limiterUntil = training.now() }
+        await training.refreshPlan()
         #expect(!training.trainsLimiter && training.limiterEnded)
-        training.setTrainsLimiter(true)
+        await training.setTrainsLimiter(true)
         #expect(training.trainsLimiter && !training.limiterEnded, "turning it back on clears the note")
     }
 
-    @Test func trainMyLimiterShowsInShapeYourTrainingToo() throws {
+    @Test func trainMyLimiterShowsInShapeYourTrainingToo() async throws {
         let app = AppSession.mock()
-        app.training.updateProfile { $0.limiterEnded = true }
+        await app.training.updateProfile { $0.limiterEnded = true }
         app.shaping.load(app.training.profile)
         let host = NSHostingView(rootView: NavigationStack { ShapeTrainingView(isSheet: true) }.environment(app)
             .environment(\.colorScheme, .light))
@@ -69,7 +74,7 @@ struct RiderProfileAppTests {
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try SnapshotWriter.save(try #require(bitmap.cgImage), name: "shape-with-limiter", in: "profile")
-        app.training.setTrainsLimiter(true)
+        await app.training.setTrainsLimiter(true)
         #expect(app.training.trainsLimiter, "one setting: the card and Shape your training share it")
     }
 

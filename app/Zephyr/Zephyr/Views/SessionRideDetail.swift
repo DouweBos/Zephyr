@@ -17,7 +17,7 @@ struct SessionRideDetail: View {
             if session.status == .planned {
                 Picker("Where", selection: Binding(
                     get: { variant },
-                    set: { app.training.setVariant($0, for: session) }
+                    set: { variant in Task { await app.training.setVariant(variant, for: session) } }
                 )) {
                     ForEach(RideVariant.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
@@ -44,7 +44,7 @@ struct SessionRideDetail: View {
     private var maxSustainable: some View {
         Toggle(isOn: Binding(
             get: { app.training.profile.ridesAtMaxSustainableEffort(template) },
-            set: { app.training.setMaxSustainableEffort($0, for: template) }
+            set: { on in Task { await app.training.setMaxSustainableEffort(on, for: template) } }
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Ride reps at maximal sustainable effort").font(.subheadline)

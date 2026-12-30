@@ -206,9 +206,9 @@ final class SwapPage: RemotePage {
             guard let ride, let week = app.training.week(containing: ride) else { return }
             let phase: StrengthPhase = week.phase == .base ? .foundation : .maintenance
             guard let strength = StrengthLibrary.closest(toTSS: ride.plannedTSS, preferring: phase) else { return }
-            app.training.swap(.strength(templateID: strength.id, tss: strength.estimatedTSS), session: ride, reason: "swapped from the Edge")
+            await app.training.swap(.strength(templateID: strength.id, tss: strength.estimatedTSS), session: ride, reason: "swapped from the Edge")
         case "undo":
-            if let swapped { app.training.revertSwap(session: swapped) }
+            if let swapped { await app.training.revertSwap(session: swapped) }
         case "strength":
             app.startStrength(swapped)
         default: break

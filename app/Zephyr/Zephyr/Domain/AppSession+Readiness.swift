@@ -7,20 +7,20 @@ import Foundation
 import ZephyrKit
 
 extension AppSession {
-    func startBreak(_ reason: BreakReason) {
-        training.startBreak(reason)
+    func startBreak(_ reason: BreakReason) async {
         Haptics.play(.tap)
+        guard await training.ask(.startBreak(reason)) != nil else { return }
         show("Plan paused while you're \(reason.phrase). Get well soon.")
     }
 
-    func endBreak() {
+    func endBreak() async {
         let eases = training.ongoingBreak.map { $0.daysOff(today: training.now()) >= ReturnRamp.minimumDaysOff } ?? false
-        training.endBreak()
+        guard await training.ask(.endBreak) != nil else { return }
         show(eases ? "Welcome back. The next days ease you back in." : "Welcome back. Your plan picks up as it was.")
     }
 
-    func acceptAddedLoad(_ added: ReadinessAdvice.AddedLoad) {
-        training.acceptAddedLoad(added)
+    func acceptAddedLoad(_ added: AddedLoadOffer) async {
+        guard await training.ask(.makeLonger(sessionID: added.sessionId)) != nil else { return }
         show("Today's ride is \(added.extraMinutes) minutes longer.")
     }
 

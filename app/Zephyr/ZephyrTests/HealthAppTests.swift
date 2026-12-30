@@ -24,10 +24,6 @@ struct HealthAppTests {
         #expect(after.factors.contains { $0.title == "HRV" && $0.points < 0 })
         #expect(after.source == "From your training load and Health")
         #expect(app.training.plan == plan)
-        // The daily summary rides in the synced profile, so the Mac scores the day the same way.
-        let record = try #require(app.training.records(changedSince: .distantPast).first { $0.kind == .settings })
-        let synced = try record.payload.decode(AthleteProfile.self)
-        #expect(synced.healthMarkers(on: .now).contains(hrv))
     }
 
     @Test func turningHealthOffForgetsTheMarkers() async throws {
@@ -42,7 +38,7 @@ struct HealthAppTests {
 
     @Test func refusedAccessReadsAsNoDataAndReadinessIsTheCheckInAlone() async throws {
         let app = AppSession.mock()
-        app.checkIn(.tired)
+        await app.checkIn(.tired)
         let before = try #require(app.training.readiness)
         let health = HealthStore(source: MockHealthSource(data: .empty), training: app.training, defaults: nil)
         await health.setEnabled(true)
@@ -57,10 +53,11 @@ struct HealthAppTests {
         #expect(!health.isAvailable)
         await health.refresh()
         #expect(health.readings.isEmpty && app.training.todaysHealth.isEmpty)
-        // A summary pulled from the iPhone counts in the Mac's readiness.
+        // Days the iPhone sent count in the Mac's readiness, as the backend scores them.
         let markers = HealthBaseline.markers(Fixtures.healthReadings(), on: .now)
-        app.training.recordHealth(markers)
-        #expect(try #require(app.training.readiness).health == markers)
+        await app.training.recordHealth(HealthDay.days(from: Fixtures.healthReadings()))
+        let scored = try #require(app.training.readiness).health
+        #expect(scored.map(\.kind) == markers.map(\.kind) && scored.map(\.status) == markers.map(\.status))
     }
 
     @Test func theMacShowsEachSyncedMarkersWeekAndWhenItCame() throws {
@@ -87,15 +84,15 @@ struct HealthAppTests {
         try render(Form { HealthSettingsSection() }.formStyle(.grouped).environment(app), "health-settings-off", height: 260)
         await app.health.setEnabled(true)
         try render(Form { HealthSettingsSection() }.formStyle(.grouped).environment(app), "health-settings-on", height: 480)
-        app.checkIn(.good)
+        await app.checkIn(.good)
         try render(ReadinessCard(readiness: app.training.readiness, feeling: .good).padding(), "readiness-with-health", height: 420)
     }
 
-    @Test func sorenessAnswersBesideTheCheckInAndCounts() throws {
+    @Test func sorenessAnswersBesideTheCheckInAndCounts() async throws {
         let app = AppSession.mock()
-        app.checkIn(.okay)
+        await app.checkIn(.okay)
         let before = try #require(app.training.readiness)
-        app.recordSoreness(.verySore)
+        await app.recordSoreness(.verySore)
         let after = try #require(app.training.readiness)
         #expect(app.training.todaysSoreness == .verySore)
         #expect(after.score == before.score + Soreness.verySore.points)
@@ -117,9 +114,11 @@ struct HealthAppTests {
         // The ring is newest but has no baseline yet, so HRV waits rather than mixing devices.
         #expect(health.readings[.hrv] == .learning(days: 3))
         health.pickHRVSource("Apple Watch")
+        await health.upload?.value
         let hrv = try #require(health.readings[.hrv]?.marker)
         #expect(hrv.status == .low && hrv.source == "Apple Watch")
-        #expect(app.training.todaysHealth.contains(hrv))
+        // The backend scores the watch's days alone too.
+        #expect(app.training.todaysHealth.contains { $0.kind == .hrv && $0.status == .low })
     }
 
     @Test func theCardLinksToSettingsHealthSection() async throws {

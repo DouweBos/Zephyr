@@ -132,7 +132,7 @@ public enum AchievementRules {
       return !sessions.isEmpty && sessions.allSatisfy { session in
         guard session.status == .completed else { return false }
         guard session.kind.isRide, let activity = session.activityID.flatMap({ byID[$0] }) else { return true }
-        return Replanner.verdict(activity, for: session) != .overdone
+        return SessionReview.verdict(activity, for: session) != .overdone
       }
     }
     return Achievement(id: "perfect-week", title: "Perfect week",
@@ -147,7 +147,7 @@ public enum AchievementRules {
     let cycles = Dictionary(grouping: c.plan.weeks, by: \.cycle)
     let done = cycles.values.compactMap { weeks -> Date? in
       let sorted = weeks.sorted { $0.start < $1.start }
-      guard sorted.count == Periodization.cycleLength, sorted.first?.weekInCycle == 1, let last = sorted.last,
+      guard sorted.count == TrainingPlan.cycleLength, sorted.first?.weekInCycle == 1, let last = sorted.last,
             let end = c.calendar.date(byAdding: .day, value: 7, to: last.start), end <= today else { return nil }
       let sessions = sorted.flatMap(\.sessions).filter { $0.status != .skipped }
       let completed = sessions.filter { $0.status == .completed }.count

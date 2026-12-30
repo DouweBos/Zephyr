@@ -23,17 +23,18 @@ struct FITUploadTests {
     }
 
     @Test func aFinishedRideGoesUpAsFITWithTheNextSync() async throws {
-        let transport = SyncTransport()
-        let app = AppSession.mock(signedIn: true, transport: transport)
+        let transport = FITTransport()
+        let app = AppSession.mock(signedIn: true) { transport.forwarding($0) }
         app.settle = { _ in }
         await app.account.load()
         let activity = try rideAndFinish(app)
+        await app.rideUpload?.value
         await app.autoSync?.value
         // The road is in the streams, so the file carries distance and altitude.
         #expect(activity.streams?.distance?.count == activity.durationSec)
         #expect((activity.streams?.distance?.last ?? 0) > 100)
         let data = try #require(transport.uploadedFIT[activity.id])
-        #expect(transport.pushedIDs.contains(activity.id))
+        #expect(transport.putActivityIDs.contains(activity.id))
         #expect(Array(data[8..<12]) == Array(".FIT".utf8))
         // Fourteen bytes a record a second at least.
         #expect(data.count > activity.durationSec * 14)
@@ -41,8 +42,8 @@ struct FITUploadTests {
     }
 
     @Test func signedOutTheFileWaitsAndTheSummaryStillShares() throws {
-        let transport = SyncTransport()
-        let app = AppSession.mock(signedIn: false, transport: transport)
+        let transport = FITTransport()
+        let app = AppSession.mock(signedIn: false) { transport.forwarding($0) }
         let activity = try rideAndFinish(app, seconds: 90)
         #expect(app.account.pendingFIT[activity.id] != nil)
         #expect(transport.uploadedFIT.isEmpty)
@@ -57,14 +58,14 @@ struct FITUploadTests {
     @Test func aWaitingFITSurvivesARelaunchAndARetry() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "zephyr-pending-fit-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
-        let offline = AppSession.mock(signedIn: false, transport: SyncTransport(), fitDirectory: directory)
+        let offline = AppSession.mock(signedIn: false, fitDirectory: directory)
         let activity = try rideAndFinish(offline, seconds: 90)
         let file = directory.appending(path: "\(activity.id).fit")
         #expect(FileManager.default.fileExists(atPath: file.path))
         // Relaunched signed in: the file is read back; a failed upload keeps it for the next sync.
-        let transport = SyncTransport()
+        let transport = FITTransport()
         transport.failsFIT = true
-        let app = AppSession.mock(signedIn: true, transport: transport, fitDirectory: directory)
+        let app = AppSession.mock(signedIn: true, transport: { transport.forwarding($0) }, fitDirectory: directory)
         #expect(app.account.pendingFIT[activity.id] == FITEncoder.encode(activity))
         await app.account.sync(app.training)
         #expect(transport.uploadedFIT[activity.id] == nil)

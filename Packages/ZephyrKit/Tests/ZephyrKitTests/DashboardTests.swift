@@ -51,7 +51,6 @@ struct DashboardTests {
     profile.thresholdHeartRateOverride = 165
     profile.fatigueDays = 20
     #expect(profile.thresholdHeartRate == 165 && profile.fatigueTimeConstant == 12)
-    #expect(Periodization.rampPoints(fitness: 20) == 4 && Periodization.rampPoints(fitness: 100) == 8)
   }
 
   @Test func readinessNeedsHistory() {
@@ -89,20 +88,5 @@ struct DashboardTests {
   @Test func streakCountsWeeksOnPlan() {
     #expect(TrainingSummary.streak([(400, 100), (400, 380), (400, 300), (420, 400)]) == 3)
     #expect(TrainingSummary.streak([(400, 380), (400, 100)]) == 0)
-  }
-
-  @Test func shuffleCyclesThroughSimilarWorkouts() throws {
-    let start = try #require(WorkoutLibrary.template(id: "ss-2x20"))
-    let minutes = start.durationMinutes()
-    var seen = [start.family]
-    var current = start
-    for _ in 0..<4 {
-      let next = try #require(WorkoutSuggester.next(after: current, minutes: minutes, variant: .outdoor))
-      #expect(next.category == .sweetSpot && next.durationMinutes() <= minutes + 5)
-      #expect(!seen.contains(next.family))
-      seen.append(next.family)
-      current = next
-    }
-    #expect(WorkoutSuggester.alternatives(to: try #require(WorkoutLibrary.template(id: "test-ramp")), minutes: 40, variant: .indoor).isEmpty)
   }
 }

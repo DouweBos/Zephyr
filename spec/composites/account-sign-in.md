@@ -20,7 +20,7 @@ Status: observed
 5. Resetting a password: a code is emailed to the account's address; the code field, a new password, Reset and sign in, and Back to sign in. (observed)
 6. Errors in the danger color below.
 7. As a sheet: Not now in the toolbar.
-8. Keep which plan? (confirmed by Douwe, 2026-12-29): at this device's first sync, with a plan here and a different one in the account, a card says both exist and Zephyr keeps one with its settings while rides stay either way; a row each ("On this Mac" / "In your account", weeks from when and sessions); Use my account's plan (default) and Keep this Mac's plan ("iPhone" on the phone). It can't be dismissed.
+8. No plan question: the plan lives on the backend, so signing in shows the account's plan; the Keep which plan? card went with the on-device planner ([Zephyr backend](backend.md)). (observed)
 9. Adding a rider on a shared Mac: titled "Add a rider", saying each rider gets their own plan, rides and settings. A rider whose session ended: "Sign in as <name>". (observed)
 
 ## States
@@ -43,7 +43,6 @@ Status: observed
 | Reset asked for an account with no email | "This account has no email, so its password can't be reset here. Sign in another way or create a new account." (observed) |
 | Sign-in not configured (no Clerk key from the Worker) | Browsing works; trying a way in shows "Sign-in isn't available yet." |
 | Signed in | "Signed in as …" and Done; the sheet closes and a sync runs |
-| Two plans at the first sync | Keep which plan?; nothing syncs until the rider answers (confirmed by Douwe, 2026-12-29) |
 | Adding a rider (Mac) | Every way in, though someone is signed in; once in, Zephyr switches to the new rider ([Riders on one Mac](riders.md)) |
 
 ## Rules
@@ -62,9 +61,7 @@ Status: observed
 - [Mac] Given a rider signed in, when Add rider signs in a username account, then it's one more rider like any other, with its own data and token. test `RidersTests.swift#aUsernameAccountIsARiderLikeAnyOther` (observed)
 - [Mac] [iPhone] Given a rider signed in, when they sign out, then only their session ends and their local data leaves the device; other riders on the Mac stay signed in. test `RidersTests.swift#signingOutRemovesTheRidersDataFromTheMac` (observed)
 - [Mac] Given a rider signed in, when Add rider signs in another account, then both stay signed in, each with their own token. test `RidersTests.swift#addingARiderSignsThemInAndSwitchesToThem`, test `RiderRosterTests.swift#mockAccountsSignInBesideEachOtherWithTheirOwnTokens` (observed)
-- [Mac] [iPhone] Given a plan on this device and another already on the server, when the rider signs in, then Zephyr asks which one to keep rather than merging them. test `PlanChoiceAppTests.swift#aPlanHereAndAnotherInTheAccountAsksWhichToKeep`, test `PlanChoiceTests.swift#nothingToAskWithoutTwoDifferentPlans`, test `milestones.test.ts#nothingToAskWithoutTwoDifferentPlans`, preview `Plan choice` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given the plan question, when the rider keeps this device's plan, then it (and its settings) go up and replace the account's, and the question doesn't come back; taking the account's replaces this device's and nothing of it goes up. test `PlanChoiceAppTests.swift#keepingThisDevicesPlanSendsItUpAndDoesNotAskAgain`, test `PlanChoiceAppTests.swift#aPlanHereAndAnotherInTheAccountAsksWhichToKeep`, test `PlanChoiceAppTests.swift#theCardRenders` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given the same plan here and in the account, or a plan on only one side, when the first sync runs, then nothing is asked. test `PlanChoiceAppTests.swift#theSamePlanInTheAccountSyncsWithoutAsking` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a rider signs in, when Zephyr loads, then the plan comes from the backend; with no plan kept on the device there's nothing to choose between, so the plan question went with the on-device planner ([Zephyr backend](backend.md)). test `SyncTests.swift#aRideRecordedOfflineWaitsThenGoesUp` (observed)
 
 ## Interactions
 
@@ -102,6 +99,6 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Views/UsernameSignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `app/Zephyr/Zephyr/Components/PlanChoiceCard.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/PlanChoice.swift`, `app/Zephyr/Zephyr/Domain/Riders.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
-- iPhone: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Views/UsernameSignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `app/Zephyr/Zephyr/Components/PlanChoiceCard.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/PlanChoice.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
+- Mac: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Views/UsernameSignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `app/Zephyr/Zephyr/Domain/Riders.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
+- iPhone: `app/Zephyr/Zephyr/Views/SignInView.swift`, `app/Zephyr/Zephyr/Views/UsernameSignInView.swift`, `app/Zephyr/Zephyr/Domain/AccountStore.swift`, `Packages/ZephyrAuth/Sources/ZephyrAuth/ClerkAccountAuth.swift`
 - Engine: `engine/src/planning/planChoice.ts`, `engine/test/milestones.test.ts`

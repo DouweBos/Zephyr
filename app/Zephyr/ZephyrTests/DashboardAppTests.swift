@@ -18,34 +18,34 @@ struct DashboardAppTests {
         let app = AppSession.mock()
         let session = try #require(app.training.upcoming.first { $0.kind.isRide && $0.isKey && $0.rideTemplate?.test == nil })
         let before = try #require(session.rideTemplate)
-        let next = try #require(app.training.shuffle(session))
+        let next = try #require(await app.training.shuffle(session))
         let after = try #require(app.training.session(id: session.id)?.rideTemplate)
         #expect(after.id == next.id && after.family != before.family && after.category == before.category)
         #expect(app.training.session(id: session.id)?.durationMinutes == next.durationMinutes(for: session.kind.variant ?? .outdoor))
     }
 
-    @Test func shuffleNeverTouchesTests() throws {
+    @Test func shuffleNeverTouchesTests() async throws {
         let app = AppSession.mock()
         var session = try #require(app.training.upcoming.first { $0.kind.isRide })
         session.kind = .ride(templateID: "test-ramp", variant: .indoor)
-        #expect(app.training.shuffle(session) == nil)
+        #expect(await app.training.shuffle(session) == nil)
     }
 
-    @Test func checkInMovesReadinessWithoutReplanning() throws {
+    @Test func checkInMovesReadinessWithoutReplanning() async throws {
         let app = AppSession.mock()
         let plan = app.training.plan
         let before = try #require(app.training.readiness)
-        app.checkIn(.awful)
+        await app.checkIn(.awful)
         let after = try #require(app.training.readiness)
         #expect(app.training.todaysFeeling == .awful && after.feeling == .awful)
         #expect(after.score < before.score)
         #expect(app.training.plan == plan)
     }
 
-    @Test func fatigueConstantReshapesForm() throws {
+    @Test func fatigueConstantReshapesForm() async throws {
         let app = AppSession.mock()
         let form = try #require(app.training.today?.form)
-        app.training.updateProfile { $0.fatigueDays = 12 }
+        await app.training.updateProfile { $0.fatigueDays = 12 }
         #expect(try #require(app.training.today?.form) != form)
     }
 }

@@ -53,7 +53,7 @@ struct RidersTests {
         let riders = riders()
         let sam = riders.session
         #expect(sam.training.profile.name == "Sam")
-        sam.setFTP(301)
+        await sam.setFTP(301)
         let samRides = Set(sam.training.activities.map(\.id))
         ZephyrPreferences.save(TrainerFeel(difficulty: 1, virtualShifting: true), in: sam.preferences)
 
@@ -129,12 +129,13 @@ struct RidersTests {
             let training = TrainingStore(store: files?.directory.map { FileLocalStore(directory: $0) } ?? MemoryLocalStore())
             return AppSession(catalog: device.catalog, training: training,
                               connections: ConnectionsStore(providers: [], training: training), weather: device.weather,
-                              account: AccountStore(auth: device.auth, api: device.api, syncDefaults: nil, riderID: rider?.id,
+                              account: AccountStore(auth: device.auth, api: device.api, riderID: rider?.id,
                                                     followsActiveAccount: false),
                               trainer: device.trainer, isMock: true, rider: rider, preferences: files?.defaults,
                               shifters: device.shifters, placeSearch: device.placeSearch)
         }
-        riders.session.training.completeOnboarding(Fixtures.athlete)
+        riders.session.training.keepLocally(Fixtures.recordedRide(on: .now))
+        riders.session.training.persist()
         riders.session.preferences.set(true, forKey: ZephyrPreferences.Key.showsNameTags)
         let sam = try #require(riders.active)
         let samFolder = root.appendingPathComponent(sam.storageKey)

@@ -61,7 +61,7 @@ extension ZephyrTools {
         case "search_workouts": return .json(searchWorkouts(args, app))
         case "get_workout":
             let id = try required(args, "workout_id")
-            guard let template = WorkoutLibrary.template(id: id) else { throw ToolInputError(PlanEditError.unknownWorkout.localizedDescription) }
+            guard let template = WorkoutLibrary.template(id: id) else { throw ToolInputError("There's no workout by that id.") }
             return .json(workoutJSON(template, ftp: training.ftp, steps: true))
         case "list_routes":
             let style = string(args, "style").flatMap(RouteStyle.init(rawValue:))
@@ -120,11 +120,7 @@ extension ZephyrTools {
         let touched = training.plan.weeks.filter { $0.start >= start && $0.start < start.addingTimeInterval(14 * 86_400) }
             .flatMap(\.sessions).filter { $0.note != nil || $0.swap != nil || $0.status == .skipped || $0.status == .missed }
         return [
-            "last_replan": .array(training.lastChanges.map { change in
-                var json: [String: JSONValue] = ["what": .string(change.message)]
-                if let id = change.sessionID { json["session_id"] = .string(id) }
-                return .object(json)
-            }),
+            "last_replan": .array(training.lastChanges.map { .object(["what": .string($0)]) }),
             "changed_sessions": .array(touched.map { sessionJSON($0, app) }),
             "rules": .string("Replanning: a missed key session moves to the next free day this week with no hard day either side; a hard "
                 + "unplanned ride (IF 0.85+ and 30+ TSS) or a very long one (100+ TSS) makes tomorrow easy; a planned ride at 1.5x "

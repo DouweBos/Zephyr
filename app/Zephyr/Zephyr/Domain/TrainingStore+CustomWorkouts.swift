@@ -1,7 +1,7 @@
 // Domain/TrainingStore+CustomWorkouts.swift
 // Zephyr
 //
-// The rider's own workouts: saved and synced like the plan, and swapped in for planned sessions.
+// The rider's own workouts: saved on the backend and swapped in for planned sessions.
 
 import Foundation
 import ZephyrKit
@@ -11,29 +11,38 @@ extension TrainingStore {
 
     var customTemplates: [WorkoutTemplate] { customWorkouts.compactMap(\.template) }
 
-    /// Saves a new or edited workout; planned sessions it was swapped into take its new load and length.
-    func saveCustomWorkout(_ workout: CustomWorkout) {
-        var workout = workout
-        workout.updatedAt = now()
-        customWorkouts.removeAll { $0.id == workout.id }
-        customWorkouts.insert(workout, at: 0)
-        WorkoutLibrary.register([workout])
-        markChanged("customWorkout", workout.id)
-        refreshSwaps(using: workout)
-        persist()
+    /// Saves a new or edited workout through the backend, which checks it rides; sessions it's swapped into take its new load.
+    func saveCustomWorkout(_ workout: CustomWorkout) async {
+        guard let api, canAsk() else {
+            onNotice?(Self.needsConnection)
+            return
+        }
+        do {
+            let saved = try await api.putCustomWorkout(workout)
+            WorkoutLibrary.register([saved])
+            await refresh()
+            await rescoreSwaps(using: saved)
+        } catch {
+            onNotice?(error.localizedDescription)
+        }
     }
 
-    /// Deletes it here and, through its tombstone, everywhere; sessions it was swapped into go back to the plan's.
-    func deleteCustomWorkout(id: String) {
-        for week in plan.weeks {
-            for session in week.sessions where session.kind.templateID == id && session.status == .planned {
-                revertSwap(session: session)
-            }
+    /// Deletes it everywhere; sessions it was swapped into go back to the plan's.
+    func deleteCustomWorkout(id: String) async {
+        guard let api, canAsk() else {
+            onNotice?(Self.needsConnection)
+            return
         }
-        customWorkouts.removeAll { $0.id == id }
-        WorkoutLibrary.unregister(id: id)
-        markChanged("customWorkout", id)
-        persist()
+        for session in plan.weeks.flatMap(\.sessions) where session.kind.templateID == id && session.status == .planned {
+            await revertSwap(session: session)
+        }
+        do {
+            try await api.deleteCustomWorkout(id: id)
+            WorkoutLibrary.unregister(id: id)
+            await refresh()
+        } catch {
+            onNotice?(error.localizedDescription)
+        }
     }
 
     /// Reads a workout file (Zwift, ERG, MRC or FIT) for the import preview; watts and heart rates are read against the
@@ -50,37 +59,30 @@ extension TrainingStore {
         return try WorkoutImporter.read(data, fileName: url.lastPathComponent, context: WorkoutImportContext(profile: profile, ftp: ftp))
     }
 
-    func swapPreview(_ template: WorkoutTemplate, for session: PlannedSession) -> CustomSwapPreview? {
-        guard let week = week(containing: session) else { return nil }
-        return CustomSwap.preview(template, for: session, in: week, profile: profile)
+    /// What the swap would change, from the backend; nil offline.
+    func swapPreview(_ template: WorkoutTemplate, for session: PlannedSession) async -> CustomSwapPreview? {
+        guard let api, canAsk() else { return nil }
+        return try? await api.previewSwap(sessionID: session.id, workoutID: template.id)
     }
 
-    func swap(_ session: PlannedSession, for template: WorkoutTemplate) {
-        guard session.status == .planned, let week = week(containing: session) else { return }
-        update(CustomSwap.apply(template, to: session.id, in: week, profile: profile, now: now()))
+    func swap(_ session: PlannedSession, for template: WorkoutTemplate) async -> PlanOpAnswer.Applied? {
+        await ask(.swapWorkout(sessionID: session.id, workoutID: template.id))
     }
 
-    /// Pulled from another device: newer copies replace these, tombstones remove them.
-    func takeCustomWorkouts(_ incoming: [CustomWorkout], removing removed: Set<String>) {
-        customWorkouts.removeAll { workout in removed.contains(workout.id) || incoming.contains { $0.id == workout.id } }
-        customWorkouts = (incoming + customWorkouts).sorted { $0.updatedAt > $1.updatedAt }
-        WorkoutLibrary.register(incoming)
-        removed.forEach { WorkoutLibrary.unregister(id: $0) }
-    }
-
-    private func refreshSwaps(using workout: CustomWorkout) {
+    private func rescoreSwaps(using workout: CustomWorkout) async {
         guard let template = workout.template else { return }
-        for week in plan.weeks where week.sessions.contains(where: { $0.kind.templateID == workout.id && $0.status == .planned }) {
+        let uses = { (session: PlannedSession) in session.kind.templateID == workout.id && session.status == .planned }
+        let weeks = plan.weeks.filter { $0.sessions.contains(where: uses) }.map { week in
             var week = week
-            for index in week.sessions.indices where week.sessions[index].kind.templateID == workout.id
-                && week.sessions[index].status == .planned {
+            for index in week.sessions.indices where uses(week.sessions[index]) {
                 let variant = week.sessions[index].kind.variant ?? .indoor
                 week.sessions[index].plannedTSS = template.tss(for: variant)
                 week.sessions[index].durationMinutes = template.durationMinutes(for: variant)
                 week.sessions[index].isKey = template.category.isKey
             }
-            update(week)
+            return week
         }
+        await restore(weeks)
     }
 }
 

@@ -6,8 +6,8 @@ import ZephyrKit
 @MainActor
 struct ConnectionsTests {
     private func store(folder: URL, defaults: UserDefaults? = nil) -> (ConnectionsStore, TrainingStore) {
-        let training = TrainingStore(store: MemoryLocalStore(LocalSnapshot(
-            profile: Fixtures.athlete, onboarded: true, plan: nil, activities: Fixtures.activities(), changes: [:])))
+        // The fixture rider's backend-planned weeks, cached as the app keeps them.
+        let training = TrainingStore(store: MockRider.make(id: nil, onboarded: true).store)
         let providers: [ProviderConnection] = [MockConnection(.strava), MockConnection(.garmin), MockConnection(.zwift, connected: false)]
         return (ConnectionsStore(providers: providers, training: training, zwiftDirectory: { folder }, defaults: defaults), training)
     }

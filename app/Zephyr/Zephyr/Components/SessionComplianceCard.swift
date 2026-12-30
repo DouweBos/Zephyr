@@ -9,7 +9,7 @@ import ZephyrKit
 
 struct SessionComplianceCard: View {
     let compliance: WorkoutCompliance
-    let verdict: Replanner.Verdict
+    let verdict: SessionReview.Verdict
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {

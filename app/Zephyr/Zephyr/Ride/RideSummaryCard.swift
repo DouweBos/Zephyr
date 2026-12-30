@@ -99,7 +99,7 @@ extension RideSummaryCard {
 
     /// Cut short, the session isn't "done": the plan rides it again, so the summary mustn't say both.
     static func isCutShort(_ activity: Activity, for session: PlannedSession) -> Bool {
-        Replanner.verdict(activity, for: session) == .cutShort
+        SessionReview.verdict(activity, for: session) == .cutShort
     }
 
     static func planLine(_ title: String, cutShort: Bool) -> String {

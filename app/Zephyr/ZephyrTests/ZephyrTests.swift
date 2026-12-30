@@ -13,7 +13,7 @@ struct ZephyrTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = FileLocalStore(directory: dir)
         #expect(store.load() == nil)
-        store.save(LocalSnapshot(profile: AthleteProfile(), onboarded: true, plan: nil, activities: [], changes: [:]))
+        store.save(LocalSnapshot(profile: AthleteProfile(), onboarded: true, plan: nil, activities: []))
         #expect(FileLocalStore(directory: dir).load()?.onboarded == true)
     }
 

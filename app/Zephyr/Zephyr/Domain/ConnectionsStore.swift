@@ -148,7 +148,13 @@ final class ConnectionsStore {
         defer { isImporting = false }
         let since = lastImport?.addingTimeInterval(-2 * 86_400) ?? Date.now.addingTimeInterval(-120 * 86_400)
         var incoming: [Activity] = []
+        var added = 0
         for provider in providers where provider.status.isConnected && provider.capabilities.contains(.activities) {
+            // A provider linked through the Worker imports there: the backend pulls, scores and replans.
+            if provider is WorkerConnection {
+                added += await training.importRides(provider.providerID, after: since) ?? 0
+                continue
+            }
             do {
                 incoming += try await provider.fetchActivities(since: since)
             } catch {
@@ -156,7 +162,7 @@ final class ConnectionsStore {
                 onError?(error)
             }
         }
-        let added = training.addActivities(incoming)
+        added += await training.addActivities(incoming)
         lastImport = .now
         if added > 0 { message = "Imported \(added) \(added == 1 ? "ride" : "rides")." }
     }

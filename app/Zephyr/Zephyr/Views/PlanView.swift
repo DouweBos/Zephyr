@@ -50,7 +50,9 @@ struct PlanView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }
-                        Button { app.training.refreshPlan() } label: { Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath") }
+                        Button { Task { await app.training.refreshPlan() } } label: {
+                            Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath")
+                        }
                         Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
                         Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
                     } label: {

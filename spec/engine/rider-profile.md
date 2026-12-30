@@ -78,8 +78,8 @@ Status: observed
 - [Engine] Given rides older than 90 days, when assessed, then their bests don't count. test `RiderProfileTests.swift#onlyTheLast90DaysCount`, test `metrics-profile.test.ts#onlyTheLast90DaysCount`
 - [Engine] Given a clear lead, bests older than six weeks, or two dimensions nearly level, when assessed, then confidence is high, a step lower, or low. test `RiderProfileTests.swift#oldBestsAndCloseCallsLowerTheConfidence`, test `metrics-profile.test.ts#oldBestsAndCloseCallsLowerTheConfidence`
 - [Engine] Given each limiter, when "Train my limiter" applies, then it adds one step of its focus (sprint and anaerobic to anaerobic, VO2max to VO2max, threshold to threshold), unless the rider nudged that focus. test `RiderProfileTests.swift#eachLimiterTrainsItsFocus`, test `nudges.test.ts#eachLimiterTrainsItsFocus`
-- [Engine] Given a known limiter, when "Train my limiter" is off, then the plan is unchanged; when on, it plans exactly as one "more" step of that focus. test `ZoneNudgeTests.swift#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`, test `nudges.test.ts#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`
-- [Engine] Given "Train my limiter" on in any phase, when a week is laid out, then its load target, quality-session count and recovery week's short session hold, and a rule that wins says why. test `ZoneNudgeTests.swift#trainMyLimiterKeepsTheSafetyRules`, test `nudges.test.ts#trainMyLimiterKeepsTheSafetyRules`
+- [Engine] Given a known limiter, when "Train my limiter" is off, then the plan is unchanged; when on, it plans exactly as one "more" step of that focus. test `nudges.test.ts#trainMyLimiterIsOffByDefaultAndPlansLikeOneStepMore`
+- [Engine] Given "Train my limiter" on in any phase, when a week is laid out, then its load target, quality-session count and recovery week's short session hold, and a rule that wins says why. test `nudges.test.ts#trainMyLimiterKeepsTheSafetyRules`
 
 ## Evidence
 
@@ -121,7 +121,6 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/RiderProfile.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Athlete.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingBias.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WeekPlanner.swift`
 - `engine/src/metrics/riderProfile.ts`
 - `engine/test/metrics-profile.test.ts`
 - `engine/test/metrics-profile.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/ProfileGoldenTests.swift`)

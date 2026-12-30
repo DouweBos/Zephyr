@@ -74,9 +74,9 @@ Zephyr/
 
 ### Key patterns
 
-- **Engine in ZephyrKit**: everything that can be computed is, in a platform-neutral package with tests. The app only adds UI and platform services.
+- **Planning on the backend**: the Worker's TypeScript engine plans for every client; ZephyrKit keeps what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) and the metrics the dashboards read. The app only adds UI and platform services.
 - **Protocol-driven**: views and stores depend on `AccountAuthenticating`, `ConnectionProvider`/`ActivitySource`/`WorkoutDestination`, `WeatherProviding`, `TrainerControlling`, each with a mock.
-- **Offline-first**: `LocalStore` keeps the profile, plan, activities and strength logs on disk; `SyncEngine` pushes and pulls them through the Worker, last write wins.
+- **Ask and cache**: `TrainingStore` asks the backend (`ZephyrAPI`) and `LocalStore` keeps its latest answers on disk, so rides work offline; rides, strength logs and check-ins queue until the connection returns, and planner actions need one.
 - **The planner never knows the source**: every provider maps to one normalized `Activity` (power, HR, cadence, GPS, laps).
 
 ### Data flow
@@ -84,8 +84,8 @@ Zephyr/
 ```
 Strava / Garmin / Zwift ─▶ Worker ─▶ ZephyrAPI ─▶ ConnectionsStore ─▶ TrainingStore ─▶ Views
 Trainer (FTMS) ─▶ RideViewModel ─▶ RideRecorder ─────────────────────▶ TrainingStore
-TrainingStore: activities → TSS → fitness/fatigue/form, power curve → eFTP → plan (PlanGenerator + Replanner)
-WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / revert
+TrainingStore ⇄ ZephyrAPI ⇄ Worker (engine: plan, replans, weather swaps, Today) ; cached by LocalStore
+TrainingStore: cached activities → fitness/fatigue/form, power curve → eFTP for the dashboards
 ```
 
 ## Releasing

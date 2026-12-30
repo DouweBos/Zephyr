@@ -61,7 +61,7 @@ struct ShapeTrainingView: View {
     /// The same setting as on the rider profile card; it applies straight away, outside Apply.
     private var limiterCard: some View {
         TrainMyLimiterToggle(limiter: app.training.riderProfile.limiter, isOn: app.training.trainsLimiter,
-                             ended: app.training.limiterEnded) { app.training.setTrainsLimiter($0) }
+                             ended: app.training.limiterEnded) { on in Task { await app.training.setTrainsLimiter(on) } }
             .card()
     }
 

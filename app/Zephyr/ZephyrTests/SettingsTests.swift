@@ -77,35 +77,32 @@ struct SettingsTests {
         #expect(app.account.phase == .signedOut)
     }
 
-    @Test func onboardingBuildsAPlan() {
+    @Test func onboardingBuildsAPlan() async {
         let app = AppSession.mock(onboarded: false)
         var profile = AthleteProfile()
         profile.focus = .climbing
         profile.weeklyHours = 6
-        app.completeOnboarding(profile)
+        await app.completeOnboarding(profile)
         #expect(!app.showsOnboarding)
         #expect(app.training.onboarded)
         #expect(app.training.currentWeek != nil)
         #expect(app.training.profile.focus == .climbing)
     }
 
-    @Test func fewerHoursLowerTheWeek() {
+    @Test func fewerHoursLowerTheWeek() async {
         let app = AppSession.mock()
         let future = { app.training.plan.weeks.filter { $0.start > .now }.reduce(0) { $0 + $1.plannedTSS } }
         let before = future()
-        app.training.updateProfile { $0.weeklyHours = 4 }
+        await app.training.updateProfile { $0.weeklyHours = 4 }
         #expect(future() < before)
     }
 
     @Test func noTrainerMeansNoIndoorSwap() async throws {
         let app = AppSession.mock()
-        app.training.updateProfile { $0.hasSmartTrainer = false }
-        await app.weather.refresh()
-        let candidates = app.training.todaysSessions + app.training.upcoming
-        guard let (session, _) = app.weather.flagged(in: candidates, thresholds: app.training.profile.weather).first,
-              let week = app.training.week(containing: session) else { return }
-        let options = SwapAdvisor.options(for: session, in: week, profile: app.training.profile,
-                                          forecast: app.weather.forecast, today: .now)
-        #expect(!options.contains(.indoor))
+        await app.training.updateProfile { $0.hasSmartTrainer = false }
+        #expect(!app.training.profile.hasSmartTrainer)
+        for session in app.training.todaysSessions + app.training.upcoming {
+            #expect(!app.training.swapOptions(for: session).contains(.indoor))
+        }
     }
 }
