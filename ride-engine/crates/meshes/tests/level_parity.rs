@@ -128,3 +128,35 @@ fn snapshot(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     out.sort();
     out
 }
+
+/// The whole baked level in the repository (`scripts/bake-level.sh`, not in git), when there is one: every far tile,
+/// and a spread of near and 1 km tiles over all of it, match the generator's. Skipped without a level.
+#[test]
+fn the_repositorys_baked_level_matches_the_generator() {
+    use rayon::prelude::*;
+    let dir = repo().join("world/level/aeolia");
+    if !level::LevelDir::exists(&dir) {
+        eprintln!("no baked level at {}: skipped", dir.display());
+        return;
+    }
+    let w = world();
+    let baked = fresh_world().with_level(Baked::open(&dir).unwrap());
+    let l = baked.level.as_ref().unwrap();
+    let mut keys: Vec<TileKey> = tiles::far_tiles(w).iter().copied().collect();
+    for (k, (x, y)) in l.manifest.tiles_of(level::TileClass::Level).into_iter().enumerate() {
+        keys.push(TileKey::new(2, x, y));
+        // A different near tile of each level tile, cycling through its sixteen.
+        let (i, j) = ((k % 4) as i64, ((k / 4) % 4) as i64);
+        keys.push(TileKey::new(if k % 3 == 0 { 1 } else { 0 }, x * 4 + i, y * 4 + j));
+    }
+    let failures: Vec<String> = keys
+        .par_iter()
+        .filter_map(|&key| {
+            let ours = link::tile(&tiles::build(key, &baked));
+            (ours != link::tile(&tiles::build(key, w))).then(|| format!("{key:?}"))
+        })
+        .collect();
+    let covered = keys.iter().filter(|k| l.covers(**k)).count();
+    eprintln!("{} tiles compared, {covered} from the level", keys.len());
+    assert!(failures.is_empty(), "{} of {} tiles differ: {:?}", failures.len(), keys.len(), &failures[..failures.len().min(20)]);
+}

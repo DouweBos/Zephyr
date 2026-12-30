@@ -602,6 +602,7 @@ dependencies = [
  "base64",
  "glam",
  "image",
+ "level",
  "meshes",
  "rayon",
  "render",
@@ -1237,6 +1238,7 @@ dependencies = [
  "assets",
  "glam",
  "image",
+ "level",
  "log",
  "meshes",
  "render",
@@ -1251,6 +1253,7 @@ dependencies = [
 name = "ride_ffi"
 version = "0.1.0"
 dependencies = [
+ "level",
  "log",
  "pollster",
  "ride_core",
@@ -1265,6 +1268,7 @@ dependencies = [
  "console_log",
  "glam",
  "js-sys",
+ "level",
  "log",
  "ride_core",
  "wasm-bindgen",

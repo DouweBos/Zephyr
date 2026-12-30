@@ -40,6 +40,10 @@ impl<T> Cache<T> {
     fn new(keep: usize) -> Self {
         Self { map: HashMap::new(), order: VecDeque::new(), keep }
     }
+    fn forget(&mut self, k: (i64, i64)) {
+        self.map.remove(&k);
+        self.order.retain(|o| *o != k);
+    }
     fn get_or(&mut self, k: (i64, i64), load: impl FnOnce() -> T) -> Arc<T> {
         if let Some(v) = self.map.get(&k) {
             return v.clone();
@@ -72,10 +76,13 @@ pub struct GroundPoint {
     pub polder: f32,
 }
 
+/// A level tile's class and, for the level's own, its ground once read (None when its files are missing).
+type HeldTile = (TileClass, Option<Arc<Option<Ground>>>);
+
 /// The level's ground round one engine tile, fetched once for its vertices.
 pub struct TileGround {
     seabed: f64,
-    tiles: HashMap<(i64, i64), (TileClass, Option<Arc<Option<Ground>>>)>,
+    tiles: HashMap<(i64, i64), HeldTile>,
 }
 
 impl TileGround {
@@ -213,30 +220,55 @@ impl Baked {
     /// The placements of an engine tile the level covers: the baked ones in the order their tile made them, then
     /// the rest standing in it, by id. None where the level doesn't cover the tile.
     pub fn scenery(&self, key: TileKey) -> Option<TileScenery> {
+        let placed = self.placements(key)?;
+        Some(TileScenery { instances: placed.into_iter().map(|p| p.scenery).collect() })
+    }
+
+    /// `scenery` with each placement's level instance: its id and the level tile whose file holds it, for an editor
+    /// to pick and edit it.
+    pub fn placements(&self, key: TileKey) -> Option<Vec<Placement>> {
         if !self.covers(key) {
             return None;
         }
-        let mut baked: Vec<(i64, SceneryInstance)> = vec![];
-        let mut hand: Vec<(&str, SceneryInstance)> = vec![];
-        let files: Vec<Arc<Placed>> = span(key.min_y() - TILE_M, key.size() + 2.0 * TILE_M)
+        let mut baked: Vec<(i64, Placement)> = vec![];
+        let mut hand: Vec<Placement> = vec![];
+        let files: Vec<((i64, i64), Arc<Placed>)> = span(key.min_y() - TILE_M, key.size() + 2.0 * TILE_M)
             .flat_map(|y| span(key.min_x() - TILE_M, key.size() + 2.0 * TILE_M).map(move |x| (x, y)))
-            .map(|(x, y)| self.load_placed(x, y))
+            .map(|t| (t, self.load_placed(t.0, t.1)))
             .collect();
-        for p in &files {
+        let placement = |file: (i64, i64), i: &level::Instance| {
+            encode::scenery(i, key.level).map(|scenery| Placement { id: i.id.clone(), file, scenery })
+        };
+        for (file, p) in &files {
             if let Some(list) = p.baked.get(&(key.level as u8, key.x, key.y)) {
-                baked.extend(list.iter().filter_map(|&(n, k)| Some((n, encode::scenery(&p.instances[k], key.level)?))));
+                baked.extend(list.iter().filter_map(|&(n, k)| Some((n, placement(*file, &p.instances[k])?))));
             }
             for &k in &p.hand {
                 let i = &p.instances[k];
                 if i.levels.contains(&(key.level as u8)) && key.contains(i.at[0] as f64, i.at[1] as f64) {
-                    hand.extend(encode::scenery(i, key.level).map(|s| (i.id.as_str(), s)));
+                    hand.extend(placement(*file, i));
                 }
             }
         }
         baked.sort_by_key(|(n, _)| *n);
-        hand.sort_by(|a, b| a.0.cmp(b.0));
-        Some(TileScenery { instances: baked.into_iter().map(|(_, s)| s).chain(hand.into_iter().map(|(_, s)| s)).collect() })
+        hand.sort_by(|a, b| a.id.cmp(&b.id));
+        Some(baked.into_iter().map(|(_, p)| p).chain(hand).collect())
     }
+
+    /// Drops what's cached of level tile `(x, y)`'s files, so the next tiles read them as written since.
+    pub fn forget(&self, x: i64, y: i64) {
+        self.ground.lock().unwrap().forget((x, y));
+        self.placed.lock().unwrap().forget((x, y));
+    }
+}
+
+/// A placement drawn from the level, with the instance it comes from.
+#[derive(Clone, Debug)]
+pub struct Placement {
+    pub id: String,
+    /// The level tile whose instances file holds it.
+    pub file: (i64, i64),
+    pub scenery: SceneryInstance,
 }
 
 /// The roads as the world holds them, for roads.json.

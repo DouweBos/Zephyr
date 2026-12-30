@@ -28,7 +28,8 @@ impl Source {
     }
 }
 
-/// One placed model. Positions are island metres (x east, y north) and the height of its origin.
+/// One placed model; fields at their defaults (variant 0, scale 1, levels 0 and 1) are left out of the line.
+/// Positions are island metres (x east, y north) and the height of its origin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Instance {
@@ -36,19 +37,19 @@ pub struct Instance {
     pub id: String,
     /// The model: its kind as the asset files' sidecars name it (`broadleaf`, `house`, …).
     pub model: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub variant: u8,
     pub at: [f32; 3],
     /// Turn about the up axis, radians.
     #[serde(default)]
     pub yaw: f32,
-    #[serde(default = "one")]
+    #[serde(default = "one", skip_serializing_if = "is_one")]
     pub scale: f32,
     /// The full basis (east, up and south columns, scale included) where yaw and scale can't say it exactly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basis: Option<[f32; 9]>,
     /// The engine's tile levels that draw it: 0 and 1 near the rider, 2 and 3 far off.
-    #[serde(default = "near_levels")]
+    #[serde(default = "near_levels", skip_serializing_if = "is_near")]
     pub levels: Vec<u8>,
     /// Its height in level 1's tiles where that differs from `at` (level 0 stands it on the finer ground).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +69,15 @@ fn one() -> f32 {
 }
 fn near_levels() -> Vec<u8> {
     vec![0, 1]
+}
+fn is_zero(v: &u8) -> bool {
+    *v == 0
+}
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
+}
+fn is_near(v: &[u8]) -> bool {
+    v == [0, 1]
 }
 fn is_false(b: &bool) -> bool {
     !*b
