@@ -36,6 +36,7 @@ final class RustWorld {
     private var progress: Float = 0
     private var isReady = false
     private var failures = 0
+    private var timing = (frames: 0, renderMs: 0.0, intervalMs: 0.0)
     private let log = Logger(subsystem: "dev.houwert.zephyr", category: "RustWorld")
 
     /// Ready once the tiles round the camera are in, or after this long whatever has come.
@@ -121,7 +122,9 @@ final class RustWorld {
         let now = CACurrentMediaTime()
         let interval = lastFrame.map { Float((now - $0) * 1000) } ?? 0
         lastFrame = now
-        if ride_engine_render(engine, interval) == 0 {
+        let drawn = ride_engine_render(engine, interval)
+        logTiming(render: (CACurrentMediaTime() - now) * 1000, interval: Double(interval))
+        if drawn == 0 {
             failures = 0
         } else {
             failures += 1
@@ -140,6 +143,15 @@ final class RustWorld {
             isReady = true
             log.info("The world was ready in \(self.started.duration(to: .now), privacy: .public)")
         }
+    }
+
+    /// Every 600 frames, the mean time in the engine's render call and between frames, for measuring the world.
+    private func logTiming(render: Double, interval: Double) {
+        timing = (timing.frames + 1, timing.renderMs + render, timing.intervalMs + interval)
+        guard timing.frames == 600 else { return }
+        let (r, i) = (timing.renderMs / 600, timing.intervalMs / 600)
+        log.debug("Frames: \(r, format: .fixed(precision: 2), privacy: .public) ms in render, \(i, format: .fixed(precision: 2), privacy: .public) ms apart")
+        timing = (0, 0, 0)
     }
 
     /// A gallery still, drawn offscreen through the engine.
