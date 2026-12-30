@@ -198,6 +198,7 @@ impl Renderer {
             current: 0,
             previous: None,
             far_cascade: None,
+            overlay: None,
         }
     }
 }
