@@ -1,5 +1,6 @@
 // Send workouts and the intervals.icu calendar from the plan the backend holds, built here as the apps build them.
-import { plannedWorkout } from "@zephyr/engine";
+import { plannedWorkout, zwoFileName, zwoXML } from "@zephyr/engine";
+import type { RiderLock } from "../src/riderLock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { garminWorkoutBody } from "../src/providers/garmin";
 import { engineContext } from "../src/planning/state";
@@ -18,6 +19,8 @@ async function onboarded(svc: Service) {
   await svc.call("POST", "/api/onboarding", { token, body });
   return token;
 }
+
+const lock = (svc: Service) => (svc.env.RIDER_LOCK as unknown as { instances: Map<string, RiderLock> }).instances.get("user_1")!;
 
 async function connect(svc: Service, provider: string) {
   await putTokens(svc.env, provider, "user_1", {
@@ -139,5 +142,112 @@ describe("sending workouts from the plan", () => {
     const svc = makeService();
     const token = await onboarded(svc);
     expect((await svc.call("PUT", "/api/plan/calendar/intervals", { token, body: { on: true } })).status).toBe(404);
+  });
+
+  it("keeps the calendar toggle on the account, and puts the week on it again after any client's replan", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    await connect(svc, "intervals");
+    const { seen } = mockFetch({
+      [`POST ${ATHLETE}/events/bulk`]: (req) => jsonReply(JSON.parse(req.body).map((e: { external_id: string }, i: number) => ({ id: i, external_id: e.external_id })))(),
+      [`GET ${ATHLETE}/events`]: jsonReply([]),
+    });
+    await svc.call("PUT", "/api/plan/calendar/intervals", { token, body: { on: true } });
+    const state = (await svc.call("GET", "/api/delivery", { token })).json;
+    expect(state.destinations).toEqual([{ provider: "intervals", calendar: true, lastSentAt: null, lastCalendarAt: NOW.getTime() }]);
+    const week = await expectedWeek(svc, token);
+    seen.length = 0;
+    // A replan that changes nothing on the calendar sends nothing.
+    await svc.call("POST", "/api/checkins", { token, body: { date: "2027-01-08", answers: { feeling: 3 } } });
+    await lock(svc).idle();
+    expect(seen).toHaveLength(0);
+    const plan = (await svc.call("GET", "/api/plan", { token })).json;
+    const ride = week.find((w) => w.session.date > NOW.toISOString())!;
+    await svc.call("POST", "/api/plan/ops", { token, body: { opId: "skip-1", baseRevision: plan.revision, op: { kind: "skip", sessionId: ride.session.id } } });
+    await lock(svc).idle();
+    const events = JSON.parse(seen.find((s) => s.url.includes("/events/bulk?"))!.body);
+    expect(events.map((e: { external_id: string }) => e.external_id)).toEqual(week.filter((w) => w !== ride).map((w) => `zephyr:${w.session.id}`));
+  });
+
+  it("after a replan sends each connected destination only the rides it changed, unless auto-send is off", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    await connect(svc, "garmin");
+    let garminId = 0;
+    const { seen } = mockFetch({
+      [`POST ${GARMIN}`]: () => jsonReply({ workoutId: ++garminId })(),
+      "POST https://apis.garmin.com/training-api/schedule/": jsonReply({ scheduleId: 1 }),
+    });
+    await svc.call("POST", "/api/plan/send", { token, body: {} });
+    const sentWeek = seen.filter((s) => s.url === GARMIN).length;
+    expect(sentWeek).toBeGreaterThan(0);
+    expect((await svc.call("GET", "/api/delivery", { token })).json).toMatchObject({ autoSend: true, destinations: [{ provider: "garmin", lastSentAt: NOW.getTime() }] });
+    seen.length = 0;
+    const week = await expectedWeek(svc, token);
+    const ride = week.find((w) => w.session.date > NOW.toISOString())!;
+    let plan = (await svc.call("GET", "/api/plan", { token })).json;
+    await svc.call("POST", "/api/plan/ops", { token, body: { opId: "another-1", baseRevision: plan.revision, op: { kind: "anotherLikeThis", sessionId: ride.session.id } } });
+    await lock(svc).idle();
+    const resent = seen.filter((s) => s.url === GARMIN).map((s) => JSON.parse(s.body));
+    expect(resent).toHaveLength(1);
+    expect(resent[0]).toEqual(garminWorkoutBody((await expectedWeek(svc, token)).find((w) => w.session.id === ride.session.id)!.workout as never));
+
+    expect((await svc.call("PATCH", "/api/delivery", { token, body: { autoSend: false } })).json.autoSend).toBe(false);
+    seen.length = 0;
+    plan = (await svc.call("GET", "/api/plan", { token })).json;
+    await svc.call("POST", "/api/plan/ops", { token, body: { opId: "another-2", baseRevision: plan.revision, op: { kind: "anotherLikeThis", sessionId: ride.session.id } } });
+    await lock(svc).idle();
+    expect(seen).toHaveLength(0);
+  });
+
+  it("forgets a destination's toggle and what it was sent when it's disconnected", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    await connect(svc, "intervals");
+    mockFetch({
+      [`POST ${ATHLETE}/events/bulk`]: jsonReply([]),
+      [`GET ${ATHLETE}/events`]: jsonReply([]),
+      "DELETE https://intervals.icu": jsonReply({}),
+    });
+    await svc.call("PUT", "/api/plan/calendar/intervals", { token, body: { on: true } });
+    await svc.call("DELETE", "/api/providers/intervals", { token });
+    expect((await svc.call("GET", "/api/delivery", { token })).json.destinations).toEqual([]);
+  });
+
+  it("sends one workout of the library on its own, for today and indoors", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    await connect(svc, "garmin");
+    const { seen } = mockFetch({
+      [`POST ${GARMIN}`]: jsonReply({ workoutId: 5 }),
+      "POST https://apis.garmin.com/training-api/schedule/": jsonReply({ scheduleId: 1 }),
+    });
+    const ctx = engineContext("Europe/Amsterdam", NOW.getTime());
+    const template = ctx.lib.templates("threshold")[0]!;
+    const res = await svc.call("POST", "/api/plan/send", { token, body: { provider: "garmin", workoutId: template.id } });
+    expect(res.json.deliveries[0]).toMatchObject({ provider: "garmin", sent: 1 });
+    const session = { id: template.id, date: ctx.cal.startOfDay(ctx.now), kind: { ride: { templateID: template.id, variant: "indoor" } } };
+    const w = plannedWorkout(ctx, session as never, template, 250, "indoor");
+    expect(JSON.parse(seen[0].body)).toEqual(garminWorkoutBody({ ...w, steps: w.steps.map((s) => ({ ...s, cadence: s.cadence ?? null })) } as never));
+    expect((await svc.call("POST", "/api/plan/send", { token, body: { provider: "garmin", workoutId: "no-such-workout" } })).status).toBe(404);
+  });
+
+  it("writes the coming week's indoor rides as Zwift files, and one workout as a file, at the rider's FTP", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    const ctx = engineContext("Europe/Amsterdam", NOW.getTime());
+    const week = await expectedWeek(svc, token);
+    const indoor = week.filter((w) => w.session.kind.ride.variant === "indoor");
+    const { files } = (await svc.call("GET", "/api/plan/zwo", { token })).json;
+    expect(files).toEqual(indoor.map((w) => {
+      const template = ctx.lib.template(w.session.kind.ride.templateID)!;
+      return { name: zwoFileName(ctx, w.session, template), sessionId: w.session.id, xml: zwoXML(template, 250) };
+    }));
+    const one = (await svc.call("GET", `/api/plan/zwo?sessionId=${week[0].session.id}`, { token })).json.files;
+    expect(one.map((f: { sessionId: string }) => f.sessionId)).toEqual([week[0].session.id]);
+    const template = ctx.lib.templates("endurance")[0]!;
+    const file = (await svc.call("GET", `/api/workouts/${template.id}/zwo`, { token })).json;
+    expect(file).toEqual({ name: `Custom-${template.name.replace(/[^A-Za-z0-9]+/g, "-")}.zwo`, sessionId: null, xml: zwoXML(template, 250) });
+    expect((await svc.call("GET", "/api/workouts/nothing/zwo", { token })).status).toBe(404);
   });
 });

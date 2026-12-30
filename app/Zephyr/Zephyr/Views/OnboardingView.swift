@@ -1,8 +1,8 @@
 // Views/OnboardingView.swift
 // Zephyr
 //
-// After the first sign-in: the install's privacy choice (once), focus, time, equipment, the rider and Strava (with Health on
-// iPhone), then the plan is built.
+// After the first sign-in: the install's privacy choice (once), focus, time, equipment, where you ride, the rider and
+// Strava (with Health on iPhone), then the plan is built.
 // No event, no goal date.
 
 import SwiftUI
@@ -12,11 +12,12 @@ struct OnboardingView: View {
     @Environment(AppSession.self) private var app
     @State private var step = Step.welcome
     @State private var profile: AthleteProfile
+    @State private var area: TrainingArea?
     /// Asked once per install, so a second rider on the Mac skips it.
     private let asksConsent: Bool
 
     enum Step: Int, CaseIterable {
-        case welcome, privacy, focus, time, equipment, rider, connect, coach
+        case welcome, privacy, focus, time, equipment, area, rider, connect, coach
 
         /// The Mac ends on the optional Claude step; the iPhone has no assistant.
         static var order: [Step] {
@@ -89,6 +90,8 @@ struct OnboardingView: View {
             .pickerStyle(.inline)
             .card()
             Stepper("Strength sessions: \(profile.strengthPerWeek) per week", value: $profile.strengthPerWeek, in: 0...2).card()
+        case .area:
+            OnboardingAreaStep(area: $area)
         case .rider:
             title("A bit about you", "Weight gives W/kg. Leave FTP to Zephyr: it's estimated from your rides once they're imported.")
             Form { RiderFields(profile: $profile, estimatedFTP: app.training.ftp) }
@@ -127,7 +130,7 @@ struct OnboardingView: View {
             } else if step == steps.last {
                 Button("Build my plan") {
                     Haptics.play(.success)
-                    Task { await app.completeOnboarding(profile) }
+                    Task { await app.completeOnboarding(profile, area: area) }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(app.catalog.phase != .ready)
@@ -159,6 +162,10 @@ struct OnboardingView: View {
 
 #Preview("Onboarding, privacy choice") {
     OnboardingView(start: .privacy).environment(AppSession.preview(onboarded: false))
+}
+
+#Preview("Onboarding, where you ride step") {
+    OnboardingView(start: .area).environment(AppSession.preview(onboarded: false))
 }
 
 #Preview("Onboarding, connect step") {

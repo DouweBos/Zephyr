@@ -17,9 +17,10 @@ Onboarding, one step a page with a progress bar and Back / Continue:
 2. Focus: all-round, climbing, sprint, endurance, Get started, Get back into it; Get back into it adds "Time off the bike" (Under a month, 1 to 3 months, Over 3 months), which sets how low the comeback starts ([Periodization](../engine/periodization.md)). Settings' Training section shows the same picker under Focus for Get back into it.
 3. Time: hours a week and minutes available per weekday.
 4. Equipment: smart trainer, strength equipment, strength sessions per week.
-5. The rider: weight, optional sex, optional FTP, heart rates.
-6. Start from your real fitness (confirmed by Douwe, 2026-12-29): a Strava card ("Imports your rides and their power", Connect Strava; connected, how many rides came in and the FTP they give, with a check), and where Health exists (iPhone) a "Use Health in readiness" card with what it reads and that readings stay on the phone; a line that both are optional and can be connected later. Build my plan (iPhone).
-7. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
+5. Where you ride (observed): the training area weather swaps read, a town searched by name through the backend or Use my location, shown as "Around Utrecht" and kept to about 10 km; optional, and without it the forecast's place stands in on the Mac and iPhone.
+6. The rider: weight, optional sex, optional FTP, heart rates.
+7. Start from your real fitness (confirmed by Douwe, 2026-12-29): a Strava card ("Imports your rides and their power", Connect Strava; connected, how many rides came in and the FTP they give, with a check), and where Health exists (iPhone) a "Use Health in readiness" card with what it reads and that readings stay on the phone; a line that both are optional and can be connected later. Build my plan (iPhone).
+8. Mac: Ask Claude about your training, optional: Add Claude Account (or "Signed in as …" once added) and that one can be added later in Settings › Claude; Build my plan. See [Assistant](assistant.md). (observed)
 
 Started from a sample plan, the focus and hours start at that plan's.
 
@@ -74,6 +75,7 @@ Status: observed
 - [Mac] [iPhone] Given Trainer and sensors, when it opens, then the pairing card shows on its own page. preview `Trainer and sensors` (observed)
 - [Mac] [iPhone] Given Health, when the section shows, then the iPhone shows the switch, each marker's state and the explanation, and the Mac what the iPhone synced. preview `Health settings`, preview `Health settings, off`, test `HealthAppTests.swift#withoutHealthKitTheMacShowsWhatTheIPhoneSynced` (observed)
 - [Mac] [iPhone] Given each onboarding step, when it shows, then it has one question and Continue. preview `Onboarding`
+- [Mac] [iPhone] [Web] Given onboarding, when it reaches Where you ride, then a place found by name or the device's location becomes the training area, kept by the backend to about 11 km. test `OnboardingConnectTests.swift#whereYouRideIsAskedBeforeTheRiderAndKeptToAbout10Km`, test `onboarding.test.tsx#walks the steps from a sample plan's focus and hours, and builds the plan on the backend`, test `rideImport.test.ts#keeps onboarding's training area only to about 11 km`, preview `Onboarding, where you ride` (observed)
 - [Mac] [iPhone] Given Get back into it, when the focus is chosen in onboarding or Settings, then "Time off the bike" asks how long the break was, 1 to 3 months until answered. preview `Comeback break`, test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
 - [Mac] [iPhone] Given an install that hasn't chosen yet, when onboarding shows, then the privacy step follows Welcome and either choice moves on; once chosen, no rider sees it again. preview `Onboarding, privacy choice`, test `TelemetryAppTests.swift#notSharingIsTheDefaultAndOnboardingAsksOnce` (observed)
 - [Mac] Given onboarding on the Mac, when the rider step is done, then the optional Claude step follows and Build my plan works with or without an account. preview `Claude onboarding step` (observed)

@@ -11,12 +11,18 @@ extension TrainingStore {
 
     /// The first plan from the rider's answers; false when the backend couldn't be asked.
     @discardableResult
-    func completeOnboarding(_ answers: AthleteProfile, latitude: Double? = nil, longitude: Double? = nil) async -> Bool {
+    func completeOnboarding(_ answers: AthleteProfile, area: TrainingArea? = nil) async -> Bool {
         guard let fields = try? answers.jsonFields() else { return false }
         let answer = await replan { api in
-            try await api.onboard(fields, timeZone: Calendar.training.timeZone.identifier, latitude: latitude, longitude: longitude)
+            try await api.onboard(fields, timeZone: Calendar.training.timeZone.identifier, area: area)
         }
         return answer != nil && onboarded
+    }
+
+    /// Places by name for the training area; empty offline or when nothing matches.
+    func places(named query: String) async -> [PlaceMatch] {
+        guard let api, canAsk() else { return [] }
+        return (try? await api.places(named: query)) ?? []
     }
 
     /// A settings change: the backend re-plans the rest of this week and everything after it.
@@ -138,6 +144,18 @@ extension TrainingStore {
     /// A Worker-linked provider's rides since `after`, imported by the backend; how many it added, nil when it couldn't.
     func importRides(_ provider: ProviderID, after: Date) async -> Int? {
         await replan { try await $0.importRides(provider, after: after) }?.added
+    }
+
+    /// A ride file (.fit, .gpx, .tcx) read by the backend into the history, replanned from and sent on to the connected
+    /// providers that take rides; nil when it couldn't be asked or the file was refused (the notice says why).
+    func importRideFile(_ data: Data, fileName: String) async -> RideImportAnswer? {
+        var imported: RideImportAnswer?
+        await replan { api in
+            let answer = try await api.importRide(data, fileName: fileName)
+            imported = answer
+            return answer.replan
+        }
+        return imported
     }
 
     /// The rider's effort rating: a strength session's sets its load, a ride's calibrates RPE to TSS once there are 20.

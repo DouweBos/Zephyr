@@ -13,11 +13,9 @@ import {
   listProviders,
   providerActivities,
   providerConfig,
-  pushWorkouts,
-  syncCalendar,
   webhook,
 } from "./providers/routes";
-import { planCalendar, sendPlan } from "./providers/delivery";
+import { getDelivery, patchDelivery, planCalendar, planZwo, sendPlan, workoutZwo } from "./providers/delivery";
 import { searchPlaces } from "./planning/places";
 import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
@@ -71,6 +69,9 @@ export const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/api\/plan\/preview$/, handler: previewSwap, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/send$/, handler: sendPlan, auth: true },
   { method: "PUT", pattern: /^\/api\/plan\/calendar\/([a-z]+)$/, handler: planCalendar, auth: true },
+  { method: "GET", pattern: /^\/api\/plan\/zwo$/, handler: planZwo, auth: true },
+  { method: "GET", pattern: /^\/api\/delivery$/, handler: getDelivery, auth: true },
+  { method: "PATCH", pattern: /^\/api\/delivery$/, handler: patchDelivery, auth: true },
   { method: "GET", pattern: /^\/api\/places$/, handler: searchPlaces, auth: true },
   { method: "GET", pattern: /^\/api\/today$/, handler: getToday, auth: true },
   { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
@@ -86,6 +87,7 @@ export const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/api\/workouts\/import$/, handler: importWorkoutFile, auth: true },
   { method: "POST", pattern: /^\/api\/workouts\/preview$/, handler: previewDraft, auth: true },
   { method: "GET", pattern: /^\/api\/workouts$/, handler: listWorkouts, auth: true },
+  { method: "GET", pattern: /^\/api\/workouts\/([^/]+)\/zwo$/, handler: workoutZwo, auth: true },
   { method: "GET", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: getWorkout, auth: true },
   { method: "PUT", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: putWorkout, auth: true },
   { method: "DELETE", pattern: /^\/api\/workouts\/(custom-[^/]+)$/, handler: deleteWorkout, auth: true },
@@ -103,8 +105,6 @@ export const ROUTES: Route[] = [
   { method: "DELETE", pattern: /^\/api\/providers\/([a-z]+)$/, handler: disconnectProvider, auth: true },
   { method: "GET", pattern: /^\/api\/providers\/([a-z]+)\/activities$/, handler: providerActivities, auth: true },
   { method: "POST", pattern: /^\/api\/providers\/([a-z]+)\/import$/, handler: importProviderRides, auth: true },
-  { method: "POST", pattern: /^\/api\/providers\/([a-z]+)\/workouts$/, handler: pushWorkouts, auth: true },
-  { method: "PUT", pattern: /^\/api\/providers\/([a-z]+)\/calendar$/, handler: syncCalendar, auth: true },
   { method: "POST", pattern: /^\/api\/providers\/([a-z]+)\/backfill$/, handler: backfillRides, auth: true },
   { method: "POST", pattern: /^\/api\/push\/tokens$/, handler: registerToken, auth: true },
   { method: "DELETE", pattern: /^\/api\/push\/tokens\/([0-9a-fA-F]+)$/, handler: unregisterToken, auth: true },

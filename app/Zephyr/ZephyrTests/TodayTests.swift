@@ -55,6 +55,8 @@ struct TodayTests {
 
     @Test func importAddsNewRidesOnce() async {
         let app = AppSession.mock()
+        // Strava is connected on the backend, with today's ride waiting there.
+        await app.connections.refreshStatuses()
         let before = app.training.activities.count
         await app.connections.importActivities()
         let afterFirst = app.training.activities.count

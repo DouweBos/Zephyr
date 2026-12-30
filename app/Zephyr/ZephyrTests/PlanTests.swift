@@ -20,16 +20,13 @@ struct PlanTests {
     }
 
     @Test func sendWorkoutsReachesGarminWithTheComingWeek() async throws {
-        let app = AppSession.mock()
-        await app.handle(.sendWorkouts)
-        let garmin = try #require(app.connections.provider(.garmin) as? MockConnection)
-        #expect(!garmin.sent.isEmpty)
-        #expect(garmin.sent.allSatisfy { $0.date < ISO8601.day(Date.now.addingTimeInterval(8 * 86_400)) })
-    }
-
-    @Test func zwiftOnlyGetsIndoorRides() {
-        let app = AppSession.mock()
-        let rides = app.connections.upcomingRides(indoorOnly: true)
-        #expect(rides.allSatisfy { $0.0.kind.variant == .indoor })
+        let backend = await BackendApp().loaded()
+        await backend.app.handle(.sendWorkouts)
+        let sent = try #require(try backend.sent(to: .garmin).last)
+        let horizon = Date.now.addingTimeInterval(7 * 86_400)
+        let week = backend.app.training.plan.weeks.flatMap(\.sessions)
+            .filter { $0.kind.isRide && $0.status == .planned && $0.date < horizon && $0.date >= Calendar.training.startOfDay(for: .now) }
+        #expect(!sent.ids.isEmpty && Set(sent.ids).isSubset(of: Set(week.map(\.id))))
+        #expect((backend.app.toast ?? backend.connections.message)?.contains("to Garmin") == true)
     }
 }
