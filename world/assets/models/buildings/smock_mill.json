@@ -1,0 +1,5 @@
+{
+  "name": "Smock mill",
+  "replaces": "windmill-0",
+  "foundation": 0.6
+}
