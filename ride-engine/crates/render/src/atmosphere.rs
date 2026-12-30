@@ -28,6 +28,10 @@ const SUN_WARMTH: Vec3 = Vec3::new(1.0, 0.98, 0.88);
 const AERIAL: f32 = 0.35;
 const AIR_LENGTH: f32 = 160.0;
 const AIR_ANISOTROPY: f32 = 0.45;
+/// Clear air's haze per metre and thin air's density: light enough that a massif 15 km off keeps its greens and greys.
+const CLEAR_HAZE: f32 = 0.000_014;
+const CLEAR_AIR: f32 = 0.0012;
+const CLEAR_FOG_TINT: Vec3 = Vec3::new(0.8, 0.88, 1.0);
 /// Godot's shade is filled by SDFGI's bounce off the sunlit land as much as by the sky: the sky's share by day and by
 /// night, and the bounce's against the key light, matched on its shots' shade (grey by day, dim violet at dusk).
 const SKY_FILL_DAY: f32 = 1.2;
@@ -328,13 +332,14 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
         sky_sunward: ring[0],
         sky_ring: ring,
         sun_bearing: flat.z.atan2(flat.x),
-        haze_density: 0.000_04 + (0.0042 - 0.000_04) * air.fog + 0.0009 * a.rain,
+        haze_density: CLEAR_HAZE + (0.0042 - CLEAR_HAZE) * air.fog + 0.0009 * a.rain,
         haze_falloff: 0.0,
-        fog_color,
+        // Clear air hazes distant land toward a deeper blue than the milky horizon, so mountains keep colour.
+        fog_color: fog_color * Vec3::ONE.lerp(CLEAR_FOG_TINT, daylight * (1.0 - clouds) * (1.0 - air.fog)),
         aerial: AERIAL,
         sun_scatter: 0.25 * (1.0 - clouds),
         air_color: linear(air_tint.lerp(Vec3::new(0.8, 0.82, 0.86), clouds)),
-        air_density: (0.0016 + (0.01 - 0.0016) * air.fog) * (0.3 + 0.7 * daylight.max(air.fog)) + 0.002 * a.rain,
+        air_density: (CLEAR_AIR + (0.01 - CLEAR_AIR) * air.fog) * (0.3 + 0.7 * daylight.max(air.fog)) + 0.002 * a.rain,
         air_length: AIR_LENGTH,
         air_anisotropy: AIR_ANISOTROPY,
         exposure,
