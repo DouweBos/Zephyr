@@ -65,7 +65,8 @@ impl RoadHit {
 }
 
 pub struct WorldMap {
-    pub land: Arc<AeoliaLand>,
+    /// The design's ground, None for a world built from a baked level alone (spec/composites/island-level.md).
+    land: Option<Arc<AeoliaLand>>,
     pub junctions: Vec<Junction>,
     pub roads: Vec<Road>,
     pub islands: Vec<ClimbIsland>,
@@ -101,8 +102,26 @@ impl WorldMap {
         let (links, decks) = climb_island::roads(&islands, &junctions, local.len());
         let mut roads = local;
         roads.extend(links);
-        let segments = segments::place(&roads, &islands);
         let towns = Town::all(design);
+        Self::with_index(Some(land), junctions, roads, islands, decks, towns, fit)
+    }
+
+    /// A world from roads, junctions, climb islands and towns as a baked level holds them, with no design: its ground
+    /// comes from the level's files, and asking for the design's (`land`, `height`, `terrain`) is a bug.
+    pub fn from_parts(junctions: Vec<Junction>, roads: Vec<Road>, islands: Vec<ClimbIsland>, decks: HashMap<usize, BridgeKind>, towns: Vec<Town>) -> Self {
+        Self::with_index(None, junctions, roads, islands, decks, towns, RoadFit::new(&[]))
+    }
+
+    fn with_index(
+        land: Option<Arc<AeoliaLand>>,
+        junctions: Vec<Junction>,
+        roads: Vec<Road>,
+        islands: Vec<ClimbIsland>,
+        decks: HashMap<usize, BridgeKind>,
+        towns: Vec<Town>,
+        fit: RoadFit,
+    ) -> Self {
+        let segments = segments::place(&roads, &islands);
         let banks = RoadBanks::new(&junctions, &roads, &islands, &towns);
         let mut index: HashMap<i64, Vec<(usize, usize)>> = HashMap::new();
         for road in &roads {
@@ -116,6 +135,17 @@ impl WorldMap {
             }
         }
         Self { land, junctions, roads, islands, decks, segments, towns, fit, banks, index }
+    }
+
+    /// The design's ground. Panics in a world built from a baked level alone, where nothing may be generated from it.
+    #[track_caller]
+    pub fn land(&self) -> &AeoliaLand {
+        self.land.as_deref().expect("the design's ground was asked for, but this world was built from the baked level alone")
+    }
+
+    /// Whether the design's ground is there (not a world from a baked level alone).
+    pub fn has_design(&self) -> bool {
+        self.land.is_some()
     }
 
     pub fn junction(&self, id: &str) -> Option<&Junction> {
@@ -167,7 +197,7 @@ impl WorldMap {
             return raw;
         }
         let class = self.roads[road.road].road_class;
-        let (rise, cut_share) = self.banks.bank(&self.land, x, y, &road, class, raw, self.on_climb(x, y));
+        let (rise, cut_share) = self.banks.bank(self.land(), x, y, &road, class, raw, self.on_climb(x, y));
         let dz = (raw - road.elevation_m).abs();
         let (easy, steep) = (12.0 + dz * 1.6, 4.0 + dz * 1.8);
         let cut = if raw > road.elevation_m { cut_share } else { 0.0 };
@@ -180,12 +210,12 @@ impl WorldMap {
     /// How fully a point lies in a polder road's roadside ditch (0 to 1).
     pub fn roadside_ditch(&self, x: f64, y: f64) -> f64 {
         let Some(road) = self.nearest_road(x, y) else { return 0.0 };
-        self.banks.ditch(&self.land, x, y, &road, self.roads[road.road].road_class, self.on_climb(x, y))
+        self.banks.ditch(self.land(), x, y, &road, self.roads[road.road].road_class, self.on_climb(x, y))
     }
 
     /// The ground before any road is cut into it: Aeolia, or a climb island where one rises higher.
     pub fn terrain(&self, x: f64, y: f64) -> f64 {
-        let land = &self.land;
+        let land = self.land();
         let mut h = land.harbour_front(x, y, land.channels(x, y, self.fit.fit(x, y, land.ground(x, y))));
         for island in &self.islands {
             if let Some(ih) = island.height(x, y) {
@@ -199,12 +229,12 @@ impl WorldMap {
 
     /// The climb island a point is on, if any.
     pub fn island(&self, x: f64, y: f64) -> Option<&ClimbIsland> {
-        self.islands.iter().find(|i| i.contains(x, y) && i.height(x, y).unwrap_or(-1.0) > self.land.height(x, y))
+        self.islands.iter().find(|i| i.contains(x, y) && i.height(x, y).unwrap_or(-1.0) > self.land().height(x, y))
     }
 
     /// `h` dug to the basin's depth where a harbour's water reaches: seaward of its streets, past their quay.
     pub fn harbour_basin(&self, x: f64, y: f64, h: f64) -> f64 {
-        let land = &self.land;
+        let land = self.land();
         let r = BASIN_RADIUS_M;
         let near = land.harbours.iter().map(|t| smoothstep(r, r - 60.0, (t.x - x).hypot(t.y - y))).reduce(smax).unwrap_or(0.0);
         if !(near > 0.0 && h < 7.0) {

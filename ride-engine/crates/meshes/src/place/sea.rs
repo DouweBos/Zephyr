@@ -86,7 +86,7 @@ pub fn hash(parts: &[i64]) -> f64 {
 /// Open water `clear` metres from any land, Aeolia's or a climb island's, and `DEEP_M` deep.
 pub fn open(w: &World, x: f64, y: f64, clear: f64) -> bool {
     let map = &w.map;
-    if map.land.inland(x, y) > -clear {
+    if map.land().inland(x, y) > -clear {
         return false;
     }
     let near_island = map.islands.iter().any(|i| {
@@ -235,7 +235,7 @@ pub fn nearest_open(w: &World, from: (f64, f64), clear: f64, reach: f64) -> Opti
 /// The first point from the berth, along the grid's open water, a good 150 m from any land and 600 m out.
 fn offing(w: &World, berth: (f64, f64)) -> Option<(f64, f64)> {
     let (_, came) = search(&Water { w, clear: TRUNK_CLEAR_M, avoid: &[] }, berth, 6000.0, |_| 0.0, |p| {
-        (p.0 - berth.0).hypot(p.1 - berth.1) > 600.0 && w.map.land.inland(p.0, p.1) < -150.0
+        (p.0 - berth.0).hypot(p.1 - berth.1) > 600.0 && w.map.land().inland(p.0, p.1) < -150.0
     })?;
     Some(came)
 }
@@ -404,7 +404,7 @@ fn flanks(w: &World, berth: (f64, f64), town: (f64, f64)) -> Option<[(f64, f64);
 
 /// Firm ground for a light: well inside the coast and above the water, not a dredged basin.
 fn dry(w: &World, q: (f64, f64)) -> bool {
-    w.map.land.inland(q.0, q.1) > 6.0 && w.map.height(q.0, q.1) > 0.8
+    w.map.land().inland(q.0, q.1) > 6.0 && w.map.height(q.0, q.1) > 0.8
 }
 
 /// The harbour's mouth: the last place along the trunk with shore within `reach` on both sides, and those shores.

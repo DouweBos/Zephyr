@@ -41,7 +41,7 @@ fn segments_towns_landmarks() {
         d.num("segment gain", M, s.gain_m, f(&t["gainM"]), at);
         d.num("segment grade", M, s.average_grade, f(&t["averageGrade"]), at);
     }
-    let towns: Vec<(String, String)> = Town::all(&map.land.design).iter().map(|t| (t.junction.clone(), t.kind.name().into())).collect();
+    let towns: Vec<(String, String)> = Town::all(&map.land().design).iter().map(|t| (t.junction.clone(), t.kind.name().into())).collect();
     let theirs: Vec<(String, String)> = g["towns"].as_array().unwrap().iter()
         .map(|t| (t["junction"].as_str().unwrap().into(), t["kind"].as_str().unwrap().into())).collect();
     d.eq("towns", towns, theirs, String::new);

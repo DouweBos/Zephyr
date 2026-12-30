@@ -22,5 +22,6 @@ image.workspace = true
 env_logger.workspace = true
 assets.workspace = true
 meshes = { path = "../meshes" }
+level = { path = "../level" }
 world = { path = "../world" }
 rayon = "1"

@@ -129,7 +129,7 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
         return None;
     }
     let h = w.map.terrain(x, y);
-    let land = &w.map.land;
+    let land = w.map.land();
     if !(h > 3.5)
         || crate::place::region::region_claims(w, x, y, h)
         || !(roll < 0.004 || land.lake_distance(x, y, 200.0) >= crate::land_cover::SHORE_M)

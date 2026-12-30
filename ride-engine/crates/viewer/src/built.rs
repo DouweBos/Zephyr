@@ -8,8 +8,13 @@ use std::path::Path;
 use std::time::Instant;
 
 /// Aeolia from its design file, with the climbs from the `Climbs` folder beside its own, drawn from the baked level
-/// in `ZEPHYR_ISLAND_LEVEL` where it holds a tile, as a ride on the Mac draws it.
+/// in `ZEPHYR_ISLAND_LEVEL` where it holds a tile; or, given a baked level's folder, from the level alone with no
+/// design, as a ride on the Mac draws it (the climbs from the repository round it).
 pub fn world(design: &Path) -> Result<World, String> {
+    if level::LevelDir::exists(design) {
+        let climbs_dir = design.join("../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources/Climbs");
+        return World::from_level(meshes::baked::Baked::open(design)?, &climb_files(&climbs_dir)?, &[]);
+    }
     let w = design_world(design)?;
     match std::env::var("ZEPHYR_ISLAND_LEVEL") {
         Ok(dir) => Ok(w.with_level(meshes::baked::Baked::open(Path::new(&dir))?)),
@@ -20,13 +25,14 @@ pub fn world(design: &Path) -> Result<World, String> {
 fn design_world(design: &Path) -> Result<World, String> {
     let text = std::fs::read_to_string(design).map_err(|e| format!("{}: {e}", design.display()))?;
     let climbs_dir = design.parent().and_then(Path::parent).map(|p| p.join("Climbs")).ok_or("no Climbs folder")?;
-    let mut names: Vec<_> = std::fs::read_dir(&climbs_dir)
-        .map_err(|e| format!("{}: {e}", climbs_dir.display()))?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .collect();
+    World::from_design(&text, &climb_files(&climbs_dir)?)
+}
+
+fn climb_files(dir: &Path) -> Result<Vec<Vec<u8>>, String> {
+    let mut names: Vec<_> =
+        std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.filter_map(|e| e.ok().map(|e| e.path())).collect();
     names.sort();
-    let climbs = names.iter().map(std::fs::read).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
-    World::from_design(&text, &climbs)
+    names.iter().map(std::fs::read).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
 /// Where the rider is `km` along route `id`: map x, y, elevation and heading.

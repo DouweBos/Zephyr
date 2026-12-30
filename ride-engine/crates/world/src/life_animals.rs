@@ -32,7 +32,7 @@ pub fn animals(min_x: f64, min_y: f64, size: f64, map: &WorldMap) -> Vec<LifeSpo
 fn grazing(x: f64, y: f64, map: &WorldMap) -> bool {
     map.nearest_road(x, y).map(|h| h.distance_m).unwrap_or(999.0) > ANIMAL_ROAD_M
         && map.island(x, y).is_none()
-        && map.land.water_level(x, y).is_none()
+        && map.land().water_level(x, y).is_none()
         && map.terrain(x, y) > 1.0
 }
 
@@ -73,7 +73,7 @@ pub fn herds(min_x: f64, min_y: f64, size: f64, map: &WorldMap) -> Vec<LifeSpot>
             let (near, far) = (cz as f64 * PARCEL.1 + PARCEL_MARGIN_M, (cz + 1) as f64 * PARCEL.1 - PARCEL_MARGIN_M);
             let centre_x = rng.closed(left + 8.0, right - 8.0);
             let centre_z = rng.closed(near + 20.0, far - 20.0);
-            if !(map.land.biome(Biome::Polder, centre_x, -centre_z) > 0.6) {
+            if !(map.land().biome(Biome::Polder, centre_x, -centre_z) > 0.6) {
                 continue;
             }
             let roll = rng.range(0.0, 1.0);
@@ -114,7 +114,7 @@ pub fn flocks(min_x: f64, min_y: f64, size: f64, map: &WorldMap) -> Vec<LifeSpot
             }
             let cx = (i as f64 + rng.closed(0.2, 0.8)) * FLOCK_CELL_M;
             let cy = (j as f64 + rng.closed(0.2, 0.8)) * FLOCK_CELL_M;
-            let land = &map.land;
+            let land = map.land();
             let open = land.biome(Biome::Meadow, cx, cy) + land.biome(Biome::Heath, cx, cy) + land.biome(Biome::Dunes, cx, cy);
             if !(open > 0.6 && land.forest(cx, cy, map.terrain(cx, cy)) < 0.25) {
                 continue;

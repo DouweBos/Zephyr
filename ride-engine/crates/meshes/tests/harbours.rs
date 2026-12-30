@@ -23,7 +23,7 @@ fn every_harbour_has_moored_boats_props_and_lights() {
         let mut placed = 0;
         for (x, y) in lights {
             placed += scattered(key0(x, y)).instances.iter().filter(|i| i.kind == K::HarbourLight).count();
-            assert!(w.map.land.inland(x, y) > 0.0, "{}'s light stands on land", h.name);
+            assert!(w.map.land().inland(x, y) > 0.0, "{}'s light stands on land", h.name);
         }
         assert!(placed >= 2, "{} has its two lights", h.name);
     }
@@ -164,7 +164,7 @@ fn birds_haunt_harbours_cliffs_fields_and_lakes() {
                     *kinds.entry(i.variant).or_insert(0) += 1;
                     if i.variant == Haunt::Ducks as u8 || i.variant == Haunt::Swans as u8 {
                         let (x, y) = at(i);
-                        let lake = w.map.land.lakes.iter().find(|l| l.shape.signed_distance(x, y).0 > 0.0);
+                        let lake = w.map.land().lakes.iter().find(|l| l.shape.signed_distance(x, y).0 > 0.0);
                         assert!(lake.is_some_and(|l| l.shape.signed_distance(x, y).0 >= 30.0), "waterfowl inside the shore");
                     }
                 }

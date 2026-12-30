@@ -95,6 +95,65 @@ pub struct Lake {
     pub level: f64,
 }
 
+/// The rivers, canals and lakes on their own, as a baked level keeps them: where water stands and how high.
+#[derive(Clone, Debug, Default)]
+pub struct Waters {
+    pub waters: Vec<Water>,
+    pub lakes: Vec<Lake>,
+}
+
+impl Waters {
+    /// From the design's rivers and lakes (kilometres).
+    pub fn new(rivers: &[crate::design::River], lakes: &[crate::design::Lake]) -> Self {
+        let waters = rivers
+            .iter()
+            .map(|r| Water {
+                name: r.name.clone(),
+                line: km_line(&r.line),
+                levels: r.line.iter().map(|q| q[2]).collect(),
+                widths: r.line.iter().map(|q| q[3]).collect(),
+                canal: r.canal,
+                valley: if r.valley.len() == 2 { Some((r.valley[0], r.valley[1])) } else { None },
+            })
+            .collect();
+        let lakes = lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level }).collect();
+        Self { waters, lakes }
+    }
+
+    pub fn water_level(&self, x: f64, y: f64) -> Option<f64> {
+        water_level(&self.waters, &self.lakes, x, y)
+    }
+
+    pub fn lake_distance(&self, x: f64, y: f64, beyond: f64) -> f64 {
+        lake_distance(&self.lakes, x, y, beyond)
+    }
+}
+
+/// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
+pub fn lake_distance(lakes: &[Lake], x: f64, y: f64, beyond: f64) -> f64 {
+    lakes.iter().map(|l| -l.shape.distance(x, y, beyond)).reduce(smin).unwrap_or(beyond)
+}
+
+/// The water's surface where a river, canal or lake lies, metres; None on dry land and at sea.
+pub fn water_level(waters: &[Water], lakes: &[Lake], x: f64, y: f64) -> Option<f64> {
+    for lake in lakes {
+        if lake.shape.distance(x, y, 60.0) > -40.0 {
+            return Some(lake.level);
+        }
+    }
+    for water in waters {
+        if water.line.is_far(x, y, 40.0) {
+            continue;
+        }
+        let (d, segment, t) = water.line.nearest(x, y);
+        let width = water.width(segment, t);
+        if width > 0.0 && d < width / 2.0 + 6.0 {
+            return Some(water.level(segment, t));
+        }
+    }
+    None
+}
+
 pub struct AeoliaLand {
     pub design: AeoliaDesign,
     pub coast: Coast,
@@ -130,19 +189,7 @@ impl AeoliaLand {
             .iter()
             .map(|r| Ridge { line: km_line(&r.line), crests: r.line.iter().map(|q| q[2]).collect(), slope: r.slope })
             .collect();
-        let waters: Vec<Water> = design
-            .rivers
-            .iter()
-            .map(|r| Water {
-                name: r.name.clone(),
-                line: km_line(&r.line),
-                levels: r.line.iter().map(|q| q[2]).collect(),
-                widths: r.line.iter().map(|q| q[3]).collect(),
-                canal: r.canal,
-                valley: if r.valley.len() == 2 { Some((r.valley[0], r.valley[1])) } else { None },
-            })
-            .collect();
-        let lakes = design.lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level }).collect();
+        let Waters { waters, lakes } = Waters::new(&design.rivers, &design.lakes);
         let clearings = design.clearings.iter().map(|c| (c[0] * 1000.0, c[1] * 1000.0, c[2] * 1000.0)).collect();
         let harbour_ids: Vec<&String> = design.towns.iter().filter(|t| t.len() > 1 && t[1] == "harbour").map(|t| &t[0]).collect();
         let harbours = design.junctions.iter().filter(|j| harbour_ids.contains(&&j.id)).map(|j| p(j.x * 1000.0, j.y * 1000.0)).collect();
@@ -241,27 +288,12 @@ impl AeoliaLand {
 
     /// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
     pub fn lake_distance(&self, x: f64, y: f64, beyond: f64) -> f64 {
-        self.lakes.iter().map(|l| -l.shape.distance(x, y, beyond)).reduce(smin).unwrap_or(beyond)
+        lake_distance(&self.lakes, x, y, beyond)
     }
 
     /// The water's surface where a river, canal or lake lies, metres; None on dry land and at sea.
     pub fn water_level(&self, x: f64, y: f64) -> Option<f64> {
-        for lake in &self.lakes {
-            if lake.shape.distance(x, y, 60.0) > -40.0 {
-                return Some(lake.level);
-            }
-        }
-        for water in &self.waters {
-            if water.line.is_far(x, y, 40.0) {
-                continue;
-            }
-            let (d, segment, t) = water.line.nearest(x, y);
-            let width = water.width(segment, t);
-            if width > 0.0 && d < width / 2.0 + 6.0 {
-                return Some(water.level(segment, t));
-            }
-        }
-        None
+        water_level(&self.waters, &self.lakes, x, y)
     }
 
     /// How much of a biome a point is; they sum to 1.

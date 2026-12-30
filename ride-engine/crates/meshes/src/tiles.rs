@@ -133,6 +133,9 @@ impl TileKey {
 /// Every 4 km tile with land in it, Aeolia's and the climb islands'.
 pub fn far_tiles(w: &World) -> std::sync::Arc<Vec<TileKey>> {
     w.memo("far_tiles", |w| {
+        if let (false, Some(l)) = (w.map.has_design(), w.level.as_ref()) {
+            return l.manifest.far.iter().map(|&[x, y]| TileKey::new(3, x, y)).collect();
+        }
         let map = &w.map;
         let f = |v: f64| (v / 4096.0).floor() as i64;
         let e = world::land::EXTENT;

@@ -4,6 +4,7 @@
 
 pub mod bake;
 pub mod encode;
+pub mod features;
 
 use crate::scenery::{SceneryInstance, TileScenery};
 use crate::tiles::TileKey;
@@ -12,6 +13,7 @@ use level::{CoverTile, InstanceTile, LevelStore, Manifest, TerrainTile, TileClas
 use crate::clutter::DesignGround;
 use crate::World;
 use std::cell::{OnceCell, RefCell};
+use std::sync::OnceLock;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -74,6 +76,10 @@ pub struct Baked {
     store: Box<dyn LevelStore>,
     ground: Mutex<Cache<Option<Ground>>>,
     placed: Mutex<Cache<Placed>>,
+    ditches: Mutex<Cache<Option<level::DitchTile>>>,
+    places: OnceLock<Option<level::PlacesFile>>,
+    waters: OnceLock<Option<world::land::Waters>>,
+    land_cover: OnceLock<Option<Arc<crate::land_cover::Picture>>>,
 }
 
 /// What the level says of one ground point: its height before far tiles sink beside roads, the far ground's
@@ -132,6 +138,7 @@ impl TileGround {
             }
         }
     }
+
 }
 
 fn span(min: f64, size: f64) -> std::ops::RangeInclusive<i64> {
@@ -146,7 +153,16 @@ impl Baked {
     }
 
     pub fn with_manifest(manifest: Manifest, store: Box<dyn LevelStore>) -> Self {
-        Self { manifest, store, ground: Mutex::new(Cache::new(KEEP_GROUND)), placed: Mutex::new(Cache::new(KEEP_INSTANCES)) }
+        Self {
+            manifest,
+            store,
+            ground: Mutex::new(Cache::new(KEEP_GROUND)),
+            placed: Mutex::new(Cache::new(KEEP_INSTANCES)),
+            ditches: Mutex::new(Cache::new(KEEP_GROUND)),
+            places: OnceLock::new(),
+            waters: OnceLock::new(),
+            land_cover: OnceLock::new(),
+        }
     }
 
     /// A level in a folder.
@@ -170,6 +186,10 @@ impl Baked {
                     out.push(cover_path(x, y));
                 }
             }
+        }
+        if key.level == 0 && self.manifest.files.ditches.is_some() && self.covers(key) {
+            let (x, y) = level::tile_of(key.min_x(), key.min_y());
+            out.push(level::dir::ditches_path(x, y));
         }
         if self.covers(key) {
             for y in span(key.min_y() - TILE_M, key.size() + 2.0 * TILE_M) {
@@ -309,6 +329,11 @@ impl Baked {
             .collect()
     }
 
+    /// `roads.json` as written.
+    pub fn roads_file(&self) -> Option<level::RoadsFile> {
+        self.json("roads.json", level::RoadsFile::parse)
+    }
+
     /// The junctions whose piece type the author named, from `roads.json`'s `pieces.junctions`.
     pub fn junction_kinds(&self) -> HashMap<String, crate::pieces::JunctionKind> {
         let Some(bytes) = self.store.read("roads.json") else { return HashMap::new() };
@@ -332,6 +357,59 @@ impl Baked {
     pub fn forget(&self, x: i64, y: i64) {
         self.ground.lock().unwrap().forget((x, y));
         self.placed.lock().unwrap().forget((x, y));
+        self.ditches.lock().unwrap().forget((x, y));
+    }
+
+    fn json<T>(&self, path: &str, parse: impl FnOnce(&str) -> Result<T, String>) -> Option<T> {
+        self.store.read(path).and_then(|b| parse(&String::from_utf8_lossy(&b)).ok())
+    }
+
+    /// The towns, landmarks, climb islands' bridges and glaciers (`places.json`); None in a level baked before them.
+    pub fn places(&self) -> Option<&level::PlacesFile> {
+        self.places.get_or_init(|| self.manifest.files.places.as_ref().and_then(|p| self.json(p, level::PlacesFile::parse))).as_ref()
+    }
+
+    /// The rivers, canals and lakes (`water.json`).
+    pub fn waters(&self) -> Option<&world::land::Waters> {
+        self.waters
+            .get_or_init(|| {
+                let file = self.manifest.files.water.as_ref().and_then(|p| self.json(p, level::WaterFile::parse))?;
+                Some(world::land::Waters::new(&features::rivers(&file), &features::lakes(&file)))
+            })
+            .as_ref()
+    }
+
+    /// The land cover picture (`land_cover.bin`).
+    pub fn land_cover(&self) -> Option<Arc<crate::land_cover::Picture>> {
+        self.land_cover
+            .get_or_init(|| {
+                let bytes = self.store.read(self.manifest.files.land_cover.as_ref()?)?;
+                let l = level::LandCover::decode(&bytes).ok()?;
+                Some(Arc::new(crate::land_cover::Picture {
+                    min_x: l.min_x,
+                    min_y: l.min_y,
+                    step: l.step,
+                    width: l.width,
+                    height: l.height,
+                    texels: l.texels,
+                    shore: l.shore,
+                }))
+            })
+            .clone()
+    }
+
+    /// A near tile's ditch water as baked; None where the level doesn't cover the tile or keeps no ditches.
+    pub fn ditches(&self, key: TileKey) -> Option<level::NearDitches> {
+        if key.level != 0 || self.manifest.files.ditches.is_none() || !self.covers(key) {
+            return None;
+        }
+        let (x, y) = level::tile_of(key.min_x(), key.min_y());
+        let tile = self.ditches.lock().unwrap().get_or((x, y), || {
+            self.store.read(&level::dir::ditches_path(x, y)).filter(|b| !b.is_empty()).and_then(|b| level::DitchTile::decode(&b).ok())
+        });
+        let per = level::ditches::NEAR as i64;
+        let (i, j) = (key.x - x * per, key.y - y * per);
+        Some(tile.as_ref().as_ref().map(|t| t.near[(j * per + i) as usize].clone()).unwrap_or_default())
     }
 }
 

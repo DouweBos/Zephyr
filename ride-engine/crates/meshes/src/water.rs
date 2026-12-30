@@ -24,7 +24,7 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
     let levels: Vec<Option<f64>> = (0..n * n)
         .map(|k| {
             let (x, y) = at(k);
-            w.map.land.water_level(x, y).filter(|&l| l > SEA_LEVEL + 0.3)
+            w.water_level(x, y).filter(|&l| l > SEA_LEVEL + 0.3)
         })
         .collect();
     if levels.iter().all(|l| l.is_none()) {
@@ -52,26 +52,68 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
     mesh
 }
 
-/// The polder's ditches as water on near tiles: lines every 70 m east and 210 m north, where the ground is polder and
-/// clear of the road; then the ditches along polder roads.
-pub fn ditches(key: TileKey, w: &World) -> WorldMesh {
-    let mut mesh = WorldMesh::default();
-    if key.level != 0 {
-        return mesh;
-    }
-    let map = &w.map;
+/// The ditch grid's strips over a near tile, in the order they're laid: its ends and the half-width across it. Lines
+/// every 70 m east and 210 m north, in 4 m pieces.
+fn grid_strips(key: TileKey) -> Vec<((f64, f64), (f64, f64), (f64, f64))> {
     let (half, piece) = (1.7, 4.0);
+    let (min_x, min_y, size) = (key.min_x(), key.min_y(), key.size());
+    let mut out = vec![];
+    for x in stride_to((min_x / 70.0).ceil() * 70.0, min_x + size, 70.0) {
+        for y in stride_to(min_y, min_y + size, piece) {
+            out.push(((x, y), (x, y + piece), (half, 0.0)));
+        }
+    }
+    for y in stride_to((min_y / 210.0).ceil() * 210.0, min_y + size, 210.0) {
+        for x in stride_to(min_x, min_x + size, piece) {
+            out.push(((x, y), (x + piece, y), (0.0, half)));
+        }
+    }
+    out
+}
+
+/// The polder's ditches as water on near tiles: lines every 70 m east and 210 m north, where the ground is polder and
+/// clear of the road; then the ditches along polder roads. A world from a baked level lays what the level holds.
+pub fn ditches(key: TileKey, w: &World) -> WorldMesh {
+    if key.level != 0 {
+        return WorldMesh::default();
+    }
+    match (w.map.has_design(), w.level.as_ref()) {
+        (false, Some(level)) => lay_ditches(key, &level.ditches(key).unwrap_or_default()),
+        _ => lay_ditches(key, &ditch_water(key, w)),
+    }
+}
+
+/// What the generator lays in a near tile's ditches, as a baked level keeps it.
+pub fn ditch_water(key: TileKey, w: &World) -> level::NearDitches {
+    let map = &w.map;
     let wet = |x: f64, y: f64| {
-        map.land.biome(Biome::Polder, x, y) >= 0.55
+        map.land().biome(Biome::Polder, x, y) >= 0.55
             && map.nearest_road(x, y).map_or(999.0, |r| r.roadside_m()) > 13.0
-            && map.land.water_level(x, y).is_none()
+            && map.land().water_level(x, y).is_none()
             && map.island(x, y).is_none()
     };
-    let strip = |mesh: &mut WorldMesh, a: (f64, f64), b: (f64, f64), across: (f64, f64)| {
-        if !wet((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0) {
-            return;
+    let mut out = level::NearDitches::default();
+    for (a, b, _) in grid_strips(key) {
+        let on = wet((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        out.wet.push(on);
+        if on {
+            out.heights.push([(map.height(a.0, a.1) + 0.05) as f32, (map.height(b.0, b.1) + 0.05) as f32]);
         }
-        let (ha, hb) = (map.height(a.0, a.1) + 0.05, map.height(b.0, b.1) + 0.05);
+    }
+    out.roadside = roadside_ditches(key, w);
+    out
+}
+
+/// A near tile's ditch water as a mesh: the grid's wet strips, then the roadside strips.
+pub fn lay_ditches(key: TileKey, d: &level::NearDitches) -> WorldMesh {
+    let mut mesh = WorldMesh::default();
+    let mut heights = d.heights.iter();
+    for ((a, b, across), &wet) in grid_strips(key).into_iter().zip(&d.wet) {
+        if !wet {
+            continue;
+        }
+        let Some(&[ha, hb]) = heights.next() else { break };
+        let (ha, hb) = (ha as f64, hb as f64);
         let ids: Vec<u32> = [
             world(a.0 - across.0, a.1 - across.1, ha),
             world(b.0 - across.0, b.1 - across.1, hb),
@@ -89,19 +131,17 @@ pub fn ditches(key: TileKey, w: &World) -> WorldMesh {
             mesh.triangle(ids[0], ids[1], ids[2]);
             mesh.triangle(ids[0], ids[2], ids[3]);
         }
-    };
-    let (min_x, min_y, size) = (key.min_x(), key.min_y(), key.size());
-    for x in stride_to((min_x / 70.0).ceil() * 70.0, min_x + size, 70.0) {
-        for y in stride_to(min_y, min_y + size, piece) {
-            strip(&mut mesh, (x, y), (x, y + piece), (half, 0.0));
+    }
+    for (corners, flip) in &d.roadside {
+        let ids: Vec<u32> = corners.iter().map(|p| mesh.vertex0(v3(p[0], p[1], p[2]), UP)).collect();
+        if *flip {
+            mesh.triangle(ids[0], ids[2], ids[1]);
+            mesh.triangle(ids[0], ids[3], ids[2]);
+        } else {
+            mesh.triangle(ids[0], ids[1], ids[2]);
+            mesh.triangle(ids[0], ids[2], ids[3]);
         }
     }
-    for y in stride_to((min_y / 210.0).ceil() * 210.0, min_y + size, 210.0) {
-        for x in stride_to(min_x, min_x + size, piece) {
-            strip(&mut mesh, (x, y), (x + piece, y), (0.0, half));
-        }
-    }
-    roadside_ditches(key, w, &mut mesh);
     mesh
 }
 
@@ -115,9 +155,11 @@ pub const DITCH_CLEAR_M: f64 = 0.04;
 /// Pieces along each 10 m road sample, so the water follows the 2 m ground rather than chords over it.
 const DITCH_PIECES: usize = 5;
 
-/// The water in the ditches along polder roads: a strip over each ditch's bed, either side, in 2 m pieces. The 2 m
+/// The water in the ditches along polder roads: a strip over each ditch's bed, either side, in 2 m pieces, as four
+/// corners and whether its triangles wind the other way. The 2 m
 /// ground lattice can't hold the 1.2 m bed, so the water stands over the ground as drawn, not the design's bed.
-pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
+pub fn roadside_ditches(key: TileKey, w: &World) -> Vec<([[f32; 3]; 4], bool)> {
+    let mut strips = vec![];
     #[derive(Clone, Copy)]
     struct Bed {
         x: f64,
@@ -172,29 +214,22 @@ pub fn roadside_ditches(key: TileKey, w: &World, mesh: &mut WorldMesh) {
                         let (Some(prev), Some(next)) = (std::mem::replace(&mut prev, next), next) else {
                             continue;
                         };
-                        let ids: Vec<u32> = [
+                        let corners = [
                             world(prev.0 - prev.2 * prev.5, prev.1 - prev.3 * prev.5, prev.4),
                             world(next.0 - next.2 * next.5, next.1 - next.3 * next.5, next.4),
                             world(next.0 + next.2 * next.6, next.1 + next.3 * next.6, next.4),
                             world(prev.0 + prev.2 * prev.6, prev.1 + prev.3 * prev.6, prev.4),
                         ]
-                        .iter()
-                        .map(|&p| mesh.vertex0(p, UP))
-                        .collect();
+                        .map(|p| [p.x, p.y, p.z]);
                         // Facing up whichever way round the strip runs.
-                        if (next.0 - prev.0) * prev.3 - (next.1 - prev.1) * prev.2 < 0.0 {
-                            mesh.triangle(ids[0], ids[2], ids[1]);
-                            mesh.triangle(ids[0], ids[3], ids[2]);
-                        } else {
-                            mesh.triangle(ids[0], ids[1], ids[2]);
-                            mesh.triangle(ids[0], ids[2], ids[3]);
-                        }
+                        strips.push((corners, (next.0 - prev.0) * prev.3 - (next.1 - prev.1) * prev.2 < 0.0));
                     }
                 }
                 last = if inside { Some(here) } else { None };
             }
         }
     }
+    strips
 }
 
 /// The water's height over a ditch's middle and how far it reaches toward the road and away, or None where the ground

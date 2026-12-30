@@ -251,7 +251,7 @@ pub fn sail_spots(w: &World, lanes: &[Lane], cx: i64, cy: i64) -> Option<(f64, f
     let heading = hash(&[cx, cy, 24]) * 2.0 * PI as f64;
     let (ox, oy) = world::life::sailing_centre(x, y, heading);
     let ok = world::life::open_water(ox, oy, &w.map)
-        && w.map.land.inland(ox, oy) < -(world::life::SAILING_RADIUS_M + 60.0)
+        && w.map.land().inland(ox, oy) < -(world::life::SAILING_RADIUS_M + 60.0)
         && off_lanes(lanes, ox, oy, world::life::SAILING_RADIUS_M + 60.0);
     ok.then_some((x, y, heading))
 }
@@ -278,7 +278,7 @@ fn haunt(out: &mut TileScenery, kind: Haunt, x: f64, y: f64, h: f64, radius: f32
 /// The haunts in a near tile, each found by where it is so any tile finds the same ones.
 pub fn haunts(key: TileKey, w: &World, out: &mut TileScenery) {
     let map = &w.map;
-    let land = &map.land;
+    let land = map.land();
     let (tx, ty) = (key.x, key.y);
     for h in &sea(w).harbours {
         let (x, y) = ((h.town.0 + h.berth.0) / 2.0, (h.town.1 + h.berth.1) / 2.0);
@@ -337,7 +337,7 @@ pub fn haunts(key: TileKey, w: &World, out: &mut TileScenery) {
 /// Ducks and swans on the lakes, well inside the shore on a 60 m grid.
 fn lake_birds(key: TileKey, w: &World, out: &mut TileScenery) {
     let step = 60.0;
-    for lake in &w.map.land.lakes {
+    for lake in &w.map.land().lakes {
         let shape = &lake.shape;
         if shape.max_x < key.min_x() || shape.min_x > key.min_x() + key.size() || shape.max_y < key.min_y() || shape.min_y > key.min_y() + key.size() {
             continue;

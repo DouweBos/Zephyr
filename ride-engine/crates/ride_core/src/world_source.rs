@@ -1,6 +1,7 @@
-//! Where a ride's world comes from: Aeolia's design, the classic climbs' files and the rider's imported islands,
-//! built once per process into the `meshes::World` every engine's stream builds its tiles from. With a baked level,
-//! its tiles' ground and placements come from the level's files (spec/composites/island-level.md).
+//! Where a ride's world comes from: Aeolia's baked level or its design, the classic climbs' files and the rider's
+//! imported islands, built once per process into the `meshes::World` every engine's stream builds its tiles from. A
+//! level that holds everything is the world on its own and the design isn't read (spec/composites/island-level.md);
+//! an older level, or imported islands to moor (still generated), draw on the design too.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -15,7 +16,7 @@ pub struct WorldSource {
     pub design: PathBuf,
     pub climbs: PathBuf,
     pub islands: Vec<Vec<u8>>,
-    /// The baked level's folder (`world/level/aeolia`), when there is one; the design still builds what it doesn't hold.
+    /// The baked level's folder (`world/level/aeolia`), when there is one.
     pub level: Option<PathBuf>,
 }
 
@@ -23,19 +24,32 @@ pub struct WorldSource {
 static BUILT: Mutex<Option<(u64, Arc<World>)>> = Mutex::new(None);
 
 impl WorldSource {
-    /// The design, the climbs (`.json` files, sorted by name) and the islands' bytes as read now.
-    fn read(&self) -> Result<(String, Vec<Vec<u8>>), String> {
-        let design = std::fs::read_to_string(&self.design).map_err(|e| format!("{}: {e}", self.design.display()))?;
-        Ok((design, climb_files(&self.climbs)?))
+    /// The level when it can stand alone: it holds everything and there are no imported islands to generate.
+    fn level_alone(&self) -> Option<(&PathBuf, Vec<u8>)> {
+        let dir = self.level.as_ref().filter(|l| level::LevelDir::exists(l))?;
+        let manifest = std::fs::read(dir.join("level.json")).ok()?;
+        let parsed = level::Manifest::parse(&String::from_utf8_lossy(&manifest)).ok()?;
+        (parsed.stands_alone() && self.islands.is_empty()).then_some((dir, manifest))
     }
 
     /// The world from these inputs, built here (seconds) unless the last one built came from the same.
     pub fn world(&self) -> Result<Arc<World>, String> {
-        let (design, climbs) = self.read()?;
+        let climbs = climb_files(&self.climbs)?;
+        let alone = self.level_alone();
         let mut hasher = DefaultHasher::new();
-        let level = self.level.as_ref().filter(|l| level::LevelDir::exists(l));
-        let manifest = level.and_then(|l| std::fs::read(l.join("level.json")).ok());
-        (&design, &climbs, &self.islands, level, manifest).hash(&mut hasher);
+        let design = match &alone {
+            Some((dir, manifest)) => {
+                (dir, manifest, &climbs).hash(&mut hasher);
+                None
+            }
+            None => {
+                let design = std::fs::read_to_string(&self.design).map_err(|e| format!("{}: {e}", self.design.display()))?;
+                let level = self.level.as_ref().filter(|l| level::LevelDir::exists(l));
+                let manifest = level.and_then(|l| std::fs::read(l.join("level.json")).ok());
+                (&design, &climbs, &self.islands, level, manifest).hash(&mut hasher);
+                Some((design, level))
+            }
+        };
         let key = hasher.finish();
         // Held while building, so two engines starting together build it once.
         let mut built = BUILT.lock().unwrap_or_else(|e| e.into_inner());
@@ -44,10 +58,17 @@ impl WorldSource {
         {
             return Ok(w.clone());
         }
-        let mut world = World::with_islands(&design, &climbs, &self.islands)?;
-        if let Some(l) = level {
-            world = world.with_level(meshes::baked::Baked::open(l)?);
-        }
+        let world = match (alone, design) {
+            (Some((dir, _)), _) => World::from_level(meshes::baked::Baked::open(dir)?, &climbs, &[])?,
+            (None, Some((design, level))) => {
+                let world = World::with_islands(&design, &climbs, &self.islands)?;
+                match level {
+                    Some(l) => world.with_level(meshes::baked::Baked::open(l)?),
+                    None => world,
+                }
+            }
+            (None, None) => unreachable!("a world without a level reads the design"),
+        };
         let world = Arc::new(world);
         *built = Some((key, world.clone()));
         Ok(world)

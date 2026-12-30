@@ -59,6 +59,45 @@ impl World {
         Ok(Self::new(WorldMap::new(Arc::new(AeoliaLand::new(design)), climbs, imported)))
     }
 
+    /// Aeolia from a baked level alone (spec/composites/island-level.md): roads, junctions, towns, landmarks, water and
+    /// every tile from the level's files, the classic climbs' islands from their files (`climbs`) where the level's
+    /// places put them, and the imported islands moored off it. Nothing is generated from a design.
+    pub fn from_level(level: baked::Baked, climbs: &[Vec<u8>], imported: &[Vec<u8>]) -> Result<Self, String> {
+        use world::climb_island::{self, ClimbIsland};
+        let file = level.roads_file().ok_or("the level has no roads.json")?;
+        let places = level.places().ok_or("the level has no places.json")?;
+        let mut roads = baked::roads_from(&file)?;
+        let mut junctions: Vec<world::road::Junction> = file
+            .junctions
+            .iter()
+            .map(|j| world::road::Junction { id: j.id.clone(), name: j.name.clone(), x: j.x, y: j.y, elevation_m: j.elevation_m })
+            .collect();
+        let mut decks: HashMap<usize, world::design::BridgeKind> =
+            file.roads.iter().filter_map(|r| Some((r.id, world::design::BridgeKind::named(r.deck.as_deref()?)?))).collect();
+        let read = |files: &[Vec<u8>], what: &str| {
+            files.iter().map(|b| ClimbData::read(b).ok_or(format!("unreadable {what}"))).collect::<Result<Vec<_>, _>>()
+        };
+        let mut pool = read(climbs, "climb")?;
+        let mut islands: Vec<ClimbIsland> = baked::features::climb_placements(places)?
+            .iter()
+            .filter_map(|p| {
+                let k = pool.iter().position(|c| c.id == p.id)?;
+                Some(ClimbIsland::new(p, pool.remove(k)))
+            })
+            .collect();
+        let moored = climb_island::moored(read(imported, "imported island")?, &islands);
+        for island in &moored {
+            junctions.extend(island.junctions());
+        }
+        let (links, more) = climb_island::roads(&moored, &junctions, roads.len());
+        roads.extend(links);
+        decks.extend(more);
+        islands.extend(moored);
+        let towns = baked::features::towns(places)?;
+        let map = WorldMap::from_parts(junctions, roads, islands, decks, towns);
+        Ok(Self::new(map).with_level(level))
+    }
+
     /// This world drawing its ground and placements from a baked level wherever the level has them.
     pub fn with_level(mut self, level: baked::Baked) -> Self {
         self.level = Some(Arc::new(level));
@@ -103,9 +142,20 @@ impl World {
         self.memo.lock().unwrap().clear();
     }
 
-    /// `Landmark.aeolia`.
+    /// `Landmark.aeolia`, placed from the design or as a baked level keeps them.
     pub fn landmarks(&self) -> Arc<Vec<Landmark>> {
-        self.memo("landmarks", |w| world::landmarks::place(&w.map))
+        self.memo("landmarks", |w| match (w.map.has_design(), w.level.as_ref().and_then(|l| l.places())) {
+            (false, Some(p)) => baked::features::landmarks(p),
+            _ => world::landmarks::place(&w.map),
+        })
+    }
+
+    /// The water's surface where a river, canal or lake lies, metres: the design's, or the level's water.json.
+    pub fn water_level(&self, x: f64, y: f64) -> Option<f64> {
+        match (self.map.has_design(), self.level.as_ref().and_then(|l| l.waters())) {
+            (false, Some(waters)) => waters.water_level(x, y),
+            _ => self.map.land().water_level(x, y),
+        }
     }
 
     /// On a landmark's ground, kept clear of houses.

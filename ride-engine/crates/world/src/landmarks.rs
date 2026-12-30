@@ -168,7 +168,7 @@ pub fn mark(kind: LandmarkKind, name: &str, road: &Road, metres: f64, forward: b
 
 pub fn planned(map: &WorldMap) -> Vec<Landmark> {
     let mut out = vec![];
-    for plan in &map.land.design.landmarks {
+    for plan in &map.land().design.landmarks {
         let Some(kind) = LandmarkKind::named(&plan.kind) else { continue };
         if let Some(q) = &plan.point {
             out.push(clear(landmark(kind, &plan.name, q[0] * 1000.0, q[1] * 1000.0, plan.heading.unwrap_or(0.0)), map, None));

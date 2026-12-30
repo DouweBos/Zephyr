@@ -15,7 +15,10 @@ pub type Tongue = Vec<[f64; 3]>;
 /// Up to three tongues from high points 350–2000 m off the Stelvio's upper road, following the fall line, the ones
 /// riders on the top hairpins look straight at most.
 pub fn tongues(w: &World) -> Arc<Vec<Tongue>> {
-    w.memo("glacier_tongues", |w| build_tongues(w))
+    w.memo("glacier_tongues", |w| match (w.map.has_design(), w.level.as_ref().and_then(|l| l.places())) {
+        (false, Some(p)) => p.glaciers.clone(),
+        _ => build_tongues(w),
+    })
 }
 
 fn build_tongues(w: &World) -> Vec<Tongue> {

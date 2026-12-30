@@ -88,7 +88,7 @@ pub fn regions(key: TileKey, w: &World, ground: &dyn Ground, want: Want, out: &m
 
 /// Whether the generic scatter leaves a spot to `regions`.
 pub fn region_claims(w: &World, x: f64, y: f64, h: f64) -> bool {
-    let land = &w.map.land;
+    let land = w.map.land();
     [Biome::Vineyard, Biome::Dunes, Biome::Marsh, Biome::Heath, Biome::Fields].iter().any(|&b| land.biome(b, x, y) > 0.5)
         && land.forest(x, y, h) < 0.3
 }

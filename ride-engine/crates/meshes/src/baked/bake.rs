@@ -157,7 +157,7 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
         }
     }
     let units = |px: f64, py: f64| level::height_units(w.map.height(px, py));
-    let polder = |px: f64, py: f64| level::polder_units(w.map.land.biome(world::design::Biome::Polder, px, py));
+    let polder = |px: f64, py: f64| level::polder_units(w.map.land().biome(world::design::Biome::Polder, px, py));
     let mut terrain = TerrainTile::flat(x, y, 0);
     let mut cover = CoverTile::empty(x, y);
     let classes = crate::clutter::Classifier::new(w, min_x, min_y, TILE_M);
@@ -170,7 +170,7 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
             cover.class[j * N + i] = class;
             cover.polder[j * N + i] = polder(px, py);
             let sunk = tiles::ground_height(px, py, 2, w).0;
-            cover.forest[j * N + i] = (w.map.land.forest(px, py, sunk) * 9.0).round() as u8;
+            cover.forest[j * N + i] = (w.map.land().forest(px, py, sunk) * 9.0).round() as u8;
         }
     }
     let odd = |i: usize, j: usize| -> [(f64, f64); 3] {
@@ -298,6 +298,19 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
         let (t, class) = g?;
         classes.insert(t, class);
     }
+    // The ditches' water, whose heights are finer than the terrain's grid; only the level's own tiles hold any.
+    let ditched = par_map(&todo, |&(x, y)| {
+        let mut tile = level::DitchTile::new(x, y);
+        if classes.get(&(x, y)) == Some(&TileClass::Level) {
+            let per = level::ditches::NEAR as i64;
+            for (k, near) in tile.near.iter_mut().enumerate() {
+                let key = TileKey::new(0, x * per + k as i64 % per, y * per + k as i64 / per);
+                *near = crate::water::ditch_water(key, w);
+            }
+        }
+        dir.write_ditches(&tile).map(|_| ())
+    });
+    ditched.into_iter().collect::<Result<Vec<_>, _>>()?;
     let mut manifest = Manifest::new(name, bounds, world::land::SEABED, crate::link::sun_direction().to_array());
     // A partial bake keeps the earlier bake's classes for the tiles it leaves alone.
     let earlier = only.and_then(|_| dir.manifest().ok());
@@ -311,6 +324,7 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
             TileClass::Generated => report.generated_tiles += 1,
         }
     }
+    manifest.far = tiles::far_tiles(w).iter().map(|k| [k.x, k.y]).collect();
     let e = world::land::EXTENT;
     manifest.islands.push(level::IslandEntry { id: name.into(), source: "level".into(), bounds: [e.min_x, e.min_y, e.max_x, e.max_y] });
     for i in w.map.islands.iter() {
@@ -353,6 +367,9 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
     roads.pieces = dir.roads().ok().and_then(|r| r.pieces);
     dir.write_roads(&roads)?;
     dir.write_routes(&routes_file(w))?;
+    dir.write_places(&super::features::places_file(w))?;
+    dir.write_water(&super::features::water_file(w))?;
+    dir.write_land_cover(&super::features::land_cover_file(w))?;
     dir.write_manifest(&manifest)?;
     Ok(report)
 }

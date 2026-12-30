@@ -162,8 +162,7 @@ fn roadside_ditch_water_clears_the_drawn_ground_and_hides_its_edges() {
         (0..(route.length_m() / 100.0) as usize).map(|k| route.position(k as f64 * 100.0)).map(|p| key0(p.x, p.y)).collect();
     let (mut middles, mut pokes, mut edges, mut hidden) = (0, 0, 0, 0);
     for key in keys {
-        let mut water = WorldMesh::default();
-        meshes::water::roadside_ditches(key, w, &mut water);
+        let water = meshes::water::lay_ditches(key, &level::NearDitches { roadside: meshes::water::roadside_ditches(key, w), ..Default::default() });
         let mut ground = Surfaces::default();
         ground.add(&tiles::terrain(key, w));
         // Each piece is four vertices, its ends straight across the strip: 0 to 3 and 1 to 2.

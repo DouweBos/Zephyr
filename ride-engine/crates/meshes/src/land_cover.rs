@@ -43,13 +43,19 @@ impl Picture {
     }
 }
 
-/// `LandCover.aeolia`.
+/// `LandCover.aeolia`: painted from the design, or as a baked level keeps it.
 pub fn aeolia(w: &World) -> std::sync::Arc<Picture> {
+    if !w.map.has_design() {
+        if let Some(p) = w.level.as_ref().and_then(|l| l.land_cover()) {
+            return p;
+        }
+    }
     w.memo("land_cover", |w| paint(w))
 }
 
-fn paint(w: &World) -> Picture {
-    let land = &w.map.land;
+/// The picture as the generator paints it from the design.
+pub fn paint(w: &World) -> Picture {
+    let land = w.map.land();
     let (e, step) = (EXTENT, STEP);
     let width = ((e.max_x - e.min_x) / step) as usize + 1;
     let height = ((e.max_y - e.min_y) / step) as usize + 1;

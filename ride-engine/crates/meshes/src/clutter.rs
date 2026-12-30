@@ -123,7 +123,7 @@ impl<'a> Classifier<'a> {
         }) {
             return Class::Yard;
         }
-        let land = &map.land;
+        let land = map.land();
         let h = map.terrain(x, y);
         if let Some(level) = land.water_level(x, y) {
             return if h <= level { Class::Water } else { Class::Sand };

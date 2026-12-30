@@ -154,7 +154,7 @@ fn terraces(key: TileKey, w: &World, out: &mut TileScenery) {
             }
         }
     }
-    for street in &map.land.design.streets {
+    for street in &map.land().design.streets {
         let Some(road) = map.roads.iter().find(|r| r.name == street.road) else { continue };
         for side in [1.0, -1.0] {
             if street.side == 0 || street.side as f64 == side {

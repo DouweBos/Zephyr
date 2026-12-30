@@ -9,12 +9,32 @@ use meshes::baked::{bake, roads_from, Baked};
 use meshes::{link, tiles, TileKey, World};
 use std::collections::BTreeSet;
 
+use std::sync::OnceLock;
+fn climbs() -> Vec<Vec<u8>> {
+    let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+    let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+    names.sort();
+    names.iter().map(|p| std::fs::read(p).unwrap()).collect()
+}
+
 fn fresh_world() -> World {
     let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
     let design = std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap();
-    let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
-    names.sort();
-    World::from_design(&design, &names.iter().map(|p| std::fs::read(p).unwrap()).collect::<Vec<_>>()).unwrap()
+    World::from_design(&design, &climbs()).unwrap()
+}
+
+/// The level tiles round `keys` baked once into a scratch dir for this binary's tests.
+fn baked(keys: &[(String, TileKey)]) -> &'static std::path::Path {
+    static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("zephyr-level-parity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let started = std::time::Instant::now();
+        let report = bake::bake(world(), &level::LevelDir::new(&dir), "aeolia", Some(&needed(keys))).unwrap();
+        eprintln!("baked {report:?} in {:?}", started.elapsed());
+        assert_eq!(report.strays, 0, "placements beyond where the loader looks");
+        dir
+    })
 }
 
 /// Engine tiles round the named junctions, at every level, and the climb island tiles nearest Aeolia.
@@ -55,13 +75,8 @@ fn needed(keys: &[(String, TileKey)]) -> Vec<(i64, i64)> {
 fn tiles_from_the_level_match_the_generators_byte_for_byte() {
     let w = world();
     let keys = keys(w);
-    let dir = std::env::temp_dir().join(format!("zephyr-level-parity-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let level = level::LevelDir::new(&dir);
-    let started = std::time::Instant::now();
-    let report = bake::bake(w, &level, "aeolia", Some(&needed(&keys))).unwrap();
-    eprintln!("baked {report:?} in {:?}", started.elapsed());
-    assert_eq!(report.strays, 0, "placements beyond where the loader looks");
+    let dir = baked(&keys);
+    let level = level::LevelDir::new(dir);
 
     let baked = fresh_world().with_level(Baked::open(&dir).unwrap());
     let (mut from_level, mut failures) = (0, vec![]);
@@ -107,10 +122,46 @@ fn tiles_from_the_level_match_the_generators_byte_for_byte() {
 
     // The roads read back as the world holds them, and re-baking an unchanged level changes no file.
     assert_eq!(roads_from(&level.roads().unwrap()).unwrap(), w.map.roads);
-    let before = snapshot(&dir);
+    let before = snapshot(dir);
     bake::bake(w, &level, "aeolia", Some(&needed(&keys))).unwrap();
-    assert!(before == snapshot(&dir), "re-baking changed files");
-    let _ = std::fs::remove_dir_all(&dir);
+    assert!(before == snapshot(dir), "re-baking changed files");
+}
+
+/// The level alone, with no design: the world built from its files lays the same roads, towns, landmarks and water,
+/// paints the same land cover and builds every tile the level holds byte for byte as the generator does from the design.
+#[test]
+fn a_level_alone_builds_the_world_the_design_does() {
+    let w = world();
+    let keys = keys(w);
+    let alone = World::from_level(Baked::open(baked(&keys)).unwrap(), &climbs(), &[]).unwrap();
+    assert!(!alone.map.has_design());
+    assert_eq!(alone.map.roads, w.map.roads);
+    assert_eq!(alone.map.junctions, w.map.junctions);
+    assert_eq!(alone.map.towns, w.map.towns);
+    assert_eq!(alone.map.decks, w.map.decks);
+    assert_eq!(alone.map.segments, w.map.segments);
+    assert_eq!(alone.map.islands.iter().map(|i| (&i.id, i.min_x, i.max_y)).collect::<Vec<_>>(), w.map.islands.iter().map(|i| (&i.id, i.min_x, i.max_y)).collect::<Vec<_>>());
+    assert_eq!(*alone.landmarks(), *w.landmarks());
+    assert_eq!(*tiles::far_tiles(&alone), *tiles::far_tiles(w));
+    assert!(link::land_cover(&meshes::land_cover::aeolia(&alone)) == link::land_cover(&meshes::land_cover::aeolia(w)), "the land cover");
+    let mut failures = vec![];
+    let mut compared = 0;
+    for (name, key) in &keys {
+        // The climb islands are still generated, from the design.
+        if !alone.level.as_ref().unwrap().covers(*key) {
+            continue;
+        }
+        compared += 1;
+        if link::tile(&tiles::build(*key, &alone)) != link::tile(&tiles::build(*key, w)) {
+            failures.push(format!("{name} {key:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "tiles differ:\n{}", failures.join("\n"));
+    assert!(compared >= keys.len() - 4, "only {compared} tiles compared");
+    for id in ["polder-loop", "alpe-dhuez"] {
+        let (a, b) = (alone.route(id).unwrap(), fresh_world().route(id).unwrap());
+        assert!(a.points == b.points && a.segments == b.segments && a.surfaces == b.surfaces, "{id} rides the same");
+    }
 }
 
 fn snapshot(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {

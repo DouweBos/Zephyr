@@ -1,7 +1,7 @@
 //! Reading a level from wherever its files are (a folder, or bytes a browser fetched), and editing one on disk a tile
 //! at a time: each write touches only its own file, and only when its bytes change.
 
-use crate::{tile_name, CoverTile, Instance, InstanceTile, Manifest, RoadsFile, RoutesFile, TerrainTile};
+use crate::{tile_name, CoverTile, DitchTile, LandCover, PlacesFile, WaterFile, Instance, InstanceTile, Manifest, RoadsFile, RoutesFile, TerrainTile};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
@@ -20,6 +20,12 @@ pub fn cover_path(x: i64, y: i64) -> String {
 pub fn instances_path(x: i64, y: i64) -> String {
     format!("instances/{}.jsonl", tile_name(x, y))
 }
+pub fn ditches_path(x: i64, y: i64) -> String {
+    format!("ditches/{}.bin", tile_name(x, y))
+}
+pub const PLACES: &str = "places.json";
+pub const WATER: &str = "water.json";
+pub const LAND_COVER: &str = "land_cover.bin";
 
 /// Files held in memory, as the web's workers hand them in once fetched.
 #[derive(Default)]
@@ -113,6 +119,32 @@ impl LevelDir {
     }
     pub fn write_routes(&self, r: &RoutesFile) -> Result<bool, String> {
         self.write("routes.json", r.to_text().as_bytes())
+    }
+
+    pub fn places(&self) -> Result<PlacesFile, String> {
+        PlacesFile::parse(&self.text(PLACES)?)
+    }
+    pub fn write_places(&self, p: &PlacesFile) -> Result<bool, String> {
+        self.write(PLACES, p.to_text().as_bytes())
+    }
+
+    pub fn water(&self) -> Result<WaterFile, String> {
+        WaterFile::parse(&self.text(WATER)?)
+    }
+    pub fn write_water(&self, w: &WaterFile) -> Result<bool, String> {
+        self.write(WATER, w.to_text().as_bytes())
+    }
+
+    pub fn write_land_cover(&self, l: &LandCover) -> Result<bool, String> {
+        self.write(LAND_COVER, &l.encode())
+    }
+
+    /// Writes a tile's ditches, removing its file when it holds none.
+    pub fn write_ditches(&self, d: &DitchTile) -> Result<bool, String> {
+        if d.is_empty() {
+            return self.remove(&ditches_path(d.x, d.y));
+        }
+        self.write(&ditches_path(d.x, d.y), &d.encode())
     }
 
     /// A tile's terrain; None where it has no file (open sea, or generated).

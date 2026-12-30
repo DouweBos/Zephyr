@@ -47,7 +47,7 @@ fn rivers_and_the_lake_come_with_their_tiles() {
     let w = world();
     // The River Aeol below Market Square, and the middle of the Stillmere.
     for (x, y) in [(100.0, -3600.0), (2500.0, 1400.0)] {
-        let level = w.map.land.water_level(x, y).unwrap_or_else(|| panic!("no water at {x}, {y}"));
+        let level = w.map.land().water_level(x, y).unwrap_or_else(|| panic!("no water at {x}, {y}"));
         let tile = tiles::build(key0(x, y), w);
         let distance = |p: &meshes::simd::V3| (p.x as f64 - x).hypot(-p.z as f64 - y);
         let surface = tile.water.positions.iter().min_by(|a, b| distance(a).total_cmp(&distance(b))).expect("water");

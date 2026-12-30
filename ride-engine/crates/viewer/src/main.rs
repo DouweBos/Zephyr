@@ -4,6 +4,7 @@
 //!                 [--atmosphere <file.zwl[.gz]>] [--light <name>] [--no-ground]
 //!     ride-viewer --design <aeolia.json> --route <id> --km <n> <out.png>   (the world built here, no recording)
 //!     ride-viewer --design <aeolia.json> <recording> <out.png>            (built world, the recording's camera and riders)
+//!     ride-viewer --design <world/level/aeolia> ...                       (built from the baked level alone)
 //!     ... --perf <rounds> --light midday,cloudy                           (each light's GPU frame time, `PERF` lines)
 
 use std::path::PathBuf;

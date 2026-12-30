@@ -57,6 +57,15 @@ pub struct Files {
     pub terrain: String,
     pub cover: String,
     pub instances: String,
+    /// The towns, landmarks and climb islands' bridges (`places.json`); absent in a level baked before them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub places: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub land_cover: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ditches: Option<String>,
 }
 
 impl Default for Files {
@@ -67,6 +76,10 @@ impl Default for Files {
             terrain: "terrain/".into(),
             cover: "cover/".into(),
             instances: "instances/".into(),
+            places: Some(crate::dir::PLACES.into()),
+            water: Some(crate::dir::WATER.into()),
+            land_cover: Some(crate::dir::LAND_COVER.into()),
+            ditches: Some("ditches/".into()),
         }
     }
 }
@@ -90,6 +103,9 @@ pub struct Manifest {
     /// One row per tile row from the north (`bounds[3]`) down, a character per tile from the west: `.` open sea,
     /// `#` the level's terrain, `g` generated.
     pub tiles: Vec<String>,
+    /// The far (4 km) tiles with land in them, x and y: every tile the world draws from afar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub far: Vec<[i64; 2]>,
 }
 
 impl Manifest {
@@ -109,6 +125,7 @@ impl Manifest {
             light: Light { sun_direction },
             files: Files::default(),
             tiles: vec![".".repeat(width); rows],
+            far: vec![],
         }
     }
 
@@ -152,6 +169,14 @@ impl Manifest {
         let mut chars: Vec<char> = row.chars().collect();
         chars[(x - self.bounds[0]) as usize] = class.mark();
         *row = chars.into_iter().collect();
+    }
+
+    /// Whether the level holds everything the engine builds, so it needs no design: its places, water, land cover and
+    /// ditches, the far tiles, and every tile's ground (none left to the generator).
+    pub fn stands_alone(&self) -> bool {
+        let f = &self.files;
+        f.places.is_some() && f.water.is_some() && f.land_cover.is_some() && f.ditches.is_some() && !self.far.is_empty()
+            && self.tiles.iter().all(|r| !r.contains(TileClass::Generated.mark()))
     }
 
     /// Every tile of a class, west to east and south to north.
