@@ -22,14 +22,18 @@ const clock = s => {
 };
 
 export class Hud {
-  constructor(root, { onPower, onManual, onCamera, onDevice }) {
+  constructor(root, { onPower, onManual, onCamera, onDevice, onRoute }) {
     this.root = root;
     root.innerHTML = "";
     const top = el("header", "hud-top"), bottom = el("footer", "hud-bottom");
     root.append(top, bottom);
 
     const ride = el("section", "panel ride-info");
-    this.routeName = el("div", "route-name");
+    this.routeName = el(onRoute ? "button" : "div", onRoute ? "route-name link" : "route-name");
+    if (onRoute) {
+      this.routeName.setAttribute("aria-label", "Choose another route");
+      this.routeName.onclick = () => onRoute();
+    }
     this.time = metric("Time", "");
     this.distance = metric("Distance", "km");
     this.climbed = metric("Climbed", "m");
