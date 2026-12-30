@@ -104,3 +104,8 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 - [ ] Add `aps-environment` to `app/Zephyr/Config/Zephyr-iOS.entitlements` so push reaches the iPhone. The Worker's APNs key is already set.
 - [ ] Keep a backup of the APNs and Sign in with Apple key (`AuthKey_WFBX9HR65M.p8`); Apple won't serve it again.
 - [ ] Rename the App Store record before the first release, if wanted.
+
+## TODO: to review
+
+- [ ] Garage in Godot (queue item 113) dropped: Godot is being retired for the Rust ride engine, so the Garage should move to the new renderer instead.
+- [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.
