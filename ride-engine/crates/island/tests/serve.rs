@@ -150,7 +150,7 @@ fn every_model_is_catalogued() {
 #[test]
 fn a_model_streams_its_levels() {
     let (state, _) = state();
-    let tree = handle(&state, &Request::get("/api/models/stream?id=trees/broadleaf_0"));
+    let tree = handle(&state, &Request::get("/api/models/stream?id=trees/oak_0"));
     let layout: Value = serde_json::from_str(&header(&tree, "X-Layout")).unwrap();
     let messages = zwl::messages(&tree.into_bytes()).unwrap();
     let riders: Vec<&zwl::Rider> = messages.iter().filter_map(|m| if let zwl::Message::Rider(r) = m { Some(r) } else { None }).collect();

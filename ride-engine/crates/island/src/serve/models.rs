@@ -78,13 +78,28 @@ pub fn placeable(world: &Path) -> Value {
             Some(json!({ "model": model, "name": a.name, "category": a.category, "asset": a.id }))
         })
         .collect();
+    // A broadleaf or conifer the habitat picks, then each tree species pinned (`trees::PINNED`).
+    let mut own: Vec<(String, String, &str)> = [("broadleaf-1", "Broadleaf (by habitat)"), ("conifer-1", "Conifer (by habitat)")]
+        .map(|(m, n)| (m.to_string(), n.to_string(), "trees"))
+        .to_vec();
+    for s in render::dressing::trees::SPECIES.iter().filter(|s| s.kind != meshes::scenery::SceneryKind::Shrub as u8) {
+        let (kind, model) = render::dressing::trees::by_file(s.file).expect("a species names its file");
+        let (stem, n) = s.file.rsplit_once('_').unwrap_or((s.file, "0"));
+        let mut name = stem[..1].to_uppercase() + &stem[1..];
+        if n != "0" {
+            name += &format!(" {}", n.parse::<u8>().unwrap_or(0) + 1);
+        }
+        own.push((format!("{}-{}", meshes::scenery::KIND_NAMES[kind as usize], render::dressing::trees::PINNED + model), name, "trees"));
+    }
     for (model, name, category) in [
-        ("broadleaf-0", "Broadleaf", "trees"), ("broadleaf-1", "Broadleaf 2", "trees"), ("broadleaf-2", "Broadleaf 3", "trees"),
-        ("conifer-0", "Conifer", "trees"), ("poplar-0", "Poplar", "trees"), ("shrub-0", "Shrub", "nature"), ("shrub-1", "Shrub 2", "nature"),
-        ("shrub-2", "Shrub 3", "nature"), ("rock-0", "Rock", "nature"), ("rock-1", "Rock 2", "nature"), ("rock-2", "Rock 3", "nature"),
-        ("cow-0", "Cow", "animals"), ("sheep-0", "Sheep", "animals"), ("horse-0", "Horse", "animals"),
+        ("shrub-0", "Shrub", "nature"), ("shrub-1", "Shrub 2", "nature"), ("shrub-2", "Shrub 3", "nature"), ("rock-0", "Rock", "nature"),
+        ("rock-1", "Rock 2", "nature"), ("rock-2", "Rock 3", "nature"), ("cow-0", "Cow", "animals"), ("sheep-0", "Sheep", "animals"),
+        ("horse-0", "Horse", "animals"),
     ] {
-        if !out.iter().any(|m| m["model"] == model) {
+        own.push((model.to_string(), name.to_string(), category));
+    }
+    for (model, name, category) in own {
+        if !out.iter().any(|m| m["model"] == model.as_str()) {
             out.push(json!({ "model": model, "name": name, "category": category }));
         }
     }

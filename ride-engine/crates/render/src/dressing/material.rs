@@ -30,7 +30,7 @@ pub struct Params {
     pub shorts: [f32; 4],
     /// Trees: drawn from x to y metres, crossing over in bands z deep; w the sway height.
     pub lod: [f32; 4],
-    /// A poplar's column (radius, from, to), w flags: 1 crown cards, 2 shrub, 4 bibs.
+    /// Trees: the crown's axis from and to (model metres), w flags: 1 crown cards, 2 shrub, 4 bibs.
     pub column: [f32; 4],
     /// x specular, y stubble, z metallic.
     pub extra: [f32; 4],

@@ -45,6 +45,8 @@ pub struct Impostors {
     pub(crate) cards: HashMap<(u8, usize), Card>,
     pub horizon: Horizon,
     pub shadow: crate::impostor_shadow::ImpostorShadow,
+    /// How many broadleaf and conifer models, from the first, the horizon's woods pick among.
+    woodland: [usize; 2],
 }
 
 impl Impostors {
@@ -162,14 +164,13 @@ impl Impostors {
                 .collect(),
             horizon: Horizon::default(),
             shadow: crate::impostor_shadow::ImpostorShadow::new(device, shadow, &colour_view),
+            woodland: [0, 2].map(|kind| dressing.trees.get(&kind).map_or(0, |t| crate::dressing::trees::woodland(t))),
         }
     }
 
     /// Plants the horizon's woods on the level 1 to 3 tiles that came in.
     pub fn update(&mut self, device: &wgpu::Device, ground: &crate::ground::Ground) {
-        let count = |kind| self.cards.keys().filter(|(k, _)| *k == kind).count();
-        let variants = [count(0), count(2)];
-        self.horizon.update(device, ground, variants);
+        self.horizon.update(device, ground, self.woodland);
     }
 
     fn issue(&self, pass: &mut wgpu::RenderPass<'_>, tree: (u8, usize), instances: &wgpu::Buffer, first: u32, count: u32) {

@@ -373,8 +373,15 @@ fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props
             (id, buffer, list.len() as u32)
         })
         .collect();
-    // Zephyr World's trees at their own size (ground_cover.gd places its own models unscaled).
-    let trees = own_trees.into_iter().map(|((k, v), list)| crate::dressing::trees::group(device, k, v as usize, &list, 1.0, 12.0)).collect();
+    // Zephyr World's trees as placed (already at their species' heights), each with its own size and lean.
+    let trees = own_trees
+        .into_iter()
+        .map(|((k, v), list)| {
+            let list: Vec<glam::Mat4> = list.into_iter().map(|m| crate::dressing::trees::jitter(m, k)).collect();
+            let tall = list.iter().map(|m| m.y_axis.length()).fold(0.0, f32::max) * 20.0;
+            crate::dressing::trees::group(device, k, v as usize, &list, tall)
+        })
+        .collect();
     let pad = 8.0;
     PropChunk { groups, trees, min: [origin.x - pad, lo, origin.y - pad], max: [origin.x + size + pad, hi, origin.y + size + pad] }
 }

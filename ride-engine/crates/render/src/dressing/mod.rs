@@ -13,7 +13,7 @@ pub mod trees;
 
 use std::collections::HashMap;
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
 
 pub use pass::Pass;
@@ -112,28 +112,32 @@ impl Dressing {
         }
     }
 
-    /// Splits a tile's placements: the kinds drawn with Zephyr World's trees come back as tree groups, scaled to the
-    /// height the world places each kind and variant at (`trees::placed_height`); the rest are left in `instances`.
-    pub fn take_trees(&self, device: &wgpu::Device, instances: &mut Vec<zwl::Instance>) -> Vec<TreeGroup> {
-        let mut by_model: HashMap<(u8, u8), Vec<Mat4>> = HashMap::new();
+    /// Splits a tile's placements: the kinds drawn with Zephyr World's trees come back as tree groups, each tree the
+    /// species its habitat picks (or the model a pinned variant names), at that species' height for its size class
+    /// and with its own size and lean (`trees::jitter`); the rest are left in `instances`.
+    pub fn take_trees(&self, device: &wgpu::Device, instances: &mut Vec<zwl::Instance>, ground: &crate::ground::Ground) -> Vec<TreeGroup> {
+        let mut by_model: HashMap<(u8, usize), (Vec<Mat4>, f32)> = HashMap::new();
         instances.retain(|i| {
-            if !self.trees.contains_key(&i.kind) {
-                return true;
-            }
-            by_model.entry((i.kind, i.variant)).or_default().push(Mat4::from_cols_array_2d(&i.transform.to_cols()));
+            let Some(models) = self.trees.get(&i.kind) else { return true };
+            let m = Mat4::from_cols_array_2d(&i.transform.to_cols());
+            let o = m.w_axis;
+            let pinned = i.variant >= trees::PINNED;
+            let model = if pinned {
+                (i.variant - trees::PINNED) as usize % models.len()
+            } else {
+                let species: Vec<usize> = models.iter().map(|t| t.species).collect();
+                trees::pick(&species, trees::Habitat::at(ground, o.x, o.z), trees::roll(o.x, o.z, 0.0))
+            };
+            let tree = &models[model];
+            let placed = trees::jitter(m * Mat4::from_scale(Vec3::splat(tree.scale(if pinned { 1 } else { i.variant }))), i.kind);
+            let entry = by_model.entry((i.kind, model)).or_default();
+            entry.1 = entry.1.max(tree.height * placed.y_axis.length());
+            entry.0.push(placed);
             false
         });
         let mut keys: Vec<_> = by_model.keys().copied().collect();
         keys.sort();
-        keys.into_iter()
-            .map(|key| {
-                let models = &self.trees[&key.0];
-                let variant = key.1 as usize % models.len();
-                let own = models[variant].height.max(0.01);
-                let scale = trees::placed_height(key.0, key.1) / own;
-                trees::group(device, key.0, variant, &by_model[&key], scale, own)
-            })
-            .collect()
+        keys.into_iter().map(|key| trees::group(device, key.0, key.1, &by_model[&key].0, by_model[&key].1)).collect()
     }
 
     /// Dresses a rider: the body (when the generated bodies are there) and the bike (when it is too). Returns the

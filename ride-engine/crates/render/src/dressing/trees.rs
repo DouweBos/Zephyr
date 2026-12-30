@@ -1,6 +1,7 @@
-//! Zephyr World's generated trees in place of the app's (world_view.gd's `_own_models`, look.gd's `tree` and
-//! `lod_instances`): each species' full model out to LOD_NEAR and its lighter mid model beyond, crossing over per tree
-//! in dithered bands, placed in small cells so few trees past their crossover still run their vertices.
+//! Zephyr World's generated trees, a library of species (oak, beech, lime, birch, willow, apple, poplar, spruce, fir,
+//! pine, shrubs): each placed tree's species is picked by where it stands (`Habitat`) and its footing, then drawn with
+//! the species' full model out to LOD_NEAR and its lighter mid model beyond, crossing over per tree in dithered bands,
+//! placed in small cells so few trees past their crossover still run their vertices.
 
 use std::collections::HashMap;
 
@@ -23,34 +24,111 @@ const NEAR_CELL: f32 = 24.0;
 pub const KINDS: [u8; 4] = [0, 1, 2, 3];
 const SHRUB_KIND: u8 = 1;
 const POPLAR: u8 = 3;
+/// A tree's variant byte from here on names its model outright (`variant - PINNED`), as the asset stage's do; below
+/// it the byte is the level's size class and the model is the habitat's pick.
+pub const PINNED: u8 = 16;
 
-/// How tall the world places each species' variants, foot to crown (the app's tree models' heights).
-pub fn placed_height(kind: u8, variant: u8) -> f32 {
-    let heights: &[f32] = match kind {
-        0 => &[10.55, 11.02, 11.22],
-        1 => &[2.45, 2.72, 2.77],
-        2 => &[14.4, 17.4],
-        _ => &[17.12],
-    };
-    heights[variant as usize % heights.len()]
-}
-
-struct Spec {
-    kind: u8,
-    file: &'static str,
-    variants: usize,
-    /// Stylized.SURFACES' mean colour of the species' bark photo.
+/// One of Zephyr World's tree models (world/tools/make_trees.py's PLAN): the kind it stands in for, its colours, the
+/// height it's placed at, and how often it grows in open country, by water and on the heath.
+pub struct Species {
+    pub kind: u8,
+    pub file: &'static str,
+    /// Foot to crown, metres, at the level's middle size class.
+    pub height: f32,
+    /// Stylized.SURFACES' mean colour of the species' bark.
     bark: [f32; 3],
     tint: [f32; 3],
     foliage: &'static str,
+    /// Weights in open country, by water (lakeshores, marsh) and on the heath; all nought for one placed by hand
+    /// (the farms' apple trees).
+    habitat: [f32; 3],
 }
 
-const SPECIES: [Spec; 4] = [
-    Spec { kind: 0, file: "broadleaf", variants: 3, bark: [0.4, 0.35, 0.3], tint: [0.62, 0.8, 0.42], foliage: "broadleaf" },
-    Spec { kind: POPLAR, file: "poplar", variants: 2, bark: [0.45, 0.41, 0.35], tint: [0.6, 0.78, 0.4], foliage: "broadleaf" },
-    Spec { kind: SHRUB_KIND, file: "shrub", variants: 2, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], foliage: "broadleaf" },
-    Spec { kind: 2, file: "conifer", variants: 2, bark: [0.34, 0.27, 0.22], tint: [0.5, 0.66, 0.42], foliage: "conifer" },
+/// Within a kind, the woodland species come first: the horizon's woods draw only those (`woodland`).
+pub const SPECIES: [Species; 16] = [
+    Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
+    Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
+    Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
+    Species { kind: 0, file: "beech_1", height: 12.5, bark: [0.52, 0.52, 0.49], tint: [0.54, 0.77, 0.38], foliage: "broadleaf", habitat: [0.15, 0.0, 0.04] },
+    Species { kind: 0, file: "lime_0", height: 12.5, bark: [0.42, 0.37, 0.31], tint: [0.68, 0.86, 0.4], foliage: "broadleaf", habitat: [0.22, 0.06, 0.02] },
+    Species { kind: 0, file: "birch_0", height: 10.5, bark: [0.84, 0.82, 0.77], tint: [0.78, 0.88, 0.42], foliage: "broadleaf", habitat: [0.1, 0.22, 0.5] },
+    Species { kind: 0, file: "willow_0", height: 8.5, bark: [0.4, 0.36, 0.3], tint: [0.76, 0.84, 0.52], foliage: "broadleaf", habitat: [0.04, 0.6, 0.0] },
+    Species { kind: 0, file: "apple_0", height: 5.2, bark: [0.36, 0.3, 0.25], tint: [0.6, 0.8, 0.4], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: POPLAR, file: "poplar_0", height: 17.1, bark: [0.45, 0.41, 0.35], tint: [0.64, 0.82, 0.4], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: POPLAR, file: "poplar_1", height: 18.6, bark: [0.45, 0.41, 0.35], tint: [0.6, 0.78, 0.38], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: SHRUB_KIND, file: "shrub_0", height: 2.45, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: SHRUB_KIND, file: "shrub_1", height: 2.72, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: 2, file: "conifer_0", height: 14.4, bark: [0.34, 0.27, 0.22], tint: [0.5, 0.66, 0.42], foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
+    Species { kind: 2, file: "conifer_1", height: 17.4, bark: [0.34, 0.27, 0.22], tint: [0.48, 0.64, 0.4], foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
+    Species { kind: 2, file: "fir_0", height: 16.0, bark: [0.4, 0.36, 0.33], tint: [0.44, 0.62, 0.42], foliage: "conifer", habitat: [0.22, 0.2, 0.1] },
+    Species { kind: 2, file: "pine_0", height: 16.5, bark: [0.55, 0.36, 0.25], tint: [0.54, 0.68, 0.4], foliage: "conifer", habitat: [0.14, 0.2, 0.3] },
 ];
+
+/// A tree file's stem (`oak_1`) as its kind and its model's place among that kind's.
+pub fn by_file(stem: &str) -> Option<(u8, u8)> {
+    let at = SPECIES.iter().position(|s| s.file == stem)?;
+    let kind = SPECIES[at].kind;
+    Some((kind, SPECIES[..at].iter().filter(|s| s.kind == kind).count() as u8))
+}
+
+/// How tall a pinned tree (`PINNED` plus its model) stands, or a kind's first species at the middle size class.
+pub fn placed_height(kind: u8, variant: u8) -> f32 {
+    let mut of_kind = SPECIES.iter().filter(|s| s.kind == kind);
+    let n = variant.saturating_sub(PINNED) as usize;
+    of_kind.clone().nth(n).or_else(|| of_kind.next()).map_or(10.0, |s| s.height)
+}
+
+/// Where a tree stands, as its species care: how wet (lakeshore or marsh) and how much heath, 0 to 1.
+#[derive(Clone, Copy, Default)]
+pub struct Habitat {
+    pub wet: f32,
+    pub heath: f32,
+}
+
+impl Habitat {
+    pub fn at(ground: &crate::ground::Ground, x: f32, z: f32) -> Habitat {
+        let region = ground.region_at(x, z);
+        Habitat { wet: ground.lakeshore_at(x, z).max(region[1]).clamp(0.0, 1.0), heath: region[2].clamp(0.0, 1.0) }
+    }
+
+    fn weight(&self, s: &Species) -> f32 {
+        let open = (1.0 - self.wet - self.heath).max(0.0);
+        s.habitat[0] * open + s.habitat[1] * self.wet + s.habitat[2] * self.heath
+    }
+}
+
+/// Which of `species` (indices into SPECIES) grows here, by the habitat's weights and a roll in 0..1; the first when
+/// none of them grows here.
+pub fn pick(species: &[usize], habitat: Habitat, roll: f32) -> usize {
+    let total: f32 = species.iter().map(|&s| habitat.weight(&SPECIES[s])).sum();
+    if total <= 0.0 {
+        return 0;
+    }
+    let mut left = roll.clamp(0.0, 0.9999) * total;
+    for (i, &s) in species.iter().enumerate() {
+        left -= habitat.weight(&SPECIES[s]);
+        if left < 0.0 {
+            return i;
+        }
+    }
+    species.len() - 1
+}
+
+/// A hash of a tree's footing in 0..1, salted, so each tree keeps its own pick, size and lean wherever it streams in.
+pub fn roll(x: f32, z: f32, salt: f32) -> f32 {
+    ((x * 12.9898 + z * 78.233 + salt * 37.719).sin() * 43_758.547).rem_euclid(1.0)
+}
+
+/// A placed tree's own height and lean: up to 12% either way and a few degrees off the vertical (a poplar's or
+/// conifer's less), each by its footing, so no two neighbours stand alike.
+pub fn jitter(m: Mat4, kind: u8) -> Mat4 {
+    let o = m.w_axis;
+    let size = 0.88 + 0.24 * roll(o.x, o.z, 1.0);
+    let reach = if kind == POPLAR || kind == 2 { 0.02 } else { 0.06 };
+    let toward = roll(o.x, o.z, 2.0) * std::f32::consts::TAU;
+    let lean = Mat4::from_axis_angle(Vec3::new(toward.cos(), 0.0, toward.sin()), reach * roll(o.x, o.z, 3.0));
+    m * lean * Mat4::from_scale(Vec3::splat(size))
+}
 
 /// One surface of a tree level: its mesh, the material drawing it at that level's distances, and whether it's bark.
 pub struct Part {
@@ -60,18 +138,29 @@ pub struct Part {
 }
 
 pub struct Tree {
+    /// Its place in SPECIES.
+    pub species: usize,
     pub near: Vec<Part>,
     /// Empty when the species has no mid model: the full one then carries on.
     pub mid: Vec<Part>,
-    /// The full model's height, which `placed_height` scales it to.
+    /// The full model's height, which the species' height scales it to.
     pub height: f32,
     /// The full model's bounds, which its impostor's cards span.
     pub bounds: (Vec3, Vec3),
 }
 
-/// One kind and variant's trees in a tile, sorted by cell.
+impl Tree {
+    /// The scale that stands this model at its species' height for a level size class (`variant` 0 to 2).
+    pub fn scale(&self, variant: u8) -> f32 {
+        let class = [0.96, 1.0, 1.04][variant as usize % 3];
+        SPECIES[self.species].height * class / self.height.max(0.01)
+    }
+}
+
+/// One kind and model's trees in a tile, sorted by cell.
 pub struct TreeGroup {
     pub kind: u8,
+    /// The model's place among its kind's loaded trees.
     pub variant: usize,
     pub instances: wgpu::Buffer,
     pub cells: Vec<Cell>,
@@ -88,6 +177,7 @@ pub struct Cell {
     pub max: Vec3,
 }
 
+/// The trees of each kind, in SPECIES order; a species whose files are missing is left out.
 pub fn load(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -97,49 +187,49 @@ pub fn load(
     white: &wgpu::TextureView,
 ) -> HashMap<u8, Vec<Tree>> {
     let mut leaves: HashMap<&str, Option<wgpu::TextureView>> = HashMap::new();
-    let mut out = HashMap::new();
-    for spec in &SPECIES {
+    let mut out: HashMap<u8, Vec<Tree>> = HashMap::new();
+    for (species, spec) in SPECIES.iter().enumerate() {
         let picture = leaves.entry(spec.foliage).or_insert_with(|| {
             // Sampled a mip or two soft anyway (foliage.gdshader), so a quarter of the 4K atlas is plenty.
             let image = library.image(&format!("generated/foliage/{}_color.webp", spec.foliage), 1024);
             image.map(|i| material::texture(device, queue, i, true))
         });
         let Some(picture) = picture.clone() else { continue };
-        let mut trees = Vec::new();
-        for v in 0..spec.variants {
-            let path = format!("generated/trees/{}_{v}", spec.file);
-            let Some(near) = library.model(&format!("{path}.glb")) else { continue };
-            let mid = library.model(&format!("{path}_mid.glb"));
-            let (lo, hi) = near.bounds();
-            let level = |model: &assets::Model, from: f32, to: f32| -> Vec<Part> {
-                model
-                    .merged()
-                    .iter()
-                    .filter_map(|p| {
-                        let bark = p.material.starts_with("bark");
-                        let mesh = Mesh::flat(device, p, None)?;
-                        let texture = if bark { white } else { &picture };
-                        let material = material::material(device, layouts, sampler, params(spec, bark, from, to), texture, white);
-                        Some(Part { mesh, material, bark })
-                    })
-                    .collect()
-            };
-            let (near_parts, mid_parts) = match &mid {
-                Some(m) => (level(&near, 0.0, LOD_NEAR), level(m, LOD_NEAR, LOD_DISTANCE)),
-                None => (level(&near, 0.0, LOD_DISTANCE), Vec::new()),
-            };
-            trees.push(Tree { near: near_parts, mid: mid_parts, height: hi.y - lo.y, bounds: (lo, hi) });
-        }
-        if !trees.is_empty() {
-            out.insert(spec.kind, trees);
-        }
+        let path = format!("generated/trees/{}", spec.file);
+        let Some(near) = library.model(&format!("{path}.glb")) else { continue };
+        let mid = library.model(&format!("{path}_mid.glb"));
+        let (lo, hi) = near.bounds();
+        let level = |model: &assets::Model, from: f32, to: f32| -> Vec<Part> {
+            model
+                .merged()
+                .iter()
+                .filter_map(|p| {
+                    let bark = p.material.starts_with("bark");
+                    let mesh = Mesh::flat(device, p, None)?;
+                    let texture = if bark { white } else { &picture };
+                    let material = material::material(device, layouts, sampler, params(spec, bark, from, to, hi.y - lo.y), texture, white);
+                    Some(Part { mesh, material, bark })
+                })
+                .collect()
+        };
+        let (near_parts, mid_parts) = match &mid {
+            Some(m) => (level(&near, 0.0, LOD_NEAR), level(m, LOD_NEAR, LOD_DISTANCE)),
+            None => (level(&near, 0.0, LOD_DISTANCE), Vec::new()),
+        };
+        out.entry(spec.kind).or_default().push(Tree { species, near: near_parts, mid: mid_parts, height: hi.y - lo.y, bounds: (lo, hi) });
     }
     out
 }
 
-fn params(spec: &Spec, bark: bool, from: f32, to: f32) -> Params {
+/// How many of a kind's trees, from the first, grow in woods (all but those placed by hand, like the apple trees).
+pub fn woodland(trees: &[Tree]) -> usize {
+    trees.iter().take_while(|t| SPECIES[t.species].habitat.iter().any(|w| *w > 0.0)).count()
+}
+
+fn params(spec: &Species, bark: bool, from: f32, to: f32, tall: f32) -> Params {
     let shrub = spec.kind == SHRUB_KIND;
-    let sway_height = if shrub { 2.0 } else { 12.0 };
+    // Sway grows towards the crown's top, whatever the model's own height.
+    let sway_height = if shrub { 2.0 } else { tall.max(4.0) };
     let lod = [from, to, LOD_MARGIN, sway_height];
     if bark {
         let c = material::linear(spec.bark);
@@ -147,33 +237,33 @@ fn params(spec: &Spec, bark: bool, from: f32, to: f32) -> Params {
     }
     let t = material::linear(spec.tint);
     let leaf = material::linear([0.62, 0.74, 0.46]);
-    let column = if spec.kind == POPLAR { [1.5, 3.0, 22.4] } else { [0.0; 3] };
     let flags = CROWN | if shrub { SHRUB } else { 0 };
+    // The axis the crown's cards are lit out from: a poplar's runs up its spindle, a round crown's is its middle.
+    let axis = if spec.kind == POPLAR { [0.2 * sway_height, 0.85 * sway_height] } else { [0.6 * sway_height; 2] };
     Params {
         base: [t[0], t[1], t[2], 0.0],
         // The species' green under the tint (foliage.gdshader's `leaf`).
         accent: [leaf[0], leaf[1], leaf[2], 0.0],
         shorts: [0.0, 0.0, 0.0, 0.45],
         lod,
-        column: [column[0], column[1], column[2], flags as f32],
+        column: [axis[0], axis[1], 0.0, flags as f32],
         ..Default::default()
     }
 }
 
-/// The app's placements of one tree kind and variant, scaled by `scale` so Zephyr World's model stands the app
-/// model's height (world_view.gd's `_instances`), sorted into cells.
-pub fn group(device: &wgpu::Device, kind: u8, variant: usize, placed: &[Mat4], scale: f32, height: f32) -> TreeGroup {
+/// Placed trees of one kind and model, each already at its own size (`placed` the final transforms), sorted into
+/// cells; `tall` the tallest of them, for the cells' bounds.
+pub fn group(device: &wgpu::Device, kind: u8, variant: usize, placed: &[Mat4], tall: f32) -> TreeGroup {
     let mut cells: HashMap<(i32, i32), Vec<Mat4>> = HashMap::new();
     for m in placed {
         let o = m.w_axis;
         let key = ((o.x / NEAR_CELL).floor() as i32, (o.z / NEAR_CELL).floor() as i32);
-        cells.entry(key).or_default().push(*m * Mat4::from_scale(Vec3::splat(scale)));
+        cells.entry(key).or_default().push(*m);
     }
     let mut keys: Vec<_> = cells.keys().copied().collect();
     keys.sort();
     let (mut instances, mut out) = (Vec::new(), Vec::new());
     let (mut gmin, mut gmax) = (Vec3::MAX, Vec3::MIN);
-    let tall = height * scale;
     for key in keys {
         let list = &cells[&key];
         let (mut min, mut max) = (Vec3::MAX, Vec3::MIN);
@@ -182,8 +272,8 @@ pub fn group(device: &wgpu::Device, kind: u8, variant: usize, placed: &[Mat4], s
             min = min.min(o);
             max = max.max(o);
         }
-        // Crowns spread about a third of their height to each side.
-        let spread = tall * 0.35 + 1.0;
+        // Crowns spread up to about half their height to each side (an oak's, a willow's).
+        let spread = tall * 0.5 + 1.0;
         let (min, max) = (min - Vec3::new(spread, 1.0, spread), max + Vec3::new(spread, tall + 1.0, spread));
         gmin = gmin.min(min);
         gmax = gmax.max(max);

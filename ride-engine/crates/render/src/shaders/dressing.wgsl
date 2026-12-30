@@ -37,7 +37,6 @@ struct TreeOut {
     @location(5) before: vec4<f32>,
     @location(6) lod: vec2<f32>,
     @location(7) variety: vec3<f32>,
-    @location(8) crease: f32,
 };
 
 fn as_vertex_out(t: TreeOut) -> VertexOut {
@@ -75,21 +74,7 @@ fn vs_tree(v: VertexIn) -> TreeOut {
     let crown = flag(1u);
     var p = v.position;
     var n = v.normal;
-    var crease = 1.0;
     if (leaf) {
-        var column_n = vec3<f32>(0.0);
-        if (mat.column.x > 0.0) {
-            let a = atan2(p.z, p.x);
-            let base = column_radius(p.y, a);
-            p = column_shape(p, v.color.r);
-            let dy = column_point(p.y + 0.3, a) - column_point(p.y - 0.3, a);
-            let da = column_point(p.y, a + 0.1) - column_point(p.y, a - 0.1);
-            column_n = normalize(cross(dy, da));
-            column_n *= sign(dot(column_n, vec3<f32>(p.x, 0.0, p.z)) + 1e-4);
-            let c = mat.column;
-            let t = clamp((p.y - c.y) / (c.z - c.y), 0.0, 1.0);
-            crease = smoothstep(0.6, 1.0, base / max(c.x * sqrt(smoothstep(0.0, 0.12, t)) * pow(max(1.0 - pow(t, 2.4), 0.0), 0.75), 1e-3));
-        }
         // Swaying with the wind, each tree at its own phase and pace.
         let world0 = (model * vec4<f32>(p, 1.0)).xyz;
         let time = g.sun_color.w;
@@ -107,11 +92,9 @@ fn vs_tree(v: VertexIn) -> TreeOut {
         }
         let basis = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz);
         p += transpose(basis) * offset / max(dot(v.m0.xyz, v.m0.xyz), 1e-6);
-        // One rounded mass: the cards face out from the crown's middle, about 0.6 up the tree.
-        var out_n = select(vec3<f32>(0.0, 1.0, 0.0), normalize((p - vec3<f32>(0.0, mat.lod.w * 0.6, 0.0)) * vec3<f32>(1.0, 0.8, 1.0)), crown);
-        if (mat.column.x > 0.0) {
-            out_n = column_n;
-        }
+        // One rounded mass: the cards face out from the crown's axis (a point for a round crown, a poplar's spindle).
+        let axis = vec3<f32>(0.0, clamp(p.y, mat.column.x, mat.column.y), 0.0);
+        let out_n = select(vec3<f32>(0.0, 1.0, 0.0), normalize((p - axis) * vec3<f32>(1.0, 0.8, 1.0)), crown);
         n = normalize(mix(n, out_n, select(0.6, 0.85, crown)));
     }
     let world = model * vec4<f32>(p, 1.0);
@@ -125,7 +108,6 @@ fn vs_tree(v: VertexIn) -> TreeOut {
     out.before = g.prev_clip_from_world * world;
     out.lod = lod_range(origin);
     out.variety = select(vec3<f32>(1.0), tree_variety(origin), crown);
-    out.crease = crease;
     // A tree past this level's distances collapses rather than running its fragments.
     if (out.lod.x >= out.lod.y) {
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
@@ -139,8 +121,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let dist = length(eye_to);
     let crown = flag(1u);
     let shrub = flag(2u);
-    let poplar = mat.column.x > 0.0;
-    let near_leaf = select(0.0, 1.0 - smoothstep(6.0, 28.0, dist), crown && !poplar);
+    let near_leaf = select(0.0, 1.0 - smoothstep(6.0, 28.0, dist), crown);
     // Sampled a mip or two soft: the leaves merge into clusters with clean edges, sharpening up close.
     let c = textureSampleBias(tex0, mat_sampler, in.uv, select(0.75, mix(2.0, 0.6, near_leaf), crown));
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
@@ -172,11 +153,11 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let tint = mat.base.rgb;
     var base = mix(art_green(tint * mat.accent.rgb), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * select(0.8, 0.0, shrub));
     base *= select(vec3<f32>(1.0), vec3<f32>(0.98, 0.92, 0.7), shrub);
-    var albedo = base * mix(1.0, l, select(0.5, 0.15, poplar)) * shade * mix(0.72, 1.0, in.crease);
-    let ao = mix(select(0.35, 0.75, shrub), 1.0, depth) * mix(0.6, 1.0, in.crease);
+    let albedo = base * mix(1.0, l, 0.5) * shade;
+    let ao = mix(select(0.35, 0.75, shrub), 1.0, depth);
     // Cards seen edge-on smear into streaks: they thin away.
     if (crown) {
-        a *= select(smoothstep(0.1, 0.4, facing), smoothstep(0.3, 0.6, facing), poplar);
+        a *= smoothstep(0.1, 0.4, facing);
     }
     if (a < mat.shorts.w) {
         discard;

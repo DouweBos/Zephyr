@@ -237,7 +237,7 @@ impl Scene {
             0 | 1 => vec![(t.key.x, t.key.y)],
             _ => crate::batch::Clip::of(&t.terrain).covered(),
         };
-        let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| d.take_trees(device, &mut t.instances));
+        let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| d.take_trees(device, &mut t.instances, &self.ground));
         let life = self.dressing.as_ref().map_or_else(Default::default, |d| crate::life::take(&d.library, &mut t.instances));
         let turning = t.instances.iter().filter(|i| (i.kind, i.variant) == crate::dressing::modelled::SAILS).map(|i| Mat4::from_cols_array_2d(&i.transform.to_cols())).collect();
         let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();

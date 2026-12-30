@@ -19,7 +19,6 @@ fn baked(albedo: vec3<f32>, normal: vec3<f32>) -> BakeOut {
 fn fs_bake_leaves(in: TreeOut) -> BakeOut {
     let crown = flag(1u);
     let shrub = flag(2u);
-    let poplar = mat.column.x > 0.0;
     // Seen from far off, as the picture stands in for the tree there: no near leaf detail.
     let c = textureSampleBias(tex0, mat_sampler, in.uv, select(0.75, 2.0, crown));
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
@@ -30,9 +29,9 @@ fn fs_bake_leaves(in: TreeOut) -> BakeOut {
     let tint = mat.base.rgb;
     var base = mix(art_green(tint * mat.accent.rgb), c.rgb * tint * 1.6, step(c.g + 0.05, max(c.r, c.b)) * select(0.8, 0.0, shrub));
     base *= select(vec3<f32>(1.0), vec3<f32>(0.98, 0.92, 0.7), shrub);
-    let albedo = base * mix(1.0, l, select(0.5, 0.15, poplar)) * shade * mix(0.72, 1.0, in.crease);
+    let albedo = base * mix(1.0, l, 0.5) * shade;
     if (crown) {
-        a *= select(smoothstep(0.1, 0.4, facing), smoothstep(0.3, 0.6, facing), poplar);
+        a *= smoothstep(0.1, 0.4, facing);
     }
     if (a < mat.shorts.w) {
         discard;

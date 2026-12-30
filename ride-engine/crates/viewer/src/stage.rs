@@ -25,11 +25,10 @@ pub struct Still {
     pub size: (u32, u32),
 }
 
-/// A tree file's stem (`broadleaf_2`) as the kind and variant the world places.
+/// A tree file's stem (`oak_1`) as the kind and the variant that pins its model (`trees::PINNED`).
 pub fn tree(stem: &str) -> Option<(u8, u8)> {
-    let (species, n) = stem.rsplit_once('_')?;
-    let kind = ["broadleaf", "shrub", "conifer", "poplar"].iter().position(|s| *s == species)? as u8;
-    Some((kind, n.parse().ok()?))
+    let (kind, model) = render::dressing::trees::by_file(stem)?;
+    Some((kind, render::dressing::trees::PINNED + model))
 }
 
 /// A life file's stem (`cow_lying`, `person_3_film`) and gesture (clap, wave, cheer, flag) as the kind and variant
@@ -189,8 +188,11 @@ mod tests {
 
     #[test]
     fn tree_files_name_the_kind_and_variant_the_world_places() {
-        assert_eq!(tree("broadleaf_2"), Some((0, 2)));
-        assert_eq!(tree("poplar_1"), Some((3, 1)));
+        let pinned = render::dressing::trees::PINNED;
+        assert_eq!(tree("oak_0"), Some((0, pinned)));
+        assert_eq!(tree("beech_1"), Some((0, pinned + 3)));
+        assert_eq!(tree("poplar_1"), Some((3, pinned + 1)));
+        assert_eq!(tree("pine_0"), Some((2, pinned + 3)));
         assert_eq!(tree("shrub_0_mid"), None);
     }
 

@@ -5,6 +5,7 @@ use glam::{Mat4, Vec2, Vec3};
 
 use super::noise::Rng;
 use super::props::{place, MeshId, TreeModels};
+use crate::dressing::trees::Habitat;
 use super::terrain::Ground;
 use super::Cover;
 
@@ -16,12 +17,6 @@ const TREE_LINE_BAND: (f32, f32) = (10.5, 13.5);
 const BANK_TREES: (f32, f32) = (13.0, 24.0);
 
 type Placed = Vec<(MeshId, Mat4)>;
-
-/// A tree of `kind` (0 broadleaf, 1 conifer, 2 shrub) at random among its models.
-fn tree(models: &TreeModels, kind: usize, rng: &mut Rng) -> Option<MeshId> {
-    let list = [&models.broadleaf, &models.conifer, &models.shrub][kind];
-    list.get(rng.below(list.len())).map(|&(k, v)| MeshId::App(k, v))
-}
 
 /// Conifers take over with height.
 fn kind_at(height: f32, rng: &mut Rng) -> usize {
@@ -57,10 +52,10 @@ impl Cover {
             if wood < 0.12 && rng.f() < 0.5 {
                 kind = 2;
             }
-            let id = tree(models, kind, rng);
+            let picked = models.tree(kind, Habitat::at(g, x, z), rng);
             let size = rng.range(0.75, 1.3) * if kind == 2 { 1.6 } else { 1.0 };
             let (yaw, tall) = (rng.f() * std::f32::consts::TAU, rng.range(0.85, 1.2));
-            out.extend(id.map(|id| (id, place(yaw, Vec3::new(size, size * tall, size), Vec3::new(x, s.height - 0.3, z)))));
+            out.extend(picked.map(|(id, k)| (id, place(yaw, Vec3::new(size, size * tall, size) * k, Vec3::new(x, s.height - 0.3, z)))));
         }
         if detailed {
             self.tree_lines(g, &mut out, origin, rng, models);
@@ -89,9 +84,9 @@ impl Cover {
                     continue;
                 }
                 let kind = kind_at(s.height, rng);
-                let id = tree(models, kind, rng);
+                let picked = models.tree(kind, Habitat::at(g, x, z), rng);
                 let (size, yaw, tall) = (rng.range(0.8, 1.2), rng.f() * std::f32::consts::TAU, rng.range(0.9, 1.15));
-                out.extend(id.map(|id| (id, place(yaw, Vec3::new(size, size * tall, size), Vec3::new(x, s.height - 0.3, z)))));
+                out.extend(picked.map(|(id, k)| (id, place(yaw, Vec3::new(size, size * tall, size) * k, Vec3::new(x, s.height - 0.3, z)))));
             }
         }
     }
@@ -114,9 +109,9 @@ impl Cover {
                     continue;
                 }
                 let kind = kind_at(s.height, rng);
-                let id = tree(models, kind, rng);
+                let picked = models.tree(kind, Habitat::at(g, x, z), rng);
                 let (size, yaw, tall) = (rng.range(0.75, 1.15), rng.f() * std::f32::consts::TAU, rng.range(0.9, 1.2));
-                out.extend(id.map(|id| (id, place(yaw, Vec3::new(size, size * tall, size), Vec3::new(x, s.height - 0.3, z)))));
+                out.extend(picked.map(|(id, k)| (id, place(yaw, Vec3::new(size, size * tall, size) * k, Vec3::new(x, s.height - 0.3, z)))));
             }
         }
     }

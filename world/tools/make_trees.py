@@ -1,6 +1,6 @@
 """Grows Zephyr World's trees in Blender and exports them as glTF: bark-textured branch tubes and leaf-spray cards.
 
-    blender -b -P world/tools/make_trees.py
+    blender -b -P world/tools/make_trees.py [-- oak_0 poplar_1 …]
 
 Each species grows a trunk, then branches off branches (spiralling round their parent, drooping with gravity), and
 hangs leaf cards on the outer twigs. Leaf normals point out from the crown so it shades as one soft volume. Materials
@@ -20,31 +20,89 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "assets/generated/trees"
 
 
 class Species:
-    """Per-level tuples: children, angle, length and start per branching level; droop and up include the trunk."""
+    """Per-level tuples: children, angle, length and start per branching level; droop and up include the trunk.
+
+    `foliage` is how the leaves hang: "twigs" (cards along the outer twigs), "clumps" (cards over round clumps at the
+    `clump_level` branches' ends, so the crown reads as full, rounded masses) or "column" (clumps stacked up the leader
+    into a Lombardy poplar's spindle). `leader` metres of trunk carry on up through the crown."""
+
+    defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
+                    clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
+                    taper_children=False, flare=1.6, mid_keep=0.26)
 
     def __init__(self, **kw):
+        self.__dict__.update(Species.defaults)
         self.__dict__.update(kw)
 
 
 SPECIES = {
-    # A broad lime or oak by the road: a clear trunk, then a rounded crown of spreading limbs.
-    "broadleaf": Species(height=4.2, trunk_radius=0.32, levels=3, children=(9, 7, 6), angle=(52, 45, 40),
-                         length=(5.6, 2.6, 1.1), start=(0.45, 0.2, 0.15), droop=(0.0, 0.04, 0.12, 0.2), up=(0.3, 0.25, 0.1, 0.0),
-                         leaf_size=(0.75, 1.05), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 7.5)),
-    # A Lombardy poplar: one tall leader with short, steep branches all the way up.
-    "poplar": Species(height=19.0, trunk_radius=0.3, levels=2, children=(46, 5), angle=(22, 30),
-                      length=(2.6, 0.9), start=(0.12, 0.1), droop=(0.0, 0.0, 0.05), up=(0.6, 0.5, 0.2),
-                      leaf_size=(0.65, 0.9), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 0, 11), taper_children=True),
-    # A spruce or fir up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
-    "conifer": Species(height=13.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
+    # An English oak in the hedgerows and woods: a short stout bole, wide crooked limbs and a broad, lumpy crown.
+    "oak": Species(height=4.2, trunk_radius=0.42, levels=3, children=(6, 5, 4), angle=(54, 46, 42),
+                   length=(5.2, 2.6, 1.2), start=(0.6, 0.25, 0.2), droop=(0.0, 0.03, 0.08, 0.12), up=(0.3, 0.2, 0.12, 0.02),
+                   wander=0.24, leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 6.5),
+                   foliage="clumps", clump_level=2, clump_radius=(1.35, 1.85), clump_cards=26.0),
+    # A beech: a tall smooth grey bole and a dense, high dome.
+    "beech": Species(height=3.6, trunk_radius=0.34, levels=3, children=(8, 5, 4), angle=(42, 40, 35),
+                     length=(6.0, 2.8, 1.1), start=(0.5, 0.25, 0.2), droop=(0.0, 0.03, 0.1, 0.18), up=(0.35, 0.3, 0.12, 0.0),
+                     leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 8.0),
+                     foliage="clumps", clump_level=2, clump_radius=(1.8, 2.3), clump_cards=26.0),
+    # A lime by the road or in a town square: its leader runs up through a tall, even ovoid crown.
+    "lime": Species(height=2.6, leader=8.4, trunk_radius=0.32, levels=3, children=(14, 5, 3), angle=(55, 42, 35),
+                    length=(4.4, 2.0, 0.9), start=(0.3, 0.25, 0.2), droop=(0.0, 0.05, 0.12, 0.2), up=(0.5, 0.2, 0.1, 0.0),
+                    leaf_size=(1.2, 1.55), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 7.0), taper_children=True,
+                    foliage="clumps", clump_level=2, clump_radius=(1.35, 1.75), clump_cards=28.0),
+    # A silver birch on the heath and by water: a slim pale leader, drooping twigs, an airy, light crown.
+    "birch": Species(height=3.0, leader=8.0, trunk_radius=0.2, levels=2, children=(18, 5), angle=(48, 45),
+                     length=(3.2, 1.4), start=(0.3, 0.2), droop=(0.0, 0.12, 0.45), up=(0.6, 0.15, 0.0),
+                     leaf_size=(0.95, 1.25), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 0, 7.5), taper_children=True,
+                     foliage="clumps", clump_level=2, clump_radius=(0.85, 1.15), clump_cards=20.0, flare=1.3),
+    # A weeping willow by water: a short thick trunk, arching limbs and curtains of hanging shoots.
+    "willow": Species(height=2.4, trunk_radius=0.45, levels=2, children=(7, 9), angle=(52, 35),
+                      length=(4.6, 3.4), start=(0.6, 0.15), droop=(0.0, 0.1, 1.1), up=(0.25, 0.45, 0.0),
+                      wander=0.08, leaf_size=(1.0, 1.3), leaf_every=0.09, leaf_levels=(2,), crown=(0, 0, 5.0),
+                      foliage="clumps", clump_level=1, clump_radius=(1.5, 1.9), clump_cards=22.0, clump_low=-0.2,
+                      twig_levels=(2,)),
+    # An apple tree in the farms' orchards: a short trunk and a low, wide, rounded head.
+    "apple": Species(height=1.7, trunk_radius=0.17, levels=3, children=(5, 4, 4), angle=(46, 40, 36),
+                     length=(2.6, 1.4, 0.7), start=(0.75, 0.25, 0.2), droop=(0.0, 0.04, 0.1, 0.15), up=(0.3, 0.15, 0.05, 0.0),
+                     wander=0.2, leaf_size=(0.9, 1.15), leaf_every=0.2, leaf_levels=(2, 3), crown=(0, 0, 3.0),
+                     foliage="clumps", clump_level=2, clump_radius=(0.75, 1.0), clump_cards=30.0, flare=1.3),
+    # A Lombardy poplar: one tall leader in a dense, lobed spindle of short, steep shoots that hides it to the foot.
+    "poplar": Species(height=1.2, leader=18.0, trunk_radius=0.3, levels=1, children=(54,), angle=(24,),
+                      length=(2.2,), start=(0.04,), droop=(0.0, 0.0), up=(0.6, 0.6), wander=0.06,
+                      leaf_size=(1.05, 1.35), leaf_every=0.2, leaf_levels=(1,), crown=(0, 0, 9.0), taper_children=True,
+                      foliage="column", clump_radius=(1.25, 1.55), clump_cards=28.0, mid_keep=0.3),
+    # A spruce up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
+    "conifer": Species(height=13.0, leader=4.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
                        length=(4.0, 1.0), start=(0.1, 0.2), droop=(0.0, 0.16, 0.22), up=(0.7, -0.02, 0.0),
                        leaf_size=(1.0, 1.4), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 7), cone=True, face_up=0.35,
                        fronds=True, bark_levels=0),
+    # A silver fir: denser, more level tiers than the spruce, a broader cone with a blunter top.
+    "fir": Species(height=10.0, leader=4.5, trunk_radius=0.3, levels=2, children=(80, 7), angle=(84, 55),
+                   length=(4.4, 1.0), start=(0.08, 0.2), droop=(0.0, 0.06, 0.12), up=(0.7, 0.04, 0.02),
+                   leaf_size=(1.1, 1.5), leaf_every=0.26, leaf_levels=(1, 2), crown=(0, 0, 6), cone=True, face_up=0.45,
+                   fronds=True, bark_levels=0),
+    # A Scots pine: a long bare orange bole and a flat, ragged crown of needle clumps.
+    "pine": Species(height=7.5, leader=3.0, trunk_radius=0.36, levels=2, children=(9, 6), angle=(68, 45),
+                    length=(4.2, 1.7), start=(0.7, 0.3), droop=(0.0, 0.1, 0.12), up=(0.5, 0.15, 0.05), wander=0.18,
+                    leaf_size=(1.25, 1.6), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 11), face_up=0.3,
+                    foliage="clumps", clump_level=2, clump_radius=(1.0, 1.35), clump_flat=0.55, clump_cards=26.0,
+                    clump_low=-0.5, flare=1.4),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
                      length=(1.8, 0.8), start=(0.0, 0.2), droop=(0.0, 0.08, 0.15), up=(0.3, 0.3, 0.1),
                      leaf_size=(0.55, 0.8), leaf_every=0.17, leaf_levels=(1, 2), crown=(0, 0, 1.0)),
 }
+
+# Each model the world loads: its file stem, species and seed. Keep in step with the ride engine's
+# `dressing/trees.rs` SPECIES, which gives each its colours, height and habitat.
+PLAN = [
+    ("oak_0", "oak", 1), ("oak_1", "oak", 2), ("beech_0", "beech", 1), ("beech_1", "beech", 2), ("lime_0", "lime", 1),
+    ("birch_0", "birch", 1), ("willow_0", "willow", 1), ("apple_0", "apple", 1),
+    ("poplar_0", "poplar", 1), ("poplar_1", "poplar", 2),
+    ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
+    ("conifer_0", "conifer", 1), ("conifer_1", "conifer", 2), ("fir_0", "fir", 1), ("pine_0", "pine", 1),
+]
 
 
 def rotate_towards(v, axis, angle):
@@ -80,13 +138,13 @@ class Branch:
 
 
 def grow(origin, direction, length, radius, level, sp, rng, step=0.35):
-    """A branch as a polyline that wanders a little, droops with gravity and leans towards the light."""
+    """A branch as a polyline that wanders (crooked by `wander`), droops with gravity and leans towards the light."""
     points, radii = [origin.copy()], [radius]
     d = direction.normalized()
     n = max(3, int(length / step))
     for i in range(1, n + 1):
         t = i / n
-        wander = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.12
+        wander = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * (sp.wander if level > 0 else 0.12)
         d = (d + wander + Vector((0, 0, sp.up[level] - sp.droop[level] * t))).normalized()
         points.append(points[-1] + d * (length / n))
         radii.append(radius * (1 - t * 0.85) + 0.004)
@@ -96,13 +154,12 @@ def grow(origin, direction, length, radius, level, sp, rng, step=0.35):
 def tree(sp, seed):
     rng = random.Random(seed)
     branches = []
-    if sp.height > 0:
+    if sp.height + sp.leader > 0:
         lean = Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06), 1)).normalized()
-        trunk = grow(Vector((0, 0, -0.3)), lean, sp.height + (sp.length[0] if sp.levels == 2 and sp.children[0] > 20 else 0),
-                     sp.trunk_radius, 0, sp, rng, step=0.5)
+        trunk = grow(Vector((0, 0, -0.3)), lean, sp.height + sp.leader, sp.trunk_radius, 0, sp, rng, step=0.5)
         # Flare at the foot.
-        trunk.radii[0] *= 1.6
-        trunk.radii[1] *= 1.25
+        trunk.radii[0] *= sp.flare
+        trunk.radii[1] *= 1 + (sp.flare - 1) * 0.4
         branches.append(trunk)
         parents = [trunk]
     else:
@@ -113,7 +170,7 @@ def tree(sp, seed):
             count = sp.children[level - 1]
             spin = rng.uniform(0, math.tau)
             for k in range(count):
-                if parent is parents[0] and sp.height == 0 and level == 1:
+                if parent is parents[0] and sp.height + sp.leader == 0 and level == 1:
                     t = 1.0
                 else:
                     t = sp.start[level - 1] + (1 - sp.start[level - 1]) * (k + rng.uniform(0.2, 0.8)) / count
@@ -122,8 +179,10 @@ def tree(sp, seed):
                 side = rotate_towards(perpendicular(d), d, spin)
                 a = math.radians(sp.angle[level - 1] + rng.uniform(-10, 10))
                 cd = (d * math.cos(a) + side * math.sin(a)).normalized()
-                scale = 1.0 - 0.55 * t if getattr(sp, "taper_children", False) or level > 1 else 1.0 - 0.3 * t
-                if getattr(sp, "cone", False) and level == 1:
+                scale = 1.0 - 0.55 * t if sp.taper_children or level > 1 else 1.0 - 0.3 * t
+                if sp.foliage == "column" and level == 1:
+                    scale = column_profile(t) / column_profile(0.3)
+                if sp.cone and level == 1:
                     scale = max(0.06, 1.05 - t)
                 length = sp.length[level - 1] * scale * rng.uniform(0.8, 1.2)
                 child = grow(p, cd, length, max(r * 0.55, 0.012), level, sp, rng, step=0.25 if level > 1 else 0.35)
@@ -186,7 +245,7 @@ def leaf_cards(branches, sp, rng):
             up = (d + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.4)))).normalized()
             facing = (out + Vector((rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(-0.3, 0.6)))).normalized()
             # Conifer sprays lie flat-ish, needles to the sky.
-            facing = (facing + Vector((0, 0, getattr(sp, "face_up", 0.0)))).normalized()
+            facing = (facing + Vector((0, 0, sp.face_up))).normalized()
             right = up.cross(facing).normalized()
             if right.length < 0.1:
                 continue
@@ -234,6 +293,109 @@ def frond_cards(branches, sp, rng):
     return cards
 
 
+def column_profile(t):
+    """A Lombardy poplar's spindle, its radius against the widest a fraction t up the leader: full a quarter of the way
+    up, drawn to a point at the top."""
+    return math.sqrt(min(t / 0.12, 1.0)) * max(1.0 - t ** 2.2, 0.0) ** 0.7
+
+
+def clumps(branches, sp, rng):
+    """Round clumps of leaves as (centre, radii): at the ends of the `clump_level` branches and part way along them, or
+    for a column stacked up the leader, wide as its spindle."""
+    out = []
+    if sp.foliage == "column":
+        trunk = branches[0]
+        for b in branches:
+            if b.level == 1:
+                t = (b.points[0].z + 0.3) / trunk.length()
+                r = rng.uniform(*sp.clump_radius) * (0.55 + 0.45 * column_profile(t) / column_profile(0.3))
+                out.append((b.at(0.75)[0], Vector((r, r, r * 1.25))))
+        # The leader itself is wrapped all the way up, so no bare pole shows between the shoots.
+        z = 1.4
+        while z < trunk.length() - 0.8:
+            p, _, _ = trunk.at(z / trunk.length())
+            t = z / trunk.length()
+            r = sp.clump_radius[1] * max(0.35, column_profile(t) / column_profile(0.3)) * 0.95
+            out.append((p, Vector((r, r, r * 1.3))))
+            z += 1.1
+        return out
+    for b in branches:
+        if b.level != sp.clump_level:
+            continue
+        for t in ((1.0,) if b.length() < 1.6 else (0.55, 1.0)):
+            p, _, _ = b.at(t)
+            r = rng.uniform(*sp.clump_radius) * (0.8 if t < 1 else 1.0)
+            out.append((p, Vector((r, r, r * sp.clump_flat))))
+    return out
+
+
+def clump_cards(branches, sp, rng):
+    """Cards over each clump's surface facing out from it, the crown's whole hull covered evenly: the points that would
+    sit buried inside a neighbouring clump are left out."""
+    crown = Vector(sp.crown)
+    found = clumps(branches, sp, rng)
+    cards = []
+    for k, (centre, radii) in enumerate(found):
+        area = 4 * math.pi * ((radii.x * radii.y + radii.x * radii.z + radii.y * radii.z) / 3)
+        n = max(6, int(area / 12.6 * sp.clump_cards))
+        spin = rng.uniform(0, math.tau)
+        for i in range(n):
+            y = 1 - (1 - sp.clump_low) * (i + 0.5) / n
+            ring = math.sqrt(max(0.0, 1 - y * y))
+            a = spin + i * 2.39996
+            d = Vector((math.cos(a) * ring, math.sin(a) * ring, y))
+            depth = rng.uniform(0.72, 1.0)
+            p = centre + Vector((d.x * radii.x, d.y * radii.y, d.z * radii.z)) * depth
+            buried = any(((p - c2).x / r2.x) ** 2 + ((p - c2).y / r2.y) ** 2 + ((p - c2).z / r2.z) ** 2 < 0.55
+                         for j, (c2, r2) in enumerate(found) if j != k)
+            if buried:
+                continue
+            size = rng.uniform(*sp.leaf_size)
+            out = (p - crown)
+            out = out.normalized() if out.length > 0.01 else Vector((0, 0, 1))
+            facing = (d + Vector((rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), rng.uniform(-0.2, 0.35) + sp.face_up))).normalized()
+            up = (Vector((0, 0, 1)) * 0.75 + d * 0.25 + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))).normalized()
+            right = up.cross(facing)
+            if right.length < 0.1:
+                right = perpendicular(facing)
+            right.normalize()
+            up = facing.cross(right).normalized()
+            base = p - up * size * 0.5
+            corners = [base - right * size / 2, base + right * size / 2, base + right * size / 2 + up * size,
+                       base - right * size / 2 + up * size]
+            half = 0.0 if rng.random() < 0.5 else 0.5
+            uvs = [(half, 0.0), (half + 0.5, 0.0), (half + 0.5, 1.0), (half, 1.0)]
+            cards.append((corners, uvs, (out * 0.6 + d * 0.4).normalized()))
+    return cards
+
+
+def hanging_cards(branches, sp, rng):
+    """A weeping willow's curtains: cards hung down along its drooping shoots, each turned to face out from the crown."""
+    crown = Vector(sp.crown)
+    cards = []
+    for b in branches:
+        if b.level not in sp.twig_levels:
+            continue
+        n = int(b.length() / sp.leaf_every)
+        for k in range(n):
+            t = 0.2 + 0.8 * (k + rng.random()) / max(n, 1)
+            p, _, _ = b.at(min(t, 1.0))
+            size = rng.uniform(*sp.leaf_size)
+            out = p - crown
+            out = Vector((out.x, out.y, 0)).normalized() if Vector((out.x, out.y)).length > 0.01 else Vector((1, 0, 0))
+            facing = (out + Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.1, 0.2)))).normalized()
+            up = Vector((0, 0, 1))
+            right = up.cross(facing).normalized()
+            up = facing.cross(right).normalized()
+            base = p - up * size * 0.85
+            corners = [base - right * size * 0.35, base + right * size * 0.35, base + right * size * 0.35 + up * size * 1.3,
+                       base - right * size * 0.35 + up * size * 1.3]
+            half = 0.0 if rng.random() < 0.5 else 0.5
+            uvs = [(half, 0.0), (half + 0.5, 0.0), (half + 0.5, 1.0), (half, 1.0)]
+            cards.append((corners, uvs, (out * 0.7 + facing * 0.3).normalized()))
+    return cards
+
+
 def grow_card(card, scale):
     """A leaf card scaled about its centre."""
     corners, uvs, normal = card
@@ -269,15 +431,18 @@ def build(name, sp, seed, mid=False):
     colour = bm.loops.layers.float_color.new("Col")
     # The finest twigs hide inside the leaf sprays, whose pictures carry their own twigs.
     # A conifer's fronds carry their own stems, so only its trunk is a tube.
-    top = min(getattr(sp, "bark_levels", sp.levels - 1), 1 if mid else sp.levels - 1)
+    top = min(getattr(sp, "bark_levels", max(sp.levels - 1, 0)), 1 if mid else max(sp.levels - 1, 0))
     tube_mesh(branches, bm, uv, colour, lambda level: (10, 6, 4, 3)[min(level, 3)], top)
     bark_faces = len(bm.faces)
-    cards = leaf_cards(branches, sp, rng)
+    if sp.foliage == "twigs":
+        cards = leaf_cards(branches, sp, rng)
+    else:
+        cards = clump_cards(branches, sp, rng) + hanging_cards(branches, sp, rng)
     if mid:
         thin = random.Random(seed * 53 + 11)
-        cards = [grow_card(c, 1.6) for c in cards if thin.random() < 0.26]
+        cards = [grow_card(c, 1.6) for c in cards if thin.random() < sp.mid_keep]
     # Fronds stay whole in the mid model: they are already its fewest, biggest cards.
-    if getattr(sp, "fronds", False):
+    if sp.fronds:
         cards = frond_cards(branches, sp, random.Random(seed * 71 + 5)) + cards
     card_normals = []
     for (corners, uvs, normal), rgba in zip(cards, card_colours(cards, random.Random(seed * 17 + 3))):
@@ -316,19 +481,21 @@ def build(name, sp, seed, mid=False):
 
 
 def main():
+    """Writes every model in PLAN, or only those named on the command line after `--`."""
+    import sys
+    only = set(sys.argv[sys.argv.index("--") + 1:]) if "--" in sys.argv else None
     OUT.mkdir(parents=True, exist_ok=True)
-    plan = [("broadleaf", 3), ("poplar", 2), ("shrub", 2), ("conifer", 2)]
-    for species, variants in plan:
-        for v in range(variants):
-            for mid in (False, True):
-                name = f"{species}_{v}" + ("_mid" if mid else "")
-                bpy.ops.wm.read_factory_settings(use_empty=True)
-                obj = build(name, SPECIES[species], seed=v + 1, mid=mid)
-                bpy.ops.object.select_all(action="DESELECT")
-                obj.select_set(True)
-                bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=True,
-                                          export_normals=True, export_materials="EXPORT",
-                                          export_vertex_color="ACTIVE")
+    for stem, species, seed in PLAN:
+        if only and stem not in only:
+            continue
+        for mid in (False, True):
+            name = stem + ("_mid" if mid else "")
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            obj = build(name, SPECIES[species], seed=seed, mid=mid)
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=True,
+                                      export_normals=True, export_materials="EXPORT", export_vertex_color="ACTIVE")
 
 
 main()

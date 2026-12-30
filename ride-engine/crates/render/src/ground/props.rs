@@ -2,6 +2,8 @@
 //! hedges and pollard willows of leaf-mass cards, fence posts and wire, silage bales, gates, troughs and thistles; and
 //! the polder farms' furniture placed by parcel (farm.gd's `build`).
 
+use std::collections::HashMap;
+
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::cards::{parcel_pick, srgb_to_linear};
@@ -33,7 +35,8 @@ pub enum MeshId {
 }
 
 /// The trees and rocks the far layer and the stones draw, by scenery kind and variant: Zephyr World's own trees
-/// where the scene is dressed (`own`, drawn by the dressing at their own size), else the app's models.
+/// where the scene is dressed (`own`, drawn by the dressing, each list's model index its variant), else the app's
+/// models.
 #[derive(Default)]
 pub struct TreeModels {
     pub broadleaf: Vec<(u8, u8)>,
@@ -41,6 +44,8 @@ pub struct TreeModels {
     pub shrub: Vec<(u8, u8)>,
     pub rock: Vec<(u8, u8)>,
     pub own: bool,
+    /// Each own tree's species and the scale that stands it at the species' height, by (kind, model).
+    pub species: HashMap<(u8, u8), (usize, f32)>,
 }
 
 impl TreeModels {
@@ -51,9 +56,31 @@ impl TreeModels {
             let (b, c, s) = (own(0), own(2), own(1));
             if !b.is_empty() && !c.is_empty() && !s.is_empty() {
                 (t.broadleaf, t.conifer, t.shrub, t.own) = (b, c, s, true);
+                for (&kind, trees) in &d.trees {
+                    for (v, tree) in trees.iter().enumerate() {
+                        t.species.insert((kind, v as u8), (tree.species, tree.scale(1)));
+                    }
+                }
             }
         }
         t
+    }
+
+    /// A tree of `kind` (0 broadleaf, 1 conifer, 2 shrub): own trees picked by the habitat, the app's at random;
+    /// with the scale that stands it at its species' height.
+    pub fn tree(&self, kind: usize, habitat: crate::dressing::trees::Habitat, rng: &mut Rng) -> Option<(MeshId, f32)> {
+        let list = [&self.broadleaf, &self.conifer, &self.shrub][kind];
+        if list.is_empty() {
+            return None;
+        }
+        let at = if self.own {
+            let species: Vec<usize> = list.iter().map(|k| self.species[k].0).collect();
+            crate::dressing::trees::pick(&species, habitat, rng.f())
+        } else {
+            rng.below(list.len())
+        };
+        let (k, v) = list[at];
+        Some((MeshId::App(k, v), self.species.get(&(k, v)).map_or(1.0, |s| s.1)))
     }
 
     fn from<'a>(keys: impl Iterator<Item = &'a (u8, u8)>) -> Self {

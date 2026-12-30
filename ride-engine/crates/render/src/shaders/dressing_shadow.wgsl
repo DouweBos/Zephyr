@@ -18,7 +18,7 @@ fn vs_tree_shadow(
     @location(7) m3: vec4<f32>,
 ) -> ShadowOut {
     var out: ShadowOut;
-    let p = column_shape(position, color.r);
+    let p = position;
     let model = mat4x4<f32>(m0, m1, m2, m3);
     out.clip = light_from_world * model * vec4<f32>(p, 1.0);
     // Cast from one plane through the crown's middle facing the sun, as Zephyr World's impostor cards cast a tree's
