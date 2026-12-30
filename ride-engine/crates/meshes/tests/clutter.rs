@@ -1,6 +1,7 @@
 //! Ground clutter scattered from the level's cover (spec/composites/island-level.md, Anatomy): no clutter in the
 //! level's instance files, the same scatter from the level as from the generator, and the author's edits win: ground
-//! kept clear, a class painted, a model placed by hand, a scattered piece removed. Junction pieces stay bare.
+//! kept clear, a class painted, a model placed by hand, a scattered piece removed. Junction pieces stay bare. The climb
+//! islands' woods scatter the same way.
 
 mod common;
 
@@ -121,4 +122,56 @@ fn no_clutter_on_a_junctions_tarmac() {
             assert!(!meshes::pieces::junction::inside(&b.outline, x, y), "{:?} on {}'s tarmac at {x:.1}, {y:.1}", i.kind, b.piece.junction);
         }
     }
+}
+
+#[test]
+fn a_climb_islands_woods_scatter_from_the_cover_and_give_way_to_the_author() {
+    let w = world();
+    // The pinewoods round Alpe d'Huez's hairpins, 12 km along the route.
+    let p = w.route("alpe-dhuez").unwrap().position(12_000.0);
+    let (lx, ly) = level::tile_of(p.x, p.y);
+    let dir = std::env::temp_dir().join(format!("zephyr-level-woods-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let level = LevelDir::new(&dir);
+    let ring: Vec<(i64, i64)> = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (lx + dx, ly + dy))).collect();
+    bake::bake(w, &level, "aeolia", Some(&ring)).unwrap();
+
+    let trees = |list: &[SceneryInstance], x: f64, y: f64, r: f64| {
+        list.iter().filter(|i| matches!(i.kind, K::Conifer | K::Broadleaf) && { let q = at(i); (q.0 - x).hypot(q.1 - y) < r }).count()
+    };
+    let key = TileKey::new(0, (p.x / 256.0).floor() as i64, (p.y / 256.0).floor() as i64);
+    let lines = level.instances(lx, ly).unwrap().instances;
+    // Only the villages' own trees are written down.
+    assert!(lines.iter().all(|i| i.model != "conifer"), "the island's woods left in the instance files");
+    let leveled = fresh_world().with_level(Baked::open(&dir).unwrap());
+    let from_level = tiles::build(key, &leveled).scenery.instances;
+    assert_eq!(from_level, tiles::scenery(key, w).instances);
+    // The densest 30 m of woods in the tile, away from its edges.
+    let inner = |q: (f64, f64)| q.0 > key.min_x() + 60.0 && q.0 < key.min_x() + 196.0 && q.1 > key.min_y() + 60.0 && q.1 < key.min_y() + 196.0;
+    let (cx, cy) = from_level.iter().map(at).filter(|&q| inner(q)).max_by_key(|q| trees(&from_level, q.0, q.1, 30.0)).unwrap();
+    assert!(trees(&from_level, cx, cy, 30.0) > 8, "woods round {cx:.0}, {cy:.0}");
+
+    // Kept clear: no tree within the circle. A scattered tree retired by the author stays gone.
+    let mut cover = level.cover(lx, ly).unwrap().unwrap();
+    for j in -10i64..=10 {
+        for i in -10i64..=10 {
+            let (px, py) = (cx + i as f64 * 4.0, cy + j as f64 * 4.0);
+            if (px - cx).hypot(py - cy) <= 30.0 {
+                cover.keep_clear(((px - lx as f64 * 1024.0) / 4.0).round() as usize, ((py - ly as f64 * 1024.0) / 4.0).round() as usize, true);
+            }
+        }
+    }
+    level.write_cover(&cover).unwrap();
+    let gone = from_level.iter().find(|i| matches!(i.kind, K::Conifer | K::Broadleaf) && { let q = at(i); inner(q) && (q.0 - cx).hypot(q.1 - cy) > 50.0 }).unwrap();
+    let (tx, ty) = at(gone);
+    let mut file = level.instances(lx, ly).unwrap();
+    let mut retired = Instance::hand("s0.test", meshes::baked::encode::kind_name(gone.kind), gone.variant, [tx as f32, ty as f32, 0.0], 0.0, 1.0);
+    (retired.levels, retired.locked, retired.source) = (vec![], true, "scatter".into());
+    file.add(retired).unwrap();
+    level.write_instances(&file).unwrap();
+    let edited = tiles::build(key, &fresh_world().with_level(Baked::open(&dir).unwrap())).scenery.instances;
+    assert_eq!(trees(&edited, cx, cy, 27.0), 0, "kept clear");
+    assert!(!edited.iter().any(|i| i.kind == gone.kind && at(i) == (tx, ty)), "the retired tree stays gone");
+    assert_eq!(trees(&edited, tx, ty, 20.0) + 1, trees(&from_level, tx, ty, 20.0), "the rest grows as before");
+    let _ = std::fs::remove_dir_all(&dir);
 }

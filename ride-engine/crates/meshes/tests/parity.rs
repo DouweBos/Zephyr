@@ -264,19 +264,21 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
         .collect()
 }
 
-/// The regions' placements grow from the cover classes since the island level (spec `island-level.md`): ours are left
+/// The regions' placements and the climb islands' planting grow from the cover since the island level (spec
+/// `island-level.md`): ours are left
 /// out by recomputing them, and Swift's of the kinds they place where none of ours stands. What's left must match
-/// as before; the regions' own are checked to grow about as much as Swift's (each kind within a quarter).
+/// as before; the regions' own are checked to grow about as much as Swift's (each kind within a quarter, or chance).
 fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::Instance], report: &mut Report, name: &str) -> (Vec<zwl::Instance>, Vec<zwl::Instance>) {
     use meshes::place::region::{regions, Want};
     use meshes::scenery::TileScenery;
-    const KINDS: [u8; 6] = [0, 1, 4, 34, 35, 36];
+    const KINDS: [u8; 7] = [0, 1, 2, 4, 34, 35, 36];
     let w = world();
     let mut grown = TileScenery::default();
     if key.level <= 1 {
         let ground = meshes::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size());
         regions(key, w, &ground, Want::Instances, &mut grown);
         regions(key, w, &ground, Want::Clutter, &mut grown);
+        meshes::place::climb::island_planting(key, w, &ground, &mut grown);
     }
     let at = |t: &zwl::Transform| (t.origin[0], t.origin[2]);
     let theirs_region = |i: &&zwl::Instance| KINDS.contains(&i.kind);
@@ -291,7 +293,8 @@ fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::I
         let (a, b) = (grown.instances.iter().filter(|g| g.kind as u8 == kind).count(), theirs_grown.iter().filter(|i| i.kind == kind).count());
         if a.max(b) >= 20 {
             let line = format!("tile {name} region kind {kind}: grew {a}, swift {b}");
-            if (a as f64 - b as f64).abs() > b as f64 * 0.25 {
+            // A quarter, or twice a count's chance spread where a few dozen swing by more than that.
+            if (a as f64 - b as f64).abs() > (b as f64 * 0.25).max(2.0 * (b as f64).sqrt()) {
                 report.failures.push(line.clone());
             }
             report.lines.push(line);

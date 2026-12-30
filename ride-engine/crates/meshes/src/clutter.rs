@@ -15,6 +15,9 @@ use world::design::Biome;
 pub trait Ground {
     fn point(&self, gx: i64, gy: i64) -> (i32, u8);
 
+    /// The climb island a grid point is on, by its place in the world's list.
+    fn island(&self, gx: i64, gy: i64) -> Option<usize>;
+
     /// The class of the grid point nearest `(x, y)`, with its keep-clear bit.
     fn class_byte(&self, x: f64, y: f64) -> u8 {
         self.point((x / GRID_M).round() as i64, (y / GRID_M).round() as i64).1
@@ -49,12 +52,13 @@ pub trait Ground {
 pub struct DesignGround<'a> {
     classes: Classifier<'a>,
     points: RefCell<HashMap<(i64, i64), (i32, u8)>>,
+    islands: RefCell<HashMap<(i64, i64), Option<usize>>>,
 }
 
 impl<'a> DesignGround<'a> {
     /// For scattering round `(min_x, min_y)` to `size` metres on.
     pub fn new(w: &'a World, min_x: f64, min_y: f64, size: f64) -> Self {
-        Self { classes: Classifier::new(w, min_x - 32.0, min_y - 32.0, size + 64.0), points: RefCell::new(HashMap::new()) }
+        Self { classes: Classifier::new(w, min_x - 32.0, min_y - 32.0, size + 64.0), points: RefCell::new(HashMap::new()), islands: RefCell::new(HashMap::new()) }
     }
 }
 
@@ -67,6 +71,10 @@ impl Ground for DesignGround<'_> {
         self.points.borrow_mut().insert((gx, gy), p);
         p
     }
+
+    fn island(&self, gx: i64, gy: i64) -> Option<usize> {
+        *self.islands.borrow_mut().entry((gx, gy)).or_insert_with(|| design_island(self.classes.w, gx, gy))
+    }
 }
 
 /// A grid point's height and class as the generator gives them and a bake writes them.
@@ -74,6 +82,12 @@ pub fn design_point(c: &Classifier, gx: i64, gy: i64) -> (i32, u8) {
     let (x, y) = (gx as f64 * GRID_M, gy as f64 * GRID_M);
     let units = level::height_units(c.w.map.height(x, y));
     (units, c.classify(x, y, units) as u8)
+}
+
+/// The climb island at a grid point as the generator gives it and a bake writes it.
+pub fn design_island(w: &World, gx: i64, gy: i64) -> Option<usize> {
+    let isl = w.map.island(gx as f64 * GRID_M, gy as f64 * GRID_M)?;
+    w.map.islands.iter().position(|o| std::ptr::eq(o, isl))
 }
 
 /// Works out the cover class from the design, with the landmarks and settlements near a region picked out first.

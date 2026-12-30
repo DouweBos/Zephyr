@@ -41,6 +41,7 @@ pub fn scatter(key: TileKey, w: &World) -> TileScenery {
 pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out: &mut TileScenery) {
     if key.level <= 1 {
         crate::place::region::regions(key, w, ground, crate::place::region::Want::Clutter, out);
+        crate::place::climb::island_planting(key, w, ground, out);
     }
 }
 
@@ -62,6 +63,10 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
             let pick = rng.range(0.0, 1.0);
             let scale = rng.float_closed(0.6, 1.45);
             let turn = rng.float(0.0, 2.0 * PI);
+            // The climb islands' planting is scattered from the cover (`climb::island_planting`).
+            if w.map.island(x, y).is_some() {
+                continue;
+            }
             let Some(item) = choose(x, y, roll, pick, w) else { continue };
             if !clears_road(&item, x, y, scale, w) {
                 continue;
@@ -135,10 +140,6 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
         || !(roll < 0.004 || land.lake_distance(x, y, 200.0) >= crate::land_cover::SHORE_M)
     {
         return None;
-    }
-    if let Some(island) = w.map.island(x, y) {
-        let slope = slope_at(x, y, h, w);
-        return crate::place::climb::choose_on_island(island, x, y, h, roll, pick, slope, roadside);
     }
     if land.biome(Biome::Polder, x, y) > 0.5 {
         // Poplars in rows along the roads; tree lines along every fourth ditch.

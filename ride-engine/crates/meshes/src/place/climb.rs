@@ -3,7 +3,11 @@
 
 use crate::num::{cosd, sind, stride_to};
 use crate::place::climb_signs::{place_glyphs, HAIRPIN_FACE, KILOMETRE_GRADE, KILOMETRE_KM};
+use crate::clutter::Ground;
 use crate::place::common::{place, Choice};
+use crate::place::region::{cell_hash, unit};
+use crate::place::scenery::{clears_road, CLEAR_M};
+use level::{Class, GRID_M, KEEP_CLEAR, PAINTED};
 use crate::scenery::{SceneryKind, TileScenery};
 use crate::simd::{M4, PI};
 use crate::tiles::TileKey;
@@ -75,6 +79,51 @@ pub fn choose_on_island(
             (roll > 0.985).then(|| rock((0.6 + pick) as f32))
         }
     }
+}
+
+/// A climb island's woods, meadow trees, shrubs and rocks over a near tile, scattered from the cover as the clutter
+/// is: where the grid says the island is and its class is still the island's own (painted cover and keep-clear win),
+/// with a fixed hash per 10 m cell and the heights and slope of the grid's triangles.
+pub fn island_planting(key: TileKey, w: &World, ground: &dyn Ground, out: &mut TileScenery) {
+    if !w.map.islands.iter().any(|i| overlaps(key, i)) {
+        return;
+    }
+    let cell = 10.0;
+    let count = (key.size() / cell) as i64;
+    for j in 0..count {
+        for i in 0..count {
+            let hash = cell_hash(cell_hash(i + key.x * count, j + key.y * count) as i64, PLANTING);
+            let x = key.min_x() + (i as f64 + 0.1 + 0.8 * unit(hash, 0)) * cell;
+            let y = key.min_y() + (j as f64 + 0.1 + 0.8 * unit(hash, 1)) * cell;
+            let Some(island) = ground.island((x / GRID_M).round() as i64, (y / GRID_M).round() as i64) else { continue };
+            let class = ground.class_byte(x, y);
+            if class & KEEP_CLEAR != 0 || Class::from_byte(class) != Class::Rock || class & PAINTED != 0 {
+                continue;
+            }
+            let roadside = w.map.nearest_road(x, y).map_or(999.0, |r| r.roadside_m());
+            if !(roadside > CLEAR_M) || w.in_glade(x, y) {
+                continue;
+            }
+            let (roll, pick) = (unit16(hash, 2), unit16(hash, 4));
+            let scale = (0.6 + 0.85 * unit(hash, 6)) as f32;
+            let turn = (unit(hash, 7) * 2.0 * std::f64::consts::PI) as f32;
+            let h = ground.height(x, y);
+            let island = &w.map.islands[island];
+            let Some(item) = choose_on_island(island, x, y, h, roll, pick, ground.slope(x, y), roadside) else { continue };
+            if !clears_road(&item, x, y, scale, w) {
+                continue;
+            }
+            out.place(item.kind, item.variant, place(x, y, h - 0.35, turn, scale * item.scale));
+        }
+    }
+}
+
+/// Rehashes the regions' cell hash, so the two never draw alike.
+const PLANTING: i64 = 0xC11B;
+
+/// Two of a hash's bytes from `k` as a share of 1, finer than `unit`'s 255 steps.
+fn unit16(hash: u64, k: usize) -> f64 {
+    ((hash >> (k * 8)) & 0xFFFF) as f64 / 65536.0
 }
 
 /// Numbered plates at the hairpins (the kilometre stones are landmarks), the snow wall, summit marks and glaciers.

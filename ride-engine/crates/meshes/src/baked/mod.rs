@@ -483,6 +483,22 @@ impl crate::clutter::Ground for LevelGround<'_> {
             }
         }
     }
+
+    fn island(&self, gx: i64, gy: i64) -> Option<usize> {
+        let n = N as i64;
+        let t = (gx.div_euclid(n), gy.div_euclid(n));
+        match self.baked.class(t.0, t.1) {
+            TileClass::Sea => None,
+            TileClass::Generated => self.design().island(gx, gy),
+            TileClass::Level => {
+                let g = self.tiles.borrow_mut().entry(t).or_insert_with(|| self.baked.load_ground(t.0, t.1)).clone();
+                match g.as_ref() {
+                    Some(g) => g.cover.island(gx.rem_euclid(n) as usize, gy.rem_euclid(n) as usize),
+                    None => self.design().island(gx, gy),
+                }
+            }
+        }
+    }
 }
 
 /// A placement drawn from the level, with the instance it comes from.
