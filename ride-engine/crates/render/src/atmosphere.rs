@@ -33,6 +33,9 @@ const AIR_ANISOTROPY: f32 = 0.45;
 const SKY_FILL_DAY: f32 = 1.2;
 const SKY_FILL_NIGHT: f32 = 0.6;
 const BOUNCE: f32 = 2.2;
+/// Under a closed deck the sun's bounce fades and Godot's shade is SDFGI's sky light alone: it samples the sky at the
+/// background's energy (1) times its own, fitted between Godot's overcast and rain shots.
+const DECK_SKY: f32 = 1.15;
 /// Sunlit pasture and earth, linear: what the bounce takes its colour from.
 const GROUND: Vec3 = Vec3::new(0.18, 0.17, 0.15);
 /// The moon against Godot's night shots, measured on the moonlit verges and road.
@@ -274,22 +277,11 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     let key = a.key_strength.max(0.0) * if a.key_is_moon { MOON_KEY } else { 1.0 };
     // The sunlit land's bounce, its warm albedo carrying into the shade from below.
     let bounce = sun_color * GROUND * 3.1 * key * key_dir.y.max(0.0) * gi * BOUNCE;
+    // The sky's share of the fill, rising under an overcast deck to SDFGI's (the sky at full energy, times its own).
+    let share = ambient_energy * (SKY_FILL_NIGHT + (SKY_FILL_DAY - SKY_FILL_NIGHT) * daylight);
+    let deck = smoothstep(0.8, 1.0, clouds) * daylight;
 
-    // The fill: the light cubemap's sky, cosine-weighted over the upper hemisphere.
     let flat = Vec3::new(air.s.x, 0.0, air.s.z).normalize_or(Vec3::NEG_Z);
-    let (mut fill, mut weight) = (Vec3::ZERO, 0.0);
-    for elevation in [8.0f32, 25.0, 45.0, 65.0, 82.0] {
-        let e = elevation.to_radians();
-        // Cosine-weighted for an upward face: each band's solid angle times its slant.
-        let w = (2.0 * e).sin();
-        for i in 0..8 {
-            fill += air.cloudy(around(flat, i as f32 * std::f32::consts::FRAC_PI_4, e.tan())) * w;
-            weight += w;
-        }
-    }
-    fill /= weight;
-    let zenith = air.cloudy(Vec3::Y);
-
     // The horizon all round, for distant land's fog (atmosphere.gd's `horizon`).
     let horizon: Vec3 = (0..4)
         .map(|i| radiance(around(flat, i as f32 * std::f32::consts::FRAC_PI_2, 0.06), air.s))
@@ -300,21 +292,39 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     let grey = Vec3::new(0.82, 0.84, 0.88) * (luminance * 0.75 + 0.002);
     let fog_color =
         linear(horizon.lerp(grey, (clouds * 1.2 - 0.1).clamp(0.0, 1.0)) + Vec3::new(0.004, 0.006, 0.012) * night);
+    // Godot draws its fixed fog into the light cubemap too, by the fog's sky affect: rain greys and brightens the fill.
+    let affect = 0.3 * a.fog.max(a.rain).clamp(0.0, 1.0);
+    let cubemap = |v: Vec3| v.lerp(fog_color.lerp(v, AERIAL), affect);
+
+    // The fill: the light cubemap's sky, cosine-weighted over the upper hemisphere.
+    let (mut fill, mut weight) = (Vec3::ZERO, 0.0);
+    for elevation in [8.0f32, 25.0, 45.0, 65.0, 82.0] {
+        let e = elevation.to_radians();
+        // Cosine-weighted for an upward face: each band's solid angle times its slant.
+        let w = (2.0 * e).sin();
+        for i in 0..8 {
+            fill += cubemap(air.cloudy(around(flat, i as f32 * std::f32::consts::FRAC_PI_4, e.tan()))) * w;
+            weight += w;
+        }
+    }
+    fill /= weight;
+    let zenith = cubemap(air.cloudy(Vec3::Y));
+
     let air_tint = elevation_colour(sun_y).lerp(Vec3::new(0.72, 0.78, 0.9), night);
 
     let blowing = Vec3::new(-a.wind_from.sin(), 0.0, a.wind_from.cos());
     let mut sky = air.uniform();
-    sky.drift[3] = 0.3 * a.fog.max(a.rain).clamp(0.0, 1.0);
+    sky.drift[3] = affect;
     sky.fog = fog_color.extend(0.0).to_array();
     Look {
         sun_color,
         // Godot scales a light's energy by π, which its BRDF then divides out.
         sun_energy: 3.1 * key * std::f32::consts::PI,
         sun_direction: if key_dir.y > 0.02 { Some(key_dir) } else { None },
-        ambient: fill * ambient_energy * (SKY_FILL_NIGHT + (SKY_FILL_DAY - SKY_FILL_NIGHT) * daylight) + bounce,
+        ambient: fill * (share + (gi * DECK_SKY - share).max(0.0) * deck) + bounce,
         sky_zenith: zenith,
-        sky_horizon: air.cloudy(around(flat, std::f32::consts::PI, 0.05)),
-        sky_sunward: air.cloudy(around(flat, 0.0, 0.05)),
+        sky_horizon: cubemap(air.cloudy(around(flat, std::f32::consts::PI, 0.05))),
+        sky_sunward: cubemap(air.cloudy(around(flat, 0.0, 0.05))),
         haze_density: 0.000_04 + (0.0042 - 0.000_04) * air.fog + 0.0009 * a.rain,
         haze_falloff: 0.0,
         fog_color,
@@ -332,6 +342,7 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
         shadow_strength: 1.0 + (0.4 - 1.0) * clouds * clouds,
         weather: Vec4::new(a.lights.clamp(0.0, 1.0), daylight, clouds, air.fog),
         wetness: a.wetness.clamp(0.0, 1.0),
+        reflection: ambient_energy,
         rain: a.rain.clamp(0.0, 1.0),
         wind: Vec4::new(blowing.x, blowing.z, (0.35 + a.wind_speed / 5.0).clamp(0.3, 2.5), a.wind_speed),
         sky,

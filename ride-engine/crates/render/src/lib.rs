@@ -18,6 +18,7 @@ mod life;
 mod lod;
 pub mod mesh;
 mod post;
+mod reflections;
 pub mod scene;
 mod shadow;
 mod sky;
@@ -95,6 +96,8 @@ pub struct Look {
     /// x street lamps lit, y daylight, z cloud cover, w fog.
     pub weather: Vec4,
     pub wetness: f32,
+    /// Godot's ambient energy, which scales the sky every surface reflects.
+    pub reflection: f32,
     pub rain: f32,
     /// xy downwind, z plants' sway strength, w wind speed in m/s.
     pub wind: Vec4,
@@ -131,6 +134,7 @@ impl Default for Look {
             air_anisotropy: 0.45,
             weather: Vec4::new(0.0, 1.0, 0.12, 0.0),
             wetness: 0.0,
+            reflection: 0.8 * 0.88,
             rain: 0.0,
             wind: Vec4::new(1.0, 0.0, 0.85, 2.5),
             sky: Default::default(),
@@ -180,6 +184,7 @@ pub struct Renderer {
     life: Option<life::Life>,
     impostors: Option<impostor::Impostors>,
     tail_lights: lights::TailLights,
+    reflections: reflections::Reflections,
     targets: Option<Targets>,
     frame: u64,
     current: usize,

@@ -97,6 +97,7 @@ impl Renderer {
         let ground = ground::GroundCover::new(device, queue, &layout, &pipeline_layout, &ground_module, &targets);
         let sky = sky::Sky::new(device, queue, &layout, common);
         let tail_lights = lights::TailLights::new(device, &pipeline_layout, common);
+        let reflections = reflections::Reflections::new(device, &layout, common);
 
         let shadows = shadow::Shadows::new(device);
         let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -189,6 +190,7 @@ impl Renderer {
             life: None,
             impostors: None,
             tail_lights,
+            reflections,
             ground,
             targets: None,
             frame: 0,

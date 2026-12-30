@@ -13,7 +13,7 @@ struct Globals {
     sun_color: vec4<f32>,          // rgb, w time in seconds
     ambient: vec4<f32>,            // rgb sky fill, w exposure
     sky_zenith: vec4<f32>,
-    sky_horizon: vec4<f32>,
+    sky_horizon: vec4<f32>,        // rgb, w the sky's reflection energy (Godot's ambient energy)
     haze: vec4<f32>,               // x density per metre, y height falloff, z wetness, w rain
     shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
     wind: vec4<f32>,               // xy downwind, z sway strength, w time in seconds
@@ -242,6 +242,26 @@ fn sky_color(dir: vec3<f32>) -> vec3<f32> {
     return mix(horizon, g.sky_zenith.rgb, pow(up, 0.5));
 }
 
+// Brian Karis's analytic fit of the split-sum BRDF, in place of Godot's DFG table, with Godot's f90.
+fn env_brdf(roughness: f32, ndv: f32, f0: f32) -> f32 {
+    let r = roughness * vec4<f32>(-1.0, -0.0275, -0.572, 0.022) + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
+    let env = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return env.x * f0 + env.y * clamp(50.0 * f0, 0.0, 1.0);
+}
+
+// Ported from Godot Engine (MIT): servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+// The sky every surface reflects (Godot's indirect specular from its radiance map, the sky mirrored below the horizon),
+// dimmed where the fill is dark as Godot's specular occlusion does. Returns the reflection's weight in w.
+fn sky_reflection(n: vec3<f32>, view: vec3<f32>, roughness: f32, specular: f32) -> vec4<f32> {
+    let r = normalize(mix(reflect(-view, n), n, roughness * roughness));
+    let horizon = min(1.0 + dot(r, n), 1.0);
+    let f0 = 0.16 * specular * specular;
+    let occluded = min(luma(g.ambient.rgb) * 8.0, 1.0);
+    let weight = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * horizon * horizon * occluded * g.sky_horizon.w;
+    return vec4<f32>(sky_color(vec3<f32>(r.x, abs(r.y), r.z)) * weight, weight);
+}
+
 fn henyey_greenstein(c: f32, k: f32) -> f32 {
     return 0.0795775 * (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k * c, 1.5);
 }
@@ -266,6 +286,13 @@ fn haze(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return c * through + scatter * (1.0 - through);
 }
 
+// How much of a surface's own colour the haze leaves at `world`: what a reflection added after it is scaled by.
+fn haze_keep(world: vec3<f32>) -> f32 {
+    let distance = length(world - g.camera.xyz);
+    let mid = max(0.5 * (world.y + g.camera.y) - g.camera.w, 0.0);
+    return exp(-distance * g.haze.x * exp(-mid * g.haze.y)) * exp(-g.fog_params.y * min(distance, g.fog_params.z));
+}
+
 // Last frame's ambient occlusion where this point was then on screen.
 fn occlusion(before: vec4<f32>) -> f32 {
     let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
@@ -281,7 +308,7 @@ fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughne
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
     let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
-    return albedo * (light.diffuse + fill) + light.specular;
+    return albedo * (light.diffuse + fill) + light.specular + sky_reflection(n, view, roughness, specular).rgb;
 }
 
 // A lit colour hazed once, with its motion.
@@ -289,6 +316,26 @@ fn finish(in: VertexOut, color: vec3<f32>) -> FragmentOut {
     var out: FragmentOut;
     out.color = vec4<f32>(haze(color, in.world), 1.0);
     out.motion = motion(in);
+    return out;
+}
+
+// A glossy surface once the road is wet (Godot's SSR on past 15% wetness): lit without the sky's reflection, its weight
+// left in the motion's z (its roughness in w) for reflections.wgsl to fill with what the screen shows along the ray, or the sky.
+fn shade_mirror(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32) -> FragmentOut {
+    if (g.haze.z <= 0.15 || roughness > 0.5) {
+        return shade(in, front, albedo, normal, roughness, specular, 0u);
+    }
+    var n = normalize(normal);
+    if (!front) {
+        n = -n;
+    }
+    let view = normalize(g.camera.xyz - in.world);
+    let light = sunlight(albedo, n, view, in.world, roughness, specular, 0u);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
+    var out = finish(in, albedo * (light.diffuse + fill) + light.specular);
+    let f0 = 0.16 * specular * specular;
+    out.motion.z = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * haze_keep(in.world);
+    out.motion.w = roughness;
     return out;
 }
 

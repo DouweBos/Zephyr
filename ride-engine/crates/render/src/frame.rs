@@ -52,7 +52,7 @@ impl Renderer {
             sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
             ambient: look.ambient.extend(look.exposure).to_array(),
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
-            sky_horizon: look.sky_horizon.extend(1.0).to_array(),
+            sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
@@ -238,13 +238,19 @@ impl Renderer {
             self.timer.as_ref(),
             );
         }
+        let wet = look.wetness > reflections::WET && !self.skips("ssr");
+        if wet {
+            let (color, depth, motion) = (&targets.color.view, &targets.depth.view, &targets.motion.view);
+            self.reflections.run(device, &mut encoder, &bind_group, color, depth, motion, &targets.reflection.view, self.timer.as_ref());
+        }
+        let reflection = if wet { Some(&targets.reflection.view) } else { None };
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
             jitter: [jitter.0, jitter.1, 0.0, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
-        self.post.run(device, queue, &mut encoder, targets, self.current, uniform, view, self.timer.as_ref());
+        self.post.run(device, queue, &mut encoder, targets, reflection, self.current, uniform, view, self.timer.as_ref());
         if let Some(t) = &self.timer {
             t.resolve(&mut encoder);
         }
