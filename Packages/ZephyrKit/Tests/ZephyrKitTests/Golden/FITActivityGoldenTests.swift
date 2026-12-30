@@ -5,6 +5,8 @@ import Testing
 /// Goldens for the backend's FIT reader: rides recorded as the app records them, written by FITEncoder, and every
 /// message FITDecoder reads back from the bytes, raw. The TypeScript side decodes the same bytes and rebuilds the ride.
 struct FITActivityGoldenTests {
+  init() { TestCatalog.load() }
+
   struct MessageFacts: Encodable {
     let global: UInt16
     let fields: [String: AnyEncodable]
