@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActivityDetail } from "@zephyr/api";
-import { CheckCircle2, ChevronRight, Download, Laptop, Repeat, Send, Undo2 } from "lucide-react";
+import { Bike, CheckCircle2, ChevronRight, Download, Laptop, Repeat, Send, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { dayOfInstant, longDate, weekday } from "../lib/dates";
 import { download, safeFileName } from "../lib/download";
@@ -94,9 +94,15 @@ function Detail({ id, day, session, ftp }: { id: string; day: string; session: P
       </section>
       {session.swap ? <SwapBanner session={session} busy={busy === id} onUndo={() => void run({ kind: "undoSwap", sessionId: id })} /> : null}
       {session.status === "completed" && session.activityID ? <DoneCard activityId={session.activityID} /> : null}
-      {planned ? (
+      {planned && info.isRide ? (
+        <div>
+          <Link to={`/ride?session=${encodeURIComponent(id)}`} className="button button-primary">
+            <Bike size={16} aria-hidden="true" /> Ride it
+          </Link>
+        </div>
+      ) : planned ? (
         <p className="secondary small row">
-          <Laptop size={16} aria-hidden="true" /> Ride it in Zephyr on your Mac or iPhone.
+          <Laptop size={16} aria-hidden="true" /> Do it with Zephyr on your Mac or iPhone.
         </p>
       ) : null}
       {template ? (

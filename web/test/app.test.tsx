@@ -57,7 +57,7 @@ describe("app shell", () => {
     at("/app/settings");
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Zephyr" });
-    expect(nav.querySelectorAll("a.nav-item")).toHaveLength(7);
+    expect(nav.querySelectorAll("a.nav-item")).toHaveLength(8);
     expect(window.location.pathname).toBe("/app/settings");
   });
 
@@ -80,7 +80,7 @@ describe("app shell", () => {
     expect(nav.closest("[inert]")).not.toBeNull();
   });
 
-  it("opens the sidebar's items with ⌘1 to ⌘7 or Ctrl", async () => {
+  it("opens the sidebar's items with ⌘1 to ⌘8 or Ctrl", async () => {
     window.localStorage.setItem("zephyr.devToken", "dev");
     const onboarded = { fields: { onboarded: { value: true, updatedAt: 1 } } };
     mockApi({ "GET /api/config": CONFIG, "GET /api/catalog": CATALOG, "GET /api/profile": onboarded });
@@ -89,7 +89,9 @@ describe("app shell", () => {
     await screen.findByRole("navigation", { name: "Zephyr" });
     fireEvent.keyDown(window, { key: "4", metaKey: true });
     expect(window.location.pathname).toBe("/app/library");
-    fireEvent.keyDown(window, { key: "7", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "5", metaKey: true });
+    expect(window.location.pathname).toBe("/app/ride");
+    fireEvent.keyDown(window, { key: "8", ctrlKey: true });
     expect(window.location.pathname).toBe("/app/settings");
   });
 });

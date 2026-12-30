@@ -28,6 +28,7 @@ swift test --package-path Packages/ZephyrAuth          # ZephyrAuth (resolves cl
 npx tsx scripts/check-specs.ts                         # specs, from the repository root
 npm install && npm test && npm run typecheck           # the TypeScript workspace (api, engine, backend, web), from the root
 scripts/write-goldens.sh [SuiteName]                   # rewrites engine/test/golden/ from ZephyrKit's remaining Swift (TZ=Europe/Amsterdam); planning goldens are frozen
+npm run build:ride                                     # ride_web (wasm) for /app's Zephyr Ride; build:web then bundles it under /ride/<hash>/
 npm run build:web                                      # the landing page and /app into web/dist
 npm run dev:backend                                    # the Worker with the site on :8787 (builds web/ first)
 npm run dev:web                                        # Vite on :5173, /api proxied to :8787

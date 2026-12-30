@@ -16,7 +16,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const tabs = signedIn ? items.filter((i) => PHONE_TABS.includes(i.path)) : items;
   const tab = signedIn ? selected(tabs, route.pattern) : current;
 
-  // ⌘1 to ⌘7 (Ctrl elsewhere) open the sidebar's items.
+  // ⌘1 to ⌘8 (Ctrl elsewhere) open the sidebar's items.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;

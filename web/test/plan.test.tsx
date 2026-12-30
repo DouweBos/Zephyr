@@ -105,7 +105,7 @@ describe("Session detail", () => {
     expect(calls.find((c) => c.path === "/api/plan/send")!.body).toEqual({ provider: "garmin", sessionIds: ["s1"] });
   });
 
-  it("shows a ride's profile and steps in watts, Share as .zwo, and no start control", async () => {
+  it("shows a ride's profile and steps in watts, Share as .zwo, and Ride it", async () => {
     window.history.replaceState(null, "", "/app/sessions/s1");
     mockApi({ "GET /api/plan": plan(4) });
     render(<SessionDetail />);
@@ -113,6 +113,7 @@ describe("Session detail", () => {
     expect(screen.getByRole("img", { name: /Workout profile/ })).toBeTruthy();
     expect(screen.getAllByText("163 W").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /start|ride now/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ride it" }).getAttribute("href")).toBe("/app/ride?session=s1");
     const saved: string[] = [];
     URL.createObjectURL = () => "blob:zwo";
     URL.revokeObjectURL = () => {};

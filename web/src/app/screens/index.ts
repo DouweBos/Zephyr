@@ -8,6 +8,8 @@ import { Library } from "./Library";
 import { Onboarding } from "./Onboarding";
 import { Plan } from "./Plan";
 import { Progress } from "./Progress";
+import { RideRoutes } from "../ride/RideRoutes";
+import { RideScreen } from "../ride/RideScreen";
 import { SamplePlanDetail, SamplePlans } from "./SamplePlans";
 import { SessionDetail } from "./SessionDetail";
 import { Shape } from "./Shape";
@@ -30,6 +32,8 @@ export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/library/new": WorkoutBuilder,
   "/library/yours/:id": WorkoutBuilder,
   "/library/:workoutId": WorkoutDetail,
+  "/ride": RideRoutes,
+  "/ride/:routeId": RideScreen,
   "/sample-plans": SamplePlans,
   "/sample-plans/:id": SamplePlanDetail,
   "/connections": Connections,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Laptop } from "lucide-react";
+import { Bike, Laptop } from "lucide-react";
+import { Link } from "../lib/Link";
 import { useSession } from "../auth/session";
 import { CATEGORY_TITLES, durationSec, intensityFactor, stepsFor, templateZoneSeconds, tss } from "../lib/engine";
 import { minutes } from "../lib/format";
@@ -55,9 +56,17 @@ export function WorkoutDetail() {
         <h2>Time in zones</h2>
         <ZoneBars seconds={templateZoneSeconds(template, "indoor")} />
       </section>
-      <p className="secondary small row">
-        <Laptop size={16} aria-hidden="true" /> Ride it in Zephyr on your Mac or iPhone.
-      </p>
+      {signedIn ? (
+        <div>
+          <Link to={`/ride?workout=${encodeURIComponent(template.id)}`} className="button button-primary">
+            <Bike size={16} aria-hidden="true" /> Ride it
+          </Link>
+        </div>
+      ) : (
+        <p className="secondary small row">
+          <Laptop size={16} aria-hidden="true" /> Sign in to ride it in Zephyr Ride.
+        </p>
+      )}
     </Page>
   );
 }

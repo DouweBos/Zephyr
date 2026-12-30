@@ -17,13 +17,13 @@ beforeEach(() => {
 });
 
 describe("Today", () => {
-  it("shows skeletons until the backend answers, then the week line, today's session and no start button", async () => {
+  it("shows skeletons until the backend answers, then the week line, today's session and Ride it", async () => {
     mockApi({ "GET /api/today": todayView() });
     render(<Today />);
     expect(screen.getAllByLabelText("Loading").length).toBeGreaterThan(0);
     expect(await screen.findByText("VO2max 5×4")).toBeTruthy();
     expect(screen.getByText("Build week 2 of 4")).toBeTruthy();
-    expect(screen.getByText("Ride it in Zephyr on your Mac or iPhone")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ride it" }).getAttribute("href")).toBe("/app/ride?session=s1");
     expect(screen.queryByRole("button", { name: /start/i })).toBeNull();
   });
 

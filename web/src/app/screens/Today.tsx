@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TodayView, WeatherSwapCard } from "@zephyr/api";
-import { BedDouble, CloudRain, Laptop, RefreshCw, Repeat2, Shuffle, SlidersHorizontal, Sparkles, TriangleAlert, X } from "lucide-react";
+import { BedDouble, Bike, CloudRain, Laptop, RefreshCw, Repeat2, Shuffle, SlidersHorizontal, Sparkles, TriangleAlert, X } from "lucide-react";
 import { dayOfInstant, longDate, relativeDay, weekday } from "../lib/dates";
 import { PHASE_TITLES } from "../lib/format";
 import { Link } from "../lib/Link";
@@ -90,9 +90,15 @@ function TodayContent({ today, actions }: { today: TodayView; actions: React.Rea
               <SessionCard session={s} busy={busy === s.id} />
               {s.status === "planned" ? (
                 <div className="row wrap spread">
-                  <span className="secondary small row">
-                    <Laptop size={16} aria-hidden="true" /> Ride it in Zephyr on your Mac or iPhone
-                  </span>
+                  {info.isRide ? (
+                    <Link to={`/ride?session=${encodeURIComponent(s.id)}`} className="button button-primary button-small">
+                      <Bike size={16} aria-hidden="true" /> Ride it
+                    </Link>
+                  ) : (
+                    <span className="secondary small row">
+                      <Laptop size={16} aria-hidden="true" /> Do it with Zephyr on your Mac or iPhone
+                    </span>
+                  )}
                   {canShuffle ? (
                     <button type="button" className="button button-plain button-small" disabled={busy !== null} onClick={() => void run({ kind: "anotherLikeThis", sessionId: s.id })}>
                       <Shuffle size={16} aria-hidden="true" /> Another workout like this

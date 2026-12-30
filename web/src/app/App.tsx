@@ -96,6 +96,8 @@ export function App() {
     );
   }
   const Screen: ComponentType = SCREENS[route.pattern!];
+  // A ride fills the window and rides on through a dropped connection; only its upload needs one.
+  if (route.pattern === "/ride/:routeId") return <Screen key={route.path} />;
   return (
     <>
       {/* Inert while offline, so nothing behind the overlay edits. */}
