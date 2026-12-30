@@ -55,7 +55,7 @@ Status: proposed
 
 1. **`aeolia.json`** and the climb islands' data: the world's design, read by the engine.
 2. **The island editor's command table**: the same command names and JSON schemas through the CLI (`zephyr-island`) and MCP, so agents and scripts keep working when the model moves to Rust.
-3. **The C interface** (`ride-engine/apple/include/ride_engine.h`): the app opens the engine on a layer, loads the design and assets (`ride_engine_load_design`, `ride_engine_moor_islands`, `ride_engine_build_world`), starts a ride on a route id (or an imported island, or a drawn route), and each frame hands in sensor and trainer bytes, its controls and the time; it gets back the HUD's numbers, the trainer's commands as bytes, events (laps, segments, results) and the finished FIT. `WorldLink` is the engine's own business between its world builder and renderer.
+3. **The C interface** (`ride-engine/apple/include/ride_engine.h`): the app opens the engine on a layer, loads the design, the baked [island level](island-level.md) and assets (`ride_engine_load_design`, `ride_engine_load_level`, `ride_engine_moor_islands`, `ride_engine_build_world`), starts a ride on a route id (or an imported island, or a drawn route), and each frame hands in sensor and trainer bytes, its controls and the time; it gets back the HUD's numbers, the trainer's commands as bytes, events (laps, segments, results) and the finished FIT. `WorldLink` is the engine's own business between its world builder and renderer.
 4. **The expanded workout steps and the FIT file**, shared with the backend.
 
 ### Order

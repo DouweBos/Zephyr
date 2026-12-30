@@ -1,0 +1,162 @@
+//! The island level's parity rule (spec/composites/island-level.md): tiles built from the baked level are the tiles
+//! the generator builds from `aeolia.json`, byte for byte, at levels 0 to 3, in a town, a harbour, the polders, on the
+//! coast and beside a climb island (which stays generated). Bakes only the level tiles those need, into a scratch dir.
+
+mod common;
+
+use common::{repo, world};
+use meshes::baked::{bake, roads_from, Baked};
+use meshes::{link, tiles, TileKey, World};
+use std::collections::BTreeSet;
+
+fn fresh_world() -> World {
+    let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+    let design = std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap();
+    let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+    names.sort();
+    World::from_design(&design, &names.iter().map(|p| std::fs::read(p).unwrap()).collect::<Vec<_>>()).unwrap()
+}
+
+/// Engine tiles round the named junctions, at every level, and the climb island tiles nearest Aeolia.
+fn keys(w: &World) -> Vec<(String, TileKey)> {
+    let mut out = vec![];
+    for id in ["market", "havenmouth", "quay", "polder-cross", "lighthouse", "north-hook", "windmill-corner"] {
+        let j = w.map.junction(id).unwrap_or_else(|| panic!("no junction {id}"));
+        for (level, size) in [(0, 256.0), (1, 256.0), (2, 1024.0), (3, 4096.0)] {
+            let key = TileKey::new(level, (j.x / size).floor() as i64, (j.y / size).floor() as i64);
+            out.push((format!("{id} level {level}"), key));
+        }
+        // The next near tile east, so a tile edge between two level tiles is crossed somewhere.
+        out.push((format!("{id} east"), TileKey::new(0, (j.x / 256.0).floor() as i64 + 1, (j.y / 256.0).floor() as i64)));
+    }
+    let island = w.map.islands.iter().find(|i| i.id == "alpe-dhuez").expect("alpe-dhuez");
+    let (cx, cy) = ((island.min_x + island.max_x) / 2.0, island.max_y);
+    for (level, size) in [(0, 256.0), (2, 1024.0)] {
+        out.push((format!("alpe-dhuez level {level}"), TileKey::new(level, (cx / size).floor() as i64, (cy / size).floor() as i64)));
+    }
+    out
+}
+
+/// The level tiles under each key and one round it, where its placements may stand.
+fn needed(keys: &[(String, TileKey)]) -> Vec<(i64, i64)> {
+    let mut out = BTreeSet::new();
+    for (_, k) in keys {
+        let r = |min: f64| ((min - 1024.0) / 1024.0).floor() as i64..=((min + k.size() + 1024.0) / 1024.0).floor() as i64;
+        for y in r(k.min_y()) {
+            for x in r(k.min_x()) {
+                out.insert((x, y));
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+#[test]
+fn tiles_from_the_level_match_the_generators_byte_for_byte() {
+    let w = world();
+    let keys = keys(w);
+    let dir = std::env::temp_dir().join(format!("zephyr-level-parity-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let level = level::LevelDir::new(&dir);
+    let started = std::time::Instant::now();
+    let report = bake::bake(w, &level, "aeolia", Some(&needed(&keys))).unwrap();
+    eprintln!("baked {report:?} in {:?}", started.elapsed());
+    assert_eq!(report.strays, 0, "placements beyond where the loader looks");
+
+    let baked = fresh_world().with_level(Baked::open(&dir).unwrap());
+    let (mut from_level, mut failures) = (0, vec![]);
+    for (name, key) in &keys {
+        let ours = link::tile(&tiles::build(*key, &baked));
+        let theirs = link::tile(&tiles::build(*key, w));
+        let covered = baked.level.as_ref().unwrap().covers(*key);
+        from_level += covered as usize;
+        eprintln!("{name}: {key:?} {} bytes, {}", theirs.len(), if covered { "from the level" } else { "generated" });
+        if ours != theirs {
+            let first = ours.iter().zip(&theirs).position(|(a, b)| a != b).unwrap_or(ours.len().min(theirs.len()));
+            failures.push(format!("{name} {key:?}: {} vs {} bytes, first difference at {first}", ours.len(), theirs.len()));
+        }
+    }
+    assert!(failures.is_empty(), "tiles differ:\n{}", failures.join("\n"));
+    assert!(from_level >= keys.len() - 4, "only {from_level} of {} tiles came from the level", keys.len());
+
+    // And they really are the level's: a height and a placement changed in its files show in the tile.
+    let market = keys[0].1;
+    let (lx, ly) = level::tile_of(market.min_x(), market.min_y());
+    let mut t = level.terrain(lx, ly).unwrap().unwrap();
+    let (i, j) = (((market.min_x() - lx as f64 * 1024.0) / 4.0) as usize + 1, ((market.min_y() - ly as f64 * 1024.0) / 4.0) as usize + 1);
+    t.set_height(i, j, t.height(i, j) + 1024);
+    let mut placed = level.instances(lx, ly).unwrap();
+    let gone = placed.instances.iter().position(|p| p.tile.is_some_and(|t| t[0] == market.x && t[1] == market.y)).unwrap();
+    placed.instances.remove(gone);
+    let edited = std::env::temp_dir().join(format!("zephyr-level-parity-edited-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&edited);
+    for (path, bytes) in snapshot(&dir) {
+        let to = edited.join(path.strip_prefix(&dir).unwrap());
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::write(to, bytes).unwrap();
+    }
+    let copy = level::LevelDir::new(&edited);
+    copy.write_terrain(&t).unwrap();
+    copy.write_instances(&placed).unwrap();
+    let edited_world = fresh_world().with_level(Baked::open(&edited).unwrap());
+    let tile = tiles::build(market, &edited_world);
+    let original = tiles::build(market, w);
+    assert_ne!(tile.terrain.positions, original.terrain.positions, "the edited height shows");
+    assert_eq!(tile.scenery.instances.len() + 1, original.scenery.instances.len(), "the removed placement is gone");
+    let _ = std::fs::remove_dir_all(&edited);
+
+    // The roads read back as the world holds them, and re-baking an unchanged level changes no file.
+    assert_eq!(roads_from(&level.roads().unwrap()).unwrap(), w.map.roads);
+    let before = snapshot(&dir);
+    bake::bake(w, &level, "aeolia", Some(&needed(&keys))).unwrap();
+    assert!(before == snapshot(&dir), "re-baking changed files");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn snapshot(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut out = vec![];
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            if e.path().is_dir() {
+                stack.push(e.path());
+            } else {
+                out.push((e.path(), std::fs::read(e.path()).unwrap()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The whole baked level in the repository (`scripts/bake-level.sh`, not in git), when there is one: every far tile,
+/// and a spread of near and 1 km tiles over all of it, match the generator's. Skipped without a level.
+#[test]
+fn the_repositorys_baked_level_matches_the_generator() {
+    use rayon::prelude::*;
+    let dir = repo().join("world/level/aeolia");
+    if !level::LevelDir::exists(&dir) {
+        eprintln!("no baked level at {}: skipped", dir.display());
+        return;
+    }
+    let w = world();
+    let baked = fresh_world().with_level(Baked::open(&dir).unwrap());
+    let l = baked.level.as_ref().unwrap();
+    let mut keys: Vec<TileKey> = tiles::far_tiles(w).iter().copied().collect();
+    for (k, (x, y)) in l.manifest.tiles_of(level::TileClass::Level).into_iter().enumerate() {
+        keys.push(TileKey::new(2, x, y));
+        // A different near tile of each level tile, cycling through its sixteen.
+        let (i, j) = ((k % 4) as i64, ((k / 4) % 4) as i64);
+        keys.push(TileKey::new(if k % 3 == 0 { 1 } else { 0 }, x * 4 + i, y * 4 + j));
+    }
+    let failures: Vec<String> = keys
+        .par_iter()
+        .filter_map(|&key| {
+            let ours = link::tile(&tiles::build(key, &baked));
+            (ours != link::tile(&tiles::build(key, w))).then(|| format!("{key:?}"))
+        })
+        .collect();
+    let covered = keys.iter().filter(|k| l.covers(**k)).count();
+    eprintln!("{} tiles compared, {covered} from the level", keys.len());
+    assert!(failures.is_empty(), "{} of {} tiles differ: {:?}", failures.len(), keys.len(), &failures[..failures.len().min(20)]);
+}

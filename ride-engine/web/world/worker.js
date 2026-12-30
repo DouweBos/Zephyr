@@ -1,9 +1,21 @@
-// A world builder in a Web Worker: Aeolia from its design and climbs, then whatever the main thread asks for (the
-// route library, a route, the land cover, tiles), one job at a time, each answered as WorldLink bytes it transfers.
+// A world builder in a Web Worker: Aeolia from its design and climbs (and its baked level, when served), then whatever
+// the main thread asks for (the route library, a route, the land cover, tiles), one job at a time, each answered as
+// WorldLink bytes it transfers.
 import init, { WorldBuilder } from "../pkg/ride_web.js";
 
 const loaded = init();
 let builder = null;
+let levelBase = null;
+
+// The level files a tile reads, fetched before it's built; a file the server hasn't got stands empty.
+async function fetchLevelFiles(key) {
+  if (!levelBase) return;
+  const paths = builder.level_files(...key);
+  await Promise.all(paths.map(async path => {
+    const r = await fetch(levelBase + path);
+    builder.add_level_file(path, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array());
+  }));
+}
 
 function built(type, bytes, extra = {}) {
   postMessage({ type, bytes, ...extra }, [bytes.buffer]);
@@ -15,12 +27,17 @@ onmessage = async ({ data }) => {
     if (data.type === "init") {
       const started = performance.now();
       builder = new WorldBuilder(data.design, data.climbs, data.islands ?? []);
+      if (data.level) {
+        builder.use_level(data.level.manifest);
+        levelBase = data.level.base;
+      }
       postMessage({ type: "ready", far: builder.far_tiles(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });
     } else if (data.type === "route") {
       postMessage({ type: "route", id: data.id, json: builder.route_json(data.id) });
     } else if (data.type === "landCover") {
       built("built", builder.land_cover());
     } else if (data.type === "tile") {
+      await fetchLevelFiles(data.key);
       built("built", builder.tile(...data.key), { key: data.key });
     }
   } catch (e) {

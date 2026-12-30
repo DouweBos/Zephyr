@@ -1,0 +1,66 @@
+//! `roads.json`: the road graph as the world holds it: junctions, and each road's samples (x, y, height every
+//! `SPACING` metres from its `from` end), class, width and surface stretches.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Junction {
+    pub id: String,
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub elevation_m: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Surface {
+    pub start_m: f64,
+    pub end_m: f64,
+    pub surface: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub half_width: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Road {
+    pub id: usize,
+    pub name: String,
+    pub from: String,
+    pub to: String,
+    pub class: String,
+    pub half_width: f64,
+    pub reach_m: f64,
+    /// A bridge deck's kind where the whole road is one (a climb island's link).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<String>,
+    pub surfaces: Vec<Surface>,
+    /// Where it crosses water, metres from `from`.
+    pub bridges: Vec<[f64; 2]>,
+    /// x, y and height, metres.
+    pub samples: Vec<[f64; 3]>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoadsFile {
+    /// The samples' spacing along each road, metres.
+    pub spacing_m: f64,
+    pub junctions: Vec<Junction>,
+    pub roads: Vec<Road>,
+    /// The junction and road-change pieces, typed by the engine (`meshes::pieces::RoadPieces`); absent until set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pieces: Option<serde_json::Value>,
+}
+
+impl RoadsFile {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        serde_json::from_str(text).map_err(|e| format!("roads.json: {e}"))
+    }
+    pub fn to_text(&self) -> String {
+        crate::json::pretty_rows(&serde_json::to_value(self).expect("roads serialise"))
+    }
+}

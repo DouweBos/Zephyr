@@ -2,6 +2,7 @@
 //! WorldLink messages the app streams to its renderer: the models once, then each tile's ground, road, water and
 //! placements. Floats follow the Swift expression by expression (see `simd`), so the bytes can match.
 
+pub mod baked;
 pub mod drawn_ground;
 pub mod glaciers;
 pub mod ground;
@@ -32,12 +33,14 @@ pub use tiles::TileKey;
 /// once per world here.
 pub struct World {
     pub map: WorldMap,
+    /// The baked level its tiles' ground and placements come from where it covers them; None builds all from the map.
+    pub level: Option<Arc<baked::Baked>>,
     memo: Mutex<HashMap<&'static str, Arc<dyn Any + Send + Sync>>>,
 }
 
 impl World {
     pub fn new(map: WorldMap) -> Self {
-        Self { map, memo: Mutex::new(HashMap::new()) }
+        Self { map, level: None, memo: Mutex::new(HashMap::new()) }
     }
 
     /// Aeolia from its design's text and the bundled climbs' files.
@@ -53,6 +56,12 @@ impl World {
         };
         let (climbs, imported) = (read(climbs, "climb")?, read(imported, "imported island")?);
         Ok(Self::new(WorldMap::new(Arc::new(AeoliaLand::new(design)), climbs, imported)))
+    }
+
+    /// This world drawing its ground and placements from a baked level wherever the level has them.
+    pub fn with_level(mut self, level: baked::Baked) -> Self {
+        self.level = Some(Arc::new(level));
+        self
     }
 
     /// `key`'s value, built by `build` the first time it's asked for.

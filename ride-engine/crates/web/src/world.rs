@@ -1,9 +1,19 @@
 //! The world's builder, run in the page's Web Workers: Aeolia from its design and the climbs' files, the route
 //! library's routes, the land cover and tiles as WorldLink bytes for the main thread's `WebStream` to apply.
 
-use ride_core::meshes::{link, TileKey, World};
+use ride_core::meshes::{baked::Baked, link, TileKey, World};
 use ride_core::world::route_library;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+
+/// The level's files as the worker fetched them, shared with the world's loader.
+struct Fetched(Arc<level::MemoryStore>);
+
+impl level::LevelStore for Fetched {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        level::LevelStore::read(&*self.0, path)
+    }
+}
 
 fn bytes_of(array: &js_sys::Array) -> Vec<Vec<u8>> {
     array.iter().map(|v| js_sys::Uint8Array::new(&v).to_vec()).collect()
@@ -12,6 +22,7 @@ fn bytes_of(array: &js_sys::Array) -> Vec<Vec<u8>> {
 #[wasm_bindgen]
 pub struct WorldBuilder {
     world: World,
+    files: Arc<level::MemoryStore>,
 }
 
 #[wasm_bindgen]
@@ -21,7 +32,27 @@ impl WorldBuilder {
     #[wasm_bindgen(constructor)]
     pub fn new(design: &str, climbs: js_sys::Array, islands: js_sys::Array) -> Result<WorldBuilder, JsValue> {
         let world = World::with_islands(design, &bytes_of(&climbs), &bytes_of(&islands)).map_err(|e| JsValue::from_str(&e))?;
-        Ok(WorldBuilder { world })
+        Ok(WorldBuilder { world, files: Arc::default() })
+    }
+
+    /// Draws tiles from Aeolia's baked level (`manifest`: its level.json's text) where it holds them; each tile then
+    /// needs the files `level_files` names handed in with `add_level_file` first.
+    pub fn use_level(&mut self, manifest: &str) -> Result<(), JsValue> {
+        let manifest = level::Manifest::parse(manifest).map_err(|e| JsValue::from_str(&e))?;
+        self.world.level = Some(Arc::new(Baked::with_manifest(manifest, Box::new(Fetched(self.files.clone())))));
+        Ok(())
+    }
+
+    /// The level files tile (level, x, y) reads that haven't been handed in, as paths within the level.
+    pub fn level_files(&self, level: u32, x: i32, y: i32) -> Vec<String> {
+        let Some(baked) = self.world.level.as_ref() else { return vec![] };
+        let key = TileKey::new(level as usize, x as i64, y as i64);
+        baked.files_for(key).into_iter().filter(|p| !self.files.has(p)).collect()
+    }
+
+    /// One of the level's files, fetched; an empty one for a file the server doesn't have (no placements there).
+    pub fn add_level_file(&self, path: &str, bytes: &[u8]) {
+        self.files.insert(path, bytes.to_vec());
     }
 
     /// The world's far tiles as level, x, y triples: all the main thread's stream needs of the world.

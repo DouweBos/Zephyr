@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 fn source() -> WorldSource {
     let res = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources");
-    WorldSource { design: res.join("Aeolia/aeolia.json"), climbs: res.join("Climbs"), islands: vec![] }
+    WorldSource { design: res.join("Aeolia/aeolia.json"), climbs: res.join("Climbs"), islands: vec![], level: None }
 }
 
 #[test]

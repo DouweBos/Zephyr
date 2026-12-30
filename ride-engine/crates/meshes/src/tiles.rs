@@ -186,24 +186,36 @@ pub fn build(key: TileKey, w: &World) -> TileGeometry {
     }
     let ditches = crate::water::ditches(key, w);
     tile.water.append(&ditches, &crate::simd::M4::IDENTITY);
+    tile.scenery = w.level.as_ref().and_then(|l| l.scenery(key)).unwrap_or_else(|| scenery(key, w));
+    tile
+}
+
+/// Everything the generator places in a tile.
+pub fn scenery(key: TileKey, w: &World) -> TileScenery {
+    let mut out;
     if key.level == 0 || (key.level == 1 && key.is_near()) {
-        tile.scenery = crate::place::scenery::scatter(key, w);
+        out = crate::place::scenery::scatter(key, w);
     } else {
-        tile.scenery = crate::place::town::far_scatter(key, w);
-        crate::place::climb::summit_stations(key, w, &mut tile.scenery);
-        crate::glaciers::glaciers(key, w, &mut tile.scenery);
+        out = crate::place::town::far_scatter(key, w);
+        crate::place::climb::summit_stations(key, w, &mut out);
+        crate::glaciers::glaciers(key, w, &mut out);
     }
     if key.level == 0 || key.is_near() {
-        crate::pieces::parts::place_parts(key, w, &mut tile.scenery);
+        crate::pieces::parts::place_parts(key, w, &mut out);
     }
-    crate::place::harbours::sea_life(key, w, &mut tile.scenery);
-    tile
+    crate::place::harbours::sea_life(key, w, &mut out);
+    out
 }
 
 /// Height of the ground where it's drawn, coarse tiles sinking a little beside roads so they never poke through.
 pub fn ground_height(x: f64, y: f64, level: usize, w: &World) -> (f64, Option<RoadHit>) {
+    sunk(level::quantize_height(w.map.height(x, y)), x, y, level, w)
+}
+
+/// A ground height as drawn at `level`, from the height before coarse tiles sink beside roads.
+pub fn sunk(height: f64, x: f64, y: f64, level: usize, w: &World) -> (f64, Option<RoadHit>) {
     let road = w.map.nearest_road(x, y);
-    let mut h = w.map.height(x, y);
+    let mut h = height;
     if level > 0 {
         if let Some(r) = &road {
             h -= 1.2 * smoothstep(26.0, 10.0, r.roadside_m());
@@ -248,12 +260,23 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     let mut heights = vec![0.0f64; n * n];
     let mut uvs = vec![V2::ZERO; n * n];
     let mut near = vec![false; n * n];
+    let baked = w.level.as_ref().map(|l| l.ground(key));
     for j in 0..n {
         for i in 0..n {
             let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
-            let (height, road) = ground_height(x, y, key.level, w);
+            // From the level where it holds this point (exactly what the generator gives), else generated.
+            let (height, road, cover) = match baked.as_ref().and_then(|b| b.point(x, y)) {
+                Some(p) => {
+                    let (height, road) = sunk(p.height, x, y, key.level, w);
+                    (height, road, (if key.level >= 2 { p.forest_ninths as f64 / 9.0 } else { 0.0 }, p.polder))
+                }
+                None => {
+                    let (height, road) = ground_height(x, y, key.level, w);
+                    let cover = ground_cover(x, y, height, key.level, w, road.as_ref());
+                    (height, road, cover)
+                }
+            };
             heights[j * n + i] = height;
-            let cover = ground_cover(x, y, height, key.level, w, road.as_ref());
             // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
             let mut roadside = world::swift::smin(99.0, world::swift::smax(0.0, road.as_ref().map_or(99.0, |r| r.roadside_m())));
             // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.

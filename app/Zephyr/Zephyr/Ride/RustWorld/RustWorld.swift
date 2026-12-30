@@ -181,11 +181,15 @@ final class RustWorld {
 
     private static var designLoaded = false
 
-    /// Points the engine at ZephyrKit's design and climbs (ZEPHYR_AEOLIA_DESIGN's file, if set), once.
+    /// Points the engine at ZephyrKit's design and climbs (ZEPHYR_AEOLIA_DESIGN's file, if set), once, and at the
+    /// baked level when there is one, unless `-ZephyrDesignWorld YES` keeps to the design.
     private static func loadDesign() -> Bool {
         if designLoaded { return true }
         guard let design = WorldResources.designURL, let climbs = WorldResources.climbsDirectory else { return false }
         designLoaded = ride_engine_load_design(design.path, climbs.path) == 0
+        if designLoaded, !UserDefaults.standard.bool(forKey: "ZephyrDesignWorld"), let level = WorldResources.levelDirectory {
+            _ = ride_engine_load_level(level.path)
+        }
         return designLoaded
     }
 

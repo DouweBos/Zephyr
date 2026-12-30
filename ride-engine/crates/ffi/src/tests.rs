@@ -59,7 +59,11 @@ fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
     unsafe {
         let engine = ride_engine_create(std::ptr::null_mut(), 64, 64);
         assert_eq!(crate::world::ride_engine_build_world(engine), -1, "no design yet");
+        let nowhere = std::ffi::CString::new("/nowhere/level").unwrap();
+        assert_eq!(crate::world::ride_engine_load_level(nowhere.as_ptr()), -1, "no design yet");
         assert_eq!(crate::world::ride_engine_load_design(design.as_ptr(), climbs.as_ptr()), 0);
+        assert_eq!(crate::world::ride_engine_load_level(nowhere.as_ptr()), -1, "no level there");
+        assert_eq!(crate::world::ride_engine_load_level(std::ptr::null()), 0, "the design alone");
         assert_eq!(crate::world::ride_engine_build_world(engine), 0);
         let json = route();
         let options = RideEngineOptions { start_m: 3000.0, ftp: 250.0, kg: 72.0, threshold_hr: 170.0, day: 9130, unix: 1.8e9 };

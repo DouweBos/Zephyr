@@ -602,6 +602,7 @@ dependencies = [
  "base64",
  "glam",
  "image",
+ "level",
  "meshes",
  "rayon",
  "render",
@@ -716,6 +717,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "level"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -785,8 +795,8 @@ name = "meshes"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "level",
  "rayon",
- "serde",
  "serde_json",
  "world",
  "zwl",
@@ -1228,10 +1238,10 @@ dependencies = [
  "assets",
  "glam",
  "image",
+ "level",
  "log",
  "meshes",
  "render",
- "serde",
  "serde_json",
  "sim",
  "wgpu",
@@ -1243,11 +1253,10 @@ dependencies = [
 name = "ride_ffi"
 version = "0.1.0"
 dependencies = [
+ "level",
  "log",
  "pollster",
  "ride_core",
- "serde_json",
- "sim",
  "wgpu",
 ]
 
@@ -1259,6 +1268,7 @@ dependencies = [
  "console_log",
  "glam",
  "js-sys",
+ "level",
  "log",
  "ride_core",
  "wasm-bindgen",

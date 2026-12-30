@@ -14,6 +14,7 @@ log.workspace = true
 assets.workspace = true
 sim.workspace = true
 meshes = { path = "../meshes" }
+level = { path = "../level" }
 world = { path = "../world" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

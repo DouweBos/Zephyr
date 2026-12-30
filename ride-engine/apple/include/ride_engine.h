@@ -34,6 +34,10 @@ int32_t ride_engine_still(RideEngine *engine, const float *transform, float fiel
 /// Aeolia's design (`design_path`, its aeolia.json) and the classic climbs' files in `climbs_directory`, for every
 /// engine's world from now on. 0 when both are there, -1 when not. Any thread.
 int32_t ride_engine_load_design(const char *design_path, const char *climbs_directory);
+/// Aeolia's baked level (`level_directory`, the folder holding level.json): worlds built from now on draw their tiles'
+/// ground and placements from its files where it holds them, the same tiles the design builds. NULL goes back to the
+/// design alone. 0 when set, -1 when there's no level there or no design loaded yet. Any thread.
+int32_t ride_engine_load_level(const char *level_directory);
 /// Moors these imported islands (IslandBuilder files: `count` buffers of JSON, `lengths` bytes each) off Aeolia in
 /// this order, in place of those moored before; worlds built from now on carry them. -1 before ride_engine_load_design.
 int32_t ride_engine_moor_islands(const uint8_t *const *files, const size_t *lengths, size_t count);
