@@ -10,7 +10,7 @@ struct RideSwitchTests {
     private func ride(seconds: Int, _ ride: ZephyrRideSession, from start: inout Date) {
         for _ in 0..<(seconds * 10) {
             start = start.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: start)
+            ride.tick(dt: 0.1)
         }
     }
 

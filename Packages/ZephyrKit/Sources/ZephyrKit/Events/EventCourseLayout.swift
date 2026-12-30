@@ -19,6 +19,11 @@ nonisolated public struct EventCourseLayout: Hashable, Sendable {
   public struct Gate: Hashable, Sendable {
     public let arch: Arch
     public let metres: Double
+
+    public init(arch: Arch, metres: Double) {
+      self.arch = arch
+      self.metres = metres
+    }
   }
 
   public let gates: [Gate]
@@ -29,13 +34,9 @@ nonisolated public struct EventCourseLayout: Hashable, Sendable {
   public static let sharedArchM = 25.0
   public static let penSlackM = 6.0
 
-  public init(run: EventRun, route: Route, riders: Int) {
-    let lap = route.lengthM
-    let apart = lap > 0 && route.isLoop ? abs(remainder(run.finishM - run.startM, lap)) : abs(run.finishM - run.startM)
-    gates = apart < Self.sharedArchM
-      ? [Gate(arch: .startFinish, metres: run.finishM)]
-      : [Gate(arch: .start, metres: run.startM), Gate(arch: .finish, metres: run.finishM)]
-    let depth = Double(riders / 3 + 1) * GroupRide.penRowM + Self.penSlackM
-    pen = run.isRace ? (run.startM - depth)...run.startM : nil
+  /// As the ride engine lays it out for the event under way.
+  public init(gates: [Gate], pen: ClosedRange<Double>?) {
+    self.gates = gates
+    self.pen = pen
   }
 }

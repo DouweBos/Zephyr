@@ -2,10 +2,9 @@
 // Zephyr
 //
 // The Garage: the rider's body, skin, hair, kit, helmet, glasses and bike for Zephyr Ride, with the rider turning on
-// a live 3D stage as they change. Each choice saves straight to the profile, which syncs. Levels unlock kits, paints,
+// the ride engine's stage as they change. Each choice saves straight to the profile, which syncs. Levels unlock kits, paints,
 // lenses and wheels; what the rider already wears stays theirs.
 
-import RealityKit
 import SwiftUI
 import ZephyrKit
 
@@ -19,19 +18,13 @@ struct GarageView: View {
         Group {
             #if os(iOS)
             VStack(spacing: 0) {
-                GaragePreview(look: look).frame(height: 300)
+                GaragePreview(look: look, islands: app.importedRoutes.islandFiles).frame(height: 300)
                 GarageOptions(look: look, level: level, change: change)
             }
             #else
             HStack(spacing: 0) {
-                Group {
-                    if !RustWorld.isAvailable {
-                        GaragePreview(look: look)
-                    } else {
-                        RustGaragePreview(look: look, islands: app.importedRoutes.islandFiles)
-                    }
-                }
-                .frame(minWidth: 320, maxWidth: .infinity)
+                GaragePreview(look: look, islands: app.importedRoutes.islandFiles)
+                    .frame(minWidth: 320, maxWidth: .infinity)
                 GarageOptions(look: look, level: level, change: change).frame(width: 380)
             }
             #endif
@@ -47,32 +40,19 @@ struct GarageView: View {
     }
 }
 
-/// The rider on the turntable: it turns slowly by itself, and dragging spins it round.
+/// The rider on the turntable, drawn by the ride engine; where it can't draw (unit tests, no Metal), its dark stage.
 struct GaragePreview: View {
     let look: RiderLook
-    @State private var stage: GarageStage?
-    @State private var subscription: EventSubscription?
-    @State private var dragged: CGFloat = 0
+    var islands: [Data] = []
 
     var body: some View {
-        RealityView { content in
-            let stage = GarageStage(look: look)
-            content.add(stage.root)
-            content.camera = .virtual
-            content.renderingEffects.antialiasing = .multisample4X
-            subscription = content.subscribe(to: SceneEvents.Update.self) { event in
-                MainActor.assumeIsolated { stage.turn(by: Float(event.deltaTime) * 0.3) }
-            }
-            self.stage = stage
+        if RustWorld.isAvailable {
+            RustGaragePreview(look: look, islands: islands)
+        } else {
+            Theme.World.cover
+                .accessibilityElement()
+                .accessibilityLabel("Your rider: \(look.build.title), \(look.jersey.title) \(look.design.title) kit, \(look.frame.title) bike")
         }
-        .onChange(of: look) { stage?.dress(look) }
-        .gesture(DragGesture().onChanged { drag in
-            stage?.turn(by: Float(drag.translation.width - dragged) * 0.01)
-            dragged = drag.translation.width
-        }.onEnded { _ in dragged = 0 })
-        .background(Theme.World.sky.opacity(0.35))
-        .accessibilityElement()
-        .accessibilityLabel("Your rider: \(look.build.title), \(look.jersey.title) \(look.design.title) kit, \(look.frame.title) bike")
     }
 }
 

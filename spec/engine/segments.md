@@ -38,9 +38,9 @@ Status: observed
 - [Engine] Given the sprints, when they're measured, then each is 200–400 m, flat and straight. test `SegmentTests.swift#sprintsAreShortFlatStraights`
 - [Engine] Given the climbs, when they're measured, then each climbs at least 3% from foot to top, the Col du Vent's north side against its road, the classic climbs within 5% of their published climbing and the Koppenberg on its cobbles. test `SegmentTests.swift#climbsGoUpFromFootToTop`
 - [Engine] Given every route, when its segments are listed, then each sits where its road does, climbs go up, and a classic climb's route times the way up, not back down. test `SegmentTests.swift#routesRideTheirSegmentsTheRightWay`
-- [Engine] Given a steady rider over two laps, when the segment is timed, then it's timed once a lap to its length over their speed, with their average power and splits. test `SegmentTests.swift#aSteadyRiderIsTimedOverTheSegment`
-- [Engine] Given a ride starting part-way along a segment, when it's ridden, then that pass isn't timed. test `SegmentTests.swift#aPassStartedBeforeTheRideIsntTimed`
-- [Engine] Given riders ahead and behind, when they finish the same pass, then your effort ranks you among them, a later finisher still joins, and an effort with ERG on is marked. test `SegmentTests.swift#theGroupIsRankedAgainstYouAndErgIsFlagged`
+- [Engine] Given a steady rider over two laps, when the segment is timed, then it's timed once a lap to its length over their speed, with their average power and splits. test `segment_rules.rs#a_steady_rider_is_timed_over_the_segment`
+- [Engine] Given a ride starting part-way along a segment, when it's ridden, then that pass isn't timed. test `segment_rules.rs#a_pass_started_before_the_ride_isnt_timed`
+- [Engine] Given riders ahead and behind, when they finish the same pass, then your effort ranks you among them, a later finisher still joins, and an effort with ERG on is marked. test `segment_rules.rs#the_group_is_ranked_against_you_and_erg_is_flagged`
 - [Engine] Given your record's splits, when you're part-way along, then the ghost says how far ahead or behind you are. test `SegmentTests.swift#theGhostSaysHowFarAheadYouAre`
 - [Engine] Given saved rides, when the history is read, then your record is your fastest effort, from its ride, and efforts travel with the activity. test `SegmentTests.swift#personalRecordsComeFromSavedRides`
 - [Engine] Given a route and a place on it, when the next segment is asked for, then it's the first start line ahead, and round a loop past the last one the first comes round again. test `RideRemoteTests.swift#theNextSegmentComesRoundALoop` (observed)
@@ -69,9 +69,9 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). Timing a ride over its segments now runs in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Segments.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentTimer.swift`
+- `ride-engine/crates/sim/src/segments.rs`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentEffort.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteSuggestion.swift`

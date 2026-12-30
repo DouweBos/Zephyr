@@ -48,8 +48,7 @@ struct ProgressionAppTests {
         ride.worldLoading(.ready)
         trainer.simulate(power: 200)
         ride.start()
-        let start = Date.now
-        for k in 1...750 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...750 { ride.tick(dt: 0.1) }
         ride.finish()
         // The ride's XP comes back with the backend's answer.
         await app.rideUpload?.value

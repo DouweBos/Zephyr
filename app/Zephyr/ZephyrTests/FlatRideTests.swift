@@ -21,7 +21,7 @@ struct FlatRideTests {
     private func tick(_ ride: ZephyrRideSession, seconds: Int, from start: inout Date) {
         for _ in 0..<(seconds * 10) {
             start = start.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: start)
+            ride.tick(dt: 0.1)
         }
     }
 
@@ -112,12 +112,12 @@ struct FlatRideTests {
         app.joinEvent(event, penSeconds: 20)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
-        let run = try #require(ride.group.run)
-        let course = EventCourseLayout(run: run, route: ride.route, riders: ride.group.riders.count)
+        let course = try #require(ride.course)
         // A loop crit: one Start · Finish arch over its line, the field in the pen behind it.
         #expect(course.gates.map(\.arch) == [.startFinish])
         let pen = try #require(course.pen)
-        #expect(ride.group.riders.allSatisfy { pen.contains($0.distance) || $0.distance >= run.startM - 1 })
+        let line = try #require(course.gates.first?.metres)
+        #expect(ride.packDistances.allSatisfy { pen.contains($0) || $0 >= line - 1 })
         MinimapBackdrop.prepare()
         RideMinimap(route: ride.route, distance: ride.distance, style: .flat).prepareGround(size: CGSize(width: 1000, height: 600))
         let view = FlatRideView(ride: ride, showsWorkouts: .constant(false), isFullScreen: false, layout: .advanced)

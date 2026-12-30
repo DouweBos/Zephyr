@@ -23,8 +23,8 @@ struct RaceWatchAppTests {
         var clock = Date.now
         for _ in 0..<(1800 * 20) {
             clock = clock.addingTimeInterval(0.05)
-            ride.tick(dt: 0.05, now: clock)
-            if let line = ride.eventFinishedSec, ride.recorder.seconds >= line + after { break }
+            ride.tick(dt: 0.05)
+            if let line = ride.eventFinishedSec, ride.seconds >= line + after { break }
         }
         return (ride, clock)
     }
@@ -32,7 +32,7 @@ struct RaceWatchAppTests {
     private func ride(_ ride: ZephyrRideSession, seconds: Int, clock: inout Date) {
         for _ in 0..<(seconds * 20) where ride.phase == .riding {
             clock = clock.addingTimeInterval(0.05)
-            ride.tick(dt: 0.05, now: clock)
+            ride.tick(dt: 0.05)
         }
     }
 
@@ -42,16 +42,16 @@ struct RaceWatchAppTests {
         let (ride, start) = try finishedRace(app, field: 20, after: 8)
         var clock = start
         let line = try #require(ride.eventFinishedSec)
-        let ridden = try #require(ride.atFinish.map { $0.distance - $0.startM })
-        #expect(ride.recorder.seconds == line + 8 && ride.canWatch)
+        let past = ride.ridden
+        #expect(ride.seconds == line + 8 && ride.canWatch)
         ride.setCamera(.firstPerson)
         ride.watchRace()
         // Back to the line, and nothing more is recorded while you watch, however hard you pedal.
-        #expect(ride.isWatching && ride.recorder.seconds == line)
+        #expect(ride.isWatching && ride.seconds == line)
         #expect(trainer.grade == 0 && trainer.target == nil && trainer.draft == 0)
         trainer.simulate(power: 320)
         self.ride(ride, seconds: 30, clock: &clock)
-        #expect(ride.recorder.seconds == line && trainer.grade == 0)
+        #expect(ride.seconds == line && trainer.grade == 0)
         #expect(ride.scriptSecond == line + 8 + 30)
         // Not through another rider's eyes: the chase, and the rider's eye can't be picked.
         #expect(ride.worldCamera == .chase)
@@ -67,7 +67,8 @@ struct RaceWatchAppTests {
         let activity = try #require(ride.savedActivity)
         #expect(ride.phase == .finished && !ride.showsWorldOverlays)
         #expect(activity.durationSec == line && activity.streams?.power?.count == line)
-        #expect(abs((activity.distanceM ?? 0) - ridden) < 0.01)
+        // The distance stops at the line, short of the 8 s ridden past it.
+        #expect((activity.distanceM ?? 0) < past - 20 && (activity.distanceM ?? 0) > past - 200)
         #expect(activity.eventResult?.place != nil)
         ride.setCamera(.chase)
     }
@@ -78,16 +79,18 @@ struct RaceWatchAppTests {
         var clock = start
         ride.watchRace(.rival)
         // No rivals picked: the leader.
-        #expect(ride.watch?.target == .leader && ride.watchedRiderID == ride.group.stillRacing.first?.id)
-        let last = try #require(ride.group.stillRacing.last)
+        let racing = (ride.watchStatus?.rows ?? []).filter { $0.seconds == nil && !$0.isYou }
+        #expect(ride.watchStatus?.target == .leader && ride.watchedRiderID == racing.first?.id)
+        let last = try #require(racing.last)
         ride.watchRace(.rider(last.id))
-        #expect(ride.watchedRiderID == last.id && ride.group.drawn.contains { $0.id == last.id })
+        #expect(ride.watchedRiderID == last.id && ride.riders.contains { $0.id == last.id })
         #expect(ride.watchStatus?.rows.first(where: \.isWatched)?.id == last.id)
         ride.watchStep(ahead: true)
-        #expect(ride.watchedRiderID != last.id && ride.watch?.target == .rider(ride.watchedRiderID ?? -1))
+        #expect(ride.watchedRiderID != last.id && ride.watchStatus?.target == .rider(ride.watchedRiderID ?? -1))
         ride.watchRace(.nextToFinish)
         self.ride(ride, seconds: 2, clock: &clock)
-        #expect(ride.watch?.target == .nextToFinish && ride.watchedRiderID.map(ride.group.hasFinished) != true)
+        #expect(ride.watchStatus?.target == .nextToFinish)
+        #expect(ride.watchStatus?.rows.first { $0.id == ride.watchedRiderID }?.seconds == nil, "still on the road")
         var script = RideScript("400 watch leader; 410 watch rival; 420 watch Ines; 430 watch done; 440 watch")
         #expect(script.due(at: 440) == [.watch("leader"), .watch("rival"), .watch("Ines"), .watch("done")])
         // Waiting for the line puts the watch and what follows back, in order.

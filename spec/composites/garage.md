@@ -40,14 +40,14 @@ Status: observed
 
 - [Mac] [iPhone] Given a choice in the Garage, when it's made, then it saves to the rider's profile, which syncs, and the plan isn't re-planned. test `GarageTests.swift#aChoiceSavesToTheProfileWithoutReplanning`
 - [Mac] [iPhone] Given a profile saved before the Garage, when it loads, then the rider has the standard look. test `RiderLookTests.swift#aProfileSavedBeforeTheGarageHasTheStandardLook`
-- [Mac] [iPhone] Given a look, when the stage or a ride dresses the rider, then their body, skin, hair, jersey, accent, helmet, lenses, socks, shoes and frame take its colours, the bots keeping their own. test `GarageTests.swift#theLookDressesTheRider`, test `WorldLinkTests.swift#aGarageLookGoesWithYourRiderAndNotTheBots`
+- [Mac] [iPhone] Given a look, when the stage or a ride dresses the rider, then their body, skin, hair, jersey, accent, helmet, lenses, socks, shoes and frame take its colours, the bots keeping their own. test `GarageTests.swift#theLookDressesTheRider`, test `link_tests.rs#a_garage_look_carries_its_design_sponsor_colours_rims_and_hair_style`, test `GarageTests.swift#theLookDressesTheRiderAndThePartnerWearsTheirPace`
 - [Mac] Given a look, when Zephyr World draws the rider, then it prints the chosen kit design and sponsor (chest and back), paints the helmet, lenses and hair, fades the frame into the chosen colour and fits the chosen rims and tan walls; riders of the group keep the renderer's own variety. no coverage: a render check, with the Garage open in the Mac app
-- [Mac] [iPhone] Given the stage and the options, when the snapshot tests run, then they render to `build/snapshots/world/` (`garage-stage`, `garage-stage-woman`, `garage-options`). test `GarageTests.swift#theStageRenders`, test `GarageTests.swift#theOptionsRender`, preview `Garage`, preview `Garage options`
+- [Mac] [iPhone] Given the options, when the snapshot tests run, then they render to `build/snapshots/world/` (`garage-options`); the stage, drawn by the ride engine, has no snapshot of its own. test `GarageTests.swift#theOptionsRender`, preview `Garage`, preview `Garage options` (observed)
 - [Mac] [iPhone] Given the rider's level, when the Garage shows, then the choices above it are locked with the level that unlocks them, the worn ones stay choosable, and the unlocks row says how many are open and what's next. preview `Garage options, level 4`, preview `Swatch picker`, test `ProgressionAppTests.swift#theGarageUnlocksRender`, test `ProgressionAppTests.swift#levelsLockGarageChoicesUntilTheyreReached`; renders to `build/snapshots/progression/garage-options-level-4` (observed)
 - [Mac] [iPhone] Given the standard look, when levels are read, then all of it is open at level 1. test `ProgressionTests.swift#levelsUnlockGarageItemsAndTheStandardLookIsFree` (observed)
 - [Mac] [iPhone] Given any choice, when the rider rides, then nothing about their speed, the physics or the trainer changes: equipment is cosmetic. no coverage: the ride's physics takes no look, so there's nothing to vary
 - [Mac] Given the ride engine is available (a Mac with Metal), when the Garage shows, then its stage is rendered by the ride engine with the printed design, sponsor and rim depth, the camera circling the rider, and a new look re-dresses them in place, the RealityKit turntable staying for the iPhone. no coverage: the engine draws into a Metal layer the snapshot tests don't capture; checked by eye in the app (confirmed by Douwe, 2026-12-29; built observed, 2026-12-30)
-- [Mac] [iPhone] Given any body, when the Garage shows, then hair style is a choice of its own, a card per style, and Zephyr World cuts the chosen one. preview `Choice cards`, test `RiderLookTests.swift#hairStyleIsAChoiceOfItsOwnForAnyBody`, test `WorldLinkTests.swift#aGarageLookGoesWithYourRiderAndNotTheBots` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given any body, when the Garage shows, then hair style is a choice of its own, a card per style, and Zephyr World cuts the chosen one. preview `Choice cards`, test `RiderLookTests.swift#hairStyleIsAChoiceOfItsOwnForAnyBody`, test `link_tests.rs#a_garage_look_carries_its_design_sponsor_colours_rims_and_hair_style`, test `GarageTests.swift#theLookDressesTheRiderAndThePartnerWearsTheirPace` (confirmed by Douwe, 2026-12-29)
 
 
 ### Decided
@@ -76,7 +76,7 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac | Leads | Route picker card and Settings; the stage is drawn by the ride engine |
-| iPhone | Leads | Settings; the RealityKit stage keeps its own hair; hair styles chosen here show in the Mac's rides |
+| iPhone | Drift | Settings; the stage is now drawn by the ride engine as on the Mac (`RustGaragePreview`), not the RealityKit turntable the Stage line and the ride-engine rule confirm, and the Bike footer still says this stage shows only the colours; awaiting re-confirmation |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
@@ -85,5 +85,5 @@ None.
 
 ## Implementations
 
-- Mac, iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageStage.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
-- Mac: `app/Zephyr/Zephyr/Ride/Garage/RustGaragePreview.swift`, `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`
+- Mac, iPhone: `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageUnlocks.swift`, `app/Zephyr/Zephyr/Ride/Garage/GarageView.swift`, `app/Zephyr/Zephyr/Ride/Garage/RustGaragePreview.swift`, `app/Zephyr/Zephyr/Components/SwatchPicker.swift`, `app/Zephyr/Zephyr/DesignSystem/Theme+RiderLook.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Models/RiderLook.swift`
+- Mac: `world/scripts/rider_body.gd`, `world/scripts/bike_model.gd`, `world/tools/make_bike.py`

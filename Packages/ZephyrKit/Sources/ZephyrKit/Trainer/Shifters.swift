@@ -156,16 +156,3 @@ nonisolated public struct ShifterBindings: Codable, Hashable, Sendable {
     if let button { actions[button] = action }
   }
 }
-
-/// Edge detection for a controller that reports what's held: each button acts once, when it goes down.
-nonisolated public struct ButtonPresses: Hashable, Sendable {
-  private var held: Set<ControllerButton> = []
-
-  public init() {}
-
-  /// The buttons that went down since the last report.
-  public mutating func update(held now: Set<ControllerButton>) -> [ControllerButton] {
-    defer { held = now }
-    return ControllerButton.allCases.filter { now.contains($0) && !held.contains($0) }
-  }
-}

@@ -2,7 +2,7 @@
 // Zephyr
 //
 // One rider's smart fan: the Mac's fan beside the trainer, driven through the ride by the rider's own mode and curves,
-// kept in their settings. ZephyrKit's `FanDirector` decides each write.
+// kept in their settings. The ride engine's fan director decides each write.
 
 import Foundation
 import Observation
@@ -58,8 +58,6 @@ final class FanStore {
 
     /// The ride is over: the fan goes off.
     func rideEnded() {
-        let wasRunning = director.sent != nil
-        let off = director.end()
-        if wasRunning, device.isConnected { device.setPercent(off) }
+        if let off = director.end(), device.isConnected { device.setPercent(off) }
     }
 }

@@ -63,10 +63,4 @@ struct RideTests {
     #expect(physics.estimatedSeconds(for: flat, power: 250) < physics.estimatedSeconds(for: flat, power: 200))
   }
 
-  @Test func simulationCommandEncodesFTMS() {
-    let data = FTMS.Command.simulation(windSpeed: 0, grade: 0.05, crr: 0.004, windResistance: 0.51).data
-    #expect([UInt8](data) == [0x11, 0, 0, 0xF4, 0x01, 40, 51])
-    let down = FTMS.Command.simulation(windSpeed: 0, grade: -0.02, crr: 0.004, windResistance: 0.51).data
-    #expect([UInt8](down)[3...4] == [0x38, 0xFF])
-  }
 }

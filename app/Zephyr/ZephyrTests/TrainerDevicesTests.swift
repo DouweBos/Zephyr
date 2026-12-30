@@ -36,8 +36,7 @@ struct TrainerDevicesTests {
     }
 
     private func tick(_ ride: ZephyrRideSession, seconds: Int) {
-        let start = Date.now
-        for k in 1...(seconds * 10) { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for k in 1...(seconds * 10) { ride.tick(dt: 0.1) }
     }
 
     @Test func roadFeelsStrengthIsTheRidersAndOffSendsNone() throws {
@@ -51,10 +50,10 @@ struct TrainerDevicesTests {
         let ride = try ride(app, route: "polder-classic", seconds: 6)
         #expect(ride.surface == .bricks)
         // Bricks peak at 20%: half strength holds them at 10% or less, never off.
-        #expect(trainer.roadFeel.surface == .bricks && (5...10).contains(trainer.roadFeel.intensity), "\(trainer.roadFeel)")
+        #expect(trainer.roadFeel.surface == "bricks" && (5...10).contains(trainer.roadFeel.intensity), "\(trainer.roadFeel)")
         app.setRoadFeel(false, strength: 0.5)
         tick(ride, seconds: 1)
-        #expect(trainer.roadFeel.isOff, "off from the card mid-ride")
+        #expect(trainer.roadFeel.intensity == 0, "off from the card mid-ride")
         #expect(!ZephyrPreferences.trainerFeel(in: app.preferences).roadFeel)
         ride.finish()
         RiderStorage.mock(rider).remove()
@@ -121,11 +120,11 @@ struct TrainerDevicesTests {
         app.shifters.captureKey(for: .shiftUp)
         app.shifters.pressKey(.media(.volumeUp))
         #expect(app.shifters.capturingKey == nil && app.shifters.bindings.action(for: .media(.volumeUp)) == .shiftUp)
-        #expect(ride.gears.gear == VirtualGears.neutral)
+        #expect(ride.gear == VirtualGears.neutral)
         app.shifters.pressKey(.media(.volumeUp))
-        #expect(ride.gears.gear == VirtualGears.neutral + 1, "the bound key shifts")
+        #expect(ride.gear == VirtualGears.neutral + 1, "the bound key shifts")
         app.shifters.pressKey(.key(0x04))
-        #expect(ride.gears.gear == VirtualGears.neutral + 1, "an unbound key does nothing")
+        #expect(ride.gear == VirtualGears.neutral + 1, "an unbound key does nothing")
         app.shifters.press(.leftShoulder)
         #expect(app.shifters.zwift.buzzes == [true, false], "each gear change asks the Play to buzz")
         // At the top gear nothing changes, so nothing buzzes.

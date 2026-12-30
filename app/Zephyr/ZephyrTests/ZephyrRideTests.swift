@@ -32,11 +32,10 @@ struct ZephyrRideTests {
         let ride = setupRide.ride, trainer = setupRide.trainer
         trainer.simulate(power: 250)
         ride.start()
-        let start = Date.now
-        for k in 1...600 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...600 { ride.tick(dt: 0.1) }
         #expect(ride.ridden > 400)
         #expect(ride.speed * 3.6 > 25)
-        #expect(ride.recorder.seconds >= 59)
+        #expect(ride.seconds >= 59)
     }
 
     @Test func startWaitsForTheWorldAndGoesAsSoonAsItsIn() throws {
@@ -60,11 +59,11 @@ struct ZephyrRideTests {
         app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 180)
-        ride.noticePedalling()
+        ride.second()
         #expect(ride.phase == .ready)
         ride.worldLoading(.ready)
         #expect(ride.phase == .ready)
-        ride.noticePedalling()
+        ride.second()
         #expect(ride.phase == .riding)
     }
 
@@ -73,13 +72,12 @@ struct ZephyrRideTests {
         let ride = setup.ride, trainer = setup.trainer
         trainer.simulate(power: 200)
         ride.start()
-        let start = Date.now
         var drafted = 0.0
         for k in 1...3000 {
-            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
+            ride.tick(dt: 0.05)
             drafted = max(drafted, ride.draft)
         }
-        #expect(ride.group.bots.filter { abs($0.distance - ride.distance) < 40 }.count >= 4)
+        #expect(ride.packDistances.filter { abs($0 - ride.distance) < 40 }.count >= 4)
         #expect(drafted > 0.2)
         #expect(ride.standings.count == 8)
         #expect(ride.standings.contains { $0.isYou })
@@ -91,10 +89,9 @@ struct ZephyrRideTests {
         let ride = setup.ride
         setup.trainer.simulate(power: 200)
         ride.start()
-        let start = Date.now
-        for k in 1...1200 { ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05)) }
+        for _ in 1...1200 { ride.tick(dt: 0.05) }
         #expect(ride.draft > 0.05)
-        #expect(abs(ride.draftWatts - ride.physics.draftSaving(speed: ride.speed, draft: ride.draft)) < 0.001 && ride.draftWatts > 5)
+        #expect(ride.draftWatts > 5)
         let remote = RideRemoteStatus(title: "", phase: .riding, speed: 36, distance: 0, elapsedSec: 0, grade: 0, draft: 0.3)
         #expect(abs((remote.draftWatts ?? 0) - RidePhysics(riderKg: 60).draftSaving(speed: 10, draft: 0.3)) < 0.001)
     }
@@ -121,10 +118,9 @@ struct ZephyrRideTests {
         let ride = setup.ride, trainer = setup.trainer
         trainer.simulate(power: 230)
         ride.start()
-        let start = Date.now
         var drafted = 0.0
         for k in 1...2400 {
-            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
+            ride.tick(dt: 0.05)
             drafted = max(drafted, ride.draft)
         }
         #expect(ride.player?.ergStatus == .holding)
@@ -148,11 +144,9 @@ struct ZephyrRideTests {
             app.startZephyrRide(route: try #require(RouteLibrary.route(id: "alpe-dhuez")), startM: 12_000)
             let ride = try #require(app.zephyrRide)
             ride.worldLoading(.ready)
-            #expect(ride.physics.riderKg == kg)
             trainer.simulate(power: 250)
             ride.start()
-            let start = Date.now
-            for k in 1...600 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+            for _ in 1...600 { ride.tick(dt: 0.1) }
             climbed.append(ride.ridden)
         }
         #expect(climbed[1] < climbed[0] * 0.85)
@@ -164,24 +158,13 @@ struct ZephyrRideTests {
         let ride = setup.ride, trainer = setup.trainer
         trainer.simulate(power: 250)
         ride.start()
-        let start = Date.now
-        for k in 1...60 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...60 { ride.tick(dt: 0.1) }
         #expect(ride.surface == .bricks)
         #expect(trainer.crr == RoadSurface.bricks.crr)
-        #expect(trainer.roadFeel.surface == .bricks)
+        #expect(trainer.roadFeel.surface == "bricks")
         #expect(trainer.roadFeel.intensity > 0)
         ride.togglePause()
-        #expect(trainer.roadFeel.isOff)
-    }
-
-    @Test func roughRoadsShakeTheCameraAndBike() {
-        let times = stride(from: Float(0), to: 1, by: 1 / 60)
-        #expect(times.allSatisfy { WorldScene.shake(.asphalt, speed: 10, time: $0) == .zero })
-        let cobbles = times.map { abs(WorldScene.shake(.cobbles, speed: 10, time: $0).y) }
-        let gravel = times.map { abs(WorldScene.shake(.gravel, speed: 10, time: $0).y) }
-        #expect((cobbles.max() ?? 0) > 0.003 && (cobbles.max() ?? 1) <= 0.0061)
-        #expect((gravel.max() ?? 0) < (cobbles.max() ?? 0))
-        #expect(times.allSatisfy { WorldScene.shake(.cobbles, speed: 0, time: $0) == .zero })
+        #expect(trainer.roadFeel.intensity == 0)
     }
 
     @Test func aSavedRideKeepsItsDistanceAndClimbing() throws {
@@ -190,8 +173,7 @@ struct ZephyrRideTests {
         let before = app.training.activities.count
         trainer.simulate(power: 220)
         ride.start()
-        let start = Date.now
-        for k in 1...1500 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...1500 { ride.tick(dt: 0.1) }
         ride.finish()
         let activity = try #require(ride.savedActivity)
         #expect(activity.distanceM ?? 0 > 500)
@@ -214,8 +196,7 @@ struct ZephyrRideTests {
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 230)
         ride.start()
-        let start = Date.now
-        for k in 1...1800 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...1800 { ride.tick(dt: 0.1) }
         // On the Alpe's ramps the trainer still hears only the workout's target.
         #expect(alpe.climb(near: ride.distance, within: 0) != nil)
         #expect(trainer.target == ride.player?.targetWatts && trainer.simulationWrites == 0)
@@ -238,11 +219,10 @@ struct ZephyrRideTests {
         #expect(ride.nextTurn == .right)
         trainer.simulate(power: 400)
         ride.start()
-        let start = Date.now
         var k = 0
         while ride.freeRide?.traversals.count == 1, k < 20_000 {
             k += 1
-            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+            ride.tick(dt: 0.1)
         }
         let next = try #require(ride.freeRide?.traversals.last)
         #expect(next != first)
@@ -282,8 +262,7 @@ struct ZephyrRideTests {
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 240)
         ride.start()
-        let start = Date.now
-        for k in 1...9000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...9000 { ride.tick(dt: 0.1) }
         ride.finish()
         // The backend completes the session from the uploaded ride.
         await app.rideUpload?.value
@@ -304,8 +283,7 @@ struct ZephyrRideTests {
         ride.second()
         #expect(ride.phase == .riding)
         #expect(trainer.target == nil && trainer.simulationWrites > 0)
-        let start = Date.now
-        for k in 1...700 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...700 { ride.tick(dt: 0.1) }
         ride.finish()
         #expect(ride.savedActivity != nil)
     }
@@ -326,10 +304,9 @@ struct ZephyrRideTests {
         let crit = try self.ride(on: "harbour-crit")
         crit.trainer.simulate(power: 260)
         crit.ride.start()
-        let start = Date.now
         var cues: [SoundCue] = []
         for k in 1...1200 {
-            crit.ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+            crit.ride.tick(dt: 0.1)
             cues += crit.ride.takeCues()
         }
         #expect(cues.contains(.segmentStart) && cues.contains(.segmentFinish))

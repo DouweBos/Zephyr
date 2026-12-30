@@ -16,10 +16,9 @@ struct ZephyrRideSegmentTests {
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: power)
         ride.start()
-        let start = Date.now
         var sawLive = false
-        for k in 1...1200 {
-            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+        for _ in 1...1200 {
+            ride.tick(dt: 0.1)
             if ride.liveSegment?.segment.id == "havenmouth-sprint" { sawLive = true }
         }
         #expect(sawLive, "the live card shows inside the sprint")
@@ -29,7 +28,7 @@ struct ZephyrRideSegmentTests {
     @Test func theSprintIsTimedShownAndSaved() throws {
         let app = AppSession.mock()
         let ride = try rideTheSprint(app, power: 260)
-        let result = try #require(ride.segments.efforts.first { $0.segmentID == "havenmouth-sprint" })
+        let result = try #require(ride.efforts.first { $0.segmentID == "havenmouth-sprint" })
         #expect(result.seconds > 20 && result.seconds < 120)
         #expect(!result.erg, "a free ride rides the road")
         #expect(!result.field.isEmpty, "the group rode it too")
@@ -42,7 +41,7 @@ struct ZephyrRideSegmentTests {
         // The next ride knows your record and races its ghost. Hard enough to beat the first ride even off the front, without its draft.
         let again = try rideTheSprint(app, power: 480)
         #expect(again.history.personalRecord(on: "havenmouth-sprint")?.effort.seconds == result.seconds)
-        let second = try #require(again.segments.efforts.first { $0.segmentID == "havenmouth-sprint" })
+        let second = try #require(again.efforts.first { $0.segmentID == "havenmouth-sprint" })
         #expect(second.seconds < result.seconds)
         #expect(again.previousBest(on: "havenmouth-sprint", before: second) == result.seconds)
         let live = SegmentTimer.Live(segment: try #require(WorldMap.aeolia.segments.first { $0.id == "havenmouth-sprint" }),
@@ -80,10 +79,9 @@ struct ZephyrRideSegmentTests {
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 200)
         ride.start()
-        let start = Date.now
-        for k in 1...1200 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...1200 { ride.tick(dt: 0.1) }
         #expect(ride.isInWorkout, "the HUD keeps segments to one line")
-        let effort = try #require(ride.segments.efforts.first)
+        let effort = try #require(ride.efforts.first)
         #expect(effort.erg)
     }
 }

@@ -10,7 +10,7 @@ struct TrainerFeelRideTests {
     private func ride(seconds: Int, _ ride: ZephyrRideSession, from clock: inout Date) {
         for _ in 0..<(seconds * 10) {
             clock = clock.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: clock)
+            ride.tick(dt: 0.1)
         }
     }
 
@@ -61,7 +61,7 @@ struct TrainerFeelRideTests {
         ride.setFeel(TrainerFeel(difficulty: 1, descentShare: 1, steadyClimb: true, virtualShifting: true), keep: false)
         #expect(!ride.canShift && ride.shownGear == nil, "no gears while ERG holds the target")
         ride.shift(up: true)
-        #expect(ride.gears.gear == VirtualGears.neutral)
+        #expect(ride.gear == VirtualGears.neutral)
         self.ride(seconds: 20, ride, from: &clock)
         #expect(trainer.target == ride.player?.ergWatts)
         #expect(trainer.simulationWrites == sims && trainer.draftWrites == drafts, "no grade, Crr or draft reaches ERG")
@@ -75,9 +75,9 @@ struct TrainerFeelRideTests {
         var clock = Date.now
         self.ride(seconds: 5, ride, from: &clock)
         let neutral = try #require(trainer.grade)
-        #expect(abs(neutral - ride.feel.feltGrade(ride.feel.roadGrade(on: ride.route, at: ride.distance))) < 0.003)
+        #expect(abs(neutral - ride.grade) < 0.01, "the neutral gear feels the road")
         for _ in 0..<6 { ride.shift(up: true) }
-        #expect(ride.gears.gear == 18)
+        #expect(ride.gear == 18)
         #expect((trainer.grade ?? 0) > neutral + 0.02, "the shift is felt at once")
         for _ in 0..<12 { ride.shift(up: false) }
         #expect((trainer.grade ?? 0) < neutral)

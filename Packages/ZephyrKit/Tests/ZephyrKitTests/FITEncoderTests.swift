@@ -112,26 +112,4 @@ extension FITEncoderTests {
     #expect(try Reader(data).all(20).count == 600)
   }
 
-  @Test func theTrainerAndSensorsAreNamedBesideThePowerSource() throws {
-    var activity = ride()
-    activity.powerSource = PowerSource(kind: .powerMeter, name: "Assioma DUO 4C2E")
-    activity.devices = [RideDevice(kind: .trainer, name: "KICKR CORE 5A1B"), RideDevice(kind: .powerMeter, name: "Assioma DUO 4C2E"),
-                        RideDevice(kind: .cadence, name: "Wahoo CADENCE 81F0"), RideDevice(kind: .heartRate, name: "HRM-Pro")]
-    let data = FITEncoder.encode(activity)
-    let devices = try Reader(data).all(23)
-    #expect(devices.map { $0[0] } == [1, 2, 3, 4], "each its own index, the power source first")
-    #expect(devices.map { $0[1] } == [2, 7, 5, 1], "power meter, trainer, cadence sensor, heart rate")
-    for name in ["Assioma DUO 4C2E", "KICKR CORE 5A1B", "Wahoo CADENCE 81F0", "HRM-Pro"] {
-      #expect(data.range(of: Data(name.utf8)) != nil)
-    }
-    // The recorder keeps each device once, in the order it first supplied a reading.
-    var recorder = RideRecorder()
-    let kickr = RideDevice(kind: .trainer, name: "KICKR CORE 5A1B"), cadence = RideDevice(kind: .cadence, name: "Wahoo CADENCE 81F0")
-    recorder.record(power: 200, heartRate: nil, cadence: 90, devices: [kickr])
-    recorder.record(power: 200, heartRate: nil, cadence: 90, devices: [kickr, cadence])
-    let saved = recorder.activity(name: "Ride", sessionID: nil, ftp: 250, profile: AthleteProfile())
-    #expect(saved.devices == [kickr, cadence])
-    let decoded = try JSONDecoder().decode(Activity.self, from: JSONEncoder().encode(saved))
-    #expect(decoded.devices == [kickr, cadence], "it survives sync")
-  }
 }

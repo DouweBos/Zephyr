@@ -20,7 +20,7 @@ struct RideRecordsTests {
                 trainer.simulate(power: power(second))
                 for _ in 0..<10 {
                     clock = clock.addingTimeInterval(0.1)
-                    ride.tick(dt: 0.1, now: clock)
+                    ride.tick(dt: 0.1)
                 }
             }
             ride.finish()

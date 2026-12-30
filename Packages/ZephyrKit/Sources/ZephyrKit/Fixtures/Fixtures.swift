@@ -92,18 +92,26 @@ public enum Fixtures {
   /// A Zephyr-recorded indoor ride with per-second streams, so the session detail has charts to show.
   public static func recordedRide(on date: Date, calendar: Calendar = .training) -> Activity {
     let template = WorkoutLibrary.template(id: "ss-3x12") ?? WorkoutLibrary.all[0]
-    var player = WorkoutPlayer(template: template, ftp: 265)
-    var recorder = RideRecorder(startDate: calendar.date(bySettingHour: 18, minute: 0, second: 0, of: date) ?? date)
+    let player = WorkoutPlayer(template: template, ftp: 265)
     var rng = Random(state: 42)
     var hr = 100.0
-    while !player.isFinished {
-      let target = Double(player.targetWatts ?? 150)
-      let power = max(0, target + rng.range(-12, 12))
-      hr += (95 + power * 0.28 - hr) / 25
-      recorder.record(power: power, heartRate: hr.rounded(), cadence: (88 + rng.range(-4, 4)).rounded())
-      player.advance()
+    var power: [Double] = [], heart: [Double] = [], cadence: [Double] = []
+    for second in 0..<player.totalSec {
+      let interval = player.intervals.first { second < $0.endSec }
+      let target = interval.map { $0.target(at: second - $0.startSec).rounded() } ?? 150
+      let watts = max(0, target + rng.range(-12, 12))
+      hr += (95 + watts * 0.28 - hr) / 25
+      power.append(watts)
+      heart.append(hr.rounded())
+      cadence.append((88 + rng.range(-4, 4)).rounded())
     }
-    var activity = recorder.activity(name: template.name, sessionID: nil, ftp: 265, profile: athlete)
+    let start = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: date) ?? date
+    let streams = ActivityStreams(time: Array(0..<power.count), power: power, heartRate: heart, cadence: cadence)
+    let ride = Activity(id: "fixture-recorded", source: .zephyr, name: template.name, sport: .virtualRide, startDate: start,
+                        durationSec: power.count, avgHeartRate: heart.reduce(0, +) / Double(heart.count), maxHeartRate: heart.max(),
+                        avgCadence: cadence.reduce(0, +) / Double(cadence.count), kilojoules: power.reduce(0, +) / 1000,
+                        streams: streams)
+    var activity = TrainingLoad.score(ride, ftp: 265, profile: athlete).0
     activity.id = "fixture-recorded"
     return activity
   }

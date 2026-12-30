@@ -45,7 +45,7 @@ extension AppSession {
 
     func rideClosedUnsaved(_ ride: RideViewModel) {
         guard ride.phase != .ready, ride.savedActivity == nil else { return }
-        rideEnded(kind: .indoor, saved: false, seconds: ride.recorder.seconds)
+        rideEnded(kind: .indoor, saved: false, seconds: ride.seconds)
     }
 
     /// Which ride a saved activity came from, for `ride_ended`.

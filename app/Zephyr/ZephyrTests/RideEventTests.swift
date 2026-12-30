@@ -14,10 +14,9 @@ struct RideEventTests {
     /// Rides `ride` at `watts` until it's past the line or `seconds` run out.
     private func ride(_ ride: ZephyrRideSession, watts: Double, seconds: Int, trainer: MockTrainer) {
         trainer.simulate(power: watts)
-        let start = Date.now
-        for k in 1...(seconds * 20) {
-            ride.tick(dt: 0.05, now: start.addingTimeInterval(Double(k) * 0.05))
-            if ride.eventFinishedSec != nil, ride.recorder.seconds > (ride.eventFinishedSec ?? 0) + 5 { break }
+        for _ in 1...(seconds * 20) {
+            ride.tick(dt: 0.05)
+            if ride.eventFinishedSec != nil, ride.seconds > (ride.eventFinishedSec ?? 0) + 5 { break }
         }
     }
 
@@ -30,10 +29,10 @@ struct RideEventTests {
         ride.start()
         ride.noticePedalling()
         #expect(ride.phase == .ready)
-        ride.penSeconds = 0
-        ride.start()
+        ride.openPen(seconds: 0, session: nil)
         #expect(ride.phase == .riding)
-        #expect(ride.group.riders.count == 13 && ride.group.run?.isRace == true)
+        ride.second()
+        #expect(ride.riderCount == 13 && ride.racePosition != nil)
         app.closeZephyrRide()
     }
 
@@ -43,11 +42,11 @@ struct RideEventTests {
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.building(0.3))
         // Still building the island: the countdown holds.
-        ride.countDownPen(15)
+        for _ in 0..<3 { ride.tick(dt: 5) }
         #expect(ride.penSeconds == 20)
         ride.worldLoading(.ready)
-        ride.countDownPen(15)
-        #expect(ride.penSeconds == 5)
+        for _ in 0..<3 { ride.tick(dt: 5) }
+        #expect(abs((ride.penSeconds ?? 0) - 5) < 0.001)
         app.closeZephyrRide()
     }
 
@@ -55,7 +54,7 @@ struct RideEventTests {
         let app = AppSession.mock()
         app.joinEvent(race(field: 30), penSeconds: 20)
         let ride = try #require(app.zephyrRide)
-        let ahead = ride.group.bots.filter { $0.distance > ride.group.you.distance }.count
+        let ahead = ride.packDistances.filter { $0 > ride.distance }.count
         #expect(ahead >= 12 && ahead <= 18)
         app.closeZephyrRide()
     }
@@ -95,8 +94,7 @@ struct RideEventTests {
         let rival = try #require((picks.around + picks.faster + picks.easier).first)
         session.toggleRival(rival.id)
         #expect(session.rivalIDs == [rival.id] && session.rivalPicks?.rivals.map(\.id) == [rival.id])
-        session.penSeconds = 0
-        session.start()
+        session.openPen(seconds: 0, session: nil)
         ride(session, watts: app.training.ftp * 1.1, seconds: 900, trainer: trainer)
         #expect(session.racePosition?.rivals?.map(\.id) == [rival.id])
         #expect(session.rivalDistances.count <= 1)
@@ -117,12 +115,12 @@ struct RideEventTests {
         func tick(_ seconds: Double) {
             for _ in 0..<Int(seconds * 20) {
                 clock = clock.addingTimeInterval(0.05)
-                session.tick(dt: 0.05, now: clock)
+                session.tick(dt: 0.05)
             }
         }
-        while session.lineBanner == nil, session.recorder.seconds < 1_500 { tick(1) }
+        while session.lineBanner == nil, session.seconds < 1_500 { tick(1) }
         let shown = try #require(session.lineBanner)
-        tick(ZephyrRideSession.lineBannerSeconds + 3)
+        tick(8 + 3)  // the engine shows a line's banner 8 s
         // Gone after its time, never back for the same line.
         #expect(session.lineBanner == nil || session.lineBanner?.key != shown.key)
         app.closeZephyrRide()
@@ -151,9 +149,9 @@ struct RideEventTests {
         app.joinEvent(event, penSeconds: 0)
         let session = try #require(app.zephyrRide)
         #expect(session.template?.id == template.id)
-        #expect(session.isErg && session.group.ridesYourWorkout)
-        #expect(session.group.riders.count == 31 && session.group.drawn.count == GroupRide.maxBots)
-        #expect(session.group.pacePartner == nil)
+        #expect(session.isErg)
+        #expect(session.riderCount == 31 && session.riders.count == 15)
+        #expect(session.partner == nil)
         app.closeZephyrRide()
     }
 

@@ -13,7 +13,6 @@ struct RideScreen: View {
     @State private var lastActivity = Date.now
     @State private var isFullScreen = false
     @State private var showsWorkouts = false
-    @AppStorage(ZephyrPreferences.Key.showsNameTags) private var showsNameTags = true
     @AppStorage(ZephyrPreferences.Key.rideHUDLayout) private var layout = RideHUDLayout.standard
     @FocusState private var focused: Bool
     /// Zephyr World draws the ride; without it, once it's gone, or when the rider chose it, the flat ride view does.
@@ -123,14 +122,8 @@ struct RideScreen: View {
 
     @ViewBuilder private var world: some View {
         #if os(macOS)
-        ZephyrWorldView(route: { ride.route }, distance: { ride.distance },
-                        cadence: { ride.isPaused ? 0 : ride.metrics.cadence ?? 0 }, speed: { ride.speed },
-                        power: { ride.isPaused ? nil : ride.metrics.power }, ftp: ride.ftp, group: { ride.group },
-                        watching: { ride.watchedRiderID }, atmosphere: { ride.atmosphere }, camera: { ride.worldCamera },
-                        look: app.training.profile.riderLook,
-                        showsNameTags: showsNameTags && ride.showsWorldOverlays, gallery: ride.gallery,
-                        islands: app.importedRoutes.islandFiles, title: ride.title,
-                        onLoad: { ride.worldLoading($0) }, onGone: worldWent)
+        ZephyrWorldView(ride: ride, look: app.training.profile.riderLook, islands: app.importedRoutes.islandFiles,
+                        title: ride.title, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea()
         #endif
     }

@@ -117,9 +117,7 @@ struct RideWorkoutCard: View {
 
 #Preview("Ride workout card") {
     let template = WorkoutLibrary.templates(in: .vo2max)[0]
-    var player = WorkoutPlayer(template: template, ftp: 260)
-    player.skipInterval()
-    player.advance(by: 95)
+    let player = WorkoutPlayer(template: template, ftp: 260).previewing(interval: 1, seconds: 95)
     return RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 291)
         .padding()
         .frame(width: 900)
@@ -128,9 +126,7 @@ struct RideWorkoutCard: View {
 
 #Preview("Ride workout card, maximal sustainable") {
     let template = WorkoutLibrary.templates(in: .vo2max)[0].atMaxSustainableEffort()
-    var player = WorkoutPlayer(template: template, ftp: 260)
-    player.skipInterval()
-    player.advance(by: 95)
+    let player = WorkoutPlayer(template: template, ftp: 260).previewing(interval: 1, seconds: 95)
     return RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 301)
         .padding()
         .frame(width: 900)
@@ -139,9 +135,7 @@ struct RideWorkoutCard: View {
 
 #Preview("Ride workout card, ERG off") {
     let template = WorkoutLibrary.templates(in: .threshold)[0]
-    var player = WorkoutPlayer(template: template, ftp: 260)
-    player.skipInterval()
-    player.toggleErg()
+    let player = WorkoutPlayer(template: template, ftp: 260).previewing(interval: 1, ergPaused: true)
     return RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 214)
         .padding()
         .frame(width: 900)

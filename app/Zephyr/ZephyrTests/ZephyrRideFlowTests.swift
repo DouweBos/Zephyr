@@ -30,10 +30,9 @@ struct ZephyrRideFlowTests {
         ride.worldLoading(.ready)
         trainer.simulate(power: 200)
         ride.start()
-        let start = Date.now
-        for k in 1...300 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...300 { ride.tick(dt: 0.1) }
         #expect(!ride.endNeedsConfirmation, "half a minute isn't saved, so it ends at once")
-        for k in 301...700 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for k in 301...700 { ride.tick(dt: 0.1) }
         #expect(ride.endNeedsConfirmation)
         ride.finish()
         #expect(!ride.endNeedsConfirmation && ride.savedActivity != nil)
@@ -63,8 +62,7 @@ struct ZephyrRideFlowTests {
         ride.worldLoading(.ready)
         trainer.simulate(power: 300)
         ride.start()
-        let start = Date.now
-        for k in 1...6000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...6000 { ride.tick(dt: 0.1) }
         ride.finish()
         // The ramp's FTP is three quarters of the best minute.
         #expect(ride.suggestedFTP == 225)
@@ -86,10 +84,9 @@ struct ZephyrRideFlowTests {
         trainer.simulate(power: 150)
         ride.start()
         app.startWorkoutInRide(try #require(session.rideTemplate), session: session)
-        let start = Date.now
-        for k in 1...3000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...3000 { ride.tick(dt: 0.1) }
         ride.dropWorkout()
-        for k in 3001...4000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for k in 3001...4000 { ride.tick(dt: 0.1) }
         ride.finish()
         let activity = try #require(ride.savedActivity)
         #expect(RideSummaryCard.isCutShort(activity, for: session))

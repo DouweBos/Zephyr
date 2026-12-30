@@ -29,14 +29,6 @@ struct PolderCycleLaneTests {
     #expect(path.upperBound - path.lowerBound == 2.5 && path.lowerBound - RoadClass.polder.halfWidth == 2.5)
   }
 
-  @Test func theGroupRidesTheCarriagewayNotTheFietspad() throws {
-    for name in ["Long Dyke", "Sluice Road"] {
-      let hw = try road(name).roadClass.halfWidth, shift = max(0, WorldMap.roadHalfWidth - hw) * 0.95
-      #expect(GroupRide.laneRange.upperBound - shift < hw, "\(name)")
-      #expect(GroupRide.laneRange.upperBound - shift < RoadClass.polderPathM.lowerBound, "\(name)")
-    }
-  }
-
   @Test func theFietspadPushesTheVergeDitchAndWillowsOut() throws {
     let sluice = try road("Sluice Road")
     let asphalt = stride(from: 200.0, to: sluice.lengthM - 200, by: 50).filter { sluice.hasPath(at: $0) && !sluice.isBridge(at: $0) }

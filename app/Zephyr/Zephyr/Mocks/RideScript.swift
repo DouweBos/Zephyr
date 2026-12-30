@@ -156,8 +156,7 @@ extension AppSession {
         case .skip: ride.skipInterval()
         case .end: ride.finish()
         case .fit(let url):
-            guard let activity = ride.savedActivity else { return }
-            try? FITEncoder.encode(activity).write(to: url, options: .atomic)
+            try? ride.fit?.write(to: url, options: .atomic)
         case .done: closeZephyrRide()
         case .crash: exit(0)
         case .watts(let watts): (trainer as? MockTrainer)?.baseWatts = watts
@@ -186,8 +185,8 @@ extension AppSession {
         case "rival": ride.watchRace(.rival)
         case "next": ride.watchRace(.nextToFinish)
         default:
-            guard let rider = ride.group.bots.first(where: { $0.name.localizedCaseInsensitiveContains(who) }) else { return }
-            ride.watchRace(.rider(rider.id))
+            guard let id = ride.riderID(named: who) else { return }
+            ride.watchRace(.rider(id))
         }
     }
 
@@ -196,10 +195,7 @@ extension AppSession {
         let band = ["around": picks.around, "easier": picks.easier, "faster": picks.faster][who]
         let field = picks.around + picks.easier + picks.faster
         let rider = band?.first { !$0.isRival } ?? field.first { $0.name.localizedCaseInsensitiveContains(who) }
-            ?? ride.group.bots.first { $0.name.localizedCaseInsensitiveContains(who) }.map {
-                RivalPick(id: $0.id, name: $0.name, wattsPerKg: 0, category: nil, isRival: false)
-            }
-        if let rider { ride.toggleRival(rider.id) }
+        if let id = rider?.id ?? ride.riderID(named: who) { ride.toggleRival(id) }
     }
 
     private func perform(feel action: RideScript.Action, in ride: ZephyrRideSession) {

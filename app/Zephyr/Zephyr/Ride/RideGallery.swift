@@ -36,7 +36,8 @@ struct StillRequest: Equatable {
 final class RideGallery {
     /// The stills written so far, in the order taken.
     private(set) var stills: [RideStill] = []
-    @ObservationIgnored private(set) var planner = RideGalleryPlanner()
+    /// The moments the engine's gallery keeps now (at most eight a ride; scenery gives way to milestones).
+    @ObservationIgnored private(set) var kept: [RideMoment] = []
     @ObservationIgnored private var requests: [StillRequest] = []
     @ObservationIgnored private var asked: [UInt32: StillRequest] = [:]
     @ObservationIgnored private var nextID: UInt32 = 1
@@ -58,20 +59,15 @@ final class RideGallery {
 
     var folder: URL { store.folder(for: rideID) }
 
-    /// A still of `moment`, if the gallery takes it; Zephyr World is asked on its next frame.
-    @discardableResult
-    func request(_ moment: RideMoment) -> Bool {
-        let decision = planner.consider(moment)
-        switch decision {
-        case .skip: return false
-        case .replace: dropUnplanned()
-        case .take: break
-        }
+    /// The engine took a still of `moment`, keeping `kept`: one it gave way for goes, and Zephyr World is asked on
+    /// its next frame.
+    func take(_ moment: RideMoment, keeping kept: [RideMoment]) {
+        self.kept = kept
+        dropUnplanned()
         let id = nextID
         nextID += 1
         let file = folder.appendingPathComponent(String(format: "%02d-%@.jpg", id, moment.kind.rawValue))
         requests.append(StillRequest(id: id, moment: moment, file: file))
-        return true
     }
 
     /// The stills to ask Zephyr World for now; each is asked once.
@@ -86,7 +82,7 @@ final class RideGallery {
         guard let request = asked.removeValue(forKey: id) else { return }
         guard ok, FileManager.default.fileExists(atPath: request.file.path) else { return }
         // Given way to a later moment while it was drawn.
-        guard planner.taken.contains(request.moment) else {
+        guard kept.contains(request.moment) else {
             try? FileManager.default.removeItem(at: request.file)
             return
         }
@@ -99,7 +95,7 @@ final class RideGallery {
 
     /// Stills the planner no longer keeps go, their files with them, or their requests if not yet drawn.
     private func dropUnplanned() {
-        let planned = Set(planner.taken)
+        let planned = Set(kept)
         for still in stills where !planned.contains(still.moment) { try? FileManager.default.removeItem(at: still.file) }
         stills.removeAll { !planned.contains($0.moment) }
         requests.removeAll { !planned.contains($0.moment) }

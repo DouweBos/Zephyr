@@ -41,17 +41,17 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a Cycling Power measurement with pedal balance, torque or wheel data before its crank data, when it's parsed, then power and the crank revolutions and event time come out. test `RideSensorsTests.swift#cyclingPowerParsesPowerAndCrankRevolutions`
-- [Engine] Given a CSC measurement with wheel and crank data, or a speed-only one, when it's parsed, then the crank data comes out, or none. test `RideSensorsTests.swift#cscParsesCrankDataAfterWheelData`
-- [Engine] Given crank events, including both counters wrapping, a repeated event and a counter reset, when cadence is read, then it's revolutions over time, holds until the cranks stand still 3 s, then 0, and the reset is dropped. test `RideSensorsTests.swift#crankCadenceReadsRevolutionsOverTimeAcrossTheWrap`
-- [Engine] Given a cadence sensor, a power meter with crank data and a trainer, when cadence is read, then the sensor's comes first, then the meter's, then the trainer's, each falling back when it goes. test `RideSensorsTests.swift#aCadenceSensorComesFirstThenThePowerMeterThenTheTrainer`
-- [Engine] Given a power meter and a trainer, when power is read, then the meter supplies it when chosen, the trainer after 3 s of meter silence or when it's turned off, and a meter alone supplies it with no trainer. test `RideSensorsTests.swift#ridePowerComesFromTheChosenSourceAndFallsBackOnADropout`
-- [Engine] Given an ERG target with the trainer reading 10 W over the meter, when it's held past the settling time, then the trainer is asked 10 W more, a one-second spike moves the offset a twentieth of the way, and nothing is learned in the first 5 s. test `RideSensorsTests.swift#powerMatchMovesTheTargetByTheSmoothedOffset`
-- [Engine] Given a 60 W offset on a 200 W target, when matched, then the correction stops at 15%; when the meter drops out its last reading teaches nothing, the plain target goes back and the trainer's power is the ride's; back again the offset holds; SIM is never matched. test `RideSensorsTests.swift#powerMatchIsCappedAndLetsGoWhenTheMeterDropsOut`
-- [Engine] Given a ride with power from a meter and then the trainer, when it's saved, then it's credited to the source that supplied most seconds, the trainer on a tie, and it survives sync. test `RideSensorsTests.swift#theRideIsCreditedToTheSourceThatSuppliedMostOfItsPower`
+- [Engine] Given a Cycling Power measurement with pedal balance, torque or wheel data before its crank data, when it's parsed, then power and the crank revolutions and event time come out. test `sensor_rules.rs#cycling_power_parses_power_and_crank_revolutions`
+- [Engine] Given a CSC measurement with wheel and crank data, or a speed-only one, when it's parsed, then the crank data comes out, or none. test `sensor_rules.rs#csc_parses_crank_data_after_wheel_data`
+- [Engine] Given crank events, including both counters wrapping, a repeated event and a counter reset, when cadence is read, then it's revolutions over time, holds until the cranks stand still 3 s, then 0, and the reset is dropped. test `sensor_rules.rs#crank_cadence_reads_revolutions_over_time_across_the_wrap`
+- [Engine] Given a cadence sensor, a power meter with crank data and a trainer, when cadence is read, then the sensor's comes first, then the meter's, then the trainer's, each falling back when it goes. test `sensor_rules.rs#a_cadence_sensor_comes_first_then_the_power_meter_then_the_trainer`
+- [Engine] Given a power meter and a trainer, when power is read, then the meter supplies it when chosen, the trainer after 3 s of meter silence or when it's turned off, and a meter alone supplies it with no trainer. test `sensor_rules.rs#ride_power_comes_from_the_chosen_source_and_falls_back_on_a_dropout`
+- [Engine] Given an ERG target with the trainer reading 10 W over the meter, when it's held past the settling time, then the trainer is asked 10 W more, a one-second spike moves the offset a twentieth of the way, and nothing is learned in the first 5 s. test `sensor_rules.rs#power_match_moves_the_target_by_the_smoothed_offset`
+- [Engine] Given a 60 W offset on a 200 W target, when matched, then the correction stops at 15%; when the meter drops out its last reading teaches nothing, the plain target goes back and the trainer's power is the ride's; back again the offset holds; SIM is never matched. test `sensor_rules.rs#power_match_is_capped_and_lets_go_when_the_meter_drops_out`
+- [Engine] Given a ride with power from a meter and then the trainer, when it's saved, then it's credited to the source that supplied most seconds, the trainer on a tie, and it survives sync. test `sensor_rules.rs#the_ride_is_credited_to_the_source_that_supplied_most_of_its_power`
 - [Engine] Given a ride's power source, when its FIT file is written, then a device info names it as a Bluetooth power meter or trainer; a ride without one writes none. test `FITEncoderTests.swift#thePowerSourceIsWrittenAsADeviceInfo`
-- [Engine] Given an interval of 30 s or shorter held in ERG, when power match is on, then it pauses through the interval: the plain target goes to the trainer, nothing is learned and the offset comes back on the next longer step (confirmed by Douwe, 2026-12-29). test `RideSensorsTests.swift#powerMatchPausesThroughIntervalsOfThirtySecondsOrLess`, test `SensorRideTests.swift#powerMatchPausesThroughRepsOfThirtySecondsOrLess`
-- [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source, with the heart-rate strap, each once in its own device info (confirmed by Douwe, 2026-12-29). test `FITEncoderTests.swift#theTrainerAndSensorsAreNamedBesideThePowerSource`, test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
+- [Engine] Given an interval of 30 s or shorter held in ERG, when power match is on, then it pauses through the interval: the plain target goes to the trainer, nothing is learned and the offset comes back on the next longer step (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#power_match_pauses_through_intervals_of_thirty_seconds_or_less`, test `SensorRideTests.swift#powerMatchPausesThroughRepsOfThirtySecondsOrLess`
+- [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source, with the heart-rate strap, each once in its own device info (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#the_trainer_and_sensors_are_named_beside_the_power_source`, test `workout_recorder.rs#fit_files_match_swift_bytes`, test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
 
 ## Evidence
 
@@ -75,10 +75,14 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in Swift, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). Sensor parsing, the power and cadence sources and power match now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/CyclingSensors.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/PowerMatch.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/RideSensors.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutPlayer.swift`
+- `ride-engine/crates/sim/src/trainer/sensors.rs`
+- `ride-engine/crates/sim/src/trainer/power_match.rs`
+- `ride-engine/crates/sim/src/trainer/ride_sensors.rs`
+- `ride-engine/crates/sim/src/workout/player.rs`
+- `ride-engine/crates/sim/src/workout/recorder.rs`
+- `ride-engine/crates/sim/src/fit/writer.rs`
+- `ride-engine/crates/ride_core/src/live/trainer.rs`
+- `app/Zephyr/Zephyr/Ride/Engine/TrainerLink.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Sync/FITEncoder.swift`

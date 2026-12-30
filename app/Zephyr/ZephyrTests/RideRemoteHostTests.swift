@@ -69,7 +69,7 @@ struct RideRemoteHostTests {
         for _ in 0...TrainerHandover.longestSeconds { ride.second() }
         #expect(ride.isErg && ride.remoteStatus.gear == nil)
         ride.perform(.shift(up: true))
-        #expect(ride.gears.gear == VirtualGears.neutral + 2)
+        #expect(ride.gear == VirtualGears.neutral + 2)
     }
 
     @Test func turnsFromThePhoneSteerAFreeRide() throws {
@@ -100,7 +100,7 @@ struct RideRemoteHostTests {
         var clock = Date.now, sawLive = false
         while ride.distance < first.endM + 5 {
             clock = clock.addingTimeInterval(0.1)
-            ride.tick(dt: 0.1, now: clock)
+            ride.tick(dt: 0.1)
             if ride.remoteStatus.segment?.name == first.segment.name { sawLive = true }
         }
         ride.second()
@@ -165,7 +165,6 @@ struct RideRemoteSnapshotTests {
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 230)
         ride.start()
-        let start = Date.now
         // On target through the workout, fading on the last intervals; a few skips to keep it short.
         for k in 1...30_000 {
             if k % 10 == 0, let player = ride.player {
@@ -173,7 +172,7 @@ struct RideRemoteSnapshotTests {
                 trainer.simulate(power: (player.askedWatts ?? 150) * fade)
             }
             if k % 3000 == 0 { ride.skipInterval() }
-            ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1))
+            ride.tick(dt: 0.1)
         }
         let card = RideWorkoutCard(player: try #require(ride.player), steps: try #require(ride.template).steps(for: .indoor),
                                    ftp: ride.ftp, intervalAverage: 231)

@@ -55,8 +55,7 @@ struct WorkoutBuilderSnapshotTests {
 
     @Test func aCustomWorkoutRendersOnTheRideCard() throws {
         let template = try #require(Self.overUnders.template)
-        var player = WorkoutPlayer(template: template, ftp: 260)
-        player.advance(by: 603)
+        let player = WorkoutPlayer(template: template, ftp: 260).previewing(at: 603)
         #expect(player.cue == "Spin it up" && player.ergStatus == .freeRide)
         let card = RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: 260, intervalAverage: 172)
             .padding().background(Theme.World.sky)

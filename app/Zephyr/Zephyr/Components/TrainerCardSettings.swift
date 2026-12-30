@@ -31,9 +31,9 @@ struct RoadFeelSetting: View {
                 HStack {
                     Text("Strength").font(.subheadline).foregroundStyle(Theme.textSecondary)
                     Slider(value: Binding(get: { stepIndex }, set: { index in
-                        strength = RoadFeel.strengths[Int(index.rounded())]
+                        strength = TrainerFeel.roadFeelStrengths[Int(index.rounded())]
                         set(isOn, strength)
-                    }), in: 0...Double(RoadFeel.strengths.count - 1), step: 1)
+                    }), in: 0...Double(TrainerFeel.roadFeelStrengths.count - 1), step: 1)
                     .accessibilityLabel("Road feel strength")
                     .accessibilityValue("\(Int((strength * 100).rounded())) percent")
                     Text("\(Int((strength * 100).rounded()))%").font(.monoCaption).foregroundStyle(Theme.textPrimary)
@@ -44,13 +44,13 @@ struct RoadFeelSetting: View {
     }
 
     private var stepIndex: Double {
-        Double(RoadFeel.strengths.firstIndex { $0 >= strength - 0.01 } ?? RoadFeel.strengths.count - 1)
+        Double(TrainerFeel.roadFeelStrengths.firstIndex { $0 >= strength - 0.01 } ?? TrainerFeel.roadFeelStrengths.count - 1)
     }
 }
 
 /// Calibrate on the card: the power meter's zero offset, with the cranks unloaded, and how it went.
 struct PowerMeterCalibrationRow: View {
-    let calibration: CyclingPower.Calibration?
+    let calibration: PowerMeterCalibration?
     let calibrate: () -> Void
 
     var body: some View {
@@ -67,7 +67,7 @@ struct PowerMeterCalibrationRow: View {
 
     var message: String { Self.message(calibration) }
 
-    static func message(_ calibration: CyclingPower.Calibration?) -> String {
+    static func message(_ calibration: PowerMeterCalibration?) -> String {
         switch calibration {
         case nil: "Calibrate before you ride: unclip and keep the cranks still."
         case .running: "Calibrating. Keep the cranks still."

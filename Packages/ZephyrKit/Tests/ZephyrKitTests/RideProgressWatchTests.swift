@@ -54,40 +54,4 @@ struct RideProgressWatchTests {
     #expect(watch.update(seconds: 180, riddenM: 20_000, climbedM: 90, segmentIDs: ["ventoux-bedoin"]).isEmpty)
   }
 
-  @Test func progressLinesQueueBehindTheRaceAndNeverStack() {
-    var announcer = RideAnnouncer()
-    announcer.post(.init(kind: .badge, message: "Route badge: Polder Ring"), time: 0)
-    announcer.post(.init(kind: .levelUp, message: "Level 2"), time: 0)
-    announcer.advance(time: 0)
-    #expect(announcer.current?.message == "Route badge: Polder Ring")
-    announcer.advance(time: 3)
-    #expect(announcer.current?.message == "Route badge: Polder Ring")
-    announcer.advance(time: RideAnnouncer.showSeconds)
-    #expect(announcer.current?.message == "Level 2")
-  }
-
-  @Test func aWorkoutDropsRaceLinesButKeepsProgress() {
-    var announcer = RideAnnouncer()
-    announcer.post(.init(kind: .kom, message: "KOM line in 400 m: Beacon Hill"), time: 0)
-    announcer.post(.init(kind: .levelUp, message: "Level 2"), time: 0)
-    announcer.advance(time: 0)
-    #expect(announcer.current?.kind == .kom)
-    announcer.quietRace(time: 1)
-    #expect(announcer.current?.message == "Level 2")
-  }
-
-  @Test func aLevelUpHoldsLongerAndIsNeverDroppedWhileItWaits() {
-    var announcer = RideAnnouncer()
-    announcer.post(.init(kind: .attack, message: "Mara Kessel attacks"), time: 0)
-    announcer.advance(time: 0)
-    announcer.post(.init(kind: .levelUp, message: "Level 2", level: 2), time: 0)
-    announcer.post(.init(kind: .caught, message: "The break is caught"), time: 0)
-    // Long past the stale limit (a paused queue, say): the race line goes, the level-up still shows.
-    announcer.advance(time: RideAnnouncer.staleSeconds + 1)
-    #expect(announcer.current?.kind == .levelUp)
-    announcer.advance(time: RideAnnouncer.staleSeconds + 1 + RideAnnouncer.showSeconds)
-    #expect(announcer.current?.kind == .levelUp, "a level-up holds longer than a line")
-    announcer.advance(time: RideAnnouncer.staleSeconds + 1 + RideAnnouncer.levelUpSeconds)
-    #expect(announcer.current == nil)
-  }
 }

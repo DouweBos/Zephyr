@@ -54,8 +54,7 @@ struct RideFeatureSnapshotTests {
         ride.worldLoading(.ready)
         trainer.simulate(power: 210)
         ride.start()
-        let start = Date.now
-        for k in 1...12_000 { ride.tick(dt: 0.1, now: start.addingTimeInterval(Double(k) * 0.1)) }
+        for _ in 1...12_000 { ride.tick(dt: 0.1) }
         ride.finish()
         #expect(ride.savedActivity?.streams != nil)
         MinimapBackdrop.prepare()
