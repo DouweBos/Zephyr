@@ -1,7 +1,7 @@
 // Ride/ZephyrRideSession+Engine.swift
 // Zephyr
 //
-// What the ride engine starts a ride from (the route as data, the rider, the workout, a partner, an event, the trainer
+// What the ride engine starts a ride from (the route as data, the rider, the workout, a pacer, an event, the trainer
 // feel, the landmarks a scenic still can frame, a checkpoint), and what the app does with what it says happened.
 
 import Foundation
@@ -10,7 +10,7 @@ import ZephyrKit
 
 extension ZephyrRideSession {
     static func setup(route: Route, startM: Double, ftp: Double, profile: AthleteProfile, template: WorkoutTemplate? = nil,
-                      session: PlannedSession? = nil, partner: PacePartner? = nil, day: Date, event: RideEvent? = nil,
+                      session: PlannedSession? = nil, pacer: Pacer? = nil, day: Date, event: RideEvent? = nil,
                       feel: TrainerFeel = .standard, worldReady: Bool = true, restore: String? = nil) -> [String: Any] {
         var setup: [String: Any] = [
             "route": EngineRoutes.rideJSON(for: route), "startM": startM, "ftp": ftp, "kg": profile.weightKg,
@@ -19,8 +19,10 @@ extension ZephyrRideSession {
         ]
         if let feel = json(feel) { setup["feel"] = feel }
         if let template { setup["workout"] = workout(template, session: session) }
-        if let partner {
-            setup["partner"] = ["pace": partner.pace.rawValue, "wattsPerKg": partner.wattsPerKg, "isWorkoutTarget": partner.isWorkoutTarget]
+        // Outside an event Aeolia's other riders ride round you; a pacer start begins in that pacer's group.
+        if event == nil {
+            setup["worldRiders"] = true
+            if let pacer { setup["pacer"] = pacer.id }
         }
         if let event {
             var e: [String: Any] = ["id": event.id, "kind": event.kind.rawValue, "name": event.name, "laps": event.laps,

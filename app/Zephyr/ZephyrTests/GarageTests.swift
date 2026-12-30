@@ -23,19 +23,24 @@ struct GarageTests {
         #expect(app.training.plan == plan)
     }
 
-    @Test func theLookDressesTheRiderAndThePartnerWearsTheirPace() throws {
+    @Test func theLookDressesTheRiderAndThePacersWearTheirLooks() throws {
         let rgb = { (color: Color) -> [Double] in
             let c = color.resolve(in: EnvironmentValues())
             return [c.red, c.green, c.blue].map { Double($0) }
         }
-        let kits = try #require(try JSONSerialization.jsonObject(with: Data(RiderKits.all(look: Self.garageLook,
-                                                                                              partner: (3, .tempo)).utf8)) as? [[String: Any]])
+        let kits = try #require(try JSONSerialization.jsonObject(with: Data(RiderKits.all(look: Self.garageLook).utf8)) as? [[String: Any]])
         #expect(kits.count == RiderKits.bots + 1)
         let you = kits[0]
         #expect(you["build"] as? Int == RiderLook.Build.sprinter.rawValue)
         #expect((you["jersey"] as? [Double]).map { zip($0, rgb(Theme.World.kit(.orange))).allSatisfy { abs($0 - $1) < 1e-4 } } == true)
         #expect((you["look"] as? [String: Any])?["design"] as? Int == RiderLook.KitDesign.chevron.rawValue)
-        #expect(kits.dropFirst().filter { $0["look"] != nil }.map { $0["index"] as? Int } == [3], "only the partner wears a look")
+        #expect(kits.count == 46, "45 drawn riders besides you")
+        // Every rider wears a look of their own; only the pacers wear the yoke.
+        let pacerSlots = Pacer.ladder(ftp: 250, kg: 72).map(\.slot)
+        let yoke = RiderLook.KitDesign.yoke.rawValue
+        #expect(kits.dropFirst().allSatisfy { $0["look"] != nil })
+        #expect(kits.dropFirst().filter { ($0["look"] as? [String: Any])?["design"] as? Int == yoke }.map { $0["index"] as? Int }
+            == pacerSlots)
         #expect(kits.dropFirst().allSatisfy { ($0["frameScale"] as? Double ?? 0) > 0.9 })
     }
 

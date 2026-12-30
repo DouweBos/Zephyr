@@ -46,10 +46,12 @@ final class ZephyrRideSession {
     var standings: [GroupStanding] = []
     private(set) var draft = 0.0
     private(set) var draftWatts = 0.0
-    var partner: PacePartnerStatus?
-    @ObservationIgnored let partnerIsSessionTarget: Bool
-    private(set) var canChangePartner = true
-    private(set) var partnersOnOffer: [PacePartner] = []
+    /// The pacer's group you're in or the nearest pacer on your road; an event's group ride leader.
+    var pacerGroup: PacerGroupStatus?
+    /// How many ride on Aeolia right now, you included; nil in an event.
+    private(set) var ridingOnAeolia: Int?
+    /// The time ridden in each pacer's group so far, a minute or more.
+    private(set) var groupTimes: [PacerGroupTime] = []
     var player: WorkoutPlayer?
     /// The watts ridden so far in the workout's current interval.
     var intervalAverage: Double?
@@ -86,6 +88,8 @@ final class ZephyrRideSession {
     @ObservationIgnored let profile: AthleteProfile
     @ObservationIgnored let engine: EngineRide
     @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored var lobbyTask: Task<Void, Never>?
+    @ObservationIgnored var lobbyLink: WorldLobbyLink?
     /// When the world's refresh last ran the ride, and the real time it has run since the HUD last read it.
     @ObservationIgnored private var framedAt: ContinuousClock.Instant?
     @ObservationIgnored private var unshown = 0.0
@@ -97,7 +101,8 @@ final class ZephyrRideSession {
     /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
     @ObservationIgnored var onCheckpoint: (RideCheckpoint?) -> Void = { _ in }
     @ObservationIgnored var resumes = false
-    @ObservationIgnored var partnerChoice: PacePartner?
+    /// The pacer whose group the ride started in.
+    @ObservationIgnored let pacer: Pacer?
     let conditions: RideConditions
     let event: RideEvent?
     @ObservationIgnored var eventSession: PlannedSession?
@@ -112,10 +117,9 @@ final class ZephyrRideSession {
     var rivalIDs: Set<Int> = []
     private(set) var rivalPicks: RivalPicks?
     private(set) var rivalDistances: [Double] = []
-    /// The bunch round you: who's drawn, their places on the road, how many ride and your category.
-    private(set) var riders: [RideStatus.Bot] = []
-    /// The pace partner's place among the riders drawn, dressed in their pace's kit.
-    @ObservationIgnored private(set) var partnerRider: (index: Int, pace: PacePartner.Pace)?
+    /// The riders drawn round you, slot by slot (nil where a slot is empty), their places on the road, how many ride
+    /// and your category.
+    private(set) var riders: [RideStatus.Bot?] = []
     private(set) var packDistances: [Double] = []
     /// An event's arches and pen along the route, for the minimap.
     private(set) var course: EventCourseLayout?
@@ -140,7 +144,7 @@ final class ZephyrRideSession {
     init(route: Route, freeRide: EngineFreeRide? = nil, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil,
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
-         world: WorldLoad = .ready, conditions: RideConditions? = nil, partner: PacePartner? = nil, day: Date = .now,
+         world: WorldLoad = .ready, conditions: RideConditions? = nil, pacer: Pacer? = nil, day: Date = .now,
          event: RideEvent? = nil, feel: TrainerFeel = .standard, restore: String? = nil) {
         let template = template.map { profile.asRidden($0) }
         let road = freeRide?.route ?? route
@@ -157,11 +161,10 @@ final class ZephyrRideSession {
         self.world = world
         self.conditions = conditions ?? RideConditions()
         self.event = event
-        partnerIsSessionTarget = partner?.isWorkoutTarget == true
-        partnerChoice = partner
+        self.pacer = pacer
         distance = startM ?? workout?.startM ?? 0
         let setup = Self.setup(route: road, startM: distance, ftp: ftp, profile: profile, template: template, session: session,
-                               partner: partner, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore)
+                               pacer: pacer, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore)
         guard let engine = EngineRide(setup: setup) ?? EngineRide(setup: Self.setup(route: road, startM: distance, ftp: ftp,
                                                                                      profile: profile, day: day)) else {
             fatalError("The ride engine refused a plain ride: \(EngineRide.lastError)")
@@ -201,7 +204,7 @@ final class ZephyrRideSession {
 
     /// A rider round you by name, drawn or in the standings, for ride scripts.
     func riderID(named name: String) -> Int? {
-        riders.first { $0.name.localizedCaseInsensitiveContains(name) }?.id
+        riders.compactMap(\.self).first { $0.name.localizedCaseInsensitiveContains(name) }?.id
             ?? standings.first { !$0.isYou && $0.name.localizedCaseInsensitiveContains(name) }?.id
     }
 
@@ -341,6 +344,7 @@ final class ZephyrRideSession {
     /// Stops the ticker once the ride is over and its summary is in.
     func stopTicking() {
         ticker?.cancel()
+        lobbyTask?.cancel()
     }
 
     /// The recording since the last second the app has, for the HUD's graph and averages.
@@ -361,8 +365,9 @@ final class ZephyrRideSession {
         draftWatts = s.draftWatts
         displayPower = n.display_power.isNaN ? nil : Int(n.display_power)
         standings = s.standings
-        partner = s.partner
-        canChangePartner = s.canChangePartner
+        if s.pacerGroup != pacerGroup { pacerGroup = s.pacerGroup }
+        ridingOnAeolia = s.ridingOnAeolia
+        if s.groupTimes != groupTimes { groupTimes = s.groupTimes }
         player = s.player
         intervalAverage = s.intervalAverage
         isRidingWorkout = s.isRidingWorkout
@@ -383,7 +388,9 @@ final class ZephyrRideSession {
         segmentResult = s.segmentResult
         efforts = s.efforts
         let said = s.announcement.flatMap { a in
-            RideAnnouncement.Kind(rawValue: a.kind).map { RideAnnouncement(kind: $0, message: a.message, level: a.level, unlock: a.unlock) }
+            RideAnnouncement.Kind(rawValue: a.kind).map {
+                RideAnnouncement(kind: $0, message: a.message, level: a.level, unlock: a.unlock, rider: a.rider)
+            }
         }
         if said != announcement { announcement = said }
         racePosition = s.racePosition
@@ -396,8 +403,7 @@ final class ZephyrRideSession {
         rivalIDs = Set(s.rivalIDs)
         rivalPicks = s.rivalPicks
         rivalDistances = s.rivalDistances
-        riders = s.riders
-        partnerRider = s.partnerRider.map { ($0.index, $0.pace) }
+        if s.riders != riders { riders = s.riders }
         packDistances = s.packDistances
         if s.course != course { course = s.course }
         riderCount = s.riderCount
@@ -406,7 +412,6 @@ final class ZephyrRideSession {
         isWatching = s.isWatching
         watchedRiderID = s.watchedRiderID
         watchStatus = s.watchStatus
-        partnersOnOffer = s.partners
         if phase == .riding, Int(n.seconds) != recorder.seconds { refreshStreams() }
         if phase == .riding { everySecond() }
     }

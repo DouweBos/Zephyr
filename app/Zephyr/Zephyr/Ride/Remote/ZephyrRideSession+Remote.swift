@@ -28,7 +28,8 @@ extension ZephyrRideSession {
         var status = RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
                                       cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
                                       elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,
-                                      riders: nearbyStandings, draft: draft, partner: partner)
+                                      riders: nearbyStandings, draft: draft, pacerGroup: pacerGroup,
+                                      ridingOnAeolia: ridingOnAeolia)
         status.segment = liveSegment.map {
             .init(name: $0.segment.name, kind: $0.segment.kind, elapsedSec: $0.elapsed, metresToGo: $0.metresToGo, deltaToRecord: ghostDelta($0))
         }
@@ -42,11 +43,10 @@ extension ZephyrRideSession {
         status.laps = lapCount
         status.inWorkout = isRidingWorkout
         status.rideID = id.uuidString
-        status.setupKey = RideRemoteSetup.key(route: route, workout: workout, steps: remoteSteps, partners: remotePartners)
+        status.setupKey = RideRemoteSetup.key(route: route, workout: workout, steps: remoteSteps)
         status.position = distance
         status.pack = packDistances
         status.workoutSec = player?.position
-        status.canChangePartner = canChangePartner
         status.event = event.map {
             var event = RideRemoteStatus.EventStatus(name: $0.name, kind: $0.kind, distanceM: $0.distanceM, penSeconds: penSeconds,
                                                      position: racePosition, line: lineBanner, finish: showsFinishCard ? eventResult : nil)
@@ -75,13 +75,12 @@ extension ZephyrRideSession {
                         rows: status.rows.filter { $0.place <= 10 || $0.isYou || $0.isWatched })
     }
 
-    /// The road, workout and partners for the phone, sent once and again when its key changes.
+    /// The road and workout for the phone, sent once and again when its key changes.
     var remoteSetup: RideRemoteSetup {
-        RideRemoteSetup(route: route, workout: workout, steps: remoteSteps, partners: remotePartners)
+        RideRemoteSetup(route: route, workout: workout, steps: remoteSteps)
     }
 
     private var remoteSteps: [WorkoutStep]? { isRidingWorkout ? template?.steps(for: .indoor) : nil }
-    private var remotePartners: [PacePartner]? { canChangePartner ? partnersOnOffer : nil }
 
     /// Two riders either side of you, for the phone's narrower list.
     var nearbyStandings: [GroupStanding] {
@@ -100,7 +99,6 @@ extension ZephyrRideSession {
         case .toggleErg: toggleErg()
         case .finish: finish()
         case .turn(let turn): setTurn(turn)
-        case .pacePartner(let pace): changePartner(to: pace)
         case .lap, .extendInterval, .freeRide, .startTodaysWorkout, .startWorkout, .shift, .trainerDifficulty, .stickyBottle, .rival,
              .cycleCamera, .camera, .snapPhoto, .fanMode:
             performRideAction(command)

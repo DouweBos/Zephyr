@@ -146,6 +146,19 @@ public final class ZephyrAPI: Sendable {
 
   private struct Accepted: Decodable { var accepted: Bool }
 
+  /// Who rides on Aeolia right now, as the backend's JSON (`Lobby` in api/), handed to the ride engine as it is.
+  public func worldLobby() async throws -> Data {
+    try await perform(try await request("GET", "api/world/lobby", authenticated: false))
+  }
+
+  /// A thumbs-up to rider `to`; the one they now and then give back, `inSeconds` from now.
+  public func sendKudos(to id: Int) async throws -> KudosBack? {
+    struct Body: Encodable { var to: Int }
+    struct Answer: Decodable { var back: KudosBack? }
+    let answer: Answer = try await send("POST", "api/world/kudos", body: Body(to: id))
+    return answer.back
+  }
+
   public func providers() async throws -> [ProviderState] { try await get("api/providers") }
 
   public func authorize(_ provider: ProviderID) async throws -> URL {
@@ -216,4 +229,10 @@ public final class ZephyrAPI: Sendable {
     request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
     return try JSONDecoder.zephyr.decode(T.self, from: try await perform(request))
   }
+}
+
+/// A thumbs-up a rider gives back through the backend, a few seconds after yours.
+nonisolated public struct KudosBack: Decodable, Hashable, Sendable {
+  public let id: Int
+  public let inSeconds: Int
 }

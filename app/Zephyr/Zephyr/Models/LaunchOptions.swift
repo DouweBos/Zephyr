@@ -28,8 +28,8 @@ enum LaunchOptions {
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
     /// `-ZephyrRouteKm <km>` starts that ride part-way along, say up a climb.
     static var routeKm: Double? { defaults.object(forKey: "ZephyrRouteKm") == nil ? nil : defaults.double(forKey: "ZephyrRouteKm") }
-    /// `-ZephyrPacePartner recovery|endurance|tempo|sweetSpot` rides `-ZephyrRoute` with that pace partner.
-    static var pacePartner: PacePartner.Pace? { defaults.string(forKey: "ZephyrPacePartner").flatMap(PacePartner.Pace.init(rawValue:)) }
+    /// `-ZephyrPacer <name|id|W/kg>` starts in that pacer's group on their route (`Marit`, `902`, `2.8`).
+    static var pacer: String? { defaults.string(forKey: "ZephyrPacer") }
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
     /// `-ZephyrMockSensors YES`: the mock trainer, power meter and cadence sensor start paired (and every mock ride pairs them).
     static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }

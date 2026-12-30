@@ -2,7 +2,7 @@
 // Zephyr
 //
 // A route before riding it: its profile and climbs, or a workout laid along it with the hard parts on the climbs;
-// who to ride with; the trainer; Start.
+// the pacers to start with; the trainer; Start (free ride, or the workout).
 
 import SwiftUI
 import ZephyrKit
@@ -37,12 +37,7 @@ struct RouteDetailView: View {
                 } else if let route {
                     if let fit, workout != nil { whyThisRoute(fit) }
                     overview(route)
-                    let partners = app.pacePartners(for: workout)
-                    if !partners.isEmpty {
-                        PacePartnerPicker(partners: partners, selected: app.zephyrRidePartner, isWorkout: workout != nil) {
-                            app.choosePacePartner($0)
-                        }
-                    }
+                    pacerStart(route)
                     if let island = ClimbRoutes.island(for: route) { ClassicClimbDetailCard(route: route, island: island) }
                     if app.importedRoutes.isImported(route) { ImportedRouteAttribution() }
                     climbs(route)
@@ -237,6 +232,28 @@ struct RouteDetailView: View {
         if routes.count > 1 { suggestions = found }
         if let first = found.first { choose(first) }
         matching = false
+    }
+
+    /// A pacer whose route this is, or for a steady session the pacer nearest its target, ridden on the road; an interval
+    /// session offers none.
+    @ViewBuilder private func pacerStart(_ route: Route) -> some View {
+        if let workout {
+            if let pacer = app.pacer(for: workout) {
+                PacerPicker(pacers: [pacer], title: "Ride it with a pacer",
+                            detail: "Ride the session on the road in \(pacer.name)'s group instead of ERG, on their route; the "
+                                + "workout still shows and counts.") { pacer in
+                    Task { await app.rideWithPacer(pacer, template: workout, session: session) }
+                }
+            }
+        } else {
+            let here = app.pacers().filter { $0.routeID == route.id }
+            if !here.isEmpty {
+                PacerPicker(pacers: here, title: "Ride with a pacer",
+                            detail: "This is their route all day: start at the back of their group where they are right now.") {
+                    pacer in Task { await app.rideWithPacer(pacer) }
+                }
+            }
+        }
     }
 
     private func start() {

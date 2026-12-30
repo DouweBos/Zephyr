@@ -22,7 +22,7 @@ struct RideCheckpoint: Codable, Equatable {
     var workoutStartM: Double?
     var usesPowerMeter: Bool
     var devices: [TrainerDevice]
-    var partner: PacePartner?
+    var pacer: Pacer?
     var event: RideEvent?
     var eventSession: PlannedSession?
     var feel: TrainerFeel

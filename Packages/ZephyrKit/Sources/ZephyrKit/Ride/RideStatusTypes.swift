@@ -203,22 +203,29 @@ nonisolated public struct GroupStanding: Hashable, Sendable, Identifiable, Codab
   public let wattsPerKg: Double
   public let gapSeconds: Double
   public let isYou: Bool
-  public let isPacePartner: Bool
+  /// A pacer, or an event's group ride leader.
+  public let isPacer: Bool
   /// A rival you picked for the race; read past by phones from before rivals.
   public let isRival: Bool
+  /// Two-letter country code, shown as text; nil for you and an event's riders.
+  public let country: String?
 
-  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool, isPacePartner: Bool = false,
-              isRival: Bool = false) {
+  public init(id: Int, name: String, wattsPerKg: Double, gapSeconds: Double, isYou: Bool, isPacer: Bool = false,
+              isRival: Bool = false, country: String? = nil) {
     self.id = id
     self.name = name
     self.wattsPerKg = wattsPerKg
     self.gapSeconds = gapSeconds
     self.isYou = isYou
-    self.isPacePartner = isPacePartner
+    self.isPacer = isPacer
     self.isRival = isRival
+    self.country = country
   }
 
-  private enum CodingKeys: String, CodingKey { case id, name, wattsPerKg, gapSeconds, isYou, isPacePartner, isRival }
+  private enum CodingKeys: String, CodingKey {
+    case id, name, wattsPerKg, gapSeconds, isYou, isRival, country
+    case isPacer = "isPacePartner"
+  }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -227,8 +234,9 @@ nonisolated public struct GroupStanding: Hashable, Sendable, Identifiable, Codab
     wattsPerKg = try container.decode(Double.self, forKey: .wattsPerKg)
     gapSeconds = try container.decode(Double.self, forKey: .gapSeconds)
     isYou = try container.decode(Bool.self, forKey: .isYou)
-    isPacePartner = try container.decodeIfPresent(Bool.self, forKey: .isPacePartner) ?? false
+    isPacer = try container.decodeIfPresent(Bool.self, forKey: .isPacer) ?? false
     isRival = try container.decodeIfPresent(Bool.self, forKey: .isRival) ?? false
+    country = try container.decodeIfPresent(String.self, forKey: .country)
   }
 }
 
@@ -344,26 +352,32 @@ nonisolated public struct RaceWatchStatus: Hashable, Sendable, Codable {
 /// A line about the race round you in a free ride (a rider attacking, the breakaway going or being caught, a sprint
 /// starting, a KOM line coming up), or about the rider's progress in any ride (a new level, a badge).
 nonisolated public struct RideAnnouncement: Hashable, Sendable {
-  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom, levelUp, badge }
+  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom, levelUp, badge, joined, left, thumbsUp }
 
   public let kind: Kind
   public let message: String
   /// A level-up's new level and what it unlocked, for the moment the HUD makes of it.
   public let level: Int?
   public let unlock: String?
+  /// The world's rider a thumbs-up came from, to give one back; nil for one given.
+  public let rider: Int?
 
-  public init(kind: Kind, message: String, level: Int? = nil, unlock: String? = nil) {
+  public init(kind: Kind, message: String, level: Int? = nil, unlock: String? = nil, rider: Int? = nil) {
     self.kind = kind
     self.message = message
     self.level = level
     self.unlock = unlock
+    self.rider = rider
   }
+
+  /// A thumbs-up that can be given back.
+  public var canThumbBack: Bool { kind == .thumbsUp && rider != nil }
 
   /// How long it shows: a level-up is a moment of its own, the rest one calm line.
   public var showSeconds: Double { kind == .levelUp ? 8 : 5 }
 
   /// A line about the race, said only when riding free.
-  public var isRace: Bool { kind != .levelUp && kind != .badge }
+  public var isRace: Bool { [.attack, .breakaway, .caught, .sprint, .kom].contains(kind) }
 
   public var symbol: String {
     switch kind {
@@ -374,6 +388,9 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
     case .kom: "mountain.2.fill"
     case .levelUp: "arrow.up.circle.fill"
     case .badge: "checkmark.seal.fill"
+    case .joined: "person.badge.plus"
+    case .left: "person.badge.minus"
+    case .thumbsUp: "hand.thumbsup.fill"
     }
   }
 }
@@ -400,17 +417,15 @@ nonisolated public enum SegmentTimer {
 }
 
 extension RiderLook {
-  /// A pace partner's kit and bike: the same yoke design and Polderwind print for all, in their pace's colour, with a
-  /// white bike fading into it, so they stand out from the group as Zwift's pace partners do.
-  public static func pacePartner(_ pace: PacePartner.Pace) -> RiderLook {
-    let paint: Paint = switch pace {
-    case .recovery: .mint
-    case .endurance: .sky
-    case .tempo: .yellow
-    case .sweetSpot: .orange
-    }
-    return RiderLook(build: pace == .tempo ? .woman : .rouleur, skin: pace == .endurance ? .tan : .light, hair: .brown, jersey: paint,
-                     accent: .white, design: .yoke, sponsor: .polderwind, helmet: paint, lens: .smoke, frame: .white, fade: paint,
-                     rims: .deep, tanWalls: true, socks: paint, shoes: .white)
+  /// The pacers' paints up the ladder, easy to hard.
+  public static let pacerPaints: [Paint] = [.mint, .sky, .yellow, .orange, .red, .lilac]
+
+  /// A pacer's kit and bike: the same yoke design and Polderwind print for all, in their own colour, with a white bike
+  /// fading into it, so they stand out from the riders round them.
+  public static func pacer(_ look: Int) -> RiderLook {
+    let paint = pacerPaints[max(0, min(pacerPaints.count - 1, look))]
+    return RiderLook(build: look == 2 || look == 4 ? .woman : .rouleur, skin: look == 1 ? .tan : .light, hair: .brown,
+                     jersey: paint, accent: .white, design: .yoke, sponsor: .polderwind, helmet: paint, lens: .smoke,
+                     frame: .white, fade: paint, rims: .deep, tanWalls: true, socks: paint, shoes: .white)
   }
 }

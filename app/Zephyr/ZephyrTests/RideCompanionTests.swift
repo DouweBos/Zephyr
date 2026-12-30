@@ -133,18 +133,13 @@ struct RideCompanionTests {
         #expect(riding.summary == nil)
     }
 
-    @Test func workoutsAndPartnersFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad() throws {
+    @Test func workoutsFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.choosePacePartner(app.pacePartners(for: nil)[1])
         let ride = try riding(app)
         var clock = Date.now
         tick(ride, seconds: 20, from: &clock)
-        // Riding free, a new partner leaves the road setting the resistance.
-        #expect(trainer.grade != nil && trainer.target == nil)
-        app.performRideRemote(.pacePartner(.tempo))
-        tick(ride, seconds: 5, from: &clock)
-        #expect(ride.partner?.name == ride.partnersOnOffer.first { $0.pace == .tempo }?.name)
+        // Riding free, the road sets the resistance.
         #expect(trainer.grade != nil && trainer.target == nil)
         // A library workout from the phone starts from here in ERG, and doesn't count as today's session.
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first { $0.id != app.todaysRideToStart?.template.id })
@@ -152,10 +147,6 @@ struct RideCompanionTests {
         tick(ride, seconds: 30, from: &clock)
         #expect(ride.template?.id == template.id && ride.plannedSession == nil)
         #expect(ride.isErg && trainer.target != nil && trainer.grade == nil)
-        let target = trainer.target
-        app.performRideRemote(.pacePartner(.endurance))
-        tick(ride, seconds: 1, from: &clock)
-        #expect(ride.isErg && trainer.target == target)
         // SIM from the phone: the road takes over and the workout still counts.
         app.performRideRemote(.toggleErg)
         tick(ride, seconds: 10, from: &clock)
@@ -181,14 +172,13 @@ struct RideCompanionTests {
         tick(workout, seconds: 100, from: &clock)
         try render(app, workout, name: "companion-workout")
         try render(app, workout, name: "companion-large-text", typeSize: .accessibility3, height: 2600)
-        // Riding free with a pace partner.
+        // Riding free.
         workout.finish()
         app.closeZephyrRide()
-        app.choosePacePartner(app.pacePartners(for: nil)[1])
         let free = try riding(app)
         trainer.simulate(power: 180)
         tick(free, seconds: 240, from: &clock)
-        try render(app, free, name: "companion-partner")
+        try render(app, free, name: "companion-free")
         free.gallery.store = RideGalleryStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("companion-gallery"))
         defer { try? FileManager.default.removeItem(at: free.gallery.store.root) }
         try still(free, .scenic, "Harbour light")

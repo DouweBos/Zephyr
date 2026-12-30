@@ -1,9 +1,9 @@
 import Foundation
 
-/// What the phone needs once per ride rather than twice a second: the road, the workout and the partners on offer.
+/// What the phone needs once per ride rather than twice a second: the road and the workout.
 /// The Mac sends it on connecting and again only when its `key` changes.
 nonisolated public struct RideRemoteSetup: Codable, Hashable, Sendable {
-  /// Changes when the road, the workout or the partners do.
+  /// Changes when the road or the workout does.
   public var key: String
   public var routeID: String
   public var routeName: String
@@ -16,8 +16,6 @@ nonisolated public struct RideRemoteSetup: Codable, Hashable, Sendable {
   /// The workout's indoor steps and where its intervals fall on the road, in the Mac's metres.
   public var steps: [WorkoutStep]?
   public var intervals: [Interval]?
-  /// Zone partners the rider can switch to; nil when the partner can't be changed.
-  public var partners: [PacePartner]?
 
   public struct Interval: Codable, Hashable, Sendable {
     public var startM: Double
@@ -29,7 +27,7 @@ nonisolated public struct RideRemoteSetup: Codable, Hashable, Sendable {
   /// The most road points sent: a 90 km route still frames well under the message limit.
   public static let maxPoints = 1500
 
-  public init(route: Route, workout: RouteWorkout?, steps: [WorkoutStep]?, partners: [PacePartner]?) {
+  public init(route: Route, workout: RouteWorkout?, steps: [WorkoutStep]?) {
     routeID = route.id
     routeName = route.name
     style = route.style
@@ -38,14 +36,13 @@ nonisolated public struct RideRemoteSetup: Codable, Hashable, Sendable {
     road = Self.encode(route)
     self.steps = steps
     intervals = workout?.placements.map { Interval(startM: $0.startM, endM: $0.endM, target: $0.target, isHard: $0.isHard) }
-    self.partners = partners
-    key = Self.key(route: route, workout: workout, steps: steps, partners: partners)
+    key = Self.key(route: route, workout: workout, steps: steps)
   }
 
   /// The setup's key without building it, for the Mac to stamp each status with cheaply.
-  public static func key(route: Route, workout: RouteWorkout?, steps: [WorkoutStep]?, partners: [PacePartner]?) -> String {
+  public static func key(route: Route, workout: RouteWorkout?, steps: [WorkoutStep]?) -> String {
     [route.id, "\(route.points.count)", steps.map { "\($0.count)-\($0.reduce(0) { $0 + $1.durationSec })" } ?? "free",
-     "\(workout?.startM ?? -1)", partners.map { $0.map(\.name).joined(separator: ",") } ?? "-"].joined(separator: "|")
+     "\(workout?.startM ?? -1)"].joined(separator: "|")
   }
 
   static func encode(_ route: Route) -> [Int] {

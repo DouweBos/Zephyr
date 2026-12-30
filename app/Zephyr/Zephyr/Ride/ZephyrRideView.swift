@@ -39,9 +39,7 @@ struct RoutePickerView: View {
                 workoutCard
                 EventCalendarSection()
                 freeRideCard
-                PacePartnerPicker(partners: app.pacePartners(for: nil), selected: app.zephyrRidePartner, isWorkout: false) {
-                    app.choosePacePartner($0)
-                }
+                PacerPicker(pacers: app.pacers()) { pacer in Task { await app.rideWithPacer(pacer) } }
                 garageCard
                 RouteFilterChips(filter: $filter)
                 if EngineRoutes.classics.contains(where: filter.matches) { classicClimbs }

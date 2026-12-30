@@ -83,7 +83,7 @@ final class WorldDriver: NSObject {
     func start(islands: [Data]) {
         // Dressed as the engine opens, off the main thread; `frame` re-dresses only when the look or partner changes.
         dressed = (look, partner)
-        world.start(islands: islands, kits: RiderKits.all(look: look, partner: ride.partnerRider))
+        world.start(islands: islands, kits: RiderKits.all(look: look))
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
         link?.add(to: .main, forMode: .common)
         self.link = link
@@ -96,16 +96,12 @@ final class WorldDriver: NSObject {
     }
 
     /// Who the riders were last dressed for; kits go to the engine only when that changes.
-    @ObservationIgnored private var dressed: (look: RiderLook?, partner: String?)?
-    private var partner: String? { ride.partnerRider.map { "\($0.index)-\($0.pace.rawValue)" } }
+    @ObservationIgnored private var dressed: RiderLook??
 
     @objc private func frame(_ link: CADisplayLink) {
         let dt = Float(min(0.1, last.map { link.timestamp - $0 } ?? 1 / 60))
         last = link.timestamp
-        let partner = self.partner
-        if dressed?.look != look || dressed?.partner != partner, world.dress(RiderKits.all(look: look, partner: ride.partnerRider)) {
-            dressed = (look, partner)
-        }
+        if dressed != .some(look), world.dress(RiderKits.all(look: look)) { dressed = .some(look) }
         world.light(ride.atmosphere)
         // The ride runs on by this frame's time before it's posed, so the riders glide between the sim's ticks.
         if world.isConnected { ride.advanceFrame(dt: Double(dt)) }

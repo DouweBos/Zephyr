@@ -56,7 +56,7 @@ extension View {
                     .padding(.top, 120)
                     .transition(.opacity)
             } else if let announcement = ride.announcement {
-                RideAnnouncementToast(announcement: announcement)
+                RideAnnouncementToast(announcement: announcement) { ride.thumbBack() }
                     .padding(.top, Theme.Spacing.lg)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }

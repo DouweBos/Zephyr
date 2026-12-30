@@ -27,14 +27,25 @@ extension AppSession {
 
     func clearZephyrRideWorkout() { zephyrRideWorkout = nil }
 
-    /// Ride with this pace partner, or with the group alone (nil).
-    func choosePacePartner(_ partner: PacePartner?) { zephyrRidePartner = partner }
-
-    /// The partners on offer: one for each of your zones on a route, or a steady session's target instead of ERG.
-    func pacePartners(for template: WorkoutTemplate?) -> [PacePartner] {
+    /// The pacer ladder for this rider, each pacer's zone from their FTP and weight, the one nearest a steady session's
+    /// target marked suggested.
+    func pacers(for template: WorkoutTemplate? = nil) -> [Pacer] {
         let kg = training.profile.weightKg
-        guard let template else { return PacePartner.partners(ftp: training.ftp, kg: kg) }
-        return PacePartner.forWorkout(template, ftp: training.ftp, kg: kg).map { [$0] } ?? []
+        return Pacer.ladder(ftp: training.ftp, kg: kg, steadyTarget: template.flatMap { Pacer.steadyTarget($0, ftp: training.ftp, kg: kg) })
+    }
+
+    /// The pacer a steady recovery or endurance session can be ridden with; an interval session has none.
+    func pacer(for template: WorkoutTemplate) -> Pacer? { pacers(for: template).first { $0.suggested } }
+
+    /// Starts in `pacer`'s group on their route, where they are right now; a steady session rides along on the road.
+    func rideWithPacer(_ pacer: Pacer, template: WorkoutTemplate? = nil, session: PlannedSession? = nil) async {
+        guard let route = EngineRoutes.route(id: pacer.routeID) else { return }
+        let workout = template.map {
+            RouteWorkout(steps: $0.steps(for: .indoor), ftp: training.ftp, physics: ridePhysics, route: route, startM: 0)
+        }
+        select(.zephyrRide)
+        guard await readyToRide(route, title: pacer.name) else { return }
+        startZephyrRide(route: route, workout: workout, template: template, session: session, pacer: pacer)
     }
 
     /// A planned ride: in the world where the world renders (on its best route), otherwise the indoor ride.
@@ -87,11 +98,9 @@ extension AppSession {
 
     /// A route on its own, or a workout laid along it (the waiting workout unless another is given).
     func startZephyrRide(route: Route, workout: RouteWorkout? = nil, template: WorkoutTemplate? = nil, session: PlannedSession? = nil,
-                         startM: Double? = nil, event: RideEvent? = nil, fromMarketSquare: Bool = false) {
+                         startM: Double? = nil, event: RideEvent? = nil, fromMarketSquare: Bool = false, pacer: Pacer? = nil) {
         if let template { zephyrRideWorkout = (template, session) } else if workout == nil { zephyrRideWorkout = nil }
         let pending = zephyrRideWorkout
-        // A workout target partner only rides a workout, a zone partner only a ride without one.
-        let partner = zephyrRidePartner.flatMap { $0.isWorkoutTarget == (workout != nil) ? $0 : nil }
         // A free ride carries on where the last ended; a start given in metres (`-ZephyrRouteKm`) counts from Market Square.
         let free = route.id == EngineFreeRide.routeID
             ? EngineFreeRide(from: freeRideMemory.start(fromMarketSquare: fromMarketSquare || startM != nil)) : nil
@@ -102,7 +111,7 @@ extension AppSession {
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: rideConditions,
-                                     partner: partner, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences))
+                                     pacer: pacer, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences))
         wire(ride)
         zephyrRide = ride
         if startsZephyrRideWhenReady { ride.start() }
@@ -133,6 +142,10 @@ extension AppSession {
         ride.onAcceptFTP = { [weak self] ftp in Task { await self?.setFTP(ftp) } }
         ride.onAcceptThresholdHR = { [weak self] bpm in Task { await self?.training.updateProfile { $0.thresholdHeartRateOverride = bpm } } }
         ride.timeScale = LaunchOptions.rideSpeed
+        if let api = training.api {
+            ride.followLobby(WorldLobbyLink(lobby: { try? await api.worldLobby() },
+                                            kudos: { id in try? await api.sendKudos(to: id) }))
+        }
         let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
         ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,
                                                routeID: ride.freeRide == nil ? ride.route.id : nil)
@@ -177,12 +190,11 @@ extension AppSession {
 
     /// `-ZephyrRoute`: straight onto the road (or today's workout on its route), with the mock trainer pedalling when
     /// running on fixtures.
-    func launchRide(on route: Route?) async {
+    func launchRide(on route: Route?, pacer: Pacer? = nil) async {
         if let route {
             select(.zephyrRide)
-            if let pace = LaunchOptions.pacePartner { choosePacePartner(pacePartners(for: nil).first { $0.pace == pace }) }
             guard await readyToRide(route) else { return }
-            startZephyrRide(route: route, startM: LaunchOptions.routeKm.map { $0 * 1000 })
+            startZephyrRide(route: route, startM: pacer == nil ? LaunchOptions.routeKm.map { $0 * 1000 } : nil, pacer: pacer)
         } else {
             let session = plannedRideThisWeek
             let template = session?.rideTemplate ?? WorkoutLibrary.templates(in: .threshold).first

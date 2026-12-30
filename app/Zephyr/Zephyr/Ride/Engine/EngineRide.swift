@@ -123,15 +123,24 @@ struct RideStatus: Decodable {
 
     struct SegmentRef: Decodable { var id: String }
 
+    /// A drawn rider: slot k of `riders` is the world's rider k + 1.
     struct Bot: Decodable, Equatable {
         var id: Int
         var name: String
+        var country: String?
         var wattsPerKg: Double
+        var inGroup: Bool?
     }
 
-    struct PartnerRider: Decodable, Equatable {
-        var index: Int
-        var pace: PacePartner.Pace
+    /// An event's group ride leader, shown as a pacer's group is.
+    struct Leader: Decodable {
+        var name: String
+        var wattsPerKg: Double
+        var gapSeconds: Double
+
+        var group: PacerGroupStatus {
+            PacerGroupStatus(pacerId: 0, name: name, wattsPerKg: wattsPerKg, gapSeconds: gapSeconds, isIn: abs(gapSeconds) <= 2.5)
+        }
     }
 
     struct Course: Decodable {
@@ -155,15 +164,18 @@ struct RideStatus: Decodable {
         var message: String
         var level: Int?
         var unlock: String?
+        /// The world's rider it's about, for a thumbs-up given back.
+        var rider: Int?
     }
 
     var phase: String
     var isPaused: Bool
     var penSeconds: Double?
     var standings: [GroupStanding]
-    var partner: PacePartnerStatus?
-    var partnerIsSessionTarget: Bool
-    var canChangePartner: Bool
+    /// The pacer's group you're in or the nearest pacer, or an event's group ride leader.
+    var pacerGroup: PacerGroupStatus?
+    var ridingOnAeolia: Int?
+    var groupTimes: [PacerGroupTime]
     var player: WorkoutPlayer?
     var playerState: PlayerState?
     var intervalAverage: Double?
@@ -190,13 +202,11 @@ struct RideStatus: Decodable {
     var rivalIDs: [Int]
     var rivalPicks: RivalPicks?
     var rivalDistances: [Double]
-    var riders: [Bot]
-    var partnerRider: PartnerRider?
+    var riders: [Bot?]
     var course: EventCourseLayout?
     var riderCount: Int
     var packDistances: [Double]
     var category: RaceCategory?
-    var partners: [PacePartner]
     var startDistance: Double
     var canWatch: Bool
     var isWatching: Bool
@@ -215,10 +225,10 @@ struct RideStatus: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case phase, isPaused, penSeconds, standings, partner, partnerIsSessionTarget, canChangePartner, player, intervalAverage, workoutPart
+        case phase, isPaused, penSeconds, standings, partner, pacerGroup, ridingOnAeolia, groupTimes, player, intervalAverage, workoutPart
         case isRidingWorkout, isErg, feel, gear, shownGear, canShift, ridesTheRoad, lapCount, liveSegment, segmentResult
         case efforts, announcement, racePosition, lineBanner, fence, catchUp, eventFinishedSec, eventResult, eventLeftSec
-        case rivalIDs, rivalPicks, rivalDistances, riders, partnerRider, course, riderCount, packDistances, category, partners
+        case rivalIDs, rivalPicks, rivalDistances, riders, course, riderCount, packDistances, category
         case startDistance, canWatch, isWatching, watchedRiderID, watchStatus
         case raceIsOver, draftWatts, revision
     }
@@ -229,9 +239,10 @@ struct RideStatus: Decodable {
         isPaused = try c.decode(Bool.self, forKey: .isPaused)
         penSeconds = try c.decodeIfPresent(Double.self, forKey: .penSeconds)
         standings = try c.decode([GroupStanding].self, forKey: .standings)
-        partner = try c.decodeIfPresent(PacePartnerStatus.self, forKey: .partner)
-        partnerIsSessionTarget = try c.decode(Bool.self, forKey: .partnerIsSessionTarget)
-        canChangePartner = try c.decode(Bool.self, forKey: .canChangePartner)
+        pacerGroup = try c.decodeIfPresent(PacerGroupStatus.self, forKey: .pacerGroup)
+            ?? c.decodeIfPresent(Leader.self, forKey: .partner)?.group
+        ridingOnAeolia = try c.decodeIfPresent(Int.self, forKey: .ridingOnAeolia)
+        groupTimes = try c.decodeIfPresent([PacerGroupTime].self, forKey: .groupTimes) ?? []
         player = try c.decodeIfPresent(WorkoutPlayer.self, forKey: .player)
         intervalAverage = try c.decodeIfPresent(Double.self, forKey: .intervalAverage)
         playerState = try c.decodeIfPresent(PlayerState.self, forKey: .player)
@@ -258,13 +269,11 @@ struct RideStatus: Decodable {
         rivalIDs = try c.decode([Int].self, forKey: .rivalIDs)
         rivalPicks = try c.decodeIfPresent(RivalPicks.self, forKey: .rivalPicks)
         rivalDistances = try c.decode([Double].self, forKey: .rivalDistances)
-        riders = try c.decode([Bot].self, forKey: .riders)
-        partnerRider = try c.decodeIfPresent(PartnerRider.self, forKey: .partnerRider)
+        riders = try c.decode([Bot?].self, forKey: .riders)
         course = try c.decodeIfPresent(Course.self, forKey: .course)?.layout
         riderCount = try c.decode(Int.self, forKey: .riderCount)
         packDistances = try c.decode([Double].self, forKey: .packDistances)
         category = try c.decodeIfPresent(RaceCategory.self, forKey: .category)
-        partners = try c.decode([PacePartner].self, forKey: .partners)
         startDistance = try c.decode(Double.self, forKey: .startDistance)
         canWatch = try c.decode(Bool.self, forKey: .canWatch)
         isWatching = try c.decode(Bool.self, forKey: .isWatching)

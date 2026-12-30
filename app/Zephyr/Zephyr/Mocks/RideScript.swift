@@ -11,7 +11,8 @@ struct RideScript: Equatable {
     enum Action: Equatable {
         case workout(String)
         case freeRide
-        case partner(PacePartner.Pace)
+        /// A thumbs-up given back to the rider whose line is showing.
+        case thumbs
         case erg
         case lap
         case skip
@@ -68,7 +69,7 @@ struct RideScript: Equatable {
             let action: Action? = switch name {
             case "workout": .workout(argument.isEmpty ? "today" : argument)
             case "free": .freeRide
-            case "partner": PacePartner.Pace(rawValue: argument).map(Action.partner)
+            case "thumbs": .thumbs
             case "erg": .erg
             case "lap": .lap
             case "skip": .skip
@@ -150,7 +151,7 @@ extension AppSession {
                 startWorkoutInRide(template)
             }
         case .freeRide: ride.dropWorkout()
-        case .partner(let pace): ride.changePartner(to: pace)
+        case .thumbs: ride.thumbBack()
         case .erg: ride.toggleErg()
         case .lap: ride.markLap()
         case .skip: ride.skipInterval()

@@ -44,6 +44,14 @@ struct GlassToast: View {
     let message: String
     var tone: Banner.Tone?
     var onDismiss: (() -> Void)?
+    /// One quiet action beside the message.
+    var action: Action?
+
+    struct Action {
+        let symbol: String
+        let label: String
+        let perform: () -> Void
+    }
 
     private var color: Color {
         switch tone {
@@ -64,6 +72,13 @@ struct GlassToast: View {
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let action {
+                Button(action: action.perform) {
+                    Image(systemName: action.symbol).font(.callout.weight(.semibold)).foregroundStyle(color).padding(6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(action.label)
+            }
             if let onDismiss {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.textSecondary).padding(6)

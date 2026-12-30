@@ -30,6 +30,7 @@ struct RideSummaryCard: View {
                     MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
                 }
                 if let result = activity.eventResult { EventResultCard(result: result) }
+                if !ride.groupTimes.isEmpty { RideGroupTimes(times: ride.groupTimes) }
                 routeAndTrace(activity)
                 if !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
                 // A test is judged by what it measured, not by intervals hit, as indoors.
@@ -147,6 +148,30 @@ struct RideRecordsRow: View {
 #Preview("Ride new bests") {
     RideRecordsRow(records: [PowerRecord(seconds: 5, watts: 912, previous: 880), PowerRecord(seconds: 60, watts: 486, previous: 471),
                              PowerRecord(seconds: 300, watts: 334, previous: 329)])
+        .padding()
+        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+        .padding()
+        .background(Theme.World.sky)
+}
+
+/// How long the ride spent in each pacer's group, a minute or more: "Rode with Ansel Hart's group for 23 min".
+struct RideGroupTimes: View {
+    let times: [PacerGroupTime]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            ForEach(times, id: \.pacer) { time in
+                Label(time.line, systemImage: "person.3.fill")
+                    .font(.callout)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+#Preview("Ride summary, with a pacer's group") {
+    RideGroupTimes(times: [PacerGroupTime(pacer: "Ansel Hart", seconds: 1_380), PacerGroupTime(pacer: "Marit Dahl", seconds: 240)])
         .padding()
         .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
         .padding()

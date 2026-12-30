@@ -69,8 +69,8 @@ const WORKOUT_CATEGORIES: WorkoutCategory[] = ["endurance", "sweetSpot", "thresh
 const FIELD_SIZES: Record<RideEventKind, [number, number]> = { groupRide: [15, 40], race: [18, 40], groupWorkout: [12, 35] };
 /** Laps are fitted at a reference rider's pace: 75 kg at 3 W/kg, the middle of category C. */
 const REFERENCE_WATTS = 225.0;
-/** Pace partners' and group ride leaders' weight (PacePartner.kg). */
-export const PACE_PARTNER_KG = 72.0;
+/** Pacers' and group ride leaders' weight (the ride engine's `partner::KG`). */
+export const PACER_KG = 72.0;
 
 /** SplitMix64, as ZephyrKit's SeededRandom. */
 export class SeededRandom {
@@ -179,7 +179,7 @@ function layOut(ctx: EngineContext, world: World, day: string): RideEvent[] {
         name: series.name,
         start,
         routeID: route,
-        laps: lapsFor(world, route, series.minutes, mid * PACE_PARTNER_KG, PACE_PARTNER_KG),
+        laps: lapsFor(world, route, series.minutes, mid * PACER_KG, PACER_KG),
         band: series.band!,
         fieldSize: field,
       });

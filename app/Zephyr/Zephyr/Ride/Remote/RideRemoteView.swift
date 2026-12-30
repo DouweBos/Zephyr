@@ -97,7 +97,7 @@ struct RideRemoteView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if status.phase != .finished, !isWatchOnly {
-                CompanionControlBar(status: status, partners: course?.setup.partners ?? [], tap: tap,
+                CompanionControlBar(status: status, tap: tap,
                                     workouts: { showsWorkouts = true })
                     .disabled(isReconnecting)
                     .padding(.horizontal, Theme.Spacing.lg)
@@ -121,7 +121,7 @@ struct RideRemoteView: View {
         CompanionProfileCard(course: course, status: status)
         if let riders = status.riders, !riders.isEmpty {
             RiderListCard(standings: riders, draft: status.draft ?? 0, draftWatts: status.draftWatts, floating: false,
-                          partner: status.partner)
+                          pacerGroup: status.pacerGroup, ridingOnAeolia: status.ridingOnAeolia)
         }
         if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
             RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
@@ -181,11 +181,10 @@ extension RideRemoteStatus {
 }
 
 extension RideRemoteStatus {
-    /// Off the back of a pace partner's group, who's easing up to bring the rider back.
-    static let partnerPreview = RideRemoteStatus(
-        title: "Polder Loop", phase: .riding, power: 168, heartRate: 138, cadence: 88, speed: 31.2, distance: 8_200,
-        elapsedSec: 940, grade: 0.004, riders: GroupStanding.partnerPreview, draft: 0,
-        partner: PacePartnerStatus(name: "Ansel Hart", wattsPerKg: 2.5, gapSeconds: 7, isWaiting: true, pace: .endurance))
+    /// Riding free in Marit Dahl's group up Windmill Run.
+    static let pacerPreview = RideRemoteStatus(
+        title: "Windmill Run", phase: .riding, power: 198, heartRate: 141, cadence: 88, speed: 32.4, distance: 8_200,
+        elapsedSec: 940, grade: 0.004, riders: GroupStanding.pacerPreview, draft: 0.31, pacerGroup: .preview, ridingOnAeolia: 72)
 }
 
 extension RideRemoteStatus {
@@ -207,8 +206,8 @@ extension RideRemoteStatus {
     RideRemoteView(status: .segmentPreview, send: { _ in }, close: {})
 }
 
-#Preview("Ride remote, pace partner") {
-    RideRemoteView(status: .partnerPreview, send: { _ in }, close: {})
+#Preview("Ride remote, pacer's group") {
+    RideRemoteView(status: .pacerPreview, send: { _ in }, close: {})
 }
 
 #Preview("Ride remote, ready") {
@@ -240,19 +239,18 @@ extension RideRemoteStatus {
         status.pack = [5_955, 5_985, 6_012, 6_030, 6_080]
         status.workoutSec = 1_200
         status.inWorkout = true
-        status.canChangePartner = true
         status.trainerDifficulty = 50
         return status
     }
 }
 
 extension RideRemoteCourse {
-    /// Beech Hills with a VO2 workout laid on it and the zone partners, as a Mac's setup.
+    /// Beech Hills with a VO2 workout laid on it, as a Mac's setup.
     static var preview: RideRemoteCourse? {
         guard let route = EngineRoutes.route(id: "beech-hills") else { return nil }
         let steps = WorkoutLibrary.template(id: "vo2-5x4")?.steps(for: .indoor)
         let workout = steps.map { RouteWorkout(steps: $0, ftp: 250, physics: RidePhysics(riderKg: 72), route: route, startM: 2_000) }
-        return RideRemoteSetup(route: route, workout: workout, steps: steps, partners: PacePartner.partners(ftp: 250, kg: 72)).course()
+        return RideRemoteSetup(route: route, workout: workout, steps: steps).course()
     }
 }
 

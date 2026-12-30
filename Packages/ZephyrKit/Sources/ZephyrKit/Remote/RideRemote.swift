@@ -21,8 +21,10 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// The riders nearest you, front to back, and your share of drag saved in their draft.
   public var riders: [GroupStanding]?
   public var draft: Double?
-  /// Riding with a pace partner: "In <name>'s group", or how far off they are and whether they're waiting for you.
-  public var partner: PacePartnerStatus?
+  /// The pacer's group you're in ("In <name>'s group"), or the nearest pacer and how far off they are.
+  public var pacerGroup: PacerGroupStatus?
+  /// How many ride on Aeolia right now, you included ("72 riding on Aeolia").
+  public var ridingOnAeolia: Int?
   /// Your pass of a segment under way, the last one finished (while the Mac shows it) and the next one ahead.
   public var segment: SegmentLive?
   public var segmentResult: SegmentResult?
@@ -44,8 +46,6 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public var rivals: [Double]?
   /// Seconds into the workout, for its chart's playhead.
   public var workoutSec: Int?
-  /// Whether the pace partner can be changed from here (a steady session's partner holds its target).
-  public var canChangePartner: Bool?
   /// Once finished: what was saved, or that it was too short to keep.
   public var summary: Summary?
   /// Riding an event: the pen's countdown, your race position, the newest line's points and your result. Optional, so a
@@ -258,7 +258,7 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   public init(title: String, phase: Phase, power: Int? = nil, heartRate: Int? = nil, cadence: Int? = nil, speed: Double = 0,
               distance: Double = 0, elapsedSec: Int = 0, grade: Double = 0, interval: Interval? = nil,
               junction: Junction? = nil, isErg: Bool = false, riders: [GroupStanding]? = nil, draft: Double? = nil,
-              partner: PacePartnerStatus? = nil) {
+              pacerGroup: PacerGroupStatus? = nil, ridingOnAeolia: Int? = nil) {
     self.title = title
     self.phase = phase
     self.power = power
@@ -273,7 +273,8 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     self.isErg = isErg
     self.riders = riders
     self.draft = draft
-    self.partner = partner
+    self.pacerGroup = pacerGroup
+    self.ridingOnAeolia = ridingOnAeolia
   }
 }
 
@@ -283,9 +284,8 @@ nonisolated public enum RideRemoteCommand: Codable, Hashable, Sendable {
   case turn(Turn)
   /// A new lap, an interval held a minute longer, today's planned ride started from here, or back to free riding.
   case lap, extendInterval, startTodaysWorkout, freeRide
-  /// A library workout started from here, by its template id; or another zone partner to ride with.
+  /// A library workout started from here, by its template id.
   case startWorkout(String)
-  case pacePartner(PacePartner.Pace)
   /// One virtual gear harder or easier, and the trainer difficulty in percent; an older Mac skips them.
   case shift(up: Bool)
   case trainerDifficulty(Int)

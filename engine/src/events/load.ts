@@ -4,7 +4,7 @@ import { int, round } from "../core/swift";
 import { durationMinutes, intensityFactor } from "../library/workout";
 import { estimatedSeconds, estimatedSecondsTo, type RidePhysics, ridePhysics } from "./physics";
 import { eventRoute, isSummitFinish, leaderWattsPerKg, type RideEvent } from "./rideEvent";
-import { PACE_PARTNER_KG } from "./schedule";
+import { PACER_KG } from "./schedule";
 import type { World, WorldRoute } from "./world";
 
 export interface EventLoad {
@@ -63,7 +63,7 @@ export function estimateEventLoad(ctx: EngineContext, world: World, event: RideE
   }
   if (event.kind === "groupRide") {
     const leader = leaderWattsPerKg(event) ?? 2;
-    const seconds = estimatedSeconds(ridePhysics(PACE_PARTNER_KG), route, leader * PACE_PARTNER_KG) * event.laps;
+    const seconds = estimatedSeconds(ridePhysics(PACER_KG), route, leader * PACER_KG) * event.laps;
     return { minutes: int(round(seconds / 60)), intensityFactor: Math.min(1.2, (leader * kg) / ftp) };
   }
   const physics = ridePhysics(kg);

@@ -69,6 +69,7 @@ struct RideScreen: View {
             return .handled
         }
         .onKeyPress("l") { ride.markLap(); return .handled }
+        .onKeyPress("t") { ride.thumbBack(); return .handled }
         .onKeyPress("v") { layout = layout.toggled; return .handled }
         .onKeyPress("m") { app.perform(.toggleRideSound); return .handled }
         .onKeyPress("e") { ride.extendInterval(); return .handled }
@@ -184,7 +185,8 @@ struct RideScreen: View {
                 Spacer()
                 // The group beside the numbers, so the road ahead stays clear.
                 if !ride.standings.isEmpty {
-                    RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, partner: ride.partner)
+                    RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, pacerGroup: ride.pacerGroup,
+                                  ridingOnAeolia: ride.ridingOnAeolia)
                 }
                 RideNumbers(items: [
                     .init(label: "Distance", value: String(format: "%.1f", ride.ridden / 1000), unit: "km"),

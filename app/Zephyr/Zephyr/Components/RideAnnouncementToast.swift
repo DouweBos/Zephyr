@@ -2,19 +2,26 @@
 // Zephyr
 //
 // A calm line at the top of the ride's HUD: the race round you in a free ride (an attack, the break, a sprint, a KOM
-// line), or a new level or badge in any ride.
+// line, riders joining or leaving your pacer's group), a new level or badge in any ride, and thumbs-ups, given back
+// with the line's button.
 
 import SwiftUI
 import ZephyrKit
 
 struct RideAnnouncementToast: View {
     let announcement: RideAnnouncement
+    var thumbBack: (() -> Void)?
 
     var body: some View {
-        GlassToast(symbol: announcement.symbol, message: announcement.message, tone: tone)
+        GlassToast(symbol: announcement.symbol, message: announcement.message, tone: tone, action: thumbAction)
             .frame(maxWidth: 420)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private var thumbAction: GlassToast.Action? {
+        guard announcement.canThumbBack, let thumbBack else { return nil }
+        return GlassToast.Action(symbol: "hand.thumbsup", label: "Give a thumbs-up back", perform: thumbBack)
     }
 
     /// Climbs and sprints in their segment colours; the group's moves in the accent.
@@ -22,7 +29,7 @@ struct RideAnnouncementToast: View {
         switch announcement.kind {
         case .kom: .negative
         case .sprint: .positive
-        case .attack, .breakaway, .caught, .levelUp, .badge: nil
+        case .attack, .breakaway, .caught, .levelUp, .badge, .joined, .left, .thumbsUp: nil
         }
     }
 }
@@ -36,6 +43,18 @@ struct RideAnnouncementToast: View {
         RideAnnouncementToast(announcement: .init(kind: .kom, message: "KOM line in 450 m: Beacon Hill"))
         RideAnnouncementToast(announcement: .init(kind: .levelUp, message: "Level 11: Gold mirror lenses unlocked"))
         RideAnnouncementToast(announcement: .init(kind: .badge, message: "Route badge: Polder Ring"))
+    }
+    .padding()
+    .background(Theme.World.sky)
+}
+
+#Preview("Ride announcements, thumbs-up") {
+    VStack(spacing: Theme.Spacing.md) {
+        RideAnnouncementToast(announcement: .init(kind: .thumbsUp, message: "Lena Ostrow gives you a thumbs-up", rider: 4),
+                              thumbBack: {})
+        RideAnnouncementToast(announcement: .init(kind: .thumbsUp, message: "Thumbs-up to Lena Ostrow"))
+        RideAnnouncementToast(announcement: .init(kind: .joined, message: "Kenji Morita joins Marit Dahl's group"))
+        RideAnnouncementToast(announcement: .init(kind: .left, message: "Ines Duarte drops off Marit Dahl's group"))
     }
     .padding()
     .background(Theme.World.sky)

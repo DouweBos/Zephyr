@@ -2,14 +2,13 @@
 // Zephyr
 //
 // The companion's floating control bar and its workout picker. ERG/SIM shows only in a workout: riding free the road
-// always sets the resistance, and a pace partner never touches the trainer.
+// always sets the resistance.
 
 import SwiftUI
 import ZephyrKit
 
 struct CompanionControlBar: View {
     let status: RideRemoteStatus
-    let partners: [PacePartner]
     let tap: (RideRemoteCommand, Haptics.Kind) -> Void
     let workouts: () -> Void
     @State private var confirmsFinish = false
@@ -94,16 +93,6 @@ struct CompanionControlBar: View {
                     }
                 }
             }
-            if status.canChangePartner == true, !partners.isEmpty {
-                Section("Ride with") {
-                    ForEach(partners) { partner in
-                        Button { tap(.pacePartner(partner.pace), .tap) } label: {
-                            let title = "\(partner.name), \(partner.pace.title) \(String(format: "%.1f", partner.wattsPerKg)) W/kg"
-                            if partner.name == status.partner?.name { Label(title, systemImage: "checkmark") } else { Text(title) }
-                        }
-                    }
-                }
-            }
         } label: {
             GlassIcon(symbol: "ellipsis", size: 44)
         }
@@ -179,10 +168,8 @@ struct CompanionWorkoutPicker: View {
 
 #Preview("Companion control bar") {
     VStack(spacing: Theme.Spacing.lg) {
-        CompanionControlBar(status: .companionPreview, partners: PacePartner.partners(ftp: 250, kg: 70),
-                            tap: { _, _ in }, workouts: {})
-        CompanionControlBar(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), partners: [],
-                            tap: { _, _ in }, workouts: {})
+        CompanionControlBar(status: .companionPreview, tap: { _, _ in }, workouts: {})
+        CompanionControlBar(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), tap: { _, _ in }, workouts: {})
     }
     .padding()
     .background(Theme.background)

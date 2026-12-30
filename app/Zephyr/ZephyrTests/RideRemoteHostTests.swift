@@ -199,7 +199,7 @@ struct RideRemoteSnapshotTests {
             ("remote-riding", AnyView(RideRemoteView(status: .preview, send: { _ in }, close: {}))),
             ("remote-ready", AnyView(RideRemoteView(status: RideRemoteStatus(title: "Polder Loop", phase: .ready), send: { _ in }, close: {}))),
             ("remote-banner", AnyView(RideRemoteBanner(status: .preview, open: {}).padding().background(Theme.background))),
-            ("remote-partner", AnyView(RideRemoteView(status: .partnerPreview, send: { _ in }, close: {}))),
+            ("remote-pacer", AnyView(RideRemoteView(status: .pacerPreview, send: { _ in }, close: {}))),
             ("remote-segment", AnyView(RideRemoteView(status: .segmentPreview, send: { _ in }, close: {}))),
             ("ride-rider-list", AnyView(RiderListCard(standings: GroupStanding.preview, draft: 0.34).padding().background(Theme.World.sky)))
         ]

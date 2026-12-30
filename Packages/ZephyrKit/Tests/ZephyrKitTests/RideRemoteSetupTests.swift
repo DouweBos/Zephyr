@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZephyrKit
 
-/// The companion's setup: the road, workout and partners sent once, rebuilt on the phone where the Mac draws them.
+/// The companion's setup: the road and workout sent once, rebuilt on the phone where the Mac draws them.
 struct RideRemoteSetupTests {
   init() { TestRoutes.install() }
 
@@ -17,7 +17,7 @@ struct RideRemoteSetupTests {
   @Test func aNinetyKilometreRoadFramesUnderTheLimitAndKeepsItsShape() throws {
     let route = Self.longRoad
     #expect(route.lengthM > 90_000)
-    let setup = RideRemoteSetup(route: route, workout: nil, steps: nil, partners: PacePartner.partners(ftp: 250, kg: 72))
+    let setup = RideRemoteSetup(route: route, workout: nil, steps: nil)
     #expect(setup.road.count / 3 <= RideRemoteSetup.maxPoints)
     let frame = try RideRemoteCodec.frame(.setup(setup))
     #expect(frame.count < RideRemoteCodec.maxMessageBytes)
@@ -35,7 +35,7 @@ struct RideRemoteSetupTests {
 
   @Test func aLibraryRouteIsTheLibrarysOwnOnThePhone() throws {
     let route = try #require(TestRoutes.route(id: "polder-loop"))
-    let course = RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil).course()
+    let course = RideRemoteSetup(route: route, workout: nil, steps: nil).course()
     #expect(course.route == route)
     #expect(course.scale == 1)
   }
@@ -45,7 +45,7 @@ struct RideRemoteSetupTests {
     let samples = library.points.map { RoadSample(x: $0.x, y: $0.y, elevationM: $0.elevationM) } + [RoadSample(
       x: library.points[0].x, y: library.points[0].y, elevationM: library.points[0].elevationM)]
     let route = Route(id: "free-ride", name: "Free ride", style: .hills, samples: samples, isLoop: true)
-    let course = RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil).course()
+    let course = RideRemoteSetup(route: route, workout: nil, steps: nil).course()
     #expect(course.route.isLoop)
     #expect(abs(course.route.lengthM - route.lengthM) < 0.01 * route.lengthM)
     for metres in stride(from: 0.0, to: route.lengthM, by: 1_100) {
@@ -60,19 +60,19 @@ struct RideRemoteSetupTests {
     let template = try #require(WorkoutLibrary.template(id: "vo2-5x4"))
     let steps = template.steps(for: .indoor)
     let workout = RouteWorkout(steps: steps, ftp: 250, physics: RidePhysics(riderKg: 72), route: route, startM: 500)
-    let setup = RideRemoteSetup(route: route, workout: workout, steps: steps, partners: nil)
+    let setup = RideRemoteSetup(route: route, workout: workout, steps: steps)
     let course = setup.course()
     #expect(course.placements == workout.placements)
     #expect(setup.steps == steps)
     // A workout, or another road, is a new setup to send; the same ride again is not.
-    #expect(setup.key != RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil).key)
-    #expect(setup.key == RideRemoteSetup(route: route, workout: workout, steps: steps, partners: nil).key)
+    #expect(setup.key != RideRemoteSetup(route: route, workout: nil, steps: nil).key)
+    #expect(setup.key == RideRemoteSetup(route: route, workout: workout, steps: steps).key)
   }
 
   @Test func helloSetupAndTheCompanionsCommandsCrossTheStream() throws {
     let route = try #require(TestRoutes.route(id: "polder-loop"))
-    let messages: [RideRemoteMessage] = [.hello(RideRemoteHello()), .setup(RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil)),
-                                         .command(.startWorkout("vo2-5x4")), .command(.pacePartner(.tempo))]
+    let messages: [RideRemoteMessage] = [.hello(RideRemoteHello()), .setup(RideRemoteSetup(route: route, workout: nil, steps: nil)),
+                                         .command(.startWorkout("vo2-5x4"))]
     var deframer = RideRemoteCodec.Deframer()
     #expect(try deframer.push(messages.map(RideRemoteCodec.frame).reduce(Data(), +)) == messages)
     #expect(RideRemoteHello().version == RideRemoteCodec.version)

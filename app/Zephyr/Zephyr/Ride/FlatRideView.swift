@@ -59,7 +59,7 @@ struct FlatRideView: View {
                 VStack(alignment: .trailing, spacing: Theme.Spacing.md) {
                     if !ride.standings.isEmpty {
                         RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, floating: false,
-                                      partner: ride.partner)
+                                      pacerGroup: ride.pacerGroup, ridingOnAeolia: ride.ridingOnAeolia)
                     }
                     RideEventSide(ride: ride)
                     RideSegmentCards(ride: ride)

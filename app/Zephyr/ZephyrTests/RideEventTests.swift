@@ -151,7 +151,7 @@ struct RideEventTests {
         #expect(session.template?.id == template.id)
         #expect(session.isErg)
         #expect(session.riderCount == 31 && session.riders.count == 15)
-        #expect(session.partner == nil)
+        #expect(session.pacerGroup == nil && session.ridingOnAeolia == nil, "an event has no world riders")
         app.closeZephyrRide()
     }
 

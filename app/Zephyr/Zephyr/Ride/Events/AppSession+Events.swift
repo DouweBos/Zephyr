@@ -49,7 +49,6 @@ extension AppSession {
         let workout = event.kind == .groupWorkout
             ? template.map { RouteWorkout(steps: $0.steps(for: .indoor), ftp: training.ftp, physics: ridePhysics, route: route, startM: 0) }
             : nil
-        zephyrRidePartner = nil
         zephyrRideWorkout = template.map { ($0, fit.session) }
         select(.zephyrRide)
         // A race's pen stands behind the route's start, so the line, and a summit finish, fall where the route puts them.

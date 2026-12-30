@@ -68,9 +68,6 @@ final class AppSession {
     let freeRideMemory: FreeRideMemory
     var zephyrRideWorkout: (template: WorkoutTemplate, session: PlannedSession?)?
     var opensZephyrRideWorkout = false
-    /// The pace partner picked for the next ride: one of your zones' partners for a route or free ride, or the steady
-    /// session's target instead of ERG.
-    var zephyrRidePartner: PacePartner?
     /// A Zephyr Ride in progress, written as it goes; one found at launch was interrupted and waits for the rider's choice.
     @ObservationIgnored let checkpoints: any RideCheckpointStoring
     var unfinishedRide: RideCheckpoint?
@@ -229,9 +226,14 @@ final class AppSession {
 
     /// `-ZephyrRoute` and `-ZephyrImportGPX` ride straight away.
     private func launchRideFromOptions() async {
-        if let id = LaunchOptions.route {
+        if LaunchOptions.pacer != nil || LaunchOptions.route != nil {
             // The library is built off the main thread at launch; looking a route up before then would build it here.
             await RouteWarmUp.shared.ready()
+        }
+        if let pick = LaunchOptions.pacer, let pacer = pacers().first(where: { $0.matches(pick) }),
+           let route = EngineRoutes.route(id: pacer.routeID) {
+            await launchRide(on: route, pacer: pacer)
+        } else if let id = LaunchOptions.route {
             if id == "workout" {
                 await launchRide(on: nil)
             } else if let route = id == EngineFreeRide.routeID ? Self.freeRideStart.route : EngineRoutes.route(id: id) {

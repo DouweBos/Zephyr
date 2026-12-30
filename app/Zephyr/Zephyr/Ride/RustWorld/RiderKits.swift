@@ -2,25 +2,24 @@
 // Zephyr
 //
 // The riders' kits handed to the ride engine (ride_engine_dress): you in your Garage look, the bunch in the theme's
-// palette, a pace partner in their pace's kit. Only colours: the engine paints Zephyr World's bodies and bikes with them.
+// curated kits, each their own design and bike, and the pacers in their signature yoke on a white bike. Only colours:
+// the engine paints Zephyr World's bodies and bikes with them.
 
 import Foundation
 import SwiftUI
 import ZephyrKit
 
 enum RiderKits {
-    /// The most riders a ride draws round you, as the engine's group carries.
-    static let bots = 15
+    /// The most riders the worlds draw round you (`ride_engine_drawn_riders`); the last six are the pacers.
+    static let bots = Pacer.drawnRiders
+    static let pacers = 6
 
-    /// You (index 0) and every bot a ride can carry, with the partner at `partner` dressed for their pace.
-    static func all(look: RiderLook?, partner: (index: Int, pace: PacePartner.Pace)? = nil) -> String {
+    /// You (index 0) and every rider the worlds draw, the pacers last in their own kits.
+    static func all(look: RiderLook?) -> String {
         var kits = [you(look)]
         for k in 0..<bots {
-            if let partner, partner.index == k + 1 {
-                kits.append(kit(index: k + 1, look: .pacePartner(partner.pace)))
-            } else {
-                kits.append(bot(k))
-            }
+            let pacer = k - (bots - pacers)
+            kits.append(pacer >= 0 ? kit(index: k + 1, look: .pacer(pacer)) : bot(k))
         }
         return encode(kits)
     }
@@ -32,14 +31,9 @@ enum RiderKits {
         look.map { kit(index: 0, look: $0) } ?? kit(index: 0, build: .climber, jersey: Theme.World.jersey)
     }
 
-    /// The bunch's kits, varied by their place as the app always dressed them.
+    /// The world's rider in slot `k`: their own curated kit and bike (`RiderLook.worldKit`).
     private static func bot(_ k: Int) -> [String: Any] {
-        let kits = Theme.World.kits, skins = Theme.World.skins, frames = Theme.World.frames
-        let accents = [Theme.World.helmet, Theme.World.bibs, kits[(k + 3) % kits.count]]
-        let builds = RiderLook.Build.allCases
-        return kit(index: k + 1, build: builds[(k + 1) % builds.count], jersey: kits[k % kits.count],
-                   accent: accents[k % accents.count], skin: skins[(k * 2 + 1) % skins.count],
-                   hair: k % 2 == 0 ? Theme.World.trunk : Theme.World.tyre, frame: frames[(k * 3 + 1) % frames.count])
+        kit(index: k + 1, look: .worldKit(k))
     }
 
     private static func kit(index: Int, look: RiderLook) -> [String: Any] {

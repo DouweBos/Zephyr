@@ -15,7 +15,7 @@ extension ZephyrRideSession {
         return RideCheckpoint(savedAt: date, name: event?.name ?? workoutPart?.template.name ?? route.name, routeID: route.id,
                               freeRide: freeRide?.traversals, ftp: ftp, template: workoutPart?.template,
                               workoutSession: workoutPart?.session, workoutStartM: workout?.startM,
-                              usesPowerMeter: trainer.usesPowerMeter, devices: trainer.connectedDevices, partner: partnerChoice,
+                              usesPowerMeter: trainer.usesPowerMeter, devices: trainer.connectedDevices, pacer: pacer,
                               event: event, eventSession: eventSession, feel: feel, engine: json)
     }
 
@@ -36,7 +36,7 @@ extension ZephyrRideSession {
         let ride = ZephyrRideSession(route: route, freeRide: freeRide, workout: workout, template: checkpoint.template,
                                      session: checkpoint.workoutSession, startM: checkpoint.numbers?.startM, ftp: checkpoint.ftp,
                                      profile: profile, trainer: trainer, history: history, world: world, conditions: conditions,
-                                     partner: checkpoint.partner, day: checkpoint.startDate, event: checkpoint.event,
+                                     pacer: checkpoint.pacer, day: checkpoint.startDate, event: checkpoint.event,
                                      feel: checkpoint.feel, restore: checkpoint.engine)
         ride.eventSession = checkpoint.eventSession
         if !checkpoint.isRidingWorkout { ride.template = nil }

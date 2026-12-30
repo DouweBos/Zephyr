@@ -83,14 +83,15 @@ struct RaceWatchAppTests {
         #expect(ride.watchStatus?.target == .leader && ride.watchedRiderID == racing.first?.id)
         let last = try #require(racing.last)
         ride.watchRace(.rider(last.id))
-        #expect(ride.watchedRiderID == last.id && ride.riders.contains { $0.id == last.id })
+        #expect(ride.watchedRiderID == last.id && ride.riders.contains { $0?.id == last.id })
         #expect(ride.watchStatus?.rows.first(where: \.isWatched)?.id == last.id)
         ride.watchStep(ahead: true)
         #expect(ride.watchedRiderID != last.id && ride.watchStatus?.target == .rider(ride.watchedRiderID ?? -1))
         ride.watchRace(.nextToFinish)
+        // Checked before riding on: a rider who crosses the line meanwhile is rightly held on camera.
+        #expect(ride.watchStatus?.rows.first { $0.id == ride.watchedRiderID }?.seconds == nil, "still on the road")
         self.ride(ride, seconds: 2, clock: &clock)
         #expect(ride.watchStatus?.target == .nextToFinish)
-        #expect(ride.watchStatus?.rows.first { $0.id == ride.watchedRiderID }?.seconds == nil, "still on the road")
         var script = RideScript("400 watch leader; 410 watch rival; 420 watch Ines; 430 watch done; 440 watch")
         #expect(script.due(at: 440) == [.watch("leader"), .watch("rival"), .watch("Ines"), .watch("done")])
         // Waiting for the line puts the watch and what follows back, in order.
