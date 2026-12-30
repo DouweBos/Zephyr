@@ -113,6 +113,17 @@ pub fn aeolia(world: &WorldMap) -> Vec<Route> {
         .collect()
 }
 
+/// One library route by id, built alone (`RouteLibrary.route(id:)` without the imported ones).
+pub fn by_id(world: &WorldMap, id: &str) -> Option<Route> {
+    if let Some(plan) = plans().find(|p| p.id == id) {
+        let traversals = world.traversals(plan.stops)?;
+        let mut route = world.route(plan.id, plan.name, plan.style, &traversals, true);
+        route.traversals = traversals;
+        return Some(route);
+    }
+    climbs(world).into_iter().find(|r| r.id == id)
+}
+
 /// Each classic climb from its bridgehead, up and back.
 pub fn climbs(world: &WorldMap) -> Vec<Route> {
     world
