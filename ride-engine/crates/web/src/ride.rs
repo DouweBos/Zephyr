@@ -31,9 +31,17 @@ impl RideEngine {
         Ok(())
     }
 
+    /// The trainer link of the hosted ride, else of the engine page's live ride.
+    fn link(&mut self) -> Option<&mut TrainerLink> {
+        match &mut self.hosted {
+            Some(h) => Some(&mut h.link),
+            None => self.engine.ride.as_mut().map(|r| &mut r.trainer),
+        }
+    }
+
     /// With no recording's riders, you and a bunch the size of the sim's roster, meshless so the renderer dresses
     /// each in Zephyr World's body (a build by index) and bike.
-    fn add_riders(&mut self) {
+    pub(crate) fn add_riders(&mut self) {
         for index in 0..=BUNCH {
             let rider = zwl::Rider { index, build: index, frame_scale: 1.0, pieces: vec![vec![]; PIECES] };
             self.engine.frame_scales.push(rider.frame_scale);
@@ -108,16 +116,16 @@ impl RideEngine {
     /// A device is connected, with the characteristics it offers (any UUID form).
     pub fn ble_connected(&mut self, role_id: u8, name: &str, characteristics: Vec<String>) -> Result<(), JsValue> {
         let role = role(role_id)?;
-        if let Some(r) = &mut self.engine.ride {
-            r.trainer.connected(role, name, &characteristics);
+        if let Some(link) = self.link() {
+            link.connected(role, name, &characteristics);
         }
         Ok(())
     }
 
     pub fn ble_disconnected(&mut self, role_id: u8) -> Result<(), JsValue> {
         let role = role(role_id)?;
-        if let Some(r) = &mut self.engine.ride {
-            r.trainer.disconnected(role);
+        if let Some(link) = self.link() {
+            link.disconnected(role);
         }
         Ok(())
     }
@@ -125,7 +133,9 @@ impl RideEngine {
     /// A notification or indication's value.
     pub fn ble_notify(&mut self, role_id: u8, characteristic: &str, bytes: &[u8]) -> Result<(), JsValue> {
         let role = role(role_id)?;
-        if let Some(r) = &mut self.engine.ride {
+        if let Some(h) = &mut self.hosted {
+            h.link.notify(role, characteristic, bytes, crate::now_ms() / 1000.0);
+        } else if let Some(r) = &mut self.engine.ride {
             let now = r.clock();
             r.trainer.notify(role, characteristic, bytes, now);
         }
@@ -134,9 +144,8 @@ impl RideEngine {
 
     /// The writes queued since the last call: `[{role, characteristic, bytes}]`, to make with response, in order.
     pub fn ble_writes(&mut self) -> js_sys::Array {
-        let Some(r) = &mut self.engine.ride else { return js_sys::Array::new() };
-        r.trainer
-            .take_writes()
+        let Some(link) = self.link() else { return js_sys::Array::new() };
+        link.take_writes()
             .into_iter()
             .map(|w| {
                 let o = js_sys::Object::new();

@@ -1,6 +1,9 @@
 //! Zephyr's ride engine in the browser: WebGPU where the browser has it, WebGL2 otherwise.
 
+#[cfg(test)]
+mod catalog;
 mod editor;
+mod host;
 mod picking;
 mod ride;
 mod stream;
@@ -33,6 +36,8 @@ pub struct RideEngine {
     engine: Engine,
     /// The world the page's workers build round the camera, once `world_begin` has started it.
     stream: Option<WebStream>,
+    /// The ride Zephyr for web hosts (`host_start`), posed each frame in place of `engine.ride`.
+    hosted: Option<host::Hosted>,
 }
 
 #[wasm_bindgen]
@@ -48,7 +53,7 @@ impl RideEngine {
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
         let engine = Engine::new(&instance, Some(surface), size).await.map_err(|e| JsValue::from_str(&e))?;
-        Ok(RideEngine { engine, stream: None })
+        Ok(RideEngine { engine, stream: None, hosted: None })
     }
 
     /// Natively there's no canvas: `ride_web` builds there only for its tests.
@@ -133,7 +138,7 @@ impl RideEngine {
     /// Up to `free` tiles to build now, as level, x, y triples, nearest first round the ride's camera; tiles left
     /// behind go. Nothing until a ride has placed the camera.
     pub fn world_jobs(&mut self, free: u32) -> Vec<i32> {
-        let (Some(stream), true) = (&mut self.stream, self.engine.ride.is_some()) else { return vec![] };
+        let (Some(stream), true) = (&mut self.stream, self.engine.ride.is_some() || self.hosted.is_some()) else { return vec![] };
         let t = self.engine.scene.camera.transform.w_axis;
         let (device, queue, scene) = (&self.engine.device, &self.engine.queue, &mut self.engine.scene);
         let jobs = stream.plan((t.x as f64, -t.z as f64), now_ms() / 1000.0, free as usize, &mut |m| scene.apply(device, queue, m));

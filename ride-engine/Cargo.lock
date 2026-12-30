@@ -1275,6 +1275,7 @@ dependencies = [
  "level",
  "log",
  "ride_core",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
