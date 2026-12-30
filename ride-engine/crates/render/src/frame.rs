@@ -136,7 +136,7 @@ impl Renderer {
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), casts);
             if !self.skips("riders") {
-                draw::riders(&mut pass, scene, &frustum, eye, casts);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), casts);
             }
             // Grass and animals cast too small a shadow to see in the far cascade.
             if !far && !self.skips("cover") {
@@ -185,7 +185,7 @@ impl Renderer {
             };
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, self.parts(), select);
             if !self.skips("riders") {
-                draw::riders(&mut pass, scene, &frustum, eye, select);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), select);
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
                 dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));

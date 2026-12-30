@@ -82,6 +82,7 @@ pub fn riders(
     scene: &Scene,
     frustum: &Frustum,
     eye: Vec3,
+    lod: bool,
     mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool,
 ) {
     let mut parts: Vec<(&GpuMesh, &wgpu::Buffer, f32)> = Vec::new();
@@ -108,7 +109,7 @@ pub fn riders(
             }
         };
         if draw {
-            let (indices, count) = mesh.level(distance);
+            let (indices, count) = mesh.level(if lod { distance } else { 0.0 });
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_vertex_buffer(1, instance.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
