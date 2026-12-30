@@ -140,3 +140,4 @@ table.levels th { color: var(--dim); font-weight: 500; }
 #palette-list .row.selected { background: var(--accent); color: #fff; }
 #palette-list .group { padding: 6px 6px 2px; color: var(--dim); font-size: 11px; }
 #palette-list .meta { color: var(--dim); }
+#instance-props .kv select { width: 150px; }

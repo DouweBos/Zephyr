@@ -151,9 +151,14 @@ async function minimap() {
   $("minimap").src = URL.createObjectURL(await r.blob());
 }
 
-// Drops the near tiles an instance edit touched ([[x, y], …] in 256 m tiles) and asks for them again.
+// Drops the tiles an instance edit touched ([[x, y], …] in 256 m tiles), with the 1 and 4 km tiles over them that
+// draw their far twins, and asks for them again.
 function refetch(list) {
-  for (const [x, y] of list) for (const level of [0, 1]) tiles.keys.delete(`${level},${x},${y}`);
+  for (const [x, y] of list) {
+    for (const level of [0, 1]) tiles.keys.delete(`${level},${x},${y}`);
+    tiles.keys.delete(`2,${Math.floor(x / 4)},${Math.floor(y / 4)}`);
+    tiles.keys.delete(`3,${Math.floor(x / 16)},${Math.floor(y / 16)}`);
+  }
   request.force = true;
   wantTiles([cam.x, cam.z]);
 }

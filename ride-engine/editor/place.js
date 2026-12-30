@@ -11,11 +11,11 @@ function build(tag, props = {}, kids = []) {
 }
 
 const COLORS = { box: [1, 0.62, 0.1, 1], preview: [1, 1, 1, 0.9], x: [0.95, 0.25, 0.2, 1], z: [0.25, 0.55, 1, 1], ring: [1, 0.85, 0.2, 1], scale: [0.9, 0.9, 0.9, 1], hot: [1, 1, 1, 1] };
-const KINDS = ["broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing", "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet", "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit", "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds"];
+const KINDS = ["broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing", "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet", "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit", "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds", "kerbStone", "gatewayPost", "bollard", "nameSign"];
 
 // `world` gives the engine, the canvas, the camera's distance and a way to refetch tiles.
 export function initPlace(world) {
-  const state = { selected: null, placed: null, drag: null, hot: null, placing: null, stamp: 0 };
+  const state = { selected: null, placed: null, drag: null, hot: null, placing: null, junction: null, stamp: 0 };
   const engine = () => world.engine();
   const canvas = $("world-canvas");
   const aspect = () => canvas.clientWidth / Math.max(1, canvas.clientHeight);
@@ -108,6 +108,7 @@ export function initPlace(world) {
   }
 
   function setSelected(instance) {
+    if (instance) state.junction = null;
     if (!instance) { state.selected = null; state.placed = null; props(); lines(); return; }
     const [kindName, variant] = splitModel(instance.model);
     state.selected = { ...instance, kind: KINDS.indexOf(kindName), variant, x: instance.x * 1000, y: instance.y * 1000, yaw: instance.yaw * Math.PI / 180, groundY: state.selected?.id === instance.id ? state.selected.groundY : 0 };
@@ -121,9 +122,11 @@ export function initPlace(world) {
     return [m.slice(0, i), Number(m.slice(i + 1))];
   }
 
+  // A baked model comes back from its first edit under a new hand-placed id; the selection follows it.
   async function command(name, args) {
     const answer = await world.edit(name, args);
     if (!answer.ok) { toast(`${name}: ${answer.error}`); return null; }
+    if (answer.instance && state.selected && args.id === state.selected.id) setSelected(answer.instance);
     return answer;
   }
 
@@ -133,13 +136,34 @@ export function initPlace(world) {
       if (hit.length && hit[0] >= 1) place(state.placing, hit[1], hit[3]);
       return;
     }
-    if (!hit.length || hit[0] !== 2) { setSelected(null); return; }
+    if (!hit.length || hit[0] !== 2) {
+      setSelected(null);
+      if (hit.length && hit[4]) pickJunction(hit[1], hit[3]);
+      return;
+    }
     const [ox, oz, kind, variant] = [hit[10], hit[12], hit[8], hit[9]];
     const answer = await run("instance-at", { x: ox / 1000, y: -oz / 1000, radius: 1.5, model: `${KINDS[kind]}-${variant}` });
     if (answer.error) { toast(answer.error); return; }
     setSelected(answer.instance);
     state.selected.groundY = hit[11];
     lines();
+  }
+
+  // A click on a road near a junction shows its piece and the types that fit.
+  async function pickJunction(wx, wz) {
+    const answer = await run("junction-piece", { x: wx / 1000, y: -wz / 1000, radius: 30 });
+    state.junction = answer.junction ? answer : null;
+    props();
+  }
+
+  async function setPiece(kind) {
+    const j = state.junction;
+    if (!j) return;
+    if (await command("set-junction-piece", { junction: j.junction.id, kind })) {
+      const answer = await run("junction-piece", { junction: j.junction.id });
+      state.junction = answer.junction ? answer : null;
+      props();
+    }
   }
 
   async function place(model, wx, wz) {
@@ -228,12 +252,30 @@ export function initPlace(world) {
 
   async function refreshSelected() {
     if (!state.selected) return;
-    const answer = await run("show-instance", { id: state.selected.id });
+    const id = state.selected.id;
+    const answer = await run("show-instance", { id });
+    // An edit may have moved the selection to a new id meanwhile.
+    if (state.selected?.id !== id) return;
     if (answer.instance) setSelected(answer.instance); else setSelected(null);
+  }
+
+  function junctionProps(panel) {
+    const j = state.junction;
+    const row = (k, v) => build("div", { className: "kv" }, [build("span", { className: "k" }, [k]), build("span", { className: "v mono" }, [String(v)])]);
+    const select = build("select", { ariaLabel: "The junction's piece", disabled: !j.editable });
+    for (const k of ["auto", ...j.kinds]) select.append(build("option", { value: k, selected: j.named ? k === j.kind : k === "auto" }, [k === "auto" ? `auto (${j.picked})` : k]));
+    select.onchange = () => setPiece(select.value);
+    panel.replaceChildren(
+      build("div", { className: "section-title" }, [j.junction.name]),
+      row("Id", j.junction.id), row("Arms", j.arms), row("Piece", j.kind ?? "none"),
+      build("label", { className: "kv" }, [build("span", { className: "k" }, ["Pick"]), select]),
+      build("div", { className: "hint" }, [j.editable ? "The piece is kept in the level's roads.json; auto hands it back to the pick." : "Bake the level to name a junction's piece."]),
+    );
   }
 
   function props() {
     const s = state.selected, panel = $("instance-props");
+    if (!s && state.junction) { panel.hidden = false; junctionProps(panel); return; }
     if (!s) { panel.hidden = true; return; }
     panel.hidden = false;
     const row = (k, v) => build("div", { className: "kv" }, [build("span", { className: "k" }, [k]), build("span", { className: "v mono" }, [String(v)])]);
@@ -304,7 +346,7 @@ export function initPlace(world) {
 
   function key(e) {
     if (e.target instanceof HTMLInputElement) return false;
-    if (e.key === "Escape") { setPlacing(null); setSelected(null); return true; }
+    if (e.key === "Escape") { setPlacing(null); state.junction = null; setSelected(null); return true; }
     if (!state.selected) return false;
     if (e.key === "Delete" || e.key === "Backspace") { remove(); return true; }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") { e.preventDefault(); command("duplicate-instance", { id: state.selected.id }).then(a => a && setSelected(a.instance)); return true; }
