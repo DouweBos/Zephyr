@@ -58,3 +58,39 @@ fn a_design_that_isnt_there_says_so() {
     }
     assert!(stream.error.as_deref().is_some_and(|e| e.contains("/nowhere")), "{:?}", stream.error);
 }
+
+/// How far ahead along the way level 0's ground is in, at worst, riding `speed` m/s east from (x, y) for `seconds`
+/// of 60 Hz frames, the stream given the app's 4 ms a frame.
+fn ready_ahead(speed: f64, seconds: f64) -> f64 {
+    let mut src = source();
+    src.level = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../world/level/aeolia"));
+    let mut stream = WorldStream::new(src);
+    let (x0, y) = (-2000.0, -3600.0);
+    let started = Instant::now();
+    // The first view, as the loading card waits for it.
+    while stream.progress() < 1.0 && started.elapsed() < Duration::from_secs(120) {
+        stream.update(Some((x0, y)), Duration::from_millis(12), &mut |_| {});
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    let mut worst = f64::INFINITY;
+    let frames = (seconds * 60.0) as usize;
+    for k in 0..frames {
+        let frame = Instant::now();
+        let x = x0 + speed * k as f64 / 60.0;
+        stream.update(Some((x, y)), Duration::from_millis(4), &mut |_| {});
+        let ahead = (0..200).map(|s| s as f64 * 4.0).find(|d| !stream.sent.contains(&TileKey::new(0, ((x + d) / 256.0).floor() as i64, (y / 256.0).floor() as i64))).unwrap_or(800.0);
+        worst = worst.min(ahead);
+        std::thread::sleep(Duration::from_secs_f64(1.0 / 60.0).saturating_sub(frame.elapsed()));
+    }
+    worst
+}
+
+#[test]
+#[ignore = "measures the stream against the clock: cargo test -p ride_core --release ready_ahead -- --ignored --nocapture"]
+fn level_zero_is_in_well_ahead_at_riding_and_test_speeds() {
+    for speed in [10.0, 150.0] {
+        let worst = ready_ahead(speed, 8.0);
+        println!("{speed} m/s: level 0 in at least {worst} m ahead");
+        assert!(worst >= 200.0, "{speed} m/s: only {worst} m");
+    }
+}
