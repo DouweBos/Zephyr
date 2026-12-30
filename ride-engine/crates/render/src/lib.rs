@@ -179,6 +179,8 @@ pub struct Renderer {
     frame: u64,
     current: usize,
     previous: Option<(Mat4, Vec3)>,
+    /// The far cascade as last drawn: it's redrawn every other frame, as it moves a texel at most between.
+    far_cascade: Option<Mat4>,
 }
 
 impl Renderer {

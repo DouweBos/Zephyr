@@ -192,6 +192,7 @@ impl Renderer {
             frame: 0,
             current: 0,
             previous: None,
+            far_cascade: None,
         }
     }
 }

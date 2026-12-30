@@ -91,7 +91,9 @@ pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3) -> [Mat4; CASC
         let mid = (near + far) * 0.5;
         let centre_depth = (mid + (far * far - near * near) * tan_d * tan_d / (2.0 * (far - near)).max(1e-3)).min(far);
         let centre = eye + forward * centre_depth;
-        let radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0);
+        // The far cascade is reused for a frame, so it reaches a couple of metres past its slice.
+        let margin = if i == 1 { 2.0 } else { 0.0 };
+        let radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0) + margin;
         near = far;
         let up = if sun.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
         let view = glam::camera::rh::view::look_at_mat4(centre + sun * radius * 4.0, centre, up);

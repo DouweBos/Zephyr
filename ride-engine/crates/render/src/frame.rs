@@ -34,7 +34,12 @@ impl Renderer {
         self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
         let look = self.look;
         let sun = look.sun_direction.unwrap_or(scene.sun);
-        let cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
+        let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
+        let refresh_far = cut || self.frame % 2 == 0 || self.far_cascade.is_none();
+        match self.far_cascade {
+            Some(m) if !refresh_far => cascades[1] = m,
+            _ => self.far_cascade = Some(cascades[1]),
+        }
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),
             clip_from_world: clip_from_world.to_cols_array_2d(),
@@ -106,6 +111,10 @@ impl Renderer {
         }
         ground_draws.sort_by_key(|d| d.mesh.material);
         for (i, light) in cascades.iter().enumerate() {
+            let far = i == 1;
+            if far && !refresh_far {
+                continue;
+            }
             let frustum = Frustum::new(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("shadow"),
@@ -115,7 +124,7 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i + 1 == shadow::CASCADES)),
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i + 1 == shadow::CASCADES || !refresh_far)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -129,7 +138,8 @@ impl Renderer {
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, casts);
             }
-            if !self.skips("cover") {
+            // Grass and animals cast too small a shadow to see in the far cascade.
+            if !far && !self.skips("cover") {
                 for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
                     d.issue(&mut pass);
                 }
@@ -137,7 +147,7 @@ impl Renderer {
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing")) {
                 dressing.shadow(&mut pass, scene, &self.ground.trees(eye, true), &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
             }
-            if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+            if let Some(life) = self.life.as_ref().filter(|_| !far && !self.skips("life")) {
                 life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
             }
         }
