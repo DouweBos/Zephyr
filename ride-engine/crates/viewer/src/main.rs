@@ -1,16 +1,15 @@
-//! Renders a WorldLink recording offscreen to a PNG, as Zephyr World's `--replay --shot` does in Godot.
+//! Renders a WorldLink recording, or the world built from the design, offscreen to a PNG, and prints the GPU's time.
 //!
 //!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>] [--standing s] [--sprint s]
-//!                 [--atmosphere <file.zwl[.gz]>] [--no-ground]
+//!                 [--atmosphere <file.zwl[.gz]>] [--light <name>] [--no-ground]
 //!     ride-viewer --design <aeolia.json> --route <id> --km <n> <out.png>   (the world built here, no recording)
 //!     ride-viewer --design <aeolia.json> <recording> <out.png>            (built world, the recording's camera and riders)
+//!     ... --perf <rounds> --light midday,cloudy                           (each light's GPU frame time, `PERF` lines)
 
 use std::path::PathBuf;
 use std::time::Instant;
 
-mod built;
-
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+use viewer::{built, gpu, light};
 
 struct Args {
     recording: Option<PathBuf>,
@@ -23,8 +22,12 @@ struct Args {
     assets: Option<PathBuf>,
     /// Every dressed rider held out of the saddle and sprinting by these, 0 to 1.
     pose: Option<(f32, f32)>,
-    /// Fed after the recording, as Godot's --atmosphere= lays an hour and weather over a replay.
+    /// Fed after the recording, to lay an hour and weather over it.
     atmosphere: Option<PathBuf>,
+    /// Named atmospheres (`light::PRESETS`): the first laid over the scene, or each in turn with `--perf`.
+    lights: Vec<String>,
+    /// Timing rounds of 20 frames per light, each frame timed alone by the GPU timer.
+    perf: Option<usize>,
     ground: bool,
     near_kind: Option<(u8, Option<u8>, usize)>,
     crowd: bool,
@@ -35,6 +38,7 @@ fn args() -> Result<Args, String> {
     let mut rest = std::env::args().skip(1);
     let (mut positional, mut size, mut gl, mut assets, mut pose) = (Vec::new(), (1920, 1080), false, None, None::<(f32, f32)>);
     let mut atmosphere = None;
+    let (mut lights, mut perf) = (Vec::new(), None);
     let mut ground = true;
     let (mut near_kind, mut crowd) = (None, false);
     let mut raise = 0.0;
@@ -54,6 +58,8 @@ fn args() -> Result<Args, String> {
             }
             "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
+            "--light" => lights = rest.next().ok_or("--light needs a name")?.split(',').map(String::from).collect(),
+            "--perf" => perf = Some(rest.next().and_then(|v| v.parse().ok()).ok_or("--perf needs a number of rounds")?),
             "--no-ground" => ground = false,
             "--design" => design = Some(PathBuf::from(rest.next().ok_or("--design needs aeolia.json")?)),
             "--route" => route = Some(rest.next().ok_or("--route needs a route id")?),
@@ -70,33 +76,26 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
         (2, _) => (Some(positional.remove(0)), positional.remove(0)),
         _ => return Err(usage.into()),
     };
-    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd, raise })
+    for l in &lights {
+        light::atmosphere(l)?;
+    }
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     env_logger::init();
     let args = args()?;
     // --gl takes the GL backend, the one WebGL2 browsers get, to check a frame draws without WebGPU-only features.
-    let backends = if args.gl { wgpu::Backends::GL } else { wgpu::Backends::PRIMARY };
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle() });
-    let adapter = pollster::block_on(instance.request_adapter(&Default::default()))?;
-    let limits = if args.gl { wgpu::Limits::downlevel_webgl2_defaults() } else { wgpu::Limits::default() };
-    // Timestamp queries where the GPU has them, to print the time each pass takes.
-    let timing = adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: timing,
-        required_limits: limits.using_resolution(adapter.limits()),
-        ..Default::default()
-    }))?;
-    eprintln!("{:?}", adapter.get_info().backend);
+    let gpu = gpu::Gpu::new(args.gl)?;
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    eprintln!("{:?}", gpu.backend);
 
     let started = Instant::now();
     let recorded = args.recording.as_ref().map(|p| zwl::read_recording(p)).transpose()?;
@@ -128,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut scene = render::Scene::default();
     scene.pose_override = args.pose;
     if let Some(dir) = &args.assets {
-        scene.set_assets(&device, &queue, assets::Library::from_dir(dir));
+        scene.set_assets(device, queue, assets::Library::from_dir(dir));
     }
     let mut count = 0;
     let mut placed = Vec::new();
@@ -137,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let (Some(_), zwl::Message::Tile(t)) = (args.near_kind, &message) {
             placed.extend(t.instances.iter().cloned());
         }
-        scene.apply(&device, &queue, message);
+        scene.apply(device, queue, message);
         count += 1;
     }
     eprintln!(
@@ -182,28 +181,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let right = glam::Vec3::Y.cross(back).normalize();
         scene.camera.transform = glam::Mat4::from_cols(right.extend(0.0), back.cross(right).extend(0.0), back.extend(0.0), eye.extend(1.0));
     }
-    let mut renderer = render::Renderer::new(&device, &queue, FORMAT);
-    renderer.enable_gpu_timer(&device, &queue);
+    if let Some(first) = args.lights.first() {
+        scene.apply(device, queue, zwl::Message::Atmosphere(light::atmosphere(first)?));
+    }
+    let mut renderer = gpu.renderer();
     renderer.ground_cover = args.ground;
-    let (width, height) = args.size;
-    let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("shot"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
+    let target = gpu.target(args.size);
     let view = target.create_view(&Default::default());
+    if let Some(rounds) = args.perf {
+        return perf(&gpu, &mut renderer, &mut scene, &target, &view, &args, rounds);
+    }
     // The first frame compiles pipelines; time the second. The temporal resolve settles over the jitter's cycle.
-    renderer.render(&device, &queue, &scene, &view, args.size);
-    device.poll(wgpu::PollType::wait_indefinitely())?;
+    renderer.render(device, queue, &scene, &view, args.size);
+    gpu.wait();
     let frame = Instant::now();
-    renderer.render(&device, &queue, &scene, &view, args.size);
-    device.poll(wgpu::PollType::wait_indefinitely())?;
+    renderer.render(device, queue, &scene, &view, args.size);
+    gpu.wait();
     eprintln!("frame {:.2?} (cpu + gpu, unpipelined)", frame.elapsed());
     // Back to back, as a frame loop runs them, so the CPU and GPU overlap.
     let run = Instant::now();
@@ -211,17 +204,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cpu = std::time::Duration::ZERO;
     for _ in 0..frames {
         let t = Instant::now();
-        renderer.render(&device, &queue, &scene, &view, args.size);
+        renderer.render(device, queue, &scene, &view, args.size);
         cpu += t.elapsed();
     }
-    device.poll(wgpu::PollType::wait_indefinitely())?;
+    gpu.wait();
     eprintln!("frame {:.2?} pipelined, {:.2?} of it on the cpu (mean of {frames})", run.elapsed() / frames, cpu / frames);
     if renderer.timer.is_some() {
         // A few frames' passes, timed alone, so the numbers are the GPU's own.
         let mut sums: Vec<(&str, f32)> = Vec::new();
         for _ in 0..20 {
-            renderer.render(&device, &queue, &scene, &view, args.size);
-            for (label, ms) in renderer.timer.as_ref().unwrap().read(&device) {
+            renderer.render(device, queue, &scene, &view, args.size);
+            for (label, ms) in renderer.timer.as_ref().unwrap().read(device) {
                 match sums.iter_mut().find(|s| s.0 == label) {
                     Some(s) => s.1 += ms,
                     None => sums.push((label, ms)),
@@ -236,43 +229,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("gpu frame {frame:.2} ms, first pass's start to last pass's end");
     }
 
-    let image = read_back(&device, &queue, &target, args.size)?;
+    let image = gpu.read_back(&target, args.size)?;
     image.save(&args.out)?;
     eprintln!("wrote {}", args.out.display());
     Ok(())
 }
 
-fn read_back(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    texture: &wgpu::Texture,
-    (width, height): (u32, u32),
-) -> Result<image::RgbaImage, Box<dyn std::error::Error>> {
-    let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("read back"),
-        size: (row * height) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut encoder = device.create_command_encoder(&Default::default());
-    encoder.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(height) },
-        },
-        wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-    );
-    queue.submit([encoder.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely())?;
-    let mapped = buffer.slice(..).get_mapped_range()?;
-    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
-    for y in 0..height as usize {
-        pixels.extend_from_slice(&mapped[y * row as usize..y * row as usize + width as usize * 4]);
+/// Each light's GPU frame time: settled over 90 frames, then `rounds` rounds of 20 frames each timed alone, a
+/// round's median taken; prints `PERF <light> <median of rounds> <fastest round> <slowest round>` and writes each
+/// light's still beside `out` (`<out>-<light>.png`).
+fn perf(
+    gpu: &gpu::Gpu,
+    renderer: &mut render::Renderer,
+    scene: &mut render::Scene,
+    target: &wgpu::Texture,
+    view: &wgpu::TextureView,
+    args: &Args,
+    rounds: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if renderer.timer.is_none() {
+        return Err("this GPU has no timestamp queries".into());
     }
-    Ok(image::RgbaImage::from_raw(width, height, pixels).ok_or("bad image size")?)
+    let lights = if args.lights.is_empty() { vec!["sent".to_string()] } else { args.lights.clone() };
+    for name in &lights {
+        if name != "sent" {
+            scene.apply(&gpu.device, &gpu.queue, zwl::Message::Atmosphere(light::atmosphere(name)?));
+        }
+        for _ in 0..90 {
+            renderer.render(&gpu.device, &gpu.queue, scene, view, args.size);
+        }
+        gpu.wait();
+        let mut medians = Vec::new();
+        for _ in 0..rounds.max(1) {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let mut ms: Vec<f32> = (0..20).filter_map(|_| gpu.timed_frame(renderer, scene, view, args.size).map(|t| t.0)).collect();
+            medians.push(gpu::median(&mut ms));
+        }
+        let (fastest, slowest) = medians.iter().fold((f32::MAX, 0.0f32), |(a, b), &m| (a.min(m), b.max(m)));
+        println!("PERF {name} {:.2} {fastest:.2} {slowest:.2}", gpu::median(&mut medians));
+        let stem = args.out.with_extension("");
+        let out = PathBuf::from(format!("{}-{name}.png", stem.display()));
+        gpu.read_back(target, args.size)?.save(&out)?;
+    }
+    Ok(())
 }
 
 /// --crowd: every build of fan in every gesture in rows at `at`, facing the camera, with a flag and bunting behind.
