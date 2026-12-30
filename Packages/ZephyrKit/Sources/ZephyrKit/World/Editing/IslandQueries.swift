@@ -92,8 +92,14 @@ nonisolated public enum IslandQueries {
         }
         return o
       })
+    case "islets":
+      return .array(d.islets.enumerated().map { k, islet in
+        let xs = islet.coast.map(\.x), ys = islet.coast.map(\.y)
+        return .object([("index", .number(Double(k))), ("name", .string(islet.name)), ("points", .number(Double(islet.coast.count))),
+                        ("centre", .numbers([((xs.min() ?? 0) + (xs.max() ?? 0)) / 2, ((ys.min() ?? 0) + (ys.max() ?? 0)) / 2]))])
+      })
     default:
-      throw EditError("list junctions, roads, regions, landmarks, towns or bridges")
+      throw EditError("list junctions, roads, regions, landmarks, towns, bridges or islets")
     }
   }
 

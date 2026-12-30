@@ -217,6 +217,22 @@ struct IslandEditorTests {
     #expect(e.text == (try shippedText()))
   }
 
+  @Test func flatsAndLakesShapeTheGround() throws {
+    var e = try editor()
+    let (x, y) = (-3.0, -1.0)
+    let before = (try e.preview().ground(x: x * 1000, y: y * 1000)).rounded()
+    try e.apply(.addFlat(name: "Test Flat", x: x, y: y, inner: 0.3, outer: 0.8, level: before + 25))
+    #expect(abs(try e.preview().ground(x: x * 1000, y: y * 1000) - (before + 25)) < 3)
+    try e.apply(.removeFlat(.name("Test Flat")))
+    try e.apply(.addLake(name: "Test Mere", level: before - 4, polygon: [[x - 0.3, y - 0.3], [x + 0.3, y - 0.3], [x + 0.3, y + 0.3], [x - 0.3, y + 0.3]]))
+    let p = try e.preview()
+    #expect(p.land.waterLevel(x: x * 1000, y: y * 1000) == before - 4 && p.ground(x: x * 1000, y: y * 1000) < before - 4)
+    #expect(throws: IslandEditor.EditError.self) { try e.apply(.addFlat(name: "Bad", x: x, y: y, inner: 0.8, outer: 0.3, level: 3)) }
+    #expect(throws: IslandEditor.EditError.self) { try e.apply(.addLake(name: "Bad", level: 3, polygon: [[0, 0], [1, 1]])) }
+    try e.apply(.removeLake(.name("Test Mere")))
+    #expect(e.text == (try shippedText()))
+  }
+
   @Test func theShippedBridgesAreTheOnesTheWorldBuilds() {
     #expect(ClimbIsland.all.map(\.bridgehead) == ["east-bay", "east-cross", "north-bay", "hook-sluice"])
     #expect(ClimbIsland.all.map(\.bridgeName) == ["Vent Viaduct", "Oisans Bridge", "North Bay Bridge", "Hook Causeway"])
@@ -248,6 +264,10 @@ struct IslandEditorTests {
       .moveCoastPoint(index: 3, x: -12, y: 1), .insertCoastPoint(index: 4, x: -12, y: 2, kind: "cliff", height: 40),
       .removeCoastPoint(index: 4), .setCoastPoint(index: 2, kind: "dune", height: nil),
       .addRidge(name: "K", line: [[1, 2, 80]], slope: 120), .removeRidge(.name("K")),
+      .addIslet(name: "I", coast: [.init(x: 1, y: 2, kind: "cliff", height: 30), .init(x: 2, y: 2, kind: "beach"), .init(x: 1.5, y: 3, kind: "dune")]),
+      .removeIslet(.name("I")),
+      .addFlat(name: "F", x: 1, y: 2, inner: 0.2, outer: 0.6, level: 3), .removeFlat(.name("F")),
+      .addLake(name: "L", level: 30, polygon: [[0, 0], [1, 0], [0, 1]]), .removeLake(.index(1)),
     ]
     #expect(Set(edits.map(\.command)) == Set(IslandCommand.edits.map(\.name)))
     for edit in edits { #expect(try IslandEdit(command: edit.command, args: edit.args) == edit, "\(edit.command)") }

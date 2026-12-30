@@ -227,6 +227,34 @@ nonisolated extension IslandEditor {
                              height: height ?? (v.count > 3 ? v[3].number : nil))
       try doc.modify([.key("coast"), .index(index)]) { $0 = row }
 
+    case let .addFlat(name, x, y, inner, outer, level):
+      guard !name.isEmpty else { throw EditError("a flat needs a name") }
+      try checkPoint(x, y)
+      guard inner >= 0, outer > inner, level.isFinite else { throw EditError("a flat's outer reach is past its inner, km, and its level a height") }
+      try append(.object([("name", .string(name)), ("x", .number(x)), ("y", .number(y)), ("inner", .number(inner)), ("outer", .number(outer)),
+                          ("level", .number(level))]), to: "flats", in: &doc)
+    case let .removeFlat(pick):
+      try remove(at: try find(pick, in: doc["flats"]?.array ?? [], what: "flat"), from: "flats", in: &doc)
+    case let .addLake(name, level, polygon):
+      guard !name.isEmpty else { throw EditError("a lake needs a name") }
+      guard polygon.count >= 3 else { throw EditError("a lake needs at least three corners") }
+      for p in polygon { try checkPoint(p[0], p[1]) }
+      guard level.isFinite else { throw EditError("a lake's level is its water's height, metres") }
+      try append(.object([("name", .string(name)), ("level", .number(level)), ("polygon", .array(polygon.map { .numbers(Array($0.prefix(2))) }))]),
+                 to: "lakes", in: &doc)
+    case let .removeLake(pick):
+      try remove(at: try find(pick, in: doc["lakes"]?.array ?? [], what: "lake"), from: "lakes", in: &doc)
+    case let .addIslet(name, coast):
+      guard !name.isEmpty else { throw EditError("an islet needs a name") }
+      guard !(doc["islets"]?.array ?? []).contains(where: { $0["name"]?.string == name }) else { throw EditError("there's already an islet \(name)") }
+      guard coast.count >= 3 else { throw EditError("an islet's coast needs at least three points") }
+      for c in coast { try checkPoint(c.x, c.y) }
+      let rows = try coast.map { try coastRow(x: $0.x, y: $0.y, kind: $0.kind, height: $0.height) }
+      try append(.object([("name", .string(name)), ("coast", .array(rows))]), to: "islets", in: &doc)
+    case let .removeIslet(pick):
+      try remove(at: try find(pick, in: doc["islets"]?.array ?? [], what: "islet"), from: "islets", in: &doc)
+      if doc["islets"]?.array?.isEmpty == true { doc["islets"] = nil }
+
     case let .addRidge(name, line, slope):
       guard !name.isEmpty else { throw EditError("a ridge needs a name") }
       guard !line.isEmpty, line.allSatisfy({ $0.count == 3 }) else { throw EditError("a ridge's line is [[x, y, crest m], …]") }

@@ -66,6 +66,8 @@ nonisolated final class AeoliaLand: Sendable {
 
   let design: AeoliaDesign
   let coast: Coast
+  /// Offshore land, each islet a coast of its own.
+  let islets: [Coast]
   let regions: [Region]
   let ridges: [Ridge]
   let waters: [Water]
@@ -85,6 +87,7 @@ nonisolated final class AeoliaLand: Sendable {
   init(_ design: AeoliaDesign, grid cached: Field? = nil) {
     self.design = design
     coast = Self.smoothCoast(design.coast)
+    islets = design.islets.filter { $0.coast.count >= 3 }.map { Self.smoothCoast($0.coast) }
     let biomes = AeoliaDesign.Biome.allCases
     regions = design.regions.map {
       Region(plan: $0, shape: Polygon(km: $0.polygon), biome: biomes.firstIndex(of: $0.biome) ?? 0)
@@ -106,7 +109,7 @@ nonisolated final class AeoliaLand: Sendable {
       return
     }
     let e = Self.extent
-    let shaper = Shaper(coast: coast, regions: regions, fallback: design.default, ridges: ridges,
+    let shaper = Shaper(coast: coast, islets: islets, regions: regions, fallback: design.default, ridges: ridges,
                         waters: waters.filter { !$0.canal }, lakes: lakes, flats: design.flats)
     let flat = shaper.flatRegions(), shapes = regions.compactMap(\.shape)
     grid = Field(minX: e.minX, minY: e.minY, maxX: e.maxX, maxY: e.maxY, step: Self.step, channels: Channel.count) {
@@ -136,6 +139,24 @@ nonisolated final class AeoliaLand: Sendable {
     return Coast(shape: Polygon(shape), kinds: kinds, heights: heights)
   }
 
+  /// How far out to sea an islet still shapes the seabed, metres: past the deepest shelf (Shaper.shore).
+  static let isletReach = 1_700.0
+
+  /// The shore a point belongs to: the coast or islet it lies deepest inside (or nearest to, at sea), so the land is
+  /// their union. Its signed distance, nearest edge and share along it, as `Polygon.signedDistance`.
+  static func shoreline(_ x: Double, _ y: Double, coast: Coast, islets: [Coast])
+    -> (ring: Coast, distance: Double, edge: Int, t: Double) {
+    var ring = coast, best = coast.shape.signedDistance(x, y)
+    let m = isletReach
+    for islet in islets {
+      let s = islet.shape
+      guard x > s.minX - m, x < s.maxX + m, y > s.minY - m, y < s.maxY + m else { continue }
+      let d = s.signedDistance(x, y)
+      if d.distance > best.distance { best = d; ring = islet }
+    }
+    return (ring, best.distance, best.edge, best.t)
+  }
+
   // MARK: Reading the ground
 
   /// The ground before any road is cut in: the grid's shape, its fine detail, and river and canal channels.
@@ -162,9 +183,9 @@ nonisolated final class AeoliaLand: Sendable {
   func seaCliff(x: Double, y: Double) -> Double {
     let inland = inland(x: x, y: y)
     guard inland < 170, inland > -40 else { return 0 }
-    let (_, edge, t) = coast.shape.signedDistance(x, y)
-    let next = (edge + 1) % coast.kinds.count
-    let steep = (coast.kinds[edge] == .cliff ? 1 - t : 0) + (coast.kinds[next] == .cliff ? t : 0)
+    let (ring, _, edge, t) = Self.shoreline(x, y, coast: coast, islets: islets)
+    let next = (edge + 1) % ring.kinds.count
+    let steep = (ring.kinds[edge] == .cliff ? 1 - t : 0) + (ring.kinds[next] == .cliff ? t : 0)
     return steep * smoothstep(170, 100, inland)
   }
 

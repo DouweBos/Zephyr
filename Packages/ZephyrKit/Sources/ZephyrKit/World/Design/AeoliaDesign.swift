@@ -39,6 +39,13 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     var weight = 1.0
   }
 
+  /// Land off the main coast, its own ring of coast points: offshore islets and stacks, or a causeway's strip of land. The
+  /// land is the union of the coast and every islet, so an islet laid over the coast joins it.
+  struct Islet: Decodable, Sendable {
+    let name: String
+    let coast: [CoastPoint]
+  }
+
   /// A crest the ground rises to: heights along a line, falling away at `slope` metres per kilometre either side.
   struct Ridge: Decodable, Sendable {
     let name: String
@@ -181,6 +188,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   }
 
   let coast: [CoastPoint]
+  let islets: [Islet]
   let `default`: Region
   let regions: [Region]
   let ridges: [Ridge]
@@ -201,13 +209,14 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   let bridges: [BridgePlan]
 
   enum CodingKeys: String, CodingKey {
-    case coast, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks,
+    case coast, islets, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks,
          bridges
   }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     coast = try c.decode([CoastPoint].self, forKey: .coast)
+    islets = try c.decodeIfPresent([Islet].self, forKey: .islets) ?? []
     self.default = try c.decode(Region.self, forKey: .default)
     regions = try c.decode([Region].self, forKey: .regions)
     ridges = try c.decode([Ridge].self, forKey: .ridges)

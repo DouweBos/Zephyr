@@ -35,6 +35,16 @@ nonisolated extension IslandEdit {
       return b
     }
 
+    func coastRows(_ key: String) throws -> [CoastRow] {
+      guard let list = node[key]?.array else { throw EditError("\(command) needs \(key) (a list of [x, y, kind, cliff height?] points)") }
+      return try list.map { p in
+        guard let v = p.array, v.count >= 3, let x = v[0].number, let y = v[1].number, let kind = v[2].string else {
+          throw EditError("each point in \(key) is [x, y, kind] or [x, y, \"cliff\", height]")
+        }
+        return CoastRow(x: x, y: y, kind: kind, height: v.count > 3 ? v[3].number : nil)
+      }
+    }
+
     func point(_ key: String) throws -> (Double, Double) {
       guard let v = node[key]?.numbers, v.count == 2 else { throw EditError("\(key) is [x, y] in km") }
       return (v[0], v[1])
@@ -172,6 +182,14 @@ nonisolated extension IslandEdit {
     case "remove-coast-point": self = .removeCoastPoint(index: try a.integer("index"))
     case "set-coast-point":
       self = .setCoastPoint(index: try a.integer("index"), kind: try a.optionalString("kind"), height: try a.optionalNumber("height"))
+    case "add-flat":
+      self = .addFlat(name: try a.string("name"), x: try a.number("x"), y: try a.number("y"), inner: try a.number("inner"),
+                      outer: try a.number("outer"), level: try a.number("level"))
+    case "remove-flat": self = .removeFlat(try a.pick("flat"))
+    case "add-lake": self = .addLake(name: try a.string("name"), level: try a.number("level"), polygon: try a.points("polygon"))
+    case "remove-lake": self = .removeLake(try a.pick("lake"))
+    case "add-islet": self = .addIslet(name: try a.string("name"), coast: try a.coastRows("coast"))
+    case "remove-islet": self = .removeIslet(try a.pick("islet"))
     case "add-ridge": self = .addRidge(name: try a.string("name"), line: try a.points("line"), slope: try a.number("slope"))
     case "remove-ridge": self = .removeRidge(try a.pick("ridge"))
     default: throw EditError("no edit called \(command)")
@@ -212,6 +230,12 @@ nonisolated extension IslandEdit {
     case .setCoastPoint: "set-coast-point"
     case .addRidge: "add-ridge"
     case .removeRidge: "remove-ridge"
+    case .addFlat: "add-flat"
+    case .removeFlat: "remove-flat"
+    case .addLake: "add-lake"
+    case .removeLake: "remove-lake"
+    case .addIslet: "add-islet"
+    case .removeIslet: "remove-islet"
     }
   }
 
@@ -278,6 +302,15 @@ nonisolated extension IslandEdit {
     case let .setCoastPoint(i, kind, height): put("index", num(Double(i))); put("kind", str(kind)); put("height", num(height))
     case let .addRidge(name, line, slope): put("name", str(name)); put("line", .array(line.map { .numbers($0) })); put("slope", num(slope))
     case let .removeRidge(p): put("ridge", pick(p))
+    case let .addFlat(name, x, y, inner, outer, level):
+      put("name", str(name)); put("x", num(x)); put("y", num(y)); put("inner", num(inner)); put("outer", num(outer)); put("level", num(level))
+    case let .removeFlat(p): put("flat", pick(p))
+    case let .addLake(name, level, polygon): put("name", str(name)); put("level", num(level)); put("polygon", .array(polygon.map { .numbers($0) }))
+    case let .removeLake(p): put("lake", pick(p))
+    case let .addIslet(name, coast):
+      put("name", str(name))
+      put("coast", .array(coast.map { c in .array([.number(c.x), .number(c.y), .string(c.kind)] + (c.height.map { [.number($0)] } ?? [])) }))
+    case let .removeIslet(p): put("islet", pick(p))
     }
     return o
   }

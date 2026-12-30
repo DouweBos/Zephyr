@@ -47,6 +47,17 @@ nonisolated public enum IslandEdit: Sendable, Equatable {
     public init() {}
   }
 
+  /// A point of a coast ring as `aeolia.json` writes it: where, how the land meets the sea there, a cliff's height.
+  public struct CoastRow: Sendable, Equatable {
+    public var x: Double, y: Double, kind: String, height: Double?
+    public init(x: Double, y: Double, kind: String, height: Double? = nil) {
+      self.x = x
+      self.y = y
+      self.kind = kind
+      self.height = height
+    }
+  }
+
   public struct BridgeSettings: Sendable, Equatable {
     public var bridgehead: String?
     public var foot: [Double]?
@@ -94,6 +105,17 @@ nonisolated public enum IslandEdit: Sendable, Equatable {
   case removeCoastPoint(index: Int)
   /// nil leaves the kind or height as it is; a height only counts on a cliff.
   case setCoastPoint(index: Int, kind: String?, height: Double?)
+
+  /// Ground eased to `level` metres inside `inner` km of a point, back to the land by `outer`: a town's or harbour's flat.
+  case addFlat(name: String, x: Double, y: Double, inner: Double, outer: Double, level: Double)
+  case removeFlat(Pick)
+  /// Still water at `level` metres filling a polygon `[[x, y], …]`, its shore rising gently from it.
+  case addLake(name: String, level: Double, polygon: [[Double]])
+  case removeLake(Pick)
+
+  /// Land off the coast with its own ring of coast points, joined to the island where it overlaps it.
+  case addIslet(name: String, coast: [CoastRow])
+  case removeIslet(Pick)
 
   /// A crest line `[[x, y, crest m], …]` the ground rises to, falling `slope` metres a km on its flanks; one point is a knoll.
   case addRidge(name: String, line: [[Double]], slope: Double)
