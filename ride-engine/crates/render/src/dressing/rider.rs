@@ -338,10 +338,13 @@ impl DressedRider {
             return;
         }
         self.pose.pose(&mut self.skeleton, pieces, standing, sprint);
+        // The neck folds too, as Zephyr World's first-person copy has neither; the head goes with it.
         if headless {
-            let head = self.skeleton.find("head");
-            let at = self.skeleton.global_pose(head);
-            self.skeleton.set_global_pose(head, at * Mat4::from_scale(glam::Vec3::splat(1e-3)));
+            let neck = self.skeleton.find("neck_01");
+            if neck != 0 {
+                let at = self.skeleton.global_pose(neck);
+                self.skeleton.set_global_pose(neck, at * Mat4::from_scale(glam::Vec3::splat(1e-3)));
+            }
         }
         let skeleton_world = pieces[0] * self.pose.unsize;
         self.centre = skeleton_world.transform_point3(glam::Vec3::new(0.0, 0.8, 0.0));
