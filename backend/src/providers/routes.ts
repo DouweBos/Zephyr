@@ -1,8 +1,8 @@
-import { ProviderImport, type ProviderInfo } from "@zephyr/api";
+import { OAuthAuthorize, ProviderImport, type ProviderInfo } from "@zephyr/api";
 import { type Activity, parsePlannedWorkouts } from "../activity";
 import type { Ctx } from "../context";
 import { appScheme, type Env, originOf } from "../env";
-import { HttpError, json, readJson, redirect } from "../http";
+import { HttpError, isRecord, json, readJson, redirect } from "../http";
 import { enforce, LIMITS } from "../ratelimit";
 import { pkceChallenge, randomToken } from "./oauth";
 import { type Provider, PROVIDERS, providerById } from "./provider";
@@ -15,6 +15,8 @@ interface OAuthState {
   userId: string;
   provider: string;
   verifier?: string;
+  /** Where the callback lands: the web app at this origin's `/app/connections`, or the apps' scheme when absent. */
+  returnTo?: string;
 }
 
 function provider(ctx: Ctx): Provider {
@@ -23,16 +25,44 @@ function provider(ctx: Ctx): Provider {
   return p;
 }
 
-/** Localhost serves its own callback so `wrangler dev` round-trips work. */
-function redirectUri(env: Env, url: URL, id: string): string {
-  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  return `${local ? url.origin : originOf(env)}/api/oauth/${id}/callback`;
+function isLocal(url: URL): boolean {
+  return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
 
-function appRedirect(env: Env, id: string, status: "connected" | "error", reason?: string): Response {
+/** Localhost serves its own callback so `wrangler dev` round-trips work. */
+function redirectUri(env: Env, url: URL, id: string): string {
+  return `${isLocal(url) ? url.origin : originOf(env)}/api/oauth/${id}/callback`;
+}
+
+/** The web app's Connections on this Worker's own origin; no other origin is ever a return target. */
+function webReturn(env: Env, url: URL): string {
+  return `${isLocal(url) ? url.origin : originOf(env)}/app/connections`;
+}
+
+function appRedirect(env: Env, id: string, status: "connected" | "error", reason?: string, returnTo?: string): Response {
   const q = new URLSearchParams({ status });
   if (reason) q.set("reason", reason);
+  if (returnTo) {
+    q.set("provider", id);
+    return redirect(`${returnTo}?${q}`);
+  }
   return redirect(`${appScheme(env)}://connections/${id}?${q}`);
+}
+
+/** The optional `{client}` body: "web" returns to the web app, anything else (or none) to the apps. */
+async function authorizeClient(request: Request): Promise<"web" | "app"> {
+  if (!request.body) return "app";
+  const raw = await request.text();
+  if (!raw) return "app";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpError("bad_request");
+  }
+  const body = OAuthAuthorize.safeParse(isRecord(parsed) ? parsed : {});
+  if (!body.success) throw new HttpError("bad_request");
+  return body.data.client ?? "app";
 }
 
 /** `configured` is false until the provider's OAuth app is registered, so clients show it as unavailable, not broken. */
@@ -60,9 +90,15 @@ export async function authorize(ctx: Ctx): Promise<Response> {
   const p = provider(ctx);
   await enforce(ctx.env.KV, "authorize", ctx.userId, LIMITS.authorize, ctx.now);
   if (!p.configured(ctx.env)) throw new HttpError("provider_error", `${p.id} not configured`);
+  const client = await authorizeClient(ctx.request);
   const state = randomToken();
   const verifier = p.pkce ? randomToken(48) : undefined;
-  const record: OAuthState = { userId: ctx.userId, provider: p.id, ...(verifier ? { verifier } : {}) };
+  const record: OAuthState = {
+    userId: ctx.userId,
+    provider: p.id,
+    ...(verifier ? { verifier } : {}),
+    ...(client === "web" ? { returnTo: webReturn(ctx.env, ctx.url) } : {}),
+  };
   await ctx.env.KV.put(`oauth-state:${state}`, JSON.stringify(record), { expirationTtl: STATE_TTL_S });
   const challenge = verifier ? await pkceChallenge(verifier) : undefined;
   return json({ url: p.authorizeUrl(ctx.env, state, redirectUri(ctx.env, ctx.url, p.id), challenge) });
@@ -74,10 +110,12 @@ export async function callback(ctx: Ctx): Promise<Response> {
   const state = q.get("state");
   const stored = state ? await ctx.env.KV.get<OAuthState>(`oauth-state:${state}`, "json") : null;
   if (state && stored) await ctx.env.KV.delete(`oauth-state:${state}`);
-  if (q.get("error")) return appRedirect(ctx.env, p.id, "error", q.get("error") === "access_denied" ? "access_denied" : "provider_error");
+  // A stored return is trusted only because authorize wrote it from this Worker's own origin.
+  const returnTo = stored?.provider === p.id ? stored.returnTo : undefined;
+  if (q.get("error")) return appRedirect(ctx.env, p.id, "error", q.get("error") === "access_denied" ? "access_denied" : "provider_error", returnTo);
   if (!stored || stored.provider !== p.id) return appRedirect(ctx.env, p.id, "error", "invalid_state");
   const code = q.get("code");
-  if (!code) return appRedirect(ctx.env, p.id, "error", "bad_request");
+  if (!code) return appRedirect(ctx.env, p.id, "error", "bad_request", returnTo);
   try {
     const token = await p.exchange(ctx.env, code, redirectUri(ctx.env, ctx.url, p.id), stored.verifier);
     if (!token.athleteId) throw new HttpError("provider_error", "no athlete id");
@@ -88,9 +126,9 @@ export async function callback(ctx: Ctx): Promise<Response> {
     await putTokens(ctx.env, p.id, stored.userId, token);
   } catch (err) {
     console.error(`${p.id} oauth exchange`, err);
-    return appRedirect(ctx.env, p.id, "error", "provider_error");
+    return appRedirect(ctx.env, p.id, "error", "provider_error", returnTo);
   }
-  return appRedirect(ctx.env, p.id, "connected");
+  return appRedirect(ctx.env, p.id, "connected", undefined, returnTo);
 }
 
 export async function disconnectProvider(ctx: Ctx): Promise<Response> {

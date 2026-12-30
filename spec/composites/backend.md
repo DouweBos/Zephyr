@@ -56,7 +56,7 @@ Every path sits under `/api` on zephyr.houwert.dev, with no version: there are n
 | Workouts | `GET /api/workouts`, `GET/PUT/DELETE /api/workouts/:id` (custom, `custom-…` ids), `POST /api/workouts/import` (a file, parsed server-side), `POST /api/workouts/preview` (load, IF and profile of a draft in the builder) |
 | Health | `PUT /api/health/days` (the iPhone's daily summaries only), `DELETE /api/health/days` (Health turned off: every summary goes; observed) |
 | Changes | `GET /api/changes?since=` (a cursor over what changed, so a device refreshes only its stale caches) |
-| Kept as they are | `/api/config`, `/api/routes`, `/api/providers/…`, `/api/oauth/:provider/callback`, `/api/webhooks/:provider`, `/api/push/…`, `/api/fit/:id` |
+| Kept as they are | `/api/config`, `/api/routes`, `/api/providers/…` (`POST /api/providers/:id/authorize {client: "web"}` makes the callback return to `/app/connections` on this origin; observed), `/api/oauth/:provider/callback`, `/api/webhooks/:provider`, `/api/push/…`, `/api/fit/:id` |
 
 ### Backend shape on Cloudflare
 

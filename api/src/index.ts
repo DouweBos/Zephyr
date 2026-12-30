@@ -244,6 +244,9 @@ export type ProviderInfo = z.infer<typeof ProviderInfo>;
 export const Config = z.object({ clerkPublishableKey: z.string(), providers: z.array(ProviderInfo) });
 export type Config = z.infer<typeof Config>;
 
+/** `POST /api/providers/:id/authorize`'s optional body: "web" makes the callback return to `/app/connections` on this origin. */
+export const OAuthAuthorize = z.object({ client: z.enum(["app", "web"]).optional() });
+
 /** The rider's link to a provider, from `GET /api/providers`. */
 export const ProviderLink = z.object({
   id: z.string(),

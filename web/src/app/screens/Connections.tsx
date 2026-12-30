@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { CheckCircle2, Loader2, Plug } from "lucide-react";
 import { useSession } from "../auth/session";
 import { Failure, Page, Skeleton } from "../shell/states";
-import { useConnections } from "../stores/connections";
+import { takeOAuthResult, useConnections } from "../stores/connections";
 
 const DESCRIPTIONS: Record<string, string> = {
   strava: "Imports your rides and their power, and uploads rides you finish in Zephyr.",
@@ -16,6 +16,7 @@ export function Connections() {
   const providers = useSession((s) => s.config?.providers ?? []);
   const { links, error, load, connect, disconnect, busy } = useConnections();
   useEffect(() => {
+    takeOAuthResult((id) => useSession.getState().config?.providers.find((p) => p.id === id)?.name ?? id);
     void load();
   }, [load]);
   if (!links) return <Page title="Connections">{error ? <Failure message={error} retry={() => void load()} /> : <Skeleton height={96} count={4} />}</Page>;

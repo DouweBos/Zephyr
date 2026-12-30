@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSession } from "../src/app/auth/session";
 import { Connections } from "../src/app/screens/Connections";
 import { Settings } from "../src/app/screens/Settings";
+import { takeOAuthResult, useConnections } from "../src/app/stores/connections";
+import { useToast } from "../src/app/stores/toast";
 import { usePlan } from "../src/app/stores/plan";
 import { useProfile } from "../src/app/stores/profile";
 import { mockApi } from "./fetch";
@@ -61,5 +63,29 @@ describe("Connections", () => {
     const strava = await screen.findByRole("region", { name: "Strava" });
     expect(strava.textContent).toContain("Not available yet");
     expect(screen.getByRole("region", { name: "intervals.icu" }).querySelector("button")?.textContent).toContain("Connect");
+  });
+});
+
+describe("Connections OAuth", () => {
+  it("starts Connect as a web sign-in and toasts the callback's result on return, clearing it from the URL", async () => {
+    window.history.replaceState(null, "", "/app/connections?status=connected&provider=intervals");
+    const calls = mockApi({
+      "GET /api/providers": [
+        { id: "strava", connected: false, athleteName: null, connectedAt: null },
+        { id: "intervals", connected: true, athleteName: "Sam", connectedAt: 1 },
+      ],
+      "POST /api/providers/intervals/authorize": { url: "https://intervals.icu/oauth/authorize?state=s" },
+    });
+    render(<Connections />);
+    await screen.findByText(/Connected as Sam/);
+    expect(useToast.getState().toast?.text).toBe("Connected to intervals.icu.");
+    expect(window.location.search).toBe("");
+
+    window.history.replaceState(null, "", "/app/connections?status=error&provider=strava&reason=access_denied");
+    takeOAuthResult(() => "Strava");
+    expect(useToast.getState().toast).toMatchObject({ text: "You didn't allow Zephyr access.", tone: "danger" });
+
+    await useConnections.getState().connect("intervals").catch(() => {});
+    expect(calls.find((c) => c.path === "/api/providers/intervals/authorize")?.body).toEqual({ client: "web" });
   });
 });
