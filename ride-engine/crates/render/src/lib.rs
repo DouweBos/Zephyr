@@ -65,6 +65,7 @@ struct Globals {
     rider_light: [f32; 4],
     lights: [[f32; 4]; lights::RIDERS * 3],
     sky_ring: [[f32; 4]; 8],
+    sky_blur: [[f32; 4]; 8],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.

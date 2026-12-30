@@ -65,6 +65,10 @@ impl Renderer {
             rider_light: rider_lights.header,
             lights: rider_lights.lights,
             sky_ring: look.sky_ring.map(|c| c.extend(0.0).to_array()),
+            sky_blur: std::array::from_fn(|i| {
+                let weight = |k: usize| ((i as f32 - k as f32) * std::f32::consts::FRAC_PI_4).cos() * 0.5 + 0.5;
+                ((0..8).map(|k| look.sky_ring[k] * weight(k)).sum::<Vec3>() / 4.0).extend(0.0).to_array()
+            }),
         };
         let mut sky = look.sky;
         let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);

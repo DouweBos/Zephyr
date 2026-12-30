@@ -26,6 +26,7 @@ struct Globals {
     rider_light: vec4<f32>,        // x riders lit, y front light's energy, zw the rear lens' green and blue
     lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
     sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
+    sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -235,27 +236,19 @@ fn headlights(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and a ring
 // round the horizon from the sun's bearing, so a dusk glow stays as narrow as it is.
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
-    let up = clamp(dir.y, 0.0, 1.0);
+    return sky_reflected(dir, 0.0);
+}
+
+// The sky a rough surface reflects along `dir`, as Godot reads a blurrier level of its radiance map: toward the
+// blurred ring, so a narrow dusk glow spreads thin.
+fn sky_reflected(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
     let turn = (atan2(dir.z, dir.x + 1e-6) - g.sky_sunward.w) / (PI * 0.25);
     let k = turn - floor(turn / 8.0) * 8.0;
     let i = u32(k) % 8u;
-    let horizon = mix(g.sky_ring[i].rgb, g.sky_ring[(i + 1u) % 8u].rgb, fract(k));
-    return mix(horizon, g.sky_zenith.rgb, pow(up, 0.5));
-}
-
-// The sky a rough surface reflects along `dir`, as Godot reads a blurrier level of its radiance map: the ring
-// weighted round the ray's bearing, so a narrow dusk glow spreads thin.
-fn sky_reflected(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let bearing = atan2(dir.z, dir.x + 1e-6) - g.sky_sunward.w;
-    var wide = vec3<f32>(0.0);
-    var total = 0.0;
-    for (var k = 0u; k < 8u; k++) {
-        let w = cos(bearing - f32(k) * PI * 0.25) * 0.5 + 0.5;
-        wide += g.sky_ring[k].rgb * w;
-        total += w;
-    }
-    let blurred = mix(wide / total, g.sky_zenith.rgb, pow(clamp(dir.y, 0.0, 1.0), 0.5));
-    return mix(sky_color(dir), blurred, sqrt(roughness));
+    let j = (i + 1u) % 8u;
+    let blur = sqrt(roughness);
+    let horizon = mix(mix(g.sky_ring[i].rgb, g.sky_blur[i].rgb, blur), mix(g.sky_ring[j].rgb, g.sky_blur[j].rgb, blur), fract(k));
+    return mix(horizon, g.sky_zenith.rgb, pow(clamp(dir.y, 0.0, 1.0), 0.5));
 }
 
 // Brian Karis's analytic fit of the split-sum BRDF, in place of Godot's DFG table, with Godot's f90.
