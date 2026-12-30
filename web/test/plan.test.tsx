@@ -54,7 +54,7 @@ describe("Plan", () => {
       "GET /api/plan": () => plan(revision, revision === 5 ? target : today()),
       "POST /api/plan/ops": () => {
         revision = 5;
-        return { applied: true, plan: plan(5, target), changed: ["s1"] };
+        return { applied: true, plan: plan(5, target), changed: ["s1"], messages: ["Endurance 60 moved."], warnings: [] };
       },
     });
     render(<Plan />);
@@ -64,6 +64,7 @@ describe("Plan", () => {
     await waitFor(() => expect(usePlan.getState().plan?.revision).toBe(5));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ baseRevision: 4, op: { kind: "move", sessionId: "s1", to: target } });
     expect(useToast.getState().toast?.text).toBe("Moved.");
+    expect(usePlan.getState().lastChanges).toEqual(["Endurance 60 moved."]);
   });
 
   it("says No plan yet with Build my plan when there are no weeks", async () => {
@@ -92,6 +93,30 @@ describe("Session detail", () => {
     fireEvent.click(screen.getByRole("button", { name: /Share as .zwo/ }));
     expect(saved).toEqual(["Endurance-60.zwo"]);
     click.mockRestore();
+  });
+
+  it("shows a done session's ride and How it went from the backend's review", async () => {
+    window.history.replaceState(null, "", "/app/sessions/s1");
+    const done = { ...plan(4), sessions: [{ id: "s1", date: today(), session: session("s1", "end-60", { status: "completed", activityID: "z-1" }) }] };
+    mockApi({
+      "GET /api/plan": done,
+      "GET /api/activities/z-1": {
+        id: "z-1",
+        source: "zephyr",
+        name: "Endurance 60",
+        sport: "virtualRide",
+        startDate: today(),
+        durationSec: 3600,
+        laps: [],
+        tss: 55,
+        review: { sessionId: "s1", verdict: "asPlanned", compliance: { intervals: [], plannedTSS: 58, actualTSS: 55, loadRatio: 0.95, timeInZone: { "2": 3000 } } },
+      },
+    });
+    render(<SessionDetail />);
+    const card = await screen.findByRole("region", { name: "How it went" });
+    expect(card.textContent).toContain("The week carries on as planned.");
+    expect(within(card).getByText("58")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /View the activity/ }).getAttribute("href")).toBe("/app/activities/z-1");
   });
 
   it("says Session not found when the plan no longer has it", async () => {

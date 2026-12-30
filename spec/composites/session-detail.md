@@ -70,7 +70,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
-| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
+| Web | Drift | Built on the backend; what differs and what's left is in [Zephyr for web](web-app.md) |
 
 ## Open questions
 

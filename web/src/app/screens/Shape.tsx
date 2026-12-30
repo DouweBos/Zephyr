@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dumbbell, Flame, Gauge, Minus, Plus, Route, Wind } from "lucide-react";
-import { addDays, mondayOf, shortWeekday, shortDate, today } from "../lib/dates";
+import { ChevronRight, Dumbbell, Flame, Gauge, Minus, Plus, Route, ShieldHalf, Wind } from "lucide-react";
+import { addDays, dayOfInstant, mondayOf, shortWeekday, shortDate, today } from "../lib/dates";
 import {
   amountLabel,
   amountRange,
@@ -14,9 +14,9 @@ import {
   type NudgeFocus,
   type TrainingBias,
 } from "../lib/engine";
+import { Link } from "../lib/Link";
 import { Page, Skeleton } from "../shell/states";
-import { sessionInfo, useCatalog } from "../stores/catalog";
-import { type PlanSession, usePlan } from "../stores/plan";
+import { usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { Segmented } from "../ui/fields";
 
@@ -29,38 +29,33 @@ const SUMMARIES: Record<NudgeFocus, string> = {
   strength: "Strength sessions off the bike.",
 };
 
-type Change = { day: string; before: string[]; after: string[] };
+type Change = { day: string; before: string[]; after: string[]; sessionId?: string };
+type Outcome = { changes: Change[]; heldBack: string[] };
 
 /** More or less of each kind of training, applied by the planner as one shape op. */
 export function Shape() {
   const profile = useProfile((s) => s.profile);
   const { plan, load, run, busy } = usePlan();
-  const library = useCatalog((s) => s.library);
   const saved = useMemo(() => field<TrainingBias>(profile, "trainingBias", { nudges: {} }), [profile]);
   const [draft, setDraft] = useState<TrainingBias>(saved);
   const [duration, setDuration] = useState<"block" | "untilChanged">(() =>
     Object.keys(saved.nudges).length > 0 && Object.values(saved.nudges).every((n) => n?.until === undefined) ? "untilChanged" : "block",
   );
-  const [changes, setChanges] = useState<Change[] | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   useEffect(() => {
     if (!plan) void load();
   }, [plan, load]);
 
   const edited = JSON.stringify(stripUntil(makeBias(draft.nudges))) !== JSON.stringify(stripUntil(makeBias(saved.nudges)));
   const neutral = Object.keys(makeBias(saved.nudges).nudges).length === 0;
-  const twoWeeks = (sessions: PlanSession[]) => {
-    const from = today();
-    const to = addDays(from, 13);
-    const byDay = new Map<string, string[]>();
-    for (const s of sessions) if (s.date >= from && s.date <= to && s.session.status !== "skipped") byDay.set(s.date, [...(byDay.get(s.date) ?? []), sessionInfo(library, s.session).name]);
-    return byDay;
-  };
+  // The backend answers the days it rewrote in the next two weeks and what the plan's rules held back.
   const apply = async (bias: TrainingBias | null) => {
-    const before = twoWeeks(plan?.sessions ?? []);
-    if (!(await run({ kind: "shape", bias }))) return;
-    const after = twoWeeks(usePlan.getState().plan?.sessions ?? []);
-    const days = [...new Set([...before.keys(), ...after.keys()])].sort();
-    setChanges(days.flatMap((day) => (JSON.stringify(before.get(day) ?? []) === JSON.stringify(after.get(day) ?? []) ? [] : [{ day, before: before.get(day) ?? [], after: after.get(day) ?? [] }])));
+    const result = await run({ kind: "shape", bias });
+    if (!result) return;
+    setOutcome({
+      changes: (result.days ?? []).map((d) => ({ day: dayOfInstant(d.date), before: d.before, after: d.after, ...(d.sessionID ? { sessionId: d.sessionID } : {}) })),
+      heldBack: bias ? (result.heldBack ?? []) : [],
+    });
   };
   const withUntil = (): TrainingBias => {
     const bias = makeBias(draft.nudges);
@@ -91,7 +86,7 @@ export function Shape() {
   return (
     <Page title="Shape your training" actions={actions}>
       <p className="secondary">Nudge how much of each kind of training you get. Zephyr keeps your weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.</p>
-      {changes ? <WhatChanged changes={changes} /> : null}
+      {outcome ? <WhatChanged outcome={outcome} /> : null}
       {NUDGE_FOCUSES.map((focus) => {
         const Icon = ICONS[focus];
         const amount = biasAmount(draft, focus);
@@ -145,22 +140,47 @@ function Stepper({ label, value, set, canDown, canUp, onStep }: { label: string;
   );
 }
 
-function WhatChanged({ changes }: { changes: Change[] }) {
+/** Each day the shape rewrote, old sessions struck through above the new, then each reason a rule held a nudge back. */
+function WhatChanged({ outcome }: { outcome: Outcome }) {
+  const { changes, heldBack } = outcome;
   return (
     <section className="card stack" aria-label="What changed">
       <h2>What changed</h2>
       {changes.length === 0 ? <p className="secondary">Nothing in the next two weeks changed.</p> : null}
-      {changes.map((c) => (
-        <div key={c.day} className="row" style={{ alignItems: "flex-start" }}>
-          <span className="mono small" style={{ width: 88, flex: "none" }}>
-            {shortWeekday(c.day)} {shortDate(c.day)}
-          </span>
-          <div className="small">
-            <div className="secondary" style={{ textDecoration: "line-through" }}>{c.before.join(", ") || "Rest"}</div>
-            <div>{c.after.join(", ") || "Rest"}</div>
+      {changes.map((c) => {
+        const row = (
+          <>
+            <span className="mono small" style={{ width: 88, flex: "none" }}>
+              {shortWeekday(c.day)} {shortDate(c.day)}
+            </span>
+            <div className="small grow">
+              <div className="secondary" style={{ textDecoration: "line-through" }}>{c.before.join(", ") || "Rest"}</div>
+              <div>{c.after.join(", ") || "Rest"}</div>
+            </div>
+          </>
+        );
+        return c.sessionId ? (
+          <Link key={c.day} to={`/sessions/${encodeURIComponent(c.sessionId)}`} className="row card-link" style={{ alignItems: "flex-start" }}>
+            {row}
+            <ChevronRight size={16} className="secondary" aria-hidden="true" />
+          </Link>
+        ) : (
+          <div key={c.day} className="row" style={{ alignItems: "flex-start" }}>
+            {row}
           </div>
+        );
+      })}
+      {heldBack.length > 0 ? (
+        <div className="stack" style={{ gap: 6 }} aria-label="Held back by the plan's rules">
+          <h3 className="secondary small">Held back by the plan's rules</h3>
+          {heldBack.map((note) => (
+            <p key={note} className="small row" style={{ alignItems: "flex-start" }}>
+              <ShieldHalf size={16} className="secondary" style={{ flex: "none", marginTop: 2 }} aria-hidden="true" />
+              <span>{note}</span>
+            </p>
+          ))}
         </div>
-      ))}
+      ) : null}
     </section>
   );
 }

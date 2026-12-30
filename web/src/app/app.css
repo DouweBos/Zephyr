@@ -1147,3 +1147,36 @@ textarea.input {
   border-radius: 999px;
   padding: 0 var(--space-3);
 }
+
+/* How it went: one row per work interval. */
+.intervals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.intervals li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.route-map {
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  background: var(--subtle-fill);
+  border-radius: 12px;
+}
+
+.rpe {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+.rpe button {
+  min-height: 36px;
+  padding: 0;
+}

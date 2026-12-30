@@ -27,7 +27,7 @@ describe("Settings", () => {
   it("saves only changed fields, stamped, and re-plans after a training change", async () => {
     const calls = mockApi({
       "PATCH /api/profile": (body: { fields: Record<string, { value: unknown }> }) => ({ fields: Object.fromEntries(Object.entries(body.fields).map(([k, v]) => [k, { value: v.value, updatedAt: 2 }])) }),
-      "POST /api/plan/ops": { applied: true, plan: { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [] }, changed: [] },
+      "POST /api/plan/ops": { applied: true, plan: { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [] }, changed: [], messages: [], warnings: [] },
       "GET /api/plan": { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [] },
     });
     render(<Settings />);

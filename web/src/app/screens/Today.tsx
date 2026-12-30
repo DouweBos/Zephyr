@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TodayView, WeatherSwapCard } from "@zephyr/api";
-import { BedDouble, CloudRain, Laptop, RefreshCw, Shuffle, SlidersHorizontal, Sparkles, TriangleAlert } from "lucide-react";
+import { BedDouble, CloudRain, Laptop, RefreshCw, Repeat2, Shuffle, SlidersHorizontal, Sparkles, TriangleAlert, X } from "lucide-react";
 import { dayOfInstant, longDate, relativeDay, weekday } from "../lib/dates";
 import { PHASE_TITLES } from "../lib/format";
 import { Link } from "../lib/Link";
@@ -63,6 +63,7 @@ function TodayContent({ today, actions }: { today: TodayView; actions: React.Rea
 
   return (
     <Page title="Today" subtitle={subtitle} actions={actions}>
+      <ChangesBanner />
       <ReadinessCard today={today} />
 
       <h2 className="section-title">Today's workout</h2>
@@ -174,6 +175,26 @@ function TodayContent({ today, actions }: { today: TodayView; actions: React.Rea
         </button>
       </div>
     </Page>
+  );
+}
+
+/** What the last re-plan changed, from an edit's or a rating's answer, until dismissed (Today's re-plan banner). */
+function ChangesBanner() {
+  const changes = usePlan((s) => s.lastChanges);
+  const dismiss = usePlan((s) => s.dismissChanges);
+  if (changes.length === 0) return null;
+  return (
+    <div className="banner tone-success" role="status" aria-label="Your plan changed">
+      <Repeat2 size={18} aria-hidden="true" />
+      <div className="grow stack" style={{ gap: 4 }}>
+        {changes.map((c, i) => (
+          <span key={i}>{c}</span>
+        ))}
+      </div>
+      <button type="button" className="icon-button" onClick={dismiss} aria-label="Dismiss">
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 

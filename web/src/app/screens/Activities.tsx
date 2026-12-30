@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { ActivityBrief } from "@zephyr/api";
 import { Bike, ChevronRight } from "lucide-react";
-import { api, failureText } from "../lib/api";
-import { dayOfInstant, longDate, relativeDay } from "../lib/dates";
-import { clock, hours, km } from "../lib/format";
+import { dayOfInstant, relativeDay } from "../lib/dates";
+import { hours, km } from "../lib/format";
 import { Link } from "../lib/Link";
-import { useRoute } from "../lib/router";
 import { Empty, Failure, Page, Skeleton } from "../shell/states";
 import { useActivities } from "../stores/views";
-import { Metric } from "../ui/TodayCards";
 
 export function Activities() {
   const { data, error, load } = useActivities();
@@ -38,37 +35,6 @@ export function Activities() {
           ))}
         </div>
       )}
-    </Page>
-  );
-}
-
-export function ActivityDetail() {
-  const { params } = useRoute();
-  const [activity, setActivity] = useState<ActivityBrief | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const fetchIt = () => {
-    setError(null);
-    api<ActivityBrief>(`/activities/${encodeURIComponent(params.id!)}`)
-      .then(setActivity)
-      .catch((err) => setError(failureText(err)));
-  };
-  useEffect(fetchIt, [params.id]);
-  const a = activity;
-  if (!a) return <Page title="Activity">{error ? <Failure message={error} retry={fetchIt} /> : <Skeleton count={2} />}</Page>;
-  return (
-    <Page title={a.name} subtitle={longDate(dayOfInstant(a.startDate))}>
-      <section className="card">
-        <div className="metrics">
-          <Metric value={clock(a.durationSec)} label="Time" />
-          {a.distanceM ? <Metric value={km(a.distanceM)} label="Distance" /> : null}
-          {a.elevationM ? <Metric value={`${Math.round(a.elevationM)} m`} label="Climbing" /> : null}
-          {a.tss ? <Metric value={String(Math.round(a.tss))} label="TSS" /> : null}
-          {a.normalizedPower ? <Metric value={`${Math.round(a.normalizedPower)} W`} label="NP" /> : null}
-          {a.avgPower ? <Metric value={`${Math.round(a.avgPower)} W`} label="Average power" /> : null}
-          {a.avgHeartRate ? <Metric value={`${Math.round(a.avgHeartRate)} bpm`} label="Heart rate" /> : null}
-          {a.avgCadence ? <Metric value={`${Math.round(a.avgCadence)} rpm`} label="Cadence" /> : null}
-        </div>
-      </section>
     </Page>
   );
 }

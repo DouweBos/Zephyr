@@ -6,6 +6,8 @@ import type { PlannedSession as EngineSession } from "../lib/engine";
 import { capture } from "../lib/telemetry";
 import { toast } from "./toast";
 
+export type Applied = Extract<PlanOpResult, { applied: true }>;
+
 /** A planned session from the API with the engine's session typed. */
 export type PlanSession = Omit<PlannedSession, "session"> & { session: EngineSession };
 
@@ -15,8 +17,13 @@ interface PlanState {
   loading: boolean;
   /** The session an op is running on, or `"plan"` for a whole-plan op; null when nothing is in flight. */
   busy: string | null;
+  /** What the last re-plan said it changed, for Today's banner until dismissed. */
+  lastChanges: string[];
+  showChanges: (messages: string[]) => void;
+  dismissChanges: () => void;
   load: (opts?: { silent?: boolean }) => Promise<void>;
-  run: (op: PlanOp) => Promise<boolean>;
+  /** The backend's answer when it applied the op; null when refused or failed. */
+  run: (op: PlanOp) => Promise<Applied | null>;
   reset: () => void;
 }
 
@@ -61,6 +68,11 @@ export const usePlan = create<PlanState>((set, get) => ({
   error: null,
   loading: false,
   busy: null,
+  lastChanges: [],
+  showChanges: (messages) => {
+    if (messages.length > 0) set({ lastChanges: messages });
+  },
+  dismissChanges: () => set({ lastChanges: [] }),
   load: async (opts = {}) => {
     if (!opts.silent) set({ loading: true, error: null });
     const { from, to } = planRange();
@@ -77,7 +89,7 @@ export const usePlan = create<PlanState>((set, get) => ({
     }
   },
   run: async (op) => {
-    if (get().busy) return false;
+    if (get().busy) return null;
     set({ busy: sessionOf(op) });
     try {
       const result = await api<PlanOpResult>("/plan/ops", {
@@ -87,22 +99,30 @@ export const usePlan = create<PlanState>((set, get) => ({
       if (op.kind === "anotherLikeThis") capture("session_shuffled", { found: result.applied });
       if (!result.applied) {
         toast(result.reason, "warning");
-        return false;
+        return null;
       }
       toast(result.changed.length === 0 ? "Nothing needed to change." : DONE[op.kind], "success");
+      get().showChanges(result.messages);
       // The answer is the whole plan; the screen reads its four weeks from the range again.
       await get().load({ silent: false });
       for (const fn of changeListeners) fn();
-      return true;
+      return result;
     } catch (err) {
       toast(failureText(err), "danger");
-      return false;
+      return null;
     } finally {
       set({ busy: null });
     }
   },
-  reset: () => set({ plan: null, error: null, busy: null }),
+  reset: () => set({ plan: null, error: null, busy: null, lastChanges: [] }),
 }));
+
+/** A write that replanned outside the ops (a rating): its messages on Today, the plan and its readers refreshed. */
+export async function afterReplan(messages: string[]): Promise<void> {
+  usePlan.getState().showChanges(messages);
+  if (usePlan.getState().plan) await usePlan.getState().load();
+  for (const fn of changeListeners) fn();
+}
 
 export function findSession(plan: PlanState["plan"], id: string): PlanSession | undefined {
   return plan?.sessions.find((s) => s.id === id);

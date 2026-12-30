@@ -37,4 +37,5 @@ export type {
   Equipment,
   ZoneNudge,
 } from "@zephyr/engine/src/core/models";
+export { SERIES_INFO, seriesKinds, seriesPoints, seriesSummary, type SeriesKind } from "@zephyr/engine/src/metrics/activitySeries";
 export { DIMENSION_INFO, RIDER_TYPE_INFO, PROFILE_CONFIDENCE_TITLES } from "@zephyr/engine/src/metrics/riderProfile";

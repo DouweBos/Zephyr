@@ -1,7 +1,8 @@
 import type { ComponentType } from "react";
 import type { RoutePattern } from "../lib/routes";
 import { Achievements } from "./Achievements";
-import { Activities, ActivityDetail } from "./Activities";
+import { Activities } from "./Activities";
+import { ActivityDetail } from "./ActivityDetail";
 import { Connections } from "./Connections";
 import { Library } from "./Library";
 import { Onboarding } from "./Onboarding";

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import type { ActivityBrief } from "@zephyr/api";
-import { CheckCircle2, Download, Laptop, Repeat, Undo2 } from "lucide-react";
+import type { ActivityDetail } from "@zephyr/api";
+import { CheckCircle2, ChevronRight, Download, Laptop, Repeat, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { dayOfInstant, longDate, weekday } from "../lib/dates";
 import { download, safeFileName } from "../lib/download";
 import { CATEGORY_TITLES, intensityFactor, stepsFor, tss, zwoXML, type PlannedSession } from "../lib/engine";
 import { clock, minutes } from "../lib/format";
+import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
 import { Empty, Failure, Page, Skeleton } from "../shell/states";
 import { sessionInfo, useCatalog } from "../stores/catalog";
@@ -14,6 +15,7 @@ import { field, useProfile } from "../stores/profile";
 import { useToday } from "../stores/views";
 import { Menu } from "../ui/Menu";
 import { Segmented } from "../ui/fields";
+import { HowItWent } from "../ui/HowItWent";
 import { Metric } from "../ui/TodayCards";
 import { sessionMenu } from "../ui/sessionActions";
 import { StepList, WorkoutProfile } from "../ui/WorkoutProfile";
@@ -136,30 +138,38 @@ function SwapBanner({ session, busy, onUndo }: { session: PlannedSession; busy: 
   );
 }
 
+/** The ride that completed the session, then How it went when the backend could judge it. */
 function DoneCard({ activityId }: { activityId: string }) {
-  const [activity, setActivity] = useState<ActivityBrief | null>(null);
+  const [activity, setActivity] = useState<ActivityDetail | null>(null);
   useEffect(() => {
-    api<ActivityBrief>(`/activities/${encodeURIComponent(activityId)}`)
+    api<ActivityDetail>(`/activities/${encodeURIComponent(activityId)}`)
       .then(setActivity)
       .catch(() => setActivity(null));
   }, [activityId]);
   return (
-    <section className="card stack" style={{ borderColor: "var(--success)" }}>
-      <div className="card-title">
-        <CheckCircle2 size={20} className="done-check" aria-hidden="true" />
-        <h2>Done</h2>
-      </div>
-      {activity ? (
-        <div className="metrics">
-          <Metric value={clock(activity.durationSec)} label="Time" />
-          {activity.tss ? <Metric value={String(Math.round(activity.tss))} label="TSS" /> : null}
-          {activity.normalizedPower ? <Metric value={`${Math.round(activity.normalizedPower)} W`} label="NP" /> : null}
-          {activity.avgHeartRate ? <Metric value={`${Math.round(activity.avgHeartRate)} bpm`} label="Heart rate" /> : null}
+    <>
+      <section className="card stack" style={{ borderColor: "var(--success)" }}>
+        <div className="card-title">
+          <CheckCircle2 size={20} className="done-check" aria-hidden="true" />
+          <h2>Done</h2>
         </div>
-      ) : (
-        <p className="secondary small">Ridden.</p>
-      )}
-    </section>
+        {activity ? (
+          <div className="metrics">
+            <Metric value={clock(activity.durationSec)} label="Time" />
+            {activity.tss ? <Metric value={String(Math.round(activity.tss))} label="TSS" /> : null}
+            {activity.normalizedPower ? <Metric value={`${Math.round(activity.normalizedPower)} W`} label="NP" /> : null}
+            {activity.avgHeartRate ? <Metric value={`${Math.round(activity.avgHeartRate)} bpm`} label="Heart rate" /> : null}
+          </div>
+        ) : (
+          <p className="secondary small">Ridden.</p>
+        )}
+        <Link to={`/activities/${encodeURIComponent(activityId)}`} className="row card-link small">
+          <span className="grow">View the activity</span>
+          <ChevronRight size={16} className="secondary" aria-hidden="true" />
+        </Link>
+      </section>
+      {activity?.review && activity.sport !== "strength" ? <HowItWent review={activity.review} /> : null}
+    </>
   );
 }
 

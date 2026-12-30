@@ -99,7 +99,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Zephyr doesn't upload to Strava, so only rides imported from Strava link there (observed) |
 | iPhone | Leads | No gallery: stills stay on the Mac (observed) |
-| Web | Missing | Not built; see [Zephyr for web](web-app.md) |
+| Web | Drift | Built on the backend; what differs and what's left is in [Zephyr for web](web-app.md) |
 
 ## Open questions
 
