@@ -276,6 +276,7 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
     use level::roads::{Junction, Road, Surface};
     level::RoadsFile {
         spacing_m: world::route::SPACING,
+        pieces: None,
         junctions: map
             .junctions
             .iter()

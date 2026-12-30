@@ -51,6 +51,9 @@ pub struct RoadsFile {
     pub spacing_m: f64,
     pub junctions: Vec<Junction>,
     pub roads: Vec<Road>,
+    /// The junction and road-change pieces, typed by the engine (`meshes::pieces::RoadPieces`); absent until set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pieces: Option<serde_json::Value>,
 }
 
 impl RoadsFile {
