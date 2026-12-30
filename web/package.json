@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "theme": "node scripts/theme.mjs",
+    "evidence": "node scripts/evidence.mjs",
     "dev": "vite",
-    "build": "node scripts/theme.mjs --check && tsc --noEmit && vite build",
+    "build": "node scripts/theme.mjs --check && node scripts/evidence.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

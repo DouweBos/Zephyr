@@ -1,0 +1,248 @@
+/* Citations and decisions, on the landing page and the science page. */
+.decisions {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+
+.decisions li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.decisions svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+.decisions p {
+  margin: 0;
+}
+
+.cite {
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.8em;
+  color: var(--text-secondary);
+}
+
+.cite a {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.cite a:hover {
+  text-decoration: underline;
+}
+
+.topic-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.topic-links a {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.topic-links a:hover {
+  color: var(--text-primary);
+}
+
+.topic-links svg {
+  color: var(--accent);
+}
+
+/* The science page */
+.science-hero {
+  text-align: left;
+  padding-top: 56px;
+}
+
+.back {
+  margin-bottom: var(--space-6);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 48px;
+  margin: var(--space-6) 0 0;
+}
+
+.stats dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.stats dd {
+  margin: var(--space-1) 0 0;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.chips a {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.chips a:hover {
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+.topic {
+  padding: 40px 0;
+}
+
+.topic-number {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.8125rem;
+  color: var(--accent);
+}
+
+.topic h2 {
+  margin-top: var(--space-2);
+}
+
+.topic-chart {
+  margin: var(--space-6) 0 0;
+}
+
+.topic-chart figcaption {
+  margin-top: var(--space-3);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.grades {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0 0 var(--space-6);
+}
+
+.grades div {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.grades dt {
+  flex: none;
+  width: 76px;
+}
+
+.grades dd {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.grade {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 1px var(--space-2);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--subtle-fill);
+  color: var(--text-secondary);
+}
+
+.grade-strong {
+  background: var(--success-fill);
+  color: var(--success);
+}
+
+.grade-moderate {
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
+.grade-limited {
+  background: var(--warning-fill);
+  color: var(--warning);
+}
+
+.references {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.reference {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  scroll-margin-top: 96px;
+  transition: background 0.3s;
+}
+
+.reference:target {
+  background: var(--selection-fill);
+}
+
+.reference-number {
+  flex: none;
+  width: 28px;
+  text-align: right;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  padding-top: 2px;
+}
+
+.reference p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.reference-link {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.reference-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2) !important;
+  font-size: 0.75rem !important;
+}
+
+.reference-meta a {
+  color: inherit;
+}

@@ -142,6 +142,7 @@ Close gaps continuously:
 - [Assistant](composites/assistant.md)
 - [Zephyr backend](composites/backend.md)
 - [Zephyr for web](composites/web-app.md)
+- [Landing page](composites/landing-page.md)
 - [Ride engine](composites/ride-engine.md)
 
 ### Engine

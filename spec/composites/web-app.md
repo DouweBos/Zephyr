@@ -5,7 +5,7 @@ The browser client: Zephyr's planning in any browser, from a phone to a desktop.
 **Level:** composite<br>
 **Leads:** iPhone for planning; the web follows it (the Mac where the layout has a sidebar)<br>
 **Uses:** [Zephyr backend](backend.md), [Telemetry](telemetry.md), [Account sign-in](account-sign-in.md), [Sample plans](sample-plans.md), [Today screen](today-screen.md), [Session detail](session-detail.md), [Plan screen](plan-screen.md), [Shape your training](shape-training.md), [Progress screen](progress-screen.md), [Achievements and levels](achievements.md), [Library screen](library-screen.md), [Workout builder](workout-builder.md), [Workout import](workout-import.md), [Connections screen](connections-screen.md), [Settings and onboarding](settings-onboarding.md)<br>
-**Used by:** none
+**Used by:** [Landing page](landing-page.md)
 
 It lives at `zephyr.houwert.dev/app`, beside a landing page at `zephyr.houwert.dev` and the API under `/api`, all served by the backend's one Worker. The planning app is built on the live backend: every screen below, signed in through Clerk. (observed)
 
@@ -172,4 +172,4 @@ Status: observed
 
 ## Implementations
 
-- Web: `web/src/app/App.tsx`, `web/src/app/shell/`, `web/src/app/auth/`, `web/src/app/lib/`, `web/src/app/stores/`, `web/src/app/screens/`, `web/src/app/ui/HowItWent.tsx`, `web/src/app/ui/StreamChart.tsx`, `web/src/app/ui/RouteMap.tsx`, `web/src/app/ui/ActivityExtras.tsx`, `web/src/app/ui/TrainingArea.tsx`, `web/src/app/stores/connections.ts`, `web/src/app/stores/refresh.ts`, `web/src/landing/Landing.tsx`, `web/scripts/theme.mjs`, `web/scripts/dev-token.mjs`, `backend/src/site.ts`, `backend/src/planning/review.ts`, `backend/src/planning/rideImport.ts`, `backend/src/planning/places.ts`, `backend/src/rideFiles.ts`, `backend/src/providers/routes.ts`, `backend/src/providers/delivery.ts`
+- Web: `web/src/app/App.tsx`, `web/src/app/shell/`, `web/src/app/auth/`, `web/src/app/lib/`, `web/src/app/stores/`, `web/src/app/screens/`, `web/src/app/ui/HowItWent.tsx`, `web/src/app/ui/StreamChart.tsx`, `web/src/app/ui/RouteMap.tsx`, `web/src/app/ui/ActivityExtras.tsx`, `web/src/app/ui/TrainingArea.tsx`, `web/src/app/stores/connections.ts`, `web/src/app/stores/refresh.ts`, `web/scripts/theme.mjs`, `web/scripts/dev-token.mjs`, `backend/src/site.ts`, `backend/src/planning/review.ts`, `backend/src/planning/rideImport.ts`, `backend/src/planning/places.ts`, `backend/src/rideFiles.ts`, `backend/src/providers/routes.ts`, `backend/src/providers/delivery.ts`

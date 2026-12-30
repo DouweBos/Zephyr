@@ -1,0 +1,2199 @@
+{
+  "source": "https://github.com/DouweBos/Zephyr/tree/main/spec/engine",
+  "specs": {
+    "fitness-tests": {
+      "title": "Fitness tests",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Klitzke Borszcz F, Tramontin AF, Costa VP",
+          "year": 2019,
+          "title": "Is the Functional Threshold Power Interchangeable With the Maximal Lactate Steady State in Trained Cyclists?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2018-0572",
+          "url": "https://doi.org/10.1123/ijspp.2018-0572",
+          "supports": "95% of 20 min vs MLSS, bias +1.4% ± 9.2%, typical error 4.7%, worse in less-trained riders (15 trained men).",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Lillo-Beviá JR et al.",
+          "year": 2022,
+          "title": "Is the Functional Threshold Power a Valid Metric to Estimate the Maximal Lactate Steady State in Cyclists?",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0000000000003403",
+          "url": "https://doi.org/10.1519/jsc.0000000000003403",
+          "supports": "contradicts 0.95; it overestimates MLSS by 12 ± 7 W and 91% fits best (11 trained men).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Inglis EC, Iannetta D, Passfield L, Murias JM",
+          "year": 2020,
+          "title": "Maximal Lactate Steady State Versus the 20-Minute Functional Threshold Power Test in Well-Trained Individuals",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2019-0214",
+          "url": "https://doi.org/10.1123/ijspp.2019-0214",
+          "supports": "contradicts 0.95 (MLSS about 88% of 20-min power); FTP missed a 12 W MLSS gain over 7 months.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Borszcz FK et al.",
+          "year": 2018,
+          "title": "Functional Threshold Power in Cyclists: Validity of the Concept and Physiological Responses",
+          "venue": "Int J Sports Med",
+          "doi": "10.1055/s-0044-101546",
+          "url": "https://doi.org/10.1055/s-0044-101546",
+          "supports": "small group bias vs a 60-min trial but limits up to ±60 W; riders held it 51 ± 16 min (23 trained men).",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Gough LA et al.",
+          "year": 2025,
+          "title": "The reliability and construct validity of the functional threshold power test in trained cyclists",
+          "venue": "J Sci Cycling",
+          "doi": "10.28985/1425.jsc.06",
+          "url": "https://doi.org/10.28985/1425.jsc.06",
+          "supports": "reliable, but riders held 95% for 42 ± 17 min, not an hour (22 trained men).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Karsten B et al.",
+          "year": 2021,
+          "title": "Relationship Between the Critical Power Test and a 20-min Functional Threshold Power Test in Cycling",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2020.613151",
+          "url": "https://doi.org/10.3389/fphys.2020.613151",
+          "supports": "CP 7 ± 13 W above FTP, limits −19 to 33 W, not interchangeable.",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Mackey J, Horner K",
+          "year": 2021,
+          "title": "What is known about the FTP20 test related to cycling? A scoping review",
+          "venue": "J Sports Sci",
+          "doi": "10.1080/02640414.2021.1955515",
+          "url": "https://doi.org/10.1080/02640414.2021.1955515",
+          "supports": "reliable test with wide limits of agreement against physiological markers (15 studies).",
+          "grade": "moderate"
+        },
+        "E8": {
+          "authors": "Klitzke Borszcz F et al.",
+          "year": 2020,
+          "title": "Reliability of the Functional Threshold Power in Competitive Cyclists",
+          "venue": "Int J Sports Med",
+          "doi": "10.1055/a-1018-1965",
+          "url": "https://doi.org/10.1055/a-1018-1965",
+          "supports": "test–retest CV 2.9% for the 20-min effort, so changes under about 3% are noise.",
+          "grade": "moderate"
+        },
+        "E9": {
+          "authors": "MacInnis MJ, Thomas ACQ, Phillips SM",
+          "year": 2019,
+          "title": "The Reliability of 4-Minute and 20-Minute Time Trials and Their Relationships to Functional Threshold Power in Trained Cyclists",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2018-0100",
+          "url": "https://doi.org/10.1123/ijspp.2018-0100",
+          "supports": "short trials predict 60-min power (indirect for the 12-min factor; n = 8).",
+          "grade": "limited"
+        },
+        "E10": {
+          "authors": "Luttikholt H, Jones AM",
+          "year": 2022,
+          "title": "Effect of protocol on peak power output in continuous incremental cycle exercise tests",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-021-04880-5",
+          "url": "https://doi.org/10.1007/s00421-021-04880-5",
+          "supports": "peak power changes with step size and length, so a ramp factor is protocol-specific.",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "Azevedo RA et al.",
+          "year": 2023,
+          "title": "Different ramp-incremental slopes elicit similar VO2max and fatigability profiles despite differences in peak power output",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/japplphysiol.00090.2023",
+          "url": "https://doi.org/10.1152/japplphysiol.00090.2023",
+          "supports": "steeper ramps give higher peak power at the same VO2max.",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Hunter B, Maunder E, Jones AM et al.",
+          "year": 2025,
+          "title": "Durability as an index of endurance exercise performance: Methodological considerations",
+          "venue": "Exp Physiol",
+          "doi": "10.1113/ep092120",
+          "url": "https://doi.org/10.1113/ep092120",
+          "supports": "fresh-vs-tired testing; the fatiguing work sets the size of the drop and must stay identical between tests.",
+          "grade": "limited"
+        },
+        "E13": {
+          "authors": "Sánchez-Jiménez JL et al.",
+          "year": 2025,
+          "title": "Is intensity the most important factor in determining the amount of prior work accumulated that affects cyclists' acute durability? A systematic review",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-025-05885-0",
+          "url": "https://doi.org/10.1007/s00421-025-05885-0",
+          "supports": "prior work below CP usually costs under 5%, above CP 10–20%; sprints drop most, 12-min power least (21 studies, mostly pros and U23).",
+          "grade": "moderate"
+        },
+        "E14": {
+          "authors": "Mateo-March M et al.",
+          "year": 2025,
+          "title": "Sex differences in durability: A field-based study in professional cyclists",
+          "venue": "J Sci Med Sport",
+          "doi": "10.1016/j.jsams.2025.02.009",
+          "url": "https://doi.org/10.1016/j.jsams.2025.02.009",
+          "supports": "the power profile only drops after more than 10 kJ/kg of work (84 pros).",
+          "grade": "limited"
+        },
+        "E16": {
+          "authors": "Jones AM, Vanhatalo A",
+          "year": 2017,
+          "title": "The 'Critical Power' Concept: Applications to Sports Performance with a Focus on Intermittent High-Intensity Exercise",
+          "venue": "Sports Med 47(Suppl 1):65–78",
+          "doi": "10.1007/s40279-017-0688-0",
+          "url": "https://doi.org/10.1007/s40279-017-0688-0",
+          "supports": "CP from two or more all-out efforts of 2–15 min via the linear work–time model.",
+          "grade": "moderate"
+        },
+        "E15": {
+          "authors": "Barsumyan A et al.",
+          "year": 2025,
+          "title": "Durability as an independent parameter of endurance performance in cycling",
+          "venue": "BMC Sports Sci Med Rehabil",
+          "doi": "10.1186/s13102-025-01238-8",
+          "url": "https://doi.org/10.1186/s13102-025-01238-8",
+          "supports": "1000 kJ at 80% of 20-min power cut 20-min power by about 10% in well-trained amateurs.",
+          "grade": "limited"
+        }
+      }
+    },
+    "ftp-estimation": {
+      "title": "FTP estimation",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Jones AM, Vanhatalo A",
+          "year": 2017,
+          "title": "The 'Critical Power' Concept: Applications to Sports Performance with a Focus on Intermittent High-Intensity Exercise",
+          "venue": "Sports Med 47(Suppl 1):65–78",
+          "doi": "10.1007/s40279-017-0688-0",
+          "url": "https://doi.org/10.1007/s40279-017-0688-0",
+          "supports": "CP fit range; two or more all-out efforts of 2–15 min on the linear work–time model.",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Mattioni Maturana F, Fontana FY, Pogliaghi S, Passfield L, Murias JM",
+          "year": 2018,
+          "title": "Critical power: How different protocols and models affect its determination",
+          "venue": "J Sci Med Sport",
+          "doi": "10.1016/j.jsams.2017.11.015",
+          "url": "https://doi.org/10.1016/j.jsams.2017.11.015",
+          "supports": "CP fit range; trials under 10 min alone overestimate CP and underestimate W′, two trials of 12–20 min agree with the criterion (13 cyclists).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Karsten B, Jobson SA, Hopker J, Stevens L, Beedie C",
+          "year": 2015,
+          "title": "Validity and reliability of critical power field testing",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-014-3001-z",
+          "url": "https://doi.org/10.1007/s00421-014-3001-z",
+          "supports": "CP from training data; the best 3, 7 and 12 min from training and racing gave CP within 5.2% SEE of lab CP, limits −34 to 44 W.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Nimmerichter A, Prinz B, Gumpenberger M, Heider S, Wirth K",
+          "year": 2020,
+          "title": "Field-Derived Power-Duration Variables to Predict Cycling Time-Trial Performance",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2019-0621",
+          "url": "https://doi.org/10.1123/ijspp.2019-0621",
+          "supports": "fit range (a 1-min trial adds large errors); W′ 19.6 ± 3.6 kJ in 10 trained cyclists.",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Pallarés JG, Hernández-Belmonte A, Valenzuela PL et al.",
+          "year": 2022,
+          "title": "Field-Derived Maximal Power Output in Cycling: An Accurate Indicator of Maximal Performance Capacity?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2022-0208",
+          "url": "https://doi.org/10.1123/ijspp.2022-0208",
+          "supports": "curve window and submaximal bias; 60 days of training-only bests ran over 5% below test power and CP, while bests including races matched for efforts of 5 min or more (27 pros).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Leo P, Spragg J, Mujika I, Menz V, Lawley JS",
+          "year": 2021,
+          "title": "Power Profiling in U23 Professional Cyclists During a Competitive Season",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2020-0200",
+          "url": "https://doi.org/10.1123/ijspp.2020-0200",
+          "supports": "curve window; CP from in-season 2, 5 and 12-min bests agreed with a test, W′ did not (13 U23 pros).",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Chorley A, Lamb KL",
+          "year": 2020,
+          "title": "The Application of Critical Power, the Work Capacity above Critical Power (W′), and its Reconstitution: A Narrative Review",
+          "venue": "Sports",
+          "doi": "10.3390/sports8090123",
+          "url": "https://doi.org/10.3390/sports8090123",
+          "supports": "W′ gate (13 kJ worked example; field W′ about 5 kJ above lab); CP fit from efforts of 2–15 min.",
+          "grade": "practice"
+        },
+        "E8": {
+          "authors": "Micheli L, Lucertini F, Grossi T, Pogliaghi S, Keir DA, Ferri Marini C",
+          "year": 2025,
+          "title": "Analysis of the factors influencing the proximity and agreement between critical power and maximal lactate steady state: a systematic review and meta-analyses",
+          "venue": "PeerJ",
+          "doi": "10.7717/peerj.19060",
+          "url": "https://doi.org/10.7717/peerj.19060",
+          "supports": "0.95 over 0.97; CP is 12 W (limits −19 to 44 W) above MLSS, more in fitter riders (10 studies).",
+          "grade": "moderate"
+        },
+        "E9": {
+          "authors": "Galán-Rioja MÁ, González-Mohíno F, Poole DC, González-Ravé JM",
+          "year": 2020,
+          "title": "Relative Proximity of Critical Power and Metabolic/Ventilatory Thresholds: Systematic Review and Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-020-01314-8",
+          "url": "https://doi.org/10.1007/s40279-020-01314-8",
+          "supports": "0.95 over 0.97; MLSS sat about 11% below CP (9 studies, 104 participants).",
+          "grade": "moderate"
+        }
+      }
+    },
+    "ftp-prediction": {
+      "title": "FTP prediction",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F",
+          "year": 2025,
+          "title": "Statistical flaws of the fitness-fatigue sports performance prediction model",
+          "venue": "Sci Rep",
+          "doi": "10.1038/s41598-025-88153-7",
+          "url": "https://doi.org/10.1038/s41598-025-88153-7",
+          "supports": "no fitted dose-response model; the model is ill-conditioned and predicts little out of sample (also [Training load](training-load.md) E6).",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Scarf P, Shrahili M, Alotaibi N, Jobson S, Passfield L",
+          "year": 2019,
+          "title": "Modelling the effect of training on performance in road cycling: estimation of the Banister model parameters using field data. arXiv:1902.02061",
+          "venue": null,
+          "doi": null,
+          "url": "https://arxiv.org/abs/1902.02061",
+          "supports": "no general constants; Banister parameters from field power data differ between riders and between performance measures for one rider, and don't suit planning a schedule.",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Kontro H, Mastracci A, Cheung SS, MacInnis MJ",
+          "year": 2025,
+          "title": "The three-dimensional impulse-response model: Modeling the training process in accordance with energy system-specific adaptation. arXiv:2503.14841",
+          "venue": null,
+          "doi": null,
+          "url": "https://arxiv.org/abs/2503.14841",
+          "supports": "one load number can't capture intensity-specific adaptation, a limit of any CTL-based prediction; a proposal without validation.",
+          "grade": "practice"
+        },
+        "E4": {
+          "authors": "Mann TN, Lamberts RP, Lambert MI",
+          "year": 2014,
+          "title": "High Responders and Low Responders: Factors Associated with Individual Variation in Response to Standardized Training",
+          "venue": "Sports Med 44(8):1113–1124",
+          "doi": "10.1007/s40279-014-0197-3",
+          "url": "https://doi.org/10.1007/s40279-014-0197-3",
+          "supports": "a range rather than a number; responses to the same endurance training vary widely and the starting phenotype predicts little of it.",
+          "grade": "moderate"
+        },
+        "E5": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2000,
+          "title": "Detraining: Loss of Training-Induced Physiological and Performance Adaptations. Part I: Short Term Insufficient Training Stimulus",
+          "venue": "Sports Med 30(2):79–87",
+          "doi": "10.2165/00007256-200030020-00002",
+          "url": "https://doi.org/10.2165/00007256-200030020-00002",
+          "supports": "the response floor; VO2max and blood volume fall quickly in trained athletes within four weeks of too little training.",
+          "grade": "moderate"
+        },
+        "E6": {
+          "authors": "TrainerRoad",
+          "year": 2026,
+          "title": "See 4 Weeks Ahead: Training With TrainerRoad AI's New Training Simulation",
+          "venue": null,
+          "doi": null,
+          "url": "https://www.trainerroad.com/blog/see-4-weeks-ahead-training-with-trainerroad-ais-new-training-simulation/",
+          "supports": "the four-week horizon; a commercial planner projects FTP four weeks out from the plan and re-simulates after every ride or edit, publishing no accuracy figures.",
+          "grade": "practice"
+        }
+      }
+    },
+    "periodization": {
+      "title": "Periodization",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Mølmen KS, Øfsteng SJ, Rønnestad BR",
+          "year": 2019,
+          "title": "Block periodization of endurance training: a systematic review and meta-analysis",
+          "venue": "Open Access J Sports Med",
+          "doi": "10.2147/OAJSM.S180408",
+          "url": "https://doi.org/10.2147/OAJSM.S180408",
+          "supports": "blocks give small gains over traditional organisation in VO2max (SMD 0.40) and Wmax (0.28), prediction intervals crossing zero, from small low-quality studies (6 pooled, 107 trained athletes).",
+          "grade": "limited"
+        },
+        "E2": {
+          "authors": "Rønnestad BR, Ellefsen S, Nygaard H et al.",
+          "year": 2014,
+          "title": "Effects of 12 weeks of block periodization on performance and performance indices in well-trained cyclists",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.12016",
+          "url": "https://doi.org/10.1111/sms.12016",
+          "supports": "four-week blocks (five HIT sessions then three weeks of one) beat two HIT a week for VO2max (8.8% vs 3.7%) at equal HIT volume (15 cyclists).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Almquist NW, Eriksen HB, Wilhelmsen M et al.",
+          "year": 2022,
+          "title": "No Differences Between 12 Weeks of Block- vs. Traditional-Periodized Training in Performance Adaptations in Trained Cyclists",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2022.837634",
+          "url": "https://doi.org/10.3389/fphys.2022.837634",
+          "supports": "three four-week cycles with a recovery fourth week in both arms; a progressive mixed week matched blocks for 5- and 40-min power (30 trained cyclists).",
+          "grade": "moderate"
+        },
+        "E4": {
+          "authors": "Bosquet L, Montpetit J, Arvisais D, Mujika I",
+          "year": 2007,
+          "title": "Effects of tapering on performance: a meta-analysis",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0b013e31806010e0",
+          "url": "https://doi.org/10.1249/mss.0b013e31806010e0",
+          "supports": "cutting volume 41–60% while keeping intensity and frequency works best before competition (27 studies); indirect for a recovery week.",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Rosenblat MA, Watt JA, Arnold JI et al.",
+          "year": 2025,
+          "title": "Which Training Intensity Distribution Intervention will Produce the Greatest Improvements in Maximal Oxygen Uptake and Time-Trial Performance in Endurance Athletes? A Systematic Review and Network Meta-analysis of Individual Participant Data",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02149-3",
+          "url": "https://doi.org/10.1007/s40279-024-02149-3",
+          "supports": "no overall difference between polarized and pyramidal; recreational athletes may gain more VO2max from pyramidal, competitive ones from polarized (13 studies, 348 athletes).",
+          "grade": "moderate"
+        },
+        "E6": {
+          "authors": "Silva Oliveira P, Boppre G, Fonseca H",
+          "year": 2024,
+          "title": "Comparison of Polarized Versus Other Types of Endurance Training Intensity Distribution on Athletes' Endurance Performance: A Systematic Review with Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02034-z",
+          "url": "https://doi.org/10.1007/s40279-024-02034-z",
+          "supports": "polarized gives a small VO2peak edge (SMD 0.24), only in highly trained athletes and blocks under 12 weeks, and no time-trial difference (17 studies).",
+          "grade": "moderate"
+        },
+        "E7": {
+          "authors": "Stöggl TL, Sperlich B",
+          "year": 2015,
+          "title": "The training intensity distribution among well-trained and elite endurance athletes",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2015.00295",
+          "url": "https://doi.org/10.3389/fphys.2015.00295",
+          "supports": "most athletes train pyramidally with a large share of easy volume; some use polarized phases.",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Tønnessen E, Hisdal J, Rønnestad BR",
+          "year": 2020,
+          "title": "Influence of Interval Training Frequency on Time-Trial Performance in Elite Endurance Athletes",
+          "venue": "Int J Environ Res Public Health",
+          "doi": "10.3390/ijerph17093190",
+          "url": "https://doi.org/10.3390/ijerph17093190",
+          "supports": "two longer interval sessions a week improved time-trial performance, four shorter ones didn't, at equal volume (15 elite skiers).",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Rønnestad BR, Mujika I",
+          "year": 2014,
+          "title": "Optimizing strength training for running and cycling endurance performance: A review",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.12104",
+          "url": "https://doi.org/10.1111/sms.12104",
+          "supports": "heavy strength training added to endurance training has the clearest additive effect on cycling performance.",
+          "grade": "limited"
+        },
+        "E10": {
+          "authors": "Rønnestad BR, Hansen EA, Raastad T",
+          "year": 2010,
+          "title": "In-season strength maintenance training increases well-trained cyclists' performance",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-010-1622-4",
+          "url": "https://doi.org/10.1007/s00421-010-1622-4",
+          "supports": "two heavy sessions a week for 12 weeks, then one a week, kept strength and muscle gains and improved 40-min power (12 cyclists).",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "Llanos-Lagos C, Ramirez-Campillo R, Sáez de Villarreal E",
+          "year": 2026,
+          "title": "Heavy strength training effects on physiological determinants of endurance cyclist performance: a systematic review with meta-analysis",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-025-05883-2",
+          "url": "https://doi.org/10.1007/s00421-025-05883-2",
+          "supports": "heavy strength training improves cycling performance (ES 0.46) through efficiency and anaerobic power, with 1–3 sessions a week and no moderation by frequency; low certainty (17 studies).",
+          "grade": "moderate"
+        },
+        "E12": {
+          "authors": "Paton CD, Hopkins WG, Cook C",
+          "year": 2009,
+          "title": "Effects of low- vs. high-cadence interval training on cycling performance",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0b013e3181b3f1d3",
+          "url": "https://doi.org/10.1519/jsc.0b013e3181b3f1d3",
+          "supports": "low-cadence (60–70 rpm) sprint intervals improved peak and 4-mM power more than high-cadence ones (18 road cyclists).",
+          "grade": "limited"
+        },
+        "E13": {
+          "authors": "Nimmerichter A, Eston R, Bachl N, Williams C",
+          "year": 2012,
+          "title": "Effects of low and high cadence interval training on power output in flat and uphill cycling time-trials",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-011-1957-5",
+          "url": "https://doi.org/10.1007/s00421-011-1957-5",
+          "supports": "60 rpm uphill intervals at threshold improved uphill and flat 20-min power (18 cyclists).",
+          "grade": "limited"
+        },
+        "E14": {
+          "authors": "Kristoffersen M, Gundersen H, Leirdal S, Iversen VV",
+          "year": 2014,
+          "title": "Low cadence interval training at moderate intensity does not improve cycling performance in highly trained veteran cyclists",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00034",
+          "url": "https://doi.org/10.3389/fphys.2014.00034",
+          "supports": "contradicts torque work at moderate intensity: 40 rpm intervals twice a week for 12 weeks didn't help (22 veteran cyclists).",
+          "grade": "limited"
+        },
+        "E15": {
+          "authors": "Sylta Ø, Tønnessen E, Hammarström D et al.",
+          "year": 2016,
+          "title": "The Effect of Different High-Intensity Periodization Models on Endurance Adaptations",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0000000000001007",
+          "url": "https://doi.org/10.1249/MSS.0000000000001007",
+          "supports": "24 interval sessions over 12 weeks ordered long-to-short, short-to-long or mixed gave the same 5–10% gains in 40-min power, peak power and VO2peak at equal load (63 cyclists, VO2peak about 61).",
+          "grade": "moderate"
+        },
+        "E16": {
+          "authors": "González-Ravé JM, González-Mohino F, Rodrigo-Carranza V, Pyne DB",
+          "year": 2022,
+          "title": "Reverse Periodization for Improving Sports Performance: A Systematic Review",
+          "venue": "Sports Med Open",
+          "doi": "10.1186/s40798-022-00445-8",
+          "url": "https://doi.org/10.1186/s40798-022-00445-8",
+          "supports": "putting intensity before volume is no better than traditional or block periodization (11 studies, 200 athletes, only two RCTs).",
+          "grade": "limited"
+        },
+        "E17": {
+          "authors": "Galán-Rioja MÁ, Gonzalez-Ravé JM, González-Mohíno F, Seiler S",
+          "year": 2023,
+          "title": "Training Periodization, Intensity Distribution, and Volume in Trained Cyclists: A Systematic Review",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2022-0302",
+          "url": "https://doi.org/10.1123/ijspp.2022-0302",
+          "supports": "no periodization model is favoured over 8–12 weeks in trained road cyclists; traditional periodization used pyramidal weeks at 7.5–10.8 h a week (7 studies).",
+          "grade": "limited"
+        },
+        "E18": {
+          "authors": "Filipas L, Bonato M, Gallo G, Codella R",
+          "year": 2022,
+          "title": "Effects of 16 weeks of pyramidal and polarized training intensity distributions in well-trained endurance runners",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.14101",
+          "url": "https://doi.org/10.1111/sms.14101",
+          "supports": "eight weeks pyramidal then eight polarized beat either alone or the reverse at equal load (60 runners); other sport.",
+          "grade": "limited"
+        },
+        "E19": {
+          "authors": "Neal CM, Hunter AM, Brennan L et al.",
+          "year": 2013,
+          "title": "Six weeks of a polarized training-intensity distribution leads to greater physiological and performance adaptations than a threshold model in trained cyclists",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/japplphysiol.00652.2012",
+          "url": "https://doi.org/10.1152/japplphysiol.00652.2012",
+          "supports": "80/0/20 at 6.4 h a week beat 57/43/0 at 7.5 h for peak power, lactate threshold and high-intensity capacity (12 cyclists, crossover).",
+          "grade": "limited"
+        },
+        "E20": {
+          "authors": "Stöggl T, Sperlich B",
+          "year": 2014,
+          "title": "Polarized training has greater impact on key endurance variables than threshold, high intensity, or high volume training",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00033",
+          "url": "https://doi.org/10.3389/fphys.2014.00033",
+          "supports": "over nine weeks polarized gave the largest VO2peak and performance gains; threshold and high-volume training didn't improve them (48 runners, cyclists, triathletes and skiers).",
+          "grade": "limited"
+        },
+        "E21": {
+          "authors": "Rosenblat MA, Perrotta AS, Vicenzino B",
+          "year": 2019,
+          "title": "Polarized vs. Threshold Training Intensity Distribution on Endurance Sport Performance: A Systematic Review and Meta-Analysis of Randomized Controlled Trials",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000002618",
+          "url": "https://doi.org/10.1519/JSC.0000000000002618",
+          "supports": "polarized beat threshold for time-trial performance (ES −0.66; 3 pooled studies, low quality).",
+          "grade": "limited"
+        },
+        "E22": {
+          "authors": "Muñoz I, Seiler S, Bautista J et al.",
+          "year": 2014,
+          "title": "Does polarized training improve performance in recreational runners?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2012-0350",
+          "url": "https://doi.org/10.1123/ijspp.2012-0350",
+          "supports": "77/3/20 improved 10 km more than 46/35/19 over 10 weeks (30 recreational runners); other sport.",
+          "grade": "limited"
+        },
+        "E23": {
+          "authors": "Seiler S, Jøranson K, Olesen BV, Hetlelid KJ",
+          "year": 2013,
+          "title": "Adaptations to aerobic interval training: interactive effects of exercise intensity and total work duration",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/j.1600-0838.2011.01351.x",
+          "url": "https://doi.org/10.1111/j.1600-0838.2011.01351.x",
+          "supports": "in recreational cyclists on about 6 h a week, two interval sessions a week for 7 weeks beat easy riding alone, and 4×8 min (32 min at about 90% HRmax) beat 4×4 and 4×16 (35 cyclists).",
+          "grade": "moderate"
+        },
+        "E24": {
+          "authors": "Rønnestad BR, Hansen J, Vegge G, Tønnessen E, Slettaløkken G",
+          "year": 2015,
+          "title": "Short intervals induce superior training adaptations compared with long intervals in cyclists - an effort-matched approach",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.12165",
+          "url": "https://doi.org/10.1111/sms.12165",
+          "supports": "two sessions a week of 30/15 short intervals raised VO2max 8.7% against 2.6% for effort-matched long intervals over 10 weeks (16 cyclists).",
+          "grade": "limited"
+        },
+        "E25": {
+          "authors": "Rosenblat MA, Perrotta AS, Thomas SG",
+          "year": 2020,
+          "title": "Effect of High-Intensity Interval Training Versus Sprint Interval Training on Time-Trial Performance: A Systematic Review and Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-020-01264-1",
+          "url": "https://doi.org/10.1007/s40279-020-01264-1",
+          "supports": "interval work of 4 minutes or more improved time trials about 2% more than sprint intervals; no VO2max difference (6 studies, active and trained people).",
+          "grade": "limited"
+        },
+        "E26": {
+          "authors": "Creer AR, Ricard MD, Conlee RK, Hoyt GL, Parcell AC",
+          "year": 2004,
+          "title": "Neural, metabolic, and performance adaptations to four weeks of high intensity sprint-interval training in trained cyclists",
+          "venue": "Int J Sports Med",
+          "doi": "10.1055/s-2004-819945",
+          "url": "https://doi.org/10.1055/s-2004-819945",
+          "supports": "two short sprint sessions a week on top of endurance training raised muscle activation and sprint work (17 trained cyclists; the control also improved).",
+          "grade": "limited"
+        },
+        "E27": {
+          "authors": "Hickson RC, Foster C, Pollock ML, Galassi TM, Rich S",
+          "year": 1985,
+          "title": "Reduced training intensities and loss of aerobic power, endurance, and cardiac growth",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1985.58.2.492",
+          "url": "https://doi.org/10.1152/jappl.1985.58.2.492",
+          "supports": "cutting intensity by a third or two-thirds for 15 weeks lost VO2max and endurance despite unchanged frequency and duration (12 untrained subjects).",
+          "grade": "limited"
+        },
+        "E28": {
+          "authors": "Hickson RC, Rosenkoetter MA",
+          "year": 1981,
+          "title": "Reduced training frequencies and maintenance of increased aerobic power",
+          "venue": "MSSE",
+          "doi": "10.1249/00005768-198101000-00011",
+          "url": "https://doi.org/10.1249/00005768-198101000-00011",
+          "supports": "VO2max held for 15 weeks on 2 or 4 days a week instead of 6 when intensity and duration were kept (12 young adults).",
+          "grade": "limited"
+        },
+        "E29": {
+          "authors": "Hickson RC, Kanakis C, Davis JR, Moore AM, Rich S",
+          "year": 1982,
+          "title": "Reduced training duration effects on aerobic power, endurance, and cardiac growth",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1982.53.1.225",
+          "url": "https://doi.org/10.1152/jappl.1982.53.1.225",
+          "supports": "VO2max held with sessions cut by up to two-thirds when intensity and frequency were kept; long endurance dropped at the deepest cut (13 young adults).",
+          "grade": "limited"
+        },
+        "E30": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2000,
+          "title": "Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200030020-00002",
+          "url": "https://doi.org/10.2165/00007256-200030020-00002",
+          "supports": "under 4 weeks off, VO2max and blood volume fall fast in highly trained athletes, more moderately in recently trained people; narrative review.",
+          "grade": "limited"
+        },
+        "E31": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2000,
+          "title": "Detraining: loss of training-induced physiological and performance adaptations. Part II: long term insufficient training stimulus",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200030030-00001",
+          "url": "https://doi.org/10.2165/00007256-200030030-00001",
+          "supports": "past 4 weeks off, athletes' VO2max falls but stays above untrained, recently acquired gains are lost entirely; reduced training keeping intensity limits the loss; narrative review.",
+          "grade": "limited"
+        },
+        "E32": {
+          "authors": "Coyle EF, Martin WH, Sinacore DR et al.",
+          "year": 1984,
+          "title": "Time course of loss of adaptations after stopping prolonged intense endurance training",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1984.57.6.1857",
+          "url": "https://doi.org/10.1152/jappl.1984.57.6.1857",
+          "supports": "VO2max fell 7% in 21 days and settled 16% down after 56, still above sedentary controls at 84 days, with capillaries and oxidative enzymes about 50% above sedentary (7 trained subjects).",
+          "grade": "limited"
+        },
+        "E33": {
+          "authors": "Lepers R, Mater A, Assadi H et al.",
+          "year": 2024,
+          "title": "Effect of 12 weeks of detraining and retraining on the cardiorespiratory fitness in a competitive master athlete: a case study",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2024.1508642",
+          "url": "https://doi.org/10.3389/fphys.2024.1508642",
+          "supports": "12 weeks off cost about 9% of cycling VO2max and 13% of peak power; 12 weeks of progressive retraining restored them (one master triathlete).",
+          "grade": "limited"
+        },
+        "E34": {
+          "authors": "Milanović Z, Sporiš G, Weston M",
+          "year": 2015,
+          "title": "Effectiveness of High-Intensity Interval Training (HIT) and Continuous Endurance Training for VO2max Improvements: A Systematic Review and Meta-Analysis of Controlled Trials",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-015-0365-0",
+          "url": "https://doi.org/10.1007/s40279-015-0365-0",
+          "supports": "both endurance training and HIT raise VO2max a lot in healthy 18–45-year-olds, more at lower baseline fitness; HIT slightly more than continuous training (28 studies, 723 people).",
+          "grade": "moderate"
+        },
+        "E35": {
+          "authors": "Weston M, Taylor KL, Batterham AM, Hopkins WG",
+          "year": 2014,
+          "title": "Effects of low-volume high-intensity interval training (HIT) on fitness in adults: a meta-analysis of controlled and non-controlled trials",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-014-0180-z",
+          "url": "https://doi.org/10.1007/s40279-014-0180-z",
+          "supports": "about 13 sessions of low-volume HIT raised VO2max 10% in sedentary men and 7% in sedentary women, more at lower baseline fitness (32 trials).",
+          "grade": "moderate"
+        },
+        "E36": {
+          "authors": "Rognmo Ø, Moholdt T, Bakken H et al.",
+          "year": 2012,
+          "title": "Cardiovascular risk of high- versus moderate-intensity aerobic exercise in coronary heart disease patients",
+          "venue": "Circulation",
+          "doi": "10.1161/circulationaha.112.123117",
+          "url": "https://doi.org/10.1161/circulationaha.112.123117",
+          "supports": "3 cardiac arrests in 175,820 training hours, both intervals and moderate training low-risk (4846 heart patients); indirect for healthy beginners.",
+          "grade": "limited"
+        },
+        "E37": {
+          "authors": "Garber CE, Blissmer B, Deschenes MR et al.",
+          "year": 2011,
+          "title": "American College of Sports Medicine position stand. Quantity and quality of exercise for developing and maintaining cardiorespiratory, musculoskeletal, and neuromotor fitness in apparently healthy adults",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0b013e318213fefb",
+          "url": "https://doi.org/10.1249/mss.0b013e318213fefb",
+          "supports": "150 min moderate or 75 min vigorous a week; programmes adjusted to habitual activity and fitness.",
+          "grade": "practice"
+        },
+        "E38": {
+          "authors": "Nielsen RØ, Parner ET, Nohr EA et al.",
+          "year": 2014,
+          "title": "Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury",
+          "venue": "JOSPT",
+          "doi": "10.2519/jospt.2014.5164",
+          "url": "https://doi.org/10.2519/jospt.2014.5164",
+          "supports": "novices growing distance over 30% in two weeks had more overuse injuries than under 10% (HR 1.59, CI 0.96–2.66; 874 novice runners); other sport, not significant.",
+          "grade": "limited"
+        },
+        "E39": {
+          "authors": "Buist I, Bredeweg SW, van Mechelen W et al.",
+          "year": 2008,
+          "title": "No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial",
+          "venue": "Am J Sports Med",
+          "doi": "10.1177/0363546507307505",
+          "url": "https://doi.org/10.1177/0363546507307505",
+          "supports": "a 13-week programme on the 10% rule had the same injury rate as a standard 8-week one (532 novice runners); other sport.",
+          "grade": "moderate"
+        },
+        "E40": {
+          "authors": "Montero D, Lundby C",
+          "year": 2017,
+          "title": "Refuting the myth of non-response to exercise training: 'non-responders' do respond to higher dose of training",
+          "venue": "J Physiol",
+          "doi": "10.1113/jp273480",
+          "url": "https://doi.org/10.1113/jp273480",
+          "supports": "with 1–5 one-hour sessions a week for 6 weeks, non-response fell from 69% to 0%, and two extra sessions a week made every non-responder respond (78 healthy adults).",
+          "grade": "moderate"
+        },
+        "E41": {
+          "authors": "Zheng J, Pan T, Jiang Y, Shen Y",
+          "year": 2022,
+          "title": "Effects of Short- and Long-Term Detraining on Maximal Oxygen Uptake in Athletes: A Systematic Review and Meta-Analysis",
+          "venue": "Biomed Res Int",
+          "doi": "10.1155/2022/2130993",
+          "url": "https://doi.org/10.1155/2022/2130993",
+          "supports": "VO2max fell about 3.9% after up to 30 days off and 9.4% after more; 30–90 days and over 90 days didn't differ; partial training cut the loss (21 studies).",
+          "grade": "moderate"
+        },
+        "E42": {
+          "authors": "Coyle EF, Martin WH, Sinacore DR et al.",
+          "year": 1984,
+          "title": "Time course of loss of adaptations after stopping prolonged intense endurance training",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1984.57.6.1857",
+          "url": "https://doi.org/10.1152/jappl.1984.57.6.1857",
+          "supports": "VO2max fell 7% in 21 days and levelled out 16% down after 56, still above sedentary at 84 days (7 trained subjects).",
+          "grade": "limited"
+        },
+        "E43": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2000,
+          "title": "Detraining: loss of training-induced physiological and performance adaptations. Part II: Long term insufficient training stimulus",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200030030-00001",
+          "url": "https://doi.org/10.2165/00007256-200030030-00001",
+          "supports": "past 4 weeks off VO2max falls markedly but stays above untrained in athletes, and recently gained fitness is lost entirely.",
+          "grade": "moderate"
+        }
+      }
+    },
+    "power-zones": {
+      "title": "Power and heart-rate zones",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Coggan A",
+          "year": null,
+          "title": "Power Training Levels",
+          "venue": "TrainingPeaks",
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/articles/power-training-levels/",
+          "supports": "the power zone bounds, partly; levels at <55, 56–75, 76–90, 91–105, 106–120 and >121% of threshold power, no 150% bound given.",
+          "grade": "practice"
+        },
+        "E2": {
+          "authors": "Friel J",
+          "year": null,
+          "title": "Joe Friel's Quick Guide to Setting Zones",
+          "venue": "TrainingPeaks",
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/articles/joe-friel-s-quick-guide-to-setting-zones/",
+          "supports": "the heart-rate bounds; cycling zones at <81, 81–89, 90–93, 94–99 and 100%+ of LTHR (split into 5a–5c).",
+          "grade": "practice"
+        },
+        "E3": {
+          "authors": "Jamnick NA, Pettitt RW, Granata C, Pyne DB, Bishop DJ",
+          "year": 2020,
+          "title": "An Examination and Critique of Current Methods to Determine Exercise Intensity",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-020-01322-8",
+          "url": "https://doi.org/10.1007/s40279-020-01322-8",
+          "supports": "contradicts fixed fractions of maximal anchors; LT1, GET and VT mark moderate–heavy, only CP or CS validly mark heavy–severe.",
+          "grade": "moderate"
+        },
+        "E4": {
+          "authors": "Iannetta D, Inglis EC, Mattu AT et al.",
+          "year": 2020,
+          "title": "A Critical Evaluation of Current Methods for Exercise Prescription in Women and Men",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0000000000002147",
+          "url": "https://doi.org/10.1249/mss.0000000000002147",
+          "supports": "fixed percentages of maximum values conform poorly to each person's domains (100 participants).",
+          "grade": "moderate"
+        },
+        "E5": {
+          "authors": "Meyler S, Bottoms L, Wellsted D, Muniz-Pumares D",
+          "year": 2023,
+          "title": "Variability in exercise tolerance and physiological responses to exercise prescribed relative to physiological thresholds and to maximum oxygen uptake",
+          "venue": "Exp Physiol",
+          "doi": "10.1113/ep090878",
+          "url": "https://doi.org/10.1113/ep090878",
+          "supports": "anchoring to CP and GET made heavy and severe sessions more uniform than %VO2max (n = 10).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Meixner B, Filipas L, Holmberg HC, Sperlich B",
+          "year": 2025,
+          "title": "Zone 2 Intensity: A Critical Comparison of Individual Variability in Different Submaximal Exercise Intensity Boundaries",
+          "venue": "Transl Sports Med",
+          "doi": "10.1155/tsm2/2008291",
+          "url": "https://doi.org/10.1155/tsm2/2008291",
+          "supports": "zone 2 markers vary 6–29% between riders; fixed %HRmax and lactate cut-offs differ widely, VT1 and FatMax agree (50 cyclists).",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Galán-Rioja MÁ, González-Mohíno F, Poole DC, González-Ravé JM",
+          "year": 2020,
+          "title": "Relative Proximity of Critical Power and Metabolic/Ventilatory Thresholds: Systematic Review and Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-020-01314-8",
+          "url": "https://doi.org/10.1007/s40279-020-01314-8",
+          "supports": "VT1 sits about 30% below CP and MLSS about 11% below (9 studies, 104 participants).",
+          "grade": "moderate"
+        },
+        "E8": {
+          "authors": "Sitko S, Cirer-Sastre R, Corbi F, López-Laval I",
+          "year": 2022,
+          "title": "Relationship between functional threshold power, ventilatory threshold and respiratory compensation point in road cycling",
+          "venue": "J Sports Med Phys Fitness",
+          "doi": "10.23736/s0022-4707.21.12285-6",
+          "url": "https://doi.org/10.23736/s0022-4707.21.12285-6",
+          "supports": "FTP (95% of 20 min) sits above VT1 and close to RCP on average (46 road cyclists).",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Barranco-Gil D, Gil-Cabrera J, Valenzuela PL et al.",
+          "year": 2020,
+          "title": "Functional Threshold Power: Relationship With Respiratory Compensation Point and Effects of Various Warm-Up Protocols",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2019-0402",
+          "url": "https://doi.org/10.1123/ijspp.2019-0402",
+          "supports": "FTP correlates with RCP (r = .86–.93) but at lower power (15 cyclists).",
+          "grade": "limited"
+        }
+      }
+    },
+    "progression": {
+      "title": "Progression",
+      "lastReviewed": "2026-12-28",
+      "sources": {
+        "E1": {
+          "authors": "Deci EL, Koestner R, Ryan RM",
+          "year": 1999,
+          "title": "A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation",
+          "venue": "Psychol Bull 125(6):627–668",
+          "doi": "10.1037/0033-2909.125.6.627",
+          "url": "https://doi.org/10.1037/0033-2909.125.6.627",
+          "supports": "rewards that inform about competence keep intrinsic motivation, while expected tangible rewards for doing a task undermine it; so XP reports on training done well and unlocks are cosmetic.",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Mazeas A, Duclos M, Pereira B, Chalabaev A",
+          "year": 2022,
+          "title": "Evaluating the Effectiveness of Gamification on Physical Activity: Systematic Review and Meta-analysis of Randomized Controlled Trials",
+          "venue": "J Med Internet Res 24(1):e26779",
+          "doi": "10.2196/26779",
+          "url": "https://doi.org/10.2196/26779",
+          "supports": "gamification gives a small-to-moderate increase in physical activity across 16 RCTs.",
+          "grade": "moderate"
+        },
+        "E3": {
+          "authors": "Patel MS, Small DS, Harrison JD et al.",
+          "year": 2019,
+          "title": "Effectiveness of Behaviorally Designed Gamification Interventions With Social Incentives for Increasing Physical Activity Among Overweight and Obese Adults Across the United States: The STEP UP Randomized Clinical Trial",
+          "venue": "JAMA Intern Med 179(12):1624–1632",
+          "doi": "10.1001/jamainternmed.2019.3505",
+          "url": "https://doi.org/10.1001/jamainternmed.2019.3505",
+          "supports": "points and levels tied to a goal raised activity over 24 weeks, with some decline after.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Meeusen R, Duclos M, Foster C et al.",
+          "year": 2013,
+          "title": "Prevention, diagnosis, and treatment of the overtraining syndrome: joint consensus statement of the ECSS and the ACSM",
+          "venue": "Med Sci Sports Exerc 45(1):186–205",
+          "doi": "10.1249/MSS.0b013e318279a10a",
+          "url": "https://doi.org/10.1249/MSS.0b013e318279a10a",
+          "supports": "overreaching comes from load without enough recovery; planned rest is part of training.",
+          "grade": "practice"
+        },
+        "E5": {
+          "authors": "Kellmann M, Bertollo M, Bosquet L et al.",
+          "year": 2018,
+          "title": "Recovery and Performance in Sport: Consensus Statement",
+          "venue": "IJSPP 13(2):240–245",
+          "doi": "10.1123/ijspp.2017-0759",
+          "url": "https://doi.org/10.1123/ijspp.2017-0759",
+          "supports": "recovery is planned alongside load; rest days count as training.",
+          "grade": "practice"
+        }
+      }
+    },
+    "readiness": {
+      "title": "Readiness",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F",
+          "year": 2025,
+          "title": "Statistical flaws of the fitness-fatigue sports performance prediction model",
+          "venue": "Sci Rep",
+          "doi": "10.1038/s41598-025-88153-7",
+          "url": "https://doi.org/10.1038/s41598-025-88153-7",
+          "supports": "contradicts form as a predictor; the fatigue term added no out-of-sample prediction in two datasets.",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Hellard P et al.",
+          "year": 2006,
+          "title": "Assessing the limitations of the Banister model in monitoring training",
+          "venue": "J Sports Sci",
+          "doi": "10.1080/02640410500244697",
+          "url": "https://doi.org/10.1080/02640410500244697",
+          "supports": "partly contradicts form as a predictor; good fit but ill-conditioned with wide parameter intervals (9 elite swimmers).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Gabbett TJ",
+          "year": 2016,
+          "title": "The training–injury prevention paradox: should athletes be training smarter and harder?",
+          "venue": "Br J Sports Med 50:273–280",
+          "doi": "10.1136/bjsports-2015-095788",
+          "url": "https://doi.org/10.1136/bjsports-2015-095788",
+          "supports": "origin of the 0.8–1.3 / ≥1.5 ratio figures, for injury in elite team sports, not cycling performance.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Maupin D, Schram B, Canetti E, Orr R",
+          "year": 2020,
+          "title": "The Relationship Between Acute:Chronic Workload Ratios and Injury Risk in Sports: A Systematic Review",
+          "venue": "Open Access J Sports Med",
+          "doi": "10.2147/OAJSM.S231405",
+          "url": "https://doi.org/10.2147/OAJSM.S231405",
+          "supports": "a heterogeneous, moderate-quality trend for lowest injury risk at 0.8–1.3, team sports.",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ",
+          "year": 2020,
+          "title": "Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2019-0864",
+          "url": "https://doi.org/10.1123/ijspp.2019-0864",
+          "supports": "contradicts using the ratio in load management at all.",
+          "grade": "moderate"
+        },
+        "E6": {
+          "authors": "Impellizzeri FM, Woodcock S, Coutts AJ, Fanchini M, McCall A, Vigotsky AD",
+          "year": 2021,
+          "title": "What Role Do Chronic Workloads Play in the Acute to Chronic Workload Ratio? Time to Dismiss ACWR and Its Underlying Theory",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-020-01378-6",
+          "url": "https://doi.org/10.1007/s40279-020-01378-6",
+          "supports": "contradicts the spike penalty; fixed or random chronic loads reproduce the effect and the ratio predicts no better than chance.",
+          "grade": "moderate"
+        },
+        "E7": {
+          "authors": "Saw AE, Main LC, Gastin PB",
+          "year": 2016,
+          "title": "Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review",
+          "venue": "Br J Sports Med 50:281–291",
+          "doi": "10.1136/bjsports-2015-094758",
+          "url": "https://doi.org/10.1136/bjsports-2015-094758",
+          "supports": "subjective wellness tracks load better than objective markers; resting HR largely unresponsive.",
+          "grade": "moderate"
+        },
+        "E8": {
+          "authors": "Nuuttila OP, Uusitalo A, Kokkonen VP, Weerarathna N, Kyröläinen H",
+          "year": 2024,
+          "title": "Monitoring fatigue state with heart rate-based and subjective methods during intensified training in recreational runners",
+          "venue": "Eur J Sport Sci",
+          "doi": "10.1002/ejsc.12115",
+          "url": "https://doi.org/10.1002/ejsc.12115",
+          "supports": "self-rated readiness and nocturnal HR separated overreached recreational athletes from those who adapted.",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Düking P et al.",
+          "year": 2021,
+          "title": "Monitoring and adapting endurance training on the basis of heart rate variability monitored by wearable technologies: a systematic review with meta-analysis",
+          "venue": "J Sci Med Sport",
+          "doi": "10.1016/j.jsams.2021.04.012",
+          "url": "https://doi.org/10.1016/j.jsams.2021.04.012",
+          "supports": "HRV-guided training gives a small, non-significant performance benefit and fewer non-responders.",
+          "grade": "moderate"
+        },
+        "E10": {
+          "authors": "Bosquet L, Merkari S, Arvisais D, Aubert AE",
+          "year": 2008,
+          "title": "Is heart rate a convenient tool to monitor over-reaching? A systematic review of the literature",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsm.2007.042200",
+          "url": "https://doi.org/10.1136/bjsm.2007.042200",
+          "supports": "resting HR changes after overload sit within day-to-day noise.",
+          "grade": "moderate"
+        },
+        "E11": {
+          "authors": "Buchheit M",
+          "year": 2014,
+          "title": "Monitoring training status with HR measures: do all roads lead to Rome?",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00073",
+          "url": "https://doi.org/10.3389/fphys.2014.00073",
+          "supports": "near-daily HRV against the rider's own rolling baseline, alongside logs and questionnaires.",
+          "grade": "practice"
+        },
+        "E12": {
+          "authors": "Meeusen R et al.",
+          "year": 2013,
+          "title": "Prevention, diagnosis, and treatment of the overtraining syndrome: ECSS/ACSM joint consensus",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0b013e318279a10a",
+          "url": "https://doi.org/10.1249/MSS.0b013e318279a10a",
+          "supports": "overload needs recovery; no single marker detects overtraining.",
+          "grade": "practice"
+        },
+        "E13": {
+          "authors": "Plews DJ, Laursen PB, Le Meur Y, Hausswirth C, Kilding AE, Buchheit M",
+          "year": 2014,
+          "title": "Monitoring training with heart rate-variability: how much compliance is needed for valid assessment?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2013-0455",
+          "url": "https://doi.org/10.1123/ijspp.2013-0455",
+          "supports": "at least 3 readings a week give a valid weekly mean; trained triathletes.",
+          "grade": "moderate"
+        },
+        "E14": {
+          "authors": "Vesterinen V et al.",
+          "year": 2016,
+          "title": "Individual Endurance Training Prescription with Heart Rate Variability",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0000000000000910",
+          "url": "https://doi.org/10.1249/mss.0000000000000910",
+          "supports": "the 7-day rolling mean against mean ± 0.5 SD of a separate 4-week baseline, easing when it leaves the band on either side; the 0.5 SD width is not validated; 40 recreational runners.",
+          "grade": "moderate"
+        },
+        "E15": {
+          "authors": "Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M",
+          "year": 2019,
+          "title": "Training Prescription Guided by Heart-Rate Variability in Cycling",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2018-0122",
+          "url": "https://doi.org/10.1123/ijspp.2018-0122",
+          "supports": "a 4-week baseline then HRV-guided training in well-trained cyclists; gains within the group, no significant difference between groups (n=17).",
+          "grade": "moderate"
+        },
+        "E16": {
+          "authors": "Plews DJ, Laursen PB, Kilding AE, Buchheit M",
+          "year": 2012,
+          "title": "Heart rate variability in elite triathletes, is variation in variability the key to effective training? A case comparison",
+          "venue": "Eur J Appl Physiol",
+          "doi": "10.1007/s00421-012-2354-4",
+          "url": "https://doi.org/10.1007/s00421-012-2354-4",
+          "supports": "the 7-day lnRMSSD fell towards overreaching and its CV fell rather than rose; n=2 elite.",
+          "grade": "limited"
+        },
+        "E17": {
+          "authors": "Nuuttila OP, Seipäjärvi S, Kyröläinen H, Nummela A",
+          "year": 2022,
+          "title": "Reliability and Sensitivity of Nocturnal Heart Rate and Heart-Rate Variability in Monitoring Individual Responses to Training Load",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2022-0145",
+          "url": "https://doi.org/10.1123/ijspp.2022-0145",
+          "supports": "overnight HR and lnRMSSD are reliable night to night and respond to a hard effort; recreational runners.",
+          "grade": "moderate"
+        },
+        "E18": {
+          "authors": "Nuuttila OP, Kyröläinen H, Kokkonen VP, Uusitalo A",
+          "year": 2024,
+          "title": "Morning versus Nocturnal Heart Rate and Heart Rate Variability Responses to Intensified Training in Recreational Runners",
+          "venue": "Sports Med Open",
+          "doi": "10.1186/s40798-024-00779-5",
+          "url": "https://doi.org/10.1186/s40798-024-00779-5",
+          "supports": "morning and overnight values correlate but respond differently to overload; overnight values tracked the training response (n=24).",
+          "grade": "moderate"
+        },
+        "E19": {
+          "authors": "Le Meur Y et al.",
+          "year": 2013,
+          "title": "Evidence of parasympathetic hyperactivity in functionally overreached athletes",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0b013e3182980125",
+          "url": "https://doi.org/10.1249/mss.0b013e3182980125",
+          "supports": "in functional overreaching resting HR fell and weekly lnRMSSD rose; triathletes.",
+          "grade": "moderate"
+        },
+        "E20": {
+          "authors": "Bellenger CR et al.",
+          "year": 2016,
+          "title": "Monitoring Athletic Training Status Through Autonomic Heart Rate Regulation: A Systematic Review and Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-016-0484-2",
+          "url": "https://doi.org/10.1007/s40279-016-0484-2",
+          "supports": "resting rMSSD rises with positive adaptation and is largely unaffected by overreaching, so a change is ambiguous.",
+          "grade": "strong"
+        },
+        "E21": {
+          "authors": "Munoz ML et al.",
+          "year": 2015,
+          "title": "Validity of (Ultra-)Short Recordings for Heart Rate Variability Measurements",
+          "venue": "PLoS One",
+          "doi": "10.1371/journal.pone.0138921",
+          "url": "https://doi.org/10.1371/journal.pone.0138921",
+          "supports": "in short recordings rMSSD is more robust than SDNN, which carries more bias (n=3,387).",
+          "grade": "strong"
+        },
+        "E22": {
+          "authors": "O'Grady B et al.",
+          "year": 2024,
+          "title": "The Validity of Apple Watch Series 9 and Ultra 2 for Serial Measurements of Heart Rate Variability and Resting Heart Rate",
+          "venue": "Sensors",
+          "doi": "10.3390/s24196220",
+          "url": "https://doi.org/10.3390/s24196220",
+          "supports": "Apple Watch HRV reads low with about 29% error and isn't equivalent to a chest strap; its resting HR is accurate (n=39).",
+          "grade": "limited"
+        },
+        "E23": {
+          "authors": "Cao R et al.",
+          "year": 2022,
+          "title": "Accuracy Assessment of Oura Ring Nocturnal Heart Rate and Heart Rate Variability in Comparison With Electrocardiography",
+          "venue": "JMIR",
+          "doi": "10.2196/27487",
+          "url": "https://doi.org/10.2196/27487",
+          "supports": "Oura's overnight HR and rMSSD are accurate; SDNN only as a whole-night average (n=35).",
+          "grade": "limited"
+        },
+        "E24": {
+          "authors": "Miller DJ, Sargent C, Roach GD",
+          "year": 2022,
+          "title": "A Validation of Six Wearable Devices for Estimating Sleep, Heart Rate and Heart Rate Variability in Healthy Adults",
+          "venue": "Sensors",
+          "doi": "10.3390/s22166317",
+          "url": "https://doi.org/10.3390/s22166317",
+          "supports": "six wearables are valid for sleep duration; stage agreement is poor (Apple Watch κ 0.20) (n=53).",
+          "grade": "moderate"
+        },
+        "E25": {
+          "authors": "Chinoy ED et al.",
+          "year": 2021,
+          "title": "Performance of seven consumer sleep-tracking devices compared with polysomnography",
+          "venue": "Sleep",
+          "doi": "10.1093/sleep/zsaa291",
+          "url": "https://doi.org/10.1093/sleep/zsaa291",
+          "supports": "good at detecting sleep, poor at wake and inconsistent on stages (n=34).",
+          "grade": "moderate"
+        },
+        "E26": {
+          "authors": "Craven J et al.",
+          "year": 2022,
+          "title": "Effects of Acute Sleep Loss on Physical Performance: A Systematic and Meta-Analytical Review",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-022-01706-y",
+          "url": "https://doi.org/10.1007/s40279-022-01706-y",
+          "supports": "6 h of sleep or less lowers next-day performance by about 7.6%, endurance included; 69 studies, mostly men.",
+          "grade": "strong"
+        },
+        "E27": {
+          "authors": "Walsh NP et al.",
+          "year": 2021,
+          "title": "Sleep and the athlete: narrative review and 2021 expert consensus recommendations",
+          "venue": "BJSM",
+          "doi": "10.1136/bjsports-2020-102025",
+          "url": "https://doi.org/10.1136/bjsports-2020-102025",
+          "supports": "short sleep is under 7 h; an individual approach rather than a fixed target.",
+          "grade": "practice"
+        },
+        "E28": {
+          "authors": "Kiviniemi AM, Hautala AJ, Kinnunen H, Tulppo MP",
+          "year": 2007,
+          "title": "Endurance training guided individually by daily heart rate variability measurements",
+          "venue": "Eur J Appl Physiol",
+          "doi": "10.1007/s00421-007-0552-2",
+          "url": "https://doi.org/10.1007/s00421-007-0552-2",
+          "supports": "HRV-guided training against a 10-day mean − 1 SD in moderately fit men (n=26).",
+          "grade": "moderate"
+        },
+        "E29": {
+          "authors": "Van Dongen HPA, Maislin G, Mullington JM, Dinges DF",
+          "year": 2003,
+          "title": "The cumulative cost of additional wakefulness: dose-response effects on neurobehavioral functions and sleep physiology from chronic sleep restriction and total sleep deprivation",
+          "venue": "Sleep 26(2):117–126",
+          "doi": "10.1093/sleep/26.2.117",
+          "url": "https://doi.org/10.1093/sleep/26.2.117",
+          "supports": "6 h a night for 14 nights built cumulative deficits comparable to one to two nights without sleep, while subjects rated themselves only slightly sleepy (n=48); cognitive, not exercise, outcomes.",
+          "grade": "moderate"
+        },
+        "E30": {
+          "authors": "Hooper SL, Mackinnon LT",
+          "year": 1995,
+          "title": "Monitoring overtraining in athletes: recommendations",
+          "venue": "Sports Med 20(5):321–327",
+          "doi": "10.2165/00007256-199520050-00003",
+          "url": "https://doi.org/10.2165/00007256-199520050-00003",
+          "supports": "daily ratings of muscle soreness alongside fatigue, stress and sleep as a simple monitoring tool.",
+          "grade": "practice"
+        }
+      }
+    },
+    "replanning": {
+      "title": "Replanning",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Stanley J, Peake JM, Buchheit M",
+          "year": 2013,
+          "title": "Cardiac parasympathetic reactivation following exercise: implications for training prescription",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-013-0083-4",
+          "url": "https://doi.org/10.1007/s40279-013-0083-4",
+          "supports": "spacing quality sessions a day apart and an easy day after a hard one; autonomic recovery takes up to 24 h after low-intensity, 24–48 h after threshold and ≥ 48 h after high-intensity sessions, faster in fitter athletes; duration matters less than intensity. Indirect: an autonomic marker, not performance.",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2000,
+          "title": "Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200030020-00002",
+          "url": "https://doi.org/10.2165/00007256-200030020-00002",
+          "supports": "dropping a session costs little; short-term (< 4 weeks) losses are marked in highly trained athletes and more moderate in recently trained ones. Indirect: concerns whole breaks, not single sessions.",
+          "grade": "practice"
+        },
+        "E3": {
+          "authors": "Barbieri A et al.",
+          "year": 2024,
+          "title": "Cardiorespiratory and metabolic consequences of detraining in endurance athletes",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2023.1334766",
+          "url": "https://doi.org/10.3389/fphys.2023.1334766",
+          "supports": "measurable VO2max and endurance losses appear after about 10 days to 2 weeks of full cessation, not after a missed day; 41 studies, mostly male, heterogeneous.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Nuuttila OP, Nummela A, Korhonen E, Häkkinen K, Kyröläinen H",
+          "year": 2022,
+          "title": "Individualized Endurance Training Based on Recovery and Training Status in Recreational Runners",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0000000000002968",
+          "url": "https://doi.org/10.1249/mss.0000000000002968",
+          "supports": "the tired rule; adjusting load twice a week from HRV and perceived recovery improved 10-km time more than a predefined plan (−6.2% vs −2.9%) with fewer low responders (30 recreational runners). The group also raised load when recovered.",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Javaloyes A, Sarabia JM, Lamberts RP, Moya-Ramon M",
+          "year": 2019,
+          "title": "Training Prescription Guided by Heart-Rate Variability in Cycling",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2018-0122",
+          "url": "https://doi.org/10.1123/ijspp.2018-0122",
+          "supports": "the tired rule; HRV-guided cyclists improved 40-min time trial and peak power, the fixed-plan group didn't, with no significant between-group difference (17 well-trained cyclists).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "TrainingPeaks",
+          "year": null,
+          "title": "Athlete user guide, workout compliance",
+          "venue": null,
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/trainingpeaks-athlete-user-guide/",
+          "supports": "the overdone and cut-short cut-offs; green within ±20% of planned TSS, yellow 50–79% or 121–150%, orange more than 50% over or under.",
+          "grade": "practice"
+        },
+        "E7": {
+          "authors": "Spiering BA, Mujika I, Sharp MA, Foulis SA",
+          "year": 2021,
+          "title": "Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000003964",
+          "url": "https://doi.org/10.1519/JSC.0000000000003964",
+          "supports": "endurance held for up to 15 weeks on two sessions a week or a third to two thirds less volume as long as intensity was kept.",
+          "grade": "moderate"
+        },
+        "E8": {
+          "authors": "Hickson RC et al.",
+          "year": 1985,
+          "title": "Reduced training intensities and loss of aerobic power, endurance, and cardiac growth",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1985.58.2.492",
+          "url": "https://doi.org/10.1152/jappl.1985.58.2.492",
+          "supports": "cutting intensity by a third or two thirds for 15 weeks lowered VO2max and endurance (12 subjects); intensity is what has to be kept.",
+          "grade": "moderate"
+        },
+        "E9": {
+          "authors": "Schwellnus M, Adami PE, Bougault V et al.",
+          "year": 2022,
+          "title": "International Olympic Committee (IOC) consensus statement on acute respiratory illness in athletes part 1: acute respiratory infections",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsports-2022-105759",
+          "url": "https://doi.org/10.1136/bjsports-2022-105759",
+          "supports": "return after respiratory illness is symptom-gated, starting with a 10–20-minute session at 60–70% of normal intensity and progressing once the response is normal; symptoms last about 7 days and only about 20% of illnesses cost more than a day of training; no rule ties the ramp to days missed.",
+          "grade": "moderate"
+        },
+        "E10": {
+          "authors": "Coyle EF, Martin WH, Sinacore DR et al.",
+          "year": 1984,
+          "title": "Time course of loss of adaptations after stopping prolonged intense endurance training",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/jappl.1984.57.6.1857",
+          "url": "https://doi.org/10.1152/jappl.1984.57.6.1857",
+          "supports": "VO2max fell 7% in the first 21 days without training (7 trained subjects).",
+          "grade": "limited"
+        }
+      }
+    },
+    "rider-profile": {
+      "title": "Rider profile",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Coggan AR (2008, updated)",
+          "year": null,
+          "title": "Creating Your Power Profile",
+          "venue": "TrainingPeaks; also Allen H, Coggan AR, Training and Racing with a Power Meter",
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/articles/power-profiling/",
+          "supports": "the four durations as proxies for neuromuscular, anaerobic, VO2max and threshold power. The W/kg table runs from untrained to world champion in evenly spaced rows, anchored on world champions and untrained people, for young adults with no age adjustment. Rider types are read from the profile's shape.",
+          "grade": "practice"
+        },
+        "E2": {
+          "authors": "Pinot J, Grappe F",
+          "year": 2011,
+          "title": "The record power profile to assess performance in elite cyclists",
+          "venue": "Int J Sports Med",
+          "doi": "10.1055/s-0031-1279773",
+          "url": "https://doi.org/10.1055/s-0031-1279773",
+          "supports": "in 17 professional and elite riders, record power differs by specialty. Sprinters lead at the shortest durations, climbers in the middle range, and climbers and flat specialists beat sprinters at the longest.",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Quod MJ, Martin DT, Martin JC, Laursen PB",
+          "year": 2010,
+          "title": "The power profile predicts road cycling MMP",
+          "venue": "Int J Sports Med",
+          "doi": "10.1055/s-0030-1247528",
+          "url": "https://doi.org/10.1055/s-0030-1247528",
+          "supports": "in 10 trained men, laboratory power-profile values matched race maximal mean power for 60–600 s, so field bests can stand in over 1–10 minutes.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Leo P, Spragg J, Podlogar T, Lawley JS, Mujika I",
+          "year": 2022,
+          "title": "Power profiling and the power-duration relationship in cycling: a narrative review",
+          "venue": "Eur J Appl Physiol",
+          "doi": "10.1007/s00421-021-04833-y",
+          "url": "https://doi.org/10.1007/s00421-021-04833-y",
+          "supports": "race-derived bests are often not maximal and show what a rider did, not what they can do. 95% of 20-minute power overestimates 60-minute power. W/kg bins are common but drag matters.",
+          "grade": "moderate"
+        },
+        "E5": {
+          "authors": "Valenzuela PL, Muriel X, van Erp T et al.",
+          "year": 2022,
+          "title": "The Record Power Profile of Male Professional Cyclists: Normative Values Obtained From a Large Database",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2021-0263",
+          "url": "https://doi.org/10.1123/ijspp.2021-0263",
+          "supports": "in 144 professionals, sprinters had the highest relative and absolute power at 5–30 s, and GC riders the highest relative power from 1 to 240 minutes.",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Padilla S, Mujika I, Cuesta G, Goiriena JJ",
+          "year": 1999,
+          "title": "Level ground and uphill cycling ability in professional road cycling",
+          "venue": "Med Sci Sports Exerc",
+          "doi": "10.1097/00005768-199906000-00017",
+          "url": "https://doi.org/10.1097/00005768-199906000-00017",
+          "supports": "in 24 professionals, flat specialists had the highest absolute maximal power, and climbers the highest W/kg (6.47). Mass exponents of 0.32 and 1 best describe level and uphill ability.",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Mujika I, Padilla S",
+          "year": 2001,
+          "title": "Physiological and performance characteristics of male professional road cyclists",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200131070-00003",
+          "url": "https://doi.org/10.2165/00007256-200131070-00003",
+          "supports": "specialties follow body size. Power per kg^0.32 predicts level-ground ability and power per kg predicts uphill ability.",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Menaspà P, Rampinini E, Bosio A et al.",
+          "year": 2012,
+          "title": "Physiological and anthropometric characteristics of junior cyclists of different specialties and performance levels",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/j.1600-0838.2010.01168.x",
+          "url": "https://doi.org/10.1111/j.1600-0838.2010.01168.x",
+          "supports": "in 132 juniors, flat riders and sprinters were bigger and climbers had higher relative VO2max, so types hold below elite level too.",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Wahoo SYSTM",
+          "year": null,
+          "title": "Four-Dimensional Power (4DP) and rider types",
+          "venue": null,
+          "doi": null,
+          "url": "https://eu.wahoofitness.com/blog/wahoo-athlete-profile-why-4dp-is-the-best-cycling-training-power-methodology/",
+          "supports": "the four dimensions (neuromuscular, anaerobic capacity, maximal aerobic power, FTP), rider types from them, and training aimed at limiters. The classification rules aren't published.",
+          "grade": "practice"
+        },
+        "E10": {
+          "authors": "Pallarés JG, Hernández-Belmonte A, Valenzuela PL et al.",
+          "year": 2022,
+          "title": "Field-Derived Maximal Power Output in Cycling: An Accurate Indicator of Maximal Performance Capacity?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2022-0208",
+          "url": "https://doi.org/10.1123/ijspp.2022-0208",
+          "supports": "in 27 professionals, field bests from 60 days of training alone missed time-trial values by over 5%. With racing included, 5- and 20-minute bests matched but 1-minute bests didn't.",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "van Erp T, Sanders D, Lamberts RP",
+          "year": 2021,
+          "title": "Maintaining power output with accumulating levels of work done is a key determinant for success in professional cycling",
+          "venue": "Med Sci Sports Exerc",
+          "doi": "10.1249/MSS.0000000000002656",
+          "url": "https://doi.org/10.1249/MSS.0000000000002656",
+          "supports": "climbers' and sprinters' specialties show in 20/5-minute and 10 s/1-minute power. A fresh profile misses durability.",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Muriel X, Hernández-Belmonte A, Mateo-March M et al.",
+          "year": 2023,
+          "title": "Is the Record Power Profile Repeatable?",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000004419",
+          "url": "https://doi.org/10.1519/JSC.0000000000004419",
+          "supports": "in 12 professionals, the profile's error at 30 s to 5 min was 4–13% in preparation and 3–7% near competition.",
+          "grade": "limited"
+        },
+        "E13": {
+          "authors": "ICRP",
+          "year": 2002,
+          "title": "Basic anatomical and physiological data for use in radiological protection: reference values. ICRP Publication 89",
+          "venue": "Ann ICRP 32(3–4)",
+          "doi": null,
+          "url": "https://www.icrp.org/publication.asp?id=ICRP%20Publication%2089",
+          "supports": "the reference adult's body mass, 73 kg for men and 60 kg for women (Table 2.9), from Western European and North American data; used only as where the W/kg and W·kg^-0.32 scalings cross.",
+          "grade": "practice"
+        }
+      }
+    },
+    "strength-load": {
+      "title": "Strength load",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Foster C et al.",
+          "year": 2001,
+          "title": "A new approach to monitoring exercise training",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2",
+          "url": "https://doi.org/10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2",
+          "supports": "session RPE × minutes tracks an HR-based load consistently in steady and interval cycling, on a higher absolute scale.",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Day ML, McGuigan MR, Brice G, Foster C",
+          "year": 2004,
+          "title": "Monitoring exercise intensity during resistance training using the session RPE scale",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/r-13113.1",
+          "url": "https://doi.org/10.1519/r-13113.1",
+          "supports": "session RPE is reliable for lifting (ICC 0.88) and higher for fewer reps at 90% 1RM than more reps at 50–70% (19 adults).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Sweet TW, Foster C, McGuigan MR, Brice G",
+          "year": 2004,
+          "title": "Quantitation of resistance training using the session rating of perceived exertion method",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/14153.1",
+          "url": "https://doi.org/10.1519/14153.1",
+          "supports": "session RPE rises with %1RM despite less work and is comparable to cycling, but runs below the RPE given after each set (20 adults).",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Llanos-Lagos C, Ramirez-Campillo R, Sáez de Villarreal E",
+          "year": 2026,
+          "title": "Heavy strength training effects on physiological determinants of endurance cyclist performance: a systematic review with meta-analysis",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-025-05883-2",
+          "url": "https://doi.org/10.1007/s00421-025-05883-2",
+          "supports": "heavy strength (≥ 80% 1RM) improves cycling efficiency, anaerobic power and performance, not VO2max (17 studies, 262 cyclists, low certainty).",
+          "grade": "moderate"
+        },
+        "E5": {
+          "authors": "Vikmoen O et al.",
+          "year": 2016,
+          "title": "Strength training improves cycling performance, fractional utilization of VO2max and cycling economy in female cyclists",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.12468",
+          "url": "https://doi.org/10.1111/sms.12468",
+          "supports": "11 weeks of added heavy strength raised 40-min power and economy (19 well-trained women).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Sunde A et al.",
+          "year": 2010,
+          "title": "Maximal strength training improves cycling economy in competitive cyclists",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0b013e3181aeb16a",
+          "url": "https://doi.org/10.1519/jsc.0b013e3181aeb16a",
+          "supports": "8 weeks of 4 × 4RM half-squats improved economy 4.8% and time to exhaustion 17% (13 competitive cyclists).",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Devantier-Thomas B, Deakin GB, Crowther F, Schumann M, Doma K",
+          "year": 2024,
+          "title": "The repeated bout effect of traditional resistance training on cycling efficiency and performance",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-024-05422-5",
+          "url": "https://doi.org/10.1007/s00421-024-05422-5",
+          "supports": "24–48 h after 6RM lifting, submaximal cycling felt harder and jumps were lower, while time-trial performance held (10 resistance-untrained cyclists).",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Haddad M, Stylianides G, Djaoui L, Dellal A, Chamari K",
+          "year": 2017,
+          "title": "Session-RPE Method for Training Load Monitoring: Validity, Ecological Usefulness, and Influencing Factors",
+          "venue": "Front Neurosci",
+          "doi": "10.3389/fnins.2017.00612",
+          "url": "https://doi.org/10.3389/fnins.2017.00612",
+          "supports": "session load is RPE × minutes, rated once after the session; valid across sports.",
+          "grade": "moderate"
+        }
+      }
+    },
+    "training-load": {
+      "title": "Training load",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Sanders D, Abt G, Hesselink MKC, Myers T, Akubat I",
+          "year": 2017,
+          "title": "Methods of Monitoring Training Load and Their Relationships to Changes in Fitness and Performance in Competitive Road Cyclists",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2016-0454",
+          "url": "https://doi.org/10.1123/ijspp.2016-0454",
+          "supports": "TSS related to threshold-power gains about as well as iTRIMP; individualised TRIMPs did better for time-trial gains (15 well-trained cyclists).",
+          "grade": "limited"
+        },
+        "E2": {
+          "authors": "van Erp T, Foster C, de Koning JJ",
+          "year": 2019,
+          "title": "Relationship Between Various Training-Load Measures in Elite Cyclists During Training, Road Races, and Time Trials",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2017-0722",
+          "url": "https://doi.org/10.1123/ijspp.2017-0722",
+          "supports": "TSS correlates almost perfectly with HR and RPE loads but on a different slope, and less well in races (21 pros, 11,655 sessions).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Vermeire KM, Van de Casteele F, Gosseries M, Bourgois JG, Ghijs M, Boone J",
+          "year": 2021,
+          "title": "The Influence of Different Training Load Quantification Methods on the Fitness-Fatigue Model",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2020-0662",
+          "url": "https://doi.org/10.1123/ijspp.2020-0662",
+          "supports": "load methods fit equally well but evolve differently and aren't interchangeable.",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Vermeire K, Ghijs M, Bourgois JG, Boone J",
+          "year": 2022,
+          "title": "The Fitness-Fatigue Model: What's in the Numbers?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2021-0494",
+          "url": "https://doi.org/10.1123/ijspp.2021-0494",
+          "supports": "fitted parameters depend on start values, method and load input; avoid general constants.",
+          "grade": "practice"
+        },
+        "E5": {
+          "authors": "Hellard P et al.",
+          "year": 2006,
+          "title": "Assessing the limitations of the Banister model in monitoring training",
+          "venue": "J Sports Sci",
+          "doi": "10.1080/02640410500244697",
+          "url": "https://doi.org/10.1080/02640410500244697",
+          "supports": "good fit but very wide time-constant intervals (fitness about 38 d, 17–59; fatigue about 19 d, 6–32) in 9 elite swimmers.",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Marchal A, Benazieb O, Weldegebriel Y, Méline T, Imbach F",
+          "year": 2025,
+          "title": "Statistical flaws of the fitness-fatigue sports performance prediction model",
+          "venue": "Sci Rep",
+          "doi": "10.1038/s41598-025-88153-7",
+          "url": "https://doi.org/10.1038/s41598-025-88153-7",
+          "supports": "ill-conditioned model; the fatigue term adds no out-of-sample prediction, so form isn't a day-level predictor.",
+          "grade": "moderate"
+        },
+        "E7": {
+          "authors": "Gallo G et al.",
+          "year": 2023,
+          "title": "Relationships between training dose and record power outputs in professional road cyclists",
+          "venue": "Biol Sport",
+          "doi": "10.5114/biolsport.2023.114284",
+          "url": "https://doi.org/10.5114/biolsport.2023.114284",
+          "supports": "TSS only weakly related to monthly record powers (46 WorldTour riders).",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Meixner B, Filipas L, Holmberg HC, Sperlich B",
+          "year": 2025,
+          "title": "Zone 2 Intensity: individual variability in submaximal intensity boundaries",
+          "venue": "Transl Sports Med",
+          "doi": "10.1155/tsm2/2008291",
+          "url": "https://doi.org/10.1155/tsm2/2008291",
+          "supports": "fixed %HRmax markers miss measured thresholds widely (50 cyclists; zone 2, not LTHR).",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Lucía A, Hoyos J, Pérez M, Chicharro JL",
+          "year": 2000,
+          "title": "Heart rate and performance parameters in elite cyclists",
+          "venue": "MSSE",
+          "doi": "10.1097/00005768-200010000-00018",
+          "url": "https://doi.org/10.1097/00005768-200010000-00018",
+          "supports": "heart rate at the thresholds stays stable across a season (13 pros).",
+          "grade": "limited"
+        },
+        "E10": {
+          "authors": "Woods AL et al.",
+          "year": 2018,
+          "title": "The effects of intensified training on resting metabolic rate, body composition and performance in trained cyclists",
+          "venue": "PLoS One",
+          "doi": "10.1371/journal.pone.0191644",
+          "url": "https://doi.org/10.1371/journal.pone.0191644",
+          "supports": "weekly load at 120–150% of baseline caused overreaching that reversed with recovery (13 trained cyclists).",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "Coggan A",
+          "year": 2023,
+          "title": "The Science of the Performance Manager",
+          "venue": "TrainingPeaks",
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/articles/the-science-of-the-performance-manager/",
+          "supports": "TSS and the PMC are Banister's model with 42/7 as nominal defaults; some riders fit 4–5 or 10–12 day fatigue; about ±10 TSB is neutral.",
+          "grade": "practice"
+        },
+        "E12": {
+          "authors": "Friel J",
+          "year": 2026,
+          "title": "Why Ramp Rate Is an Important Training Metric",
+          "venue": "TrainingPeaks",
+          "doi": null,
+          "url": "https://www.trainingpeaks.com/learn/articles/why-ramp-rate-is-an-important-training-metric/",
+          "supports": "5–8 fitness points a week for most athletes, above 10 only briefly, from coaching experience.",
+          "grade": "practice"
+        },
+        "E13": {
+          "authors": "TrainerRoad",
+          "year": 2026,
+          "title": "See 4 Weeks Ahead: Training With TrainerRoad AI's New Training Simulation",
+          "venue": null,
+          "doi": null,
+          "url": "https://www.trainerroad.com/blog/see-4-weeks-ahead-training-with-trainerroad-ais-new-training-simulation/",
+          "supports": "the forecast; a commercial planner re-simulates the next four weeks after every ride, miss or edit, with no accuracy figures.",
+          "grade": "practice"
+        }
+      }
+    },
+    "week-planner": {
+      "title": "Week planner",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Stanley J, Peake JM, Buchheit M",
+          "year": 2013,
+          "title": "Cardiac parasympathetic reactivation following exercise: implications for training prescription",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-013-0083-4",
+          "url": "https://doi.org/10.1007/s40279-013-0083-4",
+          "supports": "cardiac autonomic recovery takes up to 24 h after easy, 24–48 h after threshold and at least 48 h after high-intensity sessions, faster in fitter athletes; a proxy, not all systems recover together.",
+          "grade": "limited"
+        },
+        "E2": {
+          "authors": "Seiler S, Haugen O, Kuffel E",
+          "year": 2007,
+          "title": "Autonomic recovery after exercise in trained athletes: intensity and duration effects",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0b013e318060f17d",
+          "url": "https://doi.org/10.1249/mss.0b013e318060f17d",
+          "supports": "up to 120 min below the first threshold barely disturbs autonomic balance; threshold and interval work delay recovery alike, and much longer in trained than highly trained men (17 runners and trained men).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Maunder E, Seiler S, Mildenhall MJ, Kilding AE, Plews DJ",
+          "year": 2021,
+          "title": "The Importance of 'Durability' in the Physiological Profiling of Endurance Athletes",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01459-0",
+          "url": "https://doi.org/10.1007/s40279-021-01459-0",
+          "supports": "thresholds and efficiency drift during prolonged exercise and durability should be profiled; proposes, but doesn't test, training for it.",
+          "grade": "practice"
+        },
+        "E4": {
+          "authors": "Robineau J, Babault N, Piscione J, Lacome M, Bigard AX",
+          "year": 2016,
+          "title": "Specific Training Effects of Concurrent Aerobic and Strength Exercises Depend on Recovery Duration",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0000000000000798",
+          "url": "https://doi.org/10.1519/jsc.0000000000000798",
+          "supports": "strength straight before aerobic work blunted strength and VO2peak gains; 24 h apart gave the best VO2peak gain (58 amateur rugby players).",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Eddens L, van Someren K, Howatson G",
+          "year": 2018,
+          "title": "The Role of Intra-Session Exercise Sequence in the Interference Effect: A Systematic Review with Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-017-0784-1",
+          "url": "https://doi.org/10.1007/s40279-017-0784-1",
+          "supports": "strength then endurance in one session gave about 7% more lower-body dynamic strength than the reverse, with no effect on VO2max (10 studies, healthy adults).",
+          "grade": "moderate"
+        },
+        "E6": {
+          "authors": "Schumann M, Feuerbacher JF, Sünkeler M et al.",
+          "year": 2022,
+          "title": "Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01587-7",
+          "url": "https://doi.org/10.1007/s40279-021-01587-7",
+          "supports": "adding aerobic training doesn't blunt maximal strength or hypertrophy; explosive strength is blunted, most when both share a session, not when at least 3 hours apart (43 studies).",
+          "grade": "moderate"
+        },
+        "E7": {
+          "authors": "Doma K, Deakin GB, Bentley DJ",
+          "year": 2017,
+          "title": "Implications of Impaired Endurance Performance following Single Bouts of Resistance Training: An Alternate Concurrent Training Perspective",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-017-0758-3",
+          "url": "https://doi.org/10.1007/s40279-017-0758-3",
+          "supports": "a strength session leaves fatigue that can impair endurance sessions for hours to days; narrative review.",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Spragg J, Leo P, Swart J",
+          "year": 2023,
+          "title": "The relationship between training characteristics and durability in professional cyclists across a competitive season",
+          "venue": "Eur J Sport Sci",
+          "doi": "10.1080/17461391.2022.2049886",
+          "url": "https://doi.org/10.1080/17461391.2022.2049886",
+          "supports": "more time below the first threshold, and a shift towards polarized training, went with better 12-minute power after 2000 kJ (30 U23 professionals, observational).",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Matomäki P, Heinonen OJ, Nummela A et al.",
+          "year": 2023,
+          "title": "Durability is improved by both low and high intensity endurance training",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2023.1128111",
+          "url": "https://doi.org/10.3389/fphys.2023.1128111",
+          "supports": "10 weeks of easy (6.8 h a week) or hard (1.6 h a week) cycling improved durability in a 3-hour ride alike (35 sedentary or recreationally active adults).",
+          "grade": "limited"
+        },
+        "E10": {
+          "authors": "Sánchez-Jiménez JL, Salas-Montoro JA, Mateo-March M et al.",
+          "year": 2026,
+          "title": "Is intensity the most important factor in determining the amount of prior work accumulated that affects cyclists' acute durability? A systematic review",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-025-05885-0",
+          "url": "https://doi.org/10.1007/s00421-025-05885-0",
+          "supports": "work above critical power cuts later power 10–20% after less prior work than easy riding does (21 studies); acute fatigue, not training.",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "Almquist NW, Wilhelmsen M, Ellefsen S, Sandbakk Ø, Rønnestad BR",
+          "year": 2021,
+          "title": "Effects of Including Sprints in LIT Sessions during a 14-d Camp on Muscle Biology and Performance Measures in Elite Cyclists",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0000000000002709",
+          "url": "https://doi.org/10.1249/MSS.0000000000002709",
+          "supports": "12×30-s sprints in five long easy rides raised sprint power without worse stress or recovery (18 elite cyclists).",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Almquist NW, Ellefsen S, Sandbakk Ø, Rønnestad BR",
+          "year": 2021,
+          "title": "Effects of including sprints during prolonged cycling on hormonal and muscular responses and recovery in elite cyclists",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.13865",
+          "url": "https://doi.org/10.1111/sms.13865",
+          "supports": "three sets of 3×30-s sprints in a 4-hour easy ride left knee-extension torque fully recovered 24 h later (12 elite cyclists, crossover).",
+          "grade": "limited"
+        },
+        "E13": {
+          "authors": "American College of Sports Medicine",
+          "year": 2009,
+          "title": "Position stand. Progression models in resistance training for healthy adults",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0b013e3181915670",
+          "url": "https://doi.org/10.1249/mss.0b013e3181915670",
+          "supports": "novices (no lifting experience, or none for several years) train at 8–12 RM 2–3 days a week; heavier 1–6 RM loading comes with experience; power training builds on strength training.",
+          "grade": "practice"
+        },
+        "E14": {
+          "authors": "Vetrovsky T, Steffl M, Stastny P, Tufano JJ",
+          "year": 2019,
+          "title": "The Efficacy and Safety of Lower-Limb Plyometric Training in Older Adults: A Systematic Review",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-018-1018-x",
+          "url": "https://doi.org/10.1007/s40279-018-1018-x",
+          "supports": "no study reported more injuries or adverse events from plyometric training; it is feasible and safe in people over 60 (12 studies, 289 people).",
+          "grade": "limited"
+        },
+        "E15": {
+          "authors": "Deng N, Soh KG, Abdullah BB et al.",
+          "year": 2024,
+          "title": "Effects of plyometric training on health-related physical fitness in untrained participants: a systematic review and meta-analysis",
+          "venue": "Sci Rep",
+          "doi": "10.1038/s41598-024-61905-7",
+          "url": "https://doi.org/10.1038/s41598-024-61905-7",
+          "supports": "plyometrics gave small to moderate gains in strength and cardiorespiratory fitness in untrained people (21 studies, 1263 people), with caution over data limits.",
+          "grade": "limited"
+        },
+        "E16": {
+          "authors": "Cipryan L",
+          "year": 2018,
+          "title": "The effect of fitness level on cardiac autonomic regulation, IL-6, total antioxidant capacity, and muscle damage responses to a single bout of high-intensity interval training",
+          "venue": "J Sport Health Sci",
+          "doi": "10.1016/j.jshs.2016.11.001",
+          "url": "https://doi.org/10.1016/j.jshs.2016.11.001",
+          "supports": "the same relative HIIT disturbed HRV most in untrained people and raised muscle-damage markers least in the well-trained (30 people, three fitness levels); data stop at 4 h.",
+          "grade": "limited"
+        },
+        "E17": {
+          "authors": "McKay AKA, Stellingwerff T, Smith ES et al.",
+          "year": 2022,
+          "title": "Defining Training and Performance Caliber: A Participant Classification Framework",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2021-0451",
+          "url": "https://doi.org/10.1123/ijspp.2021-0451",
+          "supports": "tier 1 is recreationally active (activity guidelines met), tier 2 trains about three times a week with intent to compete; no load or TSS cut-off.",
+          "grade": "moderate"
+        },
+        "E18": {
+          "authors": "Almquist NW, Løvlien I, Byrkjedal PT et al.",
+          "year": 2020,
+          "title": "Effects of Including Sprints in One Weekly Low-Intensity Training Session During the Transition Period of Elite Cyclists",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2020.01000",
+          "url": "https://doi.org/10.3389/fphys.2020.01000",
+          "supports": "3×3×30-s sprints in one easy session a week raised 30-s power 8% more than controls and held 20-min power (16 elite cyclists).",
+          "grade": "limited"
+        },
+        "E19": {
+          "authors": "Kristoffersen M, Sandbakk Ø, Rønnestad BR, Gundersen H",
+          "year": 2019,
+          "title": "Comparison of Short-Sprint and Heavy Strength Training on Cycling Performance",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2019.01132",
+          "url": "https://doi.org/10.3389/fphys.2019.01132",
+          "supports": "short sprints added twice a week for 6 weeks raised sprint power and maximal aerobic power in well-trained cyclists (28 riders).",
+          "grade": "limited"
+        }
+      }
+    },
+    "workout-library": {
+      "title": "Workout library",
+      "lastReviewed": "2026-12-24",
+      "sources": {
+        "E1": {
+          "authors": "Rønnestad BR, Hansen J, Vegge G, Tønnessen E, Slettaløkken G",
+          "year": 2015,
+          "title": "Short intervals induce superior training adaptations compared with long intervals in cyclists – an effort-matched approach",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/sms.12165",
+          "url": "https://doi.org/10.1111/sms.12165",
+          "supports": "30/15 short reps over effort-matched long reps for VO2max (+8.7% vs +2.6%) and 30 s, 5 and 40 min power over 10 weeks (16 trained cyclists).",
+          "grade": "moderate"
+        },
+        "E2": {
+          "authors": "Rønnestad BR, Øfsteng SJ, Zambolin F, Raastad T, Hammarström D",
+          "year": 2021,
+          "title": "Superior Physiological Adaptations After a Microcycle of Short Intervals Versus Long Intervals in Cyclists",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2020-0647",
+          "url": "https://doi.org/10.1123/ijspp.2020-0647",
+          "supports": "a week of 5 × 12 × 30/15 beat 6 × 5 min for VO2max and 4 mmol power (17 well-trained cyclists).",
+          "grade": "limited"
+        },
+        "E3": {
+          "authors": "Seiler S, Jøranson K, Olesen BV, Hetlelid KJ",
+          "year": 2013,
+          "title": "Adaptations to aerobic interval training: interactive effects of exercise intensity and total work duration",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/j.1600-0838.2011.01351.x",
+          "url": "https://doi.org/10.1111/j.1600-0838.2011.01351.x",
+          "supports": "shorter reps are ridden harder at maximal tolerable effort, and 4 × 8 min beat 4 × 4 and 4 × 16 min over 7 weeks (35 recreational cyclists).",
+          "grade": "moderate"
+        },
+        "E4": {
+          "authors": "Bossi AH, Mesquida C, Passfield L, Rønnestad BR, Hopker JG",
+          "year": 2020,
+          "title": "Optimizing Interval Training Through Power-Output Variation Within the Work Intervals",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2019-0260",
+          "url": "https://doi.org/10.1123/ijspp.2019-0260",
+          "supports": "reps with varied power spent more time above 90% VO2max than constant reps at the same mean, with no higher RPE (14 cyclists, acute).",
+          "grade": "limited"
+        },
+        "E5": {
+          "authors": "Billat VL et al.",
+          "year": 2000,
+          "title": "Intermittent runs at the velocity associated with maximal oxygen uptake enables subjects to remain at maximal oxygen uptake for a longer time than intense but submaximal runs",
+          "venue": "EJAP",
+          "doi": "10.1007/s004210050029",
+          "url": "https://doi.org/10.1007/s004210050029",
+          "supports": "30/30 at 100/50% of vVO2max holds time at VO2max (8 runners, acute; indirect for cycling).",
+          "grade": "limited"
+        },
+        "E6": {
+          "authors": "Paton CD, Hopkins WG, Cook C",
+          "year": 2009,
+          "title": "Effects of low- vs. high-cadence interval training on cycling performance",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0b013e3181b3f1d3",
+          "url": "https://doi.org/10.1519/jsc.0b013e3181b3f1d3",
+          "supports": "hard intervals at 60–70 rpm improved peak and 4 mmol power more than at 110–120 rpm (18 road cyclists, 4 weeks, with jumps).",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Nimmerichter A, Eston R, Bachl N, Williams C",
+          "year": 2012,
+          "title": "Effects of low and high cadence interval training on power output in flat and uphill cycling time-trials",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-011-1957-5",
+          "url": "https://doi.org/10.1007/s00421-011-1957-5",
+          "supports": "6 × 5 min at the respiratory compensation point at 60 rpm uphill raised uphill and flat 20-min power (18 cyclists, 4 weeks).",
+          "grade": "limited"
+        },
+        "E8": {
+          "authors": "Kristoffersen M, Gundersen H, Leirdal S, Iversen VV",
+          "year": 2014,
+          "title": "Low cadence interval training at moderate intensity does not improve cycling performance in highly trained veteran cyclists",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00034",
+          "url": "https://doi.org/10.3389/fphys.2014.00034",
+          "supports": "5 × 6 min at 40 rpm and 73–82% HRmax gave no gain, while freely chosen cadence did (22 veteran cyclists, 12 weeks).",
+          "grade": "limited"
+        },
+        "E9": {
+          "authors": "Neal CM et al.",
+          "year": 2013,
+          "title": "Six weeks of a polarized training-intensity distribution leads to greater physiological and performance adaptations than a threshold model in trained cyclists",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/japplphysiol.00652.2012",
+          "url": "https://doi.org/10.1152/japplphysiol.00652.2012",
+          "supports": "polarized beat threshold-heavy training for peak power and lactate threshold (12 trained cyclists, crossover).",
+          "grade": "limited"
+        },
+        "E10": {
+          "authors": "Rosenblat MA, Perrotta AS, Vicenzino B",
+          "year": 2019,
+          "title": "Polarized vs. Threshold Training Intensity Distribution on Endurance Sport Performance: A Systematic Review and Meta-Analysis of Randomized Controlled Trials",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0000000000002618",
+          "url": "https://doi.org/10.1519/jsc.0000000000002618",
+          "supports": "moderate effect for time trials favouring polarized over threshold (3 RCTs, low quality).",
+          "grade": "moderate"
+        },
+        "E11": {
+          "authors": "Stöggl T, Sperlich B",
+          "year": 2014,
+          "title": "Polarized training has greater impact on key endurance variables than threshold, high intensity, or high volume training",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00033",
+          "url": "https://doi.org/10.3389/fphys.2014.00033",
+          "supports": "threshold-focused training gave the smallest gains of four models (48 well-trained endurance athletes, 9 weeks).",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Bogdanis GC, Nevill ME, Boobis LH, Lakomy HK, Nevill AM",
+          "year": 1995,
+          "title": "Recovery of power output and muscle metabolites following 30 s of maximal sprint cycling in man",
+          "venue": "J Physiol",
+          "doi": "10.1113/jphysiol.1995.sp020533",
+          "url": "https://doi.org/10.1113/jphysiol.1995.sp020533",
+          "supports": "PCr half-time about 57 s, and sprint power not fully back after 6 min (14 men).",
+          "grade": "limited"
+        },
+        "E13": {
+          "authors": "Mieras ME, Heesch MW, Slivka DR",
+          "year": 2014,
+          "title": "Physiological and psychological responses to outdoor vs. laboratory cycling",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0000000000000384",
+          "url": "https://doi.org/10.1519/jsc.0000000000000384",
+          "supports": "at the same perceived effort riders held 208 W outdoors vs 163 W indoors over 40 km (12 recreational cyclists).",
+          "grade": "limited"
+        },
+        "E14": {
+          "authors": "Jeffries O, Waldron M, Patterson SD, Galna B",
+          "year": 2019,
+          "title": "An Analysis of Variability in Power Output During Indoor and Outdoor Cycling Time Trials",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2018-0539",
+          "url": "https://doi.org/10.1123/ijspp.2018-0539",
+          "supports": "20-min power the same indoors and out (280 vs 284 W), but within-ride SD 69 W outdoors vs 33 W indoors (20 competitive cyclists).",
+          "grade": "limited"
+        },
+        "E15": {
+          "authors": "Burnley M, Doust JH, Jones AM",
+          "year": 2005,
+          "title": "Effects of prior warm-up regime on severe-intensity cycling performance",
+          "venue": "MSSE",
+          "doi": "10.1249/01.mss.0000162617.18250.77",
+          "url": "https://doi.org/10.1249/01.mss.0000162617.18250.77",
+          "supports": "moderate or heavy work 10 min before raised power in a 7-min trial; sprint priming didn't (12 well-trained cyclists).",
+          "grade": "limited"
+        },
+        "E16": {
+          "authors": "Bishop D",
+          "year": 2003,
+          "title": "Warm up II: performance changes following active warm up and how to structure the warm up",
+          "venue": "Sports Med",
+          "doi": "10.2165/00007256-200333070-00002",
+          "url": "https://doi.org/10.2165/00007256-200333070-00002",
+          "supports": "active warm-up helps efforts over 10 s if it leaves the rider unfatigued; too hard or too short a recovery hurts.",
+          "grade": "practice"
+        },
+        "E17": {
+          "authors": "Fradkin AJ, Zazryn TR, Smoliga JM",
+          "year": 2010,
+          "title": "Effects of warming-up on physical performance: a systematic review with meta-analysis",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/jsc.0b013e3181c643a0",
+          "url": "https://doi.org/10.1519/jsc.0b013e3181c643a0",
+          "supports": "warm-up improved performance in 79% of measures across 32 studies; few RCTs.",
+          "grade": "moderate"
+        },
+        "E18": {
+          "authors": "Iannetta D et al.",
+          "year": 2020,
+          "title": "A Critical Evaluation of Current Methods for Exercise Prescription in Women and Men",
+          "venue": "MSSE",
+          "doi": "10.1249/mss.0000000000002147",
+          "url": "https://doi.org/10.1249/mss.0000000000002147",
+          "supports": "fixed percentages of maximum put riders in different intensity domains, as thresholds vary widely between people (100 adults; % of VO2max and HRmax, indirect for % of FTP).",
+          "grade": "limited"
+        }
+      }
+    },
+    "zone-nudges": {
+      "title": "Zone nudges",
+      "lastReviewed": "2026-12-29",
+      "sources": {
+        "E1": {
+          "authors": "Silva Oliveira P, Boppre G, Fonseca H",
+          "year": 2024,
+          "title": "Comparison of Polarized Versus Other Types of Endurance Training Intensity Distribution on Athletes' Endurance Performance: A Systematic Review with Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02034-z",
+          "url": "https://doi.org/10.1007/s40279-024-02034-z",
+          "supports": "polarized training gave slightly more VO2peak gain (SMD 0.24) only in programmes under 12 weeks and highly trained athletes; time trial, time to exhaustion and threshold power didn't differ between distributions (17 studies, 437 athletes).",
+          "grade": "strong"
+        },
+        "E2": {
+          "authors": "Rosenblat MA, Watt JA, Arnold JI, Treff G, Sandbakk Ø et al.",
+          "year": 2025,
+          "title": "Which Training Intensity Distribution Intervention will Produce the Greatest Improvements in Maximal Oxygen Uptake and Time-Trial Performance in Endurance Athletes? A Systematic Review and Network Meta-analysis of Individual Participant Data",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02149-3",
+          "url": "https://doi.org/10.1007/s40279-024-02149-3",
+          "supports": "no distribution beat another for VO2max or time trial; recreational athletes may gain more with pyramidal, competitive ones with polarized; polarized's edge elsewhere tracks its extra hard time (13 studies, 348 athletes).",
+          "grade": "strong"
+        },
+        "E3": {
+          "authors": "Rosenblat MA, Perrotta AS, Vicenzino B",
+          "year": 2019,
+          "title": "Polarized vs. Threshold Training Intensity Distribution on Endurance Sport Performance: A Systematic Review and Meta-Analysis of Randomized Controlled Trials",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000002618",
+          "url": "https://doi.org/10.1519/JSC.0000000000002618",
+          "supports": "polarized beat threshold-heavy training for time trial (ES −0.66) in trained athletes, from three small, low-quality trials superseded by [E1] [E2].",
+          "grade": "limited"
+        },
+        "E4": {
+          "authors": "Neal CM et al.",
+          "year": 2013,
+          "title": "Six weeks of a polarized training-intensity distribution leads to greater physiological and performance adaptations than a threshold model in trained cyclists",
+          "venue": "J Appl Physiol",
+          "doi": "10.1152/japplphysiol.00652.2012",
+          "url": "https://doi.org/10.1152/japplphysiol.00652.2012",
+          "supports": "a threshold block with no high-intensity work (57/43/0%) improved peak power and lactate threshold less than 80/0/20% (12 trained cyclists, crossover); far beyond a nudge's shift.",
+          "grade": "moderate"
+        },
+        "E5": {
+          "authors": "Stöggl T, Sperlich B",
+          "year": 2014,
+          "title": "Polarized training has greater impact on key endurance variables than threshold, high intensity, or high volume training",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2014.00033",
+          "url": "https://doi.org/10.3389/fphys.2014.00033",
+          "supports": "pure threshold and pure high-volume blocks didn't improve; polarized gave the largest VO2peak gain (48 well-trained athletes, several sports, 9 weeks).",
+          "grade": "moderate"
+        },
+        "E6": {
+          "authors": "Treff G et al.",
+          "year": 2017,
+          "title": "Eleven-Week Preparation Involving Polarized Intensity Distribution Is Not Superior to Pyramidal Distribution in National Elite Rowers",
+          "venue": "Front Physiol",
+          "doi": "10.3389/fphys.2017.00515",
+          "url": "https://doi.org/10.3389/fphys.2017.00515",
+          "supports": "shifting a few percent between moderate and hard work within a mostly-easy programme changed nothing (14 elite rowers).",
+          "grade": "limited"
+        },
+        "E7": {
+          "authors": "Seiler S",
+          "year": 2010,
+          "title": "What is best practice for training intensity and duration distribution in endurance athletes?",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.5.3.276",
+          "url": "https://doi.org/10.1123/ijspp.5.3.276",
+          "supports": "successful endurance athletes do about 80% of sessions easy and 20% hard; more interval training brings no convincing long-term gain.",
+          "grade": "practice"
+        },
+        "E8": {
+          "authors": "Laursen PB",
+          "year": 2010,
+          "title": "Training for intense exercise performance: high-intensity or high-volume training?",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/j.1600-0838.2010.01184.x",
+          "url": "https://doi.org/10.1111/j.1600-0838.2010.01184.x",
+          "supports": "about 2–3 interval sessions a week improve performance 2–4% in well-trained athletes, on a base of about 75% easy volume.",
+          "grade": "practice"
+        },
+        "E9": {
+          "authors": "Montero D, Lundby C",
+          "year": 2017,
+          "title": "Refuting the myth of non-response to exercise training: 'non-responders' do respond to higher dose of training",
+          "venue": "J Physiol",
+          "doi": "10.1113/JP273480",
+          "url": "https://doi.org/10.1113/JP273480",
+          "supports": "non-response fell with dose and disappeared with more weekly training (78 healthy adults); response depends on dose more than on the kind of stimulus.",
+          "grade": "moderate"
+        },
+        "E10": {
+          "authors": "Manresa-Rocamora A et al.",
+          "year": 2021,
+          "title": "Heart Rate Variability-Guided Training for Enhancing Cardiac-Vagal Modulation, Aerobic Fitness, and Endurance Performance: A Methodological Systematic Review with Meta-Analysis",
+          "venue": "IJERPH",
+          "doi": "10.3390/ijerph181910299",
+          "url": "https://doi.org/10.3390/ijerph181910299",
+          "supports": "individualised (HRV-guided) training beat predefined training on vagal HRV, with small, non-significant gains in VO2max and performance and fewer negative responders.",
+          "grade": "moderate"
+        },
+        "E11": {
+          "authors": "Oliveira BRR et al.",
+          "year": 2018,
+          "title": "Affective and enjoyment responses in high intensity interval training and continuous training: A systematic review and meta-analysis",
+          "venue": "PLoS One",
+          "doi": "10.1371/journal.pone.0197124",
+          "url": "https://doi.org/10.1371/journal.pone.0197124",
+          "supports": "intervals were enjoyed as much as or more than continuous work (8 acute studies, mostly non-athletes); adherence over time untested.",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Ekkekakis P, Lind E",
+          "year": 2006,
+          "title": "Exercise does not feel the same when you are overweight: the impact of self-selected and imposed intensity on affect and exertion",
+          "venue": "Int J Obes",
+          "doi": "10.1038/sj.ijo.0803052",
+          "url": "https://doi.org/10.1038/sj.ijo.0803052",
+          "supports": "an intensity imposed 10% above the self-chosen one lowered pleasure (25 sedentary women); indirect for cyclists.",
+          "grade": "limited"
+        }
+      }
+    }
+  }
+}

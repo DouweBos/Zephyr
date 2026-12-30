@@ -14,8 +14,8 @@ function appVersion(): string {
   }
 }
 
-/** The landing page at `/` and the app at `/app/`, as argus.houwert.dev serves them; assets stay at the root. */
-const PAGES = ["index.html", "app/index.html"];
+/** The landing page at `/`, the science page at `/science/` and the app at `/app/`; assets stay at the root. */
+const PAGES = ["index.html", "science/index.html", "app/index.html"];
 
 /** Subresource Integrity on each page's entry script and stylesheet, pinning the HTML to the bundle it shipped with. */
 function subresourceIntegrity(): Plugin {
